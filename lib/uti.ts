@@ -191,6 +191,7 @@ export type LeitoState = {
   probResolvido: Record<string, boolean>
   outrosSim: boolean
   outrosTxt: string
+  metas: string[]
   condutas: string[]
 }
 
@@ -308,6 +309,7 @@ export function createLeito(): LeitoState {
     probResolvido: {},
     outrosSim: false,
     outrosTxt: '',
+    metas: [''],
     condutas: [''],
   }
 }
