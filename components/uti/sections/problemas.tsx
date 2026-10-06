@@ -29,6 +29,36 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={5} title="Pendências">
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+        <h4 className="text-sm font-semibold">Avaliação prévia de especialistas</h4>
+        <fieldset className="flex flex-col">
+          <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
+          {ESPECIALIDADES.map((esp) => (
+            <Checkbox
+              key={`previa-${esp}`}
+              checked={!!s.avaliacaoPreviaEspecialistas?.[esp]}
+              onChange={(v) =>
+                update((st) => ({
+                  ...st,
+                  avaliacaoPreviaEspecialistas: { ...(st.avaliacaoPreviaEspecialistas ?? {}), [esp]: v },
+                }))
+              }
+            >
+              {esp}
+            </Checkbox>
+          ))}
+        </fieldset>
+        <Field label="Data da avaliação">
+          <TextInput type="date" value={s.avaliacaoPreviaData ?? ''} onChange={(avaliacaoPreviaData) => set({ avaliacaoPreviaData })} />
+        </Field>
+        <Field label="Conduta do especialista">
+          <TextArea
+            value={s.avaliacaoPreviaConduta ?? ''}
+            onChange={(avaliacaoPreviaConduta) => set({ avaliacaoPreviaConduta })}
+            placeholder="Descreva a conduta do especialista nesta data..."
+          />
+        </Field>
+      </div>
       <ul className="flex flex-col">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
