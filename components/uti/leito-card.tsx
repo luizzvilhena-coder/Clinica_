@@ -1,0 +1,169 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { ChevronDown, Clock, RotateCcw } from 'lucide-react'
+import {
+  PROBLEMAS,
+  atbsFinalizando,
+  computeAutoProblems,
+  createLeito,
+  isProblemaAtivo,
+  procedimentoAmanha,
+  reconcileProblems,
+  type LeitoState,
+} from '@/lib/uti'
+import { Checkout } from './sections/checkout'
+import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
+import { cn } from '@/lib/utils'
+import { Identificacao } from './sections/identificacao'
+import { Terapias } from './sections/terapias'
+import { Controles } from './sections/controles'
+import { Laboratorio } from './sections/laboratorio'
+import { Prescricao } from './sections/prescricao'
+import { Condutas, Pendencias, Problemas } from './sections/problemas'
+
+export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
+  const [s, setState] = useState<LeitoState>(createLeito)
+  const [open, setOpen] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [now, setNow] = useState<number | null>(null)
+
+  useEffect(() => {
+    const stored = loadLeito(numero)
+    if (stored) {
+      setState(stored.data)
+      setSavedAt(stored.savedAt)
+    }
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [numero])
+
+  useEffect(() => {
+    if (savedAt !== null) saveLeito(numero, s, savedAt)
+  }, [numero, s, savedAt])
+
+  const clear = useCallback(() => {
+    removeLeito(numero)
+    setState(createLeito())
+    setSavedAt(null)
+  }, [numero])
+
+  const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
+  useEffect(() => {
+    if (remaining !== null && remaining <= 0) clear()
+  }, [remaining, clear])
+
+  const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
+    setState((prev) => reconcileProblems(prev, fn(prev)))
+    setSavedAt((prev) => prev ?? Date.now())
+  }, [])
+  const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
+
+  const auto = computeAutoProblems(s)
+  const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
+  const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
+  const label = `LEITO ${String(numero).padStart(2, '0')}`
+  const bodyId = `leito-body-${numero}`
+  const sectionProps = { s, set, update, hoje }
+  const procAmanha = procedimentoAmanha(s, hoje)
+  const trocaAtb = atbsFinalizando(s, hoje).length > 0
+
+  return (
+    <article className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((o) => !o)}
+          className={cn(
+            'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors',
+            open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
+          )}
+        >
+          <span
+            className={cn(
+              'flex size-10 shrink-0 items-center justify-center rounded-md text-sm font-bold tabular-nums',
+              open ? 'bg-primary-foreground/15' : 'bg-primary/10 text-primary',
+            )}
+            aria-hidden="true"
+          >
+            {String(numero).padStart(2, '0')}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold tracking-wide">{label}</span>
+            <span className={cn('truncate text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+              {s.diag || 'Sem diagnóstico'}
+            </span>
+            {remaining !== null && remaining > 0 && (
+              <span
+                className={cn(
+                  'mt-0.5 flex items-center gap-1 text-[11px] tabular-nums',
+                  open ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                )}
+              >
+                <Clock className="size-3" aria-hidden="true" />
+                Apaga em {formatRemaining(remaining)}
+              </span>
+            )}
+          </span>
+          <span className="flex flex-col items-end gap-1">
+            {sangramento && (
+              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
+                Sangramento
+              </span>
+            )}
+            {procAmanha && (
+              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
+                Proc. amanhã
+              </span>
+            )}
+            {trocaAtb && (
+              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
+                Troca ATB
+              </span>
+            )}
+          </span>
+          {ativos > 0 && (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+                open ? 'bg-primary-foreground/20' : 'bg-warning/20 text-warning-foreground',
+              )}
+            >
+              {ativos} {ativos === 1 ? 'problema' : 'problemas'}
+            </span>
+          )}
+          <ChevronDown
+            className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')}
+            aria-hidden="true"
+          />
+        </button>
+      </h2>
+
+      <div id={bodyId} hidden={!open} className="flex flex-col gap-8 p-4">
+        <Identificacao {...sectionProps} />
+        <Terapias {...sectionProps} />
+        <Controles {...sectionProps} />
+        <Laboratorio {...sectionProps} />
+        <Prescricao {...sectionProps} />
+        <Pendencias {...sectionProps} />
+        <Problemas {...sectionProps} />
+        <Condutas {...sectionProps} />
+        <Checkout {...sectionProps} />
+
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(`Limpar todos os dados do ${label}?`)) clear()
+          }}
+          className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <RotateCcw className="size-4" aria-hidden="true" />
+          Limpar leito
+        </button>
+      </div>
+    </article>
+  )
+}
