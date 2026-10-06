@@ -1,0 +1,278 @@
+import {
+  HEMODERIVADOS,
+  ESPECIALIDADES,
+  PENDENCIAS,
+  PROBLEMAS,
+  atbsFinalizando,
+  computeAutoPendencias,
+  computeAutoProblems,
+  formatBR,
+  isPendenciaAtiva,
+  isProblemaAtivo,
+  procedimentoAmanha,
+  setGrowingList,
+} from '@/lib/uti'
+import { cn } from '@/lib/utils'
+import { Alert, Checkbox, Field, Section, TextArea, TextInput } from '../form'
+import type { SectionProps } from '../types'
+import { NumberedList } from './prescricao'
+
+const AutoTag = () => (
+  <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+    auto
+  </span>
+)
+
+export function Pendencias({ s, set, update, hoje }: SectionProps) {
+  const auto = computeAutoPendencias(s, hoje)
+  const finalizando = atbsFinalizando(s, hoje)
+
+  return (
+    <Section index={5} title="Pendências">
+      <ul className="flex flex-col">
+        {PENDENCIAS.map((p) => {
+          const ativa = isPendenciaAtiva(s, p, hoje)
+          return (
+            <li key={p} className="flex flex-col border-b border-border/60 last:border-0">
+              <Checkbox
+                checked={ativa}
+                onChange={(v) =>
+                  update((st) => ({
+                    ...st,
+                    pendencias: { ...st.pendencias, [p]: v },
+                    checkout: v ? st.checkout : { ...st.checkout, [`pend:${p}`]: false },
+                  }))
+                }
+              >
+                {p}
+                {auto[p] && <AutoTag />}
+              </Checkbox>
+
+              {ativa && p === 'Troca de antibiótico' && finalizando.length > 0 && (
+                <div className="pb-3 pl-8">
+                  <Alert tone="danger">
+                    Finalizando: {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
+                  </Alert>
+                </div>
+              )}
+
+              {ativa && p === 'Tomografia' && (
+                <div className="pb-3 pl-8">
+                  <Field label="Parte do corpo pendente">
+                    <TextInput
+                      value={s.pendTcRegiao}
+                      onChange={(pendTcRegiao) => set({ pendTcRegiao })}
+                      placeholder="Ex: Crânio, tórax..."
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {ativa && p === 'Coleta/Solicitação de cultura' && (
+                <div className="pb-3 pl-8">
+                  <Field label="Qual cultura">
+                    <TextArea value={s.pendCultura} onChange={(pendCultura) => set({ pendCultura })} placeholder="Ex: Hemocultura, urocultura, secreção traqueal..." />
+                  </Field>
+                </div>
+              )}
+
+              {ativa && p === 'Resultado de cultura' && (
+                <div className="grid gap-3 pb-3 pl-8 sm:grid-cols-2">
+                  <Field label="Data do resultado"><TextInput type="date" value={s.resultadoCulturaData} onChange={(resultadoCulturaData) => set({ resultadoCulturaData })} /></Field>
+                  <Field label="Resultado da cultura"><TextArea value={s.resultadoCultura} onChange={(resultadoCultura) => set({ resultadoCultura })} placeholder="Descreva o resultado..." /></Field>
+                </div>
+              )}
+
+              {ativa && p === 'Avaliação do especialista' && (
+                <fieldset className="flex flex-col pb-2 pl-8">
+                  <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
+                  {ESPECIALIDADES.map((esp) => (
+                    <Checkbox key={esp} checked={!!s.especialistas[esp]} onChange={(v) => update((st) => ({ ...st, especialistas: { ...st.especialistas, [esp]: v } }))}>
+                      {esp}
+                    </Checkbox>
+                  ))}
+                </fieldset>
+              )}
+
+              {ativa && p === 'Leito de enfermaria' && (
+                <div className="pb-3 pl-8">
+                  <Field label="Data solicitada da alta">
+                    <TextInput type="date" value={s.altaEnfermariaData} onChange={(altaEnfermariaData) => set({ altaEnfermariaData })} />
+                  </Field>
+                </div>
+              )}
+
+              {ativa && p === 'Hemoderivados' && (
+                <fieldset className="flex flex-col pb-2 pl-8">
+                  <legend className="sr-only">Hemoderivados</legend>
+                  {HEMODERIVADOS.map((h) => (
+                    <Checkbox
+                      key={h}
+                      checked={!!s.hemoderivados[h]}
+                      onChange={(v) => update((st) => ({ ...st, hemoderivados: { ...st.hemoderivados, [h]: v } }))}
+                    >
+                      {h}
+                    </Checkbox>
+                  ))}
+                </fieldset>
+              )}
+
+              {ativa && p === 'Procedimentos' && (
+                <div className="flex flex-col gap-3 pb-3 pl-8">
+                  <Field label="Data do procedimento">
+                    <TextInput type="date" value={s.procData} onChange={(procData) => set({ procData })} />
+                  </Field>
+                  <Field label="Qual procedimento">
+                    <TextArea
+                      value={s.procNome}
+                      onChange={(procNome) => set({ procNome })}
+                      placeholder="Ex: Traqueostomia, CVC..."
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {ativa && p === 'Conferência familiar' && (
+                <div className="pb-3 pl-8">
+                  <Field label="Data da conferência">
+                    <TextInput type="date" value={s.confFamData} onChange={(confFamData) => set({ confFamData })} />
+                  </Field>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
+  )
+}
+
+function ManejadoToggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label
+      className={cn(
+        'flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors',
+        checked ? 'border-success/40 bg-success/10 text-success' : 'border-border bg-card text-muted-foreground',
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        aria-label={`${label} manejado`}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4 accent-[var(--success)]"
+      />
+      Manejado
+    </label>
+  )
+}
+
+export function Problemas({ s, set, update, hoje }: SectionProps) {
+  const auto = computeAutoProblems(s)
+  const procAmanha = procedimentoAmanha(s, hoje)
+
+  return (
+    <Section index={6} title="Problemas Ativos">
+      <ul className="flex flex-col">
+        {PROBLEMAS.map((p) => {
+          const ativo = isProblemaAtivo(s, p.k, auto)
+          const alerta = 'alerta' in p ? p.alerta : undefined
+          const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
+          const manejado = ativo && !!s.probResolvido[p.k]
+          return (
+            <li key={p.k} className="flex flex-col border-b border-border/60 last:border-0">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Checkbox
+                    checked={ativo}
+                    onChange={(v) =>
+                      update((st) => ({
+                        ...st,
+                        probOverride: { ...st.probOverride, [p.k]: v },
+                        probResolvido: v ? st.probResolvido : { ...st.probResolvido, [p.k]: false },
+                      }))
+                    }
+                  >
+                    {p.label}
+                    {auto[p.k] && <AutoTag />}
+                  </Checkbox>
+                </div>
+                {ativo && (
+                  <ManejadoToggle
+                    label={p.label}
+                    checked={manejado}
+                    onChange={(v) => update((st) => ({ ...st, probResolvido: { ...st.probResolvido, [p.k]: v } }))}
+                  />
+                )}
+              </div>
+              {manejado && (
+                <div className="pb-2 pl-8">
+                  <Alert tone="success">{p.label}: manejado</Alert>
+                </div>
+              )}
+              {ativo && !manejado && alerta && (
+                <div className="pb-2 pl-8">
+                  <Alert tone={grave ? 'danger' : 'warning'}>
+                    {p.k === 'procedimento' && procAmanha
+                      ? `Procedimento amanhã (${formatBR(s.procData)}): ${alerta.toLowerCase()}`
+                      : alerta}
+                  </Alert>
+                </div>
+              )}
+            </li>
+          )
+        })}
+        <li className="flex flex-col">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Checkbox
+                checked={s.outrosSim}
+                onChange={(outrosSim) =>
+                  update((st) => ({
+                    ...st,
+                    outrosSim,
+                    probResolvido: outrosSim ? st.probResolvido : { ...st.probResolvido, outros: false },
+                  }))
+                }
+              >
+                Outros
+              </Checkbox>
+            </div>
+            {s.outrosSim && (
+              <ManejadoToggle
+                label="Outros"
+                checked={!!s.probResolvido.outros}
+                onChange={(v) => update((st) => ({ ...st, probResolvido: { ...st.probResolvido, outros: v } }))}
+              />
+            )}
+          </div>
+          {s.outrosSim && s.probResolvido.outros && (
+            <div className="pb-2 pl-8">
+              <Alert tone="success">Outros: manejado</Alert>
+            </div>
+          )}
+          {s.outrosSim && (
+            <TextArea
+              aria-label="Outros problemas ativos"
+              value={s.outrosTxt}
+              onChange={(outrosTxt) => set({ outrosTxt })}
+              placeholder="Descreva os outros problemas ativos..."
+            />
+          )}
+        </li>
+      </ul>
+    </Section>
+  )
+}
+
+export function Condutas({ s, update }: SectionProps) {
+  return (
+    <Section index={7} title="Condutas">
+      <NumberedList
+        items={s.condutas}
+        label="Conduta"
+        onChange={(i, v) => update((p) => ({ ...p, condutas: setGrowingList(p.condutas, i, v) }))}
+      />
+    </Section>
+  )
+}
