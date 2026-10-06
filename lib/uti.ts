@@ -177,6 +177,9 @@ export type LeitoState = {
   resultadoCulturaData: string
   hemoderivados: Record<string, boolean>
   especialistas: Record<string, boolean>
+  avaliacaoPreviaEspecialistas: Record<string, boolean>
+  avaliacaoPreviaData: string
+  avaliacaoPreviaConduta: string
   procData: string
   procNome: string
   confFamData: string
@@ -291,6 +294,9 @@ export function createLeito(): LeitoState {
     resultadoCulturaData: '',
     hemoderivados: {},
     especialistas: {},
+    avaliacaoPreviaEspecialistas: {},
+    avaliacaoPreviaData: '',
+    avaliacaoPreviaConduta: '',
     procData: '',
     procNome: '',
     confFamData: '',
