@@ -31,33 +31,62 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
     <Section index={5} title="Pendências">
       <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
         <h4 className="text-sm font-semibold">Avaliação prévia de especialistas</h4>
-        <fieldset className="flex flex-col">
+        <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
-          {ESPECIALIDADES.map((esp) => (
-            <Checkbox
-              key={`previa-${esp}`}
-              checked={!!s.avaliacaoPreviaEspecialistas?.[esp]}
-              onChange={(v) =>
-                update((st) => ({
-                  ...st,
-                  avaliacaoPreviaEspecialistas: { ...(st.avaliacaoPreviaEspecialistas ?? {}), [esp]: v },
-                }))
-              }
-            >
-              {esp}
-            </Checkbox>
-          ))}
+          {ESPECIALIDADES.map((esp) => {
+            const selecionada = !!s.avaliacaoPreviaEspecialistas?.[esp]
+            const detalhe = s.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }
+            return (
+              <div key={`previa-${esp}`} className="flex flex-col gap-2 rounded-md border border-border/60 bg-card p-2">
+                <Checkbox
+                  checked={selecionada}
+                  onChange={(v) =>
+                    update((st) => ({
+                      ...st,
+                      avaliacaoPreviaEspecialistas: { ...(st.avaliacaoPreviaEspecialistas ?? {}), [esp]: v },
+                    }))
+                  }
+                >
+                  {esp}
+                </Checkbox>
+                {selecionada && (
+                  <div className="grid gap-3 pl-8 sm:grid-cols-2">
+                    <Field label={`Data — ${esp}`}>
+                      <TextInput
+                        type="date"
+                        value={detalhe.data}
+                        onChange={(data) =>
+                          update((st) => ({
+                            ...st,
+                            avaliacaoPreviaDetalhes: {
+                              ...(st.avaliacaoPreviaDetalhes ?? {}),
+                              [esp]: { ...(st.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }), data },
+                            },
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Field label={`Conduta — ${esp}`}>
+                      <TextArea
+                        value={detalhe.conduta}
+                        onChange={(conduta) =>
+                          update((st) => ({
+                            ...st,
+                            avaliacaoPreviaDetalhes: {
+                              ...(st.avaliacaoPreviaDetalhes ?? {}),
+                              [esp]: { ...(st.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }), conduta },
+                            },
+                          }))
+                        }
+                        placeholder="Descreva a conduta..."
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </fieldset>
-        <Field label="Data da avaliação">
-          <TextInput type="date" value={s.avaliacaoPreviaData ?? ''} onChange={(avaliacaoPreviaData) => set({ avaliacaoPreviaData })} />
-        </Field>
-        <Field label="Conduta do especialista">
-          <TextArea
-            value={s.avaliacaoPreviaConduta ?? ''}
-            onChange={(avaliacaoPreviaConduta) => set({ avaliacaoPreviaConduta })}
-            placeholder="Descreva a conduta do especialista nesta data..."
-          />
-        </Field>
       </div>
       <ul className="flex flex-col">
         {PENDENCIAS.map((p) => {
@@ -158,6 +187,15 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
                       onChange={(procNome) => set({ procNome })}
                       placeholder="Ex: Traqueostomia, CVC..."
                     />
+                  </Field>
+                </div>
+              )}
+
+
+              {ativa && p === 'Implantação de dispositivos' && (
+                <div className="pb-3 pl-8">
+                  <Field label="Dispositivo / observação">
+                    <TextArea value={s.implantacaoDispositivosTxt ?? ''} onChange={(implantacaoDispositivosTxt) => set({ implantacaoDispositivosTxt })} placeholder="Descreva o dispositivo a ser implantado..." />
                   </Field>
                 </div>
               )}
