@@ -59,7 +59,7 @@ export function TextInput({
         max={max}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
         className={cn(controlBase, 'h-11', className)}
       />
       {type === 'date' && value ? (
@@ -92,7 +92,7 @@ export function TextArea({
       placeholder={placeholder}
       aria-label={ariaLabel}
       rows={3}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange(e.target.value.toUpperCase())}
       className={cn(controlBase, 'min-h-24 py-2')}
     />
   )
@@ -115,7 +115,7 @@ export function SelectInput({
     <select
       value={value}
       aria-label={ariaLabel}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
       className={cn(controlBase, 'h-11 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
       style={{
         backgroundImage:
