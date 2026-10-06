@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useId } from 'react'
-import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
+import { useId, useState } from 'react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
@@ -192,10 +192,20 @@ export function YesNo({
   onChange: (v: boolean) => void
   children?: ReactNode
 }) {
+  const [open, setOpen] = useState(true)
   return (
     <div className="flex flex-col gap-2">
-      <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => onChange(v === 'sim')} options={YES_NO} />
-      {value && children ? <SubBox>{children}</SubBox> : null}
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes = v === 'sim'; onChange(yes); if (yes) setOpen(true) }} options={YES_NO} />
+        </div>
+        {value && children ? (
+          <button type="button" aria-label={open ? `Recolher ${label}` : `Abrir ${label}`} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted">
+            <ChevronDown className={cn('size-5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      {value && children && open ? <SubBox>{children}</SubBox> : null}
     </div>
   )
 }
@@ -246,15 +256,18 @@ export function Checkbox({
 }
 
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true)
+  const bodyId = useId()
   return (
     <section className="flex flex-col gap-4">
-      <h3 className="flex items-center gap-2 border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <span className="flex size-5 items-center justify-center rounded bg-primary/10 text-[11px] text-primary">
-          {index}
-        </span>
-        {title}
+      <h3 className="border-b border-border">
+        <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((v) => !v)} className="flex min-h-11 w-full items-center gap-2 pb-2 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="flex size-5 items-center justify-center rounded bg-primary/10 text-[11px] text-primary">{index}</span>
+          <span className="min-w-0 flex-1">{title}</span>
+          <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+        </button>
       </h3>
-      {children}
+      <div id={bodyId} hidden={!open} className="flex flex-col gap-4">{children}</div>
     </section>
   )
 }
