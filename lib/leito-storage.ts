@@ -26,6 +26,8 @@ export function loadLeito(numero: number): Stored | null {
         ...legacy,
         pendencias: { ...defaults.pendencias, ...(legacy.pendencias ?? {}) },
         especialistas: { ...defaults.especialistas, ...(legacy.especialistas ?? {}) },
+        avaliacaoPreviaEspecialistas: { ...defaults.avaliacaoPreviaEspecialistas, ...(legacy.avaliacaoPreviaEspecialistas ?? {}) },
+        avaliacaoPreviaDetalhes: { ...defaults.avaliacaoPreviaDetalhes, ...(legacy.avaliacaoPreviaDetalhes ?? {}) },
         hemoderivados: { ...defaults.hemoderivados, ...(legacy.hemoderivados ?? {}) },
         checkout: { ...defaults.checkout, ...(legacy.checkout ?? {}) },
         probOverride: { ...defaults.probOverride, ...(legacy.probOverride ?? {}) },
