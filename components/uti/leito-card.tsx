@@ -20,7 +20,7 @@ import { Terapias } from './sections/terapias'
 import { Controles } from './sections/controles'
 import { Laboratorio } from './sections/laboratorio'
 import { Prescricao } from './sections/prescricao'
-import { Condutas, Pendencias, Problemas } from './sections/problemas'
+import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
 
 export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
   const [s, setState] = useState<LeitoState>(createLeito)
@@ -148,8 +148,10 @@ export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
         <Controles {...sectionProps} />
         <Laboratorio {...sectionProps} />
         <Prescricao {...sectionProps} />
+        <AvaliacaoPreviaEspecialistas {...sectionProps} />
         <Pendencias {...sectionProps} />
         <Problemas {...sectionProps} />
+        <Metas {...sectionProps} />
         <Condutas {...sectionProps} />
         <Checkout {...sectionProps} />
 
