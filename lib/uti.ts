@@ -3,6 +3,7 @@ export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string }
 export type TcRegiao = { on: boolean; data: string }
 export type Cultura = { on: boolean; detalhe: string; data: string }
+export type AvaliacaoEspecialista = { data: string; conduta: string }
 
 export const DVAS = [
   { k: 'noradrenalina', n: 'Noradrenalina', unidade: 'mcg/ml' },
@@ -47,6 +48,7 @@ export const PENDENCIAS = [
   'Hemodiálise',
   'Procedimentos',
   'Conferência familiar',
+  'Implantação de dispositivos',
 ] as const
 
 export const PROBLEMAS = [
@@ -178,8 +180,8 @@ export type LeitoState = {
   hemoderivados: Record<string, boolean>
   especialistas: Record<string, boolean>
   avaliacaoPreviaEspecialistas: Record<string, boolean>
-  avaliacaoPreviaData: string
-  avaliacaoPreviaConduta: string
+  avaliacaoPreviaDetalhes: Record<string, AvaliacaoEspecialista>
+  implantacaoDispositivosTxt: string
   procData: string
   procNome: string
   confFamData: string
@@ -295,8 +297,8 @@ export function createLeito(): LeitoState {
     hemoderivados: {},
     especialistas: {},
     avaliacaoPreviaEspecialistas: {},
-    avaliacaoPreviaData: '',
-    avaliacaoPreviaConduta: '',
+    avaliacaoPreviaDetalhes: {},
+    implantacaoDispositivosTxt: '',
     procData: '',
     procNome: '',
     confFamData: '',
@@ -405,6 +407,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
       detalhe = [s.procNome, s.procData && `em ${formatBR(s.procData)}`].filter(Boolean).join(' ') || undefined
     }
     if (p === 'Conferência familiar') detalhe = s.confFamData ? `Em ${formatBR(s.confFamData)}` : undefined
+    if (p === 'Implantação de dispositivos') detalhe = s.implantacaoDispositivosTxt || undefined
     itens.push({ id: `pend:${p}`, titulo: p, detalhe })
   }
   itens.push({ id: 'fixo:evolucao', titulo: 'Evolução' })
