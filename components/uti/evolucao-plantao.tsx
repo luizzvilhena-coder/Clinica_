@@ -1,0 +1,191 @@
+'use client'
+
+import { FileDown } from 'lucide-react'
+import { SEDATIVOS, type LeitoState } from '@/lib/uti'
+import { loadLeito, type Plantao } from '@/lib/leito-storage'
+
+function esc(value: string) {
+  return String(value || '').replace(/[&<>"']/g, (char) => {
+    const map: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;',
+    }
+    return map[char] || char
+  })
+}
+
+function informed(value?: string, fallback = 'NÃO INFORMADO') {
+  const text = String(value || '').trim()
+  return text || fallback
+}
+
+function tendency(value?: string) {
+  const map: Record<string, string> = {
+    'Tendência a Taqui': 'TENDENDO A TAQUICARDIA',
+    'Tendência a Bradi': 'TENDENDO A BRADICARDIA',
+    'Tendência a Hipo': 'TENDENDO A HIPOTENSÃO',
+    'Tendência a Hiper': 'TENDENDO A HIPERTENSÃO',
+    'Tendendo a taquicardia': 'TENDENDO A TAQUICARDIA',
+    'Tendendo a bradicardia': 'TENDENDO A BRADICARDIA',
+    'Tendendo a hipotensão': 'TENDENDO A HIPOTENSÃO',
+    'Tendendo a hipertensão': 'TENDENDO A HIPERTENSÃO',
+  }
+  const text = String(value || '').trim()
+  return (map[text] || text || 'NÃO INFORMADO').toUpperCase()
+}
+
+function respiratoryText(s: LeitoState) {
+  if (!s.o2Sim) return 'EUPNEICO(A) EM AR AMBIENTE'
+
+  const interfaceName = String(s.o2Interface || '').toLowerCase()
+  if (interfaceName !== 'iot' && interfaceName !== 'tqt') {
+    return 'EM SUPORTE DE O2 POR ' + informed(s.o2Interface).toUpperCase()
+  }
+
+  const parts: string[] = []
+  parts.push(interfaceName === 'iot' ? 'EM IOT + VM' : 'EM TQT + VM')
+  if (s.vmAcoplado) parts.push('ACOPLADO(A)')
+  if (s.vmSincronico) parts.push('SINCRÔNICO(A)')
+  if (s.vmModo) parts.push('MODO ' + s.vmModo.toUpperCase())
+  if (s.vmParams) parts.push(s.vmParams.toUpperCase())
+  return parts.join(', ')
+}
+
+function sedationText(s: LeitoState) {
+  const rass = 'RASS ' + informed(s.rass)
+  const bps = 'BPS ' + informed(s.bps)
+
+  if (!s.sedoSim) return 'SEM SEDOANALGESIA, ' + rass + ', ' + bps
+
+  const drugs = SEDATIVOS
+    .filter((item) => s.sedo[item.k]?.on)
+    .map((item) => {
+      const rate = s.sedo[item.k]?.vazao
+      return rate ? item.n + ' ' + rate + ' ML/H' : item.n
+    })
+
+  const detail = drugs.length ? ' COM ' + drugs.join(', ').toUpperCase() : ''
+  return 'EM SEDOANALGESIA' + detail + ', ' + rass + ', ' + bps
+}
+
+function glucoseText(s: LeitoState) {
+  if (s.glicemia === 'Sem registro de glicemias') return 'SEM REGISTRO DE GLICEMIAS'
+  if (!s.glicemia) return 'GLICEMIA NÃO INFORMADA'
+
+  let text = s.glicemia.toUpperCase()
+  if (s.glicemiaValor) text += ' (' + s.glicemiaValor + ' MG/DL)'
+  return text
+}
+
+function gasometryText(s: LeitoState) {
+  const values: string[] = []
+  if (s.gaso?.ph) values.push('PH ' + s.gaso.ph)
+  if (s.gaso?.pco2) values.push('PCO2 ' + s.gaso.pco2)
+  if (s.gaso?.po2) values.push('PO2 ' + s.gaso.po2)
+  if (s.gaso?.hco3) values.push('HCO3 ' + s.gaso.hco3)
+  if (s.gaso?.be) values.push('BE ' + s.gaso.be)
+  return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
+}
+
+function evolutionText(s: LeitoState) {
+  const sections: string[] = []
+
+  sections.push(respiratoryText(s))
+  sections.push(sedationText(s))
+  sections.push(
+    s.dvaSim
+      ? 'EM USO DE DROGAS VASOATIVAS'
+      : 'HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS',
+  )
+
+  const controls: string[] = [tendency(s.fc), tendency(s.pa)]
+  if (s.febreSim) {
+    controls.push('FEBRIL, TEMPERATURA MÁXIMA ' + informed(s.temp) + '°C')
+  } else if (s.temp) {
+    controls.push('AFEBRIL, TÁXIMA ' + s.temp + '°C')
+  } else {
+    controls.push('SEM REGISTRO DE FEBRE')
+  }
+  sections.push('AOS CONTROLES: ' + controls.join(', '))
+
+  let urine = 'DIURESE NÃO INFORMADA'
+  if (s.svdSim) {
+    urine = 'DIURESE POR SVD'
+    if (s.svdDebito) urine += ' DE ' + s.svdDebito + ' ML'
+  } else if (s.diureseSemSvd === 'anurico') {
+    urine = 'DIURESE AUSENTE (ANÚRICO[A])'
+  } else if (s.diureseSemSvd === 'fralda') {
+    urine = 'DIURESE EM FRALDA'
+  }
+  if (s.balanco) urine += ', BH ' + s.balanco + ' ML'
+  sections.push(urine)
+
+  const nutrition: string[] = []
+  nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
+  nutrition.push(glucoseText(s))
+  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES')
+  else if (s.evac === 'nao') nutrition.push('SEM REGISTRO DE EVACUAÇÕES NO PERÍODO')
+  else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
+  sections.push(nutrition.join(', '))
+
+  const labs: string[] = [
+    'HEMOGLOBINA ' + informed(s.hb),
+    'LEUCÓCITOS ' + informed(s.leuco) + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''),
+    'SÓDIO ' + informed(s.sodio),
+    'POTÁSSIO ' + informed(s.potassio),
+    'MAGNÉSIO ' + informed(s.magnesio),
+  ]
+  const gas = gasometryText(s)
+  if (gas) labs.push(gas)
+  labs.push('CREATININA ' + informed(s.creat))
+  labs.push('UREIA ' + informed(s.ureia))
+  sections.push('AO LABORATÓRIO: ' + labs.join(', '))
+
+  return sections.join('. ') + '.'
+}
+
+export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
+  const gerar = () => {
+    const html = Array.from({ length: 10 }, (_, index) => {
+      const stored = loadLeito(index + 1)
+      if (!stored) return ''
+      return (
+        '<section><h2>LEITO ' +
+        String(index + 1).padStart(2, '0') +
+        '</h2><p>' +
+        esc(evolutionText(stored.data)) +
+        '</p></section>'
+      )
+    }).join('')
+
+    const popup = window.open('', '_blank')
+    if (!popup) {
+      alert('Permita pop-ups para gerar o PDF.')
+      return
+    }
+
+    const title = esc(plantao.turno || 'Plantão')
+    popup.document.write(
+      '<!doctype html><html><head><title>Evoluções UTI - ' +
+        title +
+        '</title><style>@page{size:A4;margin:15mm}body{font-family:Arial;color:#172033;font-size:11px;line-height:1.55}section{border:2px solid #334155;border-radius:8px;padding:14px;margin:0 0 18px;page-break-inside:avoid}h2{font-size:21px;margin:0 0 10px;border-bottom:2px solid #cbd5e1;padding-bottom:6px}p{text-align:justify;margin:0}</style></head><body>' +
+        html +
+        '<script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script></body></html>',
+    )
+    popup.document.close()
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={gerar}
+      className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary"
+    >
+      <FileDown className="size-4" />
+      PDF de evoluções por leito
+    </button>
+  )
+}
