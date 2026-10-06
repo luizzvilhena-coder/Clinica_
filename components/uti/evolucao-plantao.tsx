@@ -171,7 +171,7 @@ export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
     popup.document.write(
       '<!doctype html><html><head><title>Evoluções UTI - ' +
         title +
-        '</title><style>@page{size:A4;margin:15mm}body{font-family:Arial;color:#172033;font-size:11px;line-height:1.55}section{border:2px solid #334155;border-radius:8px;padding:14px;margin:0 0 18px;page-break-inside:avoid}h2{font-size:21px;margin:0 0 10px;border-bottom:2px solid #cbd5e1;padding-bottom:6px}p{text-align:justify;margin:0}</style></head><body>' +
+        '</title><style>@page{size:A4;margin:15mm}body{font-family:Arial;color:#172033;font-size:11px;line-height:1.55;text-transform:uppercase}section{border:2px solid #334155;border-radius:8px;padding:14px;margin:0 0 18px;page-break-inside:avoid}h2{font-size:21px;margin:0 0 10px;border-bottom:2px solid #cbd5e1;padding-bottom:6px}p{text-align:justify;margin:0}</style></head><body>' +
         html +
         '<script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script></body></html>',
     )
