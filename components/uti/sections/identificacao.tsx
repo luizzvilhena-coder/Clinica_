@@ -1,0 +1,43 @@
+import { isIctus } from '@/lib/uti'
+import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
+import type { SectionProps } from '../types'
+
+export function Identificacao({ s, set }: SectionProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      <Field label="Diagnóstico">
+        <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
+      </Field>
+      <Grid>
+        <Field label="Antecedentes pessoais">
+          <TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." />
+        </Field>
+        <Field label="Alergias">
+          <TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." />
+        </Field>
+      </Grid>
+      {isIctus(s.diag) && (
+        <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
+          <Field label="Data do Ictus (AVCH / AVCI)">
+            <TextInput type="date" value={s.dataIctus} onChange={(dataIctus) => set({ dataIctus })} />
+          </Field>
+        </div>
+      )}
+      <Grid cols={3}>
+        <Field label="Peso (kg)">
+          <TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="Ex: 70" />
+        </Field>
+        <Field label="Idade (anos)">
+          <TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="Ex: 55" />
+        </Field>
+        <Field label="Sexo" className="col-span-2 sm:col-span-1">
+          <SelectInput
+            value={s.sexo}
+            onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })}
+            options={['Masculino', 'Feminino']}
+          />
+        </Field>
+      </Grid>
+    </div>
+  )
+}
