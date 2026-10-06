@@ -49,18 +49,29 @@ export function TextInput({
   'aria-label'?: string
 }) {
   return (
-    <input
-      type={type}
-      inputMode={type === 'number' ? 'decimal' : undefined}
-      value={value}
-      step={step}
-      min={min}
-      max={max}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn(controlBase, 'h-11', className)}
-    />
+    <div className="flex flex-col gap-1">
+      <input
+        type={type}
+        inputMode={type === 'number' ? 'decimal' : undefined}
+        value={value}
+        step={step}
+        min={min}
+        max={max}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(controlBase, 'h-11', className)}
+      />
+      {type === 'date' && value ? (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className="self-start text-xs font-medium text-muted-foreground underline underline-offset-2"
+        >
+          Limpar data
+        </button>
+      ) : null}
+    </div>
   )
 }
 
