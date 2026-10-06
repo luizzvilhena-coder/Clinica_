@@ -1,0 +1,90 @@
+import { createLeito, type LeitoState } from '@/lib/uti'
+
+export const TTL_MS = 24 * 60 * 60 * 1000
+
+type Stored = { data: LeitoState; savedAt: number }
+
+const keyFor = (numero: number) => `uti-painel:leito-${numero}`
+
+export function loadLeito(numero: number): Stored | null {
+  try {
+    const raw = localStorage.getItem(keyFor(numero))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Stored
+    if (typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt >= TTL_MS) {
+      localStorage.removeItem(keyFor(numero))
+      return null
+    }
+    const legacy = parsed.data as LeitoState & { dietaSim?: boolean }
+    if (legacy.dietaSim === false) legacy.dietaVia = ''
+    delete legacy.dietaSim
+    const defaults = createLeito()
+    return {
+      savedAt: parsed.savedAt,
+      data: {
+        ...defaults,
+        ...legacy,
+        pendencias: { ...defaults.pendencias, ...(legacy.pendencias ?? {}) },
+        especialistas: { ...defaults.especialistas, ...(legacy.especialistas ?? {}) },
+        hemoderivados: { ...defaults.hemoderivados, ...(legacy.hemoderivados ?? {}) },
+        checkout: { ...defaults.checkout, ...(legacy.checkout ?? {}) },
+        probOverride: { ...defaults.probOverride, ...(legacy.probOverride ?? {}) },
+        probResolvido: { ...defaults.probResolvido, ...(legacy.probResolvido ?? {}) },
+        dva: { ...defaults.dva, ...(legacy.dva ?? {}) },
+        sedo: { ...defaults.sedo, ...(legacy.sedo ?? {}) },
+        culturas: { ...defaults.culturas, ...(legacy.culturas ?? {}) },
+        outrosDispositivos: Array.isArray(legacy.outrosDispositivos) && legacy.outrosDispositivos.length ? legacy.outrosDispositivos : [''],
+      },
+    }
+  } catch {
+    return null
+  }
+}
+
+export type Plantao = { data: string; turno: '' | 'Diurno' | 'Noturno' }
+
+const PLANTAO_KEY = 'uti-painel:plantao'
+
+export function loadPlantao(): Plantao | null {
+  try {
+    const raw = localStorage.getItem(PLANTAO_KEY)
+    return raw ? (JSON.parse(raw) as Plantao) : null
+  } catch {
+    return null
+  }
+}
+
+export function savePlantao(p: Plantao) {
+  try {
+    localStorage.setItem(PLANTAO_KEY, JSON.stringify(p))
+  } catch {}
+}
+
+export function saveLeito(numero: number, data: LeitoState, savedAt: number) {
+  try {
+    localStorage.setItem(keyFor(numero), JSON.stringify({ data, savedAt }))
+  } catch {
+    // Storage full or blocked (e.g. private mode): keep working in memory.
+  }
+}
+
+export function removeLeito(numero: number) {
+  try {
+    localStorage.removeItem(keyFor(numero))
+  } catch {}
+}
+
+export function removeAllLeitos() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('uti-painel:'))
+      .forEach((k) => localStorage.removeItem(k))
+  } catch {}
+}
+
+export function formatRemaining(ms: number) {
+  const totalMin = Math.max(0, Math.ceil(ms / 60000))
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}min` : `${m}min`
+}
