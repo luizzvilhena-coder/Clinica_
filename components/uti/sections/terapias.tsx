@@ -1,0 +1,479 @@
+import {
+  DIETAS,
+  CULTURAS,
+  DVAS,
+  SEDATIVOS,
+  atbsFinalizando,
+  diffDays,
+  doseDva,
+  doseMcgKgMin,
+  emptyAtb,
+  hidroMlKg,
+  resize,
+  type Atb,
+} from '@/lib/uti'
+import { Alert, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
+import type { SectionProps } from '../types'
+
+const RASS = [
+  '+4 Combativo',
+  '+3 Muito Agitado',
+  '+2 Agitado',
+  '+1 Inquieto',
+  '0 Alerta e Calmo',
+  '-1 Sonolento',
+  '-2 Sedação Leve',
+  '-3 Sedação Moderada',
+  '-4 Sedação Profunda',
+  '-5 Não Desperta',
+]
+
+function DoseLabel({ conc, vazao, peso }: { conc: string; vazao: string; peso: string }) {
+  const dose = doseMcgKgMin(conc, vazao, peso)
+  return <Result>Dose: {dose === null ? '--' : dose.toFixed(2)} mcg/kg/min</Result>
+}
+
+function clampInt(v: string, min: number, max: number) {
+  const n = parseInt(v, 10)
+  if (!Number.isFinite(n)) return min
+  return Math.min(max, Math.max(min, n))
+}
+
+function QuantityStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (n: number) => void
+}) {
+  const btn =
+    'flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-xl font-semibold text-foreground active:bg-muted disabled:opacity-40'
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="flex items-center gap-2" role="group" aria-label={label}>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => onChange(Math.max(min, value - 1))}
+          disabled={value <= min}
+          aria-label="Diminuir quantidade"
+        >
+          {'−'}
+        </button>
+        <select
+          className="h-11 flex-1 rounded-md border border-border bg-card px-3 text-center text-base font-semibold"
+          value={value}
+          onChange={(e) => onChange(clampInt(e.target.value, min, max))}
+          aria-label={`${label} (quantidade)`}
+        >
+          {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => onChange(Math.min(max, value + 1))}
+          disabled={value >= max}
+          aria-label="Aumentar quantidade"
+        >
+          {'+'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AtbList({
+  titulo,
+  atbs,
+  peso,
+  hoje,
+  comFim,
+  onChange,
+}: {
+  titulo: string
+  atbs: Atb[]
+  peso: string
+  hoje: string
+  comFim?: boolean
+  onChange: (atbs: Atb[]) => void
+}) {
+  return (
+    <>
+      <QuantityStepper
+        label={`Quantidade de ${titulo.toLowerCase()} (1 a 10)`}
+        value={atbs.length}
+        min={1}
+        max={10}
+        onChange={(n) => onChange(resize(atbs, n, emptyAtb))}
+      />
+      {atbs.map((atb, j) => {
+        const setAtb = (patch: Partial<Atb>) => onChange(atbs.map((a, i) => (i === j ? { ...a, ...patch } : a)))
+        const dias = !comFim && atb.data ? diffDays(atb.data, hoje) : null
+        return (
+          <div key={j} className="flex flex-col gap-3 rounded-md border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-sm">Antibiótico {j + 1}</strong>
+              {dias !== null && dias >= 0 && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
+                  {dias} {dias === 1 ? 'dia' : 'dias'} de uso
+                </span>
+              )}
+            </div>
+            <Field label="Nome">
+              <TextInput
+                aria-label={`Nome do antibiótico ${j + 1}`}
+                value={atb.nome}
+                onChange={(nome) => setAtb({ nome })}
+                placeholder="Ex: Meropenem 1g 8/8h"
+              />
+            </Field>
+            <Grid>
+              <Field label="Data de início">
+                <TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} />
+              </Field>
+              {comFim && (
+                <Field label="Data de finalização">
+                  <TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} />
+                </Field>
+              )}
+            </Grid>
+            <Grid>
+              <TextInput
+                type="number"
+                aria-label="Concentração (mg/ml)"
+                value={atb.conc}
+                onChange={(conc) => setAtb({ conc })}
+                placeholder="Conc (mg/ml)"
+              />
+              <TextInput
+                type="number"
+                aria-label="Vazão (ml/h)"
+                value={atb.vazao}
+                onChange={(vazao) => setAtb({ vazao })}
+                placeholder="Vazão (ml/h)"
+              />
+            </Grid>
+            <DoseLabel conc={atb.conc} vazao={atb.vazao} peso={peso} />
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+export function Terapias({ s, set, update, hoje }: SectionProps) {
+  const mlKg = hidroMlKg(s)
+  const finalizando = atbsFinalizando(s, hoje)
+
+  return (
+    <Section index={1} title="Terapias e Suportes">
+      <Field label="Dieta">
+        <SelectInput
+          value={s.dietaVia}
+          onChange={(dietaVia) => set({ dietaVia })}
+          placeholder="Selecione..."
+          options={DIETAS}
+        />
+      </Field>
+
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
+        <Field label="Hidratação">
+          <SelectInput
+            value={s.hidroVia}
+            onChange={(v) => set({ hidroVia: v as typeof s.hidroVia })}
+            placeholder="Selecione..."
+            options={[
+              { value: 'venosa', label: 'Venosa' },
+              { value: 'oral_gavagem', label: 'Oral / Gavagem' },
+            ]}
+          />
+        </Field>
+        {s.hidroVia === 'venosa' && (
+          <Field label="Tipo de solução">
+            <SelectInput
+              value={s.hidroSol}
+              onChange={(hidroSol) => set({ hidroSol })}
+              options={['RL / RS', 'SF 0,9%', 'Solução Salina', 'Água Livre']}
+            />
+          </Field>
+        )}
+        <Field label="Volume total em 24h (ml)">
+          <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
+        </Field>
+        {mlKg !== null && mlKg > 30 && (
+          <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
+        )}
+        <Alert tone="info">Avaliar diurese</Alert>
+      </div>
+
+      <YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+        <TextInput
+          aria-label="Profilaxia TEV"
+          value={s.tevTxt}
+          onChange={(tevTxt) => set({ tevTxt })}
+          placeholder="Especifique (ex: Enoxaparina 40mg)"
+        />
+      </YesNo>
+
+      <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
+        <TextInput
+          aria-label="Profilaxia LAMG"
+          value={s.lamgTxt}
+          onChange={(lamgTxt) => set({ lamgTxt })}
+          placeholder="Especifique (ex: Omeprazol 40mg)"
+        />
+      </YesNo>
+
+      <YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
+        {finalizando.length > 0 && (
+          <Alert tone="danger">
+            Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
+            {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
+          </Alert>
+        )}
+        <AtbList
+          titulo="Antibióticos atuais"
+          atbs={s.atbs}
+          peso={s.peso}
+          hoje={hoje}
+          onChange={(atbs) => set({ atbs })}
+        />
+      </YesNo>
+
+      <YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim) => set({ atbPrevSim })}>
+        <AtbList
+          titulo="Antibióticos prévios"
+          atbs={s.atbsPrev}
+          peso={s.peso}
+          hoje={hoje}
+          comFim
+          onChange={(atbsPrev) => set({ atbsPrev })}
+        />
+      </YesNo>
+
+      <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
+        <strong className="text-sm">Culturas</strong>
+        {CULTURAS.map((tipo) => {
+          const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
+          const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
+          return <div key={tipo} className="flex flex-col gap-2 border-b border-border/60 pb-2 last:border-0">
+            <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
+            {cultura.on && <Grid>
+              <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
+              <Field label="Resultado / observação"><TextInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} placeholder="Escreva livremente..." /></Field>
+            </Grid>}
+          </div>
+        })}
+      </div>
+
+      <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
+        {DVAS.map((d) => {
+          const inf = s.dva[d.k]
+          const setInf = (patch: Partial<typeof inf>) =>
+            update((p) => ({ ...p, dva: { ...p.dva, [d.k]: { ...p.dva[d.k], ...patch } } }))
+          const vaso = d.k === 'vasopressina'
+          const dose = doseDva(d.k, inf.conc, inf.vazao, s.peso)
+          const unidadeDose = vaso ? 'UI/min' : 'mcg/kg/min'
+          return (
+            <div key={d.k} className="flex flex-col gap-2 rounded-md border border-border bg-card p-3">
+              <strong className="text-sm">{d.n}</strong>
+              <Grid>
+                <Field label={`Conc. (${d.unidade})`}>
+                  <TextInput
+                    type="number"
+                    value={inf.conc}
+                    onChange={(conc) => setInf({ conc })}
+                    placeholder={d.unidade}
+                  />
+                </Field>
+                <Field label="Vazão (ml/h)">
+                  <TextInput type="number" value={inf.vazao} onChange={(vazao) => setInf({ vazao })} placeholder="ml/h" />
+                </Field>
+              </Grid>
+              <Result>
+                Dose: {dose === null ? '--' : dose.toFixed(vaso ? 3 : 2)} {unidadeDose}
+                {!vaso && dose === null && inf.conc && inf.vazao && !s.peso ? ' (informe o peso)' : ''}
+              </Result>
+            </div>
+          )
+        })}
+        <Grid>
+          <Field label="TEC (seg)">
+            <TextInput value={s.tec} onChange={(tec) => set({ tec })} placeholder="Ex: 3s" />
+          </Field>
+          <Field label="Lactato">
+            <TextInput value={s.lactato} onChange={(lactato) => set({ lactato })} placeholder="Valor" />
+          </Field>
+        </Grid>
+      </YesNo>
+
+      <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })}>
+        <span className="text-sm font-medium">Fármacos e vazões</span>
+        <div className="flex flex-col gap-1">
+          {SEDATIVOS.map((f) => {
+            const sed = s.sedo[f.k]
+            const setSed = (patch: Partial<typeof sed>) =>
+              update((p) => ({ ...p, sedo: { ...p.sedo, [f.k]: { ...p.sedo[f.k], ...patch } } }))
+            return (
+              <div key={f.k} className="flex items-center gap-3">
+                <div className="w-32 shrink-0">
+                  <Checkbox checked={sed.on} onChange={(on) => setSed({ on })}>
+                    {f.n}
+                  </Checkbox>
+                </div>
+                {sed.on && (
+                  <TextInput
+                    type="number"
+                    aria-label={`Vazão ${f.n} (ml/h)`}
+                    value={sed.vazao}
+                    onChange={(vazao) => setSed({ vazao })}
+                    placeholder="Vazão (ml/h)"
+                  />
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <Grid>
+          <Field label="Escala RASS">
+            <SelectInput value={s.rass} onChange={(rass) => set({ rass })} placeholder="Selecione..." options={RASS} />
+          </Field>
+          <Field label="Escala BPS">
+            <SelectInput
+              value={s.bps}
+              onChange={(bps) => set({ bps })}
+              placeholder="Selecione..."
+              options={['3', '4', '5', '6', '7', '8', '9', '10']}
+            />
+          </Field>
+        </Grid>
+      </YesNo>
+
+      <YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+        <Field label="Interface">
+          <SelectInput
+            value={s.o2Interface}
+            onChange={(o2Interface) => set({ o2Interface })}
+            options={[
+              'Cateter Nasal',
+              'MNR',
+              { value: 'iot', label: 'IOT' },
+              { value: 'tqt', label: 'TQT' },
+            ]}
+          />
+        </Field>
+        {(s.o2Interface === 'iot' || s.o2Interface === 'tqt') && (
+          <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
+            <Grid>
+              <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>
+              <Field label="Data de troca"><TextInput type="date" value={s.viaAereaTroca} onChange={(viaAereaTroca) => set({ viaAereaTroca })} /></Field>
+            </Grid>
+            <div className="flex flex-wrap gap-4">
+              <Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado })}>Acoplado</Checkbox>
+              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico })}>Sincrônico</Checkbox>
+            </div>
+            <Field label="Modo VM">
+              <SelectInput value={s.vmModo} onChange={(vmModo) => set({ vmModo })} options={['PSV', 'VCV', 'PCV']} />
+            </Field>
+            <TextInput
+              aria-label="Parâmetros VM"
+              value={s.vmParams}
+              onChange={(vmParams) => set({ vmParams })}
+              placeholder="Parâmetros atuais / Ajustes"
+            />
+          </div>
+        )}
+      </YesNo>
+
+      <Grid>
+        <YesNo label="SNG/SNE" value={s.sngSim} onChange={(sngSim) => set({ sngSim })}>
+          <TextInput
+            aria-label="Débito SNG/SNE"
+            value={s.sngDebito}
+            onChange={(sngDebito) => set({ sngDebito })}
+            placeholder="Débito (ml)"
+          />
+          <Field label="Data de implementação"><TextInput type="date" value={s.sngImplante} onChange={(sngImplante) => set({ sngImplante })} /></Field>
+          <Field label="Data de troca"><TextInput type="date" value={s.sngTroca} onChange={(sngTroca) => set({ sngTroca })} /></Field>
+        </YesNo>
+        <div className="flex flex-col gap-2">
+          <YesNo label="SVD" value={s.svdSim} onChange={(svdSim) => set({ svdSim })}>
+            <TextInput
+              aria-label="Débito SVD"
+              value={s.svdDebito}
+              onChange={(svdDebito) => set({ svdDebito })}
+              placeholder="Débito (ml)"
+            />
+            <Field label="Data de implementação"><TextInput type="date" value={s.svdImplante} onChange={(svdImplante) => set({ svdImplante })} /></Field>
+            <Field label="Data de troca"><TextInput type="date" value={s.svdTroca} onChange={(svdTroca) => set({ svdTroca })} /></Field>
+          </YesNo>
+          {!s.svdSim && (
+            <Field label="Diurese sem SVD">
+              <SelectInput value={s.diureseSemSvd} onChange={(diureseSemSvd) => set({ diureseSemSvd: diureseSemSvd as '' | 'anurico' | 'fralda' })} options={['', 'anurico', 'fralda']} />
+            </Field>
+          )}
+          <Field label="Balanço hídrico (ml)">
+            <TextInput value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />
+          </Field>
+        </div>
+      </Grid>
+
+      <YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
+        <TextInput
+          aria-label="CVC"
+          value={s.cvcTxt}
+          onChange={(cvcTxt) => set({ cvcTxt })}
+          placeholder="Local / Sítio / Aspecto"
+        />
+        <Grid>
+          <Field label="Data de implementação"><TextInput type="date" value={s.cvcImplante} onChange={(cvcImplante) => set({ cvcImplante })} /></Field>
+          <Field label="Data de troca"><TextInput type="date" value={s.cvcTroca} onChange={(cvcTroca) => set({ cvcTroca })} /></Field>
+        </Grid>
+      </YesNo>
+
+      <YesNo label="Outros dispositivos" value={s.outrosDispositivosSim} onChange={(outrosDispositivosSim) => set({ outrosDispositivosSim })}>
+        <QuantityStepper label="Quantidade (1 a 5)" value={s.outrosDispositivos.length} min={1} max={5} onChange={(n) => update((p) => ({ ...p, outrosDispositivos: resize(p.outrosDispositivos, n, () => '') }))} />
+        {s.outrosDispositivos.map((dispositivo, j) => <TextInput key={j} aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} />)}
+      </YesNo>
+
+      <YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
+        <QuantityStepper
+          label="Quantidade de drenos (1 a 5)"
+          value={s.drenos.length}
+          min={1}
+          max={5}
+          onChange={(n) => update((p) => ({ ...p, drenos: resize(p.drenos, n, () => '') }))}
+        />
+        {s.drenos.map((d, j) => (
+          <TextInput
+            key={j}
+            aria-label={`Dreno ${j + 1} débito`}
+            value={d}
+            onChange={(v) => update((p) => ({ ...p, drenos: p.drenos.map((x, i) => (i === j ? v : x)) }))}
+            placeholder={`Dreno ${j + 1} - Débito (ml)`}
+          />
+        ))}
+      </YesNo>
+
+      <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim) => set({ hdSim })}>
+        <TextInput
+          aria-label="Hemodiálise"
+          value={s.hdTxt}
+          onChange={(hdTxt) => set({ hdTxt })}
+          placeholder="Valor / UF em ml"
+        />
+      </YesNo>
+    </Section>
+  )
+}
