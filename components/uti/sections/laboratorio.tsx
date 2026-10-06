@@ -1,0 +1,138 @@
+import { calcTfg, hbBaixa, type LeitoState } from '@/lib/uti'
+import { Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
+import type { SectionProps } from '../types'
+
+type LabKey = 'plaquetas' | 'magnesio' | 'tp' | 'ttpa' | 'tgo' | 'tgp' | 'ureia' | 'sodio' | 'potassio'
+
+const LABS: { k: LabKey; label: string }[] = [
+  { k: 'plaquetas', label: 'Plaquetas' },
+  { k: 'magnesio', label: 'Magnésio' },
+  { k: 'tp', label: 'TP' },
+  { k: 'ttpa', label: 'TTPA' },
+  { k: 'tgo', label: 'TGO' },
+  { k: 'tgp', label: 'TGP' },
+  { k: 'ureia', label: 'Ureia' },
+  { k: 'sodio', label: 'Sódio' },
+  { k: 'potassio', label: 'Potássio' },
+]
+
+const GASO: { k: keyof LeitoState['gaso']; label: string }[] = [
+  { k: 'ph', label: 'pH' },
+  { k: 'pco2', label: 'pCO2' },
+  { k: 'po2', label: 'pO2' },
+  { k: 'hco3', label: 'HCO3' },
+  { k: 'be', label: 'BE' },
+]
+
+const TC: { k: keyof LeitoState['tc']; label: string }[] = [
+  { k: 'cranio', label: 'Crânio' },
+  { k: 'torax', label: 'Tórax' },
+  { k: 'abdomen', label: 'Abdômen' },
+]
+
+export function Laboratorio({ s, set, update }: SectionProps) {
+  const tfg = calcTfg(s)
+
+  return (
+    <Section index={3} title="Laboratório e Imagem">
+      <Grid>
+        <Field label="Hb">
+          <TextInput type="number" step="0.1" value={s.hb} onChange={(hb) => set({ hb })} />
+        </Field>
+        {hbBaixa(s.hb) && (
+          <Field label="Hematócrito (Ht)">
+            <TextInput type="number" step="0.1" value={s.ht} onChange={(ht) => set({ ht })} />
+          </Field>
+        )}
+      </Grid>
+
+      <Grid>
+        <Field label="Leucócitos">
+          <TextInput type="number" value={s.leuco} onChange={(leuco) => set({ leuco })} />
+        </Field>
+        <Field label="Padrão leucocitário">
+          <SelectInput
+            value={s.padraoLeuco}
+            onChange={(padraoLeuco) => set({ padraoLeuco })}
+            placeholder="Selecione..."
+            options={['Ascensão', 'Descendência', 'Manutenção']}
+          />
+        </Field>
+      </Grid>
+
+      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-3">
+        <Field label="Creatinina">
+          <TextInput type="number" step="0.01" value={s.creat} onChange={(creat) => set({ creat })} />
+        </Field>
+        <Result tone="success">
+          {tfg === null ? 'TFG: aguardando dados' : `TFG (Cockcroft-Gault): ${tfg.toFixed(1)} mL/min`}
+        </Result>
+      </div>
+
+      <Grid cols={3}>
+        {LABS.map((l) => (
+          <Field key={l.k} label={l.label}>
+            <TextInput value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
+          </Field>
+        ))}
+      </Grid>
+
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
+        <Grid cols={5}>
+          {GASO.map((g) => (
+            <TextInput
+              key={g.k}
+              aria-label={g.label}
+              placeholder={g.label}
+              value={s.gaso[g.k]}
+              onChange={(v) => update((p) => ({ ...p, gaso: { ...p.gaso, [g.k]: v } }))}
+            />
+          ))}
+        </Grid>
+      </fieldset>
+
+      <YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
+        <Field label="Data">
+          <TextInput type="date" value={s.rxData} onChange={(rxData) => set({ rxData })} />
+        </Field>
+        <Field label="Achados da radiografia">
+          <TextArea
+            value={s.rxAchados}
+            onChange={(rxAchados) => set({ rxAchados })}
+            placeholder="Descreva os achados da radiografia..."
+          />
+        </Field>
+      </YesNo>
+
+      <YesNo label="Tomografia" value={s.tcSim} onChange={(tcSim) => set({ tcSim })}>
+        {TC.map((t) => {
+          const reg = s.tc[t.k]
+          const setReg = (patch: Partial<typeof reg>) =>
+            update((p) => ({ ...p, tc: { ...p.tc, [t.k]: { ...p.tc[t.k], ...patch } } }))
+          return (
+            <div key={t.k} className="flex items-center gap-3">
+              <div className="w-28 shrink-0">
+                <Checkbox checked={reg.on} onChange={(on) => setReg({ on })}>
+                  {t.label}
+                </Checkbox>
+              </div>
+              <TextInput
+                type="date"
+                aria-label={`Data tomografia ${t.label}`}
+                value={reg.data}
+                onChange={(data) => setReg({ data })}
+              />
+            </div>
+          )
+        })}
+        <TextArea
+          aria-label="Laudo das tomografias"
+          value={s.tcLaudo}
+          onChange={(tcLaudo) => set({ tcLaudo })}
+          placeholder="Laudo / descrição das tomografias"
+        />
+      </YesNo>
+    </Section>
+  )
+}
