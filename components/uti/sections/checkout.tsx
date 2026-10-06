@@ -1,0 +1,97 @@
+'use client'
+
+import { useState } from 'react'
+import { CheckCircle2, XCircle } from 'lucide-react'
+import { checkoutItens } from '@/lib/uti'
+import { cn } from '@/lib/utils'
+import { Section } from '../form'
+import type { SectionProps } from '../types'
+
+export function Checkout({ s, update, hoje }: SectionProps) {
+  const [confirmando, setConfirmando] = useState<string | null>(null)
+  const itens = checkoutItens(s, hoje)
+  const feitos = itens.filter((i) => s.checkout[i.id]).length
+
+  const marcar = (id: string, v: boolean) => {
+    update((st) => ({ ...st, checkout: { ...st.checkout, [id]: v } }))
+    setConfirmando(null)
+  }
+
+  return (
+    <Section index={8} title="Checkout de Pendências">
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {feitos} de {itens.length} concluídas
+      </p>
+      <ul className="flex flex-col gap-2">
+        {itens.map((item) => {
+          const ok = !!s.checkout[item.id]
+          const pedindo = confirmando === item.id
+          return (
+            <li
+              key={item.id}
+              className={cn(
+                'flex flex-col gap-3 rounded-md border p-3 transition-colors',
+                ok ? 'border-success/40 bg-success/10' : 'border-border bg-card',
+              )}
+            >
+              <div className="flex items-start gap-3">
+                {ok ? (
+                  <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-success" aria-hidden="true" />
+                ) : (
+                  <XCircle className="mt-0.5 size-6 shrink-0 text-destructive" aria-hidden="true" />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-medium">{item.titulo}</span>
+                  {item.detalhe && <span className="text-sm text-muted-foreground">{item.detalhe}</span>}
+                  <span className={cn('text-sm font-semibold', ok ? 'text-success' : 'text-destructive')}>
+                    {ok ? 'Pendência sanada' : 'Aguarda pendência'}
+                  </span>
+                </div>
+              </div>
+
+              {pedindo ? (
+                <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/15 p-3">
+                  <p className="text-sm font-medium text-warning-foreground">
+                    {ok ? `Reabrir "${item.titulo}"?` : `Confirma que "${item.titulo}" foi realizada?`}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmando(null)}
+                      className="h-11 flex-1 rounded-md border border-border bg-card text-sm font-medium"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => marcar(item.id, !ok)}
+                      className={cn(
+                        'h-11 flex-1 rounded-md text-sm font-semibold text-white',
+                        ok ? 'bg-destructive' : 'bg-success',
+                      )}
+                    >
+                      {ok ? 'Sim, reabrir' : 'Sim, confirmar'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmando(item.id)}
+                  className={cn(
+                    'h-11 rounded-md text-sm font-semibold',
+                    ok
+                      ? 'border border-border bg-card text-muted-foreground'
+                      : 'bg-primary text-primary-foreground',
+                  )}
+                >
+                  {ok ? 'Desfazer' : 'Marcar como realizada'}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
+  )
+}
