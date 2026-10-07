@@ -16,15 +16,17 @@ import { Checkout } from './sections/checkout'
 import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Identificacao } from './sections/identificacao'
-import { Terapias } from './sections/terapias'
+import { ProfilaxiasAtb, Terapias } from './sections/terapias'
 import { Controles } from './sections/controles'
 import { Laboratorio } from './sections/laboratorio'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
 
-export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
+export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: number; hoje: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
   const [s, setState] = useState<LeitoState>(createLeito)
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = active ?? localOpen
+  const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
 
@@ -76,7 +78,7 @@ export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           className={cn(
             'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
@@ -146,14 +148,14 @@ export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
         <div className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border bg-muted/40 p-2">
           <span className="shrink-0 text-xs font-semibold text-muted-foreground">Ir para leito:</span>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
+            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3">
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
           <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
-          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Laboratorio {...sectionProps} /><Prescricao {...sectionProps} /><AvaliacaoPreviaEspecialistas {...sectionProps} /></div>
-          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Pendencias {...sectionProps} /><Problemas {...sectionProps} /><Metas {...sectionProps} /></div>
-          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Condutas {...sectionProps} /><Checkout {...sectionProps} /><div /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Pendencias {...sectionProps} /><Problemas {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Metas {...sectionProps} /><Condutas {...sectionProps} /><Checkout {...sectionProps} /></div>
         </div>
 
         <button
