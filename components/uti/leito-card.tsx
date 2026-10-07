@@ -63,6 +63,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
           setSyncStatus('salvo')
         } else if(!dirtyRef.current && !stored && !remote?.dados) setSyncStatus('salvo')
         else if(!dirtyRef.current && remote?.dados) setSyncStatus('salvo')
+        else if(stored && !remote?.dados && !dirtyRef.current){dirtyRef.current=true;setSyncStatus('pendente');setModifiedAt(Date.now())}
       }catch{if(!cancelled)setSyncStatus('erro')}
     }
     pull()
