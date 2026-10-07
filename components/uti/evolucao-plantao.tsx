@@ -1,7 +1,7 @@
 'use client'
 
 import { FileDown } from 'lucide-react'
-import { SEDATIVOS, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 
 function esc(value: string) {
@@ -55,20 +55,16 @@ function respiratoryText(s: LeitoState) {
 }
 
 function sedationText(s: LeitoState) {
-  const rass = 'RASS ' + informed(s.rass)
-  const bps = 'BPS ' + informed(s.bps)
-
-  if (!s.sedoSim) return 'SEM SEDOANALGESIA, ' + rass + ', ' + bps
-
-  const drugs = SEDATIVOS
-    .filter((item) => s.sedo[item.k]?.on)
-    .map((item) => {
-      const rate = s.sedo[item.k]?.vazao
-      return rate ? item.n + ' ' + rate + ' ML/H' : item.n
-    })
-
-  const detail = drugs.length ? ' COM ' + drugs.join(', ').toUpperCase() : ''
-  return 'EM SEDOANALGESIA' + detail + ', ' + rass + ', ' + bps
+  const pupilas = s.pupilas ? ', PUPILAS ' + s.pupilas.toUpperCase() : ''
+  if (!s.sedoSim) {
+    const g = glasgowTotal(s)
+    return (g !== null ? 'GLASGOW ' + g : 'GLASGOW NÃO INFORMADO') + (s.neuroDescricao ? ', ' + s.neuroDescricao.toUpperCase() : '') + pupilas
+  }
+  const drugs = SEDATIVOS.filter((item) => s.sedo[item.k]?.on).map((item) => {
+    const rate=s.sedo[item.k]?.vazao
+    return item.n + (rate ? ' ' + rate + ' ML/H' : '')
+  })
+  return 'EM SEDOANALGESIA' + (drugs.length ? ' COM ' + drugs.join(', ').toUpperCase() : '') + (s.rass ? ', RASS ' + s.rass.split(' ')[0] : '') + (s.bps ? ', BPS ' + s.bps : '') + pupilas
 }
 
 function glucoseText(s: LeitoState) {
@@ -95,11 +91,10 @@ function evolutionText(s: LeitoState) {
 
   sections.push(respiratoryText(s))
   sections.push(sedationText(s))
-  sections.push(
-    s.dvaSim
-      ? 'EM USO DE DROGAS VASOATIVAS'
-      : 'HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS',
-  )
+  if (s.dvaSim) {
+    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];return x&&(x.conc||x.vazao)?[d.n.toUpperCase()+(x.conc?' '+x.conc+' '+d.unidade.toUpperCase():'')+(x.vazao?' A '+x.vazao+' ML/H':'')]:[]})
+    sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
+  } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
   if (s.febreSim) {
@@ -132,16 +127,16 @@ function evolutionText(s: LeitoState) {
   sections.push(nutrition.join(', '))
 
   const labs: string[] = [
-    'HEMOGLOBINA ' + informed(s.hb),
-    'LEUCÓCITOS ' + informed(s.leuco) + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''),
-    'SÓDIO ' + informed(s.sodio),
-    'POTÁSSIO ' + informed(s.potassio),
-    'MAGNÉSIO ' + informed(s.magnesio),
+    'HEMOGLOBINA ' + informed(s.hb) + ' G/DL',
+    'LEUCÓCITOS ' + informed(s.leuco) + ' /MM³' + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''),
+    'SÓDIO ' + informed(s.sodio) + ' MEQ/L',
+    'POTÁSSIO ' + informed(s.potassio) + ' MEQ/L',
+    'MAGNÉSIO ' + informed(s.magnesio) + ' MG/DL',
   ]
   const gas = gasometryText(s)
   if (gas) labs.push(gas)
-  labs.push('CREATININA ' + informed(s.creat))
-  labs.push('UREIA ' + informed(s.ureia))
+  labs.push('CREATININA ' + informed(s.creat) + ' MG/DL')
+  labs.push('UREIA ' + informed(s.ureia) + ' MG/DL')
   sections.push('AO LABORATÓRIO: ' + labs.join(', '))
 
   return sections.join('. ') + '.'
