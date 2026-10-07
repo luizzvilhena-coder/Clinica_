@@ -70,7 +70,7 @@ export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+    <article id={`leito-${numero}`} className="scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <h2>
         <button
           type="button"
@@ -142,18 +142,19 @@ export function LeitoCard({ numero, hoje }: { numero: number; hoje: string }) {
         </button>
       </h2>
 
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-8 p-4">
-        <Identificacao {...sectionProps} />
-        <Terapias {...sectionProps} />
-        <Controles {...sectionProps} />
-        <Laboratorio {...sectionProps} />
-        <Prescricao {...sectionProps} />
-        <AvaliacaoPreviaEspecialistas {...sectionProps} />
-        <Pendencias {...sectionProps} />
-        <Problemas {...sectionProps} />
-        <Metas {...sectionProps} />
-        <Condutas {...sectionProps} />
-        <Checkout {...sectionProps} />
+      <div id={bodyId} hidden={!open} className="p-4">
+        <div className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border bg-muted/40 p-2">
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">Ir para leito:</span>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
+          ))}
+        </div>
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3">
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Laboratorio {...sectionProps} /><Prescricao {...sectionProps} /><AvaliacaoPreviaEspecialistas {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Pendencias {...sectionProps} /><Problemas {...sectionProps} /><Metas {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Condutas {...sectionProps} /><Checkout {...sectionProps} /><div /></div>
+        </div>
 
         <button
           type="button"
