@@ -35,18 +35,30 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   useEffect(() => {
     let cancelled = false
     const stored = loadLeito(numero)
-    if (stored) {
-      // O aparelho que já tem a passagem preenchida é a fonte inicial:
-      // envia primeiro ao servidor para não deixar um registro remoto antigo sobrescrever dados atuais.
-      setState(stored.data)
-      setSavedAt(stored.savedAt)
-      fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stored.data,savedAt:stored.savedAt})}).catch(()=>{})
-    } else {
-      fetch('/api/leito?numero='+numero,{cache:'no-store'})
-        .then(r=>r.ok?r.json():null)
-        .then(remote=>{if(cancelled||!remote?.dados)return;setState(remote.dados);setSavedAt(Number(remote.saved_at));saveLeito(numero,remote.dados,Number(remote.saved_at))})
-        .catch(()=>{})
-    }
+    // Sempre consulta o servidor também. Assim, Previews (que têm outro domínio e
+    // localStorage vazio) carregam a mesma passagem salva pelo Production.
+    fetch('/api/leito?numero='+numero,{cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(remote=>{
+        if(cancelled)return
+        const remoteAt=Number(remote?.saved_at||0)
+        if(remote?.dados && (!stored || remoteAt >= stored.savedAt)){
+          setState(remote.dados)
+          setSavedAt(remoteAt)
+          saveLeito(numero,remote.dados,remoteAt)
+          return
+        }
+        if(stored){
+          setState(stored.data)
+          setSavedAt(stored.savedAt)
+          fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stored.data,savedAt:stored.savedAt})}).catch(()=>{})
+        }
+      })
+      .catch(()=>{
+        if(cancelled||!stored)return
+        setState(stored.data)
+        setSavedAt(stored.savedAt)
+      })
     setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => { cancelled=true; clearInterval(id) }
