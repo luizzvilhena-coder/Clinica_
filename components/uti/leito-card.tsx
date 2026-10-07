@@ -35,6 +35,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
+  const versionRef = useRef(0)
   const loadedRef = useRef(false)
   const dirtyRef = useRef(false)
   const stateRef = useRef(s)
@@ -50,6 +51,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
         const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao consultar Supabase')
         const remote=await response.json()
+        if(remote?.versao!=null && !dirtyRef.current)versionRef.current=Number(remote.versao)
         if(cancelled)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
         const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
@@ -80,10 +82,11 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
     if(!dirtyRef.current)return
     const t=window.setTimeout(async()=>{
       try{
-        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt,modifiedAt})})
+        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt,versao:versionRef.current})})
         if(!r.ok)throw Error('Falha ao salvar')
         const result=await r.json()
         if(result.kept==='remote'){setSyncStatus('erro');return}
+        versionRef.current=Number(result.versao)
         dirtyRef.current=false
         setSyncStatus('salvo')
       }catch{setSyncStatus('erro')}
@@ -97,6 +100,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
     setState(createLeito())
     setSavedAt(null)
     setModifiedAt(0)
+    versionRef.current=0
     dirtyRef.current=false
     localStorage.removeItem('uti-painel:modified-'+numero)
   }, [numero])
