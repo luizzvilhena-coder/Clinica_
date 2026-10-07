@@ -5,6 +5,7 @@ import type { SectionProps } from '../types'
 export function Identificacao({ s, set }: SectionProps) {
   return (
     <div className="flex flex-col gap-3">
+      <Field label="Iniciais do paciente"><TextInput value={s.iniciais ?? ''} onChange={(iniciais) => set({ iniciais })} placeholder="Ex: J.S.A." /></Field>
       <Field label="Diagnóstico">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
