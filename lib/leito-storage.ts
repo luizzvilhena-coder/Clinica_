@@ -35,6 +35,7 @@ export function loadLeito(numero: number): Stored | null {
         dva: { ...defaults.dva, ...(legacy.dva ?? {}) },
         sedo: { ...defaults.sedo, ...(legacy.sedo ?? {}) },
         culturas: { ...defaults.culturas, ...(legacy.culturas ?? {}) },
+        outrasCulturas: Array.isArray(legacy.outrasCulturas) && legacy.outrasCulturas.length ? legacy.outrasCulturas : [{ texto: '', data: '' }],
         outrosDispositivos: Array.isArray(legacy.outrosDispositivos) && legacy.outrosDispositivos.length ? legacy.outrosDispositivos : [''],
         outrosDispositivosDatas: Array.isArray(legacy.outrosDispositivosDatas) && legacy.outrosDispositivosDatas.length ? legacy.outrosDispositivosDatas : [''],
       },
