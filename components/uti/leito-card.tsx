@@ -197,7 +197,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
           className="flex snap-x snap-mandatory items-start gap-0 overflow-x-auto overscroll-x-contain pb-3"
         >
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
-          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-[0.9fr_0.9fr_1.2fr]"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
+          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Problemas {...sectionProps} /><Pendencias {...sectionProps} /></div>
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Condutas {...sectionProps} /><Metas {...sectionProps} /><Checkout {...sectionProps} /></div>
         </div>
