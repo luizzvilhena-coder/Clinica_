@@ -9,6 +9,7 @@ import {
   doseMcgKgMin,
   emptyAtb,
   hidroMlKg,
+  glasgowTotal,
   resize,
   type Atb,
 } from '@/lib/uti'
@@ -217,51 +218,6 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         <Alert tone="info">Avaliar diurese</Alert>
       </div>
 
-      <YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <TextInput
-          aria-label="Profilaxia TEV"
-          value={s.tevTxt}
-          onChange={(tevTxt) => set({ tevTxt })}
-          placeholder="Especifique (ex: Enoxaparina 40mg)"
-        />
-      </YesNo>
-
-      <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
-        <TextInput
-          aria-label="Profilaxia LAMG"
-          value={s.lamgTxt}
-          onChange={(lamgTxt) => set({ lamgTxt })}
-          placeholder="Especifique (ex: Omeprazol 40mg)"
-        />
-      </YesNo>
-
-      <YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
-        {finalizando.length > 0 && (
-          <Alert tone="danger">
-            Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
-            {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
-          </Alert>
-        )}
-        <AtbList
-          titulo="Antibióticos atuais"
-          atbs={s.atbs}
-          peso={s.peso}
-          hoje={hoje}
-          onChange={(atbs) => set({ atbs })}
-        />
-      </YesNo>
-
-      <YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim) => set({ atbPrevSim })}>
-        <AtbList
-          titulo="Antibióticos prévios"
-          atbs={s.atbsPrev}
-          peso={s.peso}
-          hoje={hoje}
-          comFim
-          onChange={(atbsPrev) => set({ atbsPrev })}
-        />
-      </YesNo>
-
       <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Culturas</strong>
         {CULTURAS.map((tipo) => {
@@ -345,20 +301,24 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             )
           })}
         </div>
-        <Grid>
-          <Field label="Escala RASS">
-            <SelectInput value={s.rass} onChange={(rass) => set({ rass })} placeholder="Selecione..." options={RASS} />
-          </Field>
-          <Field label="Escala BPS">
-            <SelectInput
-              value={s.bps}
-              onChange={(bps) => set({ bps })}
-              placeholder="Selecione..."
-              options={['3', '4', '5', '6', '7', '8', '9', '10']}
-            />
-          </Field>
-        </Grid>
       </YesNo>
+
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
+        <strong className="text-sm">Avaliação neurológica</strong>
+        {s.sedoSim ? <Grid>
+          <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
+          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10']}/></Field>
+        </Grid> : <>
+          <Grid cols={3}>
+            <Field label="Glasgow ocular"><SelectInput value={s.glasgowOcular} onChange={(glasgowOcular)=>set({glasgowOcular})} placeholder="O" options={[{value:'4',label:'4 — Espontânea'},{value:'3',label:'3 — À voz'},{value:'2',label:'2 — À pressão'},{value:'1',label:'1 — Ausente'}]}/></Field>
+            <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'}]}/></Field>
+            <Field label="Glasgow motora"><SelectInput value={s.glasgowMotora} onChange={(glasgowMotora)=>set({glasgowMotora})} placeholder="M" options={[{value:'6',label:'6 — Obedece comandos'},{value:'5',label:'5 — Localiza'},{value:'4',label:'4 — Flexão normal'},{value:'3',label:'3 — Flexão anormal'},{value:'2',label:'2 — Extensão'},{value:'1',label:'1 — Ausente'}]}/></Field>
+          </Grid>
+          <Result>Glasgow total: {glasgowTotal(s) ?? '--'}</Result>
+          <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
+        </>}
+        <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
+      </div>
 
       <YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <Field label="Interface">
@@ -409,23 +369,13 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </YesNo>
         <div className="flex flex-col gap-2">
           <YesNo label="SVD" value={s.svdSim} onChange={(svdSim) => set({ svdSim })}>
-            <TextInput
-              aria-label="Débito SVD"
-              value={s.svdDebito}
-              onChange={(svdDebito) => set({ svdDebito })}
-              placeholder="Débito (ml)"
-            />
             <Field label="Data de implementação"><TextInput type="date" value={s.svdImplante} onChange={(svdImplante) => set({ svdImplante })} /></Field>
-            <Field label="Data de troca"><TextInput type="date" value={s.svdTroca} onChange={(svdTroca) => set({ svdTroca })} /></Field>
           </YesNo>
           {!s.svdSim && (
             <Field label="Diurese sem SVD">
               <SelectInput value={s.diureseSemSvd} onChange={(diureseSemSvd) => set({ diureseSemSvd: diureseSemSvd as '' | 'anurico' | 'fralda' })} options={['', 'anurico', 'fralda']} />
             </Field>
           )}
-          <Field label="Balanço hídrico (ml)">
-            <TextInput value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />
-          </Field>
         </div>
       </Grid>
 
@@ -474,6 +424,59 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           placeholder="Valor / UF em ml"
         />
       </YesNo>
+    </Section>
+  )
+}
+
+export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
+  const finalizando = atbsFinalizando(s, hoje)
+  return (
+    <Section index={4} title="Profilaxias e Antibióticos">
+      <YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+        <TextInput
+          aria-label="Profilaxia TEV"
+          value={s.tevTxt}
+          onChange={(tevTxt) => set({ tevTxt })}
+          placeholder="Especifique (ex: Enoxaparina 40mg)"
+        />
+      </YesNo>
+
+      <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
+        <TextInput
+          aria-label="Profilaxia LAMG"
+          value={s.lamgTxt}
+          onChange={(lamgTxt) => set({ lamgTxt })}
+          placeholder="Especifique (ex: Omeprazol 40mg)"
+        />
+      </YesNo>
+
+      <YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
+        {finalizando.length > 0 && (
+          <Alert tone="danger">
+            Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
+            {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
+          </Alert>
+        )}
+        <AtbList
+          titulo="Antibióticos atuais"
+          atbs={s.atbs}
+          peso={s.peso}
+          hoje={hoje}
+          onChange={(atbs) => set({ atbs })}
+        />
+      </YesNo>
+
+      <YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim) => set({ atbPrevSim })}>
+        <AtbList
+          titulo="Antibióticos prévios"
+          atbs={s.atbsPrev}
+          peso={s.peso}
+          hoje={hoje}
+          comFim
+          onChange={(atbsPrev) => set({ atbsPrev })}
+        />
+      </YesNo>
+
     </Section>
   )
 }
