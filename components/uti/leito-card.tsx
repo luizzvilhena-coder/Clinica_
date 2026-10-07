@@ -184,7 +184,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
             <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        <button type="button" onClick={()=>setSeletorTopicos(true)} className="mb-3 flex h-11 w-full items-center justify-center rounded-lg border border-primary bg-primary/10 text-sm font-bold text-primary">Ir para tópico deste leito</button>
+        <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-20 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border border-primary bg-card px-5 text-sm font-bold text-primary shadow-xl">Ir para tópico deste leito</button>
         {seletorTopicos && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={()=>setSeletorTopicos(false)}>
           <div className="w-full max-w-md rounded-xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
@@ -205,7 +205,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
           className="flex snap-x snap-mandatory items-start gap-0 overflow-x-auto overscroll-x-contain pb-3"
         >
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
-          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-[repeat(3,minmax(0,1fr))] [&>*]:min-w-0 [&>*]:w-full [&>*]:max-w-full [&_input]:min-w-0 [&_select]:min-w-0 [&_fieldset]:min-w-0 [&_.grid]:min-w-0"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
+          <div className="grid w-full min-w-0 shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-2 self-start [&>*]:min-w-0 [&>*]:w-full [&>*]:max-w-full [&_input]:min-w-0 [&_select]:min-w-0 [&_fieldset]:min-w-0 [&_.grid]:min-w-0"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Problemas {...sectionProps} /><Pendencias {...sectionProps} /></div>
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Condutas {...sectionProps} /><Metas {...sectionProps} /><Checkout {...sectionProps} /></div>
         </div>
