@@ -251,6 +251,15 @@ function ManejadoToggle({ checked, onChange, label }: { checked: boolean; onChan
 export function Problemas({ s, set, update, hoje }: SectionProps) {
   const auto = computeAutoProblems(s)
   const procAmanha = procedimentoAmanha(s, hoje)
+  const n = (v: string) => {
+    const x = Number(v.replace(',', '.'))
+    return Number.isFinite(x) ? x : null
+  }
+  const dhelAlteracoes = [
+    s.sodio !== '' && n(s.sodio)! < 135 ? 'Hiponatremia' : s.sodio !== '' && n(s.sodio)! > 145 ? 'Hipernatremia' : '',
+    s.potassio !== '' && n(s.potassio)! < 3.5 ? 'Hipocalemia' : s.potassio !== '' && n(s.potassio)! > 5.1 ? 'Hipercalemia' : '',
+    s.magnesio !== '' && n(s.magnesio)! < 1.7 ? 'Hipomagnesemia' : s.magnesio !== '' && n(s.magnesio)! > 2.4 ? 'Hipermagnesemia' : '',
+  ].filter(Boolean)
 
   return (
     <Section index={7} title="Problemas Ativos">
@@ -274,7 +283,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                       }))
                     }
                   >
-                    {p.label}
+                    {p.k === 'dhel' && dhelAlteracoes.length ? `DHEL — ${dhelAlteracoes.join(', ')}` : p.label}
                     {auto[p.k] && <AutoTag />}
                   </Checkbox>
                 </div>
