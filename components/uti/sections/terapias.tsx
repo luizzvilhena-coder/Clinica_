@@ -230,6 +230,10 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             </Grid>}
           </div>
         })}
+        <div className="mt-2 border-t border-border pt-3">
+          <QuantityStepper label="Outras culturas (1 a 10)" value={s.outrasCulturas?.length || 1} min={1} max={10} onChange={(n)=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],n,()=>({texto:'',data:''}))}))}/>
+          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
+        </div>
       </div>
 
       <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
