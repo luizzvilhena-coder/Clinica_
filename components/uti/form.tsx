@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
-  'w-full rounded-md border border-input bg-card px-2.5 text-[11px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -248,10 +248,10 @@ export function Section({ index, title, children }: { index: number; title: stri
   const [open, setOpen] = useState(true)
   return (
     <section className="min-w-0 rounded-lg border border-border bg-card shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-9 w-full items-center gap-2 px-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <span className="flex size-5 items-center justify-center rounded bg-primary/10 text-[10px] text-primary">{index}</span>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-6 gap-1.5 px-2')} text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-4 text-[8px]')}>{index}</span>
         <span className="flex-1">{title}</span>
-        <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
       </button>
       {open && <div className="flex flex-col gap-3 border-t border-border p-3">{children}</div>}
     </section>
