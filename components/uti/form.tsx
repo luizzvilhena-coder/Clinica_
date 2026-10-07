@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
-  'w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'w-full rounded-md border border-input bg-card px-2.5 text-[11px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -21,7 +21,7 @@ export function Field({
 }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <span className="text-[13px] font-medium text-foreground">{label}</span>
+      <span className="text-[11px] font-medium text-foreground">{label}</span>
       {children}
     </label>
   )
@@ -59,7 +59,7 @@ export function TextInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
-      className={cn(controlBase, 'h-11', className)}
+      className={cn(controlBase, 'h-9', className)}
     />
   )
 }
@@ -82,7 +82,7 @@ export function TextArea({
       aria-label={ariaLabel}
       rows={3}
       onChange={(e) => onChange(e.target.value.toUpperCase())}
-      className={cn(controlBase, 'min-h-24 py-2')}
+      className={cn(controlBase, 'min-h-20 py-2')}
     />
   )
 }
@@ -105,7 +105,7 @@ export function SelectInput({
       value={value}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(controlBase, 'h-11 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
+      className={cn(controlBase, 'h-9 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
       style={{
         backgroundImage:
           "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
@@ -138,7 +138,7 @@ export function Segmented<T extends string>({
   const id = useId()
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
-      <span id={id} className="text-sm font-medium text-foreground">
+      <span id={id} className="text-[11px] font-medium text-foreground">
         {label}
       </span>
       <div className="flex rounded-md border border-input bg-muted p-1">
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-9 flex-1 rounded-[calc(var(--radius)-4px)] text-sm font-medium transition-colors',
+                'h-8 flex-1 rounded-[calc(var(--radius)-4px)] text-[11px] font-medium transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -232,7 +232,7 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px]">
+    <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[11px]">
       <input
         type="checkbox"
         checked={checked}
@@ -248,12 +248,12 @@ export function Section({ index, title, children }: { index: number; title: stri
   const [open, setOpen] = useState(true)
   return (
     <section className="min-w-0 rounded-lg border border-border bg-card shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <span className="flex size-6 items-center justify-center rounded bg-primary/10 text-[11px] text-primary">{index}</span>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-9 w-full items-center gap-2 px-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="flex size-5 items-center justify-center rounded bg-primary/10 text-[10px] text-primary">{index}</span>
         <span className="flex-1">{title}</span>
         <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
       </button>
-      {open && <div className="flex flex-col gap-4 border-t border-border p-3">{children}</div>}
+      {open && <div className="flex flex-col gap-3 border-t border-border p-3">{children}</div>}
     </section>
   )
 }
@@ -262,7 +262,7 @@ export function Result({ tone = 'danger', children }: { tone?: 'danger' | 'succe
   return (
     <p
       className={cn(
-        'text-[13px] font-semibold tabular-nums',
+        'text-[11px] font-semibold tabular-nums',
         tone === 'danger' ? 'text-destructive' : 'text-success',
       )}
       aria-live="polite"
@@ -295,4 +295,16 @@ export function Alert({
       <span>{children}</span>
     </p>
   )
+}
+
+export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string }) {
+  const id=useId()
+  const q=value.trim().toLowerCase()
+  const filtered=q ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,10) : []
+  return <div className="relative">
+    <TextInput value={value} onChange={onChange} placeholder={placeholder} aria-label={ariaLabel}/>
+    {q && filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
+      {filtered.map(x=><button key={x} type="button" onClick={()=>onChange(x.toUpperCase())} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[11px] last:border-0 hover:bg-muted">{x}</button>)}
+    </div>}
+  </div>
 }
