@@ -2,13 +2,14 @@ import { calcTfg, hbBaixa, type LeitoState } from '@/lib/uti'
 import { Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
-type LabKey = 'plaquetas' | 'magnesio' | 'tp' | 'ttpa' | 'tgo' | 'tgp' | 'ureia' | 'sodio' | 'potassio'
+type LabKey = 'plaquetas' | 'magnesio' | 'tp' | 'ttpa' | 'inr' | 'tgo' | 'tgp' | 'ureia' | 'sodio' | 'potassio'
 
 const LABS: { k: LabKey; label: string }[] = [
   { k: 'plaquetas', label: 'Plaquetas' },
   { k: 'magnesio', label: 'Magnésio' },
   { k: 'tp', label: 'TP' },
   { k: 'ttpa', label: 'TTPA' },
+  { k: 'inr', label: 'INR' },
   { k: 'tgo', label: 'TGO' },
   { k: 'tgp', label: 'TGP' },
   { k: 'ureia', label: 'Ureia' },
@@ -72,7 +73,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
       <Grid cols={3}>
         {LABS.map((l) => (
           <Field key={l.k} label={l.label}>
-            <TextInput value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
+            <TextInput type="number" step="0.01" value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
           </Field>
         ))}
       </Grid>
@@ -84,6 +85,8 @@ export function Laboratorio({ s, set, update }: SectionProps) {
             <TextInput
               key={g.k}
               aria-label={g.label}
+              type="number"
+              step="0.01"
               placeholder={g.label}
               value={s.gaso[g.k]}
               onChange={(v) => update((p) => ({ ...p, gaso: { ...p.gaso, [g.k]: v } }))}
@@ -126,6 +129,13 @@ export function Laboratorio({ s, set, update }: SectionProps) {
             </div>
           )
         })}
+        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+          <strong className="text-sm">Outras tomografias</strong>
+          {(s.tcOutros ?? [{ texto:'', data:'' }]).map((item, i, arr) => <div key={i} className="grid gap-2 sm:grid-cols-2">
+            <TextInput value={item.texto} onChange={(texto)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],texto};if(i===list.length-1&&texto.trim())list.push({texto:'',data:''});return {...p,tcOutros:list}})} placeholder={`Outro exame ${i+1}`} />
+            <TextInput type="date" value={item.data} onChange={(data)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],data};return {...p,tcOutros:list}})} />
+          </div>)}
+        </div>
         <TextArea
           aria-label="Laudo das tomografias"
           value={s.tcLaudo}
