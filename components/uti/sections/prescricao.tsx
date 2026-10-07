@@ -1,5 +1,5 @@
-import { prescricaoAuto, setGrowingList } from '@/lib/uti'
-import { Section, TextInput } from '../form'
+import { MEDICAMENTOS, prescricaoAuto, setGrowingList } from '@/lib/uti'
+import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
 export function NumberedList({
@@ -20,12 +20,7 @@ export function NumberedList({
           <span className="w-7 shrink-0 text-right text-sm font-semibold tabular-nums text-primary">
             {offset + i + 1}.
           </span>
-          <TextInput
-            aria-label={`${label} ${offset + i + 1}`}
-            value={value}
-            onChange={(v) => onChange(i, v)}
-            placeholder={`${label} ${offset + i + 1}`}
-          />
+          <TextInput aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(v) => onChange(i, v)} placeholder={`${label} ${offset + i + 1}`} />
         </li>
       ))}
     </ol>
@@ -57,12 +52,9 @@ export function Prescricao({ s, update }: SectionProps) {
         )}
 
         <div className="mt-3 border-t border-primary/20 pt-3">
-          <NumberedList
-            items={s.prescManual}
-            offset={auto.length}
-            label="Adicionar item"
-            onChange={(i, v) => update((p) => ({ ...p, prescManual: setGrowingList(p.prescManual, i, v) }))}
-          />
+          <ol className="flex flex-col gap-2">
+            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{auto.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={MEDICAMENTOS} placeholder="Medicamento — depois complete dose, intervalo e via livremente" ariaLabel={`Item de prescrição ${auto.length+i+1}`}/></div></li>)}
+          </ol>
         </div>
       </div>
     </Section>
