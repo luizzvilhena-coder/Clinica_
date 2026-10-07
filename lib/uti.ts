@@ -2,6 +2,7 @@ export type Atb = { nome: string; data: string; conc: string; vazao: string; fim
 export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string }
 export type TcRegiao = { on: boolean; data: string }
+export type OutroComData = { texto: string; data: string }
 export type Cultura = { on: boolean; detalhe: string; data: string }
 export type AvaliacaoEspecialista = { data: string; conduta: string }
 
@@ -16,7 +17,7 @@ export const DVAS = [
 export const DIETAS = ['Zero', 'Enteral', 'Via Oral', 'Mista', 'Parenteral Total'] as const
 
 export const HEMODERIVADOS = ['Plaquetas', 'Concentrado de hemácias', 'PFC'] as const
-export const ESPECIALIDADES = ['Nefrologia', 'Cirurgia Geral', 'Neurologia', 'Vascular', 'Cirurgia Torácica', 'Urologia', 'Reumatologia', 'Hematologia', 'Cardiologia'] as const
+export const ESPECIALIDADES = ['Nefrologia', 'Cirurgia Geral', 'Neurologia', 'Vascular', 'Cirurgia Torácica', 'Urologia', 'Reumatologia', 'Hematologia', 'Cardiologia', 'Paliativista', 'Infectologia'] as const
 
 export const CULTURAS = ['Secreção traqueal', 'Urocultura', 'Hemocultura', 'LCR', 'Baciloscopia', 'Culturas diversas'] as const
 
@@ -49,6 +50,7 @@ export const PENDENCIAS = [
   'Procedimentos',
   'Conferência familiar',
   'Implantação de dispositivos',
+  'Paliatividade',
 ] as const
 
 export const PROBLEMAS = [
@@ -69,6 +71,7 @@ export const PROBLEMAS = [
   { k: 'falencia', label: 'Falência terapêutica' },
   { k: 'balanco', label: 'Balanço hídrico + / Edema', alerta: 'Avaliar infusões' },
   { k: 'dist_hemato', label: 'Distúrbios hematológicos', alerta: 'Considerar hemoderivados' },
+  { k: 'coagulacao', label: 'Distúrbio de coagulação', alerta: 'Reavaliar TP, TTPA e INR / risco hemorrágico' },
   { k: 'procedimento', label: 'Procedimento', alerta: 'Avaliar suspensão da dieta e de profilaxia de TEV' },
   {
     k: 'sangramento',
@@ -82,6 +85,7 @@ export type ProbKey = (typeof PROBLEMAS)[number]['k']
 
 export type LeitoState = {
   diag: string
+  iniciais: string
   peso: string
   idade: string
   sexo: 'Masculino' | 'Feminino'
@@ -110,6 +114,11 @@ export type LeitoState = {
   sedo: Record<string, Sedativo>
   rass: string
   bps: string
+  glasgowOcular: string
+  glasgowVerbal: string
+  glasgowMotora: string
+  neuroDescricao: string
+  pupilas: string
   o2Sim: boolean
   o2Interface: string
   viaAereaImplante: string
@@ -142,6 +151,7 @@ export type LeitoState = {
   fc: string
   pa: string
   febreSim: boolean
+  hipotermiaSim: boolean
   temp: string
   glicemia: string
   glicemiaValor: string
@@ -157,6 +167,7 @@ export type LeitoState = {
   magnesio: string
   tp: string
   ttpa: string
+  inr: string
   tgo: string
   tgp: string
   creat: string
@@ -170,6 +181,7 @@ export type LeitoState = {
   tcSim: boolean
   tc: { cranio: TcRegiao; torax: TcRegiao; abdomen: TcRegiao }
   tcLaudo: string
+  tcOutros: OutroComData[]
 
   prescManual: string[]
   pendencias: Record<string, boolean>
@@ -181,6 +193,7 @@ export type LeitoState = {
   especialistas: Record<string, boolean>
   avaliacaoPreviaEspecialistas: Record<string, boolean>
   avaliacaoPreviaDetalhes: Record<string, AvaliacaoEspecialista>
+  avaliacaoPreviaOutros: OutroComData[]
   implantacaoDispositivosTxt: string
   procData: string
   procNome: string
@@ -200,6 +213,7 @@ const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '' 
 export function createLeito(): LeitoState {
   return {
     diag: '',
+    iniciais: '',
     peso: '',
     idade: '',
     sexo: 'Masculino',
@@ -227,6 +241,11 @@ export function createLeito(): LeitoState {
     sedo: Object.fromEntries(SEDATIVOS.map((f) => [f.k, { on: false, vazao: '' }])),
     rass: '',
     bps: '',
+    glasgowOcular: '',
+    glasgowVerbal: '',
+    glasgowMotora: '',
+    neuroDescricao: '',
+    pupilas: '',
     o2Sim: false,
     o2Interface: 'Cateter Nasal',
     viaAereaImplante: '',
@@ -258,6 +277,7 @@ export function createLeito(): LeitoState {
     fc: 'Normocárdico',
     pa: 'Normotenso',
     febreSim: false,
+    hipotermiaSim: false,
     temp: '',
     glicemia: 'Euglicêmico',
     glicemiaValor: '',
@@ -272,6 +292,7 @@ export function createLeito(): LeitoState {
     magnesio: '',
     tp: '',
     ttpa: '',
+    inr: '',
     tgo: '',
     tgp: '',
     creat: '',
@@ -289,6 +310,7 @@ export function createLeito(): LeitoState {
       abdomen: { on: false, data: '' },
     },
     tcLaudo: '',
+    tcOutros: [{ texto: '', data: '' }],
     prescManual: [''],
     pendencias: {},
     pendTcRegiao: '',
@@ -299,6 +321,7 @@ export function createLeito(): LeitoState {
     especialistas: {},
     avaliacaoPreviaEspecialistas: {},
     avaliacaoPreviaDetalhes: {},
+    avaliacaoPreviaOutros: [{ texto: '', data: '' }],
     implantacaoDispositivosTxt: '',
     procData: '',
     procNome: '',
@@ -447,6 +470,9 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     dva: s.dvaSim,
     febre: s.febreSim || num(s.temp) > 37.8,
     leuco: num(s.leuco) > 11000,
+    dhel: (s.sodio !== '' && (num(s.sodio) < 135 || num(s.sodio) > 145)) || (s.potassio !== '' && (num(s.potassio) < 3.5 || num(s.potassio) > 5.1)) || (s.magnesio !== '' && (num(s.magnesio) < 1.7 || num(s.magnesio) > 2.4)) || (s.gaso.ph !== '' && (num(s.gaso.ph) < 7.35 || num(s.gaso.ph) > 7.45)) || (s.gaso.pco2 !== '' && (num(s.gaso.pco2) < 35 || num(s.gaso.pco2) > 45)) || (s.gaso.hco3 !== '' && (num(s.gaso.hco3) < 22 || num(s.gaso.hco3) > 26)),
+    dist_hemato: s.hb !== '' && num(s.hb) < 12,
+    coagulacao: (s.inr !== '' && num(s.inr) > 1.2) || (s.tp !== '' && num(s.tp) > 14) || (s.ttpa !== '' && num(s.ttpa) > 40),
     ritmo: ['Taquicárdico', 'Bradicárdico', 'Tendência a Taqui', 'Tendência a Bradi'].includes(s.fc),
     hipertensao: s.pa === 'Hipertenso' || s.pa === 'Tendência a Hiper',
     disglicemia: s.glicemia === 'Hiperglicêmico' || s.glicemia === 'Hipoglicêmico',
@@ -468,6 +494,11 @@ export function reconcileProblems(prev: LeitoState, next: LeitoState): LeitoStat
   const probOverride = { ...next.probOverride }
   for (const k of changed) delete probOverride[k]
   return { ...next, probOverride }
+}
+
+export function glasgowTotal(s: LeitoState): number | null {
+  const vals=[s.glasgowOcular,s.glasgowVerbal,s.glasgowMotora].map(v=>parseInt(v,10))
+  return vals.every(Number.isFinite) ? vals.reduce((a,b)=>a+b,0) : null
 }
 
 export function prescricaoAuto(s: LeitoState): string[] {
