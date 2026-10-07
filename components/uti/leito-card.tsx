@@ -154,7 +154,6 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
             <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        {/* Layout paginado: mantém três colunas lado a lado em cada página. */}
         <div className="flex snap-x snap-mandatory items-start gap-0 overflow-x-auto overscroll-x-contain pb-3">
           <div className="grid w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
           <div className="grid w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
