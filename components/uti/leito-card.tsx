@@ -154,8 +154,8 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
         <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
           <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
           <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
-          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Pendencias {...sectionProps} /><Problemas {...sectionProps} /></div>
-          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Metas {...sectionProps} /><Condutas {...sectionProps} /><Checkout {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Problemas {...sectionProps} /><Pendencias {...sectionProps} /></div>
+          <div className="grid min-w-full snap-start grid-cols-1 gap-3 md:grid-cols-3"><Condutas {...sectionProps} /><Metas {...sectionProps} /><Checkout {...sectionProps} /></div>
         </div>
 
         <button
