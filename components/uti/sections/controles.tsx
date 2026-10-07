@@ -31,7 +31,7 @@ export function Controles({ s, set }: SectionProps) {
       </YesNo>}
       <Grid>
         <Field label="Diurese (ml)"><TextInput type="number" value={s.svdDebito} onChange={(svdDebito) => set({ svdDebito })} placeholder="Volume" /></Field>
-        <Field label="Balanço hídrico (ml)"><TextInput value={s.balanco} onChange={(balanco) => { if (/^-?\\d*(?:[.,]\\d*)?$/.test(balanco)) set({ balanco }) }} placeholder="+500 / -1200" />{s.balanco!=='' && Number(String(s.balanco).replace(',','.'))>1000 && <p className="mt-1 text-[11px] font-semibold text-warning-foreground">Atenção: balanço hídrico positivo &gt; 1000 ml — problema ativo marcado automaticamente.</p>}</Field>
+        <Field label="Balanço hídrico (ml)"><TextInput value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />{s.balanco!=='' && Number(String(s.balanco).replace(',','.'))>1000 && <p className="mt-1 text-[11px] font-semibold text-warning-foreground">Atenção: balanço hídrico positivo &gt; 1000 ml — problema ativo marcado automaticamente.</p>}</Field>
       </Grid>
 
       <Grid>
