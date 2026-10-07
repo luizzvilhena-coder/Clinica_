@@ -248,7 +248,7 @@ export function Section({ index, title, children }: { index: number; title: stri
   const [open, setOpen] = useState(true)
   return (
     <section className="min-w-0 rounded-lg border border-border bg-card shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-6 gap-1.5 px-2')} text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-6 gap-1.5 px-2')}>
         <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-4 text-[8px]')}>{index}</span>
         <span className="flex-1">{title}</span>
         <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
