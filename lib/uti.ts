@@ -3,6 +3,7 @@ export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string }
 export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
+export type OutroDispositivo = { texto: string; data: string }
 export type Cultura = { on: boolean; detalhe: string; data: string }
 export type AvaliacaoEspecialista = { data: string; conduta: string }
 
@@ -20,6 +21,11 @@ export const HEMODERIVADOS = ['Plaquetas', 'Concentrado de hemácias', 'PFC'] as
 export const ESPECIALIDADES = ['Nefrologia', 'Cirurgia Geral', 'Neurologia', 'Vascular', 'Cirurgia Torácica', 'Urologia', 'Reumatologia', 'Hematologia', 'Cardiologia', 'Paliativista', 'Infectologia'] as const
 
 export const CULTURAS = ['Secreção traqueal', 'Urocultura', 'Hemocultura', 'LCR', 'Baciloscopia', 'Culturas diversas'] as const
+export const ANTIBIOTICOS = ['Meropenem','Piperacilina/Tazobactam','Ceftriaxona','Cefepime','Ceftazidima','Ceftazidima/Avibactam','Ceftolozano/Tazobactam','Vancomicina','Teicoplanina','Linezolida','Daptomicina','Oxacilina','Ampicilina','Ampicilina/Sulbactam','Amoxicilina/Clavulanato','Cefazolina','Cefuroxima','Cefotaxima','Ciprofloxacino','Levofloxacino','Moxifloxacino','Azitromicina','Claritromicina','Clindamicina','Metronidazol','Gentamicina','Amicacina','Tobramicina','Polimixina B','Colistina','Ertapenem','Imipenem/Cilastatina','Sulfametoxazol/Trimetoprim','Doxiciclina','Tigeciclina','Fluconazol','Anfotericina B','Micafungina','Anidulafungina','Caspofungina','Aciclovir','Ganciclovir','Oseltamivir'] as const
+export const PROFILAXIAS = ['Enoxaparina','Heparina não fracionada','Omeprazol','Pantoprazol','Famotidina'] as const
+export const PATOGENOS = ['Staphylococcus aureus','Staphylococcus epidermidis','Staphylococcus coagulase-negativo','Streptococcus pneumoniae','Streptococcus pyogenes','Streptococcus agalactiae','Enterococcus faecalis','Enterococcus faecium','Escherichia coli','Klebsiella pneumoniae','Klebsiella aerogenes','Enterobacter cloacae','Serratia marcescens','Proteus mirabilis','Morganella morganii','Citrobacter freundii','Pseudomonas aeruginosa','Acinetobacter baumannii','Stenotrophomonas maltophilia','Burkholderia cepacia','Haemophilus influenzae','Moraxella catarrhalis','Neisseria meningitidis','Salmonella spp.','Shigella spp.','Campylobacter jejuni','Clostridioides difficile','Bacteroides fragilis','Mycobacterium tuberculosis','Candida albicans','Candida glabrata','Candida tropicalis','Candida parapsilosis','Candida auris','Cryptococcus neoformans','Aspergillus fumigatus'] as const
+export const MEDICAMENTOS = [...ANTIBIOTICOS,'Dipirona','Paracetamol','Tramadol','Morfina','Fentanil','Metadona','Propofol','Midazolam','Dexmedetomidina','Cetamina','Noradrenalina','Adrenalina','Dobutamina','Dopamina','Vasopressina','Nitroprussiato de sódio','Nitroglicerina','Amiodarona','Metoprolol','Carvedilol','Propranolol','Losartana','Enalapril','Captopril','Amlodipino','Hidralazina','Furosemida','Espironolactona','Hidroclorotiazida','Insulina regular','Insulina NPH','Glicose 50%','Bicarbonato de sódio','Cloreto de potássio','Sulfato de magnésio','Gluconato de cálcio','Omeprazol','Pantoprazol','Metoclopramida','Ondansetrona','Lactulose','Enoxaparina','Heparina não fracionada','Ácido acetilsalicílico','Clopidogrel','Atorvastatina','Rosuvastatina','Levotiroxina','Hidrocortisona','Dexametasona','Prednisona','Haloperidol','Quetiapina','Fenitoína','Levetiracetam','Ácido valproico'] as const
+export const CVC_LOCAIS = ['VJID','VJIE','VSCD','VSCE','VFCD','VFCE'] as const
 
 export const ATB_DIAS_ALERTA = [6, 7, 13, 14]
 
@@ -51,6 +57,8 @@ export const PENDENCIAS = [
   'Conferência familiar',
   'Implantação de dispositivos',
   'Paliatividade',
+  'Hipotermia',
+  'Balanço hídrico positivo > 1000 ml',
 ] as const
 
 export const PROBLEMAS = [
@@ -143,6 +151,7 @@ export type LeitoState = {
   cvcTroca: string
   outrosDispositivosSim: boolean
   outrosDispositivos: string[]
+  outrosDispositivosDatas: string[]
   drenoSim: boolean
   drenos: string[]
   hdSim: boolean
@@ -270,6 +279,7 @@ export function createLeito(): LeitoState {
     cvcTroca: '',
     outrosDispositivosSim: false,
     outrosDispositivos: [''],
+    outrosDispositivosDatas: [''],
     drenoSim: false,
     drenos: [''],
     hdSim: false,
@@ -390,7 +400,12 @@ export function atbsFinalizando(s: LeitoState, hoje: string) {
 }
 
 export function computeAutoPendencias(s: LeitoState, hoje: string): Record<string, boolean> {
-  return { 'Troca de antibiótico': atbsFinalizando(s, hoje).length > 0 }
+  const balanco = num(s.balanco)
+  return {
+    'Troca de antibiótico': atbsFinalizando(s, hoje).length > 0,
+    'Hipotermia': !!s.hipotermiaSim,
+    'Balanço hídrico positivo > 1000 ml': s.balanco !== '' && balanco > 1000,
+  }
 }
 
 export function isPendenciaAtiva(s: LeitoState, p: string, hoje: string) {
