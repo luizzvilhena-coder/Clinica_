@@ -1,6 +1,10 @@
 import {
   DIETAS,
   CULTURAS,
+  ANTIBIOTICOS,
+  PROFILAXIAS,
+  PATOGENOS,
+  CVC_LOCAIS,
   DVAS,
   SEDATIVOS,
   atbsFinalizando,
@@ -13,7 +17,7 @@ import {
   resize,
   type Atb,
 } from '@/lib/uti'
-import { Alert, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
+import { Alert, AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
 const RASS = [
@@ -132,12 +136,7 @@ function AtbList({
               )}
             </div>
             <Field label="Nome">
-              <TextInput
-                aria-label={`Nome do antibiótico ${j + 1}`}
-                value={atb.nome}
-                onChange={(nome) => setAtb({ nome })}
-                placeholder="Ex: Meropenem 1g 8/8h"
-              />
+              <AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={atb.nome} onChange={(nome) => setAtb({ nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" />
             </Field>
             <Grid>
               <Field label="Data de início">
@@ -227,7 +226,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
             {cultura.on && <Grid>
               <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
-              <Field label="Resultado / observação"><TextInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} placeholder="Escreva livremente..." /></Field>
+              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Digite o patógeno ou escreva livremente..." /></Field>
             </Grid>}
           </div>
         })}
@@ -380,11 +379,12 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
       </Grid>
 
       <YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
-        <TextInput
-          aria-label="CVC"
+        <AutoCompleteInput
+          ariaLabel="CVC"
           value={s.cvcTxt}
           onChange={(cvcTxt) => set({ cvcTxt })}
-          placeholder="Local / Sítio / Aspecto"
+          options={CVC_LOCAIS}
+          placeholder="VJID, VJIE, VSCD, VSCE, VFCD ou VFCE"
         />
         <Grid>
           <Field label="Data de implementação"><TextInput type="date" value={s.cvcImplante} onChange={(cvcImplante) => set({ cvcImplante })} /></Field>
@@ -394,7 +394,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
       <YesNo label="Outros dispositivos" value={s.outrosDispositivosSim} onChange={(outrosDispositivosSim) => set({ outrosDispositivosSim })}>
         <QuantityStepper label="Quantidade (1 a 5)" value={s.outrosDispositivos.length} min={1} max={5} onChange={(n) => update((p) => ({ ...p, outrosDispositivos: resize(p.outrosDispositivos, n, () => '') }))} />
-        {s.outrosDispositivos.map((dispositivo, j) => <TextInput key={j} aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} />)}
+        {s.outrosDispositivos.map((dispositivo, j) => <Grid key={j}><TextInput aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} /><TextInput type="date" aria-label={`Data do dispositivo ${j + 1}`} value={s.outrosDispositivosDatas?.[j] ?? ''} onChange={(v)=>update(p=>{const datas=[...(p.outrosDispositivosDatas??[])];datas[j]=v;return {...p,outrosDispositivosDatas:datas}})}/></Grid>)}
       </YesNo>
 
       <YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
@@ -433,21 +433,11 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
       <YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <TextInput
-          aria-label="Profilaxia TEV"
-          value={s.tevTxt}
-          onChange={(tevTxt) => set({ tevTxt })}
-          placeholder="Especifique (ex: Enoxaparina 40mg)"
-        />
+        <AutoCompleteInput ariaLabel="Profilaxia TEV" value={s.tevTxt} onChange={(tevTxt) => set({ tevTxt })} options={PROFILAXIAS} placeholder="Ex: Enoxaparina" />
       </YesNo>
 
       <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
-        <TextInput
-          aria-label="Profilaxia LAMG"
-          value={s.lamgTxt}
-          onChange={(lamgTxt) => set({ lamgTxt })}
-          placeholder="Especifique (ex: Omeprazol 40mg)"
-        />
+        <AutoCompleteInput ariaLabel="Profilaxia LAMG" value={s.lamgTxt} onChange={(lamgTxt) => set({ lamgTxt })} options={PROFILAXIAS} placeholder="Ex: Omeprazol" />
       </YesNo>
 
       <YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
