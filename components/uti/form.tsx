@@ -247,7 +247,7 @@ export function Checkbox({
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(true)
   return (
-    <section className="min-w-0 rounded-lg border border-border bg-card shadow-sm">
+    <section className="min-w-0 self-start rounded-lg border border-border bg-card shadow-sm">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
         <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-3.5 text-[7px]')}>{index}</span>
         <span className="flex-1">{title}</span>
