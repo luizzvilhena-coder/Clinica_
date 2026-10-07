@@ -4,7 +4,6 @@ import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
-import { downloadTextPdf } from '@/lib/pdf-download'
 
 function esc(value: string) {
   return String(value || '').replace(/[&<>"']/g, (char) => {
