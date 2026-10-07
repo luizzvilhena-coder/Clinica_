@@ -22,9 +22,14 @@ export function Painel() {
   const [navegador, setNavegador] = useState(false)
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
+  const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
 
   useEffect(() => {
+    let active = true
+    const check = () => fetch('/api/leito?numero=1',{cache:'no-store'}).then(r=>{if(active)setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active)setDbStatus('erro')})
+    check()
+    const healthTimer = window.setInterval(check,30000)
     const hoje = todayISO()
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
@@ -33,6 +38,7 @@ export function Painel() {
     setDarkMode(dark)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
+    return () => { active=false;window.clearInterval(healthTimer) }
   }, [])
 
   const updatePlantao = (patch: Partial<Plantao>) =>
@@ -72,7 +78,7 @@ export function Painel() {
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
-            <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p>
+            <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <NovoPainelButton
