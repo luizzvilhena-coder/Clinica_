@@ -114,6 +114,7 @@ export type LeitoState = {
   atbPrevSim: boolean
   atbsPrev: Atb[]
   culturas: Record<string, Cultura>
+  outrasCulturas: OutroComData[]
   dvaSim: boolean
   dva: Record<string, Infusao>
   tec: string
@@ -242,6 +243,7 @@ export function createLeito(): LeitoState {
     atbPrevSim: false,
     atbsPrev: [emptyAtb()],
     culturas: Object.fromEntries(CULTURAS.map((x) => [x, { on: false, detalhe: '', data: '' }])),
+    outrasCulturas: [{ texto: '', data: '' }],
     dvaSim: false,
     dva: Object.fromEntries(DVAS.map((d) => [d.k, { conc: '', vazao: '' }])),
     tec: '',
