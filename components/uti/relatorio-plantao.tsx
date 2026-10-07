@@ -3,6 +3,7 @@ import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
+import { downloadTextPdf } from '@/lib/pdf-download'
 const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]||c))
 const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)))}
 const ul=(a:string[])=>a.length?'<ul>'+a.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'<p>—</p>'
@@ -32,21 +33,6 @@ function bloco(n:number,s:LeitoState,hoje:string){
  </div></section>`
 }
 export function RelatorioPlantaoButton({plantao,hoje}:{plantao:Plantao;hoje:string}){
- const gerar=()=>{
-  const sections=Array.from({length:10},(_,i)=>{const x=loadLeito(i+1);if(!x)return null;const s=x.data;const lines:string[]=[]
-   lines.push('Diagnóstico: '+(s.diag||'-'))
-   lines.push('Idade: '+(s.idade||'-')+' anos | Antecedentes: '+(s.antecedentes||'-')+' | Alergias: '+(s.alergias||'-'))
-   const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo[f.k]?.on?[f.n+(s.sedo[f.k].vazao?' '+s.sedo[f.k].vazao+' ml/h':'')]:[]):[];if(sed.length)lines.push('Sedação: '+sed.join(', '))
-   const dva=s.dvaSim?DVAS.flatMap(d=>{const z=s.dva[d.k];return z&&(z.conc||z.vazao)?[d.n+(z.conc?' '+z.conc+' '+d.unidade:'')+(z.vazao?' '+z.vazao+' ml/h':'')]:[]}):[];if(dva.length)lines.push('DVA: '+dva.join(', '))
-   const prof=[s.tevSim?'TEV: '+(s.tevTxt||'sim'):'',s.lamgSim?'LAMG: '+(s.lamgTxt||'sim'):''].filter(Boolean);if(prof.length)lines.push('Profilaxias: '+prof.join(', '))
-   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome+(a.data?' início '+dataExt(a.data):'')):[];if(atb.length)lines.push('ATB atuais: '+atb.join(', '))
-   const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]);if(pend.length)lines.push('Pendências: '+pend.join(', '))
-   if((s.condutas||[]).filter(Boolean).length)lines.push('Condutas: '+s.condutas.filter(Boolean).join('; '))
-   if((s.metas||[]).filter(Boolean).length)lines.push('Metas: '+s.metas.filter(Boolean).join('; '))
-   return {heading:'LEITO '+String(i+1).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines}
-  }).filter(Boolean) as {heading:string;lines:string[]}[]
-  if(!sections.length)return alert('Nenhum leito preenchido.')
-  downloadTextPdf('resumo-uti-'+(plantao.data||hoje)+'.pdf','RESUMO DO PLANTÃO - UTI | '+dataExt(plantao.data||hoje)+' | '+(plantao.turno||''),sections)
- }
- return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>PDF automático de todos os leitos</button>
+ const gerar=()=>{const sections=Array.from({length:10},(_,i)=>{const x=loadLeito(i+1);if(!x)return null;const s=x.data;const linhas:string[]=[];if(s.diag)linhas.push('Diagnostico: '+s.diag);if(s.antecedentes)linhas.push('Antecedentes: '+s.antecedentes);if(s.alergias)linhas.push('Alergias: '+s.alergias);const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>'ATB: '+a.nome+' - inicio '+dataExt(a.data)):[];linhas.push(...atb);const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>'Pendencia: '+p);linhas.push(...pend);linhas.push(...s.condutas.filter(Boolean).map(x=>'Conduta: '+x));linhas.push(...(s.metas||[]).filter(Boolean).map(x=>'Meta: '+x));return {heading:'LEITO '+String(i+1).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines:linhas}}).filter(Boolean) as {heading:string;lines:string[]}[];if(!sections.length)return alert('Nenhum leito preenchido.');downloadTextPdf('resumo-uti-'+(plantao.data||hoje)+'.pdf','Resumo do plantao - UTI',sections)}
+ return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Baixar PDF automático de todos os leitos</button>
 }
