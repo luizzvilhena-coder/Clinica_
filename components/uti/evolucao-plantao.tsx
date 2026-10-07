@@ -3,6 +3,7 @@
 import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
+import { downloadTextPdf } from '@/lib/pdf-download'
 
 function esc(value: string) {
   return String(value || '').replace(/[&<>"']/g, (char) => {
@@ -144,33 +145,9 @@ function evolutionText(s: LeitoState) {
 
 export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
   const gerar = () => {
-    const html = Array.from({ length: 10 }, (_, index) => {
-      const stored = loadLeito(index + 1)
-      if (!stored) return ''
-      return (
-        '<section><h2>LEITO ' +
-        String(index + 1).padStart(2, '0') +
-        '</h2><p>' +
-        esc(evolutionText(stored.data)) +
-        '</p></section>'
-      )
-    }).join('')
-
-    const popup = window.open('', '_blank')
-    if (!popup) {
-      alert('Permita pop-ups para gerar o PDF.')
-      return
-    }
-
-    const title = esc(plantao.turno || 'Plantão')
-    popup.document.write(
-      '<!doctype html><html><head><title>Evoluções UTI - ' +
-        title +
-        '</title><style>@page{size:A4;margin:15mm}body{font-family:Arial;color:#172033;font-size:11px;line-height:1.55;text-transform:uppercase}section{border:2px solid #334155;border-radius:8px;padding:14px;margin:0 0 18px;page-break-inside:avoid}h2{font-size:21px;margin:0 0 10px;border-bottom:2px solid #cbd5e1;padding-bottom:6px}p{text-align:justify;margin:0}</style></head><body>' +
-        html +
-        '<script>window.onload=function(){setTimeout(function(){window.print()},250)}<\/script></body></html>',
-    )
-    popup.document.close()
+    const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
+    if(!sections.length)return alert('Nenhum leito preenchido.')
+    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
   }
 
   return (
