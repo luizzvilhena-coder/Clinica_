@@ -490,7 +490,7 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     coagulacao: (s.inr !== '' && num(s.inr) > 1.2) || (s.tp !== '' && num(s.tp) > 14) || (s.ttpa !== '' && num(s.ttpa) > 40),
     ritmo: ['Taquicárdico', 'Bradicárdico', 'Tendência a Taqui', 'Tendência a Bradi'].includes(s.fc),
     hipertensao: s.pa === 'Hipertenso' || s.pa === 'Tendência a Hiper',
-    disglicemia: s.glicemia === 'Hiperglicêmico' || s.glicemia === 'Hipoglicêmico',
+    disglicemia: ['Hiperglicêmico','Hipoglicêmico','Hiperglicêmica','Hipoglicêmica'].includes(s.glicemia),
     sedo: s.sedoSim && SEDATIVOS_FORTES.some((k) => s.sedo[k]?.on),
     procedimento: s.pendencias['Procedimentos'] === true,
   }
