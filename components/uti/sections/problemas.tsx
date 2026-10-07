@@ -25,7 +25,7 @@ const AutoTag = () => (
 
 export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
   return (
-    <Section index={5} title="Avaliação prévia de especialistas">
+    <Section index={6} title="Avaliação prévia de especialistas">
       <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
@@ -82,6 +82,13 @@ export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
               </div>
             )
           })}
+          <div className="mt-2 flex flex-col gap-2 border-t pt-3">
+            <strong className="text-sm">Outros especialistas</strong>
+            {(s.avaliacaoPreviaOutros ?? [{ texto:'', data:'' }]).map((item,i)=><div key={i} className="grid gap-2 sm:grid-cols-2">
+              <TextInput value={item.texto} onChange={(texto)=>update(st=>{const list=[...(st.avaliacaoPreviaOutros??[{texto:'',data:''}])];list[i]={...list[i],texto};if(i===list.length-1&&texto.trim())list.push({texto:'',data:''});return {...st,avaliacaoPreviaOutros:list}})} placeholder={`Outro especialista ${i+1}`} />
+              <TextInput type="date" value={item.data} onChange={(data)=>update(st=>{const list=[...(st.avaliacaoPreviaOutros??[{texto:'',data:''}])];list[i]={...list[i],data};return {...st,avaliacaoPreviaOutros:list}})} />
+            </div>)}
+          </div>
         </fieldset>
       </div>
     </Section>
@@ -93,7 +100,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={6} title="Pendências">
+    <Section index={7} title="Pendências">
       <ul className="flex flex-col">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
@@ -246,7 +253,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
   const procAmanha = procedimentoAmanha(s, hoje)
 
   return (
-    <Section index={7} title="Problemas Ativos">
+    <Section index={8} title="Problemas Ativos">
       <ul className="flex flex-col">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
@@ -341,7 +348,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
 export function Metas({ s, update }: SectionProps) {
   return (
-    <Section index={8} title="Metas">
+    <Section index={9} title="Metas">
       <NumberedList items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
     </Section>
   )
@@ -349,7 +356,7 @@ export function Metas({ s, update }: SectionProps) {
 
 export function Condutas({ s, update }: SectionProps) {
   return (
-    <Section index={9} title="Condutas">
+    <Section index={10} title="Condutas">
       <NumberedList
         items={s.condutas}
         label="Conduta"
