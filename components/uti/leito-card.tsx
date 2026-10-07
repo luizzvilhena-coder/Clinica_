@@ -31,6 +31,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const [now, setNow] = useState<number | null>(null)
   const pagesRef = useRef<HTMLDivElement | null>(null)
   const pageRef = useRef(0)
+  const [seletorTopicos, setSeletorTopicos] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -183,6 +184,13 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
             <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
+        <button type="button" onClick={()=>setSeletorTopicos(true)} className="mb-3 flex h-11 w-full items-center justify-center rounded-lg border border-primary bg-primary/10 text-sm font-bold text-primary">Ir para tópico deste leito</button>
+        {seletorTopicos && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={()=>setSeletorTopicos(false)}>
+          <div className="w-full max-w-md rounded-xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
+            <div className="grid grid-cols-2 gap-2">{[['Identificação',0,0],['Terapias',0,1],['Controles e sinais vitais',0,2],['Laboratório',1,0],['Profilaxias e ATB',1,1],['Prescrição',1,2],['Avaliação prévia',2,0],['Problemas ativos',2,1],['Pendências',2,2],['Condutas',3,0],['Metas',3,1],['Checkout',3,2]].map(([label,page,section])=><button key={String(label)} type="button" className="min-h-11 rounded-lg border bg-background p-2 text-left text-xs font-semibold" onClick={()=>{const el=pagesRef.current;if(el){el.scrollTo({left:Number(page)*el.clientWidth,behavior:'smooth'});pageRef.current=Number(page);window.setTimeout(()=>{const panel=el.children[Number(page)] as HTMLElement|undefined;panel?.children[Number(section)]?.scrollIntoView({behavior:'smooth',block:'start'})},250)}setSeletorTopicos(false)}}>{label}</button>)}</div>
+          </div>
+        </div>}
         <div
           ref={pagesRef}
           onScroll={(e) => {
