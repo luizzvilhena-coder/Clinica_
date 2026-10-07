@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Activity, X } from 'lucide-react'
+import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { todayISO } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
@@ -21,11 +21,17 @@ export function Painel() {
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
+  const [darkMode, setDarkMode] = useState(false)
 
   useEffect(() => {
     const hoje = todayISO()
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
+    const savedTheme = localStorage.getItem('uti-painel:theme')
+    const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    setDarkMode(dark)
+    document.documentElement.classList.toggle('dark', dark)
+    document.documentElement.classList.toggle('light', !dark)
   }, [])
 
   const updatePlantao = (patch: Partial<Plantao>) =>
@@ -55,6 +61,7 @@ export function Painel() {
             <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p>
           </div>
+          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <NovoPainelButton
             onConfirm={() => {
               removeAllLeitos()
