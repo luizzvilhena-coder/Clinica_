@@ -4,6 +4,7 @@ import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
+import { downloadTextPdf } from '@/lib/pdf-download'
 
 function esc(value: string) {
   return String(value || '').replace(/[&<>"']/g, (char) => {
@@ -148,6 +149,25 @@ export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
     const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
     downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={gerar}
+      className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary"
+    >
+      <FileDown className="size-4" />
+      PDF de evoluções por leito
+    </button>
+  )
+}    const sections = Array.from({ length: 10 }, (_, index) => {
+      const stored = loadLeito(index + 1)
+      if (!stored) return null
+      return { heading: 'LEITO ' + String(index + 1).padStart(2, '0'), lines: [evolutionText(stored.data)] }
+    }).filter(Boolean) as {heading:string;lines:string[]}[]
+    if (!sections.length) return alert('Nenhum leito preenchido.')
+    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','Evolucoes UTI - '+(plantao.turno||'Plantao'),sections)
   }
 
   return (
