@@ -21,16 +21,16 @@ export function Controles({ s, set }: SectionProps) {
         </Field>
       </Grid>
 
-      <YesNo label="Febre" value={s.febreSim} onChange={(febreSim) => set({ febreSim })}>
-        <TextInput
-          type="number"
-          step="0.1"
-          aria-label="Temperatura máxima"
-          value={s.temp}
-          onChange={(temp) => set({ temp })}
-          placeholder="Temp. máxima (°C)"
-        />
+      <YesNo label="Febre" value={s.febreSim} onChange={(febreSim) => set({ febreSim, hipotermiaSim: febreSim ? false : s.hipotermiaSim })}>
+        <TextInput type="number" step="0.1" aria-label="Temperatura máxima" value={s.temp} onChange={(temp) => set({ temp })} placeholder="Temp. máxima (°C)" />
       </YesNo>
+      {!s.febreSim && <YesNo label="Hipotérmico" value={s.hipotermiaSim ?? false} onChange={(hipotermiaSim) => set({ hipotermiaSim })}>
+        <TextInput type="number" step="0.1" aria-label="Temperatura na hipotermia" value={s.temp} onChange={(temp) => set({ temp })} placeholder="Temperatura (°C)" />
+      </YesNo>}
+      <Grid>
+        <Field label="Diurese (ml)"><TextInput type="number" value={s.svdDebito} onChange={(svdDebito) => set({ svdDebito })} placeholder="Volume" /></Field>
+        <Field label="Balanço hídrico (ml)"><TextInput type="number" value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" /></Field>
+      </Grid>
 
       <Grid>
         <Field label="Glicemia">
