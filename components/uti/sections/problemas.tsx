@@ -100,7 +100,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={7} title="Pendências">
+    <Section index={8} title="Pendências">
       <ul className="flex flex-col">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
@@ -253,7 +253,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
   const procAmanha = procedimentoAmanha(s, hoje)
 
   return (
-    <Section index={8} title="Problemas Ativos">
+    <Section index={7} title="Problemas Ativos">
       <ul className="flex flex-col">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
@@ -348,7 +348,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
 export function Metas({ s, update }: SectionProps) {
   return (
-    <Section index={9} title="Metas">
+    <Section index={10} title="Metas">
       <NumberedList items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
     </Section>
   )
@@ -356,7 +356,7 @@ export function Metas({ s, update }: SectionProps) {
 
 export function Condutas({ s, update }: SectionProps) {
   return (
-    <Section index={10} title="Condutas">
+    <Section index={9} title="Condutas">
       <NumberedList
         items={s.condutas}
         label="Conduta"
