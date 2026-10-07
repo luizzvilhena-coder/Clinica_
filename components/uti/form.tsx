@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
-  'w-full rounded-md border border-input bg-card px-3 text-base text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -21,7 +21,7 @@ export function Field({
 }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <span className="text-sm font-medium text-foreground">{label}</span>
+      <span className="text-[13px] font-medium text-foreground">{label}</span>
       {children}
     </label>
   )
@@ -49,29 +49,18 @@ export function TextInput({
   'aria-label'?: string
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <input
-        type={type}
-        inputMode={type === 'number' ? 'decimal' : undefined}
-        value={value}
-        step={step}
-        min={min}
-        max={max}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
-        onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
-        className={cn(controlBase, 'h-11', className)}
-      />
-      {type === 'date' && value ? (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          className="self-start text-xs font-medium text-muted-foreground underline underline-offset-2"
-        >
-          Limpar data
-        </button>
-      ) : null}
-    </div>
+    <input
+      type={type}
+      inputMode={type === 'number' ? 'decimal' : undefined}
+      value={value}
+      step={step}
+      min={min}
+      max={max}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
+      className={cn(controlBase, 'h-11', className)}
+    />
   )
 }
 
@@ -192,20 +181,10 @@ export function YesNo({
   onChange: (v: boolean) => void
   children?: ReactNode
 }) {
-  const [open, setOpen] = useState(true)
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes = v === 'sim'; onChange(yes); if (yes) setOpen(true) }} options={YES_NO} />
-        </div>
-        {value && children ? (
-          <button type="button" aria-label={open ? `Recolher ${label}` : `Abrir ${label}`} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted">
-            <ChevronDown className={cn('size-5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
-      {value && children && open ? <SubBox>{children}</SubBox> : null}
+      <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => onChange(v === 'sim')} options={YES_NO} />
+      {value && children ? <SubBox>{children}</SubBox> : null}
     </div>
   )
 }
@@ -243,7 +222,7 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px]">
       <input
         type="checkbox"
         checked={checked}
@@ -257,17 +236,14 @@ export function Checkbox({
 
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(true)
-  const bodyId = useId()
   return (
-    <section className="flex flex-col gap-4">
-      <h3 className="border-b border-border">
-        <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((v) => !v)} className="flex min-h-11 w-full items-center gap-2 pb-2 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <span className="flex size-5 items-center justify-center rounded bg-primary/10 text-[11px] text-primary">{index}</span>
-          <span className="min-w-0 flex-1">{title}</span>
-          <ChevronDown className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-        </button>
-      </h3>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-4">{children}</div>
+    <section className="min-w-0 rounded-lg border border-border bg-card shadow-sm">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="flex size-6 items-center justify-center rounded bg-primary/10 text-[11px] text-primary">{index}</span>
+        <span className="flex-1">{title}</span>
+        <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && <div className="flex flex-col gap-4 border-t border-border p-3">{children}</div>}
     </section>
   )
 }
@@ -276,7 +252,7 @@ export function Result({ tone = 'danger', children }: { tone?: 'danger' | 'succe
   return (
     <p
       className={cn(
-        'text-sm font-semibold tabular-nums',
+        'text-[13px] font-semibold tabular-nums',
         tone === 'danger' ? 'text-destructive' : 'text-success',
       )}
       aria-live="polite"
