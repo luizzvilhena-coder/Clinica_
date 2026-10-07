@@ -21,7 +21,7 @@ export function Field({
 }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <span className="text-[11px] font-medium text-foreground">{label}</span>
+      <span className="text-[9px] font-medium text-foreground">{label}</span>
       {children}
     </label>
   )
@@ -138,7 +138,7 @@ export function Segmented<T extends string>({
   const id = useId()
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
-      <span id={id} className="text-[11px] font-medium text-foreground">
+      <span id={id} className="text-[9px] font-medium text-foreground">
         {label}
       </span>
       <div className="flex rounded-md border border-input bg-muted p-1">
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-8 flex-1 rounded-[calc(var(--radius)-4px)] text-[11px] font-medium transition-colors',
+                'h-8 flex-1 rounded-[calc(var(--radius)-4px)] text-[9px] font-medium transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -232,7 +232,7 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[11px]">
+    <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[9px]">
       <input
         type="checkbox"
         checked={checked}
@@ -248,8 +248,8 @@ export function Section({ index, title, children }: { index: number; title: stri
   const [open, setOpen] = useState(true)
   return (
     <section className="min-w-0 rounded-lg border border-border bg-card shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-6 gap-1.5 px-2')}>
-        <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-4 text-[8px]')}>{index}</span>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
+        <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-3.5 text-[7px]')}>{index}</span>
         <span className="flex-1">{title}</span>
         <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
       </button>
@@ -262,7 +262,7 @@ export function Result({ tone = 'danger', children }: { tone?: 'danger' | 'succe
   return (
     <p
       className={cn(
-        'text-[11px] font-semibold tabular-nums',
+        'text-[9px] font-semibold tabular-nums',
         tone === 'danger' ? 'text-destructive' : 'text-success',
       )}
       aria-live="polite"
@@ -304,7 +304,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
   return <div className="relative">
     <TextInput value={value} onChange={onChange} placeholder={placeholder} aria-label={ariaLabel}/>
     {q && filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
-      {filtered.map(x=><button key={x} type="button" onClick={()=>onChange(x.toUpperCase())} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[11px] last:border-0 hover:bg-muted">{x}</button>)}
+      {filtered.map(x=><button key={x} type="button" onClick={()=>onChange(x.toUpperCase())} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[9px] last:border-0 hover:bg-muted">{x}</button>)}
     </div>}
   </div>
 }
