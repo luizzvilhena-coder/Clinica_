@@ -33,55 +33,71 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const pageRef = useRef(0)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
 
+  const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
+  const [modifiedAt, setModifiedAt] = useState(0)
+  const loadedRef = useRef(false)
+  const dirtyRef = useRef(false)
+  const stateRef = useRef(s)
+  stateRef.current = s
+
   useEffect(() => {
     let cancelled = false
     const stored = loadLeito(numero)
-
-    // Sempre consulta o Supabase. Entre local e remoto, vence o savedAt mais recente.
-    fetch('/api/leito?numero='+numero,{cache:'no-store'})
-      .then(r=>r.ok?r.json():null)
-      .then(remote=>{
+    const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
+    if(stored){setState(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
+    const pull = async () => {
+      try {
+        const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
+        if(!response.ok)throw Error('Falha ao consultar Supabase')
+        const remote=await response.json()
         if(cancelled)return
-        const remoteAt=Number(remote?.saved_at||0)
-        const localAt=Number(stored?.savedAt||0)
-
-        if(remote?.dados && remoteAt >= localAt){
+        const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
+        const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
+        if(remote?.dados && remoteModified>currentModified && !dirtyRef.current){
           setState(remote.dados)
-          setSavedAt(remoteAt)
-          saveLeito(numero,remote.dados,remoteAt)
-          return
-        }
-
-        if(stored){
-          setState(stored.data)
-          setSavedAt(localAt)
-          fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stored.data,savedAt:localAt})}).catch(()=>{})
-        }
-      })
-      .catch(()=>{
-        if(cancelled||!stored)return
-        setState(stored.data)
-        setSavedAt(stored.savedAt)
-      })
-
-    setNow(Date.now())
-    const id = setInterval(() => setNow(Date.now()), 60_000)
-    return () => { cancelled=true; clearInterval(id) }
-  }, [numero])
-
-  useEffect(() => {
-    if (savedAt !== null) {
-      saveLeito(numero, s, savedAt)
-      const t=setTimeout(()=>fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,savedAt})}).catch(()=>{}),500)
-      return ()=>clearTimeout(t)
+          stateRef.current=remote.dados
+          setSavedAt(Number(remote.saved_at))
+          setModifiedAt(remoteModified)
+          saveLeito(numero,remote.dados,Number(remote.saved_at))
+          localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
+          setSyncStatus('salvo')
+        } else if(!dirtyRef.current && !stored && !remote?.dados) setSyncStatus('salvo')
+        else if(!dirtyRef.current && remote?.dados) setSyncStatus('salvo')
+      }catch{if(!cancelled)setSyncStatus('erro')}
     }
-  }, [numero, s, savedAt])
+    pull()
+    const poll=window.setInterval(pull,8000)
+    const clock=window.setInterval(()=>setNow(Date.now()),60000)
+    setNow(Date.now())
+    return ()=>{cancelled=true;window.clearInterval(poll);window.clearInterval(clock)}
+  },[numero])
+
+  useEffect(()=>{
+    if(savedAt===null||modifiedAt===0)return
+    saveLeito(numero,s,savedAt)
+    localStorage.setItem('uti-painel:modified-'+numero,String(modifiedAt))
+    if(!dirtyRef.current)return
+    const t=window.setTimeout(async()=>{
+      try{
+        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt,modifiedAt})})
+        if(!r.ok)throw Error('Falha ao salvar')
+        const result=await r.json()
+        if(result.kept==='remote'){setSyncStatus('erro');return}
+        dirtyRef.current=false
+        setSyncStatus('salvo')
+      }catch{setSyncStatus('erro')}
+    },650)
+    return ()=>window.clearTimeout(t)
+  },[numero,s,savedAt,modifiedAt])
 
   const clear = useCallback(() => {
     removeLeito(numero)
     fetch('/api/leito?numero='+numero,{method:'DELETE'}).catch(()=>{})
     setState(createLeito())
     setSavedAt(null)
+    setModifiedAt(0)
+    dirtyRef.current=false
+    localStorage.removeItem('uti-painel:modified-'+numero)
   }, [numero])
 
   const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
@@ -92,6 +108,9 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
     setState((prev) => reconcileProblems(prev, fn(prev)))
     setSavedAt((prev) => prev ?? Date.now())
+    setModifiedAt(Date.now())
+    dirtyRef.current=true
+    setSyncStatus('pendente')
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
@@ -131,6 +150,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
             <span className={cn('truncate text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               {s.diag || 'Sem diagnóstico'}
             </span>
+            <span className={cn('text-[10px]',open?'text-primary-foreground/80':'text-muted-foreground')}>Supabase: {syncStatus==='salvo'?'salvo':syncStatus==='pendente'?'salvando...':syncStatus==='erro'?'erro ao sincronizar':'carregando...'}</span>
             {remaining !== null && remaining > 0 && (
               <span
                 className={cn(
