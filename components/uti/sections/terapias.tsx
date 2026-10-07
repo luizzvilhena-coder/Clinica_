@@ -211,6 +211,9 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         <Field label="Volume total em 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
         </Field>
+        <Field label="Vazão da hidratação (ml/h)">
+          <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
+        </Field>
         {mlKg !== null && mlKg > 30 && (
           <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
         )}
