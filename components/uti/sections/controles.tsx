@@ -2,6 +2,8 @@ import { Field, Grid, Section, SelectInput, Segmented, SubBox, TextInput, YesNo 
 import type { SectionProps } from '../types'
 
 export function Controles({ s, set }: SectionProps) {
+  const fem=s.sexo==='Feminino'
+  const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   return (
     <Section index={2} title="Controles Clínicos">
       <Grid>
@@ -29,7 +31,7 @@ export function Controles({ s, set }: SectionProps) {
       </YesNo>}
       <Grid>
         <Field label="Diurese (ml)"><TextInput type="number" value={s.svdDebito} onChange={(svdDebito) => set({ svdDebito })} placeholder="Volume" /></Field>
-        <Field label="Balanço hídrico (ml)"><TextInput type="number" value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" /></Field>
+        <Field label="Balanço hídrico (ml)"><TextInput type="number" value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />{s.balanco!=='' && Number(String(s.balanco).replace(',','.'))>1000 && <p className="mt-1 text-[11px] font-semibold text-warning-foreground">Atenção: balanço hídrico positivo &gt; 1000 ml — pendência marcada automaticamente.</p>}</Field>
       </Grid>
 
       <Grid>
@@ -37,7 +39,7 @@ export function Controles({ s, set }: SectionProps) {
           <SelectInput
             value={s.glicemia}
             onChange={(glicemia) => set({ glicemia })}
-            options={['Euglicêmico', 'Hiperglicêmico', 'Hipoglicêmico', 'Sem registro de glicemias']}
+            options={glicOptions}
           />
         </Field>
         <Field label="Valor máx (mg/dL)">
