@@ -161,23 +161,4 @@ export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
       PDF de evoluções por leito
     </button>
   )
-}    const sections = Array.from({ length: 10 }, (_, index) => {
-      const stored = loadLeito(index + 1)
-      if (!stored) return null
-      return { heading: 'LEITO ' + String(index + 1).padStart(2, '0'), lines: [evolutionText(stored.data)] }
-    }).filter(Boolean) as {heading:string;lines:string[]}[]
-    if (!sections.length) return alert('Nenhum leito preenchido.')
-    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','Evolucoes UTI - '+(plantao.turno||'Plantao'),sections)
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={gerar}
-      className="flex h-11 items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary"
-    >
-      <FileDown className="size-4" />
-      PDF de evoluções por leito
-    </button>
-  )
 }
