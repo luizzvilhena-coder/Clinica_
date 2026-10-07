@@ -20,7 +20,7 @@ export function Field({
   className?: string
 }) {
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <label className={cn('flex min-w-0 flex-col gap-1', className)}>
       <span className="text-[9px] font-medium text-foreground">{label}</span>
       {children}
     </label>
@@ -59,7 +59,7 @@ export function TextInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
-      className={cn(controlBase, 'h-9', className)}
+      className={cn(controlBase, 'h-8', className)}
     />
   )
 }
@@ -105,7 +105,7 @@ export function SelectInput({
       value={value}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(controlBase, 'h-9 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
+      className={cn(controlBase, 'h-8 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
       style={{
         backgroundImage:
           "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
@@ -201,7 +201,7 @@ export function YesNo({
 
 export function SubBox({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col gap-3 rounded-r-md border-l-4 border-primary bg-muted/60 p-3', className)}>
+    <div className={cn('flex flex-col gap-2 rounded-r-md border-l-2 border-primary bg-muted/60 p-2', className)}>
       {children}
     </div>
   )
@@ -211,7 +211,7 @@ export function Grid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3
   return (
     <div
       className={cn(
-        'grid gap-3',
+        'grid gap-2',
         cols === 2 && 'grid-cols-2',
         cols === 3 && 'grid-cols-2 sm:grid-cols-3',
         cols === 5 && 'grid-cols-3 sm:grid-cols-5',
@@ -253,7 +253,7 @@ export function Section({ index, title, children }: { index: number; title: stri
         <span className="flex-1">{title}</span>
         <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
       </button>
-      {open && <div className="flex flex-col gap-3 border-t border-border p-3">{children}</div>}
+      {open && <div className="flex flex-col gap-2 border-t border-border p-2">{children}</div>}
     </section>
   )
 }
