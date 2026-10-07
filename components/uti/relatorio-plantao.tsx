@@ -2,6 +2,7 @@
 import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
+import { downloadTextPdf } from '@/lib/pdf-download'
 const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]||c))
 const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)))}
 const ul=(a:string[])=>a.length?'<ul>'+a.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'<p>—</p>'
@@ -31,5 +32,21 @@ function bloco(n:number,s:LeitoState,hoje:string){
  </div></section>`
 }
 export function RelatorioPlantaoButton({plantao,hoje}:{plantao:Plantao;hoje:string}){
- const gerar=()=>{const html=Array.from({length:10},(_,i)=>{const x=loadLeito(i+1);return x?bloco(i+1,x.data,hoje):''}).join('');const w=window.open('','_blank');if(!w)return alert('Permita pop-ups para gerar o PDF.');w.document.write(`<!doctype html><html><head><title>Resumo UTI</title><style>@page{size:A4 landscape;margin:9mm}body{font-family:Arial;color:#172033;font-size:9px;text-transform:none}h1{font-size:20px}.leito{page-break-inside:avoid;border:2px solid #334155;border-radius:8px;margin:0 0 10px;padding:10px}h2{font-size:22px;margin:0 0 8px;border-bottom:2px solid #94a3b8;padding-bottom:5px}.cols{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.1fr 1.1fr;gap:9px}.col{border-right:1px solid #cbd5e1;padding-right:8px}.col:last-child{border:0}h3{font-size:11px;margin:0 0 8px}p{margin:2px 0 7px}ul{margin:2px 0 8px;padding-left:14px}</style></head><body><h1>Resumo do plantão — UTI</h1><p>Data: ${dataExt(plantao.data||hoje)} · ${e(plantao.turno||'Turno não informado')}</p>${html||'<p>Nenhum leito preenchido.</p>'}<script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);w.document.close()};return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>PDF automático de todos os leitos</button>
+ const gerar=()=>{
+  const sections=Array.from({length:10},(_,i)=>{const x=loadLeito(i+1);if(!x)return null;const s=x.data;const lines:string[]=[]
+   lines.push('Diagnóstico: '+(s.diag||'-'))
+   lines.push('Idade: '+(s.idade||'-')+' anos | Antecedentes: '+(s.antecedentes||'-')+' | Alergias: '+(s.alergias||'-'))
+   const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo[f.k]?.on?[f.n+(s.sedo[f.k].vazao?' '+s.sedo[f.k].vazao+' ml/h':'')]:[]):[];if(sed.length)lines.push('Sedação: '+sed.join(', '))
+   const dva=s.dvaSim?DVAS.flatMap(d=>{const z=s.dva[d.k];return z&&(z.conc||z.vazao)?[d.n+(z.conc?' '+z.conc+' '+d.unidade:'')+(z.vazao?' '+z.vazao+' ml/h':'')]:[]}):[];if(dva.length)lines.push('DVA: '+dva.join(', '))
+   const prof=[s.tevSim?'TEV: '+(s.tevTxt||'sim'):'',s.lamgSim?'LAMG: '+(s.lamgTxt||'sim'):''].filter(Boolean);if(prof.length)lines.push('Profilaxias: '+prof.join(', '))
+   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome+(a.data?' início '+dataExt(a.data):'')):[];if(atb.length)lines.push('ATB atuais: '+atb.join(', '))
+   const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]);if(pend.length)lines.push('Pendências: '+pend.join(', '))
+   if((s.condutas||[]).filter(Boolean).length)lines.push('Condutas: '+s.condutas.filter(Boolean).join('; '))
+   if((s.metas||[]).filter(Boolean).length)lines.push('Metas: '+s.metas.filter(Boolean).join('; '))
+   return {heading:'LEITO '+String(i+1).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines}
+  }).filter(Boolean) as {heading:string;lines:string[]}[]
+  if(!sections.length)return alert('Nenhum leito preenchido.')
+  downloadTextPdf('resumo-uti-'+(plantao.data||hoje)+'.pdf','RESUMO DO PLANTÃO - UTI | '+dataExt(plantao.data||hoje)+' | '+(plantao.turno||''),sections)
+ }
+ return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>PDF automático de todos os leitos</button>
 }
