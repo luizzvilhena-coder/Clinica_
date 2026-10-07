@@ -1,14 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Activity } from 'lucide-react'
-import { loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
+import { Activity, X } from 'lucide-react'
+import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { todayISO } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
+import { PrescricoesPlantaoButton } from './prescricoes-plantao'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
+import { ResumoPrescricaoProblemasButton } from './resumo-prescricao-problemas'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 
@@ -16,6 +18,9 @@ export function Painel() {
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
+  const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
+  const [navegador, setNavegador] = useState(false)
+  const [iniciaisAtivas, setIniciaisAtivas] = useState('')
 
   useEffect(() => {
     const hoje = todayISO()
@@ -31,6 +36,13 @@ export function Painel() {
     })
 
   const hoje = plantao.data || hojeReal
+
+  const irParaLeito = (n: number) => {
+    setLeitoAtivo(n)
+    setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
+    setNavegador(false)
+    window.setTimeout(() => document.getElementById(`leito-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }
 
   return (
     <div className="min-h-dvh bg-background">
@@ -51,7 +63,7 @@ export function Painel() {
           />
         </div>
       </header>
-      <main className="mx-auto flex max-w-3xl flex-col gap-3 px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <main className="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-4 pb-24">
         <section
           aria-label="Dados do plantão"
           className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-end"
@@ -74,11 +86,14 @@ export function Painel() {
           </div>
         </section>
         {LEITOS.map((n) => (
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} />
+          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
         ))}
+        {leitoAtivo && <button type="button" onClick={()=>setNavegador(true)} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
+        <button type="button" onClick={()=>setNavegador(true)} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
+        {navegador && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={()=>setNavegador(false)}><div className="w-full max-w-md rounded-2xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}><div className="mb-4 flex items-center"><b className="flex-1 text-lg">Selecionar paciente / leito</b><button type="button" onClick={()=>setNavegador(false)} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button></div><div className="grid grid-cols-5 gap-2">{LEITOS.map(n=><button key={n} type="button" onClick={()=>irParaLeito(n)} className={"h-12 rounded-lg border font-bold "+(leitoAtivo===n?'bg-primary text-primary-foreground':'bg-background')}>Leito {n}</button>)}</div>{leitoAtivo&&<button type="button" onClick={()=>{setLeitoAtivo(null);setNavegador(false)}} className="mt-3 h-11 w-full rounded-lg border font-semibold">Fechar leito atual</button>}</div></div>}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
-          <div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /><EvolucaoPlantaoButton plantao={plantao} /></div>
+          <div className="flex flex-col gap-2"><PrescricoesPlantaoButton plantao={plantao} /><ResumoPrescricaoProblemasButton plantao={plantao} /><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
         </section>
       </main>
     </div>
