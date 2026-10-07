@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Clock, RotateCcw } from 'lucide-react'
 import {
   PROBLEMAS,
@@ -29,6 +29,8 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
+  const pagesRef = useRef<HTMLDivElement | null>(null)
+  const pageRef = useRef(0)
 
   useEffect(() => {
     const stored = loadLeito(numero)
@@ -151,7 +153,19 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
             <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        <div className="flex snap-x snap-mandatory items-start gap-0 overflow-x-auto overscroll-x-contain pb-3">
+        <div
+          ref={pagesRef}
+          onScroll={(e) => {
+            const el = e.currentTarget
+            if (!el.clientWidth) return
+            const nextPage = Math.round(el.scrollLeft / el.clientWidth)
+            if (nextPage !== pageRef.current) {
+              pageRef.current = nextPage
+              requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+            }
+          }}
+          className="flex snap-x snap-mandatory items-start gap-0 overflow-x-auto overscroll-x-contain pb-3"
+        >
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
           <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Problemas {...sectionProps} /><Pendencias {...sectionProps} /></div>
