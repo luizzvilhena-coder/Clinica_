@@ -31,22 +31,25 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const [now, setNow] = useState<number | null>(null)
 
   useEffect(() => {
+    let cancelled=false
     const stored = loadLeito(numero)
     if (stored) {
       setState(stored.data)
       setSavedAt(stored.savedAt)
     }
+    fetch('/api/leito?numero='+numero,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(remote=>{if(cancelled||!remote?.dados)return;const local=loadLeito(numero);if(!local || Number(remote.saved_at)>=local.savedAt){setState(remote.dados);setSavedAt(Number(remote.saved_at));saveLeito(numero,remote.dados,Number(remote.saved_at))}}).catch(()=>{})
     setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(id)
+    return () => {cancelled=true;clearInterval(id)}
   }, [numero])
 
   useEffect(() => {
-    if (savedAt !== null) saveLeito(numero, s, savedAt)
+    if (savedAt !== null) { saveLeito(numero, s, savedAt); const t=setTimeout(()=>fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,savedAt})}).catch(()=>{}),500); return ()=>clearTimeout(t) }
   }, [numero, s, savedAt])
 
   const clear = useCallback(() => {
     removeLeito(numero)
+    fetch('/api/leito?numero='+numero,{method:'DELETE'}).catch(()=>{})
     setState(createLeito())
     setSavedAt(null)
   }, [numero])
