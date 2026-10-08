@@ -498,6 +498,34 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
   }
 }
 
+/** Clinical values responsible for automatically detected active problems. */
+export function detalheLaboratorialProblema(s: LeitoState, k: ProbKey): string {
+  const n = (v: string) => Number(v.replace(',', '.'))
+  const valid = (v: string) => v.trim() !== '' && Number.isFinite(n(v))
+  const out: string[] = []
+  if (k === 'dist_hemato' && valid(s.hb) && n(s.hb) < 12) out.push(`Anemia — Hb ${s.hb} g/dL`)
+  if (k === 'dhel') {
+    const add = (v: string, lo: number, hi: number, low: string, high: string, unit: string) => {
+      if (!valid(v)) return
+      if (n(v) < lo) out.push(`${low}: ${v} ${unit}`)
+      else if (n(v) > hi) out.push(`${high}: ${v} ${unit}`)
+    }
+    add(s.sodio,135,145,'Hiponatremia','Hipernatremia','mEq/L')
+    add(s.potassio,3.5,5.1,'Hipocalemia','Hipercalemia','mEq/L')
+    add(s.magnesio,1.7,2.4,'Hipomagnesemia','Hipermagnesemia','mg/dL')
+    add(s.gaso.ph,7.35,7.45,'pH baixo','pH elevado','')
+    add(s.gaso.pco2,35,45,'pCO2 baixo','pCO2 elevado','mmHg')
+    add(s.gaso.hco3,22,26,'HCO3 baixo','HCO3 elevado','mEq/L')
+  }
+  if (k === 'leuco' && valid(s.leuco) && n(s.leuco) > 11000) out.push(`Leucócitos ${s.leuco}/mm³`)
+  if (k === 'coagulacao') {
+    if (valid(s.inr) && n(s.inr) > 1.2) out.push(`INR ${s.inr}`)
+    if (valid(s.tp) && n(s.tp) > 14) out.push(`TP ${s.tp} s`)
+    if (valid(s.ttpa) && n(s.ttpa) > 40) out.push(`TTPA ${s.ttpa} s`)
+  }
+  return out.join(' • ')
+}
+
 export function isProblemaAtivo(s: LeitoState, k: ProbKey, auto = computeAutoProblems(s)) {
   return s.probOverride[k] ?? auto[k] ?? false
 }
