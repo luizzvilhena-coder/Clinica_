@@ -298,13 +298,17 @@ export function Alert({
 }
 
 export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string }) {
-  const id=useId()
+  const [focused,setFocused]=useState(false)
+  const [selected,setSelected]=useState('')
   const q=value.trim().toLowerCase()
-  const filtered=q ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,10) : []
-  return <div className="relative">
-    <TextInput value={value} onChange={onChange} placeholder={placeholder} aria-label={ariaLabel}/>
-    {q && filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
-      {filtered.map(x=><button key={x} type="button" onClick={()=>onChange(x.toUpperCase())} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[9px] last:border-0 hover:bg-muted">{x}</button>)}
+  const exact=options.some(x=>x.toLowerCase()===q)
+  const filtered=focused && q && !exact && value!==selected ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,8) : []
+  return <div className="relative min-w-0">
+    <input className={cn(controlBase,'h-8')} value={value} aria-label={ariaLabel} placeholder={placeholder}
+      onFocus={()=>setFocused(true)} onBlur={()=>setTimeout(()=>setFocused(false),120)}
+      onChange={e=>{setSelected('');onChange(e.target.value.toUpperCase())}} />
+    {filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
+      {filtered.map(x=><button key={x} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{onChange(x.toUpperCase());setSelected(x.toUpperCase());setFocused(false)}} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[9px] last:border-0 hover:bg-muted">{x}</button>)}
     </div>}
   </div>
 }
