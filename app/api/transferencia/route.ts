@@ -4,10 +4,10 @@ import { supabaseServer } from '@/lib/supabase-server'
 export async function POST(req: Request) {
   try {
     const { origem, destino, geracao, versaoOrigem, versaoDestino } = await req.json()
-    if (![origem,destino].every((n) => Number.isInteger(n) && n >= 1 && n <= 10) || origem === destino || ![geracao,versaoOrigem,versaoDestino].every((n) => Number.isInteger(n) && n >= 0)) {
+    if (![origem,destino].every((n) => Number.isInteger(n) && n >= 1 && n <= 9) || origem === destino || ![geracao,versaoOrigem,versaoDestino].every((n) => Number.isInteger(n) && n >= 0)) {
       return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 })
     }
-    const { data, error } = await supabaseServer().rpc('p6_transferir_leito', {
+    const { data, error } = await supabaseServer().rpc('rm_transferir_leito', {
       p_origem: origem, p_destino: destino, p_geracao: geracao,
       p_versao_origem: versaoOrigem, p_versao_destino: versaoDestino,
     })
