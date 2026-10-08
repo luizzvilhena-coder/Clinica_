@@ -34,6 +34,10 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
+  const [modalSaida,setModalSaida]=useState(false)
+  const [destinoSaida,setDestinoSaida]=useState('')
+  const [destinoDetalhe,setDestinoDetalhe]=useState('')
+  const [limpando,setLimpando]=useState(false)
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -159,11 +163,18 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
-  const clear = useCallback(async () => {
+  const clear = useCallback(async (destino:string,detalhe:string) => {
+    if(!destino || ((destino==='Transferência externa'||destino==='Outro')&&!detalhe.trim())){setHistoricoErro('Informe o destino do paciente antes de liberar o leito.');return}
+    setLimpando(true)
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
     setHistoricoErro('')
     setSyncStatus('pendente')
     try{
+      // Persistir o desfecho antes do arquivamento; falha impede a limpeza.
+      const finalState={...stateRef.current,destinoSaida:destino,detalheDestinoSaida:detalhe.trim(),dataSaida:new Date().toISOString()}
+      stateRef.current=finalState
+      setState(finalState)
+      dirtyRef.current=true
       // Grava qualquer edição pendente antes de arquivar.
       if(dirtyRef.current){
         const save=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current})})
@@ -185,13 +196,15 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
       dirtyRef.current=false
       editSeqRef.current++
       setSyncStatus('salvo')
+      setModalSaida(false);setDestinoSaida('');setDestinoDetalhe('')
       await listarHistorico()
     }catch(e){setSyncStatus('erro');setHistoricoErro(e instanceof Error?e.message:'Falha ao limpar leito')}
+    finally{setLimpando(false)}
   }, [numero,hospital,hoje,turno,savedAt])
 
   const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
   useEffect(() => {
-    if (remaining !== null && remaining <= 0) void clear()
+    if (remaining !== null && remaining <= 0) setHistoricoErro('Prazo do registro atingido. Informe o destino e libere o leito manualmente; o paciente não será apagado automaticamente.')
   }, [remaining, clear])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
@@ -364,10 +377,11 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           <details id={`leito-${numero}-topico-13`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">13. Desfecho</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /></div></details>
         </div>
 
+        {modalSaida&&<div className="space-y-3 rounded-xl border-2 border-amber-500 p-4"><h3 className="font-bold">Destino obrigatório antes de liberar o leito</h3><p className="text-sm">O paciente só será retirado após salvar os dados no banco e arquivar o atendimento.</p><select aria-label="Destino do paciente" className="w-full rounded-md border bg-background p-3" value={destinoSaida} onChange={e=>setDestinoSaida(e.target.value)}><option value="">Selecione o destino...</option><option>Alta hospitalar</option><option>Transferência interna</option><option>Transferência externa</option><option>Óbito</option><option>Evasão</option><option>Outro</option></select><input className="w-full rounded-md border bg-background p-3" placeholder="Unidade de destino / observações" value={destinoDetalhe} onChange={e=>setDestinoDetalhe(e.target.value)}/><div className="flex flex-wrap gap-2"><button type="button" className="rounded-md border px-4 py-2" disabled={limpando} onClick={()=>setModalSaida(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" disabled={limpando||!destinoSaida||((destinoSaida==='Transferência externa'||destinoSaida==='Outro')&&!destinoDetalhe.trim())} onClick={()=>void clear(destinoSaida,destinoDetalhe)}>{limpando?'Salvando e arquivando...':'Confirmar destino e liberar leito'}</button></div></div>}
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
+            setHistoricoErro('');setModalSaida(true)
           }}
           className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
