@@ -3,9 +3,11 @@
 import { useRef, useState } from 'react'
 import { AlertTriangle, FilePlus2 } from 'lucide-react'
 
-export function NovoPainelButton({ onConfirm }: { onConfirm: () => void }) {
+export function NovoPainelButton({ onConfirm }: { onConfirm: () => Promise<void> }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [step, setStep] = useState<1 | 2>(1)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
 
   const close = () => {
     ref.current?.close()
@@ -18,6 +20,7 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => void }) {
         type="button"
         onClick={() => {
           setStep(1)
+          setError('')
           ref.current?.showModal()
         }}
         className="flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
@@ -43,16 +46,18 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => void }) {
               </h2>
               <p className="text-sm text-muted-foreground">
                 {step === 1
-                  ? 'Todos os dados dos 10 leitos serão apagados deste aparelho.'
+                  ? 'Os 10 leitos serão apagados deste aparelho e do Supabase, inclusive nos outros dispositivos.'
                   : 'Esta ação não pode ser desfeita. Os dados de todos os leitos serão perdidos.'}
               </p>
             </div>
           </div>
+          {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
           <p className="text-xs font-medium text-muted-foreground">Confirmação {step} de 2</p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={close}
+              disabled={busy}
               autoFocus
               className="h-11 rounded-md border border-border px-4 text-sm font-medium transition-colors hover:bg-muted"
             >
@@ -70,13 +75,17 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => void }) {
               <button
                 key="confirmar"
                 type="button"
-                onClick={() => {
-                  onConfirm()
-                  close()
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true)
+                  setError('')
+                  try { await onConfirm(); close() }
+                  catch(e) { setError(e instanceof Error?e.message:'Não foi possível apagar no Supabase. Tente novamente.') }
+                  finally { setBusy(false) }
                 }}
                 className="h-11 rounded-md bg-destructive px-4 text-sm font-semibold text-white transition-colors hover:bg-destructive/90"
               >
-                Sim, apagar tudo
+                {busy?'Apagando...':'Sim, apagar tudo'}
               </button>
             )}
           </div>
