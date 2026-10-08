@@ -82,8 +82,17 @@ export function Painel() {
           </div>
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <NovoPainelButton
-            onConfirm={() => {
+            onConfirm={async () => {
+              const response = await fetch('/api/leito?todos=1', { method: 'DELETE', cache: 'no-store' })
+              if (!response.ok) {
+                const result = await response.json().catch(() => ({}))
+                throw new Error(result.error || 'Falha ao apagar os leitos no Supabase. Nada foi apagado deste aparelho.')
+              }
               removeAllLeitos()
+              setLeitoAtivo(null)
+              setNavegador(false)
+              setResumo(null)
+              setIniciaisAtivas('')
               setGeracao((g) => g + 1)
             }}
           />
