@@ -22,7 +22,7 @@ import { Laboratorio } from './sections/laboratorio'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
 
-export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: number; hoje: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
+export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJump }: { numero: number; hoje: string; hospital: string; turno: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
   const [s, setState] = useState<LeitoState>(createLeito)
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
@@ -30,6 +30,9 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
+  const [historico,setHistorico]=useState<{id:string;iniciais:string;hospital:string;data_plantao:string;turno:string}[]>([])
+  const [historicoId,setHistoricoId]=useState('')
+  const [historicoErro,setHistoricoErro]=useState('')
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -156,6 +159,32 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
+  const listarHistorico=async()=>{
+    const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
+    if(!r.ok)throw Error('Histórico indisponível')
+    setHistorico(await r.json())
+  }
+  const arquivar=async()=>{
+    setHistoricoErro('')
+    if(!s.iniciais?.trim()){setHistoricoErro('Informe as iniciais antes de salvar.');return}
+    try{
+      const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
+      if(!r.ok)throw Error('Não foi possível salvar no histórico')
+      await listarHistorico()
+    }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao arquivar')}
+  }
+  const recuperar=async()=>{
+    if(!historicoId)return
+    if(s.iniciais?.trim()&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
+    try{
+      const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
+      if(!r.ok)throw Error('Não foi possível recuperar paciente')
+      const data=await r.json()
+      update(()=>data.dados as LeitoState)
+      setHistoricoErro('')
+    }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao recuperar')}
+  }
+
   const auto = computeAutoProblems(s)
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
@@ -240,6 +269,13 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
       </h2>
 
       <div id={bodyId} hidden={!open} className="p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
+          <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
+          <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
+          <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.iniciais||'Sem iniciais'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
+          <button type="button" className="rounded-md border px-3 py-2 font-semibold" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar dados</button>
+          {historicoErro&&<span role="alert" className="w-full text-destructive">{historicoErro}</span>}
+        </div>
         <div className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border bg-muted/40 p-2">
           <span className="shrink-0 text-xs font-semibold text-muted-foreground">Ir para leito:</span>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
