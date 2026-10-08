@@ -4,7 +4,7 @@ import { supabaseServer } from '@/lib/supabase-server'
 export async function GET(req:NextRequest){
  try{
   const numero=Number(req.nextUrl.searchParams.get('numero'))
-  if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400})
+  if(!Number.isInteger(numero)||numero<1||numero>9)return NextResponse.json({error:'Leito inválido'},{status:400})
   const db=supabaseServer()
   const id=req.nextUrl.searchParams.get('id')
   if(id){
@@ -21,7 +21,7 @@ export async function GET(req:NextRequest){
 export async function POST(req:Request){
  try{
   const {numero,dados,hospital,data_plantao,turno}=await req.json()
-  if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object')return NextResponse.json({error:'Registro inválido'},{status:400})
+  if(!Number.isInteger(numero)||numero<1||numero>9||!dados||typeof dados!=='object')return NextResponse.json({error:'Registro inválido'},{status:400})
   const {data,error}=await supabaseServer().rpc('p6_guardar_historico',{p_numero:numero,p_dados:dados,p_hospital:String(hospital||''),p_data:String(data_plantao||''),p_turno:String(turno||'')})
   if(error)throw error
   return NextResponse.json({id:data})
