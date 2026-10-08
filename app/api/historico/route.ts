@@ -8,12 +8,12 @@ export async function GET(req:NextRequest){
   const db=supabaseServer()
   const id=req.nextUrl.searchParams.get('id')
   if(id){
-   const {data,error}=await db.from('uti_historico').select('dados').eq('id',id).eq('numero',numero).gt('expira_em',new Date().toISOString()).maybeSingle()
+   const {data,error}=await db.from('rm_historico').select('dados').eq('id',id).eq('numero',numero).gt('expira_em',new Date().toISOString()).maybeSingle()
    if(error)throw error
    return data?NextResponse.json(data):NextResponse.json({error:'Histórico não encontrado'},{status:404})
   }
-  await db.from('uti_historico').delete().lte('expira_em',new Date().toISOString())
-  const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em,dados').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
+  await db.from('rm_historico').delete().lte('expira_em',new Date().toISOString())
+  const {data,error}=await db.from('rm_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em,dados').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
   if(error)throw error
   return NextResponse.json((data||[]).map(({dados,...item})=>({...item,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||'')})),{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
@@ -22,7 +22,7 @@ export async function POST(req:Request){
  try{
   const {numero,dados,hospital,data_plantao,turno}=await req.json()
   if(!Number.isInteger(numero)||numero<1||numero>9||!dados||typeof dados!=='object')return NextResponse.json({error:'Registro inválido'},{status:400})
-  const {data,error}=await supabaseServer().rpc('p6_guardar_historico',{p_numero:numero,p_dados:dados,p_hospital:String(hospital||''),p_data:String(data_plantao||''),p_turno:String(turno||'')})
+  const {data,error}=await supabaseServer().rpc('rm_guardar_historico',{p_numero:numero,p_dados:dados,p_hospital:String(hospital||''),p_data:String(data_plantao||''),p_turno:String(turno||'')})
   if(error)throw error
   return NextResponse.json({id:data})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao arquivar'},{status:500})}
