@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { PROBLEMAS, computeAutoProblems, isProblemaAtivo, prescricaoAuto, todayISO, type LeitoState } from '@/lib/uti'
+import { PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { NovoPainelButton } from './novo-painel-button'
@@ -114,7 +114,7 @@ export function Painel() {
         {LEITOS.map((n) => (
           <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
         ))}
-        {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador();setResumoAutomatico(true)}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
+        {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
         {(navegador) && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={()=>setNavegador(false)}>
           <div className="max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
@@ -128,7 +128,7 @@ export function Painel() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Sinais vitais</b><p className="mt-2 text-xs leading-5">FC: {resumo.fc||'—'}<br/>PA: {resumo.pa||'—'}<br/>Temperatura: {resumo.temp||'—'}{resumo.febreSim?' (febre)':''}<br/>Glicemia: {resumo.glicemia||'—'}{resumo.glicemiaValor?' — '+resumo.glicemiaValor:''}</p></div>
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Laboratório</b><p className="mt-2 text-xs leading-5">{[['HB',resumo.hb],['HT',resumo.ht],['LEUCO',resumo.leuco],['PLAQ',resumo.plaquetas],['CR',resumo.creat],['UR',resumo.ureia],['NA',resumo.sodio],['K',resumo.potassio],['MG',resumo.magnesio],['INR',resumo.inr],['pH',resumo.gaso?.ph],['HCO3',resumo.gaso?.hco3]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' / ')||'Sem laboratório preenchido'}</p></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Problemas ativos</b><div className="mt-2 text-xs leading-5">{(()=>{const auto=computeAutoProblems(resumo);const p=PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,auto)&&!resumo.probResolvido[x.k]).map(x=>x.label);return p.length?p.join(' • '):'Sem problemas ativos'})()}</div></div>
+                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Problemas ativos</b><div className="mt-2 text-xs leading-5">{(()=>{const auto=computeAutoProblems(resumo);const p=PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,auto)&&!resumo.probResolvido[x.k]).map(x=>{const detalhe=detalheLaboratorialProblema(resumo,x.k);return detalhe?x.label+' — '+detalhe:x.label});return p.length?p.join(' • '):'Sem problemas ativos'})()}</div></div>
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Prescrição</b><ol className="mt-2 list-decimal space-y-1 pl-4 text-xs">{[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].length?[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].map((x,i)=><li key={i}>{x}</li>):<li className="list-none">Sem itens preenchidos</li>}</ol></div>
               </div>
               <button type="button" onClick={()=>{setNavegador(false);window.setTimeout(()=>document.getElementById('leito-'+leitoAtivo)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
