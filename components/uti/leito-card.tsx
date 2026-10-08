@@ -34,7 +34,8 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
   const versionRef = useRef(0)
-  const loadedRef = useRef(false)
+  const sendingRef = useRef(false)
+  const editSeqRef = useRef(0)
   const dirtyRef = useRef(false)
   const stateRef = useRef(s)
   stateRef.current = s
@@ -43,17 +44,18 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
     let cancelled = false
     const stored = loadLeito(numero)
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
-    if(stored){setState(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
+    if(stored){setState(stored.data);stateRef.current=stored.data;setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
+      if(dirtyRef.current || sendingRef.current)return
       try {
         const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao consultar Supabase')
         const remote=await response.json()
-        if(remote?.versao!=null && !dirtyRef.current)versionRef.current=Number(remote.versao)
-        if(cancelled)return
+        if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
         const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
-        if(remote?.dados && remoteModified>currentModified && !dirtyRef.current){
+        if(remote?.dados && remoteModified>=currentModified){
+          versionRef.current=Number(remote.versao)||0
           setState(remote.dados)
           stateRef.current=remote.dados
           setSavedAt(Number(remote.saved_at))
@@ -61,13 +63,19 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
           saveLeito(numero,remote.dados,Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
-        } else if(!dirtyRef.current && !stored && !remote?.dados) setSyncStatus('salvo')
-        else if(!dirtyRef.current && remote?.dados) setSyncStatus('salvo')
-        else if(stored && !remote?.dados && !dirtyRef.current){dirtyRef.current=true;setSyncStatus('pendente');setModifiedAt(Date.now())}
+        }else if(stored && (!remote?.dados || currentModified>remoteModified)){
+          versionRef.current=Number(remote?.versao)||0
+          dirtyRef.current=true
+          setSyncStatus('pendente')
+          setModifiedAt(Date.now())
+        }else{
+          versionRef.current=Number(remote?.versao)||0
+          setSyncStatus('salvo')
+        }
       }catch{if(!cancelled)setSyncStatus('erro')}
     }
-    pull()
-    const poll=window.setInterval(pull,8000)
+    void pull()
+    const poll=window.setInterval(()=>{void pull()},8000)
     const clock=window.setInterval(()=>setNow(Date.now()),60000)
     setNow(Date.now())
     return ()=>{cancelled=true;window.clearInterval(poll);window.clearInterval(clock)}
@@ -79,15 +87,25 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
     localStorage.setItem('uti-painel:modified-'+numero,String(modifiedAt))
     if(!dirtyRef.current)return
     const t=window.setTimeout(async()=>{
+      if(sendingRef.current)return
+      sendingRef.current=true
+      const sentSeq=editSeqRef.current
+      const snapshot=stateRef.current
       try{
-        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt,versao:versionRef.current})})
-        if(!r.ok)throw Error('Falha ao salvar')
+        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:snapshot,savedAt,versao:versionRef.current})})
+        if(!r.ok)throw Error('Falha ao salvar: '+r.status)
         const result=await r.json()
-        if(result.kept==='remote'){setSyncStatus('erro');return}
         versionRef.current=Number(result.versao)
-        dirtyRef.current=false
-        setSyncStatus('salvo')
+        if(editSeqRef.current===sentSeq){
+          dirtyRef.current=false
+          const remoteTime=result.updated_at?new Date(result.updated_at).getTime():Date.now()
+          localStorage.setItem('uti-painel:modified-'+numero,String(remoteTime))
+          setSyncStatus('salvo')
+        }else{
+          setSyncStatus('pendente')
+        }
       }catch{setSyncStatus('erro')}
+      finally{sendingRef.current=false}
     },650)
     return ()=>window.clearTimeout(t)
   },[numero,s,savedAt,modifiedAt])
@@ -100,6 +118,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
     setModifiedAt(0)
     versionRef.current=0
     dirtyRef.current=false
+    editSeqRef.current++
     localStorage.removeItem('uti-painel:modified-'+numero)
   }, [numero])
 
@@ -113,6 +132,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
     setSavedAt((prev) => prev ?? Date.now())
     setModifiedAt(Date.now())
     dirtyRef.current=true
+    editSeqRef.current++
     setSyncStatus('pendente')
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
