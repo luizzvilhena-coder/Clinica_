@@ -141,7 +141,7 @@ export function Segmented<T extends string>({
       <span id={id} className="text-[9px] font-medium text-foreground">
         {label}
       </span>
-      <div className="flex rounded-md border border-input bg-muted p-1">
+      <div className="flex w-fit max-w-full rounded-md border border-input bg-muted p-1">
         {options.map((o) => {
           const active = o.value === value
           return (
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-8 flex-1 rounded-[calc(var(--radius)-4px)] text-[9px] font-medium transition-colors',
+                'h-8 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-[9px] font-medium transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -185,7 +185,7 @@ export function YesNo({
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
       <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
         {value && children ? (
@@ -211,7 +211,7 @@ export function Grid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3
   return (
     <div
       className={cn(
-        'grid gap-2',
+        'grid min-w-0 gap-1.5 [&>*]:min-w-0',
         cols === 2 && 'grid-cols-2',
         cols === 3 && 'grid-cols-2 sm:grid-cols-3',
         cols === 5 && 'grid-cols-3 sm:grid-cols-5',
