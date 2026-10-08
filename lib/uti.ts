@@ -98,6 +98,8 @@ export type LeitoState = {
   desfecho: Desfecho
   diag: string
   iniciais: string
+  nomeCompleto: string
+  dataNascimento: string
   peso: string
   idade: string
   sexo: 'Masculino' | 'Feminino'
@@ -229,6 +231,8 @@ export function createLeito(): LeitoState {
     desfecho: { tipo: '', data: '', hora: '', observacoes: '' },
     diag: '',
     iniciais: '',
+    nomeCompleto: '',
+    dataNascimento: '',
     peso: '',
     idade: '',
     sexo: 'Masculino',
