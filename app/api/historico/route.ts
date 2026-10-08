@@ -6,6 +6,12 @@ export async function GET(req:NextRequest){
   const numero=Number(req.nextUrl.searchParams.get('numero'))
   if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400})
   const db=supabaseServer()
+  const id=req.nextUrl.searchParams.get('id')
+  if(id){
+   const {data,error}=await db.from('uti_historico').select('dados').eq('id',id).eq('numero',numero).gt('expira_em',new Date().toISOString()).maybeSingle()
+   if(error)throw error
+   return data?NextResponse.json(data):NextResponse.json({error:'Histórico não encontrado'},{status:404})
+  }
   await db.from('uti_historico').delete().lte('expira_em',new Date().toISOString())
   const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
   if(error)throw error
