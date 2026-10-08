@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
-  'w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -214,7 +214,7 @@ export function Grid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3
         'grid min-w-0 gap-1.5 [&>*]:min-w-0',
         cols === 2 && 'grid-cols-2',
         cols === 3 && 'grid-cols-2 sm:grid-cols-3',
-        cols === 5 && 'grid-cols-3 sm:grid-cols-5',
+        cols === 5 && 'grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-5',
       )}
     >
       {children}
@@ -232,14 +232,14 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[9px]">
+    <label className="flex min-w-0 min-h-8 cursor-pointer items-start gap-2 text-[9px]">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         className="size-5 shrink-0 accent-[var(--primary)]"
       />
-      <span className="leading-snug">{children}</span>
+      <span className="min-w-0 break-words leading-snug">{children}</span>
     </label>
   )
 }
@@ -247,13 +247,13 @@ export function Checkbox({
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(true)
   return (
-    <section className="min-w-0 self-start rounded-lg border border-border bg-card shadow-sm">
+    <section className="w-full min-w-0 self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
         <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-3.5 text-[7px]')}>{index}</span>
         <span className="flex-1">{title}</span>
         <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
       </button>
-      {open && <div className="flex flex-col gap-2 border-t border-border p-2">{children}</div>}
+      {open && <div className="flex min-w-0 flex-col gap-2 border-t border-border p-2 [&>*]:min-w-0">{children}</div>}
     </section>
   )
 }
