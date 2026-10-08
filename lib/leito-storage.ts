@@ -4,7 +4,7 @@ export const TTL_MS = 24 * 60 * 60 * 1000
 
 type Stored = { data: LeitoState; savedAt: number }
 
-const keyFor = (numero: number) => `uti-painel:leito-${numero}`
+const keyFor = (numero: number) => `rm-painel:leito-${numero}`
 
 export function loadLeito(numero: number): Stored | null {
   try {
@@ -48,7 +48,7 @@ export function loadLeito(numero: number): Stored | null {
 
 export type Plantao = { data: string; turno: '' | 'Diurno' | 'Noturno' }
 
-const PLANTAO_KEY = 'uti-painel:plantao'
+const PLANTAO_KEY = 'rm-painel:plantao'
 
 export function loadPlantao(): Plantao | null {
   try {
@@ -82,7 +82,7 @@ export function removeLeito(numero: number) {
 export function removeAllLeitos() {
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith('uti-painel:'))
+      .filter((k) => k.startsWith('rm-painel:'))
       .forEach((k) => localStorage.removeItem(k))
   } catch {}
 }
