@@ -181,6 +181,7 @@ export type LeitoState = {
   padraoLeuco: string
   plaquetas: string
   magnesio: string
+  outrosLaboratorios: string
   tp: string
   ttpa: string
   inr: string
@@ -311,6 +312,7 @@ export function createLeito(): LeitoState {
     padraoLeuco: '',
     plaquetas: '',
     magnesio: '',
+    outrosLaboratorios: '',
     tp: '',
     ttpa: '',
     inr: '',
