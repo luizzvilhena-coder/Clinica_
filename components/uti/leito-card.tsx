@@ -31,7 +31,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
-  const [historico,setHistorico]=useState<{id:string;iniciais:string;hospital:string;data_plantao:string;turno:string}[]>([])
+  const [historico,setHistorico]=useState<{id:string;iniciais:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
 
@@ -159,21 +159,39 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
-  const clear = useCallback(() => {
-    removeLeito(numero)
-    fetch('/api/leito?numero='+numero+'&geracao='+generationRef.current,{method:'DELETE'}).catch(()=>{})
-    setState(createLeito())
-    setSavedAt(null)
-    setModifiedAt(0)
-    versionRef.current=0
-    dirtyRef.current=false
-    editSeqRef.current++
-    localStorage.removeItem('uti-painel:modified-'+numero)
-  }, [numero])
+  const clear = useCallback(async () => {
+    if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
+    setHistoricoErro('')
+    setSyncStatus('pendente')
+    try{
+      // Grava qualquer edição pendente antes de arquivar.
+      if(dirtyRef.current){
+        const save=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current})})
+        if(!save.ok)throw Error('Não foi possível salvar os dados atuais. O leito não foi apagado.')
+        const result=await save.json()
+        versionRef.current=Number(result.versao)
+        dirtyRef.current=false
+      }
+      const qs=new URLSearchParams({numero:String(numero),geracao:String(generationRef.current),hospital,data:hoje,turno})
+      const response=await fetch('/api/leito?'+qs.toString(),{method:'DELETE'})
+      if(!response.ok)throw Error('Não foi possível arquivar o paciente. O leito não foi apagado.')
+      removeLeito(numero)
+      localStorage.removeItem('uti-painel:modified-'+numero)
+      setState(createLeito())
+      stateRef.current=createLeito()
+      setSavedAt(null)
+      setModifiedAt(0)
+      versionRef.current=0
+      dirtyRef.current=false
+      editSeqRef.current++
+      setSyncStatus('salvo')
+      await listarHistorico()
+    }catch(e){setSyncStatus('erro');setHistoricoErro(e instanceof Error?e.message:'Falha ao limpar leito')}
+  }, [numero,hospital,hoje,turno,savedAt])
 
   const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
   useEffect(() => {
-    if (remaining !== null && remaining <= 0) clear()
+    if (remaining !== null && remaining <= 0) void clear()
   }, [remaining, clear])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
@@ -202,12 +220,12 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   }
   const recuperar=async()=>{
     if(!historicoId)return
-    if(s.iniciais?.trim()&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
+    if((s.iniciais?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
     try{
       const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
       if(!r.ok)throw Error('Não foi possível recuperar paciente')
       const data=await r.json()
-      update(()=>data.dados as LeitoState)
+      update(()=>({...createLeito(),...data.dados,desfecho:{...createLeito().desfecho,...data.dados?.desfecho}} as LeitoState))
       setHistoricoErro('')
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao recuperar')}
   }
@@ -299,7 +317,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
-          <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.iniciais||'Sem iniciais'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
+          <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.iniciais||'Sem iniciais'} — {h.idade||'Idade não informada'} anos — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar dados</button>
           {historicoErro&&<span role="alert" className="w-full text-destructive">{historicoErro}</span>}
         </div>
@@ -349,7 +367,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`Limpar todos os dados do ${label}?`)) clear()
+            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
           }}
           className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
