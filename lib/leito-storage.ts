@@ -24,6 +24,7 @@ export function loadLeito(numero: number): Stored | null {
       data: {
         ...defaults,
         ...legacy,
+        desfecho: { ...defaults.desfecho, ...(legacy.desfecho ?? {}) },
         pendencias: { ...defaults.pendencias, ...(legacy.pendencias ?? {}) },
         especialistas: { ...defaults.especialistas, ...(legacy.especialistas ?? {}) },
         avaliacaoPreviaEspecialistas: { ...defaults.avaliacaoPreviaEspecialistas, ...(legacy.avaliacaoPreviaEspecialistas ?? {}) },
