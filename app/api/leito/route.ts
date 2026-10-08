@@ -34,6 +34,11 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req:NextRequest){
   try {
+    if(req.nextUrl.searchParams.get('todos')==='1'){
+      const {error}=await supabaseServer().from('uti_leitos').delete().gte('numero',1).lte('numero',10)
+      if(error)throw error
+      return NextResponse.json({ok:true,apagados:true},{headers:{'Cache-Control':'no-store'}})
+    }
     const numero=Number(req.nextUrl.searchParams.get('numero'))
     if(!Number.isInteger(numero)||numero<1||numero>10) return NextResponse.json({error:'Leito inválido'},{status:400})
     const {error}=await supabaseServer().from('uti_leitos').delete().eq('numero',numero)
