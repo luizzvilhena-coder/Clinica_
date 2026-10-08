@@ -148,23 +148,6 @@ function AtbList({
                 </Field>
               )}
             </Grid>
-            <Grid>
-              <TextInput
-                type="number"
-                aria-label="Concentração (mg/ml)"
-                value={atb.conc}
-                onChange={(conc) => setAtb({ conc })}
-                placeholder="Conc (mg/ml)"
-              />
-              <TextInput
-                type="number"
-                aria-label="Vazão (ml/h)"
-                value={atb.vazao}
-                onChange={(vazao) => setAtb({ vazao })}
-                placeholder="Vazão (ml/h)"
-              />
-            </Grid>
-            <DoseLabel conc={atb.conc} vazao={atb.vazao} peso={peso} />
           </div>
         )
       })}
