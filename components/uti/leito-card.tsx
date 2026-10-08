@@ -13,6 +13,7 @@ import {
   type LeitoState,
 } from '@/lib/uti'
 import { Checkout } from './sections/checkout'
+import { Desfecho } from './sections/desfecho'
 import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Identificacao } from './sections/identificacao'
@@ -314,6 +315,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
             <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
             <div className="grid max-h-[65dvh] grid-cols-1 gap-1.5 overflow-y-auto">
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-7`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>Avaliação prévia de especialistas</button>
+              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-13`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>Desfecho</button>
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-12`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>Checkout</button>
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-10`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>Condutas</button>
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-3`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>Controles e sinais vitais</button>
@@ -341,6 +343,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           <div id={`leito-${numero}-topico-10`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Condutas {...sectionProps} /></div>
           <div id={`leito-${numero}-topico-11`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><Metas {...sectionProps} /></div>
           <div id={`leito-${numero}-topico-12`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Checkout {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-13`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><Desfecho {...sectionProps} /></div>
         </div>
 
         <button
