@@ -13,9 +13,9 @@ export async function GET(req:NextRequest){
    return data?NextResponse.json(data):NextResponse.json({error:'Histórico não encontrado'},{status:404})
   }
   await db.from('uti_historico').delete().lte('expira_em',new Date().toISOString())
-  const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
+  const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em,dados').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
   if(error)throw error
-  return NextResponse.json(data||[],{headers:{'Cache-Control':'no-store'}})
+  return NextResponse.json((data||[]).map(({dados,...item})=>({...item,idade:String(dados?.idade||'')})),{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
 }
 export async function POST(req:Request){
