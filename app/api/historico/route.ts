@@ -1,0 +1,23 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { supabaseServer } from '@/lib/supabase-server'
+
+export async function GET(req:NextRequest){
+ try{
+  const numero=Number(req.nextUrl.searchParams.get('numero'))
+  if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400})
+  const db=supabaseServer()
+  await db.from('uti_historico').delete().lte('expira_em',new Date().toISOString())
+  const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
+  if(error)throw error
+  return NextResponse.json(data||[],{headers:{'Cache-Control':'no-store'}})
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
+}
+export async function POST(req:Request){
+ try{
+  const {numero,dados,hospital,data_plantao,turno}=await req.json()
+  if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object')return NextResponse.json({error:'Registro inválido'},{status:400})
+  const {data,error}=await supabaseServer().from('uti_historico').insert({numero,dados,iniciais:String(dados.iniciais||''),hospital:String(hospital||''),data_plantao:String(data_plantao||''),turno:String(turno||'')}).select('id').single()
+  if(error)throw error
+  return NextResponse.json(data)
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao arquivar'},{status:500})}
+}
