@@ -99,6 +99,7 @@ export type LeitoState = {
   diag: string
   iniciais: string
   nomeCompleto: string
+  prontuario: string
   dataNascimento: string
   peso: string
   idade: string
@@ -233,6 +234,7 @@ export function createLeito(): LeitoState {
     diag: '',
     iniciais: '',
     nomeCompleto: '',
+    prontuario: '',
     dataNascimento: '',
     peso: '',
     idade: '',
