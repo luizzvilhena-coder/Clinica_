@@ -187,7 +187,7 @@ export function Painel() {
         </div>}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
-          <div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
+          <div className="mb-3"><a href="/relatorios" className="inline-flex rounded-lg border px-4 py-3 text-sm font-semibold">Relatórios administrativos — acesso com senha</a></div><div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
         </section>
       </main>
     </div>
