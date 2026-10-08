@@ -78,7 +78,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
       }catch{if(!cancelled)setSyncStatus('erro')}
     }
     void pull()
-    const poll=window.setInterval(()=>{void pull()},8000)
+    const poll=window.setInterval(()=>{void pull()},1500)
     const clock=window.setInterval(()=>setNow(Date.now()),60000)
     setNow(Date.now())
     return ()=>{cancelled=true;window.clearInterval(poll);window.clearInterval(clock)}
@@ -116,7 +116,7 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
         }
       }catch{setSyncStatus('erro');retryRef.current++}
       finally{sendingRef.current=false}
-    },650)
+    },250)
     return ()=>window.clearTimeout(t)
   },[numero,s,savedAt,modifiedAt])
 
