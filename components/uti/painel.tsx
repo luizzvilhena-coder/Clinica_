@@ -18,6 +18,7 @@ export function Painel() {
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
+  const [hospital,setHospital] = useState('')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
@@ -33,6 +34,7 @@ export function Painel() {
     const hoje = todayISO()
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
+    setHospital(localStorage.getItem('uti-painel:hospital')||'')
     const savedTheme = localStorage.getItem('uti-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
@@ -83,6 +85,13 @@ export function Painel() {
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <NovoPainelButton
             onConfirm={async () => {
+              // Arquiva os pacientes antes de zerar o painel; se falhar, mantém os leitos intactos.
+              for(const numero of LEITOS){
+                const saved=loadLeito(numero)
+                if(!saved?.data?.iniciais?.trim())continue
+                const result=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:saved.data,hospital,data_plantao:plantao.data,turno:plantao.turno})})
+                if(!result.ok)throw new Error('Não foi possível salvar o histórico do leito '+numero+'. Painel mantido.')
+              }
               const response = await fetch('/api/leito?todos=1', { method: 'DELETE', cache: 'no-store' })
               if (!response.ok) {
                 const result = await response.json().catch(() => ({}))
@@ -120,8 +129,9 @@ export function Painel() {
             />
           </div>
         </section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v)}} /></Field></section>
         {LEITOS.map((n) => (
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
+          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
         ))}
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
