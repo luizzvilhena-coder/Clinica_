@@ -6,6 +6,7 @@ import {
   atbsFinalizando,
   computeAutoPendencias,
   computeAutoProblems,
+  detalheLaboratorialProblema,
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
@@ -285,6 +286,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                   >
                     {p.k === 'dhel' && dhelAlteracoes.length ? `DHEL — ${dhelAlteracoes.join(', ')}` : p.label}
                     {auto[p.k] && <AutoTag />}
+                    {ativo && detalheLaboratorialProblema(s,p.k) && <span className="block text-[9px] font-semibold text-destructive">{detalheLaboratorialProblema(s,p.k)}</span>}
                   </Checkbox>
                 </div>
                 {ativo && (
