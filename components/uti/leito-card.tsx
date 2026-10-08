@@ -50,7 +50,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   useEffect(() => {
     let cancelled = false
     const stored = loadLeito(numero)
-    const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
+    const localModified = Number(localStorage.getItem('rm-painel:modified-'+numero)||stored?.savedAt||0)
     if(stored){setState(stored.data);stateRef.current=stored.data;setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
       if(dirtyRef.current || sendingRef.current)return
@@ -62,7 +62,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
           generationRef.current=Number(remote.geracao)
           removeLeito(numero)
-          localStorage.removeItem('uti-painel:modified-'+numero)
+          localStorage.removeItem('rm-painel:modified-'+numero)
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
@@ -75,7 +75,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         generationRef.current=Number(remote.geracao)
         if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
-        const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
+        const currentModified=Number(localStorage.getItem('rm-painel:modified-'+numero)||0)
         readyRef.current=true
         if(remote?.dados && (!stored || remoteModified>=currentModified)){
           versionRef.current=Number(remote.versao)||0
@@ -84,7 +84,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
           saveLeito(numero,remote.dados,Number(remote.saved_at))
-          localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
+          localStorage.setItem('rm-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
         }else if(stored && (!remote?.dados || currentModified>remoteModified)){
           versionRef.current=Number(remote?.versao)||0
@@ -107,7 +107,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   useEffect(()=>{
     if(savedAt===null||modifiedAt===0)return
     saveLeito(numero,s,savedAt)
-    localStorage.setItem('uti-painel:modified-'+numero,String(modifiedAt))
+    localStorage.setItem('rm-painel:modified-'+numero,String(modifiedAt))
     if(!dirtyRef.current || !readyRef.current)return
     const t=window.setTimeout(async()=>{
       if(sendingRef.current)return
@@ -120,7 +120,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           if(r.status===410){
             dirtyRef.current=false
             removeLeito(numero)
-            localStorage.removeItem('uti-painel:modified-'+numero)
+            localStorage.removeItem('rm-painel:modified-'+numero)
             setState(createLeito())
             setSavedAt(null)
             setModifiedAt(0)
@@ -139,7 +139,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         if(editSeqRef.current===sentSeq){
           dirtyRef.current=false
           const remoteTime=result.updated_at?new Date(result.updated_at).getTime():Date.now()
-          localStorage.setItem('uti-painel:modified-'+numero,String(remoteTime))
+          localStorage.setItem('rm-painel:modified-'+numero,String(remoteTime))
           setSyncStatus('salvo')
         }else{
           setSyncStatus('pendente')
@@ -176,7 +176,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
       const response=await fetch('/api/leito?'+qs.toString(),{method:'DELETE'})
       if(!response.ok)throw Error('Não foi possível arquivar o paciente. O leito não foi apagado.')
       removeLeito(numero)
-      localStorage.removeItem('uti-painel:modified-'+numero)
+      localStorage.removeItem('rm-painel:modified-'+numero)
       setState(createLeito())
       stateRef.current=createLeito()
       setSavedAt(null)
