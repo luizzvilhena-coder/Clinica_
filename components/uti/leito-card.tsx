@@ -57,6 +57,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao consultar Supabase')
         const remote=await response.json()
+        if(cancelled)return
         if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
           generationRef.current=Number(remote.geracao)
           removeLeito(numero)
