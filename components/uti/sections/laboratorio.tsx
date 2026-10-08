@@ -78,6 +78,10 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         ))}
       </Grid>
 
+      <Field label="Outros laboratórios (texto livre)">
+        <TextArea value={s.outrosLaboratorios ?? ''} onChange={(outrosLaboratorios) => set({ outrosLaboratorios })} placeholder="Ex.: PCR 120; Procalcitonina 2,4; Bilirrubina total 1,8..." />
+      </Field>
+
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
         <Grid cols={5}>
