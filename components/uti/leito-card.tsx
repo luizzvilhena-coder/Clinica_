@@ -329,18 +329,18 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           </div>
         </div>}
         <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-2 pb-3 md:gap-3 lg:gap-4 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0">
-          <div id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24"><Identificacao {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24"><Terapias {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24"><Controles {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24"><Laboratorio {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-5`} className="min-w-0 scroll-mt-24"><ProfilaxiasAtb {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24"><Prescricao {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-7`} className="min-w-0 scroll-mt-24"><AvaliacaoPreviaEspecialistas {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-8`} className="min-w-0 scroll-mt-24"><Problemas {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-9`} className="min-w-0 scroll-mt-24"><Pendencias {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-10`} className="min-w-0 scroll-mt-24"><Condutas {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-11`} className="min-w-0 scroll-mt-24"><Metas {...sectionProps} /></div>
-          <div id={`leito-${numero}-topico-12`} className="min-w-0 scroll-mt-24"><Checkout {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><Identificacao {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Terapias {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><Controles {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Laboratorio {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-5`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><ProfilaxiasAtb {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Prescricao {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-7`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><AvaliacaoPreviaEspecialistas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-8`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Problemas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-9`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><Pendencias {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-10`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Condutas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-11`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><Metas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-12`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><Checkout {...sectionProps} /></div>
         </div>
 
         <button
