@@ -2,11 +2,23 @@ import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
+function idadePelaData(data: string): string {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(data)) return ''
+  const [ano, mes, dia] = data.split('-').map(Number)
+  const nasc = new Date(ano, mes - 1, dia)
+  const hoje = new Date()
+  if (nasc.getFullYear() !== ano || nasc.getMonth() !== mes - 1 || nasc.getDate() !== dia || nasc > hoje) return ''
+  let idade = hoje.getFullYear() - ano
+  if (hoje.getMonth() + 1 < mes || (hoje.getMonth() + 1 === mes && hoje.getDate() < dia)) idade--
+  return String(idade)
+}
+
 export function Identificacao({ s, set }: SectionProps) {
   return (
     <div className="flex flex-col gap-3">
       <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
-      <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento })} /></Field>
+      <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field>
+      <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
       <Field label="Diagnóstico">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
