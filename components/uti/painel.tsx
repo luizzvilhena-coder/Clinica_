@@ -37,8 +37,8 @@ export function Painel() {
     const hoje = todayISO()
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
-    setHospital(localStorage.getItem('uti-painel:hospital')||'')
-    const savedTheme = localStorage.getItem('uti-painel:theme')
+    setHospital(localStorage.getItem('rm-painel:hospital')||'')
+    const savedTheme = localStorage.getItem('rm-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
     document.documentElement.classList.toggle('dark', dark)
@@ -110,7 +110,7 @@ export function Painel() {
             <h1 className="truncate text-base font-semibold leading-tight text-foreground">Roberto Macedo — Sala Vermelha Adulta</h1>
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
-          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('rm-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <NovoPainelButton
             onConfirm={async () => {
               const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
@@ -151,7 +151,7 @@ export function Painel() {
             />
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v)}} /></Field></section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('rm-painel:hospital',v)}} /></Field></section>
         <section className="rounded-lg border border-border bg-card p-3">
           <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
           <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
