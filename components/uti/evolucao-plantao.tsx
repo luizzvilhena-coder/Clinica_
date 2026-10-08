@@ -127,18 +127,28 @@ function evolutionText(s: LeitoState) {
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
 
-  const labs: string[] = [
-    'HEMOGLOBINA ' + informed(s.hb) + ' G/DL',
-    'LEUCÓCITOS ' + informed(s.leuco) + ' /MM³' + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''),
-    'SÓDIO ' + informed(s.sodio) + ' MEQ/L',
-    'POTÁSSIO ' + informed(s.potassio) + ' MEQ/L',
-    'MAGNÉSIO ' + informed(s.magnesio) + ' MG/DL',
-  ]
+  const labs: string[] = []
+  const addLab = (label: string, value?: string, unit = '') => {
+    if (String(value ?? '').trim()) labs.push(label + ' ' + String(value).trim() + unit)
+  }
+  addLab('HEMOGLOBINA', s.hb, ' G/DL')
+  addLab('HEMATÓCRITO', s.ht, ' %')
+  addLab('LEUCÓCITOS', s.leuco, ' /MM³' + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''))
+  addLab('PLAQUETAS', s.plaquetas, ' /MM³')
+  addLab('SÓDIO', s.sodio, ' MEQ/L')
+  addLab('POTÁSSIO', s.potassio, ' MEQ/L')
+  addLab('MAGNÉSIO', s.magnesio, ' MG/DL')
+  addLab('TP', s.tp, ' S')
+  addLab('TTPA', s.ttpa, ' S')
+  addLab('INR', s.inr)
+  addLab('TGO', s.tgo, ' U/L')
+  addLab('TGP', s.tgp, ' U/L')
+  addLab('CREATININA', s.creat, ' MG/DL')
+  addLab('UREIA', s.ureia, ' MG/DL')
   const gas = gasometryText(s)
   if (gas) labs.push(gas)
-  labs.push('CREATININA ' + informed(s.creat) + ' MG/DL')
-  labs.push('UREIA ' + informed(s.ureia) + ' MG/DL')
-  sections.push('AO LABORATÓRIO: ' + labs.join(', '))
+  if (s.outrosLaboratorios?.trim()) labs.push('OUTROS EXAMES: ' + s.outrosLaboratorios.trim())
+  if (labs.length) sections.push('AO LABORATÓRIO: ' + labs.join(', '))
 
   return sections.join('. ') + '.'
 }
