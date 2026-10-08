@@ -11,7 +11,7 @@ import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PrescricoesPlantaoButton } from './prescricoes-plantao'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
-const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
+const LEITOS = Array.from({ length: 9 }, (_, i) => i + 1)
 
 export function Painel() {
   const [geracao, setGeracao] = useState(0)
@@ -107,7 +107,7 @@ export function Painel() {
             <Activity className="size-5" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
+            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Roberto Macedo — Sala Vermelha Adulta</h1>
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
