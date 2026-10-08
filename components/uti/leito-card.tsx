@@ -31,7 +31,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
-  const [historico,setHistorico]=useState<{id:string;iniciais:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
+  const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
 
@@ -211,7 +211,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   }
   const arquivar=async()=>{
     setHistoricoErro('')
-    if(!s.iniciais?.trim()){setHistoricoErro('Informe as iniciais antes de salvar.');return}
+    if(!s.nomeCompleto?.trim()||!s.dataNascimento){setHistoricoErro('Informe nome completo e data de nascimento antes de salvar.');return}
     try{
       const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
       if(!r.ok)throw Error('Não foi possível salvar no histórico')
@@ -220,7 +220,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   }
   const recuperar=async()=>{
     if(!historicoId)return
-    if((s.iniciais?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
+    if((s.nomeCompleto?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
     try{
       const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
       if(!r.ok)throw Error('Não foi possível recuperar paciente')
@@ -317,7 +317,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
-          <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.iniciais||'Sem iniciais'} — {h.idade||'Idade não informada'} anos — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
+          <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar dados</button>
           {historicoErro&&<span role="alert" className="w-full text-destructive">{historicoErro}</span>}
         </div>
