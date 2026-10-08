@@ -29,8 +29,6 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
   const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
-  const pagesRef = useRef<HTMLDivElement | null>(null)
-  const pageRef = useRef(0)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
@@ -213,26 +211,22 @@ export function LeitoCard({ numero, hoje, active, onToggle, onJump }: { numero: 
         {seletorTopicos && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={()=>setSeletorTopicos(false)}>
           <div className="w-full max-w-md rounded-xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
-            <div className="grid grid-cols-2 gap-2">{[['Identificação',0,0],['Terapias',0,1],['Controles e sinais vitais',0,2],['Laboratório',1,0],['Profilaxias e ATB',1,1],['Prescrição',1,2],['Avaliação prévia',2,0],['Problemas ativos',2,1],['Pendências',2,2],['Condutas',3,0],['Metas',3,1],['Checkout',3,2]].map(([label,page,section])=><button key={String(label)} type="button" className="min-h-11 rounded-lg border bg-background p-2 text-left text-xs font-semibold" onClick={()=>{const el=pagesRef.current;if(el){el.scrollTo({left:Number(page)*el.clientWidth,behavior:'smooth'});pageRef.current=Number(page);window.setTimeout(()=>{const panel=el.children[Number(page)] as HTMLElement|undefined;panel?.children[Number(section)]?.scrollIntoView({behavior:'smooth',block:'start'})},250)}setSeletorTopicos(false)}}>{label}</button>)}</div>
+            <div className="grid max-h-[65dvh] grid-cols-1 gap-1.5 overflow-y-auto"><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-1`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>1. Avaliação prévia de especialistas</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-2`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>2. Checkout</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-3`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>3. Condutas</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-4`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>4. Controles e sinais vitais</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-5`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>5. Identificação</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-6`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>6. Laboratório</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-7`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>7. Metas</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-8`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>8. Pendências</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-9`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>9. Prescrição</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-10`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>10. Problemas ativos</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-11`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>11. Profilaxias e ATB</button><button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>document.getElementById(`leito-${numero}-topico-12`)?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}>12. Terapias</button></div>
           </div>
         </div>}
-        <div
-          ref={pagesRef}
-          onScroll={(e) => {
-            const el = e.currentTarget
-            if (!el.clientWidth) return
-            const nextPage = Math.round(el.scrollLeft / el.clientWidth)
-            if (nextPage !== pageRef.current) {
-              pageRef.current = nextPage
-              requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-            }
-          }}
-          className="flex snap-x snap-mandatory items-start gap-0 overflow-x-auto overscroll-x-contain pb-3"
-        >
-          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Identificacao {...sectionProps} /><Terapias {...sectionProps} /><Controles {...sectionProps} /></div>
-          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_fieldset]:min-w-0 [&_.grid]:min-w-0"><Laboratorio {...sectionProps} /><ProfilaxiasAtb {...sectionProps} /><Prescricao {...sectionProps} /></div>
-          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><AvaliacaoPreviaEspecialistas {...sectionProps} /><Problemas {...sectionProps} /><Pendencias {...sectionProps} /></div>
-          <div className="grid min-w-full shrink-0 snap-start scroll-mt-0 grid-cols-1 content-start items-start gap-0 self-start md:grid-cols-3"><Condutas {...sectionProps} /><Metas {...sectionProps} /><Checkout {...sectionProps} /></div>
+        <div className="flex min-w-0 flex-col gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0">
+          <div id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24"><AvaliacaoPreviaEspecialistas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24"><Checkout {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24"><Condutas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24"><Controles {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-5`} className="min-w-0 scroll-mt-24"><Identificacao {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24"><Laboratorio {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-7`} className="min-w-0 scroll-mt-24"><Metas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-8`} className="min-w-0 scroll-mt-24"><Pendencias {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-9`} className="min-w-0 scroll-mt-24"><Prescricao {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-10`} className="min-w-0 scroll-mt-24"><Problemas {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-11`} className="min-w-0 scroll-mt-24"><ProfilaxiasAtb {...sectionProps} /></div>
+          <div id={`leito-${numero}-topico-12`} className="min-w-0 scroll-mt-24"><Terapias {...sectionProps} /></div>
         </div>
 
         <button
