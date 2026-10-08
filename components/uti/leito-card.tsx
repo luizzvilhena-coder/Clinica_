@@ -37,6 +37,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
   const versionRef = useRef(0)
+  const generationRef = useRef<number|null>(null)
   const sendingRef = useRef(false)
   const readyRef = useRef(false)
   const retryRef = useRef(0)
@@ -56,6 +57,20 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao consultar Supabase')
         const remote=await response.json()
+        if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
+          generationRef.current=Number(remote.geracao)
+          removeLeito(numero)
+          localStorage.removeItem('uti-painel:modified-'+numero)
+          dirtyRef.current=false
+          editSeqRef.current++
+          versionRef.current=0
+          setState(remote?.dados||createLeito())
+          setSavedAt(remote?.dados?Number(remote.saved_at):null)
+          setModifiedAt(remote?.dados?Date.now():0)
+          setSyncStatus('salvo')
+          return
+        }
+        generationRef.current=Number(remote.geracao)
         if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
         const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
@@ -98,8 +113,18 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
       const sentSeq=editSeqRef.current
       const snapshot=stateRef.current
       try{
-        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:snapshot,savedAt,versao:versionRef.current})})
+        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:snapshot,savedAt,versao:versionRef.current,geracao:generationRef.current})})
         if(!r.ok){
+          if(r.status===410){
+            dirtyRef.current=false
+            removeLeito(numero)
+            localStorage.removeItem('uti-painel:modified-'+numero)
+            setState(createLeito())
+            setSavedAt(null)
+            setModifiedAt(0)
+            setSyncStatus('carregando')
+            return
+          }
           if(r.status===409){
             const latest=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
             if(latest.ok){const remote=await latest.json();if(remote?.versao!=null)versionRef.current=Number(remote.versao)}
@@ -134,7 +159,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
 
   const clear = useCallback(() => {
     removeLeito(numero)
-    fetch('/api/leito?numero='+numero,{method:'DELETE'}).catch(()=>{})
+    fetch('/api/leito?numero='+numero+'&geracao='+generationRef.current,{method:'DELETE'}).catch(()=>{})
     setState(createLeito())
     setSavedAt(null)
     setModifiedAt(0)
