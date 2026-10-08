@@ -85,18 +85,12 @@ export function Painel() {
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <NovoPainelButton
             onConfirm={async () => {
-              // Arquiva os pacientes antes de zerar o painel; se falhar, mantém os leitos intactos.
-              for(const numero of LEITOS){
-                const saved=loadLeito(numero)
-                if(!saved?.data?.iniciais?.trim())continue
-                const result=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:saved.data,hospital,data_plantao:plantao.data,turno:plantao.turno})})
-                if(!result.ok)throw new Error('Não foi possível salvar o histórico do leito '+numero+'. Painel mantido.')
-              }
-              const response = await fetch('/api/leito?todos=1', { method: 'DELETE', cache: 'no-store' })
-              if (!response.ok) {
-                const result = await response.json().catch(() => ({}))
-                throw new Error(result.error || 'Falha ao apagar os leitos no Supabase. Nada foi apagado deste aparelho.')
-              }
+              const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
+              if(!current.ok)throw new Error('Não foi possível verificar a versão do painel.')
+              const {geracao:epoch}=await current.json()
+              const params=new URLSearchParams({todos:'1',geracao:String(epoch),hospital,data:plantao.data,turno:plantao.turno})
+              const response=await fetch('/api/leito?'+params.toString(),{method:'DELETE',cache:'no-store'})
+              if(!response.ok)throw new Error('O painel foi alterado em outro dispositivo ou o histórico não pôde ser salvo. Nada foi apagado deste aparelho.')
               removeAllLeitos()
               setLeitoAtivo(null)
               setNavegador(false)
