@@ -144,6 +144,7 @@ export type LeitoState = {
   vmParams: string
   vmAcoplado: boolean
   vmSincronico: boolean
+  vmAssincronico?: boolean
   sngSim: boolean
   sngDebito: string
   sngImplante: string
@@ -279,6 +280,7 @@ export function createLeito(): LeitoState {
     vmParams: '',
     vmAcoplado: false,
     vmSincronico: false,
+    vmAssincronico: false,
     sngSim: false,
     sngDebito: '',
     sngImplante: '',
