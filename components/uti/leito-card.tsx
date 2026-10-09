@@ -223,6 +223,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   }
   const arquivar=async()=>{
     setHistoricoErro('')
+    if (!['Alta hospitalar','Transferência interna','Transferência externa','Óbito','Evasão','Outro'].includes(s.destinoSaida??'') || (['Transferência externa','Outro'].includes(s.destinoSaida??'') && !s.detalheDestinoSaida?.trim())) {setHistoricoErro('Preencha o destino em Desfecho antes de arquivar.');return}
     if(!s.nomeCompleto?.trim()||!s.dataNascimento){setHistoricoErro('Informe nome completo e data de nascimento antes de salvar.');return}
     try{
       const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
