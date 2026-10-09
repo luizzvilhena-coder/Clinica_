@@ -367,7 +367,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         <div className="mb-2 grid grid-cols-3 gap-1.5">
           <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
           <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{const el=document.getElementById(`leito-${numero}-topico-1`) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Identificação</button>
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{document.querySelectorAll(`#leito-${numero} details`).forEach(el=>{(el as HTMLDetailsElement).open=false});document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'})}}>Retrair tópicos</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{toggle();window.setTimeout(()=>document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Retrair leito</button>
         </div>
         <button
           type="button"
