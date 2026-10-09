@@ -364,6 +364,11 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           <details id={`leito-${numero}-topico-13`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">13. Desfecho</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /></div></details>
         </div>
 
+        <div className="mb-2 grid grid-cols-3 gap-1.5">
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{const el=document.getElementById(`leito-${numero}-topico-1`) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Identificação</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{document.querySelectorAll(`#leito-${numero} details`).forEach(el=>{(el as HTMLDetailsElement).open=false});document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'})}}>Retrair tópicos</button>
+        </div>
         <button
           type="button"
           onClick={() => {
