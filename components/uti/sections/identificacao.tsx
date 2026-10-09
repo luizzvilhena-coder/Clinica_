@@ -24,14 +24,6 @@ export function Identificacao({ s, set }: SectionProps) {
       </Field>
       <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
       </div>
-      <Grid>
-        <Field label="Antecedentes pessoais">
-          <TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." />
-        </Field>
-        <Field label="Alergias">
-          <TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." />
-        </Field>
-      </Grid>
       {isIctus(s.diag) && (
         <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
           <Field label="Data do Ictus (AVCH / AVCI)">
@@ -47,6 +39,10 @@ export function Identificacao({ s, set }: SectionProps) {
         <Field label="Idade (anos)">
           <TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="Ex: 55" />
         </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
+        <Field label="Antecedentes pessoais"><TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
+        <Field label="Alergias"><TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
       </div>
     </div>
   )
