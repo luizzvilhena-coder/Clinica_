@@ -2,7 +2,7 @@
 import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
-import { downloadTextPdf } from '@/lib/pdf-download'
+import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]||c))
 const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)))}
 const ul=(a:string[])=>a.length?'<ul>'+a.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'<p>—</p>'
@@ -49,20 +49,25 @@ function bloco(n:number,s:LeitoState,hoje:string){
 }
 export function RelatorioPlantaoButton({plantao,hoje}:{plantao:Plantao;hoje:string}){
  const gerar=()=>{
-  const sections=Array.from({length:10},(_,i)=>{
-    const stored=loadLeito(i+1)
-    if(!stored)return null
-    const html=bloco(i+1,stored.data,hoje)
-    const doc=new DOMParser().parseFromString(html,'text/html')
-    const lines=Array.from(doc.querySelectorAll('.col')).flatMap(col=>{
-      const heading=col.querySelector('h3')?.textContent?.trim()||'Dados'
-      const contents=Array.from(col.querySelectorAll('b,p,li')).map(el=>el.textContent?.trim()||'').filter(Boolean)
-      return [heading.toUpperCase(),...contents]
-    })
-    return {heading:'Leito '+String(i+1).padStart(2,'0'),lines}
-  }).filter((x):x is {heading:string;lines:string[]}=>x!==null)
-  if(!sections.length){alert('Nenhum leito preenchido.');return}
-  downloadTextPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTAO - UTI - '+(plantao.turno||'PLANTAO'),sections)
+  const beds=Array.from({length:10},(_,i)=>{
+   const stored=loadLeito(i+1)
+   if(!stored)return null
+   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje),'text/html')
+   const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
+    const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
+    const entries:{label:string;text:string}[]=[]
+    let label=''
+    for(const el of Array.from(col.querySelectorAll('b,p,li'))){
+     const text=el.textContent?.trim()||''
+     if(el.tagName==='B'){label=text;continue}
+     if(text){entries.push({label,text});label=''}
+    }
+    return {title,entries}
+   })
+   return {title:'Leito '+String(i+1).padStart(2,'0'),columns}
+  }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
+  if(!beds.length){alert('Nenhum leito preenchido.');return}
+  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTAO - UTI - '+(plantao.turno||'PLANTAO'),beds)
  }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
