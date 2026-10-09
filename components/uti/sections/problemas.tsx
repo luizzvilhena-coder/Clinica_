@@ -28,13 +28,13 @@ export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
   return (
     <Section index={6} title="Avaliação prévia de especialistas">
       <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="grid grid-cols-2 gap-1">
           <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
           {ESPECIALIDADES.map((esp) => {
             const selecionada = !!s.avaliacaoPreviaEspecialistas?.[esp]
             const detalhe = s.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }
             return (
-              <div key={`previa-${esp}`} className="flex flex-col gap-2 rounded-md border border-border/60 bg-card p-2">
+              <div key={`previa-${esp}`} className="flex min-w-0 flex-col gap-1 rounded-md border border-border/60 bg-card p-1">
                 <Checkbox
                   checked={selecionada}
                   onChange={(v) =>
@@ -102,11 +102,11 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={8} title="Pendências">
-      <ul className="flex flex-col">
+      <ul className="grid grid-cols-2 gap-1 [&>li]:min-w-0">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
           return (
-            <li key={p} className="flex flex-col border-b border-border/60 last:border-0">
+            <li key={p} className="flex min-w-0 flex-col rounded border border-border/50 p-1">
               <Checkbox
                 checked={ativa}
                 onChange={(v) =>
@@ -157,7 +157,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               )}
 
               {ativa && p === 'Avaliação do especialista' && (
-                <fieldset className="flex flex-col pb-2 pl-8">
+                <fieldset className="grid grid-cols-2 gap-1 pb-2 pl-8">
                   <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
                   {ESPECIALIDADES.map((esp) => (
                     <Checkbox key={esp} checked={!!s.especialistas[esp]} onChange={(v) => update((st) => ({ ...st, especialistas: { ...st.especialistas, [esp]: v } }))}>
@@ -233,7 +233,7 @@ function ManejadoToggle({ checked, onChange, label }: { checked: boolean; onChan
   return (
     <label
       className={cn(
-        'flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors',
+        'inline-flex min-h-7 cursor-pointer items-center gap-1 rounded border px-1.5 py-1 text-[11px] font-semibold transition-colors',
         checked ? 'border-success/40 bg-success/10 text-success' : 'border-border bg-card text-muted-foreground',
       )}
     >
@@ -242,7 +242,7 @@ function ManejadoToggle({ checked, onChange, label }: { checked: boolean; onChan
         checked={checked}
         aria-label={`${label} manejado`}
         onChange={(e) => onChange(e.target.checked)}
-        className="size-4 accent-[var(--success)]"
+        className="size-3.5 shrink-0 accent-[var(--success)]"
       />
       Manejado
     </label>
@@ -264,16 +264,16 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={7} title="Problemas Ativos">
-      <ul className="flex flex-col">
+      <ul className="grid grid-cols-2 gap-1 items-start [&>li]:min-w-0">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = 'alerta' in p ? p.alerta : undefined
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
-            <li key={p.k} className="flex flex-col border-b border-border/60 last:border-0">
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
+            <li key={p.k} className="flex min-w-0 flex-col gap-1 border-b border-border/60 py-1 last:border-0">
+              <div className="flex flex-wrap items-start gap-1">
+                <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox
                     checked={ativo}
                     onChange={(v) =>
@@ -298,17 +298,17 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                 )}
               </div>
               {manejado && (
-                <div className="pb-2 pl-8">
+                <div className="pb-1 [&>*]:!px-1.5 [&>*]:!py-1 [&>*]:!text-[11px]">
                   <Alert tone="success">{p.label}: manejado</Alert>
                 </div>
               )}
               {ativo && !manejado && alerta && (
                 <div className="pb-2 pl-8">
-                  <Alert tone={grave ? 'danger' : 'warning'}>
+                  <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
                     {p.k === 'procedimento' && procAmanha
                       ? `Procedimento amanhã (${formatBR(s.procData)}): ${alerta.toLowerCase()}`
                       : alerta}
-                  </Alert>
+                  </div>
                 </div>
               )}
             </li>
