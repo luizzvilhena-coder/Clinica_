@@ -222,7 +222,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </div>
 
-      <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
+      <div className="grid grid-cols-2 items-start gap-2 min-w-0 [&>*]:min-w-0"><YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
         {DVAS.map((d) => {
           const inf = s.dva[d.k]
           const setInf = (patch: Partial<typeof inf>) =>
@@ -290,7 +290,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             )
           })}
         </div>
-      </YesNo>
+      </YesNo></div>
 
       <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Avaliação neurológica</strong>
