@@ -369,7 +369,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </Grid>
 
-      <YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
         <AutoCompleteInput
           ariaLabel="CVC"
           value={s.cvcTxt}
@@ -388,7 +388,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         {s.outrosDispositivos.map((dispositivo, j) => <Grid key={j}><TextInput aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} /><TextInput type="date" aria-label={`Data do dispositivo ${j + 1}`} value={s.outrosDispositivosDatas?.[j] ?? ''} onChange={(v)=>update(p=>{const datas=[...(p.outrosDispositivosDatas??[])];datas[j]=v;return {...p,outrosDispositivosDatas:datas}})}/></Grid>)}
       </YesNo>
 
-      <YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
+      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
         <QuantityStepper
           label="Quantidade de drenos (1 a 5)"
           value={s.drenos.length}
@@ -414,7 +414,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           onChange={(hdTxt) => set({ hdTxt })}
           placeholder="Valor / UF em ml"
         />
-      </YesNo>
+      </YesNo></div>
     </Section>
   )
 }
