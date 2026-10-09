@@ -12,9 +12,10 @@ import {
   emptyAtb,
   hidroMlKg,
   glasgowTotal,
+  resize,
   type Atb,
 } from '@/lib/uti'
-import { Alert, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
+import { Alert, AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
 const RASS = [
