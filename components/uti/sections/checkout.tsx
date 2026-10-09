@@ -22,7 +22,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
       <p className="text-[9px] text-muted-foreground tabular-nums">
         {feitos} de {itens.length} concluídas
       </p>
-      <ul className="flex flex-col gap-2">
+      <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 items-start [&>li]:min-w-0">
         {itens.map((item) => {
           const ok = !!s.checkout[item.id]
           const pedindo = confirmando === item.id
@@ -30,18 +30,18 @@ export function Checkout({ s, update, hoje }: SectionProps) {
             <li
               key={item.id}
               className={cn(
-                'flex flex-col gap-2 rounded-md border p-2 transition-colors',
+                'flex min-w-0 flex-col gap-1 rounded-md border p-1.5 transition-colors',
                 ok ? 'border-success/40 bg-success/10' : 'border-border bg-card',
               )}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex min-w-0 items-start gap-1.5">
                 {ok ? (
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
                 ) : (
-                  <XCircle className="mt-0.5 size-6 shrink-0 text-destructive" aria-hidden="true" />
+                  <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
                 )}
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">{item.titulo}</span>
+                  <span className="text-[10px] font-semibold leading-snug break-words">{item.titulo}</span>
                   {item.detalhe && <span className="text-[9px] text-muted-foreground">{item.detalhe}</span>}
                   <span className={cn('text-[9px] font-semibold', ok ? 'text-success' : 'text-destructive')}>
                     {ok ? 'Pendência sanada' : 'Aguarda pendência'}
@@ -50,7 +50,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
               </div>
 
               {pedindo ? (
-                <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/15 p-3">
+                <div className="flex flex-col gap-1 rounded-md border border-warning/40 bg-warning/15 p-1.5">
                   <p className="text-[9px] font-medium text-warning-foreground">
                     {ok ? `Reabrir "${item.titulo}"?` : `Confirma que "${item.titulo}" foi realizada?`}
                   </p>
@@ -79,7 +79,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                   type="button"
                   onClick={() => setConfirmando(item.id)}
                   className={cn(
-                    'h-8 rounded-md text-[9px] font-semibold',
+                    'min-h-7 rounded-md px-1 py-1 text-[9px] font-semibold',
                     ok
                       ? 'border border-border bg-card text-muted-foreground'
                       : 'bg-primary text-primary-foreground',
