@@ -28,13 +28,13 @@ export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
   return (
     <Section index={6} title="Avaliação prévia de especialistas">
       <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="grid grid-cols-2 gap-2">
           <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
           {ESPECIALIDADES.map((esp) => {
             const selecionada = !!s.avaliacaoPreviaEspecialistas?.[esp]
             const detalhe = s.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }
             return (
-              <div key={`previa-${esp}`} className="flex flex-col gap-2 rounded-md border border-border/60 bg-card p-2">
+              <div key={`previa-${esp}`} className="flex min-w-0 flex-col gap-2 rounded-md border border-border/60 bg-card p-2">
                 <Checkbox
                   checked={selecionada}
                   onChange={(v) =>
@@ -157,7 +157,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               )}
 
               {ativa && p === 'Avaliação do especialista' && (
-                <fieldset className="flex flex-col pb-2 pl-8">
+                <fieldset className="grid grid-cols-2 gap-1 pb-2 pl-8">
                   <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
                   {ESPECIALIDADES.map((esp) => (
                     <Checkbox key={esp} checked={!!s.especialistas[esp]} onChange={(v) => update((st) => ({ ...st, especialistas: { ...st.especialistas, [esp]: v } }))}>
@@ -264,7 +264,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={7} title="Problemas Ativos">
-      <ul className="flex flex-col">
+      <ul className="grid grid-cols-2 gap-x-2">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = 'alerta' in p ? p.alerta : undefined
