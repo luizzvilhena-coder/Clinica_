@@ -304,11 +304,11 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
               )}
               {ativo && !manejado && alerta && (
                 <div className="pb-2 pl-8">
-                  <Alert tone={grave ? 'danger' : 'warning'}>
+                  <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
                     {p.k === 'procedimento' && procAmanha
                       ? `Procedimento amanhã (${formatBR(s.procData)}): ${alerta.toLowerCase()}`
                       : alerta}
-                  </Alert>
+                  </div>
                 </div>
               )}
             </li>
