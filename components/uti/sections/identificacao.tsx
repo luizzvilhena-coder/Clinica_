@@ -18,11 +18,9 @@ export function Identificacao({ s, set }: SectionProps) {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2"><Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
       <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field></div>
-      <div className="grid grid-cols-2 gap-2"><Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
-      <Field label="Diagnóstico">
+      <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
-      </div>
       <Grid>
         <Field label="Antecedentes pessoais">
           <TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." />
@@ -38,14 +36,15 @@ export function Identificacao({ s, set }: SectionProps) {
           </Field>
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
+        <Field label="Data de nascimento" className="col-span-2"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
         <Field label="Peso (kg)">
           <TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="Ex: 70" />
         </Field>
         <Field label="Idade (anos)">
           <TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="Ex: 55" />
         </Field>
-        <Field label="Sexo" className="col-span-2 sm:col-span-1">
+        <Field label="Sexo">
           <SelectInput
             value={s.sexo}
             onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })}
