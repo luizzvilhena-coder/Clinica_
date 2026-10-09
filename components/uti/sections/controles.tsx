@@ -3,22 +3,23 @@ import type { SectionProps } from '../types'
 
 export function Controles({ s, set }: SectionProps) {
   const fem=s.sexo==='Feminino'
+  const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   return (
     <Section index={2} title="Controles Clínicos">
       <Grid>
         <Field label="Freq. cardíaca">
           <SelectInput
-            value={s.fc}
+            value={gendered(s.fc)}
             onChange={(fc) => set({ fc })}
-            options={['Normocárdico', 'Taquicárdico', 'Bradicárdico', 'Tendendo a taquicardia', 'Tendendo a bradicardia']}
+            options={['Normocárdico', 'Taquicárdico', 'Bradicárdico', 'Tendendo a taquicardia', 'Tendendo a bradicardia'].map(gendered)}
           />
         </Field>
         <Field label="Pressão arterial">
           <SelectInput
-            value={s.pa}
+            value={gendered(s.pa)}
             onChange={(pa) => set({ pa })}
-            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Tendendo a hipotensão', 'Tendendo a hipertensão']}
+            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Tendendo a hipotensão', 'Tendendo a hipertensão'].map(gendered)}
           />
         </Field>
       </Grid>
@@ -38,7 +39,7 @@ export function Controles({ s, set }: SectionProps) {
       <Grid>
         <Field label="Glicemia">
           <SelectInput
-            value={s.glicemia}
+            value={gendered(s.glicemia)}
             onChange={(glicemia) => set({ glicemia })}
             options={glicOptions}
           />
