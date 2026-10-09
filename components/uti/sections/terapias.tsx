@@ -1,9 +1,7 @@
 import {
   DIETAS,
-  CULTURAS,
   ANTIBIOTICOS,
   PROFILAXIAS,
-  PATOGENOS,
   CVC_LOCAIS,
   DVAS,
   SEDATIVOS,
@@ -14,10 +12,9 @@ import {
   emptyAtb,
   hidroMlKg,
   glasgowTotal,
-  resize,
   type Atb,
 } from '@/lib/uti'
-import { Alert, AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
+import { Alert, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
 const RASS = [
@@ -161,14 +158,11 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={1} title="Terapias e Suportes">
-      <Field label="Dieta">
-        <SelectInput
-          value={s.dietaVia}
-          onChange={(dietaVia) => set({ dietaVia })}
-          placeholder="Selecione..."
-          options={DIETAS}
-        />
-      </Field>
+      <div className="grid grid-cols-2 gap-1.5 items-end">
+        <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
+        {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Hipossódica','Branda','Hipoglicídica','Constipante','Laxativa','Hipercalórica','Hiperproteica','Hipolipídica','Pastosa','Líquida','Diabética','Renal','Hipoproteica','Normocalórica','Normoproteica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
+      </div>
+      {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field>}
 
       <div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
@@ -202,26 +196,6 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
         )}
         <Alert tone="info">Avaliar diurese</Alert>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
-        <strong className="text-sm">Culturas</strong>
-        <div className="grid grid-cols-2 gap-1 items-start">
-        {CULTURAS.map((tipo) => {
-          const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
-          const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
-          return <div key={tipo} className="flex min-w-0 flex-col gap-1 rounded border border-border/60 p-1">
-            <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
-            {cultura.on && <Grid>
-              <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
-              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Digite o patógeno ou escreva livremente..." /></Field>
-            </Grid>}
-          </div>
-        })}
-        </div><div className="mt-2 border-t border-border pt-2">
-          <QuantityStepper label="Outras culturas (1 a 10)" value={s.outrasCulturas?.length || 1} min={1} max={10} onChange={(n)=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],n,()=>({texto:'',data:''}))}))}/>
-          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
         </div>
       </div>
 
@@ -306,7 +280,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'},{value:'T',label:'T — Intubado'}]}/></Field>
             <Field label="Glasgow motora"><SelectInput value={s.glasgowMotora} onChange={(glasgowMotora)=>set({glasgowMotora})} placeholder="M" options={[{value:'6',label:'6 — Obedece comandos'},{value:'5',label:'5 — Localiza'},{value:'4',label:'4 — Flexão normal'},{value:'3',label:'3 — Flexão anormal'},{value:'2',label:'2 — Extensão'},{value:'1',label:'1 — Ausente'}]}/></Field>
           </Grid>
-          <div className="grid grid-cols-2 gap-1.5 items-end"><Result>Glasgow total: {s.glasgowVerbal === 'T' ? 'T (intubado)' : glasgowTotal(s) ?? '--'}</Result>
+          <div className="grid grid-cols-2 gap-1.5 items-end"><Result>Glasgow total: {s.glasgowVerbal === 'T' ? (s.glasgowOcular && s.glasgowMotora ? `${Number(s.glasgowOcular)+Number(s.glasgowMotora)}T (O${s.glasgowOcular}+M${s.glasgowMotora})` : '--T') : glasgowTotal(s) ?? '--'}</Result>
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
           <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
         </>}
