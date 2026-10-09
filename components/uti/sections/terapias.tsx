@@ -205,10 +205,11 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
       <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Culturas</strong>
+        <div className="grid grid-cols-2 gap-1 items-start">
         {CULTURAS.map((tipo) => {
           const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
           const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
-          return <div key={tipo} className="flex flex-col gap-2 border-b border-border/60 pb-2 last:border-0">
+          return <div key={tipo} className="flex min-w-0 flex-col gap-1 rounded border border-border/60 p-1">
             <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
             {cultura.on && <Grid>
               <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
@@ -216,7 +217,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             </Grid>}
           </div>
         })}
-        <div className="mt-2 border-t border-border pt-3">
+        </div><div className="mt-2 border-t border-border pt-2">
           <QuantityStepper label="Outras culturas (1 a 10)" value={s.outrasCulturas?.length || 1} min={1} max={10} onChange={(n)=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],n,()=>({texto:'',data:''}))}))}/>
           {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
         </div>
