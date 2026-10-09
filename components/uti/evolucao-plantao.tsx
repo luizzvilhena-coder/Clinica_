@@ -23,6 +23,14 @@ function informed(value?: string, fallback = 'NÃO INFORMADO') {
   return text || fallback
 }
 
+function concordancia(value: string, sexo: LeitoState['sexo']) {
+  const fem=sexo==='Feminino'
+  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA']]
+  let result=value.toUpperCase()
+  for(const [masc,mulher] of pares) result=result.replaceAll(masc,fem?mulher:masc).replaceAll(mulher,fem?mulher:masc)
+  return result.replaceAll('(A)','').replaceAll('[A]','')
+}
+
 function tendency(value?: string) {
   const map: Record<string, string> = {
     'Tendência a Taqui': 'TENDENDO A TAQUICARDIA',
@@ -150,7 +158,7 @@ function evolutionText(s: LeitoState) {
   if (s.outrosLaboratorios?.trim()) labs.push('OUTROS EXAMES: ' + s.outrosLaboratorios.trim())
   if (labs.length) sections.push('AO LABORATÓRIO: ' + labs.join(', '))
 
-  return sections.join('. ') + '.'
+  return concordancia(sections.join('. ') + '.',s.sexo)
 }
 
 export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
