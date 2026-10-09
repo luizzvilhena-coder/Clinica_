@@ -84,7 +84,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
 
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
-        <Grid cols={5}>
+        <div className="grid grid-cols-3 gap-1.5">
           {GASO.map((g) => (
             <TextInput
               key={g.k}
@@ -96,10 +96,10 @@ export function Laboratorio({ s, set, update }: SectionProps) {
               onChange={(v) => update((p) => ({ ...p, gaso: { ...p.gaso, [g.k]: v } }))}
             />
           ))}
-        </Grid>
+        </div>
       </fieldset>
 
-      <YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
         <Field label="Data">
           <TextInput type="date" value={s.rxData} onChange={(rxData) => set({ rxData })} />
         </Field>
@@ -146,7 +146,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
           onChange={(tcLaudo) => set({ tcLaudo })}
           placeholder="Laudo / descrição das tomografias"
         />
-      </YesNo>
+      </YesNo></div>
     </Section>
   )
 }
