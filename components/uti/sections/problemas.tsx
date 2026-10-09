@@ -28,13 +28,13 @@ export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
   return (
     <Section index={6} title="Avaliação prévia de especialistas">
       <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
-        <fieldset className="grid grid-cols-2 gap-2">
+        <fieldset className="grid grid-cols-2 gap-1">
           <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
           {ESPECIALIDADES.map((esp) => {
             const selecionada = !!s.avaliacaoPreviaEspecialistas?.[esp]
             const detalhe = s.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }
             return (
-              <div key={`previa-${esp}`} className="flex min-w-0 flex-col gap-2 rounded-md border border-border/60 bg-card p-2">
+              <div key={`previa-${esp}`} className="flex min-w-0 flex-col gap-1 rounded-md border border-border/60 bg-card p-1">
                 <Checkbox
                   checked={selecionada}
                   onChange={(v) =>
@@ -102,11 +102,11 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={8} title="Pendências">
-      <ul className="grid grid-cols-2 gap-x-2">
+      <ul className="grid grid-cols-2 gap-1 [&>li]:min-w-0">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
           return (
-            <li key={p} className="flex flex-col border-b border-border/60 last:border-0">
+            <li key={p} className="flex min-w-0 flex-col rounded border border-border/50 p-1">
               <Checkbox
                 checked={ativa}
                 onChange={(v) =>
