@@ -182,19 +182,19 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             ]}
           />
         </Field>
-        {s.hidroVia === 'venosa' && (
-          <Field label="Tipo de solução">
+        {s.hidroVia === 'venosa' ? (
+          <Field label="Solução">
             <SelectInput
               value={s.hidroSol}
               onChange={(hidroSol) => set({ hidroSol })}
               options={['RL / RS', 'SF 0,9%', 'Solução Salina', 'Água Livre']}
             />
           </Field>
-        )}
-        <Field label="Volume total em 24h (ml)">
+        ) : <Field label="Solução"><div className="flex h-8 items-center rounded-md border border-border px-2 text-[9px] text-muted-foreground">—</div></Field>}
+        <Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
         </Field>
-        <Field label="Vazão da hidratação (ml/h)">
+        <Field label="Vazão (ml/h)">
           <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
         </Field>
         <div className="col-span-4 flex flex-wrap items-center gap-1.5">
