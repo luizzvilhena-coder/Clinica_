@@ -23,12 +23,13 @@ export function Controles({ s, set }: SectionProps) {
         </Field>
       </Grid>
 
-      <YesNo label="Febre" value={s.febreSim} onChange={(febreSim) => set({ febreSim, hipotermiaSim: febreSim ? false : s.hipotermiaSim })}>
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Febre" value={s.febreSim} onChange={(febreSim) => set({ febreSim, hipotermiaSim: febreSim ? false : s.hipotermiaSim })}>
         <TextInput type="number" step="0.1" aria-label="Temperatura máxima" value={s.temp} onChange={(temp) => set({ temp })} placeholder="Temp. máxima (°C)" />
       </YesNo>
       {!s.febreSim && <YesNo label="Hipotérmico" value={s.hipotermiaSim ?? false} onChange={(hipotermiaSim) => set({ hipotermiaSim })}>
         <TextInput type="number" step="0.1" aria-label="Temperatura na hipotermia" value={s.temp} onChange={(temp) => set({ temp })} placeholder="Temperatura (°C)" />
       </YesNo>}
+      </div>
       <Grid>
         <Field label="Diurese (ml)"><TextInput type="number" value={s.svdDebito} onChange={(svdDebito) => set({ svdDebito })} placeholder="Volume" /></Field>
         <Field label="Balanço hídrico (ml)"><TextInput value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />{s.balanco!=='' && Number(String(s.balanco).replace(',','.'))>1000 && <p className="mt-1 text-[11px] font-semibold text-warning-foreground">Atenção: balanço hídrico positivo &gt; 1000 ml — problema ativo marcado automaticamente.</p>}</Field>
