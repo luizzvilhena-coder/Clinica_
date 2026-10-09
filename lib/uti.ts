@@ -60,6 +60,10 @@ export const PENDENCIAS = [
 ] as const
 
 export const PROBLEMAS = [
+  { k: 'ipcs', label: 'IPCS' },
+  { k: 'itu_ac', label: 'ITU-AC' },
+  { k: 'pav', label: 'PAV' },
+  { k: 'lesao_pressao', label: 'Lesão por pressão' },
   { k: 'dhel', label: 'DHEL', alerta: 'Considerar correção' },
   { k: 'vm', label: 'Uso de VM' },
   { k: 'sedo', label: 'Uso de sedoanalgesia', alerta: 'Considerar desmame' },
@@ -123,6 +127,14 @@ export type LeitoState = {
   atbsPrev: Atb[]
   culturas: Record<string, Cultura>
   outrasCulturas: OutroComData[]
+  dvaStop: boolean
+  dvaStopData: string
+  sedoStop: boolean
+  sedoStopData: string
+  cabeceiraElevada: boolean
+  cabeceiraGraus: string
+  lesaoPressaoLocal: string
+  lesaoPressaoGrau: string
   dvaSim: boolean
   dva: Record<string, Infusao>
   tec: string
@@ -261,6 +273,14 @@ export function createLeito(): LeitoState {
     atbsPrev: [emptyAtb()],
     culturas: Object.fromEntries(CULTURAS.map((x) => [x, { on: false, detalhe: '', data: '' }])),
     outrasCulturas: [{ texto: '', data: '' }],
+    dvaStop: false,
+    dvaStopData: '',
+    sedoStop: false,
+    sedoStopData: '',
+    cabeceiraElevada: false,
+    cabeceiraGraus: '',
+    lesaoPressaoLocal: '',
+    lesaoPressaoGrau: '',
     dvaSim: false,
     dva: Object.fromEntries(DVAS.map((d) => [d.k, { conc: '', vazao: '' }])),
     tec: '',
