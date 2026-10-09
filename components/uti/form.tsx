@@ -49,6 +49,7 @@ export function TextInput({
   'aria-label'?: string
 }) {
   return (
+    <div className={type === 'date' ? 'flex min-w-0 items-center gap-1' : 'min-w-0'}>
     <input
       type={type}
       inputMode={type === 'number' ? 'decimal' : undefined}
@@ -61,6 +62,8 @@ export function TextInput({
       onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
       className={cn(controlBase, 'h-8', className)}
     />
+    {type === 'date' && value && <button type="button" aria-label="Limpar data" title="Limpar data" onClick={()=>onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-bold">×</button>}
+    </div>
   )
 }
 
