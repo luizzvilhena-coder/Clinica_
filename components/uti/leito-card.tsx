@@ -34,10 +34,6 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
-  const [modalSaida,setModalSaida]=useState(false)
-  const [destinoSaida,setDestinoSaida]=useState('')
-  const [destinoDetalhe,setDestinoDetalhe]=useState('')
-  const [limpando,setLimpando]=useState(false)
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -54,7 +50,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   useEffect(() => {
     let cancelled = false
     const stored = loadLeito(numero)
-    const localModified = Number(localStorage.getItem('rm-painel:modified-'+numero)||stored?.savedAt||0)
+    const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
     if(stored){setState(stored.data);stateRef.current=stored.data;setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
       if(dirtyRef.current || sendingRef.current)return
@@ -66,7 +62,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
           generationRef.current=Number(remote.geracao)
           removeLeito(numero)
-          localStorage.removeItem('rm-painel:modified-'+numero)
+          localStorage.removeItem('uti-painel:modified-'+numero)
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
@@ -79,7 +75,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         generationRef.current=Number(remote.geracao)
         if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
-        const currentModified=Number(localStorage.getItem('rm-painel:modified-'+numero)||0)
+        const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
         readyRef.current=true
         if(remote?.dados && (!stored || remoteModified>=currentModified)){
           versionRef.current=Number(remote.versao)||0
@@ -88,7 +84,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
           saveLeito(numero,remote.dados,Number(remote.saved_at))
-          localStorage.setItem('rm-painel:modified-'+numero,String(remoteModified))
+          localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
         }else if(stored && (!remote?.dados || currentModified>remoteModified)){
           versionRef.current=Number(remote?.versao)||0
@@ -111,7 +107,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   useEffect(()=>{
     if(savedAt===null||modifiedAt===0)return
     saveLeito(numero,s,savedAt)
-    localStorage.setItem('rm-painel:modified-'+numero,String(modifiedAt))
+    localStorage.setItem('uti-painel:modified-'+numero,String(modifiedAt))
     if(!dirtyRef.current || !readyRef.current)return
     const t=window.setTimeout(async()=>{
       if(sendingRef.current)return
@@ -124,7 +120,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           if(r.status===410){
             dirtyRef.current=false
             removeLeito(numero)
-            localStorage.removeItem('rm-painel:modified-'+numero)
+            localStorage.removeItem('uti-painel:modified-'+numero)
             setState(createLeito())
             setSavedAt(null)
             setModifiedAt(0)
@@ -143,7 +139,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         if(editSeqRef.current===sentSeq){
           dirtyRef.current=false
           const remoteTime=result.updated_at?new Date(result.updated_at).getTime():Date.now()
-          localStorage.setItem('rm-painel:modified-'+numero,String(remoteTime))
+          localStorage.setItem('uti-painel:modified-'+numero,String(remoteTime))
           setSyncStatus('salvo')
         }else{
           setSyncStatus('pendente')
@@ -163,18 +159,11 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
-  const clear = useCallback(async (destino:string,detalhe:string) => {
-    if(!destino || ((destino==='Transferência externa'||destino==='Outro')&&!detalhe.trim())){setHistoricoErro('Informe o destino do paciente antes de liberar o leito.');return}
-    setLimpando(true)
+  const clear = useCallback(async () => {
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
     setHistoricoErro('')
     setSyncStatus('pendente')
     try{
-      // Persistir o desfecho antes do arquivamento; falha impede a limpeza.
-      const finalState={...stateRef.current,destinoSaida:destino,detalheDestinoSaida:detalhe.trim(),dataSaida:new Date().toISOString()}
-      stateRef.current=finalState
-      setState(finalState)
-      dirtyRef.current=true
       // Grava qualquer edição pendente antes de arquivar.
       if(dirtyRef.current){
         const save=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current})})
@@ -187,7 +176,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
       const response=await fetch('/api/leito?'+qs.toString(),{method:'DELETE'})
       if(!response.ok)throw Error('Não foi possível arquivar o paciente. O leito não foi apagado.')
       removeLeito(numero)
-      localStorage.removeItem('rm-painel:modified-'+numero)
+      localStorage.removeItem('uti-painel:modified-'+numero)
       setState(createLeito())
       stateRef.current=createLeito()
       setSavedAt(null)
@@ -196,15 +185,13 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
       dirtyRef.current=false
       editSeqRef.current++
       setSyncStatus('salvo')
-      setModalSaida(false);setDestinoSaida('');setDestinoDetalhe('')
       await listarHistorico()
     }catch(e){setSyncStatus('erro');setHistoricoErro(e instanceof Error?e.message:'Falha ao limpar leito')}
-    finally{setLimpando(false)}
   }, [numero,hospital,hoje,turno,savedAt])
 
   const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
   useEffect(() => {
-    if (remaining !== null && remaining <= 0) setHistoricoErro('Prazo do registro atingido. Informe o destino e libere o leito manualmente; o paciente não será apagado automaticamente.')
+    if (remaining !== null && remaining <= 0) void clear()
   }, [remaining, clear])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
@@ -216,6 +203,16 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
     setSyncStatus('pendente')
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
+
+  useEffect(() => {
+    const receberCondutas = (event: Event) => {
+      const detalhe = (event as CustomEvent<{ numero: number; condutas: string[] }>).detail
+      if (detalhe?.numero !== numero || !Array.isArray(detalhe.condutas)) return
+      update((anterior) => ({ ...anterior, condutas: detalhe.condutas }))
+    }
+    window.addEventListener('uti:condutas-popup', receberCondutas)
+    return () => window.removeEventListener('uti:condutas-popup', receberCondutas)
+  }, [numero, update])
 
   const listarHistorico=async()=>{
     const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
@@ -328,7 +325,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
 
       <div id={bodyId} hidden={!open} className="p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
-          <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void arquivar()}>Salvar paciente no histórico (1 ano)</button>
+          <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
           <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
           <button type="button" className="rounded-md border px-3 py-2 font-semibold" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar dados</button>
@@ -377,11 +374,15 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           <details id={`leito-${numero}-topico-13`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">13. Desfecho</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /></div></details>
         </div>
 
-        {modalSaida&&<div className="space-y-3 rounded-xl border-2 border-amber-500 p-4"><h3 className="font-bold">Destino obrigatório antes de liberar o leito</h3><p className="text-sm">O paciente só será retirado após salvar os dados no banco e arquivar o atendimento.</p><select aria-label="Destino do paciente" className="w-full rounded-md border bg-background p-3" value={destinoSaida} onChange={e=>setDestinoSaida(e.target.value)}><option value="">Selecione o destino...</option><option>Alta hospitalar</option><option>Transferência interna</option><option>Transferência externa</option><option>Óbito</option><option>Evasão</option><option>Outro</option></select><input className="w-full rounded-md border bg-background p-3" placeholder="Unidade de destino / observações" value={destinoDetalhe} onChange={e=>setDestinoDetalhe(e.target.value)}/><div className="flex flex-wrap gap-2"><button type="button" className="rounded-md border px-4 py-2" disabled={limpando} onClick={()=>setModalSaida(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" disabled={limpando||!destinoSaida||((destinoSaida==='Transferência externa'||destinoSaida==='Outro')&&!destinoDetalhe.trim())} onClick={()=>void clear(destinoSaida,destinoDetalhe)}>{limpando?'Salvando e arquivando...':'Confirmar destino e liberar leito'}</button></div></div>}
+        <div className="mb-2 grid grid-cols-3 gap-1.5">
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{const el=document.getElementById(`leito-${numero}-topico-1`) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Identificação</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{toggle();window.setTimeout(()=>document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Retrair leito</button>
+        </div>
         <button
           type="button"
           onClick={() => {
-            setHistoricoErro('');setModalSaida(true)
+            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
           }}
           className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
