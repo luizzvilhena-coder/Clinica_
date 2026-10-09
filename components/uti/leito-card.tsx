@@ -204,6 +204,16 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
+  useEffect(() => {
+    const receberCondutas = (event: Event) => {
+      const detalhe = (event as CustomEvent<{ numero: number; condutas: string[] }>).detail
+      if (detalhe?.numero !== numero || !Array.isArray(detalhe.condutas)) return
+      update((anterior) => ({ ...anterior, condutas: detalhe.condutas }))
+    }
+    window.addEventListener('uti:condutas-popup', receberCondutas)
+    return () => window.removeEventListener('uti:condutas-popup', receberCondutas)
+  }, [numero, update])
+
   const listarHistorico=async()=>{
     const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
     if(!r.ok)throw Error('Histórico indisponível')
