@@ -137,6 +137,7 @@ export type LeitoState = {
   pupilas: string
   o2Sim: boolean
   o2Interface: string
+  o2Litros?: string
   viaAereaImplante: string
   viaAereaTroca: string
   vmModo: string
@@ -271,6 +272,7 @@ export function createLeito(): LeitoState {
     pupilas: '',
     o2Sim: false,
     o2Interface: 'Cateter Nasal',
+    o2Litros: '',
     viaAereaImplante: '',
     viaAereaTroca: '',
     vmModo: 'PSV',
