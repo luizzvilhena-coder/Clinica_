@@ -1,9 +1,7 @@
 import {
   DIETAS,
-  CULTURAS,
   ANTIBIOTICOS,
   PROFILAXIAS,
-  PATOGENOS,
   CVC_LOCAIS,
   DVAS,
   SEDATIVOS,
@@ -148,23 +146,6 @@ function AtbList({
                 </Field>
               )}
             </Grid>
-            <Grid>
-              <TextInput
-                type="number"
-                aria-label="Concentração (mg/ml)"
-                value={atb.conc}
-                onChange={(conc) => setAtb({ conc })}
-                placeholder="Conc (mg/ml)"
-              />
-              <TextInput
-                type="number"
-                aria-label="Vazão (ml/h)"
-                value={atb.vazao}
-                onChange={(vazao) => setAtb({ vazao })}
-                placeholder="Vazão (ml/h)"
-              />
-            </Grid>
-            <DoseLabel conc={atb.conc} vazao={atb.vazao} peso={peso} />
           </div>
         )
       })}
@@ -178,16 +159,13 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={1} title="Terapias e Suportes">
-      <Field label="Dieta">
-        <SelectInput
-          value={s.dietaVia}
-          onChange={(dietaVia) => set({ dietaVia })}
-          placeholder="Selecione..."
-          options={DIETAS}
-        />
-      </Field>
+      <div className="grid grid-cols-2 gap-1.5 items-end">
+        <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
+        {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Hipossódica','Branda','Hipoglicídica','Constipante','Laxativa','Hipercalórica','Hiperproteica','Hipolipídica','Pastosa','Líquida','Diabética','Renal','Hipoproteica','Normocalórica','Normoproteica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
+      </div>
+      {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field>}
 
-      <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
+      <div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}
@@ -199,47 +177,30 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             ]}
           />
         </Field>
-        {s.hidroVia === 'venosa' && (
-          <Field label="Tipo de solução">
+        {s.hidroVia === 'venosa' ? (
+          <Field label="Solução">
             <SelectInput
               value={s.hidroSol}
               onChange={(hidroSol) => set({ hidroSol })}
               options={['RL / RS', 'SF 0,9%', 'Solução Salina', 'Água Livre']}
             />
           </Field>
-        )}
-        <Field label="Volume total em 24h (ml)">
+        ) : <Field label="Solução"><div className="flex h-8 items-center rounded-md border border-border px-2 text-[9px] text-muted-foreground">—</div></Field>}
+        <Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
         </Field>
-        <Field label="Vazão da hidratação (ml/h)">
+        <Field label="Vazão (ml/h)">
           <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
         </Field>
+        <div className="col-span-4 flex flex-wrap items-center gap-1.5">
         {mlKg !== null && mlKg > 30 && (
           <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
         )}
         <Alert tone="info">Avaliar diurese</Alert>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
-        <strong className="text-sm">Culturas</strong>
-        {CULTURAS.map((tipo) => {
-          const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
-          const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
-          return <div key={tipo} className="flex flex-col gap-2 border-b border-border/60 pb-2 last:border-0">
-            <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
-            {cultura.on && <Grid>
-              <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
-              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Digite o patógeno ou escreva livremente..." /></Field>
-            </Grid>}
-          </div>
-        })}
-        <div className="mt-2 border-t border-border pt-3">
-          <QuantityStepper label="Outras culturas (1 a 10)" value={s.outrasCulturas?.length || 1} min={1} max={10} onChange={(n)=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],n,()=>({texto:'',data:''}))}))}/>
-          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
         </div>
       </div>
 
-      <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
+      <div className="grid grid-cols-2 items-start gap-2 min-w-0 [&>*]:min-w-0"><YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
         {DVAS.map((d) => {
           const inf = s.dva[d.k]
           const setInf = (patch: Partial<typeof inf>) =>
@@ -307,7 +268,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             )
           })}
         </div>
-      </YesNo>
+      </YesNo></div>
 
       <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Avaliação neurológica</strong>
@@ -317,16 +278,18 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </Grid> : <>
           <Grid cols={3}>
             <Field label="Glasgow ocular"><SelectInput value={s.glasgowOcular} onChange={(glasgowOcular)=>set({glasgowOcular})} placeholder="O" options={[{value:'4',label:'4 — Espontânea'},{value:'3',label:'3 — À voz'},{value:'2',label:'2 — À pressão'},{value:'1',label:'1 — Ausente'}]}/></Field>
-            <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'}]}/></Field>
+            <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'},{value:'T',label:'T — Intubado'}]}/></Field>
             <Field label="Glasgow motora"><SelectInput value={s.glasgowMotora} onChange={(glasgowMotora)=>set({glasgowMotora})} placeholder="M" options={[{value:'6',label:'6 — Obedece comandos'},{value:'5',label:'5 — Localiza'},{value:'4',label:'4 — Flexão normal'},{value:'3',label:'3 — Flexão anormal'},{value:'2',label:'2 — Extensão'},{value:'1',label:'1 — Ausente'}]}/></Field>
           </Grid>
-          <Result>Glasgow total: {glasgowTotal(s) ?? '--'}</Result>
+          <div className="grid grid-cols-2 gap-1.5 items-end"><Result>Glasgow total: {s.glasgowVerbal === 'T' ? (s.glasgowOcular && s.glasgowMotora ? `${Number(s.glasgowOcular)+Number(s.glasgowMotora)}T (O${s.glasgowOcular}+M${s.glasgowMotora})` : '--T') : glasgowTotal(s) ?? '--'}</Result>
+          <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
           <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
         </>}
-        <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
+        {s.sedoSim && <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>}
       </div>
 
       <YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+        <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
             value={s.o2Interface}
@@ -339,15 +302,18 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             ]}
           />
         </Field>
+        {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal') && <Field label="Fluxo O2 (L/min)"><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Ex: 5" /></Field>}
+        </div>
         {(s.o2Interface === 'iot' || s.o2Interface === 'tqt') && (
           <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
             <Grid>
               <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>
               <Field label="Data de troca"><TextInput type="date" value={s.viaAereaTroca} onChange={(viaAereaTroca) => set({ viaAereaTroca })} /></Field>
             </Grid>
-            <div className="flex flex-wrap gap-4">
+            <div className="grid grid-cols-3 gap-1 items-start [&_label]:min-w-0">
               <Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado })}>Acoplado</Checkbox>
-              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico })}>Sincrônico</Checkbox>
+              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico })}>Sincrônico</Checkbox>
+              <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico })}>Assincrônico</Checkbox>
             </div>
             <Field label="Modo VM">
               <SelectInput value={s.vmModo} onChange={(vmModo) => set({ vmModo })} options={['PSV', 'VCV', 'PCV']} />
@@ -385,7 +351,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </Grid>
 
-      <YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
         <AutoCompleteInput
           ariaLabel="CVC"
           value={s.cvcTxt}
@@ -404,7 +370,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         {s.outrosDispositivos.map((dispositivo, j) => <Grid key={j}><TextInput aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} /><TextInput type="date" aria-label={`Data do dispositivo ${j + 1}`} value={s.outrosDispositivosDatas?.[j] ?? ''} onChange={(v)=>update(p=>{const datas=[...(p.outrosDispositivosDatas??[])];datas[j]=v;return {...p,outrosDispositivosDatas:datas}})}/></Grid>)}
       </YesNo>
 
-      <YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
+      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
         <QuantityStepper
           label="Quantidade de drenos (1 a 5)"
           value={s.drenos.length}
@@ -430,7 +396,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           onChange={(hdTxt) => set({ hdTxt })}
           placeholder="Valor / UF em ml"
         />
-      </YesNo>
+      </YesNo></div>
     </Section>
   )
 }
@@ -439,7 +405,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
-      <YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <AutoCompleteInput ariaLabel="Profilaxia TEV" value={s.tevTxt} onChange={(tevTxt) => set({ tevTxt })} options={PROFILAXIAS} placeholder="Ex: Enoxaparina" />
       </YesNo>
 
@@ -447,7 +413,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
         <AutoCompleteInput ariaLabel="Profilaxia LAMG" value={s.lamgTxt} onChange={(lamgTxt) => set({ lamgTxt })} options={PROFILAXIAS} placeholder="Ex: Omeprazol" />
       </YesNo>
 
-      <YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
+      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
         {finalizando.length > 0 && (
           <Alert tone="danger">
             Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
@@ -472,7 +438,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
           comFim
           onChange={(atbsPrev) => set({ atbsPrev })}
         />
-      </YesNo>
+      </YesNo></div>
 
     </Section>
   )
