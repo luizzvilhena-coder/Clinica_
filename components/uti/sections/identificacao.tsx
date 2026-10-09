@@ -18,9 +18,12 @@ export function Identificacao({ s, set }: SectionProps) {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2"><Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
       <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field></div>
+      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-1.5 items-end">
       <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
+      <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
+      </div>
       <Grid>
         <Field label="Antecedentes pessoais">
           <TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." />
@@ -43,13 +46,6 @@ export function Identificacao({ s, set }: SectionProps) {
         </Field>
         <Field label="Idade (anos)">
           <TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="Ex: 55" />
-        </Field>
-        <Field label="Sexo">
-          <SelectInput
-            value={s.sexo}
-            onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })}
-            options={['Masculino', 'Feminino']}
-          />
         </Field>
       </div>
     </div>
