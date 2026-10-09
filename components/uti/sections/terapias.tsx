@@ -330,9 +330,10 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
               <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>
               <Field label="Data de troca"><TextInput type="date" value={s.viaAereaTroca} onChange={(viaAereaTroca) => set({ viaAereaTroca })} /></Field>
             </Grid>
-            <div className="flex flex-wrap gap-4">
+            <div className="grid grid-cols-3 gap-1 items-start [&_label]:min-w-0">
               <Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado })}>Acoplado</Checkbox>
-              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico })}>Sincrônico</Checkbox>
+              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico })}>Sincrônico</Checkbox>
+              <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico })}>Assincrônico</Checkbox>
             </div>
             <Field label="Modo VM">
               <SelectInput value={s.vmModo} onChange={(vmModo) => set({ vmModo })} options={['PSV', 'VCV', 'PCV']} />
