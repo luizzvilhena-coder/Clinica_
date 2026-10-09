@@ -109,6 +109,8 @@ export type LeitoState = {
   alergias: string
 
   dietaVia: string
+  dietaTipo?: string
+  dietaVazao?: string
   hidroVia: '' | 'venosa' | 'oral_gavagem'
   hidroSol: string
   hidroVol: string
@@ -245,6 +247,8 @@ export function createLeito(): LeitoState {
     antecedentes: '',
     alergias: '',
     dietaVia: '',
+    dietaTipo: '',
+    dietaVazao: '',
     hidroVia: '',
     hidroSol: 'RL / RS',
     hidroVol: '',
@@ -565,7 +569,7 @@ export function glasgowTotal(s: LeitoState): number | null {
 
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
-  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}`)
+  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${s.dietaVazao && ['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) ? ' — '+s.dietaVazao+' ml/h' : ''}`)
   if (s.tevSim) itens.push(`Profilaxia TEV: ${s.tevTxt || 'Profilaxia de TEV conforme prescrição'}`)
   if (s.lamgSim) itens.push(`Profilaxia LAMG: ${s.lamgTxt || 'Profilaxia de LAMG conforme prescrição'}`)
   if (s.hidroVol) {
