@@ -322,6 +322,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             ]}
           />
         </Field>
+        {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal') && <Field label="Fluxo de oxigênio (L/min)"><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Ex: 5" /></Field>}
         {(s.o2Interface === 'iot' || s.o2Interface === 'tqt') && (
           <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
             <Grid>
