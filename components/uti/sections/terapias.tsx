@@ -170,7 +170,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         />
       </Field>
 
-      <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
+      <div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}
@@ -197,10 +197,12 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         <Field label="Vazão da hidratação (ml/h)">
           <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
         </Field>
+        <div className="col-span-4 flex flex-wrap items-center gap-1.5">
         {mlKg !== null && mlKg > 30 && (
           <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
         )}
         <Alert tone="info">Avaliar diurese</Alert>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
@@ -312,6 +314,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
       </div>
 
       <YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+        <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
             value={s.o2Interface}
@@ -324,7 +327,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             ]}
           />
         </Field>
-        {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal') && <Field label="Fluxo de oxigênio (L/min)"><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Ex: 5" /></Field>}
+        {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal') && <Field label="Fluxo O2 (L/min)"><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Ex: 5" /></Field>}
+        </div>
         {(s.o2Interface === 'iot' || s.o2Interface === 'tqt') && (
           <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
             <Grid>
