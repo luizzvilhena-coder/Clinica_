@@ -66,7 +66,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         </Result>
       </div></div>
 
-      <div className="grid grid-cols-5 gap-1.5">
+      <div className="grid grid-cols-5 gap-1 min-w-0 [&>*]:min-w-0">
         {LABS.map((l) => (
           <Field key={l.k} label={l.label}>
             <TextInput type="number" step="0.01" value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
