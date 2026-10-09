@@ -95,6 +95,8 @@ export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observa
 
 export type LeitoState = {
   desfecho: Desfecho
+  destinoSaida?: string
+  detalheDestinoSaida?: string
   diag: string
   iniciais: string
   nomeCompleto: string
@@ -234,6 +236,8 @@ const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '' 
 export function createLeito(): LeitoState {
   return {
     desfecho: { tipo: '', data: '', hora: '', observacoes: '' },
+    destinoSaida: '',
+    detalheDestinoSaida: '',
     diag: '',
     iniciais: '',
     nomeCompleto: '',
