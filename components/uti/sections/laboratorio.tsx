@@ -1,5 +1,5 @@
-import { calcTfg, hbBaixa, type LeitoState } from '@/lib/uti'
-import { Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
+import { calcTfg, hbBaixa, CULTURAS, PATOGENOS, resize, type LeitoState } from '@/lib/uti'
+import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
 type LabKey = 'plaquetas' | 'magnesio' | 'tp' | 'ttpa' | 'inr' | 'tgo' | 'tgp' | 'ureia' | 'sodio' | 'potassio'
@@ -36,6 +36,27 @@ export function Laboratorio({ s, set, update }: SectionProps) {
 
   return (
     <Section index={3} title="Laboratório e Imagem">
+      <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
+        <strong className="text-sm">Culturas</strong>
+        <div className="grid grid-cols-2 gap-1 items-start">
+        {CULTURAS.map((tipo) => {
+          const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
+          const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
+          return <div key={tipo} className="flex min-w-0 flex-col gap-1 rounded border border-border/60 p-1">
+            <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
+            {cultura.on && <Grid>
+              <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
+              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Digite o patógeno ou escreva livremente..." /></Field>
+            </Grid>}
+          </div>
+        })}
+        </div><div className="mt-2 border-t border-border pt-2">
+          <div className="flex items-center gap-2 text-xs"><span>Outras culturas</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.max(1,(p.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.min(10,(p.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
+          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
+        </div>
+      </div>
+
+
       <div className="grid grid-cols-3 gap-1.5 items-start">
         <div className="min-w-0"><Field label="Hb">
           <TextInput type="number" step="0.1" value={s.hb} onChange={(hb) => set({ hb })} />
