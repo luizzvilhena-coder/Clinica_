@@ -3,7 +3,7 @@ import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
 function idadePelaData(data: string): string {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(data)) return ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return ''
   const [ano, mes, dia] = data.split('-').map(Number)
   const nasc = new Date(ano, mes - 1, dia)
   const hoje = new Date()
