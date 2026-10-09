@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -49,6 +49,7 @@ export function TextInput({
   'aria-label'?: string
 }) {
   return (
+    <div className={type === 'date' ? 'flex min-w-0 items-center gap-1' : 'min-w-0'}>
     <input
       type={type}
       inputMode={type === 'number' ? 'decimal' : undefined}
@@ -61,6 +62,8 @@ export function TextInput({
       onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
       className={cn(controlBase, 'h-8', className)}
     />
+    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
+    </div>
   )
 }
 
@@ -245,15 +248,17 @@ export function Checkbox({
 }
 
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
+  const collapseSection = () => { setOpen(false); window.setTimeout(() => sectionRef.current?.scrollIntoView({behavior:'smooth',block:'center'}), 60) }
   return (
-    <section className="w-full min-w-0 self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+    <section ref={sectionRef} className="w-full min-w-0 self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
         <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-3.5 text-[7px]')}>{index}</span>
         <span className="flex-1">{title}</span>
         <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
       </button>
-      {open && <div className="flex min-w-0 flex-col gap-2 border-t border-border p-2 [&>*]:min-w-0">{children}</div>}
+      {open && <div className="flex min-w-0 flex-col gap-2 border-t border-border p-2 [&>*]:min-w-0">{children}<button type="button" onClick={collapseSection} className="mt-1 self-end rounded-md border border-border bg-muted px-3 py-1.5 text-[10px] font-semibold">↑ Retrair tópico</button></div>}
     </section>
   )
 }
@@ -298,13 +303,17 @@ export function Alert({
 }
 
 export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string }) {
-  const id=useId()
+  const [focused,setFocused]=useState(false)
+  const [selected,setSelected]=useState('')
   const q=value.trim().toLowerCase()
-  const filtered=q ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,10) : []
-  return <div className="relative">
-    <TextInput value={value} onChange={onChange} placeholder={placeholder} aria-label={ariaLabel}/>
-    {q && filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
-      {filtered.map(x=><button key={x} type="button" onClick={()=>onChange(x.toUpperCase())} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[9px] last:border-0 hover:bg-muted">{x}</button>)}
+  const exact=options.some(x=>x.toLowerCase()===q)
+  const filtered=focused && q && !exact && value!==selected ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,8) : []
+  return <div className="relative min-w-0">
+    <input className={cn(controlBase,'h-8')} value={value} aria-label={ariaLabel} placeholder={placeholder}
+      onFocus={()=>setFocused(true)} onBlur={()=>setTimeout(()=>setFocused(false),120)}
+      onChange={e=>{setSelected('');onChange(e.target.value.toUpperCase())}} />
+    {filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
+      {filtered.map(x=><button key={x} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{onChange(x.toUpperCase());setSelected(x.toUpperCase());setFocused(false)}} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[9px] last:border-0 hover:bg-muted">{x}</button>)}
     </div>}
   </div>
 }
