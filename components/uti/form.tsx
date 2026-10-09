@@ -62,7 +62,7 @@ export function TextInput({
       onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
       className={cn(controlBase, 'h-8', className)}
     />
-    {type === 'date' && value && <button type="button" aria-label="Limpar data" title="Limpar data" onClick={()=>onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-bold">×</button>}
+    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
     </div>
   )
 }
