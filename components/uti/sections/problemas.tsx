@@ -297,6 +297,12 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                   />
                 )}
               </div>
+              {ativo && p.k === 'lesao_pressao' && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Field label="Local da lesão"><TextInput value={s.lesaoPressaoLocal ?? ''} onChange={(lesaoPressaoLocal) => set({ lesaoPressaoLocal })} placeholder="Ex.: sacral, calcâneo" /></Field>
+                  <Field label="Grau / estágio"><select aria-label="Grau da lesão por pressão" value={s.lesaoPressaoGrau ?? ''} onChange={(e) => set({ lesaoPressaoGrau: e.target.value })} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Selecione...</option>{['1','2','3','4','5','Inclassificável'].map(v => <option key={v} value={v}>{v}</option>)}</select></Field>
+                </div>
+              )}
               {manejado && (
                 <div className="pb-1 [&>*]:!px-1.5 [&>*]:!py-1 [&>*]:!text-[11px]">
                   <Alert tone="success">{p.label}: manejado</Alert>
