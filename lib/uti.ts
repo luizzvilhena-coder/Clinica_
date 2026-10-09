@@ -57,8 +57,6 @@ export const PENDENCIAS = [
   'Conferência familiar',
   'Implantação de dispositivos',
   'Paliatividade',
-  'Hipotermia',
-  'Balanço hídrico positivo > 1000 ml',
 ] as const
 
 export const PROBLEMAS = [
@@ -70,6 +68,7 @@ export const PROBLEMAS = [
   { k: 'ira', label: 'IRA' },
   { k: 'dva', label: 'Choque / uso de DVA' },
   { k: 'febre', label: 'Febre', alerta: 'Considerar troca de ATB / falar com CCIH' },
+  { k: 'hipotermia', label: 'Hipotermia', alerta: 'Considerar medidas de aquecimento' },
   { k: 'leuco', label: 'Leucocitose', alerta: 'Considerar troca de ATB / falar com CCIH' },
   { k: 'coma', label: 'Coma arreflexivo' },
   { k: 'disglicemia', label: 'Disglicemia', alerta: 'Considerar corrigir ou iniciar NPH' },
@@ -99,6 +98,7 @@ export type LeitoState = {
   diag: string
   iniciais: string
   nomeCompleto: string
+  prontuario: string
   dataNascimento: string
   peso: string
   idade: string
@@ -108,6 +108,8 @@ export type LeitoState = {
   alergias: string
 
   dietaVia: string
+  dietaTipo?: string
+  dietaVazao?: string
   hidroVia: '' | 'venosa' | 'oral_gavagem'
   hidroSol: string
   hidroVol: string
@@ -136,12 +138,14 @@ export type LeitoState = {
   pupilas: string
   o2Sim: boolean
   o2Interface: string
+  o2Litros?: string
   viaAereaImplante: string
   viaAereaTroca: string
   vmModo: string
   vmParams: string
   vmAcoplado: boolean
   vmSincronico: boolean
+  vmAssincronico?: boolean
   sngSim: boolean
   sngDebito: string
   sngImplante: string
@@ -233,6 +237,7 @@ export function createLeito(): LeitoState {
     diag: '',
     iniciais: '',
     nomeCompleto: '',
+    prontuario: '',
     dataNascimento: '',
     peso: '',
     idade: '',
@@ -241,6 +246,8 @@ export function createLeito(): LeitoState {
     antecedentes: '',
     alergias: '',
     dietaVia: '',
+    dietaTipo: '',
+    dietaVazao: '',
     hidroVia: '',
     hidroSol: 'RL / RS',
     hidroVol: '',
@@ -269,12 +276,14 @@ export function createLeito(): LeitoState {
     pupilas: '',
     o2Sim: false,
     o2Interface: 'Cateter Nasal',
+    o2Litros: '',
     viaAereaImplante: '',
     viaAereaTroca: '',
     vmModo: 'PSV',
     vmParams: '',
     vmAcoplado: false,
     vmSincronico: false,
+    vmAssincronico: false,
     sngSim: false,
     sngDebito: '',
     sngImplante: '',
@@ -413,11 +422,8 @@ export function atbsFinalizando(s: LeitoState, hoje: string) {
 }
 
 export function computeAutoPendencias(s: LeitoState, hoje: string): Record<string, boolean> {
-  const balanco = num(s.balanco)
   return {
     'Troca de antibiótico': atbsFinalizando(s, hoje).length > 0,
-    'Hipotermia': !!s.hipotermiaSim,
-    'Balanço hídrico positivo > 1000 ml': s.balanco !== '' && balanco > 1000,
   }
 }
 
@@ -496,7 +502,8 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     vm: s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt'),
     ira_hd: s.hdSim,
     dva: s.dvaSim,
-    febre: s.febreSim || num(s.temp) > 37.8,
+    febre: s.febreSim || (s.temp !== '' && num(s.temp) > 37.8),
+    hipotermia: !!s.hipotermiaSim || (s.temp !== '' && num(s.temp) < 35),
     leuco: num(s.leuco) > 11000,
     dhel: (s.sodio !== '' && (num(s.sodio) < 135 || num(s.sodio) > 145)) || (s.potassio !== '' && (num(s.potassio) < 3.5 || num(s.potassio) > 5.1)) || (s.magnesio !== '' && (num(s.magnesio) < 1.7 || num(s.magnesio) > 2.4)) || (s.gaso.ph !== '' && (num(s.gaso.ph) < 7.35 || num(s.gaso.ph) > 7.45)) || (s.gaso.pco2 !== '' && (num(s.gaso.pco2) < 35 || num(s.gaso.pco2) > 45)) || (s.gaso.hco3 !== '' && (num(s.gaso.hco3) < 22 || num(s.gaso.hco3) > 26)),
     dist_hemato: s.hb !== '' && num(s.hb) < 12,
@@ -559,7 +566,7 @@ export function glasgowTotal(s: LeitoState): number | null {
 
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
-  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}`)
+  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${s.dietaVazao && ['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) ? ' — '+s.dietaVazao+' ml/h' : ''}`)
   if (s.tevSim) itens.push(`Profilaxia TEV: ${s.tevTxt || 'Profilaxia de TEV conforme prescrição'}`)
   if (s.lamgSim) itens.push(`Profilaxia LAMG: ${s.lamgTxt || 'Profilaxia de LAMG conforme prescrição'}`)
   if (s.hidroVol) {
