@@ -250,7 +250,7 @@ export function Checkbox({
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
-  const collapseSection = () => { setOpen(false); sectionRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}) }
+  const collapseSection = () => { setOpen(false); window.setTimeout(() => sectionRef.current?.scrollIntoView({behavior:'smooth',block:'center'}), 60) }
   return (
     <section ref={sectionRef} className="w-full min-w-0 self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
