@@ -423,7 +423,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
-      <YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <AutoCompleteInput ariaLabel="Profilaxia TEV" value={s.tevTxt} onChange={(tevTxt) => set({ tevTxt })} options={PROFILAXIAS} placeholder="Ex: Enoxaparina" />
       </YesNo>
 
@@ -431,7 +431,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
         <AutoCompleteInput ariaLabel="Profilaxia LAMG" value={s.lamgTxt} onChange={(lamgTxt) => set({ lamgTxt })} options={PROFILAXIAS} placeholder="Ex: Omeprazol" />
       </YesNo>
 
-      <YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
+      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
         {finalizando.length > 0 && (
           <Alert tone="danger">
             Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
@@ -456,7 +456,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
           comFim
           onChange={(atbsPrev) => set({ atbsPrev })}
         />
-      </YesNo>
+      </YesNo></div>
 
     </Section>
   )
