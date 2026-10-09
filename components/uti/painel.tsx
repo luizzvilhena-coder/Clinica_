@@ -8,8 +8,10 @@ import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
+import { PrescricoesPlantaoButton } from './prescricoes-plantao'
+import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
-const LEITOS = Array.from({ length: 9 }, (_, i) => i + 1)
+const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 
 export function Painel() {
   const [geracao, setGeracao] = useState(0)
@@ -20,6 +22,7 @@ export function Painel() {
   const [navegador, setNavegador] = useState(false)
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
+  const [escala, setEscala] = useState(100)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
@@ -35,14 +38,18 @@ export function Painel() {
     const hoje = todayISO()
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
-    setHospital(localStorage.getItem('rm-painel:hospital')||'')
-    const savedTheme = localStorage.getItem('rm-painel:theme')
+    setHospital(localStorage.getItem('uti-painel:hospital')||'')
+    const savedTheme = localStorage.getItem('uti-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
+    const savedScale = Number(localStorage.getItem('uti-painel:escala'))
+    if ([50,60,70,80,90,100,110].includes(savedScale)) setEscala(savedScale)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer) }
   }, [])
+
+  const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
 
   const updatePlantao = (patch: Partial<Plantao>) =>
     setPlantao((p) => {
@@ -98,17 +105,18 @@ export function Painel() {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
       <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Activity className="size-5" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Roberto Macedo — Sala Vermelha Adulta</h1>
+            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
-          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('rm-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option></select></label>
           <NovoPainelButton
             onConfirm={async () => {
               const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
@@ -149,7 +157,7 @@ export function Painel() {
             />
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('rm-painel:hospital',v)}} /></Field></section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v)}} /></Field></section>
         <section className="rounded-lg border border-border bg-card p-3">
           <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
           <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
@@ -181,13 +189,24 @@ export function Painel() {
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Problemas ativos</b><div className="mt-2 text-xs leading-5">{(()=>{const auto=computeAutoProblems(resumo);const p=PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,auto)&&!resumo.probResolvido[x.k]).map(x=>{const detalhe=detalheLaboratorialProblema(resumo,x.k);return detalhe?x.label+' — '+detalhe:x.label});return p.length?p.join(' • '):'Sem problemas ativos'})()}</div></div>
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Prescrição</b><ol className="mt-2 list-decimal space-y-1 pl-4 text-xs">{[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].length?[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].map((x,i)=><li key={i}>{x}</li>):<li className="list-none">Sem itens preenchidos</li>}</ol></div>
               </div>
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-2.5">
+                <div className="mb-2 flex items-center justify-between gap-2"><b className="text-xs uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] text-muted-foreground">Salva no leito automaticamente</span></div>
+                <div className="grid gap-1.5">
+                  {(resumo.condutas?.length ? resumo.condutas : ['']).map((conduta,i)=>(
+                    <div key={i} className="flex min-w-0 items-start gap-1.5">
+                      <span className="pt-2 text-[10px] text-muted-foreground">{i+1}.</span>
+                      <textarea aria-label={`Conduta ${i+1}`} rows={2} className="min-h-12 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground" value={conduta} placeholder="Escreva a conduta enquanto consulta os problemas..." onChange={e=>{if(!leitoAtivo)return;const lista=[...(resumo.condutas?.length?resumo.condutas:[''])];lista[i]=e.target.value;if(i===lista.length-1 && e.target.value.trim())lista.push('');setResumo({...resumo,condutas:lista});window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}}/>
+                    </div>
+                  ))}
+                </div>
+              </div>
               <button type="button" onClick={()=>{setNavegador(false);window.setTimeout(()=>document.getElementById('leito-'+leitoAtivo)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
           </div>
         </div>}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
-          <div className="mb-3"><a href="/relatorios" className="inline-flex rounded-lg border px-4 py-3 text-sm font-semibold">Relatórios administrativos — acesso com senha</a></div><div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
+          <div className="flex flex-col gap-2"><PrescricoesPlantaoButton plantao={plantao} /><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
         </section>
       </main>
     </div>
