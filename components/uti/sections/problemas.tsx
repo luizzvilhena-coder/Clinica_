@@ -102,7 +102,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={8} title="Pendências">
-      <ul className="flex flex-col">
+      <ul className="grid grid-cols-2 gap-x-2">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
           return (
