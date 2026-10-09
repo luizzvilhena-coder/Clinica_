@@ -247,18 +247,11 @@ export function Checkbox({
   )
 }
 
-export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const sectionRef = useRef<HTMLElement>(null)
-  const collapseSection = () => { setOpen(false); window.setTimeout(() => sectionRef.current?.scrollIntoView({behavior:'smooth',block:'center'}), 60) }
+/** The numbered bed topic is the only accordion; keep its form always visible when expanded. */
+export function Section({ index: _index, title: _title, children }: { index: number; title: string; children: ReactNode }) {
   return (
-    <section ref={sectionRef} className="w-full min-w-0 self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
-        <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-3.5 text-[7px]')}>{index}</span>
-        <span className="flex-1">{title}</span>
-        <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
-      </button>
-      {open && <div className="flex min-w-0 flex-col gap-2 border-t border-border p-2 [&>*]:min-w-0">{children}<button type="button" onClick={collapseSection} className="mt-1 self-end rounded-md border border-border bg-muted px-3 py-1.5 text-[10px] font-semibold">↑ Retrair tópico</button></div>}
+    <section className="w-full min-w-0 self-start rounded-lg border border-border bg-card shadow-sm">
+      <div className="flex min-w-0 flex-col gap-2 p-2 [&>*]:min-w-0">{children}</div>
     </section>
   )
 }
