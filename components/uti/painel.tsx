@@ -20,6 +20,7 @@ export function Painel() {
   const [navegador, setNavegador] = useState(false)
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
+  const [escala, setEscala] = useState(100)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
@@ -39,10 +40,14 @@ export function Painel() {
     const savedTheme = localStorage.getItem('rm-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
+    const savedScale = Number(localStorage.getItem('rm-painel:escala'))
+    if ([50,60,70,80,90,100,110].includes(savedScale)) setEscala(savedScale)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer) }
   }, [])
+
+  const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('rm-painel:escala', String(valor)) }
 
   const updatePlantao = (patch: Partial<Plantao>) =>
     setPlantao((p) => {
@@ -98,7 +103,7 @@ export function Painel() {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
       <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -109,6 +114,7 @@ export function Painel() {
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('rm-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold">{[50,60,70,80,90,100,110].map(n=><option key={n} value={n}>{n}%</option>)}</select></label>
           <NovoPainelButton
             onConfirm={async () => {
               const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
