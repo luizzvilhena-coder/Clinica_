@@ -185,10 +185,8 @@ export function YesNo({
   children?: ReactNode
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true)
-  const detailsTopRef = useRef<HTMLDivElement>(null)
-  const collapseDetails = () => { setDetailsOpen(false); detailsTopRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}) }
   return (
-    <div ref={detailsTopRef} className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
+    <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
       <div className="flex items-end gap-2">
         <div className="min-w-0">
           <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
@@ -199,7 +197,7 @@ export function YesNo({
           </button>
         ) : null}
       </div>
-      {value && children && detailsOpen ? <SubBox>{children}<button type="button" onClick={collapseDetails} className="mt-1 self-end rounded-md border border-border bg-card px-3 py-1.5 text-[10px] font-semibold">↑ Retrair subtópico</button></SubBox> : null}
+      {value && children && detailsOpen ? <SubBox>{children}</SubBox> : null}
     </div>
   )
 }
@@ -250,7 +248,7 @@ export function Checkbox({
 }
 
 export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
   const collapseSection = () => { setOpen(false); sectionRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}) }
   return (
