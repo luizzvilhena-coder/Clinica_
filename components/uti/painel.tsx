@@ -11,7 +11,7 @@ import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PrescricoesPlantaoButton } from './prescricoes-plantao'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
-const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
+const LEITOS = Array.from({ length: 9 }, (_, i) => i + 1)
 
 export function Painel() {
   const [geracao, setGeracao] = useState(0)
