@@ -36,19 +36,16 @@ export function Laboratorio({ s, set, update }: SectionProps) {
 
   return (
     <Section index={3} title="Laboratório e Imagem">
-      <Grid>
-        <Field label="Hb">
+      <div className="grid grid-cols-3 gap-1.5 items-start">
+        <div className="min-w-0"><Field label="Hb">
           <TextInput type="number" step="0.1" value={s.hb} onChange={(hb) => set({ hb })} />
         </Field>
         {hbBaixa(s.hb) && (
           <Field label="Hematócrito (Ht)">
             <TextInput type="number" step="0.1" value={s.ht} onChange={(ht) => set({ ht })} />
           </Field>
-        )}
-      </Grid>
-
-      <Grid>
-        <Field label="Leucócitos">
+        )}</div>
+        <div className="min-w-0"><Field label="Leucócitos">
           <TextInput type="number" value={s.leuco} onChange={(leuco) => set({ leuco })} />
         </Field>
         <Field label="Padrão leucocitário">
@@ -59,24 +56,23 @@ export function Laboratorio({ s, set, update }: SectionProps) {
             options={['Ascensão', 'Descendência', 'Manutenção']}
           />
         </Field>
-      </Grid>
-
-      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-3">
+        </div>
+      <div className="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-background p-1">
         <Field label="Creatinina">
           <TextInput type="number" step="0.01" value={s.creat} onChange={(creat) => set({ creat })} />
         </Field>
         <Result tone="success">
           {tfg === null ? 'TFG: aguardando dados' : `TFG (Cockcroft-Gault): ${tfg.toFixed(1)} mL/min`}
         </Result>
-      </div>
+      </div></div>
 
-      <Grid cols={3}>
+      <div className="grid grid-cols-5 gap-1.5">
         {LABS.map((l) => (
           <Field key={l.k} label={l.label}>
             <TextInput type="number" step="0.01" value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
           </Field>
         ))}
-      </Grid>
+      </div>
 
       <Field label="Outros laboratórios (texto livre)">
         <TextArea value={s.outrosLaboratorios ?? ''} onChange={(outrosLaboratorios) => set({ outrosLaboratorios })} placeholder="Ex.: PCR 120; Procalcitonina 2,4; Bilirrubina total 1,8..." />
