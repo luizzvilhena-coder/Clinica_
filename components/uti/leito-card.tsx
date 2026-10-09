@@ -160,6 +160,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   },[numero,modifiedAt,savedAt])
 
   const clear = useCallback(async () => {
+    const atual = stateRef.current
+    if (!['Alta hospitalar','Transferência interna','Transferência externa','Óbito','Evasão','Outro'].includes(atual.destinoSaida??'') || (['Transferência externa','Outro'].includes(atual.destinoSaida??'') && !atual.detalheDestinoSaida?.trim())) { setHistoricoErro('Preencha o destino do paciente em Desfecho antes de salvar e limpar.'); return }
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
     setHistoricoErro('')
     setSyncStatus('pendente')
@@ -191,7 +193,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
 
   const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
   useEffect(() => {
-    if (remaining !== null && remaining <= 0) void clear()
+    if (remaining !== null && remaining <= 0 && !dirtyRef.current) { /* Não remover paciente sem destino definido; exige checkout manual */ }
   }, [remaining, clear])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
@@ -243,7 +245,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
   const auto = computeAutoProblems(s)
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
-  const label = `LEITO ${String(numero).padStart(2, '0')}`
+  const label = numero === 9 ? 'LEITO 09 — ISOLAMENTO' : `LEITO ${String(numero).padStart(2, '0')}`
+  const destinoValido = ['Alta hospitalar','Transferência interna','Transferência externa','Óbito','Evasão','Outro'].includes(s.destinoSaida??'') && (!['Transferência externa','Outro'].includes(s.destinoSaida??'') || !!s.detalheDestinoSaida?.trim())
   const bodyId = `leito-body-${numero}`
   const sectionProps = { s, set, update, hoje }
   const procAmanha = procedimentoAmanha(s, hoje)
@@ -382,12 +385,12 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
+            if (!destinoValido) {setHistoricoErro('Preencha o destino em Desfecho antes de liberar o leito.'); document.getElementById(`leito-${numero}-topico-13`)?.scrollIntoView({behavior:'smooth',block:'center'});return} if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
           }}
           className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
-          Limpar leito
+          {destinoValido ? 'Salvar no histórico e limpar leito' : 'Informe o destino para liberar o leito'}
         </button>
       </div>
     </article>
