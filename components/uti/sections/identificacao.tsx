@@ -16,12 +16,13 @@ function idadePelaData(data: string): string {
 export function Identificacao({ s, set }: SectionProps) {
   return (
     <div className="flex flex-col gap-3">
-      <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
-      <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field>
-      <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
+      <div className="grid grid-cols-2 gap-2"><Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
+      <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field></div>
+      <div className="grid grid-cols-2 gap-2"><Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
       <Field label="Diagnóstico">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
+      </div>
       <Grid>
         <Field label="Antecedentes pessoais">
           <TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." />
@@ -37,7 +38,7 @@ export function Identificacao({ s, set }: SectionProps) {
           </Field>
         </div>
       )}
-      <Grid cols={3}>
+      <div className="grid grid-cols-3 gap-2">
         <Field label="Peso (kg)">
           <TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="Ex: 70" />
         </Field>
@@ -51,7 +52,7 @@ export function Identificacao({ s, set }: SectionProps) {
             options={['Masculino', 'Feminino']}
           />
         </Field>
-      </Grid>
+      </div>
     </div>
   )
 }
