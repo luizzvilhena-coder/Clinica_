@@ -144,14 +144,14 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               {ativa && p === 'Coleta/Solicitação de cultura' && (
                 <div className="pb-3 pl-8">
                   <Field label="Qual cultura">
-                    <TextArea value={s.pendCultura} onChange={(pendCultura) => set({ pendCultura })} placeholder="Ex: Hemocultura, urocultura, secreção traqueal..." />
+                    <TextArea value={s.pendCultura} onChange={(pendCultura) => set({ pendCultura })} placeholder="Ex: Hemocultura, urocultura, secreção traqueal..." compact />
                   </Field>
                 </div>
               )}
 
               {ativa && p === 'Resultado de cultura' && (
                 <div className="grid gap-3 pb-3 pl-8 sm:grid-cols-2">
-                  <Field label="Data do resultado"><TextInput type="date" value={s.resultadoCulturaData} onChange={(resultadoCulturaData) => set({ resultadoCulturaData })} /></Field>
+                  <Field label="Data do resultado"><TextInput type="date" value={s.resultadoCulturaData} onChange={(resultadoCulturaData) => set({ resultadoCulturaData })} compact /></Field>
                   <Field label="Resultado da cultura"><TextArea value={s.resultadoCultura} onChange={(resultadoCultura) => set({ resultadoCultura })} placeholder="Descreva o resultado..." /></Field>
                 </div>
               )}
@@ -200,7 +200,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
                       value={s.procNome}
                       onChange={(procNome) => set({ procNome })}
                       placeholder="Ex: Traqueostomia, CVC..."
-                    />
+                    compact />
                   </Field>
                 </div>
               )}
@@ -209,7 +209,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               {ativa && p === 'Implantação de dispositivos' && (
                 <div className="pb-3 pl-8">
                   <Field label="Dispositivo / observação">
-                    <TextArea value={s.implantacaoDispositivosTxt ?? ''} onChange={(implantacaoDispositivosTxt) => set({ implantacaoDispositivosTxt })} placeholder="Descreva o dispositivo a ser implantado..." />
+                    <TextArea value={s.implantacaoDispositivosTxt ?? ''} onChange={(implantacaoDispositivosTxt) => set({ implantacaoDispositivosTxt })} placeholder="Descreva o dispositivo a ser implantado..." compact />
                   </Field>
                 </div>
               )}
