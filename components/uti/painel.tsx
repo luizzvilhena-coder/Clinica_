@@ -45,7 +45,7 @@ export function Painel() {
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
     const savedScale = Number(localStorage.getItem('uti-painel:escala'))
-    if ([50,60,70,80,90,100,110].includes(savedScale)) setEscala(savedScale)
+    if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer) }
@@ -118,7 +118,7 @@ export function Painel() {
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
-          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option></select></label>
+          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option><option value={120}>120%</option><option value={130}>130%</option><option value={140}>140%</option><option value={150}>150%</option></select></label>
           <NovoPainelButton
             onConfirm={async () => {
               const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
