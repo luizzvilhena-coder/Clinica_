@@ -21,48 +21,83 @@ export function downloadTextPdf(filename:string,title:string,sections:{heading:s
 }
 
 
-/** Compact A4 landscape PDF with five columns per bed, downloaded as a real .pdf file. */
+
+/** Real downloadable PDF: rasterized text preserves Unicode glyphs and accents. */
 export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
- const escPdf=(s:string)=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')
- const objs:string[]=[];const add=(s:string)=>{objs.push(s);return objs.length}
- const regular=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
- const bold=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>')
- const pages:number[]=[]
- const W=842,H=595,margin=22,gap=7,colW=(W-2*margin-4*gap)/5
- const rgb=(r:number,g:number,b:number)=>`${r} ${g} ${b} rg`
- let cmds:string[]=[],y=H-23
- const txt=(x:number,yy:number,t:string,size=7,b=false)=>{cmds.push(`BT /${b?'F2':'F1'} ${size} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${escPdf(t)}) Tj ET`)}
- const rect=(x:number,yy:number,w:number,h:number,r=.9,g=.94,b=.99)=>{cmds.push(rgb(r,g,b),`${x.toFixed(1)} ${yy.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`,'0 0 0 rg')}
- const wrapWords=(s:string,max:number)=>{const out:string[]=[];let line='';for(const word of String(s||'—').split(/\s+/)){if((line+' '+word).trim().length>max){if(line)out.push(line);line=word}else line=(line+' '+word).trim()}if(line)out.push(line);return out}
- const finish=()=>{if(!cmds.length)return;const stream=cmds.join('\n');const cid=add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);pages.push(add(`<< /Type /Page /Parent PAGESREF /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >> >> /Contents ${cid} 0 R >>`))}
- const start=()=>{cmds=[];y=H-22;txt(margin,y,title,14,true);y-=18;rect(margin,y-2,W-2*margin,1,.80,.86,.93);y-=14}
- start()
- for(const bed of beds){
-  const prepared=bed.columns.map(col=>{const lines:{s:string;bold:boolean}[]=[];for(const entry of col.entries){if(entry.label)for(const s of wrapWords(entry.label.toUpperCase(),27))lines.push({s,bold:true});for(const s of wrapWords(entry.text,32))lines.push({s,bold:false});lines.push({s:'',bold:false})}return {title:col.title,lines}})
-  const needed=Math.max(0,...prepared.map(c=>c.lines.length))*8.4+35
-  if(y-needed<28){finish();start()}
-  const height=Math.min(needed, y-28)
-  rect(margin,y-height,W-2*margin,height,.985,.99,1)
-  rect(margin,y-23,W-2*margin,23,.88,.93,.99)
-  txt(margin+8,y-16,bed.title,13,true)
-  prepared.forEach((col,i)=>{
-   const x=margin+i*(colW+gap)
-   rect(x,y-38,colW,13,.91,.95,.99)
-   txt(x+3,y-34,col.title.toUpperCase(),8,true)
-   let yy=y-48
-   for(const line of col.lines){if(yy<y-height+4)break;if(line.s)txt(x+3,yy,line.s,line.bold?6.6:7,line.bold);yy-=8.4}
-  })
-  y-=height+9
+ const W=1191,H=842,margin=24,gap=10,cw=(W-48-40)/5
+ const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
+ ctx.scale(2,2)
+ const font=(bold:boolean,size:number)=> (bold?'bold ':'')+size+'px Arial, sans-serif'
+ const wrap=(str:string,width:number,bold=false,size=11)=>{
+  ctx.font=font(bold,size);const lines:string[]=[];let line=''
+  for(const word of String(str||'—').split(/\s+/)){
+   const next=line?line+' '+word:word
+   if(ctx.measureText(next).width<=width){line=next;continue}
+   if(line){lines.push(line);line=''}
+   let part=''
+   for(const char of word){if(part&&ctx.measureText(part+char).width>width){lines.push(part);part=char}else part+=char}
+   line=part
+  }
+  if(line)lines.push(line)
+  return lines.length?lines:['—']
  }
- finish()
- const pid=objs.length+1;objs.push(`<< /Type /Pages /Kids [${pages.map(id=>id+' 0 R').join(' ')}] /Count ${pages.length} >>`)
- for(const id of pages)objs[id-1]=objs[id-1].replace('PAGESREF',pid+' 0 R')
- const cat=add(`<< /Type /Catalog /Pages ${pid} 0 R >>`)
- let out='%PDF-1.4\n';const offsets=[0]
- objs.forEach((o,i)=>{offsets.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`})
- const xref=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`
- for(let i=1;i<=objs.length;i++)out+=String(offsets[i]).padStart(10,'0')+' 00000 n \n'
- out+=`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF`
- const url=URL.createObjectURL(new Blob([out],{type:'application/pdf'}))
- const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)
+ type L={t:string;b:boolean}
+ const prepared=beds.map(b=>({title:b.title,cols:b.columns.map(c=>{
+  const lines:L[]=[]
+  for(const e of c.entries){
+   if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true}))
+   wrap(e.text,cw-14).forEach(t=>lines.push({t,b:false}))
+   lines.push({t:'',b:false})
+  }
+  return {title:c.title,lines}
+ })}))
+ const pages:{title:string;cols:{title:string;lines:L[]}[]}[]=[]
+ const max=44
+ for(const b of prepared){
+  const count=Math.max(1,...b.cols.map(c=>c.lines.length))
+  for(let k=0;k<count;k+=max)pages.push({title:b.title+(k?' (continuação)':''),cols:b.cols.map(c=>({title:c.title,lines:c.lines.slice(k,k+max)}))})
+ }
+ const enc=new TextEncoder(),chunks:Uint8Array[]=[];let len=0
+ const add=(v:string|Uint8Array)=>{const bytes=typeof v==='string'?enc.encode(v):v;chunks.push(bytes);len+=bytes.length}
+ const offsets=[0];let n=0
+ const begin=()=>{offsets.push(len);n++;add(n+' 0 obj\n');return n}
+ const end=()=>add('endobj\n')
+ add('%PDF-1.4\n')
+ const imgs:number[]=[]
+ for(const page of pages){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)
+  ctx.fillStyle='#10243b';ctx.font=font(true,19);ctx.fillText(title,margin,32)
+  ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,49,W-margin*2,34)
+  ctx.fillStyle='#10243b';ctx.font=font(true,16);ctx.fillText(page.title,margin+10,72)
+  page.cols.forEach((col,i)=>{
+   const x=margin+i*(cw+gap)
+   ctx.fillStyle='#e6f0fb';ctx.fillRect(x,96,cw,29)
+   ctx.fillStyle='#12283e';ctx.font=font(true,10)
+   ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,115)
+   let y=143
+   for(const l of col.lines){if(l.t){ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)}y+=15}
+  })
+  const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])
+  const bytes=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+  imgs.push(begin());add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream\n');end()
+ }
+ const pageIds:number[]=[]
+ const pagesId=imgs.length*3+1
+ for(let i=0;i<imgs.length;i++){
+  const stream='q\n842 0 0 595 0 0 cm\n/Im'+i+' Do\nQ\n'
+  const cid=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
+  const pid=begin();pageIds.push(pid)
+  add('<< /Type /Page /Parent '+pagesId+' 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im'+i+' '+imgs[i]+' 0 R >> >> /Contents '+cid+' 0 R >>\n');end()
+ }
+ const actualPages=begin();if(actualPages!==pagesId)throw Error('PDF page references')
+ add('<< /Type /Pages /Kids ['+pageIds.map(x=>x+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>\n');end()
+ const root=begin();add('<< /Type /Catalog /Pages '+actualPages+' 0 R >>\n');end()
+ const xref=len;add('xref\n0 '+(n+1)+'\n0000000000 65535 f \n')
+ for(let i=1;i<=n;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
+ add('trailer\n<< /Size '+(n+1)+' /Root '+root+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
+ const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}))
+ const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf'
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
