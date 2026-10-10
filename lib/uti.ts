@@ -223,6 +223,7 @@ export type LeitoState = {
   pendTcRegiao: string
   pendCultura: string
   resultadoCultura: string
+  culturaColetaData?: string
   resultadoCulturaData: string
   hemoderivados: Record<string, boolean>
   especialistas: Record<string, boolean>
@@ -372,6 +373,7 @@ export function createLeito(): LeitoState {
     pendTcRegiao: '',
     pendCultura: '',
     resultadoCultura: '',
+    culturaColetaData: '',
     resultadoCulturaData: '',
     hemoderivados: {},
     especialistas: {},
@@ -467,7 +469,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     if (!isPendenciaAtiva(s, p, hoje)) continue
     let detalhe: string | undefined
     if (p === 'Tomografia') detalhe = s.pendTcRegiao || undefined
-    if (p === 'Coleta/Solicitação de cultura') detalhe = s.pendCultura || undefined
+    if (p === 'Coleta/Solicitação de cultura') detalhe = [s.pendCultura, s.culturaColetaData && `Data da coleta: ${formatBR(s.culturaColetaData)}`].filter(Boolean).join(' — ') || undefined
     if (p === 'Resultado de cultura') detalhe = [s.resultadoCultura, s.resultadoCulturaData && `em ${formatBR(s.resultadoCulturaData)}`].filter(Boolean).join(' ') || undefined
     if (p === 'Troca de antibiótico') {
       const f = atbsFinalizando(s, hoje)
