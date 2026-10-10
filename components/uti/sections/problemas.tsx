@@ -378,6 +378,7 @@ export function Condutas({ s, update }: SectionProps) {
   return (
     <Section index={9} title="Condutas">
       <NumberedList
+        wide
         items={s.hdSim && !s.condutas.some(v=>v.trim().toUpperCase()==='EM SEGUIMENTO COM A NEFROLOGIA: EM TRS') ? ['EM SEGUIMENTO COM A NEFROLOGIA: EM TRS',...s.condutas] : s.condutas}
         label="Conduta"
         onChange={(i, v) => update((p) => {
