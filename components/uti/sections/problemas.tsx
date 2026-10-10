@@ -370,7 +370,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 export function Metas({ s, update }: SectionProps) {
   return (
     <Section index={10} title="Metas">
-      <NumberedList items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
+      <NumberedList wide items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
     </Section>
   )
 }
