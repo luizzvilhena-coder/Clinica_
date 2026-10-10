@@ -52,12 +52,22 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   }
   return {title:c.title,lines}
  })}))
- const pages:{title:string;cols:{title:string;lines:L[]}[]}[]=[]
- const max=44
+ const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number}[][]=[]
+ const headerH=74,blockHeader=43,lineH=13,bottom=16
+ let current:typeof pages[number]=[],used=headerH
  for(const b of prepared){
-  const count=Math.max(1,...b.cols.map(c=>c.lines.length))
-  for(let k=0;k<count;k+=max)pages.push({title:b.title+(k?' (continuação)':''),cols:b.cols.map(c=>({title:c.title,lines:c.lines.slice(k,k+max)}))})
+  const count=Math.max(1,...b.cols.map(col=>col.lines.length))
+  let offset=0
+  while(offset<count){
+   const available=H-bottom-used-blockHeader-6
+   if(available<lineH*4){if(current.length)pages.push(current);current=[];used=headerH;continue}
+   const lines=Math.min(count-offset,Math.floor(available/lineH))
+   const height=blockHeader+lines*lineH+6
+   current.push({title:b.title+(offset?' (continuação)':''),cols:b.cols.map(col=>({title:col.title,lines:col.lines.slice(offset,offset+lines)})),top:used,height})
+   used+=height+9;offset+=lines
+  }
  }
+ if(current.length)pages.push(current)
  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let len=0
  const add=(v:string|Uint8Array)=>{const bytes=typeof v==='string'?enc.encode(v):v;chunks.push(bytes);len+=bytes.length}
  const offsets=[0];let n=0
@@ -67,17 +77,23 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
  const imgs:number[]=[]
  for(const page of pages){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)
-  ctx.fillStyle='#10243b';ctx.font=font(true,19);ctx.fillText(title,margin,32)
-  ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,49,W-margin*2,34)
-  ctx.fillStyle='#10243b';ctx.font=font(true,16);ctx.fillText(page.title,margin+10,72)
-  page.cols.forEach((col,i)=>{
-   const x=margin+i*(cw+gap)
-   ctx.fillStyle='#e6f0fb';ctx.fillRect(x,96,cw,29)
-   ctx.fillStyle='#12283e';ctx.font=font(true,10)
-   ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,115)
-   let y=143
-   for(const l of col.lines){if(l.t){ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)}y+=15}
-  })
+  ctx.fillStyle='#10243b';ctx.font=font(true,15)
+  const header=wrap(title,W-margin*2,true,15)
+  ctx.fillText(header[0]||'',margin,26)
+  if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,43)}
+  for(const block of page){
+   const top=block.top
+   ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,top,W-margin*2,24)
+   ctx.fillStyle='#10243b';ctx.font=font(true,14);ctx.fillText(block.title,margin+8,top+17)
+   block.cols.forEach((col,i)=>{
+    const x=margin+i*(cw+gap)
+    ctx.fillStyle='#e6f0fb';ctx.fillRect(x,top+27,cw,16)
+    ctx.fillStyle='#12283e';ctx.font=font(true,10)
+    ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
+    let y=top+56
+    for(const l of col.lines){if(l.t){ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)}y+=lineH}
+   })
+  }
   const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])
   const bytes=new Uint8Array(binary.length)
   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
