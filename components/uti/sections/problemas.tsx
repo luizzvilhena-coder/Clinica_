@@ -378,9 +378,13 @@ export function Condutas({ s, update }: SectionProps) {
   return (
     <Section index={9} title="Condutas">
       <NumberedList
-        items={s.condutas}
+        items={s.hdSim && !s.condutas.some(v=>v.trim().toUpperCase()==='EM SEGUIMENTO COM A NEFROLOGIA: EM TRS') ? ['EM SEGUIMENTO COM A NEFROLOGIA: EM TRS',...s.condutas] : s.condutas}
         label="Conduta"
-        onChange={(i, v) => update((p) => ({ ...p, condutas: setGrowingList(p.condutas, i, v) }))}
+        onChange={(i, v) => update((p) => {
+          const auto = p.hdSim && !p.condutas.some(t=>t.trim().toUpperCase()==='EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
+          const items = auto ? ['EM SEGUIMENTO COM A NEFROLOGIA: EM TRS',...p.condutas] : p.condutas
+          return { ...p, condutas: setGrowingList(items, i, v) }
+        })}
       />
     </Section>
   )
