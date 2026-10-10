@@ -7,20 +7,22 @@ export function NumberedList({
   offset = 0,
   label,
   onChange,
+  wide = false,
 }: {
   items: string[]
   offset?: number
   label: string
   onChange: (index: number, value: string) => void
+  wide?: boolean
 }) {
   return (
     <ol className="flex flex-col gap-2">
       {items.map((value, i) => (
-        <li key={i} className="flex items-center gap-2">
+        <li key={i} className="flex w-full min-w-0 items-center gap-2">
           <span className="w-7 shrink-0 text-right text-sm font-semibold tabular-nums text-primary">
             {offset + i + 1}.
           </span>
-          <TextInput aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(v) => onChange(i, v)} placeholder={`${label} ${offset + i + 1}`} />
+          {wide ? <textarea aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(e)=>onChange(i,e.target.value.toUpperCase())} rows={2} placeholder={`${label} ${offset + i + 1}`} className="min-h-14 w-full min-w-0 flex-1 resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-6" /> : <TextInput aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(v) => onChange(i, v)} placeholder={`${label} ${offset + i + 1}`} />}
         </li>
       ))}
     </ol>
