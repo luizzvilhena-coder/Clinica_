@@ -47,8 +47,8 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   const lines:L[]=[]
   for(const e of c.entries){
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true}))
-   wrap(e.text,cw-14).forEach(t=>lines.push({t,b:false}))
-   lines.push({t:'',b:false})
+   const itemLines=wrap('- '+e.text,cw-14)
+   itemLines.forEach(t=>lines.push({t,b:false}))
   }
   return {title:c.title,lines}
  })}))
