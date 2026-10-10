@@ -6,6 +6,7 @@ import {
   atbsFinalizando,
   computeAutoPendencias,
   computeAutoProblems,
+  condutasAutomaticas,
   detalheLaboratorialProblema,
   formatBR,
   isPendenciaAtiva,
@@ -375,19 +376,20 @@ export function Metas({ s, update }: SectionProps) {
   )
 }
 
-export function Condutas({ s, update }: SectionProps) {
+export function Condutas({ s, update, setor = 'UTI' }: SectionProps & { setor?: string }) {
+  const automaticas = condutasAutomaticas(s, setor)
   return (
     <Section index={9} title="Condutas">
-      <NumberedList
-        wide
-        items={s.hdSim && !s.condutas.some(v=>v.trim().toUpperCase()==='EM SEGUIMENTO COM A NEFROLOGIA: EM TRS') ? ['EM SEGUIMENTO COM A NEFROLOGIA: EM TRS',...s.condutas] : s.condutas}
-        label="Conduta"
-        onChange={(i, v) => update((p) => {
-          const auto = p.hdSim && !p.condutas.some(t=>t.trim().toUpperCase()==='EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
-          const items = auto ? ['EM SEGUIMENTO COM A NEFROLOGIA: EM TRS',...p.condutas] : p.condutas
-          return { ...p, condutas: setGrowingList(items, i, v) }
-        })}
-      />
+      <div className="flex flex-col gap-1">
+        {automaticas.map((texto, i) => (
+          <div key={texto} className="flex w-full min-w-0 items-start gap-1">
+            <span className="w-5 shrink-0 pt-2 text-right text-sm font-semibold text-primary">{i+1}.</span>
+            <div className="min-h-10 min-w-0 flex-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-sm leading-6">{texto}</div>
+          </div>
+        ))}
+      </div>
+      <NumberedList wide offset={automaticas.length} items={s.condutas} label="Conduta"
+        onChange={(i, v) => update(p => ({...p, condutas: setGrowingList(p.condutas, i, v)}))} />
     </Section>
   )
 }
