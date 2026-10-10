@@ -18,11 +18,11 @@ export function NumberedList({
   return (
     <ol className={wide ? "flex flex-col gap-1" : "flex flex-col gap-2"}>
       {items.map((value, i) => (
-        <li key={i} className="flex w-full min-w-0 items-center gap-2">
-          <span className="w-7 shrink-0 text-right text-sm font-semibold tabular-nums text-primary">
+        <li key={i} className="flex w-full min-w-0 items-start gap-1">
+          <span className="w-5 shrink-0 pt-2 text-right text-sm font-semibold tabular-nums text-primary">
             {offset + i + 1}.
           </span>
-          {wide ? <textarea aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(e)=>onChange(i,e.target.value.toUpperCase())} rows={1} placeholder={`${label} ${offset + i + 1}`} className="min-h-9 w-full min-w-0 flex-1 resize-y rounded-md border border-input bg-background px-3 py-1.5 text-sm leading-5" /> : <TextInput aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(v) => onChange(i, v)} placeholder={`${label} ${offset + i + 1}`} />}
+          {wide ? <textarea aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(e)=>onChange(i,e.target.value.toUpperCase())} rows={1} placeholder={`${label} ${offset + i + 1}`} className="min-h-10 w-full min-w-0 flex-1 resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm leading-6" /> : <TextInput aria-label={`${label} ${offset + i + 1}`} value={value} onChange={(v) => onChange(i, v)} placeholder={`${label} ${offset + i + 1}`} />}
         </li>
       ))}
     </ol>
