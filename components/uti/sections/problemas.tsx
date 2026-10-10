@@ -297,6 +297,9 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                   />
                 )}
               </div>
+              {ativo && p.k === 'dva' && !manejado && (
+                <div role="alert" className="rounded-md border border-amber-500 bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-950">CONSIDERAR SUSPENSÃO DA DIETA — avaliar estabilidade hemodinâmica e indicação clínica.</div>
+              )}
               {ativo && p.k === 'lesao_pressao' && (
                 <div className="grid grid-cols-2 gap-1.5">
                   <Field label="Local da lesão"><TextInput value={s.lesaoPressaoLocal ?? ''} onChange={(lesaoPressaoLocal) => set({ lesaoPressaoLocal })} placeholder="Ex.: sacral, calcâneo" /></Field>
