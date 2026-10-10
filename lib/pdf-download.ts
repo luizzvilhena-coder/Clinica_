@@ -52,20 +52,26 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   }
   return {title:c.title,lines}
  })}))
- const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number}[][]=[]
- const headerH=74,blockHeader=43,lineH=13,bottom=16
+ const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
+ const headerH=74,blockHeader=43,bottom=18
+ const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
  let current:typeof pages[number]=[],used=headerH
- for(const b of prepared){
-  const count=Math.max(1,...b.cols.map(col=>col.lines.length))
-  let offset=0
-  while(offset<count){
-   const available=H-bottom-used-blockHeader-6
-   if(available<lineH*4){if(current.length)pages.push(current);current=[];used=headerH;continue}
-   const lines=Math.min(count-offset,Math.floor(available/lineH))
-   const height=blockHeader+lines*lineH+6
-   current.push({title:b.title+(offset?' (continuação)':''),cols:b.cols.map(col=>({title:col.title,lines:col.lines.slice(offset,offset+lines)})),top:used,height})
-   used+=height+9;offset+=lines
+ for(const bed of prepared){
+  const count=countLines(bed)
+  // Two beds per page at most. A long bed occupies its own page.
+  const normalLineH=15
+  const fullHeight=blockHeader+count*normalLineH+6
+  if(current.length && (current.length>=2 || used+fullHeight>H-bottom)){
+   pages.push(current);current=[];used=headerH
   }
+  // Fit unusually long beds on one page by adapting vertical spacing,
+  // never splitting the patient's record or dropping lines.
+  const available=H-bottom-used-blockHeader-6
+  const lineH=Math.min(normalLineH,available/count)
+  const height=blockHeader+count*lineH+6
+  current.push({title:bed.title,cols:bed.cols,top:used,height,lineH})
+  used+=height+12
+  if(lineH<11){pages.push(current);current=[];used=headerH}
  }
  if(current.length)pages.push(current)
  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let len=0
@@ -91,7 +97,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     ctx.fillStyle='#12283e';ctx.font=font(true,10)
     ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
     let y=top+56
-    for(const l of col.lines){if(l.t){ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)}y+=lineH}
+    for(const l of col.lines){if(l.t){ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)}y+=block.lineH}
    })
   }
   const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])
