@@ -647,3 +647,25 @@ export function resize<T>(list: T[], size: number, make: () => T): T[] {
 }
 
 export { emptyAtb }
+
+/** Condutas derivadas do setor e de avaliações registradas; não altera dados manuais. */
+export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
+  const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
+  const result = [suporte]
+  const especialistas = ESPECIALIDADES.filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
+  const nefro = especialistas.some(esp => esp.toLowerCase().includes('nefrologia'))
+  for (const esp of especialistas) {
+    if (esp.toLowerCase().includes('nefrologia') && s.hdSim) {
+      result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
+    } else {
+      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase())
+    }
+  }
+  for (const item of s.avaliacaoPreviaOutros || []) {
+    if (item.texto?.trim() && item.data) result.push('EM SEGUIMENTO COM ' + item.texto.trim().toUpperCase())
+  }
+  if (s.hdSim && !nefro) result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
+  const unique = Array.from(new Set(result))
+  const manual = (s.condutas || []).map(x=>x.trim().toUpperCase())
+  return unique.filter(x=>!manual.includes(x))
+}
