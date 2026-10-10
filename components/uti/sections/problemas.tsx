@@ -143,6 +143,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
               {ativa && p === 'Coleta/Solicitação de cultura' && (
                 <div className="pb-3 pl-8">
+                  <Field label="Data da coleta"><TextInput type="date" value={s.culturaColetaData ?? ''} onChange={(culturaColetaData) => set({ culturaColetaData })} /></Field>
                   <Field label="Qual cultura">
                     <TextArea value={s.pendCultura} onChange={(pendCultura) => set({ pendCultura })} placeholder="Ex: Hemocultura, urocultura, secreção traqueal..." compact />
                   </Field>
