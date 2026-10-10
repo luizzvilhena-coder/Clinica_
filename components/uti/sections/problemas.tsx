@@ -152,7 +152,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
               {ativa && p === 'Resultado de cultura' && (
                 <div className="grid gap-3 pb-3 pl-8 sm:grid-cols-2">
-                  <Field label="Data do resultado"><TextInput type="date" value={s.resultadoCulturaData} onChange={(resultadoCulturaData) => set({ resultadoCulturaData })} /></Field>
+                  <Field label="Data da coleta"><TextInput type="date" value={s.culturaColetaData ?? ''} onChange={(culturaColetaData) => set({ culturaColetaData })} /></Field>
                   <Field label="Resultado da cultura"><TextArea value={s.resultadoCultura} onChange={(resultadoCultura) => set({ resultadoCultura })} placeholder="Descreva o resultado..." compact /></Field>
                 </div>
               )}
