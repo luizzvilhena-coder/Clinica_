@@ -72,20 +72,22 @@ export function TextArea({
   onChange,
   placeholder,
   'aria-label': ariaLabel,
+  compact = false,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder?: string
   'aria-label'?: string
+  compact?: boolean
 }) {
   return (
     <textarea
       value={value}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      rows={3}
+      rows={compact ? 2 : 3}
       onChange={(e) => onChange(e.target.value.toUpperCase())}
-      className={cn(controlBase, 'min-h-20 py-2')}
+      className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
 }
