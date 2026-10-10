@@ -1,6 +1,6 @@
 'use client'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, condutasAutomaticas, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]||c))
@@ -18,7 +18,7 @@ const linhaImagem=(s:LeitoState)=>{
  if(s.rxSim)tcs.push(`RX ${dataCurta(s.rxData)}${s.rxAchados?' — '+s.rxAchados:''}`)
  return tcs.join(' / ')
 }
-function bloco(n:number,s:LeitoState,hoje:string){
+function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>{
    if(p==='Avaliação do especialista'){const esp=ESPECIALIDADES.filter(x=>s.especialistas?.[x]);return esp.length?`${p} — ${esp.join(', ')}`:p}
    if(p==='Coleta/Solicitação de cultura')return s.pendCultura?`${p} — ${s.pendCultura}`:p
@@ -45,7 +45,7 @@ function bloco(n:number,s:LeitoState,hoje:string){
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed)}<b>Drogas vasoativas</b>${ul(dva)}<b>Dispositivos</b>${ul(disp)}</div>
  <div class="col"><h3>ATB / Culturas / Exames</h3><b>ATB atuais</b>${ul(atb)}<b>ATB prévios</b>${ul(prev)}<b>Culturas</b>${ul(culturas)}<b>Laboratório</b><p class="linha">${e(lab||'—')}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p></div>
  <div class="col"><h3>Pendências / Metas</h3><b>Avaliação prévia de especialistas</b>${ul(previa)}<b>Pendências não confirmadas</b>${ul(pend.map(x=>x.startsWith('Troca de antibiótico')?x+' — coletar culturas antes da troca, quando indicado':x))}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}</div>
- <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul(s.condutas.filter(Boolean))}</div>
+ <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor),...s.condutas.filter(Boolean)])}</div>
  </div></section>`
 }
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
@@ -53,7 +53,7 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Pl
   const beds=Array.from({length:10},(_,i)=>{
    const stored=loadLeito(i+1)
    if(!stored)return null
-   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje),'text/html')
+   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor),'text/html')
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
