@@ -501,7 +501,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     }
     if (p === 'Pré-operatório') detalhe = 'Avaliar pré-operatório'
     if (p === 'Hemoderivados') {
-      const sel = HEMODERIVADOS.filter((h) => s.hemoderivados[h]).map(h => h + (s.hemoderivadosQuantidade?.[h] ? ' — '+s.hemoderivadosQuantidade[h]+' unidade(s)' : ''))
+      const sel = HEMODERIVADOS.filter((h) => s.hemoderivados?.[h]).map(h => h + (s.hemoderivadosQuantidade?.[h] ? ' — '+s.hemoderivadosQuantidade[h]+' unidade(s)' : ''))
       detalhe = sel.length ? sel.join(', ') : undefined
     }
     if (p === 'Procedimentos') {
