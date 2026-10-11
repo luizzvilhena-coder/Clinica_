@@ -104,15 +104,19 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
       // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
       // Aplicado apenas na terceira coluna e sob o tópico Laboratório.
       if(i===2 && l.lab && !l.b){
-       const pattern=/(?:^|[^A-ZÀ-Ú])(?:HB|HEMOGLOBINA|K|POTÁSSIO|POTASSIO|NA|SÓDIO|SODIO|LEUCO|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|UR|UREIA|CR|CREATININA)(?=\\s|[:=]|$)/gi
+       const pattern=/(^|[^A-Za-zÀ-ÿ])((?:HEMOGLOBINA|HEMOGLOBINAS|HB|POTÁSSIO|POTASSIO|K|SÓDIO|SODIO|NA|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|LEUCO|CREATININA|CR|UREIA|UR))(?=$|[^A-Za-zÀ-ÿ])/gi
        let match:RegExpExecArray|null
        while((match=pattern.exec(l.t))!==null){
-        const key=match[0].match(/(?:HB|HEMOGLOBINA|K|POTÁSSIO|POTASSIO|NA|SÓDIO|SODIO|LEUCO|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|UR|UREIA|CR|CREATININA)$/i)
-        if(!key)continue
-        const start=match.index+match[0].length-key[0].length
+        const key=match[2]
+        const start=match.index+match[1].length
         const left=x+5+ctx.measureText(l.t.slice(0,start)).width
-        const right=left+ctx.measureText(key[0]).width
-        ctx.strokeStyle='#dc2626';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(left,y+2);ctx.lineTo(right,y+2);ctx.stroke()
+        const right=left+ctx.measureText(key).width
+        ctx.strokeStyle='#dc2626';ctx.lineWidth=1;ctx.beginPath()
+        for(let xx=left;xx<=right;xx+=2){
+         const yy=y+3+Math.sin((xx-left)*Math.PI/3)*1.2
+         if(xx===left)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)
+        }
+        ctx.stroke()
        }
       }
      }y+=block.lineH}
