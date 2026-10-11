@@ -189,15 +189,10 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               )}
 
               {ativa && p === 'Hemoderivados' && (
-                <fieldset className="flex flex-col gap-1 pb-2 pl-8">
-                  <legend className="sr-only">Hemoderivados e quantidades</legend>
+                <fieldset className="flex flex-col gap-2 pb-2 pl-8">
+                  <legend className="sr-only">Hemoderivados</legend>
                   {HEMODERIVADOS.map(h => (
-                    <div key={h} className="flex flex-wrap items-center gap-2">
-                      <Checkbox checked={!!s.hemoderivados?.[h]} onChange={v=>update(st=>({...st,hemoderivados:{...st.hemoderivados,[h]:v}}))}>{h}</Checkbox>
-                      {s.hemoderivados?.[h] && <select aria-label={`Quantidade de ${h}`} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={s.hemoderivadosQuantidade?.[h] ?? ''} onChange={ev=>update(st=>({...st,hemoderivadosQuantidade:{...(st.hemoderivadosQuantidade??{}),[h]:ev.target.value}}))}>
-                        <option value="">Quantidade</option>{Array.from({length:20},(_,i)=>i+1).map(q=><option key={q} value={q}>{q} un.</option>)}
-                      </select>}
-                    </div>
+                    <Checkbox key={h} checked={!!s.hemoderivados?.[h]} onChange={v=>update(st=>({...st,hemoderivados:{...(st.hemoderivados??{}),[h]:v}}))}>{h}</Checkbox>
                   ))}
                 </fieldset>
               )}
