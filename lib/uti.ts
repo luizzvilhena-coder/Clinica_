@@ -13,6 +13,8 @@ export const DVAS = [
   { k: 'dobutamina', n: 'Dobutamina', unidade: 'mcg/ml' },
   { k: 'dopamina', n: 'Dopamina', unidade: 'mcg/ml' },
   { k: 'vasopressina', n: 'Vasopressina', unidade: 'UI/ml' },
+  { k: 'nipride', n: 'Nipride (nitroprussiato)', unidade: 'mcg/ml' },
+  { k: 'nitroglicerina', n: 'Nitroglicerina', unidade: 'mcg/ml' },
 ] as const
 
 export const DIETAS = ['Zero', 'Enteral', 'Via Oral', 'Mista', 'Parenteral Total'] as const
@@ -44,6 +46,9 @@ const SEDATIVOS_FORTES = ['propofol', 'midazolam', 'fentanil', 'precedex', 'keta
 
 export const PENDENCIAS = [
   'Tomografia',
+  'Exame de imagem',
+  'Resultado de laboratório',
+  'Relacionar especialidade',
   'Avaliação do especialista',
   'Troca de antibiótico',
   'Coleta/Solicitação de cultura',
@@ -221,6 +226,10 @@ export type LeitoState = {
   prescManual: string[]
   pendencias: Record<string, boolean>
   pendTcRegiao: string
+  pendImagem?: string
+  pendLaboratorio?: string
+  pendEspecialidade?: string
+  hemoderivadosQuantidade?: Record<string, string>
   pendCultura: string
   resultadoCultura: string
   culturaColetaData?: string
@@ -371,6 +380,10 @@ export function createLeito(): LeitoState {
     prescManual: [''],
     pendencias: {},
     pendTcRegiao: '',
+    pendImagem: '',
+    pendLaboratorio: '',
+    pendEspecialidade: '',
+    hemoderivadosQuantidade: {},
     pendCultura: '',
     resultadoCultura: '',
     culturaColetaData: '',
@@ -469,6 +482,9 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     if (!isPendenciaAtiva(s, p, hoje)) continue
     let detalhe: string | undefined
     if (p === 'Tomografia') detalhe = s.pendTcRegiao || undefined
+    if (p === 'Exame de imagem') detalhe = s.pendImagem || undefined
+    if (p === 'Resultado de laboratório') detalhe = s.pendLaboratorio || undefined
+    if (p === 'Relacionar especialidade') detalhe = s.pendEspecialidade || undefined
     if (p === 'Coleta/Solicitação de cultura') detalhe = [s.pendCultura, s.culturaColetaData && `Data da coleta: ${formatBR(s.culturaColetaData)}`].filter(Boolean).join(' — ') || undefined
     if (p === 'Resultado de cultura') detalhe = [s.resultadoCultura, s.resultadoCulturaData && `em ${formatBR(s.resultadoCulturaData)}`].filter(Boolean).join(' ') || undefined
     if (p === 'Troca de antibiótico') {
@@ -485,7 +501,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     }
     if (p === 'Pré-operatório') detalhe = 'Avaliar pré-operatório'
     if (p === 'Hemoderivados') {
-      const sel = HEMODERIVADOS.filter((h) => s.hemoderivados[h])
+      const sel = HEMODERIVADOS.filter((h) => s.hemoderivados[h]).map(h => h + (s.hemoderivadosQuantidade?.[h] ? ' — '+s.hemoderivadosQuantidade[h]+' unidade(s)' : ''))
       detalhe = sel.length ? sel.join(', ') : undefined
     }
     if (p === 'Procedimentos') {
