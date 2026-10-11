@@ -131,13 +131,11 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               )}
 
               {ativa && p === 'Exame de imagem' && (
-                <div className="pb-2 pl-8"><Field label="Qual exame de imagem (ex.: ecocardiograma, ultrassom)"><TextInput value={s.pendImagem ?? ''} onChange={(pendImagem) => set({ pendImagem })} /></Field></div>
+                <div className="pb-2 pl-8"><Field label="Qual exame de imagem"><TextInput value={s.pendImagem ?? ''} onChange={(pendImagem) => set({ pendImagem })} /></Field></div>
               )}
-
               {ativa && p === 'Resultado de laboratório' && (
-                <div className="pb-2 pl-8"><Field label="Qual exame de laboratório está pendente"><TextInput value={s.pendLaboratorio ?? ''} onChange={(pendLaboratorio) => set({ pendLaboratorio })} /></Field></div>
+                <div className="pb-2 pl-8"><Field label="Qual exame de laboratório"><TextInput value={s.pendLaboratorio ?? ''} onChange={(pendLaboratorio) => set({ pendLaboratorio })} /></Field></div>
               )}
-
               {ativa && p === 'Relacionar especialidade' && (
                 <div className="pb-2 pl-8"><Field label="Qual especialidade"><TextInput value={s.pendEspecialidade ?? ''} onChange={(pendEspecialidade) => set({ pendEspecialidade })} /></Field></div>
               )}
@@ -189,10 +187,16 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               )}
 
               {ativa && p === 'Hemoderivados' && (
-                <fieldset className="flex flex-col gap-2 pb-2 pl-8">
+                <fieldset className="flex flex-col pb-2 pl-8">
                   <legend className="sr-only">Hemoderivados</legend>
-                  {HEMODERIVADOS.map(h => (
-                    <Checkbox key={h} checked={!!s.hemoderivados?.[h]} onChange={v=>update(st=>({...st,hemoderivados:{...(st.hemoderivados??{}),[h]:v}}))}>{h}</Checkbox>
+                  {HEMODERIVADOS.map((h) => (
+                    <Checkbox
+                      key={h}
+                      checked={!!s.hemoderivados[h]}
+                      onChange={(v) => update((st) => ({ ...st, hemoderivados: { ...st.hemoderivados, [h]: v } }))}
+                    >
+                      {h}
+                    </Checkbox>
                   ))}
                 </fieldset>
               )}
