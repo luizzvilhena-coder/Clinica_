@@ -97,7 +97,24 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     ctx.fillStyle='#12283e';ctx.font=font(true,10)
     ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
     let y=top+56
-    for(const l of col.lines){if(l.t){ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)}y+=block.lineH}
+    for(const l of col.lines){if(l.t){
+      ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)
+      // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
+      // Aplicado apenas na terceira coluna e sob o tópico Laboratório.
+      if(i===2 && !l.b){
+       const upper=l.t.toUpperCase()
+       const pattern=/(?:^|[^A-ZÀ-Ú])(?:HB|HEMOGLOBINA|K|POTÁSSIO|POTASSIO|NA|SÓDIO|SODIO|LEUCO|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|UR|UREIA|CR|CREATININA)(?=\\s|[:=]|$)/gi
+       let match:RegExpExecArray|null
+       while((match=pattern.exec(l.t))!==null){
+        const key=match[0].match(/(?:HB|HEMOGLOBINA|K|POTÁSSIO|POTASSIO|NA|SÓDIO|SODIO|LEUCO|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|UR|UREIA|CR|CREATININA)$/i)
+        if(!key)continue
+        const start=match.index+match[0].length-key[0].length
+        const left=x+5+ctx.measureText(l.t.slice(0,start)).width
+        const right=left+ctx.measureText(key[0]).width
+        ctx.strokeStyle='#dc2626';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(left,y+2);ctx.lineTo(right,y+2);ctx.stroke()
+       }
+      }
+     }y+=block.lineH}
    })
   }
   const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])
