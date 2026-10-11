@@ -202,7 +202,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
       <div className="grid grid-cols-2 items-start gap-2 min-w-0 [&>*]:min-w-0"><YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
         {DVAS.map((d) => {
-          const inf = s.dva[d.k]
+          const inf = s.dva?.[d.k] ?? { conc: '', vazao: '' }
           const setInf = (patch: Partial<typeof inf>) =>
             update((p) => ({ ...p, dva: { ...p.dva, [d.k]: { ...p.dva[d.k], ...patch } } }))
           const vaso = d.k === 'vasopressina'
