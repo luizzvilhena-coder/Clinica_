@@ -42,13 +42,15 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   if(line)lines.push(line)
   return lines.length?lines:['—']
  }
- type L={t:string;b:boolean}
+ type L={t:string;b:boolean;lab?:boolean}
  const prepared=beds.map(b=>({title:b.title,cols:b.columns.map(c=>{
   const lines:L[]=[]
+  let inLab=false
   for(const e of c.entries){
+   if(e.label)inLab=e.label.toLowerCase()==='laboratório'
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true}))
    const itemLines=wrap('- '+e.text,cw-14)
-   itemLines.forEach(t=>lines.push({t,b:false}))
+   itemLines.forEach(t=>lines.push({t,b:false,lab:inLab}))
   }
   return {title:c.title,lines}
  })}))
@@ -101,8 +103,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
       ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)
       // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
       // Aplicado apenas na terceira coluna e sob o tópico Laboratório.
-      if(i===2 && !l.b){
-       const upper=l.t.toUpperCase()
+      if(i===2 && l.lab && !l.b){
        const pattern=/(?:^|[^A-ZÀ-Ú])(?:HB|HEMOGLOBINA|K|POTÁSSIO|POTASSIO|NA|SÓDIO|SODIO|LEUCO|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|UR|UREIA|CR|CREATININA)(?=\\s|[:=]|$)/gi
        let match:RegExpExecArray|null
        while((match=pattern.exec(l.t))!==null){
