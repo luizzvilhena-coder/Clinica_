@@ -28,16 +28,17 @@ function bloco(n:number,s:LeitoState,hoje:string){
    return p
  })
  const previa=ESPECIALIDADES.filter(x=>s.avaliacaoPreviaEspecialistas?.[x]).map(x=>{const d=s.avaliacaoPreviaDetalhes?.[x];return `${x}${d?.data?' — '+dataExt(d.data):''}${d?.conduta?' — '+d.conduta:''}`})
- const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — início ${dataExt(a.data)}`):[]
- const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome} — ${dataExt(a.data)} a ${dataExt(a.fim||'')}`):[]
+ const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — DI '+dataExt(a.data):''}`):[]
+ const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — DI '+dataExt(a.data):''}${a.fim?' — término '+dataExt(a.fim):''}`):[]
  const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];return `${x} — ${dataExt(c.data)}${c.detalhe?' — '+c.detalhe:''}`})
+ (s.outrasCulturas||[]).filter(x=>x.texto).forEach(x=>culturas.push(x.texto+(x.data?' — '+dataExt(x.data):'')))
  if(s.pendencias['Resultado de cultura']&&(s.resultadoCultura||s.resultadoCulturaData))culturas.push(`Resultado de cultura — ${dataExt(s.resultadoCulturaData)}${s.resultadoCultura?' — '+s.resultadoCultura:''}`)
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
  const lab=linhaLab(s,hoje)
  const imagem=linhaImagem(s)
- const disp:string[]=[]; if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))disp.push(`${s.o2Interface==='iot'?'IOT':'TQT'} — implementação ${dataExt(s.viaAereaImplante)} · troca ${dataExt(s.viaAereaTroca)}`)
- if(s.sngSim)disp.push(`SNG/SNE — implementação ${dataExt(s.sngImplante)} · troca ${dataExt(s.sngTroca)}`);if(s.svdSim)disp.push(`SVD — implementação ${dataExt(s.svdImplante)} · troca ${dataExt(s.svdTroca)}`);if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — implementação ${dataExt(s.cvcImplante)} · troca ${dataExt(s.cvcTroca)}`);if(s.outrosDispositivosSim)s.outrosDispositivos.filter(Boolean).forEach(x=>disp.push(x))
+ const disp:string[]=[]; if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))disp.push(`${s.o2Interface==='iot'?'IOT':'TQT'}${s.viaAereaImplante?' — '+dataExt(s.viaAereaImplante):''}${s.viaAereaTroca?' · troca '+dataExt(s.viaAereaTroca):''}`)
+ if(s.sngSim)disp.push(`SNG/SNE${s.sngImplante?' — '+dataExt(s.sngImplante):''}${s.sngTroca?' · troca '+dataExt(s.sngTroca):''}`);if(s.svdSim)disp.push(`SVD${s.svdImplante?' — '+dataExt(s.svdImplante):''}${s.svdTroca?' · troca '+dataExt(s.svdTroca):''}`);if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''}${s.cvcImplante?' — '+dataExt(s.cvcImplante):''}${s.cvcTroca?' · troca '+dataExt(s.cvcTroca):''}`);if(s.outrosDispositivosSim)s.outrosDispositivos.forEach((x,i)=>{if(x)disp.push(x+(s.outrosDispositivosDatas?.[i]?' — '+dataExt(s.outrosDispositivosDatas[i]):''))})
  return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>Diagnóstico</b><p>${e(s.diag||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Antecedentes pessoais</b><p>${e(s.antecedentes||'—')}</p><b>Alergias</b><p>${e(s.alergias||'—')}</p></div>
  <div class="col"><h3>Suporte / profilaxias</h3><b>Sedação</b>${ul(sed)}<b>Drogas vasoativas</b>${ul(dva)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'sim'):'',s.lamgSim?'LAMG: '+(s.lamgTxt||'sim'):''].filter(Boolean))}</div>
