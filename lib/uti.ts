@@ -13,6 +13,7 @@ export const DVAS = [
   { k: 'dobutamina', n: 'Dobutamina', unidade: 'mcg/ml' },
   { k: 'dopamina', n: 'Dopamina', unidade: 'mcg/ml' },
   { k: 'vasopressina', n: 'Vasopressina', unidade: 'UI/ml' },
+  { k: 'nitroprussiato', n: 'Nipride (Nitroprussiato de sódio)', unidade: 'mcg/ml' },
 ] as const
 
 export const DIETAS = ['Zero', 'Enteral', 'Via Oral', 'Mista', 'Parenteral Total'] as const
