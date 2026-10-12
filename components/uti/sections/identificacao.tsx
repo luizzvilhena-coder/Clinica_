@@ -31,6 +31,7 @@ export function Identificacao({ s, set }: SectionProps) {
           </Field>
         </div>
       )}
+      <div className="grid grid-cols-2 gap-2"><Field label="Admissão no hospital"><TextInput type="date" value={s.dataAdmissaoHospital ?? ''} onChange={(dataAdmissaoHospital)=>set({dataAdmissaoHospital})} /></Field><Field label="Admissão no setor"><TextInput type="date" value={s.dataAdmissaoSetor ?? ''} onChange={(dataAdmissaoSetor)=>set({dataAdmissaoSetor})} /></Field></div>
       <div className="grid grid-cols-4 gap-2">
         <Field label="Data de nascimento" className="col-span-2"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
         <Field label="Peso (kg)">
