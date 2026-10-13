@@ -5,6 +5,8 @@ import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+const upperCompletedWords=(value:string)=>value.replace(/\S+(?=\s)/gu,word=>word.toLocaleUpperCase('pt-BR'))
+
 const controlBase =
   'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
@@ -59,7 +61,8 @@ export function TextInput({
       max={max}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
+      onChange={(e) => onChange(type === 'text' ? upperCompletedWords(e.target.value) : e.target.value)}
+      onBlur={(e)=>{if(type==='text')onChange(e.target.value.toLocaleUpperCase('pt-BR'))}}
       className={cn(controlBase, 'h-8', className)}
     />
     {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
@@ -86,7 +89,8 @@ export function TextArea({
       placeholder={placeholder}
       aria-label={ariaLabel}
       rows={compact ? 2 : 3}
-      onChange={(e) => onChange(e.target.value.toUpperCase())}
+      onChange={(e) => onChange(upperCompletedWords(e.target.value))}
+      onBlur={(e)=>onChange(e.target.value.toLocaleUpperCase('pt-BR'))}
       className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
