@@ -241,6 +241,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
                 Dose: {dose === null ? '--' : dose.toFixed(vaso ? 3 : 2)} {unidadeDose}
                 {!vaso && dose === null && inf.conc && inf.vazao && !s.peso ? ' (informe o peso)' : ''}
               </Result>
+              {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança para {d.n}. Conferir unidade, preparo, monitorização e protocolo institucional.</Alert>}
+              <span className="text-[10px] text-muted-foreground">A dose depende da concentração final informada. Sem limite universal de concentração ou dose para todas as DVA.</span>
             </div>
           )
         })}
