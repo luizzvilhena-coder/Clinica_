@@ -1,3 +1,4 @@
+import { doseAutocompleteOptions } from '@/lib/medication-options'
 import { MEDICAMENTOS, prescricaoAuto, setGrowingList } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
@@ -29,31 +30,7 @@ export function NumberedList({
   )
 }
 
-const OPCOES_DOSES:Record<string,string[]> = {
-  'Nifedipino':['10 mg','20 mg'],
-  'AAS':['100 mg','165 mg'],
-  'Ácido acetilsalicílico':['100 mg','165 mg'],
-  'Omeprazol':['20 mg','40 mg'],
-  'Pantoprazol':['20 mg','40 mg'],
-  'Losartana':['25 mg','50 mg','100 mg'],
-  'Amlodipino':['2,5 mg','5 mg','10 mg'],
-  'Furosemida':['20 mg','40 mg'],
-  'Atorvastatina':['10 mg','20 mg','40 mg','80 mg'],
-  'Rosuvastatina':['5 mg','10 mg','20 mg','40 mg'],
-  'Clopidogrel':['75 mg','300 mg'],
-  'Metoprolol':['25 mg','50 mg','100 mg'],
-  'Carvedilol':['3,125 mg','6,25 mg','12,5 mg','25 mg'],
-  'Captopril':['12,5 mg','25 mg','50 mg'],
-  'Enalapril':['5 mg','10 mg','20 mg'],
-  'Espironolactona':['25 mg','50 mg','100 mg'],
-  'Hidroclorotiazida':['12,5 mg','25 mg'],
-  'Paracetamol':['500 mg','750 mg'],
-  'Dipirona':['500 mg','1 g'],
-}
-const OPCOES_MEDICAMENTOS = Array.from(new Set([
-  ...MEDICAMENTOS.filter(nome=>!Object.keys(OPCOES_DOSES).some(k=>k.toLocaleLowerCase('pt-BR')===nome.toLocaleLowerCase('pt-BR'))),
-  ...Object.entries(OPCOES_DOSES).flatMap(([nome,doses])=>doses.map(dose=>nome+' '+dose)),
-]))
+const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
 export function Prescricao({ s, update }: SectionProps) {
   const auto = prescricaoAuto(s)
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
