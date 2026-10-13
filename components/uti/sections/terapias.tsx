@@ -363,7 +363,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
       </YesNo>
       <div className="rounded-md border border-border p-2"><YesNo label="Cabeceira elevada" value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '' })}><Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field></YesNo></div></div>
 
-      <Grid>
+      <div className="flex flex-col gap-2">
         <YesNo label="SNG/SNE" value={s.sngSim} onChange={(sngSim) => set({ sngSim })}>
           <TextInput
             aria-label="Débito SNG/SNE"
@@ -373,10 +373,12 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           />
           <Field label="Data de implementação"><TextInput type="date" value={s.sngImplante} onChange={(sngImplante) => set({ sngImplante })} /></Field>
           <Field label="Data de troca"><TextInput type="date" value={s.sngTroca} onChange={(sngTroca) => set({ sngTroca })} /></Field>
+          <Field label="Aspecto SNG/SNE"><TextInput value={s.sngAspecto||''} onChange={(sngAspecto)=>set({sngAspecto})} placeholder="Descreva livremente o aspecto..." /></Field>
         </YesNo>
         <div className="flex flex-col gap-2">
           <YesNo label="SVD" value={s.svdSim} onChange={(svdSim) => set({ svdSim })}>
             <Field label="Data de implementação"><TextInput type="date" value={s.svdImplante} onChange={(svdImplante) => set({ svdImplante })} /></Field>
+            <Field label="Aspecto SVD"><TextInput value={s.svdAspecto||''} onChange={(svdAspecto)=>set({svdAspecto})} placeholder="Descreva livremente o aspecto..." /></Field>
           </YesNo>
           {!s.svdSim && (
             <Field label="Diurese sem SVD">
@@ -384,7 +386,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             </Field>
           )}
         </div>
-      </Grid>
+      </div>
 
       <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
         <AutoCompleteInput
