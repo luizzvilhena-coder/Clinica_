@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   DIETAS,
@@ -164,6 +165,8 @@ function AtbList({
 }
 
 export function Terapias({ s, set, update, hoje }: SectionProps) {
+  const [sedConcs,setSedConcs]=useState<Record<string,string>>({})
+  const [sedTargets,setSedTargets]=useState<Record<string,string>>({})
   const mlKg = hidroMlKg(s)
   const finalizando = atbsFinalizando(s, hoje)
 
@@ -259,8 +262,15 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             const sed = s.sedo[f.k]
             const setSed = (patch: Partial<typeof sed>) =>
               update((p) => ({ ...p, sedo: { ...p.sedo, [f.k]: { ...p.sedo[f.k], ...patch } } }))
+            const limits:Record<string,{unit:string,max:number,factor:number}> = {propofol:{unit:'mcg/kg/min',max:50,factor:60},midazolam:{unit:'mg/kg/h',max:0.1,factor:1},fentanil:{unit:'mcg/kg/h',max:5,factor:1},precedex:{unit:'mcg/kg/h',max:0.7,factor:1}}
+            const cfg=limits[f.k]
+            const conc=Number((sedConcs[f.k]||'').replace(',','.'))
+            const target=Number((sedTargets[f.k]||'').replace(',','.'))
+            const weight=Number(String(s.peso||'').replace(',','.'))
+            const rate=cfg&&conc>0&&weight>0&&target>0?target*weight*cfg.factor/conc:null
+            const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
             return (
-              <div key={f.k} className="flex items-center gap-3">
+              <div key={f.k} className="flex flex-col gap-1">
                 <div className="w-32 shrink-0">
                   <Checkbox checked={sed.on} onChange={(on) => setSed({ on })}>
                     {f.n}
@@ -275,6 +285,16 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
                     placeholder="Vazão (ml/h)"
                   />
                 )}
+                {sed.on&&cfg&&<div className="ml-2 grid grid-cols-2 gap-1 text-xs">
+                  <Field label="Concentração final (mcg/mL; midazolam mg/mL)"><TextInput type="number" value={sedConcs[f.k]||''} onChange={v=>setSedConcs(p=>({...p,[f.k]:v}))}/></Field>
+                  <Field label={'Dose-alvo ('+cfg.unit+')'}><TextInput type="number" value={sedTargets[f.k]||''} onChange={v=>setSedTargets(p=>({...p,[f.k]:v}))}/></Field>
+                  <div className="col-span-2">
+                    {rate!==null&&<Result>Vazão calculada: {rate.toFixed(2)} mL/h</Result>}
+                    {actual!==null&&<Result>Dose na vazão informada: {actual.toFixed(3)} {cfg.unit}</Result>}
+                    {(target>cfg.max||(actual!==null&&actual>cfg.max))&&<Alert tone="danger">Dose acima da faixa de referência ({cfg.max} {cfg.unit}). Conferir indicação, diluição e protocolo institucional.</Alert>}
+                    <span className="text-[10px] text-muted-foreground">Faixa de referência adulta, não limite universal nem concentração máxima de preparo. Conferir unidade e protocolo local.</span>
+                  </div>
+                </div>}
               </div>
             )
           })}
