@@ -50,7 +50,7 @@ export const PENDENCIAS = [
   'Resultado de laboratório',
   'Reacionar especialidade',
   'Avaliação do especialista',
-  'Troca de antibiótico',
+  'Escalonamento de antibiótico',
   'Coleta/Solicitação de cultura',
   'Resultado de cultura',
   'Transferência externa',
@@ -464,7 +464,7 @@ export function atbsFinalizando(s: LeitoState, hoje: string) {
 
 export function computeAutoPendencias(s: LeitoState, hoje: string): Record<string, boolean> {
   return {
-    'Troca de antibiótico': atbsFinalizando(s, hoje).length > 0,
+    'Escalonamento de antibiótico': atbsFinalizando(s, hoje).length > 0,
     'Renovar antibiótico': s.atbSim && s.atbs.some(a=>a.data && [7,14].includes((diffDays(a.data,hoje)??-100)+1)),
   }
 }
