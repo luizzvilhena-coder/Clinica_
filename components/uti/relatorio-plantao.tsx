@@ -33,7 +33,8 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
    if(p==='Implantação de dispositivos')return (s.implantacaoDispositivosTxt||'Dispositivo não especificado')+data((s as any).implantacaoDispositivosData)
    if(p==='Resultado de cultura')return 'Resultado de '+(s.pendCultura||s.resultadoCultura||'cultura não especificada')+(s.culturaColetaData?' solicitado em '+dataExt(s.culturaColetaData):'')
    if(p==='Coleta/Solicitação de cultura')return 'Solicitar '+(s.pendCultura||'cultura não especificada')+data(s.culturaColetaData)
-   if(p==='Renovar antibiótico')return 'Renovar antibiótico'
+   if(p==='Renovar antibiótico')return 'Renovar antibiótico — preencher dispensação'
+   if(p==='Escalonamento de antibiótico'||p==='Troca de antibiótico')return 'Escalonamento de antibiótico — coletar culturas antes da troca, quando indicado; preencher dispensação'
    if(p==='Outras')return (s as any).pendOutrasTexto||'Outras pendências'
    if(p==='Leito de enfermaria'&&s.altaEnfermariaData)return p+' — data solicitada da alta: '+dataExt(s.altaEnfermariaData)
    return p
@@ -44,7 +45,6 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];return `${x} — ${dataExt(c.data)}${c.detalhe?' — '+c.detalhe:''}`})
- if(s.pendencias?.['Resultado de cultura']&&(s.resultadoCultura||s.resultadoCulturaData))culturas.push(`Resultado de cultura — ${dataExt(s.resultadoCulturaData)}${s.resultadoCultura?' — '+s.resultadoCultura:''}`)
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
  if(s.dvaStop && s.dvaStopData)dva.push('STOP DVA — '+dataExt(s.dvaStopData))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo?.[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
@@ -62,7 +62,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  <div class="col"><h3>Identificação / Profilaxias</h3><b>Diagnóstico</b><p>${e(s.diag||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(s.antecedentes||'—')}</p><b>Alergias</b><p>${e(s.alergias||'—')}</p><b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}</div>
  <div class="col"><h3>ATB / Culturas / Exames</h3><b>ATB atuais</b>${ul(atb,'SEM')}<b>ATB prévios</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>Laboratório</b><p class="linha">${e(lab||'—')}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Avaliação prévia de especialistas</b>${ul(previa,'SEM')}<b>Pendências não confirmadas</b>${ul(pend.map(x=>x.startsWith('Troca de antibiótico')?x+' — coletar culturas antes da troca, quando indicado':x))}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}</div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Avaliação prévia de especialistas</b>${ul(previa,'SEM')}<b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}</div>
  <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor),...s.condutas.filter(Boolean)])}</div>
  </div></section>`
 }
