@@ -125,10 +125,21 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               {ativa && p === 'Outras' && (<div className="pb-2 pl-8"><Field label="Qual pendência"><TextArea value={s.pendOutrasTexto ?? ''} onChange={(pendOutrasTexto) => set({ pendOutrasTexto })} compact /></Field></div>)}
               {ativa && p === 'Implantação de dispositivos' && (<div className="pb-2 pl-8"><Field label="Data programada"><TextInput type="date" value={s.implantacaoDispositivosData ?? ''} onChange={(implantacaoDispositivosData) => set({ implantacaoDispositivosData })} /></Field></div>)}
               {ativa && p === 'Encerrar/trocar/escalonar antibiótico' && (
-                <div className="pb-3 pl-8">
-                  <Alert tone="danger">
-                    Finalizando: {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
-                  </Alert>
+                <div className="space-y-2 pb-3 pl-3">
+                  <Field label="Selecione a conduta antibiótica">
+                    <select aria-label="Conduta antibiótica" className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs" value={s.acaoAntibiotico || ''} onChange={(e) => set({ acaoAntibiotico: e.target.value as '' | 'Encerrar' | 'Trocar' | 'Escalonar' })}>
+                      <option value="">Escolha uma opção</option>
+                      <option value="Encerrar">Encerrar</option>
+                      <option value="Trocar">Trocar</option>
+                      <option value="Escalonar">Escalonar</option>
+                    </select>
+                  </Field>
+                  {(s.acaoAntibiotico === 'Trocar' || s.acaoAntibiotico === 'Escalonar') && (
+                    <div role="alert" className="rounded-md border-2 border-amber-400 bg-amber-100 p-2 text-xs font-bold text-amber-950">
+                      ⚠ PREENCHER DISPENSAÇÃO DO ANTIBIÓTICO
+                    </div>
+                  )}
+                  {finalizando.length > 0 && <Alert tone="danger">ATBs em acompanhamento: {finalizando.map(a => a.nome + ' (' + a.dias + ' dias)').join(', ')}</Alert>}
                 </div>
               )}
 
