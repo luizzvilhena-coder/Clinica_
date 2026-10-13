@@ -135,28 +135,38 @@ function evolutionText(s: LeitoState) {
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
 
+  // Adult reference intervals are approximate; interpret with local lab ranges and clinical context.
   const labs: string[] = []
-  const addLab = (label: string, value?: string, unit = '') => {
-    if (String(value ?? '').trim()) labs.push(label + ' ' + String(value).trim() + unit)
+  const numeric=(raw?:string)=>{const v=String(raw||'').trim().replace(/\s/g,'');if(!v)return null;const normalized=v.includes(',')?v.replace(/\./g,'').replace(',','.'):v;const n=Number(normalized);return Number.isFinite(n)?n:null}
+  const abnormal=(raw:string|undefined,low:number,high:number,below:string,above:string,code:string,unit:string,scale=1)=>{
+    const n=numeric(raw);if(n===null)return
+    const v=n*scale
+    if(v<low||v>high)labs.push((v<low?below:above)+' '+code+' '+String(raw).trim()+' '+unit)
   }
-  addLab('HEMOGLOBINA', s.hb, ' G/DL')
-  addLab('HEMATÓCRITO', s.ht, ' %')
-  addLab('LEUCÓCITOS', s.leuco, ' /MM³' + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''))
-  addLab('PLAQUETAS', s.plaquetas, ' /MM³')
-  addLab('SÓDIO', s.sodio, ' MEQ/L')
-  addLab('POTÁSSIO', s.potassio, ' MEQ/L')
-  addLab('MAGNÉSIO', s.magnesio, ' MG/DL')
-  addLab('TP', s.tp, ' S')
-  addLab('TTPA', s.ttpa, ' S')
-  addLab('INR', s.inr)
-  addLab('TGO', s.tgo, ' U/L')
-  addLab('TGP', s.tgp, ' U/L')
-  addLab('CREATININA', s.creat, ' MG/DL')
-  addLab('UREIA', s.ureia, ' MG/DL')
-  const gas = gasometryText(s)
-  if (gas) labs.push(gas)
-  if (s.outrosLaboratorios?.trim()) labs.push('OUTROS EXAMES: ' + s.outrosLaboratorios.trim())
-  if (labs.length) sections.push('AO LABORATÓRIO: ' + labs.join(', '))
+  abnormal(s.hb,s.sexo==='Feminino'?12:13,s.sexo==='Feminino'?16:17,'ANEMIA','HEMOGLOBINA ELEVADA','HB','G/DL')
+  abnormal(s.ht,s.sexo==='Feminino'?36:40,s.sexo==='Feminino'?46:52,'HEMATÓCRITO BAIXO','HEMATÓCRITO ELEVADO','HT','%')
+  // Leukocytes/platelets may be entered in thousands (e.g. 12.5) or absolute count (12500).
+  const count=(raw?:string)=>{const n=numeric(raw);return n===null?null:n<100?n*1000:n}
+  const leuco=count(s.leuco)
+  if(leuco!==null&&(leuco<4000||leuco>11000))labs.push((leuco<4000?'LEUCOPENIA':'LEUCOCITOSE')+' LEUCO '+s.leuco+' /MM³'+(s.padraoLeuco?' ('+s.padraoLeuco.toUpperCase()+')':''))
+  const plaq=count(s.plaquetas)
+  if(plaq!==null&&(plaq<150000||plaq>450000))labs.push((plaq<150000?'TROMBOCITOPENIA':'TROMBOCITOSE')+' PLAQ '+s.plaquetas+' /MM³')
+  abnormal(s.sodio,135,145,'HIPONATREMIA','HIPERNATREMIA','NA','MEQ/L')
+  abnormal(s.potassio,3.5,5.0,'HIPOCALEMIA','HIPERCALEMIA','K','MEQ/L')
+  abnormal(s.magnesio,1.7,2.4,'HIPOMAGNESEMIA','HIPERMAGNESEMIA','MG','MG/DL')
+  abnormal(s.creat,0.6,1.3,'CREATININA REDUZIDA','CREATININA ELEVADA','CR','MG/DL')
+  abnormal(s.ureia,15,45,'UREIA REDUZIDA','UREIA ELEVADA','UR','MG/DL')
+  abnormal(s.inr,0.8,1.2,'INR REDUZIDO','INR ELEVADO','INR','')
+  abnormal(s.tgo,0,40,'TGO REDUZIDA','TGO ELEVADA','TGO','U/L')
+  abnormal(s.tgp,0,41,'TGP REDUZIDA','TGP ELEVADA','TGP','U/L')
+  // TP/TTPA are omitted here: ranges depend strongly on reagent and anticoagulant therapy.
+  const ph=numeric(s.gaso?.ph)
+  if(ph!==null&&(ph<7.35||ph>7.45))labs.push((ph<7.35?'ACIDEMIA':'ALCALEMIA')+' PH '+s.gaso.ph)
+  const hco=numeric(s.gaso?.hco3)
+  if(hco!==null&&(hco<22||hco>26))labs.push((hco<22?'BICARBONATO REDUZIDO':'BICARBONATO ELEVADO')+' HCO3 '+s.gaso.hco3+' MMOL/L')
+  if(s.outrosLaboratorios?.trim())labs.push('OUTROS EXAMES: '+s.outrosLaboratorios.trim().toUpperCase())
+  if(labs.length)sections.push('ALTERAÇÕES LABORATORIAIS: '+labs.join(', '))
+  // Normal measurements are intentionally omitted from the narrative.
 
   return concordancia(sections.join('. ') + '.',s.sexo)
 }
