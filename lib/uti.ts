@@ -48,7 +48,7 @@ export const PENDENCIAS = [
   'Tomografia',
   'Exame de imagem',
   'Resultado de laboratório',
-  'Relacionar especialidade',
+  'Reacionar especialidade',
   'Avaliação do especialista',
   'Troca de antibiótico',
   'Coleta/Solicitação de cultura',
@@ -62,6 +62,8 @@ export const PENDENCIAS = [
   'Conferência familiar',
   'Implantação de dispositivos',
   'Paliatividade',
+  'Renovar antibiótico',
+  'Outras',
 ] as const
 
 export const PROBLEMAS = [
@@ -229,6 +231,8 @@ export type LeitoState = {
   pendImagem?: string
   pendLaboratorio?: string
   pendEspecialidade?: string
+  pendOutrasTexto?: string
+  implantacaoDispositivosData?: string
   pendCultura: string
   resultadoCultura: string
   culturaColetaData?: string
@@ -461,6 +465,7 @@ export function atbsFinalizando(s: LeitoState, hoje: string) {
 export function computeAutoPendencias(s: LeitoState, hoje: string): Record<string, boolean> {
   return {
     'Troca de antibiótico': atbsFinalizando(s, hoje).length > 0,
+    'Renovar antibiótico': s.atbSim && s.atbs.some(a=>a.data && [7,14].includes((diffDays(a.data,hoje)??-100)+1)),
   }
 }
 
