@@ -675,9 +675,9 @@ export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const nefro = especialistas.some(esp => esp.toLowerCase().includes('nefrologia'))
   for (const esp of especialistas) {
     if (esp.toLowerCase().includes('nefrologia') && s.hdSim) {
-      result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
+      result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS' + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ' — '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
     } else {
-      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase())
+      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase() + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ': '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
     }
   }
   for (const item of s.avaliacaoPreviaOutros || []) {
