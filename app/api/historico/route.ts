@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 
@@ -26,4 +27,19 @@ export async function POST(req:Request){
   if(error)throw error
   return NextResponse.json({id:data})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao arquivar'},{status:500})}
+}
+
+export async function DELETE(req:NextRequest){
+ try{
+  const {numero,id,password}=await req.json().catch(()=>({}))
+  if(!Number.isInteger(numero)||numero<1||numero>10||typeof id!=='string'||!id||typeof password!=='string')return NextResponse.json({error:'Dados inválidos'},{status:400})
+  const expected=process.env.APP_PASSWORD||''
+  if(!expected)return NextResponse.json({error:'Senha administrativa não configurada'},{status:503})
+  const hash=(value:string)=>Buffer.from(createHash('sha256').update(value).digest('hex'))
+  if(!timingSafeEqual(hash(password),hash(expected)))return NextResponse.json({error:'Senha incorreta'},{status:403})
+  const {data,error}=await supabaseServer().from('uti_historico').delete().eq('id',id).eq('numero',numero).select('id')
+  if(error)throw error
+  if(!data?.length)return NextResponse.json({error:'Paciente não encontrado no histórico deste leito'},{status:404})
+  return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao excluir histórico'},{status:500})}
 }
