@@ -526,7 +526,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
 export function calcTfg(s: LeitoState): number | null {
   const peso = num(s.peso)
   const idade = num(s.idade)
-  const creat = num(s.creat)
+  const creat = num(currentLab(s).creat || s.creat)
   if (peso > 0 && idade > 0 && creat > 0) {
     const tfg = ((140 - idade) * peso) / (72 * creat)
     return s.sexo === 'Feminino' ? tfg * 0.85 : tfg
