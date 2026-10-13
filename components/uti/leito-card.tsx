@@ -53,6 +53,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
     if(stored){setState(stored.data);stateRef.current=stored.data;setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
+      if (localStorage.getItem('uti-painel:limpo-local-'+numero) === '1') return
       if(dirtyRef.current || sendingRef.current)return
       try {
         const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
@@ -160,34 +161,20 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   },[numero,modifiedAt,savedAt])
 
   const clear = useCallback(async () => {
-    if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
+    // Limpeza local independente do Supabase. Não solicita nem depende de conexão.
+    localStorage.setItem('uti-painel:limpo-local-'+numero, '1')
+    removeLeito(numero)
+    localStorage.removeItem('uti-painel:modified-'+numero)
+    const vazio = createLeito()
+    setState(vazio)
+    stateRef.current = vazio
+    setSavedAt(null)
+    setModifiedAt(0)
+    dirtyRef.current = false
+    editSeqRef.current++
     setHistoricoErro('')
-    setSyncStatus('pendente')
-    try{
-      // Grava qualquer edição pendente antes de arquivar.
-      if(dirtyRef.current){
-        const save=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current})})
-        if(!save.ok)throw Error('Não foi possível salvar os dados atuais. O leito não foi apagado.')
-        const result=await save.json()
-        versionRef.current=Number(result.versao)
-        dirtyRef.current=false
-      }
-      const qs=new URLSearchParams({numero:String(numero),geracao:String(generationRef.current),hospital,data:hoje,turno})
-      const response=await fetch('/api/leito?'+qs.toString(),{method:'DELETE'})
-      if(!response.ok)throw Error('Não foi possível arquivar o paciente. O leito não foi apagado.')
-      removeLeito(numero)
-      localStorage.removeItem('uti-painel:modified-'+numero)
-      setState(createLeito())
-      stateRef.current=createLeito()
-      setSavedAt(null)
-      setModifiedAt(0)
-      versionRef.current=0
-      dirtyRef.current=false
-      editSeqRef.current++
-      setSyncStatus('salvo')
-      await listarHistorico()
-    }catch(e){setSyncStatus('erro');setHistoricoErro(e instanceof Error?e.message:'Falha ao limpar leito')}
-  }, [numero,hospital,hoje,turno,savedAt])
+    setSyncStatus('salvo')
+  }, [numero])
 
   const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
   useEffect(() => {
@@ -195,6 +182,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   }, [remaining, clear])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
+    localStorage.removeItem('uti-painel:limpo-local-'+numero)
     setState((prev) => reconcileProblems(prev, fn(prev)))
     setSavedAt((prev) => prev ?? Date.now())
     setModifiedAt(Date.now())
@@ -382,7 +370,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
+            if (window.confirm(`Limpar os dados deste leito neste aparelho? A limpeza local não apaga os registros do Supabase nem de outros dispositivos.`)) void clear()
           }}
           className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
