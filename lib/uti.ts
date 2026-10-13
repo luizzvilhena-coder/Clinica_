@@ -166,6 +166,8 @@ export type LeitoState = {
   vmSincronico: boolean
   vmAssincronico?: boolean
   sngSim: boolean
+  sngAspecto?: string
+  svdAspecto?: string
   sngDebito: string
   sngImplante: string
   sngTroca: string
