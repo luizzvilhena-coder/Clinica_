@@ -122,6 +122,8 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
                 {auto[p] && <AutoTag />}
               </Checkbox>
 
+              {ativa && p === 'Outras' && (<div className="pb-2 pl-8"><Field label="Qual pendência"><TextArea value={s.pendOutrasTexto ?? ''} onChange={(pendOutrasTexto) => set({ pendOutrasTexto })} compact /></Field></div>)}
+              {ativa && p === 'Implantação de dispositivos' && (<div className="pb-2 pl-8"><Field label="Data programada"><TextInput type="date" value={s.implantacaoDispositivosData ?? ''} onChange={(implantacaoDispositivosData) => set({ implantacaoDispositivosData })} /></Field></div>)}
               {ativa && p === 'Troca de antibiótico' && finalizando.length > 0 && (
                 <div className="pb-3 pl-8">
                   <Alert tone="danger">
@@ -136,7 +138,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
               {ativa && p === 'Resultado de laboratório' && (
                 <div className="pb-2 pl-8"><Field label="Qual exame de laboratório"><TextInput value={s.pendLaboratorio ?? ''} onChange={(pendLaboratorio) => set({ pendLaboratorio })} /></Field></div>
               )}
-              {ativa && p === 'Relacionar especialidade' && (
+              {ativa && p === 'Reacionar especialidade' && (
                 <div className="pb-2 pl-8"><Field label="Qual especialidade"><TextInput value={s.pendEspecialidade ?? ''} onChange={(pendEspecialidade) => set({ pendEspecialidade })} /></Field></div>
               )}
               {ativa && p === 'Tomografia' && (
