@@ -1,3 +1,6 @@
+'use client'
+import { useState } from 'react'
+import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { calcTfg, hbBaixa, CULTURAS, PATOGENOS, resize, type LeitoState } from '@/lib/uti'
 import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
@@ -33,6 +36,10 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 
 export function Laboratorio({ s, set, update }: SectionProps) {
   const tfg = calcTfg(s)
+  const [dataColeta,setDataColeta] = useState(()=>new Date().toLocaleDateString('en-CA'))
+  const [mostrarHistorico,setMostrarHistorico] = useState(false)
+  const valores=currentLab(s)
+  const historico=s.labHistory||[]
 
   return (
     <Section index={3} title="Laboratório e Imagem">
@@ -57,47 +64,26 @@ export function Laboratorio({ s, set, update }: SectionProps) {
       </div>
 
 
-      <div className="grid grid-cols-3 gap-1.5 items-start">
-        <div className="min-w-0"><Field label="Hb">
-          <TextInput type="number" step="0.1" value={s.hb} onChange={(hb) => set({ hb })} />
+      <div className="rounded-lg border p-3 space-y-3">
+        <Field label="Laboratório corrido — digite apenas uma vez">
+          <TextArea value={s.outrosLaboratorios||''} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
-        {hbBaixa(s.hb) && (
-          <Field label="Hematócrito (Ht)">
-            <TextInput type="number" step="0.1" value={s.ht} onChange={(ht) => set({ ht })} />
-          </Field>
-        )}</div>
-        <div className="min-w-0"><Field label="Leucócitos">
-          <TextInput type="number" value={s.leuco} onChange={(leuco) => set({ leuco })} />
-        </Field>
-        <Field label="Padrão leucocitário">
-          <SelectInput
-            value={s.padraoLeuco}
-            onChange={(padraoLeuco) => set({ padraoLeuco })}
-            placeholder="Selecione..."
-            options={['Ascensão', 'Descendência', 'Manutenção']}
-          />
-        </Field>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Data da coleta"><TextInput type="date" value={dataColeta} onChange={setDataColeta}/></Field>
+          <button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>{
+            if(!dataColeta||!Object.keys(valores).length)return
+            if(!window.confirm('Confirmar os exames reconhecidos para '+dataColeta+'?'))return
+            update(p=>({...p,labHistory:[...(p.labHistory||[]).filter(x=>x.date!==dataColeta),{date:dataColeta,values:currentLab(p),text:p.outrosLaboratorios||''}].sort((a,b)=>a.date.localeCompare(b.date))}))
+          }}>Salvar laboratório desta data</button>
+          <button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'Fechar histórico':'Últimos laboratórios'}</button>
         </div>
-      <div className="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-background p-1">
-        <Field label="Creatinina">
-          <TextInput type="number" step="0.01" value={s.creat} onChange={(creat) => set({ creat })} />
-        </Field>
-        <Result tone="success">
-          {tfg === null ? 'TFG: aguardando dados' : `TFG (Cockcroft-Gault): ${tfg.toFixed(1)} mL/min`}
-        </Result>
-      </div></div>
-
-      <div className="grid grid-cols-5 gap-1 min-w-0 [&>*]:min-w-0">
-        {LABS.map((l) => (
-          <Field key={l.k} label={l.label}>
-            <TextInput type="number" step="0.01" value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
-          </Field>
-        ))}
+        <div className="flex flex-wrap gap-2 text-xs">{LAB_FIELDS.filter(([key])=>valores[key]).map(([key,label])=>{
+          const trend=labTrend(valores[key]!,previousLab(historico,dataColeta,key))
+          return <span key={key} className="rounded border px-2 py-1">{label} {valores[key]} <b className={trend==='up'?'text-green-600':trend==='down'?'text-red-600':'text-muted-foreground'}>{trend==='up'?'↑':trend==='down'?'↓':trend==='same'?'→':''}</b></span>
+        })}</div>
+        {mostrarHistorico&&<div className="max-h-56 overflow-y-auto rounded border p-2 text-xs">{historico.length?historico.slice().reverse().map(item=><div key={item.date} className="border-b py-2"><b>{item.date.split('-').reverse().join('/')}</b> — {LAB_FIELDS.filter(([key])=>item.values[key]).map(([key,label])=>label+' '+item.values[key]).join(' / ')}</div>):'Nenhum laboratório salvo neste leito.'}</div>}
+        <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
       </div>
-
-      <Field label="Outros laboratórios (texto livre)">
-        <TextArea value={s.outrosLaboratorios ?? ''} onChange={(outrosLaboratorios) => set({ outrosLaboratorios })} placeholder="Ex.: PCR 120; Procalcitonina 2,4; Bilirrubina total 1,8..." />
-      </Field>
 
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
