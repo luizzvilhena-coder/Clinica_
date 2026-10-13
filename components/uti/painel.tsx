@@ -95,7 +95,7 @@ export function Painel() {
   const selecionarResumo = (n: number) => {
     const dados = dadosLeito(n)
     setLeitoAtivo(n)
-    setIniciaisAtivas(dados?.iniciais ?? '')
+    setIniciaisAtivas(dados?.nomeCompleto || dados?.iniciais || '')
     setResumo(dados)
   }
 
@@ -185,7 +185,7 @@ export function Painel() {
             </div>
             <div className="mb-4 grid grid-cols-5 gap-2">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-10 rounded-lg border text-xs font-bold "+(leitoAtivo===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
             {leitoAtivo && resumo ? <div className="space-y-3">
-              <div className="rounded-lg border bg-muted/30 p-3"><div className="font-bold">LEITO {String(leitoAtivo).padStart(2,'0')}{resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
+              <div className="rounded-lg border bg-muted/30 p-3"><div className="font-bold">LEITO {String(leitoAtivo).padStart(2,'0')}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Sinais vitais</b><p className="mt-2 text-xs leading-5">FC: {resumo.fc||'—'}<br/>PA: {resumo.pa||'—'}<br/>Temperatura: {resumo.temp||'—'}{resumo.febreSim?' (febre)':''}<br/>Glicemia: {resumo.glicemia||'—'}{resumo.glicemiaValor?' — '+resumo.glicemiaValor:''}<br/>Diurese: {resumo.svdDebito ? resumo.svdDebito+' ml' : resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'}<br/>Balanço hídrico: {resumo.balanco||'—'}<br/>ClCr estimado (Cockcroft–Gault): {calcTfg(resumo)!==null?calcTfg(resumo)!.toFixed(1)+' ml/min':'— (exige idade, peso e creatinina)'}</p></div>
                 <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Laboratório</b><p className="mt-1 text-[11px] leading-4 break-words">{[...[['HB',resumo.hb],['HT',resumo.ht],['LEUCO',resumo.leuco],['PLAQ',resumo.plaquetas],['CR',resumo.creat],['UR',resumo.ureia],['NA',resumo.sodio],['K',resumo.potassio],['MG',resumo.magnesio],['INR',resumo.inr],['pH',resumo.gaso?.ph],['HCO3',resumo.gaso?.hco3]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]),(resumo.outrosLaboratorios||'').trim()].filter(Boolean).join(' / ')||'Sem laboratório preenchido'}</p></div>
