@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
@@ -23,15 +24,23 @@ export function Painel() {
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
   const [popupHeight, setPopupHeight] = useState<number | null>(null)
+  const [popupTop, setPopupTop] = useState(0)
+  const [popupMounted, setPopupMounted] = useState(false)
+  useEffect(() => { setPopupMounted(true) }, [])
   useEffect(() => {
     if (!navegador) { setPopupHeight(null); return }
     const viewport = window.visualViewport
-    const updateHeight = () => setPopupHeight(Math.round(viewport?.height ?? window.innerHeight))
+    const updateHeight = () => {
+      setPopupHeight(Math.round(viewport?.height ?? window.innerHeight))
+      setPopupTop(Math.round(viewport?.offsetTop ?? 0))
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     updateHeight()
     viewport?.addEventListener('resize', updateHeight)
     viewport?.addEventListener('scroll', updateHeight)
     window.addEventListener('resize', updateHeight)
-    return () => { viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
+    return () => { document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
   }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
@@ -189,7 +198,7 @@ export function Painel() {
         ))}
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
-        {(navegador) && <div className="fixed inset-x-0 top-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-3" style={{height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={()=>setNavegador(false)}>
+        {popupMounted && navegador && createPortal(<div className="fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-3" style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={()=>setNavegador(false)}>
           <div className="relative h-full min-h-0 w-full max-w-none overflow-y-auto overscroll-contain rounded-none bg-card p-4 pb-8 shadow-2xl sm:h-full sm:max-w-5xl sm:rounded-2xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center">
               <div className="flex-1"><b className="text-lg">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
@@ -220,7 +229,7 @@ export function Painel() {
               <button type="button" onClick={()=>{setNavegador(false);window.setTimeout(()=>document.getElementById('leito-'+leitoAtivo)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
           </div>
-        </div>}
+        </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
           <div className="flex flex-col gap-2"><PrescricoesPlantaoButton plantao={plantao} /><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
