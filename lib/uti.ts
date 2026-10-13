@@ -89,7 +89,6 @@ export const PROBLEMAS = [
   { k: 'balanco', label: 'Balanço hídrico + / Edema', alerta: 'Avaliar infusões' },
   { k: 'dist_hemato', label: 'Distúrbios hematológicos', alerta: 'Considerar hemoderivados' },
   { k: 'coagulacao', label: 'Distúrbio de coagulação', alerta: 'Reavaliar TP, TTPA e INR / risco hemorrágico' },
-  { k: 'procedimento', label: 'Procedimento', alerta: 'Avaliar suspensão da dieta e de profilaxia de TEV' },
   {
     k: 'sangramento',
     label: 'Sangramento ativo',
@@ -557,7 +556,6 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     hipertensao: s.pa === 'Hipertenso' || s.pa === 'Tendência a Hiper',
     disglicemia: ['Hiperglicêmico','Hipoglicêmico','Hiperglicêmica','Hipoglicêmica'].includes(s.glicemia),
     sedo: s.sedoSim && SEDATIVOS_FORTES.some((k) => s.sedo[k]?.on),
-    procedimento: s.pendencias['Procedimentos'] === true,
   }
 }
 
