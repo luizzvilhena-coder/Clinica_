@@ -79,7 +79,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
           <button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'Fechar histórico':'Últimos laboratórios'}</button>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">{LAB_FIELDS.filter(([key])=>valores[key]).map(([key,label])=>{
-          const trend=labTrend(valores[key]!,previousLab(historico,dataColeta,key))
+          const datas=historico.slice().sort((a,b)=>b.date.localeCompare(a.date));const referencia=datas.find(x=>x.date<dataColeta);const trend=labTrend(valores[key]!,referencia?.values[key])
           return <span key={key} className="rounded border px-2 py-1">{label} {valores[key]} <b className={trend==='up'?'text-green-600':trend==='down'?'text-red-600':'text-muted-foreground'}>{trend==='up'?'↑':trend==='down'?'↓':trend==='same'?'→':''}</b></span>
         })}</div>
         {mostrarHistorico&&<div className="max-h-56 overflow-y-auto rounded border p-2 text-xs">{historico.length?historico.slice().reverse().map(item=><div key={item.date} className="border-b py-2"><b>{item.date.split('-').reverse().join('/')}</b> — {LAB_FIELDS.filter(([key])=>item.values[key]).map(([key,label])=>label+' '+item.values[key]).join(' / ')}</div>):'Nenhum laboratório salvo neste leito.'}</div>}
