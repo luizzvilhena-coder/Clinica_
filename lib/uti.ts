@@ -1,3 +1,4 @@
+import { currentLab, type LabSnapshot } from '@/lib/lab-history'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string }
 export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string }
@@ -206,6 +207,7 @@ export type LeitoState = {
   padraoLeuco: string
   plaquetas: string
   magnesio: string
+  labHistory?: LabSnapshot[]
   outrosLaboratorios: string
   tp: string
   ttpa: string
@@ -544,6 +546,7 @@ export const isIctus = (diag: string) => /AVC[HI]/i.test(diag)
 export const hbBaixa = (hb: string) => hb !== '' && num(hb) < 7
 
 export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, boolean>> {
+  s = {...s,...currentLab(s)}
   return {
     vm: s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt'),
     ira_hd: s.hdSim,
@@ -563,6 +566,7 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
 
 /** Clinical values responsible for automatically detected active problems. */
 export function detalheLaboratorialProblema(s: LeitoState, k: ProbKey): string {
+  s = {...s,...currentLab(s)}
   const n = (v: string) => Number(v.replace(',', '.'))
   const valid = (v: string) => v.trim() !== '' && Number.isFinite(n(v))
   const out: string[] = []
