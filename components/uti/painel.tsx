@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
+import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { NovoPainelButton } from './novo-painel-button'
@@ -178,7 +178,7 @@ export function Painel() {
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
         {(navegador) && <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]" onClick={()=>setNavegador(false)}>
-          <div className="max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top))] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
+          <div className="h-[100dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-none bg-card p-4 shadow-2xl sm:h-[95dvh] sm:max-w-5xl sm:rounded-2xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center">
               <div className="flex-1"><b className="text-lg">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
               <button type="button" onClick={()=>setNavegador(false)} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
