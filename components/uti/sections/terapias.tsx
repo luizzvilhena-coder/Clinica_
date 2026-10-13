@@ -1,3 +1,4 @@
+import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   DIETAS,
   ANTIBIOTICOS,
@@ -136,6 +137,15 @@ function AtbList({
             <Field label="Nome">
               <AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={atb.nome} onChange={(nome) => setAtb({ nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" />
             </Field>
+            {!!atb.nome && !!MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''] && (
+              <Field label="Apresentações / doses disponíveis (seleção informativa)">
+                <div className="flex flex-wrap gap-1">
+                  {MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''].map(dose=>(
+                    <button type="button" key={dose} className="rounded border border-border px-2 py-1 text-xs hover:bg-muted" onClick={()=>setAtb({nome:atb.nome.split(' — ')[0]+' — '+dose})}>{dose}</button>
+                  ))}
+                </div>
+              </Field>
+            )}
             <Grid>
               <Field label="Data de início">
                 <TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} />
