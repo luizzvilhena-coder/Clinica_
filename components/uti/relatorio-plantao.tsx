@@ -20,18 +20,26 @@ const linhaImagem=(s:LeitoState)=>{
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>{
-   if(p==='Exame de imagem')return `${p} — ${s.pendImagem||'não especificado'}`
-   if(p==='Resultado de laboratório')return `${p} — ${s.pendLaboratorio||'não especificado'}`
-   if(p==='Relacionar especialidade')return `${p} — ${s.pendEspecialidade||'não especificada'}`
-   if(p==='Procedimentos')return `${p} — ${s.procNome||'não especificado'}`
-   if(p==='Tomografia')return `${p} — ${s.pendTcRegiao||'não especificada'}`
-   if(p==='Avaliação do especialista'){const esp=ESPECIALIDADES.filter(x=>s.especialistas?.[x]);return esp.length?`${p} — ${esp.join(', ')}`:p}
-   if(p==='Coleta/Solicitação de cultura')return s.pendCultura?`${p} — ${s.pendCultura}`:p
-   if(p==='Resultado de cultura')return [p,s.resultadoCultura,dataExt(s.resultadoCulturaData)].filter(x=>x&&x!=='—').join(' — ')
-   if(p==='Leito de enfermaria'&&s.altaEnfermariaData)return `${p} — data solicitada da alta: ${dataExt(s.altaEnfermariaData)}`
-   if(p==='Implantação de dispositivos'&&s.implantacaoDispositivosTxt)return `${p} — ${s.implantacaoDispositivosTxt}`
+   const data=(v?:string)=>v?' — '+dataExt(v):''
+   if(p==='Tomografia')return 'Realizar tomografia de '+(s.pendTcRegiao||'região não especificada')
+   if(p==='Exame de imagem')return 'Realizar '+(s.pendImagem||'exame de imagem não especificado')
+   if(p==='Resultado de laboratório')return 'Resultado de laboratório — '+(s.pendLaboratorio||'não especificado')
+   if(p==='Reacionar especialidade'||p==='Relacionar especialidade')return 'Reacionar '+(s.pendEspecialidade||'especialidade não especificada')
+   if(p==='Avaliação do especialista'){const esp=ESPECIALIDADES.filter(x=>s.especialistas?.[x]);return esp.length?'Avaliação de '+esp.join(', '):'Avaliação de especialista'}
+   if(p==='Hemodiálise')return 'Pendente realização de HD'
+   if(p==='Paliatividade')return 'Definir paliatividade'
+   if(p==='Hemoderivados'){const itens=Object.keys(s.hemoderivados||{}).filter(x=>s.hemoderivados[x]);return 'Hemoderivados — '+(itens.join(', ')||'não especificados')}
+   if(p==='Procedimentos')return 'Realizar '+(s.procNome||'procedimento não especificado')+data(s.procData)
+   if(p==='Implantação de dispositivos')return (s.implantacaoDispositivosTxt||'Dispositivo não especificado')+data((s as any).implantacaoDispositivosData)
+   if(p==='Resultado de cultura')return 'Resultado de '+(s.pendCultura||s.resultadoCultura||'cultura não especificada')+(s.culturaColetaData?' solicitado em '+dataExt(s.culturaColetaData):'')
+   if(p==='Coleta/Solicitação de cultura')return 'Solicitar '+(s.pendCultura||'cultura não especificada')+data(s.culturaColetaData)
+   if(p==='Renovar antibiótico')return 'Renovar antibiótico'
+   if(p==='Outras')return (s as any).pendOutrasTexto||'Outras pendências'
+   if(p==='Leito de enfermaria'&&s.altaEnfermariaData)return p+' — data solicitada da alta: '+dataExt(s.altaEnfermariaData)
    return p
  })
+ if(s.atbSim&&s.atbs.some(a=>a.data&&[7,14].includes(Math.floor((new Date(hoje+'T12:00:00').getTime()-new Date(a.data+'T12:00:00').getTime())/86400000)+1))&&!pend.includes('Renovar antibiótico'))pend.push('Renovar antibiótico')
+
  const previa=ESPECIALIDADES.filter(x=>s.avaliacaoPreviaEspecialistas?.[x]).map(x=>{const d=s.avaliacaoPreviaDetalhes?.[x];return `${x}${d?.data?' — '+dataExt(d.data):''}${d?.conduta?' — '+d.conduta:''}`})
  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
@@ -50,7 +58,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  if(s.svdSim)disp.push(`SVD — ${dataExt(s.svdImplante)}${troca(s.svdTroca)}`)
  if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — ${dataExt(s.cvcImplante)}${troca(s.cvcTroca)}`)
  if(s.outrosDispositivosSim)(s.outrosDispositivos||[]).filter(Boolean).forEach(x=>disp.push(x))
- return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}</h2><div class="cols">
+ return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(s.nomeCompleto) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação / Profilaxias</h3><b>Diagnóstico</b><p>${e(s.diag||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(s.antecedentes||'—')}</p><b>Alergias</b><p>${e(s.alergias||'—')}</p><b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}</div>
  <div class="col"><h3>ATB / Culturas / Exames</h3><b>ATB atuais</b>${ul(atb,'SEM')}<b>ATB prévios</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>Laboratório</b><p class="linha">${e(lab||'—')}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p></div>
