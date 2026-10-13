@@ -443,7 +443,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
       <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg 1x/dia SC","Enoxaparina 1 mg/kg 12/12h SC","Heparina não fracionada — especificar dose"]} />
+        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg 1x/dia SC","Enoxaparina 1 mg/kg 12/12h SC","Heparina não fracionada 5.000 UI SC 12/12h"]} />
       </YesNo>
 
       <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
