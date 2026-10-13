@@ -53,13 +53,13 @@ export function Laboratorio({ s, set, update }: SectionProps) {
             <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
             {cultura.on && <Grid>
               <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
-              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Digite o patógeno ou escreva livremente..." /></Field>
+              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Resultado / patógeno" /></Field>
             </Grid>}
           </div>
         })}
         </div><div className="mt-2 border-t border-border pt-2">
           <div className="flex items-center gap-2 text-xs"><span>Outras culturas</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.max(1,(p.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.min(10,(p.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
-          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
+          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
         </div>
       </div>
 
@@ -68,7 +68,6 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         <Field label="Laboratório corrido — digite apenas uma vez">
           <TextArea value={s.outrosLaboratorios||''} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
-        <Field label="Creatinina (Cr) — campo separado"><TextInput value={s.creat||''} onChange={creat=>set({creat})} placeholder="Ex.: 1,8" /></Field>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Data da coleta"><TextInput type="date" value={dataColeta} onChange={setDataColeta}/></Field>
           <button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>{
