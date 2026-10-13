@@ -9,6 +9,7 @@ import {
   SEDATIVOS,
   atbsFinalizando,
   diffDays,
+  calcTfg,
   doseDva,
   doseMcgKgMin,
   emptyAtb,
@@ -16,6 +17,7 @@ import {
   glasgowTotal,
   resize,
   type Atb,
+  type LeitoState,
 } from '@/lib/uti'
 import { Alert, AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
@@ -98,11 +100,51 @@ function QuantityStepper({
   )
 }
 
+const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
+ 'Meropenem':{tipo:'ajuste',hd:'HD intermitente: 500 mg IV após HD ou à noite (esquema padrão UCSF); ajustar conforme foco e gravidade.'},
+ 'Cefepime':{tipo:'ajuste',hd:'HD intermitente: 2 g IV após HD em esquema estável; alternativa 1 g IV diariamente. Atenção à neurotoxicidade.'},
+ 'Piperacilina/Tazobactam':{tipo:'ajuste',hd:'HD intermitente: 2,25 g IV a cada 8 h (infusão curta, protocolo UCSF).'},
+ 'Ceftazidima':{tipo:'ajuste',hd:'HD intermitente: 1 g IV após HD (protocolo UCSF).'},
+ 'Ceftazidima/Avibactam':{tipo:'ajuste',hd:'HD intermitente: 0,94 g IV diariamente, infusão de 3 h (protocolo UCSF).'},
+ 'Ceftolozano/Tazobactam':{tipo:'ajuste',hd:'HD intermitente: esquema depende do foco; diferenciar ITU de pneumonia/infecção grave.'},
+ 'Ertapenem':{tipo:'ajuste',hd:'HD intermitente: 500 mg IV diariamente; avaliar alternativa pós-HD conforme protocolo.'},
+ 'Levofloxacino':{tipo:'ajuste',hd:'HD intermitente: dose de ataque e manutenção a cada 48 h, conforme indicação.'},
+ 'Ciprofloxacino':{tipo:'ajuste',hd:'HD intermitente: 400 mg IV ou 500 mg VO à noite (protocolo UCSF).'},
+ 'Sulfametoxazol/Trimetoprim':{tipo:'ajuste',hd:'HD intermitente: ajustar por indicação e dose do componente trimetoprim.'},
+ 'Ampicilina':{tipo:'ajuste',hd:'HD intermitente: esquema depende do foco infeccioso.'},
+ 'Ampicilina/Sulbactam':{tipo:'ajuste',hd:'HD intermitente: consultar tabela por indicação e modalidade.'},
+ 'Amoxicilina/Clavulanato':{tipo:'ajuste',hd:'HD intermitente: dose diária, conforme indicação.'},
+ 'Cefazolina':{tipo:'ajuste',hd:'HD intermitente: considerar administração após a sessão.'},
+ 'Cefuroxima':{tipo:'ajuste',hd:'HD intermitente: requer revisão do intervalo.'},
+ 'Cefotaxima':{tipo:'ajuste',hd:'HD intermitente: consultar protocolo por foco e modalidade.'},
+ 'Gentamicina':{tipo:'monitorar',hd:'HD intermitente: individualizar com níveis séricos e programação dialítica.'},
+ 'Amicacina':{tipo:'monitorar',hd:'HD intermitente: individualizar com níveis séricos e programação dialítica.'},
+ 'Tobramicina':{tipo:'monitorar',hd:'HD intermitente: individualizar com níveis séricos e programação dialítica.'},
+ 'Vancomicina':{tipo:'monitorar',hd:'HD intermitente: individualizar por níveis séricos/AUC e sessão de HD.'},
+ 'Teicoplanina':{tipo:'monitorar',hd:'HD intermitente: avaliar dose de manutenção e monitorização.'},
+ 'Daptomicina':{tipo:'ajuste',hd:'HD intermitente: ajustar intervalo e horário pós-HD conforme indicação.'},
+ 'Imipenem/Cilastatina':{tipo:'ajuste',hd:'HD intermitente: ajustar dose/intervalo; atenção à neurotoxicidade.'},
+ 'Colistina':{tipo:'monitorar',hd:'HD intermitente: consultar infectologia/farmácia clínica; alto risco de toxicidade.'},
+ 'Aciclovir':{tipo:'ajuste',hd:'HD intermitente: dose reduzida e administração após HD, conforme indicação.'},
+ 'Ganciclovir':{tipo:'ajuste',hd:'HD intermitente: dose conforme indicação, peso e sessões de HD.'},
+ 'Fluconazol':{tipo:'ajuste',hd:'HD intermitente: administrar após HD; dose depende da infecção.'},
+ 'Oseltamivir':{tipo:'ajuste',hd:'HD intermitente: dose e intervalo específicos conforme modalidade.'},
+ 'Ceftriaxona':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
+ 'Linezolida':{tipo:'sem',hd:'Em geral não requer ajuste em HD; monitorar hemograma.'},
+ 'Clindamicina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
+ 'Doxiciclina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
+ 'Moxifloxacino':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
+ 'Micafungina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
+ 'Tigeciclina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
+}
+const RENAL_FONTE = 'https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
+
 function AtbList({
   titulo,
   atbs,
   peso,
   hoje,
+  clearance,
   comFim,
   onChange,
 }: {
@@ -110,6 +152,7 @@ function AtbList({
   atbs: Atb[]
   peso: string
   hoje: string
+  clearance: number | null
   comFim?: boolean
   onChange: (atbs: Atb[]) => void
 }) {
@@ -125,6 +168,8 @@ function AtbList({
       {atbs.map((atb, j) => {
         const setAtb = (patch: Partial<Atb>) => onChange(atbs.map((a, i) => (i === j ? { ...a, ...patch } : a)))
         const dias = !comFim && atb.data ? diffDays(atb.data, hoje) : null
+        const nomeNormalizado = atb.nome.split(' — ')[0].trim().toLocaleLowerCase('pt-BR')
+        const renal = Object.entries(RENAL_ATB).find(([nome])=>nome.toLocaleLowerCase('pt-BR')===nomeNormalizado)?.[1]
         return (
           <div key={j} className="flex flex-col gap-3 rounded-md border border-border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
@@ -147,6 +192,13 @@ function AtbList({
                 </div>
               </Field>
             )}
+            {renal && <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs" role="status">
+              <strong>{renal.tipo==='ajuste'?'⚠️ Antibiótico com ajuste renal':renal.tipo==='monitorar'?'⚠️ Requer monitorização e individualização':'Sem ajuste renal habitual'}</strong>
+              <p>{clearance===null?'Cockcroft-Gault aguardando idade, peso e creatinina.':`Clearance Cockcroft-Gault: ${clearance.toFixed(1)} mL/min. ${renal.tipo==='ajuste'?'Revisar dose e intervalo para esta função renal.':'Reavaliar dose e monitorização conforme indicação.'}`}</p>
+              <p className="mt-1">Hemodiálise intermitente: {renal.hd}</p>
+              <p className="mt-1">TRS contínua (CRRT): esquema diferente; avaliar modalidade e efluente. Não aplicar esquema de HD intermitente à CRRT.</p>
+              <a href={RENAL_FONTE} target="_blank" rel="noopener noreferrer" className="underline">Consultar referência UCSF</a>
+            </div>}
             <Grid>
               <Field label="Data de início">
                 <TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} />
@@ -439,6 +491,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 }
 
 export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
+  const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
@@ -460,6 +513,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
         <AtbList
           titulo="Antibióticos atuais"
           atbs={s.atbs}
+          clearance={clearance}
           peso={s.peso}
           hoje={hoje}
           onChange={(atbs) => set({ atbs })}
@@ -470,6 +524,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
         <AtbList
           titulo="Antibióticos prévios"
           atbs={s.atbsPrev}
+          clearance={clearance}
           peso={s.peso}
           hoje={hoje}
           comFim
