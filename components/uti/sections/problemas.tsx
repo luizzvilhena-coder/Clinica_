@@ -124,7 +124,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 
               {ativa && p === 'Outras' && (<div className="pb-2 pl-8"><Field label="Qual pendência"><TextArea value={s.pendOutrasTexto ?? ''} onChange={(pendOutrasTexto) => set({ pendOutrasTexto })} compact /></Field></div>)}
               {ativa && p === 'Implantação de dispositivos' && (<div className="pb-2 pl-8"><Field label="Data programada"><TextInput type="date" value={s.implantacaoDispositivosData ?? ''} onChange={(implantacaoDispositivosData) => set({ implantacaoDispositivosData })} /></Field></div>)}
-              {ativa && p === 'Escalonamento de antibiótico' && finalizando.length > 0 && (
+              {ativa && p === 'Encerrar/trocar/escalonar antibiótico' && (
                 <div className="pb-3 pl-8">
                   <Alert tone="danger">
                     Finalizando: {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
