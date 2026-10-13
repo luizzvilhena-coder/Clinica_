@@ -82,9 +82,9 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Pl
      if(el.tagName==='B'){label=text;continue}
      if(text){entries.push({label,text});label=''}
     }
-    return {title,entries}
+    return {title,entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:sentence(item.text)}))}
    })
-   return {title:'Leito '+String(i+1).padStart(2,'0'),columns}
+   return {title:'Leito '+String(i+1).padStart(2,'0')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):''),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
   if(!beds.length){alert('Nenhum leito preenchido.');return}
   downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje),beds)
