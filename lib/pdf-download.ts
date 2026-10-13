@@ -48,6 +48,8 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   let inLab=false
   for(const e of c.entries){
    if(e.label)inLab=e.label.toLowerCase()==='laboratório'
+   // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
+   if(e.label&&lines.length)lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true}))
    const itemLines=wrap('- '+e.text,cw-14)
    itemLines.forEach(t=>lines.push({t,b:false,lab:inLab}))
