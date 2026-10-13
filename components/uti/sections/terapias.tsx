@@ -409,11 +409,11 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
       <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <AutoCompleteInput ariaLabel="Profilaxia TEV" value={s.tevTxt} onChange={(tevTxt) => set({ tevTxt })} options={PROFILAXIAS} placeholder="Ex: Enoxaparina" />
+        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg 1x/dia SC","Enoxaparina 1 mg/kg 12/12h SC","Heparina não fracionada — especificar dose"]} />
       </YesNo>
 
       <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
-        <AutoCompleteInput ariaLabel="Profilaxia LAMG" value={s.lamgTxt} onChange={(lamgTxt) => set({ lamgTxt })} options={PROFILAXIAS} placeholder="Ex: Omeprazol" />
+        <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 40 mg 1x/dia","Omeprazol 40 mg 2x/dia","Pantoprazol 40 mg 1x/dia","Pantoprazol 40 mg 2x/dia"]} />
       </YesNo>
 
       </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
