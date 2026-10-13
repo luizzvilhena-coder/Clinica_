@@ -21,7 +21,7 @@ const linhaImagem=(s:LeitoState)=>{
  return tcs.join(' / ')
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string){
- const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>{
+ const pend=PENDENCIAS.filter(p=>p!=='Avaliação do especialista'&&isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>{
    const data=(v?:string)=>v?' — '+dataExt(v):''
    if(p==='Tomografia')return 'Realizar tomografia de '+(s.pendTcRegiao||'região não especificada')
    if(p==='Exame de imagem')return 'Realizar '+(s.pendImagem||'exame de imagem não especificado')
