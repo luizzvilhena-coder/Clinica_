@@ -30,7 +30,7 @@ export function NumberedList({
 }
 
 const DOSES:Record<string,string[]>={ 'ÁCIDO ACETILSALICÍLICO':['100 mg','165 mg'], 'AAS':['100 mg','165 mg'], 'NIFEDIPINO':['10 mg','20 mg'], 'OMEPRAZOL':['20 mg','40 mg'], 'PANTOPRAZOL':['20 mg','40 mg'], 'LOSARTANA':['25 mg','50 mg','100 mg'], 'AMLODIPINO':['2,5 mg','5 mg','10 mg'], 'FUROSEMIDA':['20 mg','40 mg'], 'ATORVASTATINA':['10 mg','20 mg','40 mg','80 mg'], 'ROSUVASTATINA':['5 mg','10 mg','20 mg','40 mg'], 'CLOPIDOGREL':['75 mg','300 mg'], 'METOPROLOL':['25 mg','50 mg','100 mg'], 'CARVEDILOL':['3,125 mg','6,25 mg','12,5 mg','25 mg'], 'CAPTOPRIL':['12,5 mg','25 mg','50 mg'], 'ENALAPRIL':['5 mg','10 mg','20 mg'], 'ESPIRONOLACTONA':['25 mg','50 mg','100 mg'], 'HIDROCLOROTIAZIDA':['12,5 mg','25 mg'], 'PARACETAMOL':['500 mg','750 mg'], 'DIPIRONA':['500 mg','1 g'] }
-const doseOptions=(v:string)=>DOSES[Object.keys(DOSES).find(k=>v.toLocaleUpperCase('pt-BR').trim()===k)||'']||[]
+const doseOptions=(v:string)=>{const normalized=String(v||'').trim().toLocaleUpperCase('pt-BR');return DOSES[normalized]||[]}
 export function Prescricao({ s, update }: SectionProps) {
   const auto = prescricaoAuto(s)
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
@@ -59,7 +59,7 @@ export function Prescricao({ s, update }: SectionProps) {
 
         <div className="mt-2 border-t border-primary/20 pt-2">
           <ol className="flex flex-col gap-2">
-            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={[...MEDICAMENTOS,'Nifedipino','AAS']} placeholder="Medicamento — depois complete dose, intervalo e via livremente" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/>{doseOptions(value).length>0&&<SelectInput value="" onChange={dose=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,value+' '+dose)}))} placeholder="Escolher dose" options={doseOptions(value)}/>}</div></li>)}
+            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={[...MEDICAMENTOS,'Nifedipino','AAS']} placeholder="Medicamento — depois complete dose, intervalo e via livremente" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/>{doseOptions(value).length>0&&<SelectInput value="" onChange={dose=>{if(!dose)return;update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,String(value||'').trim()+' '+dose)}))}} placeholder="Escolher dose" options={doseOptions(value)}/>}</div></li>)}
           </ol>
         </div>
       </div>
