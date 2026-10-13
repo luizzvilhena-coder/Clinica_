@@ -36,7 +36,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 
 export function Laboratorio({ s, set, update }: SectionProps) {
   const tfg = calcTfg(s)
-  const [dataColeta,setDataColeta] = useState(()=>new Date().toLocaleDateString('en-CA'))
+  const [dataColeta,setDataColeta] = useState(()=>new Date().toISOString().slice(0,10))
   const [mostrarHistorico,setMostrarHistorico] = useState(false)
   const valores=currentLab(s)
   const historico=s.labHistory||[]
@@ -68,6 +68,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         <Field label="Laboratório corrido — digite apenas uma vez">
           <TextArea value={s.outrosLaboratorios||''} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
+        <Field label="Creatinina (Cr) — campo separado"><TextInput value={s.creat||''} onChange={creat=>set({creat})} placeholder="Ex.: 1,8" /></Field>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Data da coleta"><TextInput type="date" value={dataColeta} onChange={setDataColeta}/></Field>
           <button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>{
@@ -85,22 +86,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
       </div>
 
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
-        <div className="grid grid-cols-3 gap-1.5">
-          {GASO.map((g) => (
-            <TextInput
-              key={g.k}
-              aria-label={g.label}
-              type="number"
-              step="0.01"
-              placeholder={g.label}
-              value={s.gaso[g.k]}
-              onChange={(v) => update((p) => ({ ...p, gaso: { ...p.gaso, [g.k]: v } }))}
-            />
-          ))}
-        </div>
-      </fieldset>
+
 
       <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
         <Field label="Data">
