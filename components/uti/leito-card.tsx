@@ -243,7 +243,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const auto = computeAutoProblems(s)
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
-  const label = `LEITO ${String(numero).padStart(2, '0')}`
+  const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const bodyId = `leito-body-${numero}`
   const sectionProps = { s, set, update, hoje }
   const procAmanha = procedimentoAmanha(s, hoje)
