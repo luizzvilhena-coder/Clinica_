@@ -50,7 +50,7 @@ export const PENDENCIAS = [
   'Resultado de laboratório',
   'Reacionar especialidade',
   'Avaliação do especialista',
-  'Escalonamento de antibiótico',
+  'Encerrar/trocar/escalonar antibiótico',
   'Coleta/Solicitação de cultura',
   'Resultado de cultura',
   'Transferência externa',
@@ -62,7 +62,6 @@ export const PENDENCIAS = [
   'Conferência familiar',
   'Implantação de dispositivos',
   'Paliatividade',
-  'Renovar antibiótico',
   'Outras',
 ] as const
 
@@ -252,6 +251,7 @@ export type LeitoState = {
   probResolvido: Record<string, boolean>
   outrosSim: boolean
   outrosTxt: string
+  acaoAntibiotico?: '' | 'Encerrar' | 'Trocar' | 'Escalonar'
   metas: string[]
   condutas: string[]
 }
@@ -405,6 +405,7 @@ export function createLeito(): LeitoState {
     probResolvido: {},
     outrosSim: false,
     outrosTxt: '',
+    acaoAntibiotico: '',
     metas: [''],
     condutas: [''],
   }
@@ -464,8 +465,7 @@ export function atbsFinalizando(s: LeitoState, hoje: string) {
 
 export function computeAutoPendencias(s: LeitoState, hoje: string): Record<string, boolean> {
   return {
-    'Escalonamento de antibiótico': atbsFinalizando(s, hoje).length > 0,
-    'Renovar antibiótico': s.atbSim && s.atbs.some(a=>a.data && [7,14].includes((diffDays(a.data,hoje)??-100)+1)),
+
   }
 }
 
@@ -490,7 +490,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     if (p === 'Relacionar especialidade') detalhe = s.pendEspecialidade || undefined
     if (p === 'Coleta/Solicitação de cultura') detalhe = [s.pendCultura, s.culturaColetaData && `Data da coleta: ${formatBR(s.culturaColetaData)}`].filter(Boolean).join(' — ') || undefined
     if (p === 'Resultado de cultura') detalhe = [s.resultadoCultura, s.resultadoCulturaData && `em ${formatBR(s.resultadoCulturaData)}`].filter(Boolean).join(' ') || undefined
-    if (p === 'Troca de antibiótico') {
+    if (p === 'Encerrar/trocar/escalonar antibiótico') {
       const f = atbsFinalizando(s, hoje)
       detalhe = f.length ? `${f.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')} — Coletar culturas antes da troca, quando indicado` : 'Coletar culturas antes da troca, quando indicado'
     }
