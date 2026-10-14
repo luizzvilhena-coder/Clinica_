@@ -224,6 +224,17 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('propofol')
   const [sedAberto,setSedAberto]=useState<string>('')
+  const dvaAtivas = DVAS.filter(d=>!!(s.dva?.[d.k]?.conc||s.dva?.[d.k]?.vazao))
+  const sedativosAtivos = SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on)
+  const pendenciasDva = s.dvaSim ? [
+    ...(dvaAtivas.length===0?['selecionar DVA']:[]),
+    ...dvaAtivas.flatMap(d=>[!s.dva?.[d.k]?.conc?'concentração de '+d.n:'',!s.dva?.[d.k]?.vazao?'vazão de '+d.n:''].filter(Boolean)),
+    ...(!String(s.lactato||'').trim()?['lactato']:[]),
+  ] : []
+  const pendenciasSedo = s.sedoSim ? [
+    ...(sedativosAtivos.length===0?['selecionar sedativo']:[]),
+    ...sedativosAtivos.flatMap(f=>[!s.sedo?.[f.k]?.conc?'concentração de '+f.n:'',!s.sedo?.[f.k]?.vazao?'vazão de '+f.n:''].filter(Boolean)),
+  ] : []
   const mlKg = hidroMlKg(s)
   const finalizando = atbsFinalizando(s, hoje)
 
@@ -279,6 +290,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
         {s.dvaSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">DVA · selecionar, preencher e confirmar</strong>
+          {pendenciasDva.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasDva.join(' · ')} (não obrigatório)</p>}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <select aria-label="Selecionar DVA" className="min-w-0 rounded border bg-background p-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select>
             <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>setDvaAberta(dvaSelecionada)}>+ Adicionar</button>
@@ -289,7 +301,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
             const vaso=d.k==='vasopressina'
             return <div key={d.k} className={dvaAberta===d.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
-              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{d.n} · {inf.vazao||'—'} mL/h</button>
+              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{d.n} · {inf.vazao||'—'} mL/h</button>
               {dvaAberta===d.k&&<div className="mt-2 space-y-2">
                 <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
@@ -299,7 +311,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
               </div>}
             </div>
           })}</div>
-          <Grid><Field label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
+          <Grid><Field label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field label={s.dvaSim&&!String(s.lactato||'').trim()?'Lactato * (pendente)':'Lactato'}><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
@@ -326,6 +338,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
         {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
+          {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <select aria-label="Selecionar sedativo" className="min-w-0 rounded border bg-background p-2 text-xs" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
             <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...p.sedo[sedSelecionado],on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
@@ -341,7 +354,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             const rate=cfg&&conc>0&&weight>0&&target>0?target*weight*cfg.factor/conc:null
             const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
             return <div key={f.k} className={sedAberto===f.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
-              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}>{f.n} · {sed.vazao||'—'} mL/h</button>
+              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}>{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n} · {sed.vazao||'—'} mL/h</button>
               {sedAberto===f.k&&<div className="mt-2 space-y-2">
                 <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                   <Field label="Vazão (mL/h)"><TextInput type="number" value={sed.vazao} onChange={vazao=>setSed({vazao})}/></Field>
