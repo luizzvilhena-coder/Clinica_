@@ -212,19 +212,14 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
   return (
     <Section index={8} title="Pendências">
       <div className="rounded-md border border-border p-2 space-y-2 text-xs">
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Categoria"><select className="w-full rounded border bg-background p-1.5" value={categoria} onChange={e=>{setCategoria(e.target.value);setNova('')}}>{Object.keys(opcoes).map(k=><option key={k}>{k}</option>)}</select></Field>
-          <Field label="Nova pendência"><select className="w-full rounded border bg-background p-1.5" value={nova} onChange={e=>setNova(e.target.value)}><option value="">Selecionar...</option>{opcoes[categoria].map(k=><option key={k}>{k}</option>)}</select></Field>
-        </div>
         <div className="space-y-1 rounded border border-border/70 p-2">
           <strong className="text-[11px]">Montar pendência na mesma linha</strong>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-1.5">
-            <Field label="Ação"><input list="p6-verbos" value={verbo} onChange={e=>setVerbo(e.target.value)} className="w-full min-w-0 rounded border bg-background p-1.5"/><datalist id="p6-verbos">{verbos.map(v=><option key={v} value={v}/>)}</datalist></Field>
-            <Field label="O que / qual exame, parecer ou procedimento"><input list="p6-sugestoes" value={complemento} onChange={e=>setComplemento(e.target.value)} placeholder="Ex: laudo de TC de crânio" className="w-full min-w-0 rounded border bg-background p-1.5"/><datalist id="p6-sugestoes">{sugestoes.map(v=><option key={v} value={v}/>)}</datalist></Field>
+            <Field label="Ação"><input list="p6-verbos" value={verbo} onChange={e=>setVerbo(e.target.value)} onBlur={e=>setVerbo(e.target.value.toLocaleUpperCase('pt-BR'))} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setVerbo(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} className="w-full min-w-0 rounded border bg-background p-1.5"/><datalist id="p6-verbos">{verbos.map(v=><option key={v} value={v}/>)}</datalist></Field>
+            <Field label="O que / qual exame, parecer ou procedimento"><input list="p6-sugestoes" value={complemento} onChange={e=>setComplemento(e.target.value)} onBlur={e=>setComplemento(e.target.value.toLocaleUpperCase('pt-BR'))} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();setComplemento(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} placeholder="Ex: laudo de TC de crânio" className="w-full min-w-0 rounded border bg-background p-1.5"/><datalist id="p6-sugestoes">{sugestoes.map(v=><option key={v} value={v}/>)}</datalist></Field>
           </div>
-          <button type="button" disabled={!verbo.trim()||!complemento.trim()} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:String(Date.now()),nome:verbo.trim()+' '+complemento.trim(),detalhe:'',prazo:'',status:'Pendente'}]});setComplemento('')}}>+ Adicionar</button>
+          <button type="button" disabled={!verbo.trim()||!complemento.trim()} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:String(Date.now()),nome:(verbo.trim()+' '+complemento.trim()).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]});setComplemento('')}}>+ Adicionar</button>
         </div>
-        <button type="button" disabled={!nova} className="rounded border px-2 py-1" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:String(Date.now()),nome:nova,detalhe:'',prazo:'',status:'Pendente'}]});setNova('')}}>+ Adicionar pendência</button>
         {(s.p6Pendencias||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
       </div>
     </Section>
@@ -393,7 +388,7 @@ export function Condutas({ s, update, setor = 'UTI' }: SectionProps & { setor?: 
         {automaticas.map((texto, i) => (
           <div key={texto} className="flex w-full min-w-0 items-start gap-1">
             <span className="w-5 shrink-0 pt-2 text-right text-sm font-semibold text-primary">{i+1}.</span>
-            <textarea aria-label={'Editar conduta automática '+(i+1)} rows={2} className="min-h-10 min-w-0 flex-1 resize-y rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-sm leading-6" value={s.condutasEditadas?.[texto]??texto} onChange={e=>{const v=e.target.value;update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}} onBlur={e=>{const v=e.target.value.toLocaleUpperCase('pt-BR');update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}}/>
+            <div className="min-w-0 flex-1"><TextArea compact aria-label={'Editar conduta automática '+(i+1)} value={s.condutasEditadas?.[texto]??texto} onChange={v=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}/></div>
           </div>
         ))}
       </div>

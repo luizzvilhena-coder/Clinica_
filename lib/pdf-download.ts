@@ -49,7 +49,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   for(const e of c.entries){
    if(e.label)inLab=e.label.toLowerCase()==='laboratório'
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
-   if(e.label&&lines.length)lines.push({t:'',b:false})
+   if(e.label&&lines.length&&c.title!=='Identificação')lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true}))
    const itemLines=wrap('- '+e.text,cw-14)
    itemLines.forEach(t=>lines.push({t,b:false,lab:inLab}))
@@ -57,7 +57,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   return {title:c.title,lines}
  })}))
  const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
- const headerH=74,blockHeader=43,bottom=18
+ const headerH=46,blockHeader=43,bottom=18
  const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
  let current:typeof pages[number]=[],used=headerH
  for(const bed of prepared){
@@ -89,8 +89,8 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#10243b';ctx.font=font(true,15)
   const header=wrap(title,W-margin*2,true,15)
-  ctx.fillText(header[0]||'',margin,26)
-  if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,43)}
+  ctx.fillText(header[0]||'',margin,20)
+  if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,36)}
   for(const block of page){
    const top=block.top
    ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,top,W-margin*2,24)
