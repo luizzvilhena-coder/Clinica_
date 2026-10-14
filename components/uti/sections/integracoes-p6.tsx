@@ -15,7 +15,7 @@ const grupos:Record<string,string[]> = {
 }
 const inp='w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs'
 const lbl='block text-[10px] text-muted-foreground mb-1'
-function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)}/></label>}
+function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="mt-1 text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb'}){
  const x:Extra=s.p6Integracoes||{}
@@ -32,20 +32,21 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
  return <div className="space-y-2 text-xs">
  {(part==='all'||part==='dispositivos')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Dispositivos, drenos e ostomias · {ativos.length} cadastrados</summary>
- <div className="mt-2 grid grid-cols-2 gap-2">
+ <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-1">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome(grupos[v]?.[0]||'')}}/>
  <Escolha nome="Dispositivo" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
- </div><button type="button" className="mt-2 rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={inserir}>+ Adicionar dispositivo</button>
- {(s.cvcSim||s.sngSim||s.svdSim)&&<p className="mt-2 text-[10px] text-muted-foreground">Dispositivos do cadastro anterior preservados: {[s.cvcSim?'CVC':'',s.sngSim?'SNG/SNE':'',s.svdSim?'SVD':''].filter(Boolean).join(' · ')}. Não é necessário recadastrá-los.</p>}
- <div className="mt-2 space-y-1">{registros.map(r=><div key={r.id} className="rounded border border-border p-2">
- <button type="button" className="flex w-full justify-between text-left font-medium" onClick={()=>setExpandido(expandido===r.id?'':r.id)}>{r.nome}{r.retirado?' · retirado '+r.retirado:''} <span>⌄</span></button>
- {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2">
- <Campo nome="Inserção" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
+ <button type="button" className="rounded bg-primary px-2 py-1.5 text-primary-foreground" onClick={inserir}>+ Adicionar</button>
+ </div>
+ <div className="mt-2 grid grid-cols-2 gap-1.5">{registros.map(r=><div key={r.id} className="min-w-0 rounded border border-border p-1.5">
+ <button type="button" className="w-full min-w-0 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><strong className="block truncate text-xs">{r.nome} · {r.retirado?'Retirado':'Em uso'}</strong><span className="block truncate text-[10px] text-muted-foreground">{r.local||r.data||'Toque para editar'}</span></button>
+ {expandido===r.id&&<div className="col-span-2 mt-2 space-y-2">
+ <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
  <Campo nome="Local / lado" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>
  {(/dreno|penrose|portovac|jackson|blake|ostomia|DVE/i.test(r.nome))&&<><Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/><Campo nome="Aspecto / altura DVE" valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
  <Escolha nome="Checklist diário" valor={r.revisao} opcoes={['Manter','Reavaliar','Planejar retirada']} onChange={v=>atualizar(r.id,{revisao:v})}/>
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
- {!r.retirado&&<label className="col-span-2"><span className={lbl}>Registrar retirada efetiva (data)</span><input type="date" className={inp} value="" onChange={e=>atualizar(r.id,{retirado:e.target.value})}/></label>}
+ <Campo nome="Data da retirada (se houver)" type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
+ <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
  </div>}</div>)}</div>
  </details>} 
 {(part==='all'||part==='diurese')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</summary>
