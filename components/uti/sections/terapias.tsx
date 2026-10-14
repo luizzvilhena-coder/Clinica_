@@ -385,7 +385,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         {s.sedoSim && <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="col-span-1"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+      <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
@@ -401,8 +401,17 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </Field>
         {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal') && <Field label="Fluxo O2 (L/min)"><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Ex: 5" /></Field>}
         </div>
-        {(s.o2Interface === 'iot' || s.o2Interface === 'tqt') && (
-          <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
+      </YesNo></div>
+      <div className="min-w-0 rounded-md border border-border p-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-end gap-1">
+          <YesNo label="Cabeceira elevada" value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '' })} />
+          {s.cabeceiraElevada && <Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field>}
+        </div>
+      </div>
+      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
+        <summary className="cursor-pointer text-xs font-semibold">Ventilação mecânica · parâmetros</summary>
+        <div className="mt-2">
+<div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
             <Grid>
               <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>
               <Field label="Data de troca"><TextInput type="date" value={s.viaAereaTroca} onChange={(viaAereaTroca) => set({ viaAereaTroca })} /></Field>
@@ -422,9 +431,9 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
               placeholder="Parâmetros atuais / Ajustes"
             />
           </div>
-        )}
-      </YesNo></div>
-      <div className="col-span-1 rounded-md border border-border p-2"><YesNo label="Cabeceira elevada" value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '' })}><Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field></YesNo></div></div>
+        </div>
+      </details>}
+      </div>
 
       <div className="grid grid-cols-1 gap-2">
         <YesNo label="SNG/SNE" value={s.sngSim} onChange={(sngSim) => set({ sngSim })}>
