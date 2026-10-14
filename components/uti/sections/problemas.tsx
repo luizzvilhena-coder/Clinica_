@@ -58,7 +58,120 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
   const [catalogo,setCatalogo]=useState(false)
   const [nova,setNova]=useState('')
   const [categoria,setCategoria]=useState('Respiratório')
-  const opcoes:Record<string,string[]>={Respiratório:['Avaliar despertar diário','Reavaliar sedação profunda','Avaliar TRE','Avaliar extubação','Reavaliar ventilação'],Hemodinâmica:['Reavaliar perfusão','Reavaliar DVA','Repetir lactato','Reavaliar balanço hídrico'],Renal:['Avaliar necessidade de diálise','Programar hemodiálise','Reavaliar eletrólitos'],Infecção:['Reavaliar ATB em 48–72h','Revisar culturas','Avaliar descalonamento','Reavaliar ajuste renal de ATB'],Dispositivos:['Reavaliar CVC','Reavaliar SVD','Reavaliar drenos','Avaliar retirada de dispositivo'],Cuidados:['Avaliar nutrição','Avaliar mobilização precoce','Atualizar familiares','Avaliar transferência da UTI']}
+  const opcoes:Record<string,string[]> = {
+  "Respiratório": [
+    "Avaliar despertar diário",
+    "Reavaliar sedação profunda",
+    "Avaliar TRE",
+    "Avaliar extubação",
+    "Reavaliar ventilação",
+    "Reavaliar parâmetros ventilatórios",
+    "Avaliar gasometria arterial",
+    "Reavaliar oxigenoterapia",
+    "Avaliar necessidade de fisioterapia respiratória",
+    "Reavaliar higiene brônquica",
+    "Avaliar secreções respiratórias",
+    "Reavaliar imagem torácica"
+  ],
+  "Hemodinâmica": [
+    "Reavaliar perfusão",
+    "Reavaliar DVA",
+    "Repetir lactato",
+    "Reavaliar balanço hídrico",
+    "Reavaliar meta de PAM",
+    "Reavaliar reposição volêmica",
+    "Avaliar ecocardiograma",
+    "Reavaliar ritmo cardíaco",
+    "Reavaliar pressão arterial",
+    "Reavaliar sinais de choque",
+    "Avaliar necessidade de acesso arterial",
+    "Reavaliar parâmetros de perfusão"
+  ],
+  "Renal": [
+    "Avaliar necessidade de diálise",
+    "Programar hemodiálise",
+    "Reavaliar eletrólitos",
+    "Reavaliar creatinina",
+    "Reavaliar débito urinário",
+    "Reavaliar diurese horária",
+    "Reavaliar nefrotoxicidade",
+    "Avaliar ultrassom renal",
+    "Reavaliar acidose metabólica",
+    "Reavaliar ultrafiltração",
+    "Reavaliar indicação de SVD",
+    "Avaliar reposição de potássio"
+  ],
+  "Infecção": [
+    "Reavaliar ATB em 48–72h",
+    "Revisar culturas",
+    "Avaliar descalonamento",
+    "Reavaliar ajuste renal de ATB",
+    "Reavaliar foco infeccioso",
+    "Avaliar coleta de hemoculturas",
+    "Avaliar coleta de urocultura",
+    "Avaliar culturas respiratórias",
+    "Reavaliar tempo de antibioticoterapia",
+    "Avaliar controle de foco",
+    "Reavaliar marcadores inflamatórios",
+    "Avaliar necessidade de isolamento"
+  ],
+  "Dispositivos": [
+    "Reavaliar CVC",
+    "Reavaliar SVD",
+    "Reavaliar drenos",
+    "Avaliar retirada de dispositivo",
+    "Avaliar troca de curativo",
+    "Reavaliar acesso periférico",
+    "Avaliar necessidade de PICC",
+    "Reavaliar TOT ou TQT",
+    "Reavaliar sonda enteral",
+    "Reavaliar cateter arterial",
+    "Avaliar sinais de infecção de dispositivo",
+    "Conferir datas de implantação"
+  ],
+  "Cuidados": [
+    "Avaliar nutrição",
+    "Avaliar mobilização precoce",
+    "Atualizar familiares",
+    "Avaliar transferência da UTI",
+    "Reavaliar profilaxia TEV",
+    "Reavaliar profilaxia LAMG",
+    "Avaliar integridade cutânea",
+    "Reavaliar prevenção de lesão por pressão",
+    "Avaliar controle glicêmico",
+    "Reavaliar analgesia",
+    "Reavaliar sono e delirium",
+    "Planejar alta da UTI"
+  ],
+  "Exames e procedimentos": [
+    "Solicitar hemograma",
+    "Solicitar eletrólitos",
+    "Solicitar função renal",
+    "Solicitar função hepática",
+    "Solicitar coagulograma",
+    "Solicitar gasometria",
+    "Solicitar radiografia",
+    "Solicitar tomografia",
+    "Reavaliar resultado de imagem",
+    "Acompanhar exames pendentes",
+    "Avaliar procedimento invasivo",
+    "Confirmar agendamento de procedimento"
+  ],
+  "Interconsultas e comunicação": [
+    "Solicitar avaliação da nefrologia",
+    "Solicitar avaliação da infectologia",
+    "Solicitar avaliação da cardiologia",
+    "Solicitar avaliação da neurologia",
+    "Solicitar avaliação da cirurgia",
+    "Solicitar avaliação da nutrição",
+    "Solicitar avaliação da fisioterapia",
+    "Solicitar avaliação da fonoaudiologia",
+    "Reavaliar parecer de especialista",
+    "Discutir objetivos de cuidado",
+    "Atualizar plano com equipe multiprofissional",
+    "Registrar comunicação com familiares"
+  ]
+}
 
   const auto = computeAutoPendencias(s, hoje)
   const finalizando = atbsFinalizando(s, hoje)
