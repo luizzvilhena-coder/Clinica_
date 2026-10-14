@@ -1,3 +1,4 @@
+import { IntegracoesP6 } from './integracoes-p6'
 import { Field, Grid, Section, SelectInput, Segmented, SubBox, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
@@ -31,10 +32,11 @@ export function Controles({ s, set }: SectionProps) {
         <TextInput type="number" step="0.1" aria-label="Temperatura na hipotermia" value={s.temp} onChange={(temp) => set({ temp })} placeholder="Temperatura (°C)" />
       </YesNo>}
       </div>
-      <Grid>
-        <Field label="Diurese (ml)"><TextInput type="number" value={s.svdDebito} onChange={(svdDebito) => set({ svdDebito })} placeholder="Volume" /></Field>
-        <Field label="Balanço hídrico (ml)"><TextInput value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />{s.balanco!=='' && Number(String(s.balanco).replace(',','.'))>1000 && <p className="mt-1 text-[11px] font-semibold text-warning-foreground">Atenção: balanço hídrico positivo &gt; 1000 ml — problema ativo marcado automaticamente.</p>}</Field>
-      </Grid>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Diurese (mL)"><TextInput type="number" value={s.svdDebito} onChange={(svdDebito)=>set({svdDebito})}/></Field>
+        <Field label="Balanço hídrico (mL)"><TextInput value={s.balanco} onChange={(balanco)=>set({balanco})}/></Field>
+      </div>
+      <IntegracoesP6 s={s} set={set} update={()=>{}} hoje="" part="diurese" />
 
       <Grid>
         <Field label="Glicemia">
