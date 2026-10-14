@@ -239,7 +239,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de oxigênio e desmame ventilatório",dispositivos:"Dispositivos"}[part]}>
+    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Dispositivos"}[part]}>
       {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
         {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Livre','Geral','Branda','Pastosa','Líquida','Líquida restrita','Líquida completa','Hipossódica','Para hipertenso','Diabética','Para diabético','Renal','Renal (DRC)','Renal conservadora','Renal para hemodiálise','Hipoglicídica','Hipocalórica','Normocalórica','Hipercalórica','Normoproteica','Hiperproteica','Hipoproteica','Hipolipídica','Rica em fibras','Pobre em resíduos','Constipante','Laxativa','Sem lactose','Sem glúten','Baixo teor de potássio','Baixo teor de fósforo','Restrição hídrica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
