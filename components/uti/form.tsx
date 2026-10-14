@@ -63,6 +63,7 @@ export function TextInput({
       aria-label={ariaLabel}
       onChange={(e) => onChange(type === 'text' ? upperCompletedWords(e.target.value) : e.target.value)}
       onBlur={(e)=>{if(type==='text')onChange(e.target.value.toLocaleUpperCase('pt-BR'))}}
+      onKeyDown={(e)=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, 'h-8', className)}
     />
     {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
@@ -91,6 +92,7 @@ export function TextArea({
       rows={compact ? 2 : 3}
       onChange={(e) => onChange(upperCompletedWords(e.target.value))}
       onBlur={(e)=>onChange(e.target.value.toLocaleUpperCase('pt-BR'))}
+      onKeyDown={(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
