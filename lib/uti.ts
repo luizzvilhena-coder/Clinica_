@@ -691,6 +691,17 @@ export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
     if (item.texto?.trim() && item.data) result.push('EM SEGUIMENTO COM ' + item.texto.trim().toUpperCase())
   }
   if (s.hdSim && !nefro) result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
+  // Resultado de TRE aparece automaticamente nas condutas, sem modificar as condutas digitadas.
+  const tre = s.p6Integracoes?.tre
+  const resultadoTre = s.p6Integracoes?.resultadoTre
+  const viaAereaPosTre = s.p6Integracoes?.viaAereaPosTre
+  if (tre === 'Realizado') {
+    const resultado = resultadoTre === 'Tolerado — extubado' ? 'TOLERADO — EXTUBADO'
+      : resultadoTre === 'Tolerado' ? 'TOLERADO'
+      : resultadoTre === 'Não tolerado' ? 'NÃO TOLERADO'
+      : 'RESULTADO PENDENTE'
+    result.push('TRE REALIZADO: ' + resultado + (viaAereaPosTre && resultadoTre !== 'Tolerado — extubado' ? ' — ' + viaAereaPosTre.toUpperCase() : ''))
+  }
   const unique = Array.from(new Set(result))
   const manual = (s.condutas || []).map(x=>x.trim().toUpperCase())
   return unique.filter(x=>!manual.includes(x))
