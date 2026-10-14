@@ -20,6 +20,7 @@ export function Painel() {
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
   const [hospital,setHospital] = useState('')
+  const [metaErro,setMetaErro]=useState(false)
   const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
@@ -72,12 +73,37 @@ export function Painel() {
     return () => { active=false;window.clearInterval(healthTimer) }
   }, [])
 
+  useEffect(()=>{
+    let active=true
+    const pull=async()=>{
+      try{
+        const response=await fetch('/api/painel-meta',{cache:'no-store'})
+        if(!response.ok)throw Error('offline')
+        const json=await response.json()
+        if(!active)return
+        if(json.dados){
+          const d=json.dados
+          setHospital(d.hospital||'')
+          setSetor(d.setor||'UTI')
+          if(d.plantao){setPlantao(d.plantao);savePlantao(d.plantao)}
+          localStorage.setItem('uti-painel:hospital',d.hospital||'')
+          localStorage.setItem('uti-painel:setor',d.setor||'UTI')
+        }
+        setMetaErro(false)
+      }catch{if(active)setMetaErro(true)}
+    }
+    void pull()
+    const timer=window.setInterval(()=>{if(!['INPUT','SELECT'].includes(document.activeElement?.tagName||''))void pull()},2000)
+    return()=>{active=false;window.clearInterval(timer)}
+  },[])
   const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
 
+  const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const updatePlantao = (patch: Partial<Plantao>) =>
     setPlantao((p) => {
       const next = { ...p, ...patch }
       savePlantao(next)
+      salvarMeta({hospital,setor,plantao:next})
       return next
     })
 
@@ -180,8 +206,8 @@ export function Painel() {
             />
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v)}} /></Field></section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value)}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field></section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v);salvarMeta({hospital:v,setor,plantao})}} /></Field></section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field></section>
         <section className="rounded-lg border border-border bg-card p-3">
           <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
           <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
