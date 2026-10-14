@@ -272,7 +272,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
 
 
-      <div className="space-y-2 rounded-md border border-border/60 bg-card/40 p-2">
+      <div className="space-y-2 rounded-md border border-amber-500/35 bg-amber-500/5 p-2">
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim})}/>
           {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque"/>}
@@ -302,11 +302,11 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           <Grid><Field label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
-          <div className="min-w-0 space-y-2 rounded-md border border-border bg-muted/20 p-2">
+          <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
             <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>set({sedoStop,sedoStopData:sedoStop?s.sedoStopData:''})}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field>}</div>
           </div>
-      <div className="min-w-0 flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-2">
+      <div className="min-w-0 flex flex-col gap-1.5 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
         <strong className="text-sm">Avaliação neurológica</strong>
         {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
           <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
@@ -359,7 +359,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+      <div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
@@ -382,7 +382,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           {s.cabeceiraElevada && <Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field>}
         </div>
       </div>
-      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
+      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details open className="col-span-2 min-w-0 rounded-md border border-cyan-500/40 bg-cyan-500/10 p-2">
         <summary className="cursor-pointer text-xs font-semibold">Ventilação mecânica · parâmetros</summary>
         <div className="mt-2">
 <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
