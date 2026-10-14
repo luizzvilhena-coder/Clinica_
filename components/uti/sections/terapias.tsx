@@ -274,7 +274,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           const dose = doseDva(d.k, inf.conc, inf.vazao, s.peso)
           const unidadeDose = vaso ? 'UI/min' : 'mcg/kg/min'
           return (
-            <div key={d.k} className="flex flex-col gap-2 rounded-md border border-border bg-card p-3">
+            <div key={d.k} className="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-card p-2">
               <strong className="text-sm">{d.n}</strong>
               <Grid>
                 <Field label={`Conc. (${d.unidade})`}>
@@ -311,7 +311,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
       <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })}>
         <span className="text-sm font-medium">Fármacos e vazões</span>
-        <div className="flex flex-col gap-1">
+        <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">
           {SEDATIVOS.map((f) => {
             const sed = s.sedo[f.k]
             const setSed = (patch: Partial<typeof sed>) =>
@@ -324,7 +324,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             const rate=cfg&&conc>0&&weight>0&&target>0?target*weight*cfg.factor/conc:null
             const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
             return (
-              <div key={f.k} className="flex flex-col gap-1">
+              <div key={f.k} className="flex min-w-0 flex-col gap-1 rounded-md border border-border/50 p-1.5">
                 <div className="w-32 shrink-0">
                   <Checkbox checked={sed.on} onChange={(on) => setSed({ on })}>
                     {f.n}

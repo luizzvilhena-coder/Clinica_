@@ -36,7 +36,7 @@ export function Controles({ s, set }: SectionProps) {
         <Field label="Balanço hídrico (ml)"><TextInput value={s.balanco} onChange={(balanco) => set({ balanco })} placeholder="+500 / -1200" />{s.balanco!=='' && Number(String(s.balanco).replace(',','.'))>1000 && <p className="mt-1 text-[11px] font-semibold text-warning-foreground">Atenção: balanço hídrico positivo &gt; 1000 ml — problema ativo marcado automaticamente.</p>}</Field>
       </Grid>
 
-      <Grid>
+      <div className="grid grid-cols-3 items-start gap-1.5 [&>*]:min-w-0">
         <Field label="Glicemia">
           <SelectInput
             value={gendered(s.glicemia)}
@@ -47,9 +47,7 @@ export function Controles({ s, set }: SectionProps) {
         <Field label="Valor máx (mg/dL)">
           <TextInput value={s.glicemiaValor} onChange={(glicemiaValor) => set({ glicemiaValor })} placeholder="Ex: 180" />
         </Field>
-      </Grid>
-
-      <div className="flex flex-col gap-2">
+        <div className="min-w-0">
         <Segmented
           label="Evacuações"
           value={s.evac}
@@ -78,6 +76,7 @@ export function Controles({ s, set }: SectionProps) {
             </Field>
           </SubBox>
         )}
+        </div>
       </div>
     </Section>
   )
