@@ -38,29 +38,39 @@ export function Laboratorio({ s, set, update }: SectionProps) {
   const tfg = calcTfg(s)
   const [dataColeta,setDataColeta] = useState(()=>new Date().toISOString().slice(0,10))
   const [mostrarHistorico,setMostrarHistorico] = useState(false)
+  const [culturaSelecionada,setCulturaSelecionada] = useState<string>(CULTURAS[0])
+  const [culturaAberta,setCulturaAberta] = useState(false)
   const valores=currentLab(s)
   const historico=s.labHistory||[]
 
   return (
     <Section index={3} title="Laboratório e Imagem">
-      <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
-        <strong className="text-sm">Culturas</strong>
-        <div className="grid grid-cols-2 gap-1 items-start">
-        {CULTURAS.map((tipo) => {
-          const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
-          const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
-          return <div key={tipo} className="flex min-w-0 flex-col gap-1 rounded border border-border/60 p-1">
-            <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
-            {cultura.on && <Grid>
-              <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
-              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Resultado / patógeno" /></Field>
-            </Grid>}
-          </div>
-        })}
-        </div><div className="mt-2 border-t border-border pt-2">
-          <div className="flex items-center gap-2 text-xs"><span>Outras culturas</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.max(1,(p.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.min(10,(p.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
-          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
+      <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
+        <strong className="text-xs">Culturas · cadastro compacto</strong>
+        <div className="flex items-center gap-2">
+          <select aria-label="Selecionar cultura" className="min-w-0 flex-1 rounded border border-border bg-background p-2 text-xs" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(true)}}>{CULTURAS.map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select>
+          <button type="button" className="rounded bg-primary px-2 py-1.5 text-xs text-primary-foreground" onClick={()=>setCulturaAberta(true)}>+ Adicionar</button>
         </div>
+        {culturaAberta&&(()=>{
+          const cultura=s.culturas[culturaSelecionada]??{on:false,detalhe:'',data:'',sensibilidade:''}
+          const patch=(p:Partial<typeof cultura>)=>update(st=>({...st,culturas:{...st.culturas,[culturaSelecionada]:{...cultura,...p}}}))
+          return <div className="space-y-2 rounded border border-border bg-background p-2">
+            <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={data=>patch({data})}/></Field>
+            <Field label="Patógeno / resultado"><AutoCompleteInput value={cultura.detalhe} onChange={detalhe=>patch({detalhe})} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field>
+            <Field label="Sensibilidade"><TextInput value={cultura.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma / sensibilidade"/></Field>
+            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{patch({on:true});setCulturaAberta(false)}}>Salvar cultura</button>
+          </div>
+        })()}
+        <div className="space-y-1">
+          {CULTURAS.filter(tipo=>s.culturas[tipo]?.on).map(tipo=>{const c=s.culturas[tipo];return <div key={tipo} className="flex items-start justify-between gap-2 rounded border border-border/60 bg-background p-1.5 text-xs">
+            <div className="min-w-0 break-words"><b>{tipo}</b> · {c.data||'sem data'} · {c.detalhe||'resultado pendente'}{c.sensibilidade?' · Sensibilidade: '+c.sensibilidade:''}</div>
+            <div className="flex shrink-0 gap-1"><button type="button" className="rounded border px-1.5" onClick={()=>{setCulturaSelecionada(tipo);setCulturaAberta(true)}}>Editar</button><button type="button" className="rounded border px-1.5" onClick={()=>update(st=>({...st,culturas:{...st.culturas,[tipo]:{...st.culturas[tipo],on:false}}}))}>Excluir</button></div>
+          </div>})}
+        </div>
+        <details className="rounded border border-border/60 p-1.5 text-xs"><summary className="cursor-pointer">Outras culturas cadastradas</summary>
+          <div className="mt-2 flex items-center gap-2"><button type="button" className="rounded border px-2" onClick={()=>update(st=>({...st,outrasCulturas:resize(st.outrasCulturas||[{texto:'',data:''}],Math.max(1,(st.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2" onClick={()=>update(st=>({...st,outrasCulturas:resize(st.outrasCulturas||[{texto:'',data:''}],Math.min(10,(st.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
+          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={'Outra cultura '+(j+1)+' / patógeno'}><AutoCompleteInput value={item.texto} onChange={texto=>update(st=>({...st,outrasCulturas:(st.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field><Field label="Data"><TextInput type="date" value={item.data} onChange={data=>update(st=>({...st,outrasCulturas:(st.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
+        </details>
       </div>
 
 

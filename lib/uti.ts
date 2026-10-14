@@ -5,7 +5,7 @@ export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: strin
 export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
-export type Cultura = { on: boolean; detalhe: string; data: string }
+export type Cultura = { on: boolean; detalhe: string; data: string; sensibilidade?: string }
 export type AvaliacaoEspecialista = { data: string; conduta: string }
 
 export const DVAS = [

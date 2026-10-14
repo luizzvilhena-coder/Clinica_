@@ -172,9 +172,9 @@ function AtbList({
         const nomeNormalizado = atb.nome.split(' — ')[0].trim().toLocaleLowerCase('pt-BR')
         const renal = Object.entries(RENAL_ATB).find(([nome])=>nome.toLocaleLowerCase('pt-BR')===nomeNormalizado)?.[1]
         return (
-          <div key={j} className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-2">
+          <div key={j} className="flex flex-col gap-1 rounded-md border border-border bg-card/60 p-1.5">
             <div className="flex items-center justify-between gap-2">
-              <strong className="text-sm">Antibiótico {j + 1}</strong>
+              <strong className="text-xs">Antibiótico {j + 1}</strong>
               {dias !== null && dias >= 0 && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
                   {dias} {dias === 1 ? 'dia' : 'dias'} de uso
@@ -188,7 +188,7 @@ function AtbList({
               <Field label="Apresentações / doses disponíveis (seleção informativa)">
                 <div className="flex flex-wrap gap-1">
                   {MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''].map(dose=>(
-                    <button type="button" key={dose} className="rounded border border-border px-2 py-1 text-xs hover:bg-muted" onClick={()=>setAtb({nome:atb.nome.split(' — ')[0]+' — '+dose})}>{dose}</button>
+                    <button type="button" key={dose} className="rounded border border-border px-1.5 py-0.5 text-[11px] hover:bg-muted" onClick={()=>setAtb({nome:atb.nome.split(' — ')[0]+' — '+dose})}>{dose}</button>
                   ))}
                 </div>
               </Field>
@@ -270,25 +270,9 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
-        <strong className="text-sm">Avaliação neurológica</strong>
-        {s.sedoSim ? <div className="grid grid-cols-3 gap-2 [&>*]:min-w-0">
-          <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
-          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10']}/></Field>
-          <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
-        </div> : <>
-          <Grid cols={3}>
-            <Field label="Glasgow ocular"><SelectInput value={s.glasgowOcular} onChange={(glasgowOcular)=>set({glasgowOcular})} placeholder="O" options={[{value:'4',label:'4 — Espontânea'},{value:'3',label:'3 — À voz'},{value:'2',label:'2 — À pressão'},{value:'1',label:'1 — Ausente'}]}/></Field>
-            <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'},{value:'T',label:'T — Intubado'}]}/></Field>
-            <Field label="Glasgow motora"><SelectInput value={s.glasgowMotora} onChange={(glasgowMotora)=>set({glasgowMotora})} placeholder="M" options={[{value:'6',label:'6 — Obedece comandos'},{value:'5',label:'5 — Localiza'},{value:'4',label:'4 — Flexão normal'},{value:'3',label:'3 — Flexão anormal'},{value:'2',label:'2 — Extensão'},{value:'1',label:'1 — Ausente'}]}/></Field>
-          </Grid>
-          <div className="grid grid-cols-2 gap-1.5 items-end"><Result>Glasgow total: {s.glasgowVerbal === 'T' ? (s.glasgowOcular && s.glasgowMotora ? `${Number(s.glasgowOcular)+Number(s.glasgowMotora)}T (O${s.glasgowOcular}+M${s.glasgowMotora})` : '--T') : glasgowTotal(s) ?? '--'}</Result>
-          <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
-          <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
-        </>}
-      </div>
 
-      <div className="space-y-2">
+
+      <div className="space-y-2 rounded-md border border-border/60 bg-card/40 p-2">
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim})}/>
           {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque"/>}
@@ -318,8 +302,27 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           <Grid><Field label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
-          <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
-          {!s.sedoSim&&<div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>set({sedoStop,sedoStopData:sedoStop?s.sedoStopData:''})}>STOP sedação?</Checkbox>{s.sedoStop&&<Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field>}</div>}
+          <div className="min-w-0 space-y-2 rounded-md border border-border bg-muted/20 p-2">
+            <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
+            <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>set({sedoStop,sedoStopData:sedoStop?s.sedoStopData:''})}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field>}</div>
+          </div>
+      <div className="min-w-0 flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-2">
+        <strong className="text-sm">Avaliação neurológica</strong>
+        {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
+          <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
+          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10']}/></Field>
+          <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
+        </div> : <>
+          <div className="grid grid-cols-1 gap-1.5">
+            <Field label="Glasgow ocular"><SelectInput value={s.glasgowOcular} onChange={(glasgowOcular)=>set({glasgowOcular})} placeholder="O" options={[{value:'4',label:'4 — Espontânea'},{value:'3',label:'3 — À voz'},{value:'2',label:'2 — À pressão'},{value:'1',label:'1 — Ausente'}]}/></Field>
+            <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'},{value:'T',label:'T — Intubado'}]}/></Field>
+            <Field label="Glasgow motora"><SelectInput value={s.glasgowMotora} onChange={(glasgowMotora)=>set({glasgowMotora})} placeholder="M" options={[{value:'6',label:'6 — Obedece comandos'},{value:'5',label:'5 — Localiza'},{value:'4',label:'4 — Flexão normal'},{value:'3',label:'3 — Flexão anormal'},{value:'2',label:'2 — Extensão'},{value:'1',label:'1 — Ausente'}]}/></Field>
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 items-end"><Result>Glasgow total: {s.glasgowVerbal === 'T' ? (s.glasgowOcular && s.glasgowMotora ? `${Number(s.glasgowOcular)+Number(s.glasgowMotora)}T (O${s.glasgowOcular}+M${s.glasgowMotora})` : '--T') : glasgowTotal(s) ?? '--'}</Result>
+          <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
+          <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
+        </>}
+      </div>
         </div>
         {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
@@ -354,7 +357,6 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             </div>
           })}</div>
         </div>}
-        {s.sedoSim&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
       </div>
 
       <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
@@ -398,6 +400,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </details>}
       </div>
+      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>
 
       <div className="space-y-2">
         <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />
@@ -440,10 +443,10 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
       </YesNo>
 
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
-          <div className="mt-2"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
+          <div className="mt-1"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
