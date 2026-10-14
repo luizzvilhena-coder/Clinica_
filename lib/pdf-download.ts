@@ -42,17 +42,18 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   if(line)lines.push(line)
   return lines.length?lines:['—']
  }
- type L={t:string;b:boolean;lab?:boolean}
+ type L={t:string;b:boolean;lab?:boolean;accent?:boolean}
  const prepared=beds.map(b=>({title:b.title,cols:b.columns.map(c=>{
   const lines:L[]=[]
   let inLab=false
+  let inAccent=false
   for(const e of c.entries){
-   if(e.label)inLab=e.label.toLowerCase()==='laboratório'
+   if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=['sinais vitais','prescrição'].includes(e.label.toLowerCase())}
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
    if(e.label&&lines.length&&c.title!=='Identificação')lines.push({t:'',b:false})
-   if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true}))
+   if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
    const itemLines=wrap('- '+e.text,cw-14)
-   itemLines.forEach(t=>lines.push({t,b:false,lab:inLab}))
+   itemLines.forEach(t=>lines.push({t,b:false,lab:inLab,accent:inAccent}))
   }
   return {title:c.title,lines}
  })}))
@@ -102,6 +103,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
     let y=top+56
     for(const l of col.lines){if(l.t){
+      if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,block.lineH+2)}
       ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)
       // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
       // Aplicado apenas na terceira coluna e sob o tópico Laboratório.
