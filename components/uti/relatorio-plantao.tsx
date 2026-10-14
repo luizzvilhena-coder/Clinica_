@@ -1,6 +1,6 @@
 'use client'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, condutasAutomaticas, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, condutasAutomaticas, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -21,30 +21,8 @@ const linhaImagem=(s:LeitoState)=>{
  return tcs.join(' / ')
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string){
- const pend=PENDENCIAS.filter(p=>p!=='Avaliação do especialista'&&isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>{
-   const data=(v?:string)=>v?' — '+dataExt(v):''
-   if(p==='Tomografia')return 'Realizar tomografia de '+(s.pendTcRegiao||'região não especificada')
-   if(p==='Exame de imagem')return 'Realizar '+(s.pendImagem||'exame de imagem não especificado')
-   if(p==='Resultado de laboratório')return 'Resultado de laboratório — '+(s.pendLaboratorio||'não especificado')
-   if(p==='Reacionar especialidade'||p==='Relacionar especialidade')return 'Reacionar '+(s.pendEspecialidade||'especialidade não especificada')
-   if(p==='Avaliação do especialista'){const esp=ESPECIALIDADES.filter(x=>s.especialistas?.[x]);return esp.length?'Avaliação de '+esp.join(', '):'Avaliação de especialista'}
-   if(p==='Hemodiálise')return 'Pendente realização de HD'
-   if(p==='Paliatividade')return 'Definir paliatividade'
-   if(p==='Hemoderivados'){const itens=Object.keys(s.hemoderivados||{}).filter(x=>s.hemoderivados[x]);return 'Hemoderivados — '+(itens.join(', ')||'não especificados')}
-   if(p==='Procedimentos')return 'Realizar '+(s.procNome||'procedimento não especificado')+data(s.procData)
-   if(p==='Implantação de dispositivos')return (s.implantacaoDispositivosTxt||'Dispositivo não especificado')+data((s as any).implantacaoDispositivosData)
-   if(p==='Resultado de cultura')return 'Resultado de '+(s.pendCultura||s.resultadoCultura||'cultura não especificada')+(s.culturaColetaData?' solicitado em '+dataExt(s.culturaColetaData):'')
-   if(p==='Coleta/Solicitação de cultura')return 'Solicitar '+(s.pendCultura||'cultura não especificada')+data(s.culturaColetaData)
-   if(p==='Renovar antibiótico')return 'Renovar antibiótico — preencher dispensação'
-   if(p==='Escalonamento de antibiótico'||p==='Troca de antibiótico')return 'Escalonamento de antibiótico — coletar culturas antes da troca, quando indicado; preencher dispensação'
-   if(p==='Outras')return (s as any).pendOutrasTexto||'Outras pendências'
-   if(p==='Leito de enfermaria'&&s.altaEnfermariaData)return p+' — data solicitada da alta: '+dataExt(s.altaEnfermariaData)
-   return p
- })
- if(s.atbSim&&s.atbs.some(a=>a.data&&[7,14].includes(Math.floor((new Date(hoje+'T12:00:00').getTime()-new Date(a.data+'T12:00:00').getTime())/86400000)+1))&&!pend.includes('Renovar antibiótico'))pend.push('Renovar antibiótico')
-
- 
- const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
+ const pend=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
+  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];return `${x} — ${dataExt(c.data)}${c.detalhe?' — '+c.detalhe:''}`})
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
@@ -60,6 +38,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  if(s.svdSim)disp.push(`SVD — ${dataExt(s.svdImplante)}${troca(s.svdTroca)}`)
  if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — ${dataExt(s.cvcImplante)}${troca(s.cvcTroca)}`)
  if(s.outrosDispositivosSim)(s.outrosDispositivos||[]).filter(Boolean).forEach(x=>disp.push(x))
+ ;(s.p6Integracoes?.dispositivos||[]).filter(x=>!x.retirado).forEach(x=>disp.push([x.nome,x.local,x.data?dataExt(x.data):'',x.debito?'Débito '+x.debito+' mL':'',x.aspecto].filter(Boolean).join(' — ')))
  return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação / Profilaxias</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e((s.diag||'—').toLocaleUpperCase('pt-BR'))}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p><b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}</div>
