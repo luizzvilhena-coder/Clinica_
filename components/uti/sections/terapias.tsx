@@ -458,35 +458,23 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
         <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 40 mg 1x/dia","Omeprazol 40 mg 2x/dia","Pantoprazol 40 mg 1x/dia","Pantoprazol 40 mg 2x/dia"]} />
       </YesNo>
 
-      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
-        {finalizando.length > 0 && (
-          <Alert tone="danger">
-            Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
-            {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
-          </Alert>
-        )}
-        <AtbList
-          titulo="Antibióticos atuais"
-          atbs={s.atbs}
-          clearance={clearance}
-          peso={s.peso}
-          hoje={hoje}
-          onChange={(atbs) => set({ atbs })}
-        />
-      </YesNo>
-
-      <YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim) => set({ atbPrevSim })}>
-        <AtbList
-          titulo="Antibióticos prévios"
-          atbs={s.atbsPrev}
-          clearance={clearance}
-          peso={s.peso}
-          hoje={hoje}
-          comFim
-          onChange={(atbsPrev) => set({ atbsPrev })}
-        />
-      </YesNo></div>
-      <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
+      </div>
+      <div className="space-y-1.5">
+        <details className="rounded-md border border-border p-2">
+          <summary className="cursor-pointer text-xs font-semibold">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+          <div className="mt-2"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
+            {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
+            <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
+          </YesNo></div>
+        </details>
+        <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
+        <details className="rounded-md border border-border p-2">
+          <summary className="cursor-pointer text-xs font-semibold">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+          <div className="mt-2"><YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim})}>
+            <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
+          </YesNo></div>
+        </details>
+      </div>
     </Section>
   )
 }
