@@ -135,28 +135,50 @@ function evolutionText(s: LeitoState) {
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
 
-  // Única fonte dos exames: caixa de laboratório corrido; não duplicar histórico.
-  const labs: string[] = []
-  const numeric=(raw:string)=>{const t=raw.trim();const n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t);return Number.isFinite(n)?n:null}
+  // Leitura dos exames da caixa corrida: preservar vírgulas decimais.
   const source=(s.outrosLaboratorios||'').trim()
-  const entries=source.split(/[;,\n\/]+/).map(x=>x.trim()).filter(Boolean)
-  for(const entry of entries){
-    const match=entry.match(/^(leuc(?:o|ócitos)?|leuc[oó]citos|k|pot[aá]ssio|na|s[oó]dio|cr|creatinina|hb|hemoglobina|plaquetas|plaq|mg|magn[eé]sio|ur|ureia)\s*[:=\-]?\s*(\d+(?:[.,]\d+)?)/i)
-    if(!match)continue
-    const key=match[1].toLowerCase(),raw=match[2],value=numeric(raw)
-    if(value===null)continue
-    const emit=(lo:number,hi:number,low:string,high:string,unit:string,v=value)=>{if(v<lo||v>hi)labs.push((v<lo?low:high)+' '+raw+'('+unit+')')}
-    if(/^leuc/.test(key)){const v=value<100?value*1000:value;emit(4000,11000,'LEUCOPENIA','LEUCOCITOSE','/mm³',v)}
-    else if(key==='k'||key.startsWith('pot'))emit(3.5,5,'HIPOCALEMIA','HIPERCALEMIA','mEq/L')
-    else if(key==='na'||key.startsWith('só')||key.startsWith('so'))emit(135,145,'HIPONATREMIA','HIPERNATREMIA','mEq/L')
-    else if(key==='cr'||key.startsWith('creat'))emit(0.6,1.3,'CREATININA REDUZIDA','CREATININA ELEVADA','mg/dL')
-    else if(key==='hb'||key.startsWith('hemo'))emit(s.sexo==='Feminino'?12:13,s.sexo==='Feminino'?16:17,'ANEMIA','HEMOGLOBINA ELEVADA','g/dL')
-    else if(key==='plaq'||key.startsWith('plaquet'))emit(150000,450000,'TROMBOCITOPENIA','TROMBOCITOSE','/mm³',value<100?value*1000:value)
-    else if(key==='mg'||key.startsWith('magn'))emit(1.7,2.4,'HIPOMAGNESEMIA','HIPERMAGNESEMIA','mg/dL')
-    else if(key==='ur'||key.startsWith('ure'))emit(15,45,'UREIA REDUZIDA','UREIA ELEVADA','mg/dL')
+  const labs:string[]=[]
+  const unrecognized:string[]=[]
+  const numeric=(raw:string)=>{const n=Number(raw.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null}
+  const aliases=[
+    {re:/^(?:leuco(?:citos|citos)?|leuc[oó]citos|wbc)\b/i,low:4000,high:11000,below:'LEUCOPENIA',above:'LEUCOCITOSE',unit:'/mm³',count:true},
+    {re:/^(?:k|pot[aá]ssio)\b/i,low:3.5,high:5.0,below:'HIPOCALEMIA',above:'HIPERCALEMIA',unit:'mEq/L'},
+    {re:/^(?:na|s[oó]dio)\b/i,low:135,high:145,below:'HIPONATREMIA',above:'HIPERNATREMIA',unit:'mEq/L'},
+    {re:/^(?:cr|creat|creatinina)\b/i,low:0.6,high:1.3,below:'CREATININA REDUZIDA',above:'CREATININA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:hb|hemoglobina)\b/i,low:s.sexo==='Feminino'?12:13,high:s.sexo==='Feminino'?16:17,below:'ANEMIA',above:'HEMOGLOBINA ELEVADA',unit:'g/dL'},
+    {re:/^(?:ht|hemat[oó]crito)\b/i,low:s.sexo==='Feminino'?36:40,high:s.sexo==='Feminino'?46:52,below:'HEMATÓCRITO REDUZIDO',above:'HEMATÓCRITO ELEVADO',unit:'%'},
+    {re:/^(?:plaq|plaquetas)\b/i,low:150000,high:450000,below:'TROMBOCITOPENIA',above:'TROMBOCITOSE',unit:'/mm³',count:true},
+    {re:/^(?:mg|magn[eé]sio)\b/i,low:1.7,high:2.4,below:'HIPOMAGNESEMIA',above:'HIPERMAGNESEMIA',unit:'mg/dL'},
+    {re:/^(?:ur|ureia|ur[eé]ia)\b/i,low:15,high:45,below:'UREIA REDUZIDA',above:'UREIA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:fa|fosfatase alcalina)\b/i,low:40,high:130,below:'FOSFATASE ALCALINA REDUZIDA',above:'FOSFATASE ALCALINA ELEVADA',unit:'U/L'},
+    {re:/^(?:ggt|gama.?gt|gama.?glutamiltransferase)\b/i,low:8,high:61,below:'GGT REDUZIDA',above:'GGT ELEVADA',unit:'U/L'},
+    {re:/^(?:tgo|ast)\b/i,low:0,high:40,below:'TGO REDUZIDA',above:'TGO ELEVADA',unit:'U/L'},
+    {re:/^(?:tgp|alt)\b/i,low:0,high:41,below:'TGP REDUZIDA',above:'TGP ELEVADA',unit:'U/L'},
+    {re:/^(?:bt|bilirrubina total)\b/i,low:0.2,high:1.2,below:'BILIRRUBINA TOTAL REDUZIDA',above:'HIPERBILIRRUBINEMIA',unit:'mg/dL'},
+    {re:/^(?:bd|bilirrubina direta)\b/i,low:0,high:0.3,below:'BILIRRUBINA DIRETA REDUZIDA',above:'BILIRRUBINA DIRETA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:inr)\b/i,low:0.8,high:1.2,below:'INR REDUZIDO',above:'INR ELEVADO',unit:''},
+    {re:/^(?:tp|tempo de protrombina)\b/i,low:10,high:14,below:'TP REDUZIDO',above:'TP PROLONGADO',unit:'s'},
+    {re:/^(?:ttpa|aptt)\b/i,low:25,high:35,below:'TTPA REDUZIDO',above:'TTPA PROLONGADO',unit:'s'},
+    {re:/^(?:ph)\b/i,low:7.35,high:7.45,below:'ACIDEMIA',above:'ALCALEMIA',unit:''},
+    {re:/^(?:hco3|bicarbonato)\b/i,low:22,high:26,below:'BICARBONATO REDUZIDO',above:'BICARBONATO ELEVADO',unit:'mmol/L'},
+    {re:/^(?:ca|c[aá]lcio total)\b/i,low:8.5,high:10.5,below:'HIPOCALCEMIA',above:'HIPERCALCEMIA',unit:'mg/dL'},
+    {re:/^(?:p|f[oó]sforo)\b/i,low:2.5,high:4.5,below:'HIPOFOSFATEMIA',above:'HIPERFOSFATEMIA',unit:'mg/dL'}
+  ]
+  // Separadores aceitos: vírgula somente quando seguida de um novo nome, além de ; / ou nova linha.
+  const chunks=source.split(/;|\n|\/(?!\s*(?:mm|dl|l)\b)|,(?=\s*[a-záàâãéêíóôõúç])/i).map(x=>x.trim()).filter(Boolean)
+  for(const chunk of chunks){
+    const match=chunk.match(/^(.+?)\s*[:=]?\s+(\d+(?:[.,]\d+)?)(?:\s|$)/) || chunk.match(/^([a-záàâãéêíóôõúç][a-záàâãéêíóôõúç ]*?)\s*[:=]\s*(\d+(?:[.,]\d+)?)/i)
+    if(!match){unrecognized.push(chunk);continue}
+    const label=match[1].trim(),raw=match[2],def=aliases.find(x=>x.re.test(label))
+    if(!def){unrecognized.push(chunk);continue}
+    const n=numeric(raw)
+    if(n===null){unrecognized.push(chunk);continue}
+    const v=def.count&&n<100?n*1000:n
+    if(v<def.low||v>def.high)labs.push((v<def.low?def.below:def.above)+' '+raw+(def.unit?'('+def.unit+')':''))
   }
-  if(source)sections.push('LABORATÓRIO: '+source.toUpperCase())
-  if(labs.length)sections.push('ALTERAÇÕES LABORATORIAIS: '+labs.join(', '))
+  if(labs.length)sections.push('AO LABORATÓRIO: '+labs.join(', '))
+  else if(source&&unrecognized.length===0)sections.push('AO LABORATÓRIO, SEM ALTERAÇÕES SIGNIFICATIVAS')
+  if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+unrecognized.join('; ').toUpperCase())
   // Normal measurements are intentionally omitted from the narrative.
 
   return concordancia(sections.join('. ') + '.',s.sexo)
