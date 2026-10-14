@@ -1,5 +1,5 @@
 import { currentLab, type LabSnapshot } from '@/lib/lab-history'
-export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string }
+export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
 export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: string }
 export type TcRegiao = { on: boolean; data: string }
@@ -266,7 +266,7 @@ export type LeitoState = {
   condutas: string[]
 }
 
-const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '' })
+const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' })
 
 export function createLeito(): LeitoState {
   return {
@@ -636,7 +636,7 @@ export function prescricaoAuto(s: LeitoState): string[] {
     for (const atb of s.atbs) {
       if (atb.nome) {
         const data = atb.data ? ` (Início: ${atb.data.split('-').reverse().join('/')})` : ''
-        itens.push(`Antibiótico: ${atb.nome}${data}`)
+        itens.push(`Antibiótico: ${atb.nome}${atb.aprazamento ? ' — '+atb.aprazamento : ''}${data}`)
       }
     }
   }

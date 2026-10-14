@@ -184,6 +184,9 @@ function AtbList({
             <Field label="Nome">
               <AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={atb.nome} onChange={(nome) => setAtb({ nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" />
             </Field>
+            {!comFim && <Field label="Aprazamento">
+              <SelectInput value={atb.aprazamento||''} onChange={(aprazamento)=>setAtb({aprazamento})} placeholder="Selecionar intervalo" options={['4/4h','6/6h','8/8h','12/12h','18/18h','24/24h','36/36h','48/48h','72/72h']} />
+            </Field>}
             {!!atb.nome && !!MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''] && (
               <Field label="Apresentações / doses disponíveis (seleção informativa)">
                 <div className="flex flex-wrap gap-1">

@@ -19,9 +19,10 @@ const linhaImagem=(s:LeitoState)=>{
 }
 const resumoPrescricao=(s:LeitoState)=>{
  const dieta=s.dietaVia?[s.dietaVia==='Zero'?'Dieta zero':'Dieta '+s.dietaVia]:[]
- const itens=prescricaoAuto(s).filter(x=>!/^Dieta:|^Dieta zero/i.test(x)).map(x=>x.replace(/^Profilaxia (?:TEV|LAMG):\s*/i,'').replace(/^Antibiótico:\s*/i,'').replace(/\s*\(Início:.*?\)/gi,'').replace(/\s*—\s*(?:Volume total|Vazão|Concentração):.*$/i,'').trim()).filter(Boolean)
+ const itens=prescricaoAuto(s).filter(x=>!/^Dieta:|^Dieta zero/i.test(x)).map(x=>x.replace(/^Profilaxia (?:TEV|LAMG):\s*/i,'').replace(/^Antibiótico:\s*/i,'').replace(/\s*\(Início:.*?\)/gi,'').trim()).filter(Boolean)
  const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
- return [...dieta,...itens,...manuais].filter(Boolean)
+ const hidratacaoVazao=s.hidroMlH?` — Vazão: ${s.hidroMlH} ml/h`:''
+ return [...dieta,...itens.map(x=>/^Hidratação/i.test(x)?x+hidratacaoVazao:x),...manuais].filter(Boolean)
 }
 const sinaisResumo=(s:LeitoState)=>{
  const pa=s.pa||'';const fc=s.fc||''
