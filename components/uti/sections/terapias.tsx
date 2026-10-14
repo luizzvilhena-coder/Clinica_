@@ -218,8 +218,10 @@ function AtbList({
 }
 
 export function Terapias({ s, set, update, hoje }: SectionProps) {
-  const [sedConcs,setSedConcs]=useState<Record<string,string>>({})
-  const [sedTargets,setSedTargets]=useState<Record<string,string>>({})
+  const [dvaSelecionada,setDvaSelecionada]=useState<string>('noradrenalina')
+  const [dvaAberta,setDvaAberta]=useState<string>('')
+  const [sedSelecionado,setSedSelecionado]=useState<string>('propofol')
+  const [sedAberto,setSedAberto]=useState<string>('')
   const mlKg = hidroMlKg(s)
   const finalizando = atbsFinalizando(s, hoje)
 
@@ -266,108 +268,6 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-2 [&>*]:min-w-0">
-        <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })} />
-        {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque" />}
-        {s.dvaSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-xs font-semibold">DVA · drogas, doses e perfusão</summary>
-          <div className="mt-2 flex flex-col gap-2">
-        <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.map((d) => {
-          const inf = s.dva?.[d.k] ?? { conc: '', vazao: '' }
-          const setInf = (patch: Partial<typeof inf>) =>
-            update((p) => ({ ...p, dva: { ...p.dva, [d.k]: { ...p.dva[d.k], ...patch } } }))
-          const vaso = d.k === 'vasopressina'
-          const dose = doseDva(d.k, inf.conc, inf.vazao, s.peso)
-          const unidadeDose = vaso ? 'UI/min' : 'mcg/kg/min'
-          return (
-            <div key={d.k} className="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-card p-2">
-              <strong className="text-sm">{d.n}</strong>
-              <Grid>
-                <Field label={`Conc. (${d.unidade})`}>
-                  <TextInput
-                    type="number"
-                    value={inf.conc}
-                    onChange={(conc) => setInf({ conc })}
-                    placeholder={d.unidade}
-                  />
-                </Field>
-                <Field label="Vazão (ml/h)">
-                  <TextInput type="number" value={inf.vazao} onChange={(vazao) => setInf({ vazao })} placeholder="ml/h" />
-                </Field>
-              </Grid>
-              <Result>
-                Dose: {dose === null ? '--' : dose.toFixed(vaso ? 3 : 2)} {unidadeDose}
-                {!vaso && dose === null && inf.conc && inf.vazao && !s.peso ? ' (informe o peso)' : ''}
-              </Result>
-              {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança para {d.n}. Conferir unidade, preparo, monitorização e protocolo institucional.</Alert>}
-              <span className="text-[10px] text-muted-foreground">A dose depende da concentração final informada. Sem limite universal de concentração ou dose para todas as DVA.</span>
-            </div>
-          )
-        })}
-        </div><Grid>
-          <Field label="TEC (seg)">
-            <TextInput value={s.tec} onChange={(tec) => set({ tec })} placeholder="Ex: 3s" />
-          </Field>
-          <Field label="Lactato">
-            <TextInput value={s.lactato} onChange={(lactato) => set({ lactato })} placeholder="Valor" />
-          </Field>
-        </Grid>
-
-          </div>
-        </details>}
-        <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })} />
-        {!s.sedoSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div> : <div className="col-span-2"><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao" /></div>}
-        {s.sedoSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Sedoanalgesia · fármacos e vazões</summary>
-          <div className="mt-2 flex flex-col gap-2">
-        <span className="text-sm font-medium">Fármacos e vazões</span>
-        <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">
-          {SEDATIVOS.map((f) => {
-            const sed = s.sedo[f.k]
-            const setSed = (patch: Partial<typeof sed>) =>
-              update((p) => ({ ...p, sedo: { ...p.sedo, [f.k]: { ...p.sedo[f.k], ...patch } } }))
-            const limits:Record<string,{unit:string,max:number,factor:number}> = {propofol:{unit:'mcg/kg/min',max:50,factor:60},midazolam:{unit:'mg/kg/h',max:0.1,factor:1},fentanil:{unit:'mcg/kg/h',max:5,factor:1},precedex:{unit:'mcg/kg/h',max:0.7,factor:1}}
-            const cfg=limits[f.k]
-            const conc=Number((sedConcs[f.k]||'').replace(',','.'))
-            const target=Number((sedTargets[f.k]||'').replace(',','.'))
-            const weight=Number(String(s.peso||'').replace(',','.'))
-            const rate=cfg&&conc>0&&weight>0&&target>0?target*weight*cfg.factor/conc:null
-            const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
-            return (
-              <div key={f.k} className="flex min-w-0 flex-col gap-1 rounded-md border border-border/50 p-1.5">
-                <div className="w-32 shrink-0">
-                  <Checkbox checked={sed.on} onChange={(on) => setSed({ on })}>
-                    {f.n}
-                  </Checkbox>
-                </div>
-                {sed.on && (
-                  <TextInput
-                    type="number"
-                    aria-label={`Vazão ${f.n} (ml/h)`}
-                    value={sed.vazao}
-                    onChange={(vazao) => setSed({ vazao })}
-                    placeholder="Vazão (ml/h)"
-                  />
-                )}
-                {sed.on&&cfg&&<div className="ml-2 grid grid-cols-2 gap-1 text-xs">
-                  <Field label="Concentração final (mcg/mL; midazolam mg/mL)"><TextInput type="number" value={sedConcs[f.k]||''} onChange={v=>setSedConcs(p=>({...p,[f.k]:v}))}/></Field>
-                  <Field label={'Dose-alvo ('+cfg.unit+')'}><TextInput type="number" value={sedTargets[f.k]||''} onChange={v=>setSedTargets(p=>({...p,[f.k]:v}))}/></Field>
-                  <div className="col-span-2">
-                    {rate!==null&&<Result>Vazão calculada: {rate.toFixed(2)} mL/h</Result>}
-                    {actual!==null&&<Result>Dose na vazão informada: {actual.toFixed(3)} {cfg.unit}</Result>}
-                    {(target>cfg.max||(actual!==null&&actual>cfg.max))&&<Alert tone="danger">Dose acima da faixa de referência ({cfg.max} {cfg.unit}). Conferir indicação, diluição e protocolo institucional.</Alert>}
-                    <span className="text-[10px] text-muted-foreground">Faixa de referência adulta, não limite universal nem concentração máxima de preparo. Conferir unidade e protocolo local.</span>
-                  </div>
-                </div>}
-              </div>
-            )
-          })}
-        </div>
-
-          </div>
-        </details>}
-      </div>
-
       <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Avaliação neurológica</strong>
         {s.sedoSim ? <div className="grid grid-cols-3 gap-2 [&>*]:min-w-0">
@@ -384,6 +284,75 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
           <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
         </>}
+      </div>
+
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
+          <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim})}/>
+          {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque"/>}
+        </div>
+        {s.dvaSim&&<div className="rounded-md border border-border p-2 space-y-2">
+          <strong className="text-xs">DVA · selecionar, preencher e confirmar</strong>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <select aria-label="Selecionar DVA" className="min-w-0 rounded border bg-background p-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select>
+            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>setDvaAberta(dvaSelecionada)}>+ Adicionar</button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>!!(s.dva?.[d.k]?.conc||s.dva?.[d.k]?.vazao)||dvaAberta===d.k).map(d=>{
+            const inf=s.dva?.[d.k]??{conc:'',vazao:''}
+            const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...p.dva[d.k],...patch}}}))
+            const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
+            const vaso=d.k==='vasopressina'
+            return <div key={d.k} className={dvaAberta===d.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
+              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{d.n} · {inf.vazao||'—'} mL/h</button>
+              {dvaAberta===d.k&&<div className="mt-2 space-y-2">
+                <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
+                <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
+                {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança. Conferir preparo e protocolo institucional.</Alert>}
+                <span className="block text-[10px] text-muted-foreground">Conferir concentração final, unidades e protocolo institucional.</span>
+                <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({conc:'',vazao:''});setDvaAberta('')}}>Remover</button></div>
+              </div>}
+            </div>
+          })}</div>
+          <Grid><Field label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
+        </div>}
+        <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
+          <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
+          {!s.sedoSim&&<div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>set({sedoStop,sedoStopData:sedoStop?s.sedoStopData:''})}>STOP sedação?</Checkbox>{s.sedoStop&&<Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field>}</div>}
+        </div>
+        {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
+          <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <select aria-label="Selecionar sedativo" className="min-w-0 rounded border bg-background p-2 text-xs" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
+            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...p.sedo[sedSelecionado],on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
+            const sed=s.sedo[f.k]
+            const setSed=(patch:Partial<typeof sed>)=>update(p=>({...p,sedo:{...p.sedo,[f.k]:{...p.sedo[f.k],...patch}}}))
+            const limits:Record<string,{unit:string,max:number,factor:number}>={propofol:{unit:'mcg/kg/min',max:50,factor:60},midazolam:{unit:'mg/kg/h',max:0.1,factor:1},fentanil:{unit:'mcg/kg/h',max:5,factor:1},precedex:{unit:'mcg/kg/h',max:0.7,factor:1}}
+            const cfg=limits[f.k]
+            const conc=Number((sed.conc||'').replace(',','.'))
+            const target=Number((sed.alvo||'').replace(',','.'))
+            const weight=Number(String(s.peso||'').replace(',','.'))
+            const rate=cfg&&conc>0&&weight>0&&target>0?target*weight*cfg.factor/conc:null
+            const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
+            return <div key={f.k} className={sedAberto===f.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
+              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}>{f.n} · {sed.vazao||'—'} mL/h</button>
+              {sedAberto===f.k&&<div className="mt-2 space-y-2">
+                <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+                  <Field label="Vazão (mL/h)"><TextInput type="number" value={sed.vazao} onChange={vazao=>setSed({vazao})}/></Field>
+                  <Field label={f.k==='midazolam'?'Concentração final (mg/mL)':'Concentração final (mcg/mL)'}><TextInput type="number" value={sed.conc||''} onChange={conc=>setSed({conc})}/></Field>
+                  {cfg&&<Field label={'Dose-alvo ('+cfg.unit+')'}><TextInput type="number" value={sed.alvo||''} onChange={alvo=>setSed({alvo})}/></Field>}
+                </div>
+                {rate!==null&&<Result>Vazão calculada: {rate.toFixed(2)} mL/h</Result>}
+                {actual!==null&&<Result>Dose na vazão informada: {actual.toFixed(3)} {cfg.unit}</Result>}
+                {cfg&&(target>cfg.max||(actual!==null&&actual>cfg.max))&&<Alert tone="danger">Dose acima da faixa de referência. Conferir indicação, diluição e protocolo.</Alert>}
+                <span className="block text-[10px] text-muted-foreground">Conferir unidade, preparo e protocolo institucional.</span>
+                <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setSedAberto('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setSed({on:false});setSedAberto('')}}>Remover</button></div>
+              </div>}
+            </div>
+          })}</div>
+        </div>}
+        {s.sedoSim&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
       </div>
 
       <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
@@ -422,15 +391,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
               <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico })}>Sincrônico</Checkbox>
               <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico })}>Assincrônico</Checkbox>
             </div>
-            <Field label="Modo VM">
-              <SelectInput value={s.vmModo} onChange={(vmModo) => set({ vmModo })} options={['PSV', 'VCV', 'PCV']} />
-            </Field>
-            <TextInput
-              aria-label="Parâmetros VM"
-              value={s.vmParams}
-              onChange={(vmParams) => set({ vmParams })}
-              placeholder="Parâmetros atuais / Ajustes"
-            />
+            <div className="grid grid-cols-2 gap-2 items-end [&>*]:min-w-0"><Field label="Modo VM"><SelectInput value={s.vmModo} onChange={vmModo=>set({vmModo})} options={['PSV','VCV','PCV']}/></Field><Field label="Parâmetros VM"><TextInput aria-label="Parâmetros VM" value={s.vmParams} onChange={vmParams=>set({vmParams})} placeholder="Parâmetros atuais / Ajustes"/></Field></div>
           </div>
         </div>
       </details>}
@@ -478,7 +439,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
 
       </div>
       <div className="space-y-1.5">
-        <details className="rounded-md border border-border p-3 min-h-14">
+        <details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
@@ -486,7 +447,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
           </YesNo></div>
         </details>
         <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
-        <details className="rounded-md border border-border p-3 min-h-14">
+        <details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim})}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
