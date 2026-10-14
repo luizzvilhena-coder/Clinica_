@@ -316,7 +316,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           </div>
         </details>}
         <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })} />
-        {!s.sedoSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao" />}
+        {!s.sedoSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div> : <div className="col-span-2"><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao" /></div>}
         {s.sedoSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
           <summary className="cursor-pointer text-xs font-semibold">Sedoanalgesia · fármacos e vazões</summary>
           <div className="mt-2 flex flex-col gap-2">
@@ -370,7 +370,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
       <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Avaliação neurológica</strong>
-        {s.sedoSim ? <Grid>
+        {s.sedoSim ? <div className="grid grid-cols-3 gap-2 [&>*]:min-w-0">
           <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
           <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10']}/></Field>
         </Grid> : <>
@@ -383,7 +383,6 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
           <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
         </>}
-        {s.sedoSim && <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>}
       </div>
 
       <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
@@ -436,78 +435,12 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
       </details>}
       </div>
 
-      <div className="grid grid-cols-1 gap-2">
-        <YesNo label="SNG/SNE" value={s.sngSim} onChange={(sngSim) => set({ sngSim })}>
-          <TextInput
-            aria-label="Débito SNG/SNE"
-            value={s.sngDebito}
-            onChange={(sngDebito) => set({ sngDebito })}
-            placeholder="Débito (ml)"
-          />
-          <Field label="Data de implementação"><TextInput type="date" value={s.sngImplante} onChange={(sngImplante) => set({ sngImplante })} /></Field>
-          <Field label="Data de troca"><TextInput type="date" value={s.sngTroca} onChange={(sngTroca) => set({ sngTroca })} /></Field>
-          <Field label="Aspecto SNG/SNE"><TextInput value={s.sngAspecto||''} onChange={(sngAspecto)=>set({sngAspecto})} placeholder="Descreva livremente o aspecto..." /></Field>
+      <div className="space-y-2">
+        <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />
+        <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim) => set({ hdSim })}>
+          <TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt) => set({ hdTxt })} placeholder="Valor / UF em ml" />
         </YesNo>
-        <div className="flex flex-col gap-2">
-          <YesNo label="SVD" value={s.svdSim} onChange={(svdSim) => set({ svdSim })}>
-            <Field label="Data de implementação"><TextInput type="date" value={s.svdImplante} onChange={(svdImplante) => set({ svdImplante })} /></Field>
-            <Field label="Aspecto SVD"><TextInput value={s.svdAspecto||''} onChange={(svdAspecto)=>set({svdAspecto})} placeholder="Descreva livremente o aspecto..." /></Field>
-          </YesNo>
-          {!s.svdSim && (
-            <Field label="Diurese sem SVD">
-              <SelectInput value={s.diureseSemSvd} onChange={(diureseSemSvd) => set({ diureseSemSvd: diureseSemSvd as '' | 'anurico' | 'fralda' })} options={['', 'anurico', 'fralda']} />
-            </Field>
-          )}
-        </div>
       </div>
-
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
-        <AutoCompleteInput
-          ariaLabel="CVC"
-          value={s.cvcTxt}
-          onChange={(cvcTxt) => set({ cvcTxt })}
-          options={CVC_LOCAIS}
-          placeholder="VJID, VJIE, VSCD, VSCE, VFCD ou VFCE"
-        />
-        <Grid>
-          <Field label="Data de implementação"><TextInput type="date" value={s.cvcImplante} onChange={(cvcImplante) => set({ cvcImplante })} /></Field>
-          <Field label="Data de troca"><TextInput type="date" value={s.cvcTroca} onChange={(cvcTroca) => set({ cvcTroca })} /></Field>
-        </Grid>
-      </YesNo>
-
-      <YesNo label="Outros dispositivos" value={s.outrosDispositivosSim} onChange={(outrosDispositivosSim) => set({ outrosDispositivosSim })}>
-        <QuantityStepper label="Quantidade (1 a 5)" value={s.outrosDispositivos.length} min={1} max={5} onChange={(n) => update((p) => ({ ...p, outrosDispositivos: resize(p.outrosDispositivos, n, () => '') }))} />
-        {s.outrosDispositivos.map((dispositivo, j) => <Grid key={j}><TextInput aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} /><TextInput type="date" aria-label={`Data do dispositivo ${j + 1}`} value={s.outrosDispositivosDatas?.[j] ?? ''} onChange={(v)=>update(p=>{const datas=[...(p.outrosDispositivosDatas??[])];datas[j]=v;return {...p,outrosDispositivosDatas:datas}})}/></Grid>)}
-      </YesNo>
-
-      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
-        <QuantityStepper
-          label="Quantidade de drenos (1 a 5)"
-          value={s.drenos.length}
-          min={1}
-          max={5}
-          onChange={(n) => update((p) => ({ ...p, drenos: resize(p.drenos, n, () => '') }))}
-        />
-        {s.drenos.map((d, j) => (
-          <TextInput
-            key={j}
-            aria-label={`Dreno ${j + 1} débito`}
-            value={d}
-            onChange={(v) => update((p) => ({ ...p, drenos: p.drenos.map((x, i) => (i === j ? v : x)) }))}
-            placeholder={`Dreno ${j + 1} - Débito (ml)`}
-          />
-        ))}
-      </YesNo>
-
-      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />
-      <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim) => set({ hdSim })}>
-        <TextInput
-          aria-label="Hemodiálise"
-          value={s.hdTxt}
-          onChange={(hdTxt) => set({ hdTxt })}
-          placeholder="Valor / UF em ml"
-        />
-      </YesNo></div>
     </Section>
   )
 }
@@ -544,16 +477,16 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
 
       </div>
       <div className="space-y-1.5">
-        <details className="rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+        <details className="rounded-md border border-border p-3 min-h-14">
+          <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
         </details>
         <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
-        <details className="rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+        <details className="rounded-md border border-border p-3 min-h-14">
+          <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim})}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
           </YesNo></div>
