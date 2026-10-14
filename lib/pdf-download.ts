@@ -52,13 +52,13 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
    if(e.label&&lines.length&&c.title!=='Identificação')lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
-   const itemLines=wrap('- '+e.text,cw-14)
+   const itemLines=wrap('- '+e.text,cw-14,false,inLab?9:11)
    itemLines.forEach(t=>lines.push({t,b:false,lab:inLab,accent:inAccent}))
   }
   return {title:c.title,lines}
  })}))
  const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
- const headerH=46,blockHeader=43,bottom=18
+ const headerH=26,blockHeader=43,bottom=18
  const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
  let current:typeof pages[number]=[],used=headerH
  for(const bed of prepared){
@@ -90,8 +90,8 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#10243b';ctx.font=font(true,15)
   const header=wrap(title,W-margin*2,true,15)
-  ctx.fillText(header[0]||'',margin,20)
-  if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,36)}
+  ctx.fillText(header[0]||'',margin,16)
+  if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,25)}
   for(const block of page){
    const top=block.top
    ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,top,W-margin*2,24)
@@ -104,11 +104,11 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     let y=top+56
     for(const l of col.lines){if(l.t){
       if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,block.lineH+2)}
-      ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:11);ctx.fillText(l.t,x+5,y)
+      ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:l.lab?9:11);ctx.fillText(l.t,x+5,y)
       // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
       // Aplicado apenas na terceira coluna e sob o tópico Laboratório.
       if(i===2 && l.lab && !l.b){
-       const pattern=/(^|[^A-Za-zÀ-ÿ])((?:HEMOGLOBINA|HEMOGLOBINAS|HB|POTÁSSIO|POTASSIO|K|SÓDIO|SODIO|NA|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|LEUCO|CREATININA|CR|UREIA|UR))(?=$|[^A-Za-zÀ-ÿ])/gi
+       const pattern=/(^|[^A-Za-zÀ-ÿ])((?:HEMOGLOBINA|HEMOGLOBINAS|HB|POTÁSSIO|POTASSIO|K|SÓDIO|SODIO|NA|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|LEUCO|CREATININA|CR|UREIA|UR|\d+(?:[.,]\d+)?))(?=$|[^A-Za-zÀ-ÿ])/gi
        let match:RegExpExecArray|null
        while((match=pattern.exec(l.t))!==null){
         const key=match[2]
@@ -117,7 +117,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
         const right=left+ctx.measureText(key).width
         ctx.strokeStyle='#dc2626';ctx.lineWidth=1;ctx.beginPath()
         for(let xx=left;xx<=right;xx+=2){
-         const yy=y+3+Math.sin((xx-left)*Math.PI/3)*1.2
+         const yy=y+2+Math.sin((xx-left)*Math.PI/3)*1.2
          if(xx===left)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)
         }
         ctx.stroke()
