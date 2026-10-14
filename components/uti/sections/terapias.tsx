@@ -219,7 +219,7 @@ function AtbList({
   )
 }
 
-export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'}) {
+export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos'}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
@@ -239,7 +239,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de oxigênio e desmame ventilatório"}[part]}>
+    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de oxigênio e desmame ventilatório",dispositivos:"Dispositivos"}[part]}>
       {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
         {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Livre','Geral','Branda','Pastosa','Líquida','Líquida restrita','Líquida completa','Hipossódica','Para hipertenso','Diabética','Para diabético','Renal','Renal (DRC)','Renal conservadora','Renal para hemodiálise','Hipoglicídica','Hipocalórica','Normocalórica','Hipercalórica','Normoproteica','Hiperproteica','Hipoproteica','Hipolipídica','Rica em fibras','Pobre em resíduos','Constipante','Laxativa','Sem lactose','Sem glúten','Baixo teor de potássio','Baixo teor de fósforo','Restrição hídrica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
@@ -417,7 +417,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
       </div>}
       {part==="sedacao"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
 
-      {part==="oxigenio"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
+      {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
     </Section>
   )
 }
