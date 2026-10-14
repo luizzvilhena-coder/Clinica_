@@ -678,7 +678,7 @@ export { emptyAtb }
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
-  const especialistas = ESPECIALIDADES.filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
+  const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp => s.avaliacaoPreviaEspecialistas?.[esp])
   const nefro = especialistas.some(esp => esp.toLowerCase().includes('nefrologia'))
   for (const esp of especialistas) {
     if (esp.toLowerCase().includes('nefrologia') && s.hdSim) {
