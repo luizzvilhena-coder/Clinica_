@@ -1,3 +1,4 @@
+import { IntegracoesP6 } from './integracoes-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
@@ -307,6 +308,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           </Field>
         </Grid>
       </YesNo>
+      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque" />
       {!s.dvaSim && <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div>}
 
       <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })}>
@@ -415,77 +417,13 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
       </YesNo>
       <div className="rounded-md border border-border p-2"><YesNo label="Cabeceira elevada" value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '' })}><Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field></YesNo></div></div>
 
-      <div className="grid grid-cols-1 gap-2">
-        <YesNo label="SNG/SNE" value={s.sngSim} onChange={(sngSim) => set({ sngSim })}>
-          <TextInput
-            aria-label="Débito SNG/SNE"
-            value={s.sngDebito}
-            onChange={(sngDebito) => set({ sngDebito })}
-            placeholder="Débito (ml)"
-          />
-          <Field label="Data de implementação"><TextInput type="date" value={s.sngImplante} onChange={(sngImplante) => set({ sngImplante })} /></Field>
-          <Field label="Data de troca"><TextInput type="date" value={s.sngTroca} onChange={(sngTroca) => set({ sngTroca })} /></Field>
-          <Field label="Aspecto SNG/SNE"><TextInput value={s.sngAspecto||''} onChange={(sngAspecto)=>set({sngAspecto})} placeholder="Descreva livremente o aspecto..." /></Field>
-        </YesNo>
-        <div className="flex flex-col gap-2">
-          <YesNo label="SVD" value={s.svdSim} onChange={(svdSim) => set({ svdSim })}>
-            <Field label="Data de implementação"><TextInput type="date" value={s.svdImplante} onChange={(svdImplante) => set({ svdImplante })} /></Field>
-            <Field label="Aspecto SVD"><TextInput value={s.svdAspecto||''} onChange={(svdAspecto)=>set({svdAspecto})} placeholder="Descreva livremente o aspecto..." /></Field>
-          </YesNo>
-          {!s.svdSim && (
-            <Field label="Diurese sem SVD">
-              <SelectInput value={s.diureseSemSvd} onChange={(diureseSemSvd) => set({ diureseSemSvd: diureseSemSvd as '' | 'anurico' | 'fralda' })} options={['', 'anurico', 'fralda']} />
-            </Field>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Acesso Venoso Central (CVC)" value={s.cvcSim} onChange={(cvcSim) => set({ cvcSim })}>
-        <AutoCompleteInput
-          ariaLabel="CVC"
-          value={s.cvcTxt}
-          onChange={(cvcTxt) => set({ cvcTxt })}
-          options={CVC_LOCAIS}
-          placeholder="VJID, VJIE, VSCD, VSCE, VFCD ou VFCE"
-        />
-        <Grid>
-          <Field label="Data de implementação"><TextInput type="date" value={s.cvcImplante} onChange={(cvcImplante) => set({ cvcImplante })} /></Field>
-          <Field label="Data de troca"><TextInput type="date" value={s.cvcTroca} onChange={(cvcTroca) => set({ cvcTroca })} /></Field>
-        </Grid>
-      </YesNo>
-
-      <YesNo label="Outros dispositivos" value={s.outrosDispositivosSim} onChange={(outrosDispositivosSim) => set({ outrosDispositivosSim })}>
-        <QuantityStepper label="Quantidade (1 a 5)" value={s.outrosDispositivos.length} min={1} max={5} onChange={(n) => update((p) => ({ ...p, outrosDispositivos: resize(p.outrosDispositivos, n, () => '') }))} />
-        {s.outrosDispositivos.map((dispositivo, j) => <Grid key={j}><TextInput aria-label={`Outro dispositivo ${j + 1}`} value={dispositivo} onChange={(v) => update((p) => ({ ...p, outrosDispositivos: p.outrosDispositivos.map((x, i) => i === j ? v : x) }))} placeholder={`Dispositivo ${j + 1}`} /><TextInput type="date" aria-label={`Data do dispositivo ${j + 1}`} value={s.outrosDispositivosDatas?.[j] ?? ''} onChange={(v)=>update(p=>{const datas=[...(p.outrosDispositivosDatas??[])];datas[j]=v;return {...p,outrosDispositivosDatas:datas}})}/></Grid>)}
-      </YesNo>
-
-      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Drenos" value={s.drenoSim} onChange={(drenoSim) => set({ drenoSim })}>
-        <QuantityStepper
-          label="Quantidade de drenos (1 a 5)"
-          value={s.drenos.length}
-          min={1}
-          max={5}
-          onChange={(n) => update((p) => ({ ...p, drenos: resize(p.drenos, n, () => '') }))}
-        />
-        {s.drenos.map((d, j) => (
-          <TextInput
-            key={j}
-            aria-label={`Dreno ${j + 1} débito`}
-            value={d}
-            onChange={(v) => update((p) => ({ ...p, drenos: p.drenos.map((x, i) => (i === j ? v : x)) }))}
-            placeholder={`Dreno ${j + 1} - Débito (ml)`}
-          />
-        ))}
-      </YesNo>
-
+      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao" />
+      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />
       <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim) => set({ hdSim })}>
-        <TextInput
-          aria-label="Hemodiálise"
-          value={s.hdTxt}
-          onChange={(hdTxt) => set({ hdTxt })}
-          placeholder="Valor / UF em ml"
-        />
-      </YesNo></div>
+        <TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt) => set({ hdTxt })} placeholder="Valor / UF em ml" />
+        <Field label="Acesso dialítico"><SelectInput value={s.p6Integracoes?.acessoHd||''} onChange={(acessoHd)=>set({p6Integracoes:{...s.p6Integracoes,acessoHd}})} options={['Shilley','Permcath','FAV','Enxerto AV']} /></Field>
+        {s.hdSim&&!s.p6Integracoes?.acessoHd&&<Alert tone="danger">Informe o acesso dialítico. CVC comum e Port-a-Cath não são opções para hemodiálise.</Alert>}
+      </YesNo>
     </Section>
   )
 }
@@ -548,7 +486,7 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
           onChange={(atbsPrev) => set({ atbsPrev })}
         />
       </YesNo></div>
-
+      <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
     </Section>
   )
 }
