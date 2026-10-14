@@ -21,9 +21,10 @@ export function Field({
   children: ReactNode
   className?: string
 }) {
+  const [visitedEmpty,setVisitedEmpty]=useState(false)
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="text-[9px] font-medium text-foreground">{label}</span>
+    <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target.value.trim())setVisitedEmpty(false)}}}>
+      <span className="text-[9px] font-medium text-foreground">{label}{visitedEmpty&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
