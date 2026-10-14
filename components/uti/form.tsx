@@ -61,7 +61,7 @@ export function TextInput({
       max={max}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      onChange={(e) => onChange(type === 'text' ? upperCompletedWords(e.target.value) : e.target.value)}
+      onChange={(e) => onChange(e.target.value)}
       onBlur={(e)=>{if(type==='text')onChange(e.target.value.toLocaleUpperCase('pt-BR'))}}
       onKeyDown={(e)=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, 'h-8', className)}
@@ -90,7 +90,7 @@ export function TextArea({
       placeholder={placeholder}
       aria-label={ariaLabel}
       rows={compact ? 2 : 3}
-      onChange={(e) => onChange(upperCompletedWords(e.target.value))}
+      onChange={(e) => onChange(e.target.value)}
       onBlur={(e)=>onChange(e.target.value.toLocaleUpperCase('pt-BR'))}
       onKeyDown={(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
