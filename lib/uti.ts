@@ -104,6 +104,8 @@ export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transfer�
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
 export type LeitoState = {
+  p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
+  p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   p6Integracoes?: { acessoHd?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
   desfecho: Desfecho
   diag: string
