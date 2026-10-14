@@ -164,18 +164,28 @@ function evolutionText(s: LeitoState) {
     {re:/^(?:ca|c[aá]lcio total)\b/i,low:8.5,high:10.5,below:'HIPOCALCEMIA',above:'HIPERCALCEMIA',unit:'mg/dL'},
     {re:/^(?:p|f[oó]sforo)\b/i,low:2.5,high:4.5,below:'HIPOFOSFATEMIA',above:'HIPERFOSFATEMIA',unit:'mg/dL'}
   ]
-  // Separadores aceitos: vírgula somente quando seguida de um novo nome, além de ; / ou nova linha.
-  const chunks=source.split(/;|\n|\/(?!\s*(?:mm|dl|l)\b)|,(?=\s*[a-záàâãéêíóôõúç])/i).map(x=>x.trim()).filter(Boolean)
-  for(const chunk of chunks){
-    const match=chunk.match(/^(.+?)\s*[:=]?\s+(\d+(?:[.,]\d+)?)(?:\s|$)/) || chunk.match(/^([a-záàâãéêíóôõúç][a-záàâãéêíóôõúç ]*?)\s*[:=]\s*(\d+(?:[.,]\d+)?)/i)
-    if(!match){unrecognized.push(chunk);continue}
-    const label=match[1].trim(),raw=match[2],def=aliases.find(x=>x.re.test(label))
-    if(!def){unrecognized.push(chunk);continue}
+  // Detecta cada nome de exame, inclusive quando exames consecutivos não têm separador.
+  // Datas são metadados e não devem interromper o reconhecimento dos exames.
+  const clean=source.replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,' ').replace(/\b\d{4}-\d{2}-\d{2}\b/g,' ')
+  const names=String.raw`(?:fosfatase\s+alcalina|bilirrubina\s+(?:total|direta)|tempo\s+de\s+protrombina|c[aá]lcio\s+total|leuc[oó]citos|leucocitos|hemoglobina|hemat[oó]crito|creatinina|plaquetas|pot[aá]ssio|magn[eé]sio|bicarbonato|f[oó]sforo|s[oó]dio|gama.?glutamiltransferase|gama.?gt|leuco|wbc|plaq|creat|ureia|ur[eé]ia|lactato|pcr|lipase|amilase|troponina|glicose|glicemia|tgo|tgp|ast|alt|ggt|ttpa|aptt|hco3|inr|ph|hb|ht|na|cr|mg|ur|fa|bt|bd|tp|ca|k|p)`
+  const pattern=new RegExp('(^|[^\\p{L}\\p{N}])('+names+')\\s*[:=\\-]?\\s*(\\d+(?:[.,]\\d+)?)','giu')
+  const matches=Array.from(clean.matchAll(pattern))
+  let cursor=0
+  for(const match of matches){
+    const start=(match.index||0)+match[1].length
+    const prefix=clean.slice(cursor,start).replace(/[\s,;\/\-–—:.]+/g,' ').trim()
+    if(prefix)unrecognized.push(prefix)
+    const label=match[2],raw=match[3],def=aliases.find(x=>x.re.test(label))
     const n=numeric(raw)
-    if(n===null){unrecognized.push(chunk);continue}
-    const v=def.count&&n<100?n*1000:n
-    if(v<def.low||v>def.high)labs.push((v<def.low?def.below:def.above)+' '+raw+(def.unit?'('+def.unit+')':''))
+    if(!def||n===null){unrecognized.push(label+' '+raw)}
+    else{
+      const v=def.count&&n<100?n*1000:n
+      if(v<def.low||v>def.high)labs.push((v<def.low?def.below:def.above)+' '+raw+(def.unit?'('+def.unit+')':''))
+    }
+    cursor=start+match[0].length-match[1].length
   }
+  const remainder=clean.slice(cursor).replace(/[\s,;\/\-–—:.]+/g,' ').trim()
+  if(remainder)unrecognized.push(remainder)
   if(labs.length)sections.push('AO LABORATÓRIO: '+labs.join(', '))
   else if(source&&unrecognized.length===0)sections.push('AO LABORATÓRIO, SEM ALTERAÇÕES SIGNIFICATIVAS')
   if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+unrecognized.join('; ').toUpperCase())
