@@ -32,9 +32,6 @@ export function Controles({ s, set }: SectionProps) {
         <TextInput type="number" step="0.1" aria-label="Temperatura na hipotermia" value={s.temp} onChange={(temp) => set({ temp })} placeholder="Temperatura (°C)" />
       </YesNo>}
       </div>
-      <div className="grid grid-cols-1 gap-2">
-        <Field label="Balanço hídrico (mL)"><TextInput value={s.balanco} onChange={(balanco)=>set({balanco})}/></Field>
-      </div>
       <IntegracoesP6 s={s} set={set} update={()=>{}} hoje="" part="diurese" />
 
       <Grid>
