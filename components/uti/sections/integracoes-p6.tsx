@@ -1,0 +1,88 @@
+'use client'
+import { useState } from 'react'
+import type { SectionProps } from '../types'
+import { calcTfg, diffDays } from '@/lib/uti'
+type Registro = { id:string; nome:string; data:string; local:string; debito:string; aspecto:string; revisao:string; justificativa:string; retirado?:string }
+type Extra = { dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
+const grupos:Record<string,string[]> = {
+'Vasculares':['CVC','PICC','Port-a-Cath','Acesso periférico','Cateter arterial','Shilley','Permcath','Cânula ECMO'],
+'Respiratórios':['TOT','TQT','Dreno torácico','Pigtail pleural'],
+'Neurológicos':['DVE','DVP','Drenagem lombar externa','Monitor PIC','Dreno subgaleal'],
+'Drenos cirúrgicos':['Dreno tubular','Penrose','Portovac','Jackson-Pratt','Blake','Dreno abdominal','Dreno biliar Kehr','Dreno pancreático'],
+'Digestivos e ostomias':['SNE','SNG','Sonda nasojejunal','Gastrostomia','Jejunostomia','Colostomia','Ileostomia'],
+'Urinários':['SVD','Cistostomia','Nefrostomia','Duplo J','Ureterostomia'],
+'Outros':['Balão intra-aórtico','Impella','Marca-passo provisório','Curativo por pressão negativa','Outro']
+}
+const inp='w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs'
+const lbl='block text-[10px] text-muted-foreground mb-1'
+function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)}/></label>}
+function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
+export function IntegracoesP6({s,set,hoje}:SectionProps){
+ const x:Extra=s.p6Integracoes||{}
+ const patch=(p:Partial<Extra>)=>set({p6Integracoes:{...x,...p}})
+ const [grupo,setGrupo]=useState('Vasculares')
+ const [nome,setNome]=useState('CVC')
+ const [expandido,setExpandido]=useState('')
+ const registros=x.dispositivos||[]
+ const ativos=registros.filter(r=>!r.retirado)
+ const atualizar=(id:string,p:Partial<Registro>)=>patch({dispositivos:registros.map(r=>r.id===id?{...r,...p}:r)})
+ const inserir=()=>{const id=Date.now().toString()+Math.random().toString(36).slice(2);patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}]});setExpandido(id);if(nome==='SVD')patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}],viaUrinaria:'SVD'})}
+ const svd=s.svdSim||ativos.some(r=>r.nome==='SVD')
+ const vmi=s.o2Sim&&['iot','tqt'].includes(s.o2Interface)
+ const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
+ return <div className="space-y-2 text-xs">
+ <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Dispositivos, drenos e ostomias · {ativos.length} cadastrados</summary>
+ <div className="mt-2 grid grid-cols-2 gap-2">
+ <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome(grupos[v]?.[0]||'')}}/>
+ <Escolha nome="Dispositivo" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
+ </div><button type="button" className="mt-2 rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={inserir}>+ Adicionar dispositivo</button>
+ {(s.cvcSim||s.sngSim||s.svdSim)&&<p className="mt-2 text-[10px] text-muted-foreground">Dispositivos do cadastro anterior preservados: {[s.cvcSim?'CVC':'',s.sngSim?'SNG/SNE':'',s.svdSim?'SVD':''].filter(Boolean).join(' · ')}. Não é necessário recadastrá-los.</p>}
+ <div className="mt-2 space-y-1">{registros.map(r=><div key={r.id} className="rounded border border-border p-2">
+ <button type="button" className="flex w-full justify-between text-left font-medium" onClick={()=>setExpandido(expandido===r.id?'':r.id)}>{r.nome}{r.retirado?' · retirado '+r.retirado:''} <span>⌄</span></button>
+ {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2">
+ <Campo nome="Inserção" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
+ <Campo nome="Local / lado" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>
+ {(/dreno|penrose|portovac|jackson|blake|ostomia|DVE/i.test(r.nome))&&<><Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/><Campo nome="Aspecto / altura DVE" valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
+ <Escolha nome="Checklist diário" valor={r.revisao} opcoes={['Manter','Reavaliar','Planejar retirada']} onChange={v=>atualizar(r.id,{revisao:v})}/>
+ <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
+ {!r.retirado&&<label className="col-span-2"><span className={lbl}>Registrar retirada efetiva (data)</span><input type="date" className={inp} value="" onChange={e=>atualizar(r.id,{retirado:e.target.value})}/></label>}
+ </div>}</div>)}</div>
+ </details>
+ <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</summary>
+ <div className="mt-2 grid grid-cols-2 gap-2">
+ <Escolha nome="Forma de eliminação" valor={x.viaUrinaria||(svd?'SVD':'')} opcoes={['SVD','Espontânea','Fralda','Nefrostomia','Não quantificada']} onChange={v=>patch({viaUrinaria:v})}/>
+ <Escolha nome="Padrão urinário" valor={x.padraoUrinario||''} opcoes={['Preservada','Oligúria','Anúria','Não quantificada']} onChange={v=>patch({padraoUrinario:v})}/>
+ <Campo nome="Diurese medida (mL)" type="number" valor={x.diureseMl||s.svdDebito||''} onChange={v=>patch({diureseMl:v})}/>
+ <Escolha nome="Período aferido" valor={x.diureseHoras||''} opcoes={['6','12','24']} onChange={v=>patch({diureseHoras:v})}/>
+ </div><p className="mt-2 text-[10px] text-muted-foreground">BH já registrado no P6: {s.balanco||'—'}. Anúria e fralda são registros independentes. Sem aferição não se presume diurese zero.</p>
+ </details>
+ <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Choque e perfusão · {x.choque||'não classificado'}</summary><div className="mt-2 grid grid-cols-2 gap-2">
+ <Escolha nome="Tipo de choque" valor={x.choque||''} opcoes={['Séptico / distributivo','Cardiogênico','Hipovolêmico','Obstrutivo','Misto','Indeterminado']} onChange={v=>patch({choque:v})}/>
+ <Campo nome="Meta PAM (mmHg)" type="number" valor={x.metaPam||''} onChange={v=>patch({metaPam:v})}/>
+ <Campo nome="Lactato anterior" type="number" valor={x.lactatoAnterior||''} onChange={v=>patch({lactatoAnterior:v})}/>
+ <Escolha nome="Extremidades" valor={x.extremidades||''} opcoes={['Aquecidas','Frias','Moteadas']} onChange={v=>patch({extremidades:v})}/>
+ <Campo nome="Reavaliar em" type="date" valor={x.reavaliarPerfusao||''} onChange={v=>patch({reavaliarPerfusao:v})}/>
+ </div><p className="mt-2 text-[10px] text-muted-foreground">TEC {s.tec||'—'} · Lactato atual {s.lactato||'—'} · DVA {s.dvaSim?'em uso':'não assinalada'}. PAM e dose de DVA permanecem nos campos originais.</p></details>
+ <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Sedação e desmame ventilatório · {vmi?'VMI':'sem VMI assinalada'}</summary>
+ <div className="mt-2 grid grid-cols-2 gap-2">
+ <Campo nome="RASS atual (campo original)" valor={s.rass||''} onChange={v=>set({rass:v})}/>
+ <Escolha nome="RASS-alvo" valor={x.rassMeta||''} opcoes={['-5','-4','-3','-2','-1','0','+1']} onChange={v=>patch({rassMeta:v})}/>
+ {(s.rass.includes('-4')||s.rass.includes('-5')||['-4','-5'].includes(x.rassMeta||''))&&<div className="col-span-2"><Escolha nome="Indicação de sedação profunda" valor={x.indicacaoProfunda||''} opcoes={['SDRA grave / assincronia','Bloqueio neuromuscular','Hipertensão intracraniana','Estado de mal refratário','Outra']} onChange={v=>patch({indicacaoProfunda:v})}/></div>}
+ <Escolha nome="Despertar / redução de sedação" valor={x.despertar||''} opcoes={['Pendente','Possível / programado','Realizado','Não indicado no momento']} onChange={v=>patch({despertar:v})}/>
+ {vmi&&<><Escolha nome="Avaliação para TRE" valor={x.tre||''} opcoes={['Pendente','Elegível / programado','Realizado','Não elegível']} onChange={v=>patch({tre:v})}/>{x.tre==='Realizado'&&<Escolha nome="Resultado TRE" valor={x.resultadoTre||''} opcoes={['Tolerado','Não tolerado']} onChange={v=>patch({resultadoTre:v})}/>}</>}
+ </div><p className="mt-2 text-[10px] text-muted-foreground">Integração informativa; TRE tolerado não autoriza extubação automaticamente.</p></details>
+ <details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Reavaliação de antibióticos · {atbs.length} em uso</summary>
+ <div className="mt-2 space-y-2">{atbs.map((a,i)=>{const key=a.nome+'-'+a.data+'-'+i;const rev=x.atbRevisoes?.[key]||{culturas:'',conduta:'',duracao:'',renal:'',justificativa:''};const save=(p:Partial<typeof rev>)=>patch({atbRevisoes:{...x.atbRevisoes,[key]:{...rev,...p}}});const dias=diffDays(a.data,hoje);return <div key={key} className="rounded border border-border p-2">
+ <strong>{a.nome}</strong><span className="ml-2 text-[10px] text-muted-foreground">Início {a.data||'—'} · {dias===null?'sem data':dias+' dias'}</span>
+ {dias!==null&&dias>=2&&<p className="text-[10px] font-semibold">Revisão de 48–72h indicada</p>}
+ <div className="mt-2 grid grid-cols-2 gap-2">
+ <Escolha nome="Culturas" valor={rev.culturas} opcoes={['Pendentes','Positivas','Negativas','Não coletadas']} onChange={v=>save({culturas:v})}/>
+ <Escolha nome="Conduta" valor={rev.conduta} opcoes={['Manter','Descalonar','Escalonar','Trocar','Suspender']} onChange={v=>save({conduta:v})}/>
+ <Escolha nome="Ajuste renal revisado" valor={rev.renal} opcoes={['Pendente','Revisado','Não aplicável']} onChange={v=>save({renal:v})}/>
+ <Campo nome="Duração planejada (dias)" type="number" valor={rev.duracao} onChange={v=>save({duracao:v})}/>
+ <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
+ </div><p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
+ </div>})}</div></details>
+ <p className="text-[10px] text-muted-foreground">Registros integrados ao estado sincronizado do leito. KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
+ </div>
+}
