@@ -300,7 +300,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
           </div>
           <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>!!(s.dva?.[d.k]?.conc||s.dva?.[d.k]?.vazao)||dvaAberta===d.k).map(d=>{
             const inf=s.dva?.[d.k]??{conc:'',vazao:''}
-            const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...p.dva[d.k],...patch}}}))
+            const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...(p.dva?.[d.k]??{conc:'',vazao:''}),...patch}}}))
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
             const vaso=d.k==='vasopressina'
             return <div key={d.k} className={dvaAberta===d.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
