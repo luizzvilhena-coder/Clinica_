@@ -37,9 +37,9 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Escolha nome="Dispositivo" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
  <button type="button" className="rounded bg-primary px-2 py-1.5 text-primary-foreground" onClick={inserir}>+ Adicionar</button>
  </div>
- <div className="mt-2 grid grid-cols-2 gap-1.5">{registros.map(r=><div key={r.id} className="min-w-0 rounded border border-border p-1.5">
+ <div className="mt-2 grid grid-cols-2 gap-1.5">{registros.map(r=><div key={r.id} className={`min-w-0 rounded border border-border p-1.5 ${expandido===r.id?'col-span-2':''}`}>
  <button type="button" className="w-full min-w-0 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><strong className="block truncate text-xs">{r.nome} · {r.retirado?'Retirado':'Em uso'}</strong><span className="block truncate text-[10px] text-muted-foreground">{r.local||r.data||'Toque para editar'}</span></button>
- {expandido===r.id&&<div className="col-span-2 mt-2 space-y-2">
+ {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2 [&>*]:min-w-0">
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
  <Campo nome="Local / lado" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>
  {(/dreno|penrose|portovac|jackson|blake|ostomia|DVE/i.test(r.nome))&&<><Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/><Campo nome="Aspecto / altura DVE" valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
