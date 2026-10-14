@@ -31,7 +31,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  const vmi=s.o2Sim&&['iot','tqt'].includes(s.o2Interface)
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
  return <div className="space-y-2 text-xs">
- {(part==='all'||part==='dispositivos')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Dispositivos, drenos e ostomias · {ativos.length} cadastrados</summary>
+ {(part==='all'||part==='dispositivos')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Outros dispositivos · {ativos.length} cadastrados</div>
  <div className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-1">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome(grupos[v]?.[0]||'')}}/>
  <Escolha nome="Dispositivo" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
@@ -48,8 +48,8 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Campo nome="Data da retirada (se houver)" type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
  <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
  </div>}</div>)}</div>
- </details>} 
-{(part==='all'||part==='diurese')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</summary>
+ </div>} 
+{(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>
  <div className="mt-2 grid grid-cols-2 gap-2">
  <Escolha nome="Forma de eliminação" valor={x.viaUrinaria||(svd?'SVD':'')} opcoes={['SVD','Espontânea','Fralda','Nefrostomia','Não quantificada']} onChange={v=>patch({viaUrinaria:v})}/>
  <Escolha nome="Padrão urinário" valor={x.padraoUrinario||''} opcoes={['Preservada','Oligúria','Anúria','Não quantificada']} onChange={v=>patch({padraoUrinario:v})}/>
@@ -57,7 +57,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Campo nome="Balanço hídrico (mL)" valor={s.balanco||''} onChange={v=>set({balanco:v})}/>
  <Escolha nome="Período aferido" valor={x.diureseHoras||''} opcoes={['6','12','24']} onChange={v=>patch({diureseHoras:v})}/>
  </div><p className="mt-2 text-[10px] text-muted-foreground">Anúria e fralda são registros independentes. Sem aferição não se presume diurese zero.</p>
- </details>} 
+ </div>} 
 {(part==='all'||part==='choque')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Choque e perfusão · {x.choque||'não classificado'}</summary><div className="mt-2 grid grid-cols-2 gap-2">
  <Escolha nome="Tipo de choque" valor={x.choque||''} opcoes={['Séptico / distributivo','Cardiogênico','Hipovolêmico','Obstrutivo','Misto','Indeterminado']} onChange={v=>patch({choque:v})}/>
  <Campo nome="Meta PAM (mmHg)" type="number" valor={x.metaPam||''} onChange={v=>patch({metaPam:v})}/>
