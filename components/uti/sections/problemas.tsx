@@ -289,6 +289,9 @@ function ManejadoToggle({ checked, onChange, label }: { checked: boolean; onChan
 }
 
 export function Problemas({ s, set, update, hoje }: SectionProps) {
+  const [catalogoProblemas,setCatalogoProblemas]=useState(false)
+  const [novoProblema,setNovoProblema]=useState('')
+
   const auto = computeAutoProblems(s)
   const procAmanha = procedimentoAmanha(s, hoje)
   const n = (v: string) => {
@@ -303,6 +306,12 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={7} title="Problemas Ativos">
+      <div className="rounded border p-2 space-y-2 text-xs">
+        <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
+        <div className="grid grid-cols-[1fr_auto] gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="rounded border px-2" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button></div>
+        {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button></div></details>)}
+        <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button>
+      </div>
       <ul className="grid grid-cols-2 gap-1 items-start [&>li]:min-w-0">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
@@ -310,7 +319,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
-            <li key={p.k} className="flex min-w-0 flex-col gap-1 border-b border-border/60 py-1 last:border-0">
+            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 border-b border-border/60 py-1 last:border-0":"hidden"}>
               <div className="flex flex-wrap items-start gap-1">
                 <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox
