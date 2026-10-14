@@ -1,3 +1,4 @@
+import { IntegracoesP6 } from './integracoes-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
@@ -267,7 +268,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
 
       <div className="grid grid-cols-2 items-start gap-2 [&>*]:min-w-0">
         <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })} />
-        {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div> : <div className="rounded-md border border-border/60 p-2 text-[10px] text-muted-foreground">DVA ativa · dose e perfusão abaixo</div>}
+        {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque" />}
         {s.dvaSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
           <summary className="cursor-pointer text-xs font-semibold">DVA · drogas, doses e perfusão</summary>
           <div className="mt-2 flex flex-col gap-2">
@@ -315,7 +316,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           </div>
         </details>}
         <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })} />
-        {!s.sedoSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div> : <div className="rounded-md border border-border/60 p-2 text-[10px] text-muted-foreground">Sedação ativa · fármacos e vazões abaixo</div>}
+        {!s.sedoSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao" />}
         {s.sedoSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
           <summary className="cursor-pointer text-xs font-semibold">Sedoanalgesia · fármacos e vazões</summary>
           <div className="mt-2 flex flex-col gap-2">
@@ -498,6 +499,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         ))}
       </YesNo>
 
+      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />
       <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim) => set({ hdSim })}>
         <TextInput
           aria-label="Hemodiálise"
@@ -540,35 +542,23 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
         <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 40 mg 1x/dia","Omeprazol 40 mg 2x/dia","Pantoprazol 40 mg 1x/dia","Pantoprazol 40 mg 2x/dia"]} />
       </YesNo>
 
-      </div><div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim) => set({ atbSim })}>
-        {finalizando.length > 0 && (
-          <Alert tone="danger">
-            Finalizando / avaliar troca — coletar culturas antes da troca, quando indicado:{' '}
-            {finalizando.map((a) => `${a.nome} (${a.dias} dias)`).join(', ')}
-          </Alert>
-        )}
-        <AtbList
-          titulo="Antibióticos atuais"
-          atbs={s.atbs}
-          clearance={clearance}
-          peso={s.peso}
-          hoje={hoje}
-          onChange={(atbs) => set({ atbs })}
-        />
-      </YesNo>
-
-      <YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim) => set({ atbPrevSim })}>
-        <AtbList
-          titulo="Antibióticos prévios"
-          atbs={s.atbsPrev}
-          clearance={clearance}
-          peso={s.peso}
-          hoje={hoje}
-          comFim
-          onChange={(atbsPrev) => set({ atbsPrev })}
-        />
-      </YesNo></div>
-
+      </div>
+      <div className="space-y-1.5">
+        <details className="rounded-md border border-border p-2">
+          <summary className="cursor-pointer text-xs font-semibold">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+          <div className="mt-2"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
+            {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
+            <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
+          </YesNo></div>
+        </details>
+        <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
+        <details className="rounded-md border border-border p-2">
+          <summary className="cursor-pointer text-xs font-semibold">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+          <div className="mt-2"><YesNo label="Antibióticos prévios" value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim})}>
+            <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
+          </YesNo></div>
+        </details>
+      </div>
     </Section>
   )
 }
