@@ -26,76 +26,32 @@ const AutoTag = () => (
   </span>
 )
 
-export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
-  return (
-    <Section index={6} title="Avaliação prévia de especialistas">
-      <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
-        <fieldset className="grid grid-cols-2 gap-1">
-          <legend className="mb-1 text-sm font-medium">Especialidades (selecione uma ou mais)</legend>
-          {ESPECIALIDADES.map((esp) => {
-            const selecionada = !!s.avaliacaoPreviaEspecialistas?.[esp]
-            const detalhe = s.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }
-            return (
-              <div key={`previa-${esp}`} className="flex min-w-0 flex-col gap-1 rounded-md border border-border/60 bg-card p-1">
-                <Checkbox
-                  checked={selecionada}
-                  onChange={(v) =>
-                    update((st) => ({
-                      ...st,
-                      avaliacaoPreviaEspecialistas: { ...(st.avaliacaoPreviaEspecialistas ?? {}), [esp]: v },
-                    }))
-                  }
-                >
-                  {esp}
-                </Checkbox>
-                {selecionada && (
-                  <div className="grid gap-3 pl-8 sm:grid-cols-2">
-                    <Field label={`Data — ${esp}`}>
-                      <TextInput
-                        type="date"
-                        value={detalhe.data}
-                        onChange={(data) =>
-                          update((st) => ({
-                            ...st,
-                            avaliacaoPreviaDetalhes: {
-                              ...(st.avaliacaoPreviaDetalhes ?? {}),
-                              [esp]: { ...(st.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }), data },
-                            },
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Field label={`Conduta — ${esp}`}>
-                      <TextArea
-                        value={detalhe.conduta}
-                        onChange={(conduta) =>
-                          update((st) => ({
-                            ...st,
-                            avaliacaoPreviaDetalhes: {
-                              ...(st.avaliacaoPreviaDetalhes ?? {}),
-                              [esp]: { ...(st.avaliacaoPreviaDetalhes?.[esp] ?? { data: '', conduta: '' }), conduta },
-                            },
-                          }))
-                        }
-                        placeholder="Descreva a conduta..."
-                      />
-                    </Field>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-          <div className="mt-2 flex flex-col gap-2 border-t pt-3">
-            <strong className="text-sm">Outros especialistas</strong>
-            {(s.avaliacaoPreviaOutros ?? [{ texto:'', data:'' }]).map((item,i)=><div key={i} className="grid gap-2 sm:grid-cols-2">
-              <TextInput value={item.texto} onChange={(texto)=>update(st=>{const list=[...(st.avaliacaoPreviaOutros??[{texto:'',data:''}])];list[i]={...list[i],texto};if(i===list.length-1&&texto.trim())list.push({texto:'',data:''});return {...st,avaliacaoPreviaOutros:list}})} placeholder={`Outro especialista ${i+1}`} />
-              <TextInput type="date" value={item.data} onChange={(data)=>update(st=>{const list=[...(st.avaliacaoPreviaOutros??[{texto:'',data:''}])];list[i]={...list[i],data};return {...st,avaliacaoPreviaOutros:list}})} />
-            </div>)}
-          </div>
-        </fieldset>
+export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
+  const [esp,setEsp]=useState<string>('Nefrologia')
+  const [edit,setEdit]=useState<string|null>(null)
+  const [rascunho,setRascunho]=useState({data:'',conduta:''})
+  const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
+  const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
+  const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
+  const abrir=(nome:string)=>{setEdit(nome);setRascunho({...{data:'',conduta:''},...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}
+  return <Section index={6} title="Avaliação prévia de especialistas">
+    <div className="space-y-2 rounded-md border border-border p-2 text-xs">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}>{lista.map(e=><option key={e}>{e}</option>)}</select>
+        <button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={()=>abrir(esp)}>+ Adicionar</button>
       </div>
-    </Section>
-  )
+      <div className="grid grid-cols-2 gap-1.5">{confirmadas.map(nome=><button type="button" key={nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(nome)}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Toque para editar'}</span></button>)}</div>
+      {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
+        <strong>{edit} · avaliação</strong>
+        <Field label="Data"><TextInput type="date" value={rascunho.data} onChange={data=>setRascunho(v=>({...v,data}))}/></Field>
+        <Field label="Avaliação / recomendações"><TextArea value={rascunho.conduta} onChange={conduta=>setRascunho(v=>({...v,conduta}))} placeholder="Descreva a avaliação..."/></Field>
+        <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={()=>{const nome=edit;update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:true},avaliacaoPreviaDetalhes:{...st.avaliacaoPreviaDetalhes,[nome]:{...rascunho,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR')}}}));setEdit(null)}}>Confirmar</button>
+        <button type="button" className="rounded border px-3 py-1.5" onClick={()=>setEdit(null)}>Cancelar</button>
+        {confirmadas.includes(edit)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const nome=edit;update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:false}}));setEdit(null)}}>Excluir</button>}</div>
+      </div>}
+      <p className="text-[10px] text-muted-foreground">As avaliações confirmadas aparecem completas e editáveis nas condutas automáticas; não duplicar na passagem de plantão.</p>
+    </div>
+  </Section>
 }
 
 export function Pendencias({ s, set, update, hoje }: SectionProps) {
