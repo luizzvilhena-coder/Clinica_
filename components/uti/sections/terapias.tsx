@@ -239,14 +239,14 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title={{dieta:"Dieta",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de oxigênio e desmame ventilatório"}[part]}>
+    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de oxigênio e desmame ventilatório"}[part]}>
       {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
         {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Livre','Geral','Branda','Pastosa','Líquida','Líquida restrita','Líquida completa','Hipossódica','Para hipertenso','Diabética','Para diabético','Renal','Renal (DRC)','Renal conservadora','Renal para hemodiálise','Hipoglicídica','Hipocalórica','Normocalórica','Hipercalórica','Normoproteica','Hiperproteica','Hipoproteica','Hipolipídica','Rica em fibras','Pobre em resíduos','Constipante','Laxativa','Sem lactose','Sem glúten','Baixo teor de potássio','Baixo teor de fósforo','Restrição hídrica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
       </div>
       {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field></>}}
 
-      {part==="hidratacao"&&<div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
+      {part==="dieta"&&<div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}

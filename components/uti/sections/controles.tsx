@@ -27,7 +27,6 @@ export function Controles({ s, set, update, hoje }: SectionProps) {
         <Field label="Temperatura"><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></Field>
       </div>
 
-      <Terapias s={s} set={set} update={update} hoje={hoje} part="hidratacao" />
       <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
       <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim)=>set({hdSim})}><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor / UF em ml" /></YesNo>
 
