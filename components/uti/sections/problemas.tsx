@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   HEMODERIVADOS,
   ESPECIALIDADES,
@@ -98,16 +99,30 @@ export function AvaliacaoPreviaEspecialistas({ s, update }: SectionProps) {
 }
 
 export function Pendencias({ s, set, update, hoje }: SectionProps) {
+  const [catalogo,setCatalogo]=useState(false)
+  const [nova,setNova]=useState('')
+  const [categoria,setCategoria]=useState('Respiratório')
+  const opcoes:Record<string,string[]>={Respiratório:['Avaliar despertar diário','Reavaliar sedação profunda','Avaliar TRE','Avaliar extubação','Reavaliar ventilação'],Hemodinâmica:['Reavaliar perfusão','Reavaliar DVA','Repetir lactato','Reavaliar balanço hídrico'],Renal:['Avaliar necessidade de diálise','Programar hemodiálise','Reavaliar eletrólitos'],Infecção:['Reavaliar ATB em 48–72h','Revisar culturas','Avaliar descalonamento','Reavaliar ajuste renal de ATB'],Dispositivos:['Reavaliar CVC','Reavaliar SVD','Reavaliar drenos','Avaliar retirada de dispositivo'],Cuidados:['Avaliar nutrição','Avaliar mobilização precoce','Atualizar familiares','Avaliar transferência da UTI']}
+
   const auto = computeAutoPendencias(s, hoje)
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
     <Section index={8} title="Pendências">
+      <div className="rounded-md border border-border p-2 space-y-2 text-xs">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Categoria"><select className="w-full rounded border bg-background p-1.5" value={categoria} onChange={e=>{setCategoria(e.target.value);setNova('')}}>{Object.keys(opcoes).map(k=><option key={k}>{k}</option>)}</select></Field>
+          <Field label="Nova pendência"><select className="w-full rounded border bg-background p-1.5" value={nova} onChange={e=>setNova(e.target.value)}><option value="">Selecionar...</option>{opcoes[categoria].map(k=><option key={k}>{k}</option>)}</select></Field>
+        </div>
+        <button type="button" disabled={!nova} className="rounded border px-2 py-1" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:String(Date.now()),nome:nova,detalhe:'',prazo:'',status:'Pendente'}]});setNova('')}}>+ Adicionar pendência</button>
+        {(s.p6Pendencias||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
+        <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogo(v=>!v)}>{catalogo?'Ocultar':'Mostrar'} catálogo anterior de pendências</button>
+      </div>
       <ul className="grid grid-cols-2 gap-1 [&>li]:min-w-0">
         {PENDENCIAS.map((p) => {
           const ativa = isPendenciaAtiva(s, p, hoje)
           return (
-            <li key={p} className="flex min-w-0 flex-col rounded border border-border/50 p-1">
+            <li key={p} className={`flex min-w-0 flex-col rounded border border-border/50 p-1 ${!catalogo&&!ativa?"hidden":""}`}>
               <Checkbox
                 checked={ativa}
                 onChange={(v) =>
