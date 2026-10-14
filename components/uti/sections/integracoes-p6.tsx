@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { SectionProps } from '../types'
 import { calcTfg, diffDays } from '@/lib/uti'
 type Registro = { id:string; nome:string; data:string; local:string; debito:string; aspecto:string; revisao:string; justificativa:string; retirado?:string }
-type Extra = { dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
+type Extra = { dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; aspectoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
 const grupos:Record<string,string[]> = {
 'Vasculares':['CVC','PICC','Port-a-Cath','Acesso periférico','Cateter arterial','Shilley','Permcath','Cânula ECMO'],
 'Respiratórios':['TOT','TQT','Dreno torácico','Pigtail pleural'],
@@ -50,9 +50,10 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  </div>}</div>)}</div>
  </div>} 
 {(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>
- <div className="mt-2 grid grid-cols-2 gap-2">
+ <div className="mt-2 grid grid-cols-3 gap-2 [&>*]:min-w-0">
  <Escolha nome="Forma de eliminação" valor={x.viaUrinaria||(svd?'SVD':'')} opcoes={['SVD','Espontânea','Fralda','Nefrostomia','Não quantificada']} onChange={v=>patch({viaUrinaria:v})}/>
  <Escolha nome="Padrão urinário" valor={x.padraoUrinario||''} opcoes={['Preservada','Oligúria','Anúria','Não quantificada']} onChange={v=>patch({padraoUrinario:v})}/>
+ <Escolha nome="Aspecto" valor={x.aspectoUrinario||''} opcoes={['Clara','Escura','Colúrica','Com grumos','Sem grumos','Hematúrica','Turva','Outro']} onChange={v=>patch({aspectoUrinario:v})}/>
  <Campo nome="Diurese medida (mL)" type="number" valor={s.svdDebito||''} onChange={v=>set({svdDebito:v})}/>
  <Campo nome="Balanço hídrico (mL)" valor={s.balanco||''} onChange={v=>set({balanco:v})}/>
  <Escolha nome="Período aferido" valor={x.diureseHoras||''} opcoes={['6','12','24']} onChange={v=>patch({diureseHoras:v})}/>
