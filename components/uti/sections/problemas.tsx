@@ -27,7 +27,7 @@ const AutoTag = () => (
 )
 
 export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
-  const [esp,setEsp]=useState<string>('Nefrologia')
+  const [esp,setEsp]=useState<string>('')
   const [edit,setEdit]=useState<string|null>(null)
   const [rascunho,setRascunho]=useState({data:'',conduta:''})
   const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
@@ -37,8 +37,8 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   return <Section index={6} title="Avaliação prévia de especialistas">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}>{lista.map(e=><option key={e}>{e}</option>)}</select>
-        <button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={()=>abrir(esp)}>+ Adicionar</button>
+        <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
+        <button type="button" disabled={!esp} className="rounded bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-40" onClick={()=>abrir(esp)}>+ Adicionar</button>
       </div>
       <div className="grid grid-cols-2 gap-1.5">{confirmadas.map(nome=><button type="button" key={nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(nome)}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Toque para editar'}</span></button>)}</div>
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
