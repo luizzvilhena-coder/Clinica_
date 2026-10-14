@@ -265,8 +265,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-2 min-w-0 [&>*]:min-w-0"><YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
-        {DVAS.map((d) => {
+      <div className="grid grid-cols-2 items-start gap-2 min-w-0 [&>*]:min-w-0"><div className="col-span-1"><YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
+        <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.map((d) => {
           const inf = s.dva?.[d.k] ?? { conc: '', vazao: '' }
           const setInf = (patch: Partial<typeof inf>) =>
             update((p) => ({ ...p, dva: { ...p.dva, [d.k]: { ...p.dva[d.k], ...patch } } }))
@@ -298,7 +298,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             </div>
           )
         })}
-        <Grid>
+        </div><Grid>
           <Field label="TEC (seg)">
             <TextInput value={s.tec} onChange={(tec) => set({ tec })} placeholder="Ex: 3s" />
           </Field>
@@ -306,10 +306,10 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             <TextInput value={s.lactato} onChange={(lactato) => set({ lactato })} placeholder="Valor" />
           </Field>
         </Grid>
-      </YesNo>
-      {!s.dvaSim && <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div>}
+      </YesNo></div>
+      {!s.dvaSim && <div className="col-span-1 rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div>}
 
-      <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })}>
+      <div className="col-span-1"><YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })}>
         <span className="text-sm font-medium">Fármacos e vazões</span>
         <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">
           {SEDATIVOS.map((f) => {
@@ -353,8 +353,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             )
           })}
         </div>
-      </YesNo>
-      {!s.sedoSim && <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div>}</div>
+      </YesNo></div>
+      {!s.sedoSim && <div className="col-span-1 rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div>}</div>
 
       <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Avaliação neurológica</strong>
@@ -374,7 +374,7 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         {s.sedoSim && <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+      <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"><div className="col-span-1"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
@@ -412,8 +412,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             />
           </div>
         )}
-      </YesNo>
-      <div className="rounded-md border border-border p-2"><YesNo label="Cabeceira elevada" value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '' })}><Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field></YesNo></div></div>
+      </YesNo></div>
+      <div className="col-span-1 rounded-md border border-border p-2"><YesNo label="Cabeceira elevada" value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '' })}><Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field></YesNo></div></div>
 
       <div className="grid grid-cols-1 gap-2">
         <YesNo label="SNG/SNE" value={s.sngSim} onChange={(sngSim) => set({ sngSim })}>
