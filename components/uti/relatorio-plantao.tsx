@@ -24,7 +24,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pend=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
- const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];return `${x} — ${dataExt(c.data)}${c.detalhe?' — '+c.detalhe:''}`})
+  const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
  if(s.dvaStop && s.dvaStopData)dva.push('STOP DVA — '+dataExt(s.dvaStopData))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo?.[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
@@ -44,7 +44,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}</div>
  <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p></div>
  <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}</div>
- <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor),...s.condutas.filter(Boolean)])}</div>
+ <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}</div>
  </div></section>`
 }
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
