@@ -231,13 +231,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
     <Section index={1} title="Terapias e Suportes">
       <div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
-        {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Hipossódica','Branda','Hipoglicídica','Constipante','Laxativa','Hipercalórica','Hiperproteica','Hipolipídica','Pastosa','Líquida','Diabética','Renal','Hipoproteica','Normocalórica','Normoproteica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
+        {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Livre','Geral','Branda','Pastosa','Líquida','Líquida restrita','Líquida completa','Hipossódica','Para hipertenso','Diabética','Para diabético','Renal','Renal (DRC)','Renal conservadora','Renal para hemodiálise','Hipoglicídica','Hipocalórica','Normocalórica','Hipercalórica','Normoproteica','Hiperproteica','Hipoproteica','Hipolipídica','Rica em fibras','Pobre em resíduos','Constipante','Laxativa','Sem lactose','Sem glúten','Baixo teor de potássio','Baixo teor de fósforo','Restrição hídrica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
       </div>
-      {s.dietaVia && s.dietaVia !== 'Zero' && <div className="grid grid-cols-3 gap-1.5 rounded-md border border-border bg-muted/20 p-1.5">
-        <Checkbox checked={!!s.dietaDrc} onChange={dietaDrc=>set({dietaDrc})}>DRC</Checkbox>
-        <Checkbox checked={!!s.dietaDiabetico} onChange={dietaDiabetico=>set({dietaDiabetico})}>Diabético</Checkbox>
-        <Checkbox checked={!!s.dietaHipertenso} onChange={dietaHipertenso=>set({dietaHipertenso})}>Hipertenso</Checkbox>
-      </div>}
       {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field>}
 
       <div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
