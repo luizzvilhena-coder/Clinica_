@@ -265,7 +265,12 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-2 min-w-0 [&>*]:min-w-0"><div className="col-span-1"><YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })}>
+      <div className="grid grid-cols-2 items-start gap-2 [&>*]:min-w-0">
+        <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim) => set({ dvaSim })} />
+        {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div> : <div className="rounded-md border border-border/60 p-2 text-[10px] text-muted-foreground">DVA ativa · dose e perfusão abaixo</div>}
+        {s.dvaSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
+          <summary className="cursor-pointer text-xs font-semibold">DVA · drogas, doses e perfusão</summary>
+          <div className="mt-2 flex flex-col gap-2">
         <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.map((d) => {
           const inf = s.dva?.[d.k] ?? { conc: '', vazao: '' }
           const setInf = (patch: Partial<typeof inf>) =>
@@ -306,10 +311,14 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             <TextInput value={s.lactato} onChange={(lactato) => set({ lactato })} placeholder="Valor" />
           </Field>
         </Grid>
-      </YesNo></div>
-      {!s.dvaSim && <div className="col-span-1 rounded-md border border-border p-2"><Checkbox checked={s.dvaStop ?? false} onChange={(dvaStop) => set({ dvaStop, dvaStopData: dvaStop ? s.dvaStopData : '' })}>STOP DVA?</Checkbox>{s.dvaStop && <Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData ?? ''} onChange={(dvaStopData) => set({ dvaStopData })} /></Field>}</div>}
 
-      <div className="col-span-1"><YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })}>
+          </div>
+        </details>}
+        <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={(sedoSim) => set({ sedoSim })} />
+        {!s.sedoSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div> : <div className="rounded-md border border-border/60 p-2 text-[10px] text-muted-foreground">Sedação ativa · fármacos e vazões abaixo</div>}
+        {s.sedoSim && <details open className="col-span-2 min-w-0 rounded-md border border-border p-2">
+          <summary className="cursor-pointer text-xs font-semibold">Sedoanalgesia · fármacos e vazões</summary>
+          <div className="mt-2 flex flex-col gap-2">
         <span className="text-sm font-medium">Fármacos e vazões</span>
         <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">
           {SEDATIVOS.map((f) => {
@@ -353,8 +362,10 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             )
           })}
         </div>
-      </YesNo></div>
-      {!s.sedoSim && <div className="col-span-1 rounded-md border border-border p-2"><Checkbox checked={s.sedoStop ?? false} onChange={(sedoStop) => set({ sedoStop, sedoStopData: sedoStop ? s.sedoStopData : '' })}>STOP sedação?</Checkbox>{s.sedoStop && <Field label="Data do STOP sedação"><TextInput type="date" value={s.sedoStopData ?? ''} onChange={(sedoStopData) => set({ sedoStopData })} /></Field>}</div>}</div>
+
+          </div>
+        </details>}
+      </div>
 
       <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
         <strong className="text-sm">Avaliação neurológica</strong>
