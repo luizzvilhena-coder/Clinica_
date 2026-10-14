@@ -66,12 +66,12 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  </div><p className="mt-2 text-[10px] text-muted-foreground">TEC {s.tec||'—'} · Lactato atual {s.lactato||'—'} · DVA {s.dvaSim?'em uso':'não assinalada'}. PAM e dose de DVA permanecem nos campos originais.</p></details>} 
 {(part==='all'||part==='sedacao')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Sedação e desmame ventilatório · {vmi?'VMI':'sem VMI assinalada'}</summary>
  <div className="mt-2 grid grid-cols-2 gap-2">
- <Campo nome="RASS atual (campo original)" valor={s.rass||''} onChange={v=>set({rass:v})}/>
+ <div className="min-w-0 text-[10px] text-muted-foreground">RASS atual: {s.rass||'não registrado'} (editar na avaliação neurológica)</div>
  <Escolha nome="RASS-alvo" valor={x.rassMeta||''} opcoes={['-5','-4','-3','-2','-1','0','+1']} onChange={v=>patch({rassMeta:v})}/>
  {(s.rass.includes('-4')||s.rass.includes('-5')||['-4','-5'].includes(x.rassMeta||''))&&<div className="col-span-2"><Escolha nome="Indicação de sedação profunda" valor={x.indicacaoProfunda||''} opcoes={['SDRA grave / assincronia','Bloqueio neuromuscular','Hipertensão intracraniana','Estado de mal refratário','Outra']} onChange={v=>patch({indicacaoProfunda:v})}/></div>}
  <Escolha nome="Despertar / redução de sedação" valor={x.despertar||''} opcoes={['Pendente','Possível / programado','Realizado','Não indicado no momento']} onChange={v=>patch({despertar:v})}/>
  {vmi&&<><Escolha nome="Avaliação para TRE" valor={x.tre||''} opcoes={['Pendente','Elegível / programado','Realizado','Não elegível']} onChange={v=>patch({tre:v})}/>{x.tre==='Realizado'&&<Escolha nome="Resultado TRE" valor={x.resultadoTre||''} opcoes={['Tolerado','Não tolerado']} onChange={v=>patch({resultadoTre:v})}/>}</>}
- </div><p className="mt-2 text-[10px] text-muted-foreground">Integração informativa; TRE tolerado não autoriza extubação automaticamente.</p></details>} 
+ </div><p className="mt-2 text-[10px] text-muted-foreground">TRE tolerado não autoriza extubação automaticamente.</p></details>} 
 {(part==='all'||part==='atb')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Reavaliação de antibióticos · {atbs.length} em uso</summary>
  <div className="mt-2 space-y-2">{atbs.map((a,i)=>{const key=a.nome+'-'+a.data+'-'+i;const rev=x.atbRevisoes?.[key]||{culturas:'',conduta:'',duracao:'',renal:'',justificativa:''};const save=(p:Partial<typeof rev>)=>patch({atbRevisoes:{...x.atbRevisoes,[key]:{...rev,...p}}});const dias=diffDays(a.data,hoje);return <div key={key} className="rounded border border-border p-2">
  <strong>{a.nome}</strong><span className="ml-2 text-[10px] text-muted-foreground">Início {a.data||'—'} · {dias===null?'sem data':dias+' dias'}</span>
@@ -84,6 +84,6 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
  </div><p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
  </div>})}</div></details>}
- <p className="text-[10px] text-muted-foreground">Registros integrados ao estado sincronizado do leito. KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
+ <p className="text-[10px] text-muted-foreground">KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
  </div>
 }
