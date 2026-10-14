@@ -172,7 +172,7 @@ function AtbList({
         const nomeNormalizado = atb.nome.split(' — ')[0].trim().toLocaleLowerCase('pt-BR')
         const renal = Object.entries(RENAL_ATB).find(([nome])=>nome.toLocaleLowerCase('pt-BR')===nomeNormalizado)?.[1]
         return (
-          <div key={j} className="flex flex-col gap-3 rounded-md border border-border bg-card p-3">
+          <div key={j} className="flex flex-col gap-1.5 rounded-md border border-border bg-card p-2">
             <div className="flex items-center justify-between gap-2">
               <strong className="text-sm">Antibiótico {j + 1}</strong>
               {dias !== null && dias >= 0 && (
@@ -193,13 +193,15 @@ function AtbList({
                 </div>
               </Field>
             )}
-            {renal && <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs" role="status">
-              <strong>{renal.tipo==='ajuste'?'⚠️ Antibiótico com ajuste renal':renal.tipo==='monitorar'?'⚠️ Requer monitorização e individualização':'Sem ajuste renal habitual'}</strong>
-              <p>{clearance===null?'Cockcroft-Gault aguardando idade, peso e creatinina.':`Clearance Cockcroft-Gault: ${clearance.toFixed(1)} mL/min. ${renal.tipo==='ajuste'?'Revisar dose e intervalo para esta função renal.':'Reavaliar dose e monitorização conforme indicação.'}`}</p>
-              <p className="mt-1">Hemodiálise intermitente: {renal.hd}</p>
-              <p className="mt-1">TRS contínua (CRRT): esquema diferente; avaliar modalidade e efluente. Não aplicar esquema de HD intermitente à CRRT.</p>
-              <a href={RENAL_FONTE} target="_blank" rel="noopener noreferrer" className="underline">Consultar referência UCSF</a>
-            </div>}
+            {renal && <details className="rounded-md border border-amber-500/50 bg-amber-500/10 p-1.5 text-[11px]" role="status">
+              <summary className="cursor-pointer font-semibold">{renal.tipo==='ajuste'?'⚠️ Ajuste renal necessário':renal.tipo==='monitorar'?'⚠️ Monitorização renal':'Sem ajuste renal habitual'} · {clearance===null?'ClCr não disponível':clearance.toFixed(1)+' mL/min'} · toque para detalhes</summary>
+              <div className="mt-1 space-y-1">
+                <p>{clearance===null?'Cockcroft-Gault aguardando idade, peso e creatinina.':renal.tipo==='ajuste'?'Revisar dose e intervalo para esta função renal.':'Reavaliar dose e monitorização conforme indicação.'}</p>
+                <p>Hemodiálise intermitente: {renal.hd}</p>
+                <p>TRS contínua (CRRT): avaliar modalidade e efluente. Não aplicar esquema de HD intermitente à CRRT.</p>
+                <a href={RENAL_FONTE} target="_blank" rel="noopener noreferrer" className="underline">Consultar referência UCSF</a>
+              </div>
+            </details>}
             <Grid>
               <Field label="Data de início">
                 <TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} />
