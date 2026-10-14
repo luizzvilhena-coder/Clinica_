@@ -135,36 +135,27 @@ function evolutionText(s: LeitoState) {
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
 
-  // Adult reference intervals are approximate; interpret with local lab ranges and clinical context.
+  // Única fonte dos exames: caixa de laboratório corrido; não duplicar histórico.
   const labs: string[] = []
-  const numeric=(raw?:string)=>{const v=String(raw||'').trim().replace(/\s/g,'');if(!v)return null;const normalized=v.includes(',')?v.replace(/\./g,'').replace(',','.'):v;const n=Number(normalized);return Number.isFinite(n)?n:null}
-  const abnormal=(raw:string|undefined,low:number,high:number,below:string,above:string,code:string,unit:string,scale=1)=>{
-    const n=numeric(raw);if(n===null)return
-    const v=n*scale
-    if(v<low||v>high)labs.push((v<low?below:above)+' '+code+' '+String(raw).trim()+' '+unit)
+  const numeric=(raw:string)=>{const t=raw.trim();const n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t);return Number.isFinite(n)?n:null}
+  const source=(s.outrosLaboratorios||'').trim()
+  const entries=source.split(/[;,\n\/]+/).map(x=>x.trim()).filter(Boolean)
+  for(const entry of entries){
+    const match=entry.match(/^(leuc(?:o|ócitos)?|leuc[oó]citos|k|pot[aá]ssio|na|s[oó]dio|cr|creatinina|hb|hemoglobina|plaquetas|plaq|mg|magn[eé]sio|ur|ureia)\s*[:=\-]?\s*(\d+(?:[.,]\d+)?)/i)
+    if(!match)continue
+    const key=match[1].toLowerCase(),raw=match[2],value=numeric(raw)
+    if(value===null)continue
+    const emit=(lo:number,hi:number,low:string,high:string,unit:string,v=value)=>{if(v<lo||v>hi)labs.push((v<lo?low:high)+' '+raw+'('+unit+')')}
+    if(/^leuc/.test(key)){const v=value<100?value*1000:value;emit(4000,11000,'LEUCOPENIA','LEUCOCITOSE','/mm³',v)}
+    else if(key==='k'||key.startsWith('pot'))emit(3.5,5,'HIPOCALEMIA','HIPERCALEMIA','mEq/L')
+    else if(key==='na'||key.startsWith('só')||key.startsWith('so'))emit(135,145,'HIPONATREMIA','HIPERNATREMIA','mEq/L')
+    else if(key==='cr'||key.startsWith('creat'))emit(0.6,1.3,'CREATININA REDUZIDA','CREATININA ELEVADA','mg/dL')
+    else if(key==='hb'||key.startsWith('hemo'))emit(s.sexo==='Feminino'?12:13,s.sexo==='Feminino'?16:17,'ANEMIA','HEMOGLOBINA ELEVADA','g/dL')
+    else if(key==='plaq'||key.startsWith('plaquet'))emit(150000,450000,'TROMBOCITOPENIA','TROMBOCITOSE','/mm³',value<100?value*1000:value)
+    else if(key==='mg'||key.startsWith('magn'))emit(1.7,2.4,'HIPOMAGNESEMIA','HIPERMAGNESEMIA','mg/dL')
+    else if(key==='ur'||key.startsWith('ure'))emit(15,45,'UREIA REDUZIDA','UREIA ELEVADA','mg/dL')
   }
-  abnormal(s.hb,s.sexo==='Feminino'?12:13,s.sexo==='Feminino'?16:17,'ANEMIA','HEMOGLOBINA ELEVADA','HB','G/DL')
-  abnormal(s.ht,s.sexo==='Feminino'?36:40,s.sexo==='Feminino'?46:52,'HEMATÓCRITO BAIXO','HEMATÓCRITO ELEVADO','HT','%')
-  // Leukocytes/platelets may be entered in thousands (e.g. 12.5) or absolute count (12500).
-  const count=(raw?:string)=>{const n=numeric(raw);return n===null?null:n<100?n*1000:n}
-  const leuco=count(s.leuco)
-  if(leuco!==null&&(leuco<4000||leuco>11000))labs.push((leuco<4000?'LEUCOPENIA':'LEUCOCITOSE')+' LEUCO '+s.leuco+' /MM³'+(s.padraoLeuco?' ('+s.padraoLeuco.toUpperCase()+')':''))
-  const plaq=count(s.plaquetas)
-  if(plaq!==null&&(plaq<150000||plaq>450000))labs.push((plaq<150000?'TROMBOCITOPENIA':'TROMBOCITOSE')+' PLAQ '+s.plaquetas+' /MM³')
-  abnormal(s.sodio,135,145,'HIPONATREMIA','HIPERNATREMIA','NA','MEQ/L')
-  abnormal(s.potassio,3.5,5.0,'HIPOCALEMIA','HIPERCALEMIA','K','MEQ/L')
-  abnormal(s.magnesio,1.7,2.4,'HIPOMAGNESEMIA','HIPERMAGNESEMIA','MG','MG/DL')
-  abnormal(s.creat,0.6,1.3,'CREATININA REDUZIDA','CREATININA ELEVADA','CR','MG/DL')
-  abnormal(s.ureia,15,45,'UREIA REDUZIDA','UREIA ELEVADA','UR','MG/DL')
-  abnormal(s.inr,0.8,1.2,'INR REDUZIDO','INR ELEVADO','INR','')
-  abnormal(s.tgo,0,40,'TGO REDUZIDA','TGO ELEVADA','TGO','U/L')
-  abnormal(s.tgp,0,41,'TGP REDUZIDA','TGP ELEVADA','TGP','U/L')
-  // TP/TTPA are omitted here: ranges depend strongly on reagent and anticoagulant therapy.
-  const ph=numeric(s.gaso?.ph)
-  if(ph!==null&&(ph<7.35||ph>7.45))labs.push((ph<7.35?'ACIDEMIA':'ALCALEMIA')+' PH '+s.gaso.ph)
-  const hco=numeric(s.gaso?.hco3)
-  if(hco!==null&&(hco<22||hco>26))labs.push((hco<22?'BICARBONATO REDUZIDO':'BICARBONATO ELEVADO')+' HCO3 '+s.gaso.hco3+' MMOL/L')
-  if(s.outrosLaboratorios?.trim())labs.push('OUTROS EXAMES: '+s.outrosLaboratorios.trim().toUpperCase())
+  if(source)sections.push('LABORATÓRIO: '+source.toUpperCase())
   if(labs.length)sections.push('ALTERAÇÕES LABORATORIAIS: '+labs.join(', '))
   // Normal measurements are intentionally omitted from the narrative.
 

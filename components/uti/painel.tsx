@@ -221,7 +221,7 @@ export function Painel() {
                   {(resumo.condutas?.length ? resumo.condutas : ['']).map((conduta,i)=>(
                     <div key={i} className="flex min-w-0 items-start gap-1.5">
                       <span className="pt-2 text-[10px] text-muted-foreground">{i+1}.</span>
-                      <textarea aria-label={`Conduta ${i+1}`} rows={1} className="min-h-8 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground" value={conduta} placeholder="Escreva a conduta enquanto consulta os problemas..." onChange={e=>{if(!leitoAtivo)return;const lista=[...(resumo.condutas?.length?resumo.condutas:[''])];lista[i]=e.target.value;if(i===lista.length-1 && e.target.value.trim())lista.push('');setResumo({...resumo,condutas:lista});window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}}/>
+                      <textarea aria-label={`Conduta ${i+1}`} rows={1} className="min-h-8 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground" value={conduta.toLocaleUpperCase("pt-BR")} placeholder="Escreva a conduta enquanto consulta os problemas..." onChange={e=>{if(!leitoAtivo)return;const lista=[...(resumo.condutas?.length?resumo.condutas:[''])];lista[i]=e.target.value.toLocaleUpperCase("pt-BR");if(i===lista.length-1 && e.target.value.trim())lista.push('');setResumo({...resumo,condutas:lista});window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}}/>
                     </div>
                   ))}
                 </div>
@@ -231,7 +231,7 @@ export function Painel() {
           </div>
         </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
-          <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
+          <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
           <div className="flex flex-col gap-2"><PrescricoesPlantaoButton plantao={plantao} /><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>

@@ -9,10 +9,7 @@ const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-');return y&&m&&d?`${d.padStart(2,'0')}/${m.padStart(2,'0')}/${y}`:iso}
 const ul=(a:string[],vazio='—')=>a.length?'<ul>'+a.map(x=>'<li>'+e(preserveCodes(sentence(x)))+'</li>').join('')+'</ul>':'<p>'+e(preserveCodes(sentence(vazio)))+'</p>'
 const dataCurta=(iso:string)=>iso?dataExt(iso):''
-const linhaLab=(s:LeitoState,hoje:string)=>{
- const itens=[['HB',s.hb],['HT',s.ht],['LEUCO',s.leuco],['PLAQ',s.plaquetas],['CR',s.creat],['UR',s.ureia],['NA',s.sodio],['K',s.potassio],['MG',s.magnesio],['TP',s.tp],['TTPA',s.ttpa],['INR',s.inr],['TGO',s.tgo],['TGP',s.tgp],['pH',s.gaso.ph],['pCO2',s.gaso.pco2],['HCO3',s.gaso.hco3]].filter(([,v])=>v)
- return [itens.length?`${dataCurta(hoje)} — ${itens.map(([k,v])=>k+' '+v).join(' / ')}`:'',(s.outrosLaboratorios||'').trim()].filter(Boolean).join(' / ')
-}
+const linhaLab=(s:LeitoState,_hoje:string)=>(s.outrosLaboratorios||'').trim()
 const linhaImagem=(s:LeitoState)=>{
  const tcs=[['TC crânio',s.tc.cranio],['TC tórax',s.tc.torax],['TC abdômen',s.tc.abdomen]].filter(([,r])=>(r as any).on).map(([n,r])=>`${n} ${dataCurta((r as any).data)}`)
  ;(s.tcOutros||[]).filter(x=>x.texto).forEach(x=>tcs.push(`${x.texto} ${dataCurta(x.data)}`))
@@ -23,7 +20,7 @@ const linhaImagem=(s:LeitoState)=>{
 const resumoPrescricao=(s:LeitoState)=>{
  const dieta=s.dietaVia?[s.dietaVia==='Zero'?'Dieta zero':'Dieta '+s.dietaVia]:[]
  const itens=prescricaoAuto(s).filter(x=>!/^Dieta:|^Dieta zero/i.test(x)).map(x=>x.replace(/^Profilaxia (?:TEV|LAMG):\s*/i,'').replace(/^Antibiótico:\s*/i,'').replace(/\s*\(Início:.*?\)/gi,'').replace(/\s*—\s*(?:Volume total|Vazão|Concentração):.*$/i,'').trim()).filter(Boolean)
- const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.split(/\s+[—–-]\s+|\s*;\s*/)[0].trim())
+ const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
  return [...dieta,...itens,...manuais].filter(Boolean)
 }
 const sinaisResumo=(s:LeitoState)=>{
