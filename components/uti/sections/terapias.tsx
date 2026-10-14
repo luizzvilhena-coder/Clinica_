@@ -219,7 +219,7 @@ function AtbList({
   )
 }
 
-export function Terapias({ s, set, update, hoje }: SectionProps) {
+export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
@@ -239,14 +239,14 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title="Terapias e Suportes">
-      <div className="grid grid-cols-2 gap-1.5 items-end">
+    <Section index={1} title={{dieta:"Dieta",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de oxigênio e desmame ventilatório"}[part]}>
+      {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
         {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Livre','Geral','Branda','Pastosa','Líquida','Líquida restrita','Líquida completa','Hipossódica','Para hipertenso','Diabética','Para diabético','Renal','Renal (DRC)','Renal conservadora','Renal para hemodiálise','Hipoglicídica','Hipocalórica','Normocalórica','Hipercalórica','Normoproteica','Hiperproteica','Hipoproteica','Hipolipídica','Rica em fibras','Pobre em resíduos','Constipante','Laxativa','Sem lactose','Sem glúten','Baixo teor de potássio','Baixo teor de fósforo','Restrição hídrica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
       </div>
-      {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field>}
+      {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field></>}}
 
-      <div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
+      {part==="hidratacao"&&<div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}
@@ -279,11 +279,11 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
         )}
         <Alert tone="info">Avaliar diurese</Alert>
         </div>
-      </div>
+      </div>}
 
 
 
-      <div className="space-y-2 rounded-md border border-amber-500/35 bg-amber-500/5 p-2">
+      {part==="dva"&&<div className="space-y-2 rounded-md border border-amber-500/35 bg-amber-500/5 p-2">
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim})}/>
           {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque"/>}
@@ -313,6 +313,8 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           })}</div>
           <Grid><Field label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field label={s.dvaSim&&!String(s.lactato||'').trim()?'Lactato * (pendente)':'Lactato'}><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
+      </div>}
+      {part==="sedacao"&&<div className="space-y-2">
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
@@ -370,9 +372,9 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
             </div>
           })}</div>
         </div>}
-      </div>
+      </div>}
 
-      <div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+      {part==="oxigenio"&&<div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
@@ -412,15 +414,10 @@ export function Terapias({ s, set, update, hoje }: SectionProps) {
           </div>
         </div>
       </details>}
-      </div>
-      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>
+      </div>}
+      {part==="sedacao"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
 
-      <div className="space-y-2">
-        <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />
-        <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim) => set({ hdSim })}>
-          <TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt) => set({ hdTxt })} placeholder="Valor / UF em ml" />
-        </YesNo>
-      </div>
+      {part==="oxigenio"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
     </Section>
   )
 }
