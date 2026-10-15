@@ -192,7 +192,7 @@ export function Painel() {
     }, 180)
   }
   const irParaLeito = (n: number) => {
-    setLeitoAtivo(null)
+    setLeitoAtivo(n)
     setLeitoSelecionado(n)
     setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
@@ -200,6 +200,7 @@ export function Painel() {
     window.setTimeout(() => {
       deslizarPara(n)
       window.setTimeout(() => deslizarPara(n), 180)
+      window.setTimeout(() => deslizarPara(n), 400)
     }, 90)
   }
 
