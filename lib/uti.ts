@@ -109,6 +109,7 @@ export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observa
 export type LeitoState = {
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string}>;
  rassProfundoNecessario?:boolean;
+ camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;

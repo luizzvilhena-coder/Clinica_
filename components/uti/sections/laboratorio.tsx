@@ -98,54 +98,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
 
 
 
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
-        <Field label="Data">
-          <TextInput type="date" value={s.rxData} onChange={(rxData) => set({ rxData })} />
-        </Field>
-        <Field label="Achados da radiografia">
-          <TextArea
-            value={s.rxAchados}
-            onChange={(rxAchados) => set({ rxAchados })}
-            placeholder="Descreva os achados da radiografia..."
-          />
-        </Field>
-      </YesNo>
 
-      <YesNo label="Tomografia" value={s.tcSim} onChange={(tcSim) => set({ tcSim })}>
-        {TC.map((t) => {
-          const reg = s.tc[t.k]
-          const setReg = (patch: Partial<typeof reg>) =>
-            update((p) => ({ ...p, tc: { ...p.tc, [t.k]: { ...p.tc[t.k], ...patch } } }))
-          return (
-            <div key={t.k} className="flex items-center gap-3">
-              <div className="w-28 shrink-0">
-                <Checkbox checked={reg.on} onChange={(on) => setReg({ on })}>
-                  {t.label}
-                </Checkbox>
-              </div>
-              <TextInput
-                type="date"
-                aria-label={`Data tomografia ${t.label}`}
-                value={reg.data}
-                onChange={(data) => setReg({ data })}
-              />
-            </div>
-          )
-        })}
-        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-          <strong className="text-sm">Outras tomografias</strong>
-          {(s.tcOutros ?? [{ texto:'', data:'' }]).map((item, i, arr) => <div key={i} className="grid gap-2 sm:grid-cols-2">
-            <TextInput value={item.texto} onChange={(texto)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],texto};if(i===list.length-1&&texto.trim())list.push({texto:'',data:''});return {...p,tcOutros:list}})} placeholder={`Outro exame ${i+1}`} />
-            <TextInput type="date" value={item.data} onChange={(data)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],data};return {...p,tcOutros:list}})} />
-          </div>)}
-        </div>
-        <TextArea
-          aria-label="Laudo das tomografias"
-          value={s.tcLaudo}
-          onChange={(tcLaudo) => set({ tcLaudo })}
-          placeholder="Laudo / descrição das tomografias"
-        />
-      </YesNo></div>
     </Section>
   )
 }
