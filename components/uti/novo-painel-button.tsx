@@ -46,7 +46,7 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => Promise<void>
               </h2>
               <p className="text-sm text-muted-foreground">
                 {step === 1
-                  ? 'Os 10 leitos serão apagados deste aparelho e do Supabase, inclusive nos outros dispositivos.'
+                  ? 'Os 9 leitos serão apagados deste aparelho e do Supabase, inclusive nos outros dispositivos.'
                   : 'Esta ação não pode ser desfeita. Os dados de todos os leitos serão perdidos.'}
               </p>
             </div>
