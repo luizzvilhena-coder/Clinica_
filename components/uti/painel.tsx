@@ -249,14 +249,14 @@ export function Painel() {
             <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field>
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card p-3">
-          <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
-          <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Leito de origem" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
+        <section className="rounded-lg border border-border bg-card px-2 py-2">
+          <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos</h2>
+          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde “Supabase: salvo” nos leitos.</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Leito de destino" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
-            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="min-h-10 rounded-md bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
+            <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
+            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
