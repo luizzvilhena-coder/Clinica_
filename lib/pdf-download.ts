@@ -52,7 +52,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
    if(e.label&&lines.length&&c.title!=='Identificação')lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
-   const itemLines=wrap('- '+e.text,cw-14,false,inLab?9:11)
+   const itemLines=String(e.text||'').split(/\r?\n/).flatMap(part=>wrap('- '+part,cw-14,false,inLab?9:11))
    itemLines.forEach(t=>lines.push({t,b:false,lab:inLab,accent:inAccent}))
   }
   return {title:c.title,lines}
