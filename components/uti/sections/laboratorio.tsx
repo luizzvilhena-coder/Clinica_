@@ -44,7 +44,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
   const historico=s.labHistory||[]
 
   return (
-    <Section index={3} title="Laboratório e Imagem">
+    <Section index={3} title="Laboratório e imagens">
       <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
         <strong className="text-xs">Culturas · cadastro compacto</strong>
         <div className="flex items-center gap-2">

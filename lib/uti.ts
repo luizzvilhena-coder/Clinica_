@@ -103,7 +103,9 @@ export type ProbKey = (typeof PROBLEMAS)[number]['k']
 export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transferência interna' | 'Transferência à UTI' | 'Alta'
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
+export type EvolucaoClinicaRegistro = { data:string; turno:'Diurno'|'Noturno'; texto:string; salvoEm:string; paciente:string }
 export type LeitoState = {
+  evolucoesClinicas?: EvolucaoClinicaRegistro[];
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
