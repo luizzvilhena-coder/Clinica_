@@ -176,7 +176,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       }
       const qs=new URLSearchParams({numero:String(numero),geracao:String(generationRef.current),hospital,data:hoje,turno})
       const response=await fetch('/api/leito?'+qs.toString(),{method:'DELETE'})
-      if(!response.ok)throw Error('Não foi possível arquivar o paciente. O leito não foi apagado.')
+      if(!response.ok){const body=await response.json().catch(()=>({}));throw Error((body?.error||'Não foi possível arquivar o paciente.')+' O leito não foi apagado.')}
       removeLeito(numero)
       localStorage.removeItem('uti-painel:modified-'+numero)
       setState(createLeito())
@@ -227,7 +227,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     if(!s.nomeCompleto?.trim()||!s.dataNascimento){setHistoricoErro('Informe nome completo e data de nascimento antes de salvar.');return}
     try{
       const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
-      if(!r.ok)throw Error('Não foi possível salvar no histórico')
+      if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body?.error||'Não foi possível salvar no histórico')}
       await listarHistorico()
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao arquivar')}
   }

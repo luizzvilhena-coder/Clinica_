@@ -1,5 +1,6 @@
 'use client'
 
+import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
 import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
@@ -22,9 +23,12 @@ export function Field({
   className?: string
 }) {
   const [visitedEmpty,setVisitedEmpty]=useState(true)
+  const control=Children.toArray(children).find(child=>isValidElement(child)&&'value' in (child.props as object))
+  const currentValue=control&&isValidElement(control)?(control.props as {value?:unknown}).value:undefined
+  const showRequired=currentValue===undefined?visitedEmpty:String(currentValue??'').trim()===''
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
-      <span className="text-[9px] font-medium text-foreground">{label}{visitedEmpty&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
+      <span className="text-[9px] font-medium text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
