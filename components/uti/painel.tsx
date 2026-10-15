@@ -159,10 +159,12 @@ export function Painel() {
     const faixa = carrosselRef.current
     const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
     if (!faixa || !coluna) return
-    // offsetLeft is relative to the positioned ancestor, so use bounding rectangles
-    // to align the entire target column with the left edge of the carousel.
-    const left = faixa.scrollLeft + coluna.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft
-    faixa.scrollTo({ left, behavior: 'instant' })
+    // Measure both elements in the same coordinate system (works with CSS zoom).
+    const faixaRect = faixa.getBoundingClientRect()
+    const colunaRect = coluna.getBoundingClientRect()
+    const centro = colunaRect.left + colunaRect.width / 2 - (faixaRect.left + faixaRect.width / 2)
+    const destino = faixa.scrollLeft + centro
+    faixa.scrollTo({ left: Math.max(0, destino), behavior: 'instant' })
     topoDaFaixa()
   }
   const aoDeslizar = () => {
@@ -188,10 +190,14 @@ export function Painel() {
   }
   const irParaLeito = (n: number) => {
     setLeitoAtivo(null)
+    setLeitoSelecionado(n)
     setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
-    // Wait for the closed-column layout before positioning the carousel.
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => deslizarPara(n)))
+    // The portal unlocks document scrolling after closing; wait for layout to settle.
+    window.setTimeout(() => {
+      deslizarPara(n)
+      window.setTimeout(() => deslizarPara(n), 180)
+    }, 90)
   }
 
   return (
@@ -276,7 +282,7 @@ export function Painel() {
               <div className="flex-1"><b className="text-lg">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
               <button type="button" onClick={()=>setNavegador(false)} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
-            <div className="mb-2 grid grid-cols-5 gap-1">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold "+(leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
+            <div className="mb-2 grid grid-cols-5 gap-1">{LEITOS.map(n=><button key={n} type="button" onClick={()=>irParaLeito(n)} className={"h-8 rounded-md border text-[11px] font-bold "+(leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
             {leitoSelecionado && resumo ? <div className="space-y-1.5">
               <div className="rounded-md border bg-muted/30 p-1.5 text-xs"><div className="font-bold">LEITO {String(leitoSelecionado).padStart(2,'0')}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="grid min-w-0 grid-cols-2 gap-1 lg:grid-cols-3 [&>*]:min-w-0 [&_*]:break-words">
