@@ -1,0 +1,28 @@
+import {NextResponse} from 'next/server'
+export const runtime='nodejs'
+const tipos=['identificacao','prescricao','controles','ventilador'] as const
+export async function POST(request:Request){
+ try{
+ const key=process.env.OPENAI_API_KEY
+ if(!key)return NextResponse.json({error:'Leitura por IA indisponível: configure OPENAI_API_KEY no servidor.'},{status:503})
+ const body=await request.json()
+ if(!tipos.includes(body.tipo)||typeof body.imagem!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(body.imagem)||body.imagem.length>11_000_000)return NextResponse.json({error:'Foto ou tipo inválido (máximo 8 MB).'},{status:400})
+ const labels:Record<string,string>={
+ identificacao:'Extraia apenas nomeCompleto, idade (anos), dataNascimento (AAAA-MM-DD) e prontuario.',
+ prescricao:'Extraia itens da prescrição como strings completas incluindo dose, via, frequência e horários, se legíveis. Não deduza medicações nem doses.',
+ controles:'Extraia campos temp (°C), glicemiaValor (mg/dL), svdDebito (diurese total em mL), balanco (balanço líquido em mL). Para PA, FC, FR, SpO2, horários e outros controles, coloque em observacoes com unidade e horário. Não calcule balanço se entradas/saídas incompletas.',
+ ventilador:'Extraia vmModo (somente PSV, VCV ou PCV se explícito) e vmParams (texto com FiO2, PEEP, FR, VC, PS, pressão inspiratória e valores identificados; distinga configurado de monitorado).'
+ }
+ const prompt='Você lê fotos clínicas para revisão humana, não toma decisões clínicas. '+labels[body.tipo]+' Retorne somente JSON com campos (objeto de strings), itens (array de strings) e observacoes (array de strings). Não invente dados, não converta valores duvidosos, omita campos ilegíveis. Para identificação, nunca confunda nome do médico com o paciente. Para controles, não confunda medidas pontuais com médias ou totais. Informe incertezas em observacoes.'
+ const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_VISION_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:prompt},{role:'user',content:[{type:'text',text:'Leia a imagem e extraia os dados visíveis para conferência.'},{type:'image_url',image_url:{url:body.imagem,detail:'high'}}]}],max_tokens:1800})})
+ if(!res.ok)return NextResponse.json({error:'Serviço de leitura indisponível ('+res.status+'). Tente novamente.'},{status:502})
+ const json=await res.json()
+ const data=JSON.parse(json.choices?.[0]?.message?.content||'{}')
+ const fields=data.campos&&typeof data.campos==='object'?data.campos:{}
+ const allowed:Record<string,string[]>={identificacao:['nomeCompleto','idade','dataNascimento','prontuario'],prescricao:[],controles:['temp','glicemiaValor','svdDebito','balanco'],ventilador:['vmModo','vmParams']}
+ const campos=Object.fromEntries(Object.entries(fields).filter(([k,v])=>allowed[body.tipo].includes(k)&&typeof v==='string').map(([k,v])=>[k,String(v).slice(0,1500)]))
+ const itens=Array.isArray(data.itens)?data.itens.filter((x:unknown)=>typeof x==='string').slice(0,60).map((x:string)=>x.slice(0,500)):[]
+ const observacoes=Array.isArray(data.observacoes)?data.observacoes.filter((x:unknown)=>typeof x==='string').slice(0,30).map((x:string)=>x.slice(0,400)):[]
+ return NextResponse.json({campos,itens,observacoes},{headers:{'Cache-Control':'no-store'}})
+ }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
+}
