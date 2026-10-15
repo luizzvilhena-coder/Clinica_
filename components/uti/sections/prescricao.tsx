@@ -47,6 +47,37 @@ function interpretarPrescricao(texto:string):MedicamentoImportado[]{
  })
 }
 function resumir(m:MedicamentoImportado){return [m.nome,m.apresentacao,m.quantidade,m.via,m.frequencia,m.horarios,m.status==='PROGRAMADO'?'':m.status].filter(Boolean).join(' — ').toLocaleUpperCase('pt-BR')}
+function normalizar(v:string){return v.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim()}
+const aliases:Record<string,string>={MIDAZOAM:'MIDAZOLAM',MIDAZOLAN:'MIDAZOLAM',DORMONID:'MIDAZOLAM',DORMICUM:'MIDAZOLAM'}
+function nomeCanonico(v:string){
+ const n=normalizar(v).replace(/^(ANTIBIOTICO|PROFILAXIA TEV|PROFILAXIA LAMG)\\s+/,'')
+ const primeiro=n.split(' ')[0]||''
+ return aliases[primeiro]||primeiro
+}
+function dadosPrescricao(v:string){
+ const n=normalizar(v)
+ const dose=n.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)?.[0]||''
+ const via=n.match(/\\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|INALATORIA|TOPICA)\\b/)?.[0]||''
+ const freq=n.match(/\\b\\d{1,2}\\s*\\/\\s*\\d{1,2}\\s*H\\b/)?.[0]||''
+ const continua=/\\b(?:VAZAO|INFUSAO CONTINUA|ML H|BIC|BOMBA)\\b/.test(n)
+ const sos=/\\b(?:SOS|SN|SE NECESSARIO|ACM)\\b/.test(n)
+ return {dose,via,freq,continua,sos}
+}
+function verificarDuplicidade(m:MedicamentoImportado,existentes:string[]){
+ const nome=nomeCanonico(m.nome)
+ if(!nome||nome.length<4)return {tipo:'revisar' as const,comparacao:''}
+ const iguais=existentes.filter(v=>nomeCanonico(v)===nome||normalizar(v).split(' ').includes(nome))
+ if(!iguais.length)return {tipo:'novo' as const,comparacao:''}
+ const novo=dadosPrescricao(resumir(m))
+ const exato=iguais.find(v=>{
+  const a=dadosPrescricao(v)
+  if(a.continua!==novo.continua||a.sos!==novo.sos)return false
+  if(!a.dose||!novo.dose||!a.via||!novo.via)return false
+  return a.dose===novo.dose&&a.via===novo.via&&a.freq===novo.freq
+ })
+ if(exato)return {tipo:'duplicado' as const,comparacao:exato}
+ return {tipo:'divergencia' as const,comparacao:iguais[0]}
+}
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
 export function Prescricao({ s, update }: SectionProps) {
   const [colarAberto,setColarAberto]=useState(false)
@@ -58,6 +89,8 @@ export function Prescricao({ s, update }: SectionProps) {
   const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroVia === 'venosa' && s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
   const autoComHidratacao = hidratacao && !auto.some(x => x.startsWith('Hidratação')) ? [...auto, hidratacao] : auto
   const todos = [...autoComHidratacao, ...manuais]
+  const existentes=[...autoComHidratacao,...manuais]
+  const avaliacoes=importados.map(m=>verificarDuplicidade(m,existentes))
 
   return (
     <Section index={4} title="Prescrição Médica">
@@ -66,17 +99,19 @@ export function Prescricao({ s, update }: SectionProps) {
         {colarAberto&&<div className="mt-2 grid gap-2">
           <label className="text-xs font-semibold">Cole a prescrição completa, uma medicação por linha</label>
           <textarea rows={7} value={textoColado} onChange={e=>setTextoColado(e.target.value)} className="w-full rounded border bg-background p-2 text-sm" placeholder="LOSARTANA 50 MG — 1 CP VO 12/12H"/>
-          <button type="button" className="rounded bg-sky-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{setImportados(interpretarPrescricao(textoColado));setRevisao(true)}}>Ler e organizar medicamentos</button>
+          <button type="button" className="rounded bg-sky-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{setImportados(interpretarPrescricao(textoColado).map(m=>({...m,selecionado:verificarDuplicidade(m,existentes).tipo==='novo'})));setRevisao(true)}}>Ler e organizar medicamentos</button>
           {revisao&&<div className="grid gap-2">
             <p className="text-xs font-semibold">CONFIRA TODOS OS ITENS ANTES DE IMPORTAR. LEITURA AUTOMÁTICA POR PADRÕES, NÃO É VALIDAÇÃO FARMACOLÓGICA.</p>
             {importados.map((m,i)=><div key={i} className="grid gap-1 rounded border p-2 text-xs">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={m.selecionado} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,selecionado:e.target.checked}:x))}/><b>{m.revisar?'⚠ CONFERIR — ':''}{m.status}</b></label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={m.selecionado} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,selecionado:e.target.checked}:x))}/><b>{m.revisar?'⚠ CONFERIR — ':''}{avaliacoes[i]?.tipo==='duplicado'?'JÁ EXISTE — NÃO IMPORTAR':avaliacoes[i]?.tipo==='divergencia'?'DIVERGÊNCIA — CONFERIR':avaliacoes[i]?.tipo==='revisar'?'IDENTIFICAÇÃO INCERTA':m.status}</b></label>
               <input aria-label={'Resumo do medicamento '+(i+1)} value={resumir(m)} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,nome:e.target.value,apresentacao:'',quantidade:'',via:'',frequencia:'',horarios:'',status:'PROGRAMADO',revisar:false}:x))} className="w-full rounded border bg-background px-2 py-1.5 text-xs"/>
+              {avaliacoes[i]?.comparacao&&<span className="break-words font-semibold text-amber-700 dark:text-amber-300">CADASTRADO: {avaliacoes[i].comparacao}</span>}
               <span className="break-words text-muted-foreground">ORIGINAL: {m.original}</span>
             </div>)}
             <button type="button" className="rounded bg-emerald-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{
-              const itens=importados.filter(m=>m.selecionado).map(resumir).filter(Boolean)
-              if(!itens.length)return
+              const itens=importados.filter((m,i)=>m.selecionado&&avaliacoes[i]?.tipo!=='duplicado').map(resumir).filter(Boolean)
+              if(!itens.length){window.alert('Nenhum medicamento novo selecionado. Duplicatas idênticas não são importadas.');return}
+              if(importados.some((m,i)=>m.selecionado&&avaliacoes[i]?.tipo==='divergencia')&&!window.confirm('Há medicamentos com mesmo nome e esquema diferente. Confirme que não é uma duplicidade indevida. Deseja continuar?'))return
               if(!window.confirm('Confirmar a importação dos medicamentos selecionados? Confira dose, via, horários e status antes de utilizar.'))return
               update(p=>({...p,prescManual:[...p.prescManual.filter(t=>t.trim()),...itens]}))
               setRevisao(false);setColarAberto(false);setTextoColado('');setImportados([])
