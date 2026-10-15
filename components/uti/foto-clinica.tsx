@@ -56,7 +56,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
    const taxaRinger=textoRinger?.match(/\b(\d+(?:[.,]\d+)?)\s*ml\s*\/\s*h\b/i)?.[1]||''
    const extraHidro=(!patch.hidroSol&&ringerSol&&(!old.hidroVia||!old.hidroSol))?{hidroVia:'venosa' as const,hidroSol:ringerSol,...(taxaRinger?{hidroMlH:taxaRinger}:{})}:{}
    const teve=terapias.find(x=>x.tipo==='tev'&&/profilax/i.test(x.texto))
-   const lamg=terapias.find(x=>x.tipo==='lamg')
+   const lamg=terapias.find(x=>x.tipo==='lamg'&&/profilax|lamg/i.test(x.texto))
    const dvas=terapias.filter(x=>x.tipo==='dva')
    const sedativos=terapias.filter(x=>x.tipo==='sedo')
    const dvaPatch=Object.fromEntries(dvas.map(x=>[x.nome,{...(old.dva?.[x.nome]||{conc:'',vazao:''}),...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))

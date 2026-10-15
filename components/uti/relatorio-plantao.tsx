@@ -1,6 +1,6 @@
 'use client'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, SEDATIVOS, condutasAutomaticas, prescricaoAuto, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, condutasAutomaticas, prescricaoAuto, itemDeHorario, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -22,7 +22,7 @@ const resumoPrescricao=(s:LeitoState)=>{
  const itens=prescricaoAuto(s).filter(x=>!/^Dieta:|^Dieta zero/i.test(x)).map(x=>x.replace(/^Profilaxia (?:TEV|LAMG):\s*/i,'').replace(/^Antibiótico:\s*/i,'').replace(/\s*\(Início:.*?\)/gi,'').trim()).filter(Boolean)
  const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
  const hidratacaoVazao=s.hidroMlH?` — Vazão: ${s.hidroMlH} ml/h`:''
- return [...dieta,...itens.map(x=>/^Hidratação/i.test(x)?x+hidratacaoVazao:x),...manuais].filter(Boolean)
+ return [...itens.map(x=>/^Hidratação/i.test(x)?x+hidratacaoVazao:x),...manuais].filter(itemDeHorario)
 }
 const sinaisResumo=(s:LeitoState)=>{
  const pa=s.pa||'';const fc=s.fc||''

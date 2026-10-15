@@ -692,9 +692,18 @@ export function juntarPrescricao(auto:string[],manuais:string[]):string[]{
   // Não suprimir registros de regimes diferentes: só rótulos sem dose/vazão.
   return !/^[A-Za-zÀ-ÿ ]+$/.test(item.trim())
  })
- return prescricaoSemDuplicatas([...limpo,...man]).map(normalizarAdministracaoPrescricao).map(resumirPrescricao)
+ return prescricaoSemDuplicatas([...limpo,...man]).map(normalizarAdministracaoPrescricao)
 }
 
+export function itemPontualOuCondicional(v:string):boolean {
+ const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+ return /\b(SOS|SN|ACM|AGORA|STAT|IMEDIATO)\b|S\/N|DOSE UNICA|BOLUS UNICO|UMA VEZ|SE NECESSARIO|A CRITERIO MEDICO/.test(t)
+}
+export function itemDeHorario(v:string):boolean {
+ if(itemPontualOuCondicional(v))return false
+ const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+ return /\b(BIC|INFUSAO CONTINUA|CONTINUO|VAZAO|APRAZAMENTO)\b|ML\s*\/\s*H|\b(?:[468]|12|24)\s*\/\s*(?:[468]|12|24)\s*H?\b|A CADA\s+\d+\s*H|\b\d{1,2}:\d{2}\b/.test(t)
+}
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao && ['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) ? ' — '+s.dietaVazao+' ml/h' : ''}`)
