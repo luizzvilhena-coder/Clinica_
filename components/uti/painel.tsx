@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
@@ -16,6 +16,8 @@ import { EvolucaoPlantaoButton } from './evolucao-plantao'
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 
 export function Painel() {
+  const carrosselRef = useRef<HTMLElement | null>(null)
+  const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
@@ -146,11 +148,36 @@ export function Painel() {
     setResumo(dados)
   }
 
+  const deslizarPara = (n: number) => {
+    const faixa = carrosselRef.current
+    const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
+    if (!faixa || !coluna) return
+    faixa.scrollTo({ left: coluna.offsetLeft - faixa.offsetLeft - faixa.clientLeft, behavior: 'smooth' })
+    if (window.matchMedia('(max-width: 639px)').matches) {
+      setLeitoAtivo(null)
+      faixa.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+  const aoDeslizar = () => {
+    if (!window.matchMedia('(max-width: 639px)').matches) return
+    if (rolagemTimer.current) clearTimeout(rolagemTimer.current)
+    rolagemTimer.current = setTimeout(() => {
+      const faixa = carrosselRef.current
+      if (!faixa) return
+      const colunas = Array.from(faixa.querySelectorAll<HTMLElement>('[data-leito-coluna]'))
+      const atual = colunas.reduce<HTMLElement | null>((melhor, coluna) => !melhor || Math.abs(coluna.offsetLeft - faixa.offsetLeft - faixa.scrollLeft) < Math.abs(melhor.offsetLeft - faixa.offsetLeft - faixa.scrollLeft) ? coluna : melhor, null)
+      const numero = Number(atual?.dataset.leitoColuna)
+      if (numero && leitoAtivo !== null && numero !== leitoAtivo) {
+        setLeitoAtivo(null)
+        faixa.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }, 160)
+  }
   const irParaLeito = (n: number) => {
     setLeitoAtivo(n)
     setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
-    window.setTimeout(() => document.getElementById(`leito-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+    window.setTimeout(() => { deslizarPara(n); document.getElementById(`leito-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 50)
   }
 
   return (
@@ -219,9 +246,10 @@ export function Painel() {
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
-        <section aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overscroll-x-contain rounded-lg border border-border/50 p-2 [scrollbar-width:thin] touch-auto">
+        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · DESLIZE PARA OS LADOS</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
+        <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-proximity items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
         {LEITOS.map((n) => (
-          <div key={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
