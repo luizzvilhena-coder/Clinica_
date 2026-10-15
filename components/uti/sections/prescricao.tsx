@@ -39,9 +39,9 @@ function interpretarPrescricao(texto:string):MedicamentoImportado[]{
   const dose=linha.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)
   const qtd=linha.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:CP|COMPRIMIDOS?|AMP|AMPOLAS?|FR|FRASCOS?|GOTAS?)\\b/)
   const via=linha.match(/\\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|IN|INALATÓRIA|TÓPICA)\\b/)
-  const frequencia=linha.match(/\\b(?:\\d{1,2}\\s*\\/\\s*\\d{1,2}\\s*H|\\d{1,2}\\s*X\\s*\\/\\s*DIA|\\d{1,2}\\s*X\\s*AO\\s*DIA|DOSE ÚNICA)\\b/)
+  const frequencia=linha.match(/\\b(?:\\d{1,2}\\s*\[/]\\s*\\d{1,2}\\s*H|\\d{1,2}\\s*X\\s*\[/]\\s*DIA|\\d{1,2}\\s*X\\s*AO\\s*DIA|DOSE ÚNICA)\\b/)
   const horarios=linha.match(/\\b(?:ÀS?\\s*)?\\d{1,2}:\\d{2}(?:\\s*[,/;-]\\s*\\d{1,2}:\\d{2})*\\b/)
-  const status=/\\b(?:SUSPENS[OA]|SUSPENDER|NÃO ADMINISTRAR)\\b/.test(linha)?'SUSPENSO':/\\b(?:SOS|S\\/?N|SE NECESSÁRIO|ACM|SE DOR)\\b/.test(linha)?'SE NECESSÁRIO':'PROGRAMADO'
+  const status=/\\b(?:SUSPENS[OA]|SUSPENDER|NÃO ADMINISTRAR)\\b/.test(linha)?'SUSPENSO':/\\b(?:SOS|S\[/]?N|SE NECESSÁRIO|ACM|SE DOR)\\b/.test(linha)?'SE NECESSÁRIO':'PROGRAMADO'
   const nome=linha.split(/\\s+[-–—:]\\s+|\\s+\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)[0].trim()
   return {original,nome,apresentacao:dose?.[0]||'',quantidade:qtd?.[0]||'',via:via?.[0]||'',frequencia:frequencia?.[0]||'',horarios:horarios?.[0]||'',status,revisar:!nome||!dose||!via||(!frequencia&&!horarios&&status==='PROGRAMADO'),selecionado:true}
  })
@@ -58,7 +58,7 @@ function dadosPrescricao(v:string){
  const n=normalizar(v)
  const dose=n.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)?.[0]||''
  const via=n.match(/\\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|INALATORIA|TOPICA)\\b/)?.[0]||''
- const freq=n.match(/\\b\\d{1,2}\\s*\\/\\s*\\d{1,2}\\s*H\\b/)?.[0]||''
+ const freq=n.match(/\\b\\d{1,2}\\s*\[/]\\s*\\d{1,2}\\s*H\\b/)?.[0]||''
  const continua=/\\b(?:VAZAO|INFUSAO CONTINUA|ML H|BIC|BOMBA)\\b/.test(n)
  const sos=/\\b(?:SOS|SN|SE NECESSARIO|ACM)\\b/.test(n)
  return {dose,via,freq,continua,sos}
