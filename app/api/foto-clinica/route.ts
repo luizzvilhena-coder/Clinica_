@@ -1,5 +1,63 @@
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
+
+// Etapa deterministica: recupera campos estruturados mesmo quando o modelo
+// devolve dieta, agua por sonda ou solucao venosa apenas em "itens".
+function estruturarPrescricao(campos:Record<string,string>,itens:string[],observacoes:string[]){
+ const out={...campos}
+ const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const extras:string[]=[]
+ const remaining:string[]=[]
+ for(const raw of itens){
+  const txt=norm(raw)
+  const agua=txt.match(/(?:agua\s+(?:livre\s+)?(?:por\s+)?(?:sng|sne|sonda)|(?:sng|sne)\s+agua)/)
+  const dieta=/\bdieta\s+enteral\b/.test(txt)
+  const ringer=txt.match(/\bringer\s+(simples|lactato|lactado)\b/)
+  if(dieta&&!out.dietaVia)out.dietaVia='Enteral'
+  if(agua){
+   const dose=txt.match(/\b(\d+(?:[.,]\d+)?)\s*ml\b/)
+   const freq=txt.match(/\b(\d{1,2})\s*\/\s*\1\s*h\b/)
+   if(!out.hidroVia)out.hidroVia='oral_gavagem'
+   if(!out.hidroSol)out.hidroSol='Água livre'
+   if(dose&&!out.hidroDoseMl)out.hidroDoseMl=dose[1].replace(',','.')
+   if(freq&&!out.hidroIntervaloH)out.hidroIntervaloH=freq[1]
+   // Nao converta dose por sonda em taxa de dieta ou total aferido.
+   if(dieta&&!out.dietaTipo)delete out.dietaTipo
+   const resto=raw.replace(/dieta\s+enteral\s*:?/i,'').replace(/\+?\s*agua\s+(?:livre\s+)?(?:por\s+)?(?:sng|sne|sonda)[\s\S]*/i,'').trim()
+   if(resto)extras.push('Revisar texto de dieta: '+resto)
+   continue
+  }
+  if(dieta&&/^\s*dieta\s+enteral\s*:?\s*$/i.test(raw))continue
+  if(ringer){
+   if(!out.hidroVia&&!out.hidroSol){
+    out.hidroVia='venosa'
+    out.hidroSol=ringer[1]==='simples'?'Ringer Simples (RS)':'Ringer Lactato (RL)'
+    const taxa=txt.match(/\b(\d+(?:[.,]\d+)?)\s*ml\s*\/\s*h\b/)
+    if(taxa&&!out.hidroMlH)out.hidroMlH=taxa[1].replace(',','.')
+   }else if(out.hidroVia!=='venosa'||(out.hidroSol&&!norm(out.hidroSol).includes(ringer[1]))){
+    extras.push('Outra solucao venosa a conferir: '+raw)
+   }
+   // Nao perder volume do frasco ou orientacoes da infusao.
+   extras.push('Detalhes da hidratacao: '+raw)
+   continue
+  }
+  remaining.push(raw)
+ }
+ // Corrige respostas que colocam agua por sonda como "tipo de dieta".
+ if(out.dietaTipo&&/agua\s+(?:por\s+)?(?:sng|sne|sonda)/i.test(norm(out.dietaTipo))){
+  const t=norm(out.dietaTipo)
+  if(!out.hidroVia)out.hidroVia='oral_gavagem'
+  if(!out.hidroSol)out.hidroSol='Água livre'
+  const dose=t.match(/(\d+(?:[.,]\d+)?)\s*ml/)
+  const freq=t.match(/(\d{1,2})\s*\/\s*\1\s*h/)
+  if(dose&&!out.hidroDoseMl)out.hidroDoseMl=dose[1]
+  if(freq&&!out.hidroIntervaloH)out.hidroIntervaloH=freq[1]
+  delete out.dietaTipo
+  if(out.dietaVazao&&dose&&out.dietaVazao===dose[1])delete out.dietaVazao
+ }
+ return {campos:out,itens:remaining,observacoes:[...observacoes,...extras]}
+}
+
 const tipos=['identificacao','prescricao','controles','ventilador'] as const
 export async function POST(request:Request){
  try{
@@ -38,6 +96,7 @@ export async function POST(request:Request){
  const fcAfericoes=body.tipo==='controles'&&Array.isArray(data.fcAfericoes)?data.fcAfericoes.filter((n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=20&&n<=260).slice(0,48):[]
  const paAfericoes=body.tipo==='controles'&&Array.isArray(data.paAfericoes)?data.paAfericoes.filter((p:unknown)=>!!p&&typeof p==='object'&&Number.isFinite((p as {pas:number}).pas)&&Number.isFinite((p as {pad:number}).pad)).slice(0,48):[]
  if(body.tipo==='identificacao'&&!Object.keys(campos).length&&!observacoes.length)return NextResponse.json({error:'A IA não retornou nenhum dado de identificação. Confira o enquadramento e tente novamente; nada foi alterado.'},{status:422,headers:{'Cache-Control':'no-store'}})
- return NextResponse.json({campos,itens,observacoes,fcAfericoes,paAfericoes},{headers:{'Cache-Control':'no-store'}})
+ const estruturado=body.tipo==='prescricao'?estruturarPrescricao(campos,itens,observacoes):{campos,itens,observacoes}
+ return NextResponse.json({...estruturado,fcAfericoes,paAfericoes},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
 }
