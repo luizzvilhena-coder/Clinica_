@@ -28,8 +28,8 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  if(tipo==='identificacao'&&patch.dataNascimento&&/^\d{4}-\d{2}-\d{2}$/.test(patch.dataNascimento)){const dt=new Date(patch.dataNascimento+'T12:00:00');if(!Number.isNaN(dt.getTime())){const now=new Date();let age=now.getFullYear()-dt.getFullYear();if(now.getMonth()<dt.getMonth()||(now.getMonth()===dt.getMonth()&&now.getDate()<dt.getDate()))age--;patch.idade=String(age)}}
  if(tipo==='ventilador'&&patch.vmModo&&!['PSV','VCV','PCV'].includes(patch.vmModo.toUpperCase())){setErro('Modo não reconhecido. Corrija para PSV, VCV ou PCV.');return}
  if(tipo==='ventilador'&&patch.vmModo)patch.vmModo=patch.vmModo.toUpperCase()
- if(tipo==='controles'&&dados.observacoes?.length)patch.controlesFotoNotas=dados.observacoes.join(' | ')
- set(patch)}
+
+ set(patch as Partial<typeof s>)}
  setDados(null);setErro('Dados conferidos e enviados para o leito. Confira o status Supabase: salvo.')}
  return <div className="my-2 rounded-lg border border-sky-500/40 p-2 text-xs">
  <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" aria-label={'Fotografar '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
