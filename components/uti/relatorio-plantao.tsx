@@ -1,16 +1,15 @@
 'use client'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, ESPECIALIDADES, PENDENCIAS, SEDATIVOS, isPendenciaAtiva, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, condutasAutomaticas, prescricaoAuto, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
-import { downloadTextPdf } from '@/lib/pdf-download'
+import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
+const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
+const sentence=(v:string)=>String(v||'').toLocaleLowerCase('pt-BR').replace(/(^|[.!?]\s+)(\p{L})/gu,(_,prefix,letter)=>prefix+letter.toLocaleUpperCase('pt-BR'))
 const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]||c))
-const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(y,m-1,d)))}
-const ul=(a:string[])=>a.length?'<ul>'+a.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'<p>—</p>'
-const dataCurta=(iso:string)=>iso?iso.split('-').slice(1).reverse().join('/'):''
-const linhaLab=(s:LeitoState,hoje:string)=>{
- const itens=[['HB',s.hb],['HT',s.ht],['LEUCO',s.leuco],['PLAQ',s.plaquetas],['CR',s.creat],['UR',s.ureia],['NA',s.sodio],['K',s.potassio],['MG',s.magnesio],['TP',s.tp],['TTPA',s.ttpa],['INR',s.inr],['TGO',s.tgo],['TGP',s.tgp],['pH',s.gaso.ph],['pCO2',s.gaso.pco2],['HCO3',s.gaso.hco3]].filter(([,v])=>v)
- return itens.length?`${dataCurta(hoje)} — ${itens.map(([k,v])=>k+' '+v).join(' / ')}`:''
-}
+const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-');return y&&m&&d?`${d.padStart(2,'0')}/${m.padStart(2,'0')}/${y}`:iso}
+const ul=(a:string[],vazio='—')=>a.length?'<ul>'+a.map(x=>'<li>'+e(preserveCodes(sentence(x)))+'</li>').join('')+'</ul>':'<p>'+e(preserveCodes(sentence(vazio)))+'</p>'
+const dataCurta=(iso:string)=>iso?dataExt(iso):''
+const linhaLab=(s:LeitoState,_hoje:string)=>(s.outrosLaboratorios||'').trim()
 const linhaImagem=(s:LeitoState)=>{
  const tcs=[['TC crânio',s.tc.cranio],['TC tórax',s.tc.torax],['TC abdômen',s.tc.abdomen]].filter(([,r])=>(r as any).on).map(([n,r])=>`${n} ${dataCurta((r as any).data)}`)
  ;(s.tcOutros||[]).filter(x=>x.texto).forEach(x=>tcs.push(`${x.texto} ${dataCurta(x.data)}`))
@@ -18,34 +17,68 @@ const linhaImagem=(s:LeitoState)=>{
  if(s.rxSim)tcs.push(`RX ${dataCurta(s.rxData)}${s.rxAchados?' — '+s.rxAchados:''}`)
  return tcs.join(' / ')
 }
-function bloco(n:number,s:LeitoState,hoje:string){
- const pend=PENDENCIAS.filter(p=>isPendenciaAtiva(s,p,hoje)&&!s.checkout[`pend:${p}`]).map(p=>{
-   if(p==='Avaliação do especialista'){const esp=ESPECIALIDADES.filter(x=>s.especialistas?.[x]);return esp.length?`${p} — ${esp.join(', ')}`:p}
-   if(p==='Coleta/Solicitação de cultura')return s.pendCultura?`${p} — ${s.pendCultura}`:p
-   if(p==='Resultado de cultura')return [p,s.resultadoCultura,dataExt(s.resultadoCulturaData)].filter(x=>x&&x!=='—').join(' — ')
-   if(p==='Leito de enfermaria'&&s.altaEnfermariaData)return `${p} — data solicitada da alta: ${dataExt(s.altaEnfermariaData)}`
-   if(p==='Implantação de dispositivos'&&s.implantacaoDispositivosTxt)return `${p} — ${s.implantacaoDispositivosTxt}`
-   return p
- })
- const previa=ESPECIALIDADES.filter(x=>s.avaliacaoPreviaEspecialistas?.[x]).map(x=>{const d=s.avaliacaoPreviaDetalhes?.[x];return `${x}${d?.data?' — '+dataExt(d.data):''}${d?.conduta?' — '+d.conduta:''}`})
- const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — início ${dataExt(a.data)}`):[]
- const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome} — ${dataExt(a.data)} a ${dataExt(a.fim||'')}`):[]
- const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];return `${x} — ${dataExt(c.data)}${c.detalhe?' — '+c.detalhe:''}`})
- if(s.pendencias['Resultado de cultura']&&(s.resultadoCultura||s.resultadoCulturaData))culturas.push(`Resultado de cultura — ${dataExt(s.resultadoCulturaData)}${s.resultadoCultura?' — '+s.resultadoCultura:''}`)
- const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
- const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
+const resumoPrescricao=(s:LeitoState)=>{
+ const dieta=s.dietaVia?[s.dietaVia==='Zero'?'Dieta zero':'Dieta '+s.dietaVia]:[]
+ const itens=prescricaoAuto(s).filter(x=>!/^Dieta:|^Dieta zero/i.test(x)).map(x=>x.replace(/^Profilaxia (?:TEV|LAMG):\s*/i,'').replace(/^Antibiótico:\s*/i,'').replace(/\s*\(Início:.*?\)/gi,'').trim()).filter(Boolean)
+ const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
+ const hidratacaoVazao=s.hidroMlH?` — Vazão: ${s.hidroMlH} ml/h`:''
+ return [...dieta,...itens.map(x=>/^Hidratação/i.test(x)?x+hidratacaoVazao:x),...manuais].filter(Boolean)
+}
+const sinaisResumo=(s:LeitoState)=>{
+ const pa=s.pa||'';const fc=s.fc||''
+ const tendencia=(v:string)=>/tend[eê]ncia/i.test(v)?'T'+(/hiper|taqui|alta/i.test(v)?'↑':/hipo|bradi|baixa/i.test(v)?'↓':''): /hiper|taqui|alta/i.test(v)?'↑':/hipo|bradi|baixa/i.test(v)?'↓':''
+ const du=s.p6Integracoes?.diureseMl||s.svdDebito||''
+ const ev=s.evac==='sim'?'✓'+(s.evacAspecto?' '+s.evacAspecto:''):s.evac==='nao'?'✗':'—'
+ return ['DU '+(du?du+' mL':'—'),'BH '+(s.balanco||'—'),'PA '+(pa||'—')+' '+tendencia(pa),'FC '+(fc||'—')+' '+tendencia(fc),'GC '+(s.glicemiaValor||s.glicemia||'—'),'EV '+ev].join('  |  ')
+}
+function bloco(n:number,s:LeitoState,hoje:string,setor:string){
+ const pend=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
+  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
+ const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
+  const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
+ const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
+ if(s.dvaStop && s.dvaStopData)dva.push('STOP DVA — '+dataExt(s.dvaStopData))
+ const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo?.[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
+ if(s.sedoStop && s.sedoStopData)sed.push('STOP SEDAÇÃO — '+dataExt(s.sedoStopData))
  const lab=linhaLab(s,hoje)
  const imagem=linhaImagem(s)
- const disp:string[]=[]; if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))disp.push(`${s.o2Interface==='iot'?'IOT':'TQT'} — implementação ${dataExt(s.viaAereaImplante)} · troca ${dataExt(s.viaAereaTroca)}`)
- if(s.sngSim)disp.push(`SNG/SNE — implementação ${dataExt(s.sngImplante)} · troca ${dataExt(s.sngTroca)}`);if(s.svdSim)disp.push(`SVD — implementação ${dataExt(s.svdImplante)} · troca ${dataExt(s.svdTroca)}`);if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — implementação ${dataExt(s.cvcImplante)} · troca ${dataExt(s.cvcTroca)}`);if(s.outrosDispositivosSim)s.outrosDispositivos.filter(Boolean).forEach(x=>disp.push(x))
- return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${n===9?' — ISOLAMENTO':''}</h2><div class="cols">
- <div class="col"><h3>Identificação</h3><b>Diagnóstico</b><p>${e(s.diag||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Antecedentes pessoais</b><p>${e(s.antecedentes||'—')}</p><b>Alergias</b><p>${e(s.alergias||'—')}</p></div>
- <div class="col"><h3>Suporte / profilaxias</h3><b>Sedação</b>${ul(sed)}<b>Drogas vasoativas</b>${ul(dva)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'sim'):'',s.lamgSim?'LAMG: '+(s.lamgTxt||'sim'):''].filter(Boolean))}</div>
- <div class="col"><h3>Dispositivos / antimicrobianos</h3><b>Dispositivos</b>${ul(disp)}<b>ATB atuais</b>${ul(atb)}<b>ATB prévios</b>${ul(prev)}<b>Culturas</b>${ul(culturas)}</div>
- <div class="col"><h3>Laboratório / imagem</h3><b>Laboratório</b><p class="linha">${e(lab||'—')}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p><h3 class="sub">Pendências / condutas</h3><b>Avaliação prévia de especialistas</b>${ul(previa)}<b>Pendências não confirmadas</b>${ul(pend.map(x=>x.startsWith('Troca de antibiótico')?x+' — coletar culturas antes da troca, quando indicado':x))}<b>Condutas</b>${ul(s.condutas.filter(Boolean))}</div>\n <div class="col"><h3>Metas</h3>${ul((s.metas||[]).filter(Boolean))}</div>
+ const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
+ const disp:string[]=[]
+ if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))disp.push(`${s.o2Interface==='iot'?'TOT':'TQT'} — ${dataExt(s.viaAereaImplante)}${troca(s.viaAereaTroca)}`)
+ if(s.sngSim)disp.push(`SNG/SNE — ${dataExt(s.sngImplante)}${troca(s.sngTroca)}`)
+ if(s.svdSim)disp.push(`SVD — ${dataExt(s.svdImplante)}${troca(s.svdTroca)}`)
+ if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — ${dataExt(s.cvcImplante)}${troca(s.cvcTroca)}`)
+ if(s.outrosDispositivosSim)(s.outrosDispositivos||[]).filter(Boolean).forEach(x=>disp.push(x))
+ ;(s.p6Integracoes?.dispositivos||[]).filter(x=>!x.retirado).forEach(x=>disp.push([x.nome,x.local,x.data?dataExt(x.data):'',x.debito?'Débito '+x.debito+' mL':'',x.aspecto].filter(Boolean).join(' — ')))
+ return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${n===9?' — ISOLAMENTO':''}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
+ <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e((s.diag||'—').toLocaleUpperCase('pt-BR'))}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
+ <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
+ <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p></div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}</div>
+ <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}</div>
  </div></section>`
 }
-export function RelatorioPlantaoButton({plantao,hoje}:{plantao:Plantao;hoje:string}){
- const gerar=()=>{const html=Array.from({length:9},(_,i)=>{const x=loadLeito(i+1);return x?bloco(i+1,x.data,hoje):''}).join('');if(!html)return alert('Nenhum leito preenchido.');const w=window.open('','_blank');if(!w)return alert('Permita pop-ups para gerar o PDF.');w.document.write(`<!doctype html><html><head><title>Passagem de Plantão — UTI</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;font-size:8.6px;background:#fff}h1{font-size:18px;margin:0 0 2px;color:#0f3d66}.leito{page-break-inside:avoid;border:1.5px solid #94a3b8;border-radius:9px;margin:0 0 8px;padding:9px;background:#fff}h2{font-size:18px;margin:0 0 7px;color:#0f3d66;border-bottom:2px solid #dbeafe;padding-bottom:4px}.cols{display:grid;grid-template-columns:.95fr 1fr 1.12fr 1.25fr .85fr;gap:8px}.col{border-right:1px solid #e2e8f0;padding-right:7px;min-width:0}.col:last-child{border:0}h3{font-size:10.5px;margin:0 0 5px;color:#1d4ed8;text-transform:uppercase;letter-spacing:.02em}.sub{margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0}b{font-size:8px;color:#475569;text-transform:uppercase}p{margin:1px 0 5px;line-height:1.3}.linha{font-weight:600;color:#0f172a;word-break:break-word}ul{margin:1px 0 6px;padding-left:13px}li{margin-bottom:1px}</style></head><body><h1>Passagem de Plantão — UTI</h1><p>Data: ${dataExt(plantao.data||hoje)} · ${e(plantao.turno||'Turno não informado')}</p>${html}<script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);w.document.close()}
+export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
+ const gerar=()=>{
+  const beds=Array.from({length:9},(_,i)=>{
+   const stored=loadLeito(i+1)
+   if(!stored)return null
+   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor),'text/html')
+   const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
+    const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
+    const entries:{label:string;text:string}[]=[]
+    let label=''
+    for(const el of Array.from(col.querySelectorAll('b,p,li'))){
+     const text=el.textContent?.trim()||''
+     if(el.tagName==='B'){label=text;continue}
+     if(text){entries.push({label,text});label=''}
+    }
+    return {title,entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.label==='HIPÓTESE DIAGNÓSTICA'||item.label==='LABORATÓRIO'||item.label==='SINAIS VITAIS'?item.text:preserveCodes(sentence(item.text))}))}
+   })
+   return {title:'Leito '+String(i+1).padStart(2,'0')+(i===8?' — ISOLAMENTO':'')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):''),columns}
+  }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
+  if(!beds.length){alert('Nenhum leito preenchido.');return}
+  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje),beds)
+ }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }

@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, todayISO, type LeitoState } from '@/lib/uti'
+import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { NovoPainelButton } from './novo-painel-button'
@@ -16,10 +18,32 @@ export function Painel() {
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
   const [hospital,setHospital] = useState('')
+  const [metaErro,setMetaErro]=useState(false)
+  const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
+  const [popupHeight, setPopupHeight] = useState<number | null>(null)
+  const [popupTop, setPopupTop] = useState(0)
+  const [popupMounted, setPopupMounted] = useState(false)
+  useEffect(() => { setPopupMounted(true) }, [])
+  useEffect(() => {
+    if (!navegador) { setPopupHeight(null); return }
+    const viewport = window.visualViewport
+    const updateHeight = () => {
+      setPopupHeight(Math.round(viewport?.height ?? window.innerHeight))
+      setPopupTop(Math.round(viewport?.offsetTop ?? 0))
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    updateHeight()
+    viewport?.addEventListener('resize', updateHeight)
+    viewport?.addEventListener('scroll', updateHeight)
+    window.addEventListener('resize', updateHeight)
+    return () => { document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
+  }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
+  const [escala, setEscala] = useState(100)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
@@ -36,18 +60,25 @@ export function Painel() {
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
     setHospital(localStorage.getItem('rm-painel:hospital')||'')
+    setSetor(localStorage.getItem('rm-painel:setor')||'UTI')
     const savedTheme = localStorage.getItem('rm-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
+    const savedScale = Number(localStorage.getItem('rm-painel:escala'))
+    if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer) }
   }, [])
 
+  const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('rm-painel:escala', String(valor)) }
+
+  const salvarMeta=(_dados:{hospital:string;setor:string;plantao:Plantao})=>{}
   const updatePlantao = (patch: Partial<Plantao>) =>
     setPlantao((p) => {
       const next = { ...p, ...patch }
       savePlantao(next)
+      salvarMeta({hospital,setor,plantao:next})
       return next
     })
 
@@ -86,7 +117,7 @@ export function Painel() {
   const selecionarResumo = (n: number) => {
     const dados = dadosLeito(n)
     setLeitoAtivo(n)
-    setIniciaisAtivas(dados?.iniciais ?? '')
+    setIniciaisAtivas(dados?.nomeCompleto || dados?.iniciais || '')
     setResumo(dados)
   }
 
@@ -98,17 +129,18 @@ export function Painel() {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
       <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Activity className="size-5" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Roberto Macedo — Sala Vermelha Adulta</h1>
+            <h1 className="truncate text-base font-semibold leading-tight text-foreground">PSM Roberto Macedo</h1>
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
           <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('rm-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option><option value={120}>120%</option><option value={130}>130%</option><option value={140}>140%</option><option value={150}>150%</option></select></label>
           <NovoPainelButton
             onConfirm={async () => {
               const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
@@ -149,45 +181,59 @@ export function Painel() {
             />
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('rm-painel:hospital',v)}} /></Field></section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('rm-painel:hospital',v);salvarMeta({hospital:v,setor,plantao})}} /></Field></section>
+        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('rm-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field></section>
         <section className="rounded-lg border border-border bg-card p-3">
           <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
           <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
           <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Leito de origem" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}{n===9?' · Isolamento':''}</option>)}</select>
+            <select aria-label="Leito de origem" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Leito de destino" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}{n===9?' · Isolamento':''}</option>)}</select>
+            <select aria-label="Leito de destino" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="min-h-10 rounded-md bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
         {LEITOS.map((n) => (
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
+          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
         ))}
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
-        {(navegador) && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={()=>setNavegador(false)}>
-          <div className="max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
+        {popupMounted && navegador && createPortal(<div className="fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-3" style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={()=>setNavegador(false)}>
+          <div className="relative h-full min-h-0 w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-contain rounded-none bg-card p-2 pb-5 shadow-2xl sm:h-full sm:max-w-5xl sm:rounded-2xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center">
               <div className="flex-1"><b className="text-lg">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
               <button type="button" onClick={()=>setNavegador(false)} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
-            <div className="mb-4 grid grid-cols-5 gap-1">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold "+(leitoAtivo===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
-            {leitoAtivo && resumo ? <div className="space-y-3">
-              <div className="rounded-lg border bg-muted/30 p-3"><div className="font-bold">LEITO {String(leitoAtivo).padStart(2,'0')}{resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-md border p-2"><b className="text-xs uppercase text-primary">Sinais vitais</b><p className="mt-1 text-[10px] leading-4">FC: {resumo.fc||'—'}<br/>PA: {resumo.pa||'—'}<br/>Temperatura: {resumo.temp||'—'}{resumo.febreSim?' (febre)':''}<br/>Glicemia: {resumo.glicemia||'—'}{resumo.glicemiaValor?' — '+resumo.glicemiaValor:''}</p></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Laboratório</b><p className="mt-2 text-xs leading-5">{[['HB',resumo.hb],['HT',resumo.ht],['LEUCO',resumo.leuco],['PLAQ',resumo.plaquetas],['CR',resumo.creat],['UR',resumo.ureia],['NA',resumo.sodio],['K',resumo.potassio],['MG',resumo.magnesio],['INR',resumo.inr],['pH',resumo.gaso?.ph],['HCO3',resumo.gaso?.hco3]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' / ')||'Sem laboratório preenchido'}</p></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Problemas ativos</b><div className="mt-2 text-xs leading-5">{(()=>{const auto=computeAutoProblems(resumo);const p=PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,auto)&&!resumo.probResolvido[x.k]).map(x=>{const detalhe=detalheLaboratorialProblema(resumo,x.k);return detalhe?x.label+' — '+detalhe:x.label});return p.length?p.join(' • '):'Sem problemas ativos'})()}</div></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Prescrição</b><ol className="mt-1 list-decimal space-y-0.5 pl-3 text-[10px]">{[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].length?[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].map((x,i)=><li key={i}>{x}</li>):<li className="list-none">Sem itens preenchidos</li>}</ol></div>
+            <div className="mb-2 grid grid-cols-5 gap-1">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold "+(leitoAtivo===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
+            {leitoAtivo && resumo ? <div className="space-y-1.5">
+              <div className="rounded-md border bg-muted/30 p-1.5 text-xs"><div className="font-bold">LEITO {String(leitoAtivo).padStart(2,'0')}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
+              <div className="grid min-w-0 grid-cols-2 gap-1 lg:grid-cols-3 [&>*]:min-w-0 [&_*]:break-words">
+                <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[11px] uppercase text-primary">Sinais vitais</b><p className="mt-0.5 text-[10px] leading-[1.25]"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>ClCr</b> {calcTfg(resumo)!==null?calcTfg(resumo)!.toFixed(1)+' ml/min':'—'} · <b>Diurese</b> {resumo.svdDebito?resumo.svdDebito+' ml':resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}</p></div>
+              <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[10px] uppercase text-primary">Pendências selecionadas</b><div className="mt-1 text-[10px] leading-[1.25]">{(()=>{const p=(resumo.p6Pendencias||[]).filter(x=>x.status!=='Concluída').map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências selecionadas'})()}</div></div>
+                <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[10px] uppercase text-primary">Laboratório</b><div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px]">{LAB_FIELDS.filter(([key])=>(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key}>{label} {values[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div></div>
+                <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[10px] uppercase text-primary">Problemas ativos</b><div className="mt-1 text-[10px] leading-[1.25]">{(()=>{const auto=computeAutoProblems(resumo);const p=PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,auto)&&!resumo.probResolvido[x.k]).map(x=>{const detalhe=detalheLaboratorialProblema(resumo,x.k);return detalhe?x.label+' — '+detalhe:x.label});return p.length?p.join(' • '):'Sem problemas ativos'})()}</div></div>
+                <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[10px] uppercase text-primary">Prescrição</b><ol className="mt-1 list-decimal space-y-0.5 pl-3 text-[10px] leading-[1.25]">{[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].length?[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x) && /\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x) && <span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>):<li className="list-none">Sem itens preenchidos</li>}</ol></div>
+              </div>
+
+               <div className="rounded-md border border-primary/30 bg-primary/5 p-1.5">
+                <div className="mb-2 flex items-center justify-between gap-2"><b className="text-[10px] uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] text-muted-foreground">Salva no leito automaticamente</span></div>
+                <div className="grid gap-1.5">
+                  {(resumo.condutas?.length ? resumo.condutas : ['']).map((conduta,i)=>(
+                    <div key={i} className="flex min-w-0 items-start gap-1.5">
+                      <span className="pt-2 text-[10px] text-muted-foreground">{i+1}.</span>
+                      <textarea aria-label={`Conduta ${i+1}`} rows={1} className="min-h-8 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground" value={conduta} placeholder="Escreva a conduta enquanto consulta os problemas..." onKeyDown={e=>{if(e.key!=="Enter"||e.shiftKey||e.nativeEvent.isComposing)return;e.preventDefault();if(!leitoAtivo)return;const lista=[...(resumo.condutas?.length?resumo.condutas:[""])];lista[i]=(e.currentTarget.value||"").toLocaleUpperCase("pt-BR");if(i===lista.length-1&&lista[i].trim())lista.push("");setResumo({...resumo,condutas:lista});window.dispatchEvent(new CustomEvent("uti:condutas-popup",{detail:{numero:leitoAtivo,condutas:lista}}))}} onChange={e=>{if(!leitoAtivo)return;const lista=[...(resumo.condutas?.length?resumo.condutas:[''])];lista[i]=e.target.value;if(i===lista.length-1 && e.target.value.trim())lista.push('');setResumo({...resumo,condutas:lista});window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}}/>
+                    </div>
+                  ))}
+                </div>
               </div>
               <button type="button" onClick={()=>{setNavegador(false);window.setTimeout(()=>document.getElementById('leito-'+leitoAtivo)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
           </div>
-        </div>}
+        </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
-          <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
-          <div className="mb-3"><a href="/relatorios" className="inline-flex rounded-lg border px-4 py-3 text-sm font-semibold">Relatórios administrativos — acesso com senha</a></div><div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
+          <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
+          <div className="mb-3"><a href="/relatorios" className="inline-flex rounded-lg border px-4 py-3 text-sm font-semibold">Relatórios administrativos — acesso com senha</a></div><div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
     </div>
