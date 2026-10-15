@@ -34,7 +34,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
   const abrir=(nome:string)=>{setEdit(nome);setRascunho({...{data:'',conduta:''},...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}
-  return <Section index={6} title="Pareceres de especialistas">
+  return <Section index={6} title="Parecer de especialista">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
