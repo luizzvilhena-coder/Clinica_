@@ -374,7 +374,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
 export function Metas({ s, update }: SectionProps) {
   return (
-    <Section index={10} title="Metas"><p className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs font-semibold">Preenchimento preferencial pelo médico diarista ou coordenador. Campo livre para toda a equipe médica.</p>
+    <Section index={10} title="Metas"><p className="mb-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">Preenchimento preferencial pelo médico diarista ou coordenador. Campo liberado para edição.</p><p className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs font-semibold">Preenchimento preferencial pelo médico diarista ou coordenador. Campo livre para toda a equipe médica.</p>
       <NumberedList wide items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
     </Section>
   )
