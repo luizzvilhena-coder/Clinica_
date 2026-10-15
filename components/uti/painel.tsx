@@ -206,7 +206,7 @@ export function Painel() {
   return (
     <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
       <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-[1800px] items-center gap-3 px-4 py-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Activity className="size-5" aria-hidden="true" />
           </span>
@@ -234,7 +234,7 @@ export function Painel() {
           />
         </div>
       </header>
-      <main className="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-4 pb-24">
+      <main className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 px-3 py-4 pb-24 lg:px-6 2xl:px-8">
         <section
           aria-label="Dados do plantão"
           className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-end"
@@ -272,7 +272,7 @@ export function Painel() {
         <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · DESLIZE PARA OS LADOS</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
         <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
         {LEITOS.map((n) => (
-          <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)] lg:w-[min(100%,1500px)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-64"}`}>
           <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}

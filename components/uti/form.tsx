@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const upperCompletedWords=(value:string)=>value.replace(/\S+(?=\s)/gu,word=>word.toLocaleUpperCase('pt-BR'))
 
 const controlBase =
-  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2 text-[10px] lg:text-[12px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -23,8 +23,8 @@ export function Field({
 }) {
   const [visitedEmpty,setVisitedEmpty]=useState(true)
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
-      <span className="text-[9px] font-medium text-foreground">{label}{visitedEmpty&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
+    <label className={cn('flex min-w-0 flex-col gap-0.5', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
+      <span className="text-[10px] font-semibold leading-tight text-foreground lg:text-[12px]">{label}{visitedEmpty&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
@@ -65,7 +65,7 @@ export function TextInput({
       onChange={(e) => onChange(e.target.value)}
       onBlur={(e)=>{if(type==='text')onChange(e.target.value.toLocaleUpperCase('pt-BR'))}}
       onKeyDown={(e)=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
-      className={cn(controlBase, 'h-8', className)}
+      className={cn(controlBase, 'h-7 lg:h-8', className)}
     />
     {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
     </div>
@@ -94,7 +94,7 @@ export function TextArea({
       onChange={(e) => onChange(e.target.value)}
       onBlur={(e)=>onChange(e.target.value.toLocaleUpperCase('pt-BR'))}
       onKeyDown={(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
-      className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
+      className={cn(controlBase, compact ? 'min-h-10 py-1 resize-y' : 'min-h-16 py-1.5')}
     />
   )
 }
@@ -150,7 +150,7 @@ export function Segmented<T extends string>({
   const id = useId()
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
-      <span id={id} className="text-[9px] font-medium text-foreground">
+      <span id={id} className="text-[10px] font-semibold text-foreground lg:text-[12px]">
         {label}
       </span>
       <div className="flex w-fit max-w-full rounded-md border border-input bg-muted p-1">
