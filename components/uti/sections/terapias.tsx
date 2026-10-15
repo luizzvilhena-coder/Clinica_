@@ -1,3 +1,4 @@
+import { CamIcu } from '../cam-icu'
 import { IntegracoesP6 } from './integracoes-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
@@ -341,6 +342,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
         </>}
       </div>
         </div>
+        <CamIcu/>
         {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
           {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
