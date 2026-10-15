@@ -82,7 +82,10 @@ export const PROBLEMAS = [
   { k: 'hipotermia', label: 'Hipotermia', alerta: 'Considerar medidas de aquecimento' },
   { k: 'leuco', label: 'Leucocitose', alerta: 'Considerar troca de ATB / falar com CCIH' },
   { k: 'coma', label: 'Coma arreflexivo' },
-  { k: 'disglicemia', label: 'Disglicemia', alerta: 'Considerar corrigir ou iniciar NPH' },
+  { k: 'rebaixamento', label: 'Rebaixamento do nível de consciência' },
+  { k: 'rass_profundo', label: 'RASS -4/-5 ou necessidade de sedação profunda' },
+  { k: 'hipertensao_refrataria', label: 'Hipertensão de difícil controle / refratária' },
+  { k: 'disglicemia', label: 'Disglicemia' },
   { k: 'ritmo', label: 'Alteração de ritmo e/ou frequência', alerta: 'Considerar controle de FC e/ou ritmo' },
   { k: 'hipertensao', label: 'Hipertensão', alerta: 'Avaliar meta de PAM/PAS' },
   { k: 'pospcr', label: 'Pós-PCR' },
@@ -105,6 +108,7 @@ export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observa
 
 export type LeitoState = {
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string}>;
+ rassProfundoNecessario?:boolean;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
@@ -567,6 +571,9 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     coagulacao: (s.inr !== '' && num(s.inr) > 1.2) || (s.tp !== '' && num(s.tp) > 14) || (s.ttpa !== '' && num(s.ttpa) > 40),
     ritmo: ['Taquicárdico', 'Bradicárdico', 'Tendência a Taqui', 'Tendência a Bradi'].includes(s.fc),
     hipertensao: s.pa === 'Hipertenso' || s.pa === 'Tendência a Hiper',
+    rebaixamento: false,
+    rass_profundo: ['-4','-5'].includes(s.rass) || !!s.rassProfundoNecessario,
+    hipertensao_refrataria: false,
     disglicemia: ['Hiperglicêmico','Hipoglicêmico','Hiperglicêmica','Hipoglicêmica'].includes(s.glicemia),
     sedo: s.sedoSim && SEDATIVOS_FORTES.some((k) => s.sedo[k]?.on),
   }
@@ -683,13 +690,14 @@ export { emptyAtb }
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
-  const especialistas = ESPECIALIDADES.filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
+  const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
   const nefro = especialistas.some(esp => esp.toLowerCase().includes('nefrologia'))
   for (const esp of especialistas) {
+    const dataParecer = s.avaliacaoPreviaDetalhes[esp].data.split('-').reverse().join('/')
     if (esp.toLowerCase().includes('nefrologia') && s.hdSim) {
-      result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS' + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ' — '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
+      result.push('EM SEGUIMENTO COM A NEFROLOGIA — PARECER DE '+dataParecer+': EM TRS' + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ' — '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
     } else {
-      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase() + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ': '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
+      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase() + ' — PARECER DE '+dataParecer + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ': '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
     }
   }
   for (const item of s.avaliacaoPreviaOutros || []) {

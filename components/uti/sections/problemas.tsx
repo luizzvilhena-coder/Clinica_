@@ -273,7 +273,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
       <ul className="grid grid-cols-2 gap-1 items-start [&>li]:min-w-0">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
-          const alerta = 'alerta' in p ? p.alerta : undefined
+          const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (

@@ -304,7 +304,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
             const vaso=d.k==='vasopressina'
             return <div key={d.k} className={dvaAberta===d.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
-              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{d.n} · {inf.vazao||'—'} mL/h</button>
+              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{d.n} · {dose!==null?dose.toFixed(vaso?3:2)+' '+(vaso?'UI/min':'mcg/kg/min'):(inf.vazao||'—')+' mL/h'}</button>
               {dvaAberta===d.k&&<div className="mt-2 space-y-2">
                 <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
@@ -325,9 +325,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
           </div>
       <div className="min-w-0 flex flex-col gap-1.5 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
         <strong className="text-sm">Avaliação neurológica</strong>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
         {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
           <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
-          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10']}/></Field>
+          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10','11','12']}/></Field>
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
         </div> : <>
           <div className="grid grid-cols-1 gap-1.5">
