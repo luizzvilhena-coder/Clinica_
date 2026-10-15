@@ -9,6 +9,7 @@ import {
   computeAutoProblems,
   condutasAutomaticas,
   detalheLaboratorialProblema,
+  alertaRestricaoHidrica,
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
@@ -251,6 +252,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
   const [novoProblema,setNovoProblema]=useState('')
 
   const auto = computeAutoProblems(s)
+  const alertasHidricos=alertaRestricaoHidrica(s)
   const procAmanha = procedimentoAmanha(s, hoje)
   const n = (v: string) => {
     const x = Number(v.replace(',', '.'))
@@ -264,6 +266,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={7} title="Problemas Ativos">
+      {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
       <div className="rounded border p-2 space-y-2 text-xs">
         <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="rounded border px-2" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button></div>

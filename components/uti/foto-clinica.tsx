@@ -1,12 +1,13 @@
 'use client'
 import {useRef,useState} from 'react'
 import type {SectionProps} from './types'
+import {classificarFC,classificarPA} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
-type Extraido={campos:Record<string,string>;itens?:string[];observacoes?:string[]}
+type Extraido={campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
 const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
  identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'DN / Nascimento (AAAA-MM-DD)',admissaoHospital:'DIH / Internação hospitalar (AAAA-MM-DD)',admissaoSetor:'Admissão no setor (AAAA-MM-DD)',prontuario:'Prontuário'}},
- prescricao:{title:'Prescrição',fields:{}},
- controles:{title:'Controles e balanço',fields:{temp:'Temperatura (°C)',glicemiaValor:'Glicemia (mg/dL)',svdDebito:'Diurese (mL)',balanco:'Balanço hídrico (mL)'}},
+ prescricao:{title:'Prescrição',fields:{dietaVia:'Via da dieta',dietaTipo:'Tipo de dieta',dietaVazao:'Dieta (mL/h)',hidroVia:'Hidratação (venosa / oral_gavagem)',hidroSol:'Solução',hidroVol:'Volume de hidratação (mL/24h)',hidroMlH:'Vazão da hidratação (mL/h)',limiteHidrico24h:'Limite hídrico (mL/24h)',metaBalanco24h:'Meta máxima de BH (mL)',restricaoHidrica:'Restrição hídrica explícita (sim)'}},
+ controles:{title:'Controles e balanço',fields:{temp:'Temperatura (°C)',glicemiaValor:'Glicemia (mg/dL)',svdDebito:'Diurese (mL)',balanco:'Balanço hídrico (mL)',ingestaHidrica24h:'Ingesta real (mL/24h)'}},
  ventilador:{title:'Ventilador mecânico',fields:{vmModo:'Modo (PSV, VCV ou PCV)',vmParams:'Parâmetros com unidades e indicação de ajustado/monitorado'}}
 }
 export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
@@ -21,17 +22,32 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  const response=await fetch('/api/foto-clinica',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo,imagem:b64})})
  const json=await response.json()
  if(!response.ok)throw Error(json.error||'Falha ao interpretar foto')
- setDados({campos:json.campos||{},itens:json.itens||[],observacoes:json.observacoes||[]})
+ setDados({campos:json.campos||{},itens:json.itens||[],observacoes:json.observacoes||[],fcAfericoes:json.fcAfericoes||[],paAfericoes:json.paAfericoes||[]})
  }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar foto')}finally{setBusy(false);if(file.current)file.current.value='';if(gallery.current)gallery.current.value=''}}
  function salvar(){if(!dados)return
- if(tipo==='prescricao'){const itens=(dados.itens||[]).map(x=>x.trim()).filter(Boolean);if(!itens.length){setErro('Nenhum item confirmado');return}update(old=>({...old,prescManual:[...old.prescManual.filter(Boolean),...itens,'']}))}
- else {const patch:Record<string,string>={};for(const [k,v] of Object.entries(dados.campos)){if(k in cfg.fields&&v.trim())patch[k]=v.trim()}
+ const patch:Record<string,string>={}
+ for(const [k,v] of Object.entries(dados.campos)){if(k in cfg.fields&&v.trim())patch[k]=v.trim()}
  if(tipo==='identificacao'&&patch.dataNascimento&&/^\d{4}-\d{2}-\d{2}$/.test(patch.dataNascimento)){const dt=new Date(patch.dataNascimento+'T12:00:00');if(!Number.isNaN(dt.getTime())){const now=new Date();let age=now.getFullYear()-dt.getFullYear();if(now.getMonth()<dt.getMonth()||(now.getMonth()===dt.getMonth()&&now.getDate()<dt.getDate()))age--;patch.idade=String(age)}}
- if(tipo==='ventilador'&&patch.vmModo&&!['PSV','VCV','PCV'].includes(patch.vmModo.toUpperCase())){setErro('Modo não reconhecido. Corrija para PSV, VCV ou PCV.');return}
+ if(tipo==='ventilador'&&patch.vmModo&&!['PSV','VCV','PCV'].includes(patch.vmModo.toUpperCase())){setErro('Modo não reconhecido.');return}
  if(tipo==='ventilador'&&patch.vmModo)patch.vmModo=patch.vmModo.toUpperCase()
-
- set(patch as Partial<typeof s>)}
- setDados(null);setErro('Dados conferidos e enviados para o leito. Confira o status Supabase: salvo.')}
+ if(tipo==='prescricao'){
+  const itens=(dados.itens||[]).map(x=>x.trim()).filter(Boolean)
+  if(patch.dietaVia&&!['Zero','Enteral','Via Oral','Mista','Parenteral Total'].includes(patch.dietaVia)){setErro('Via da dieta não reconhecida.');return}
+  if(patch.hidroVia&&!['venosa','oral_gavagem'].includes(patch.hidroVia)){setErro('Via de hidratação inválida.');return}
+  if(patch.hidroSol&&!['RL / RS','SF 0,9%','Solução Salina','Água Livre'].includes(patch.hidroSol)){setErro('Solução fora das opções disponíveis.');return}
+  const restricao=patch.restricaoHidrica==='sim'||!!patch.limiteHidrico24h
+  delete patch.restricaoHidrica
+  if(!itens.length&&!Object.keys(patch).length&&!restricao){setErro('Nenhum dado confirmado');return}
+  update(old=>({...old,...patch,restricaoHidrica:restricao||old.restricaoHidrica,prescManual:itens.length?[...old.prescManual.filter(Boolean),...itens,'']:old.prescManual}))
+ }else if(tipo==='controles'){
+  const fc=(dados.fcAfericoes||[]).filter(n=>Number.isFinite(n)&&n>=20&&n<=260)
+  const pa=(dados.paAfericoes||[]).filter(p=>Number.isFinite(p.pas)&&Number.isFinite(p.pad)&&p.pas>p.pad&&p.pas>=50&&p.pas<=300&&p.pad>=20&&p.pad<=200)
+  const fcStatus=classificarFC(fc),paStatus=classificarPA(pa)
+  if(!Object.keys(patch).length&&!fcStatus&&!paStatus){setErro('Nenhuma aferição confirmada');return}
+  update(old=>({...old,...patch,...(fcStatus?{fcAfericoes:fc,...(!old.fcManual?{fc:fcStatus}:{})}:{}),...(paStatus?{paAfericoes:pa,...(!old.paManual?{pa:paStatus}:{})}:{})}))
+ }else set(patch as Partial<typeof s>)
+ setDados(null);setErro('Dados enviados ao leito. Confira o salvamento.')
+ }
  return <div className="my-2 rounded-lg border border-sky-500/40 p-2 text-xs">
  <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" aria-label={'Fotografar '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
  <input ref={gallery} type="file" accept="image/*" className="hidden" aria-label={'Selecionar imagem da galeria para '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
@@ -40,6 +56,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  {dados&&<div className="mt-2 space-y-2 rounded border bg-background p-2"><b>Conferir antes de salvar — nada foi gravado ainda</b>
  {Object.entries(cfg.fields).map(([k,label])=><label key={k} className="block"><span>{label}</span><input className="mt-1 w-full rounded border bg-background p-2" value={dados.campos[k]||''} onChange={e=>setDados(old=>old?{...old,campos:{...old.campos,[k]:e.target.value}}:old)} placeholder="Não identificado"/></label>)}
  {tipo==='prescricao'&&<div className="space-y-1">{(dados.itens||[]).map((item,i)=><div key={i} className="flex gap-1"><textarea aria-label={'Medicamento '+(i+1)} className="min-w-0 flex-1 rounded border bg-background p-1" value={item} onChange={e=>setDados(old=>old?{...old,itens:old.itens?.map((v,j)=>i===j?e.target.value:v)}:old)}/><button type="button" onClick={()=>setDados(old=>old?{...old,itens:old.itens?.filter((_,j)=>i!==j)}:old)}>Remover</button></div>)}</div>}
+ {tipo==='controles'&&<div className="space-y-2 rounded border p-2"><b>Aferições reconhecidas — revisar</b><label className="block">FC (bpm, separadas por vírgula)<input className="w-full rounded border bg-background p-2" value={(dados.fcAfericoes||[]).join(', ')} onChange={e=>setDados(old=>old?{...old,fcAfericoes:e.target.value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n)&&n>0)}:old)}/></label><label className="block">PA (PAS/PAD, separadas por vírgula)<input className="w-full rounded border bg-background p-2" value={(dados.paAfericoes||[]).map(p=>p.pas+'/'+p.pad).join(', ')} onChange={e=>setDados(old=>old?{...old,paAfericoes:e.target.value.split(/[,;]+/).map(v=>v.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/)).filter((m):m is RegExpMatchArray=>!!m).map(m=>({pas:Number(m[1]),pad:Number(m[2])}))}:old)}/></label><p>FC: {classificarFC(dados.fcAfericoes||[])||'Sem dados'} · PA: {classificarPA(dados.paAfericoes||[])||'Sem dados'}</p></div>}
  {!!dados.observacoes?.length&&<p className="text-amber-700 dark:text-amber-300">Outros dados identificados (não importados automaticamente): {dados.observacoes.join(' · ')}</p>}
  <div className="flex gap-2"><button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={salvar}>Confirmar e preencher</button><button type="button" className="rounded border px-3 py-2" onClick={()=>setDados(null)}>Cancelar</button></div>
  </div>}

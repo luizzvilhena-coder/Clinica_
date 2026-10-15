@@ -88,7 +88,7 @@ export const PROBLEMAS = [
   { k: 'dor_bps', label: 'Dor / desconforto — BPS maior que 3' },
   { k: 'hipertensao_refrataria', label: 'Hipertensão de difícil controle / refratária' },
   { k: 'disglicemia', label: 'Disglicemia' },
-  { k: 'ritmo', label: 'Alteração de ritmo e/ou frequência', alerta: 'Considerar controle de FC e/ou ritmo' },
+  { k: 'ritmo', label: 'Alteração de ritmo e/ou frequência', alerta: 'Considerar controle de ritmo, frequência cardíaca e solicitar ECG' },
   { k: 'hipertensao', label: 'Hipertensão', alerta: 'Avaliar meta de PAM/PAS' },
   { k: 'pospcr', label: 'Pós-PCR' },
   { k: 'falencia', label: 'Falência terapêutica' },
@@ -134,6 +134,10 @@ export type LeitoState = {
   dietaVia: string
   dietaTipo?: string
   dietaVazao?: string
+  restricaoHidrica?: boolean
+  limiteHidrico24h?: string
+  ingestaHidrica24h?: string
+  metaBalanco24h?: string
   dietaDrc?: boolean
   dietaDiabetico?: boolean
   dietaHipertenso?: boolean
@@ -207,6 +211,10 @@ export type LeitoState = {
 
   fc: string
   pa: string
+  fcAfericoes?: number[]
+  paAfericoes?: Array<{pas:number;pad:number}>
+  fcManual?: boolean
+  paManual?: boolean
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
@@ -572,8 +580,9 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     dhel: (s.sodio !== '' && (num(s.sodio) < 135 || num(s.sodio) > 145)) || (s.potassio !== '' && (num(s.potassio) < 3.5 || num(s.potassio) > 5.1)) || (s.magnesio !== '' && (num(s.magnesio) < 1.7 || num(s.magnesio) > 2.4)) || (s.gaso.ph !== '' && (num(s.gaso.ph) < 7.35 || num(s.gaso.ph) > 7.45)) || (s.gaso.pco2 !== '' && (num(s.gaso.pco2) < 35 || num(s.gaso.pco2) > 45)) || (s.gaso.hco3 !== '' && (num(s.gaso.hco3) < 22 || num(s.gaso.hco3) > 26)),
     dist_hemato: s.hb !== '' && num(s.hb) < 12,
     coagulacao: (s.inr !== '' && num(s.inr) > 1.2) || (s.tp !== '' && num(s.tp) > 14) || (s.ttpa !== '' && num(s.ttpa) > 40),
-    ritmo: ['Taquicárdico', 'Bradicárdico', 'Tendência a Taqui', 'Tendência a Bradi'].includes(s.fc),
-    hipertensao: s.pa === 'Hipertenso' || s.pa === 'Tendência a Hiper',
+    ritmo: /taquicárdic|bradicárdic/i.test(s.fc),
+    hipertensao: /hipertens|hipertensiv/i.test(s.pa),
+    balanco: alertaRestricaoHidrica(s).length>0,
     rebaixamento: false,
     rass_profundo: ['-4','-5'].includes(s.rass) || !!s.rassProfundoNecessario,
     delirium: s.camIcu?.[s.camIcu.length-1]?.resultado === 'Positivo',
@@ -723,4 +732,36 @@ export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const unique = Array.from(new Set(result))
   const manual = (s.condutas || []).map(x=>x.trim().toUpperCase())
   return unique.filter(x=>!manual.includes(x))
+}
+
+// Classificação orientativa de aferições confirmadas; picos exigem múltiplos registros.
+export function classificarFC(valores:number[]):string|undefined {
+ const v=valores.filter(n=>Number.isFinite(n)&&n>=20&&n<=260)
+ if(!v.length)return undefined
+ if(v.every(n=>n>100))return 'Taquicárdico'
+ if(v.every(n=>n<60))return 'Bradicárdico'
+ if(v.length>1&&v.some(n=>n>100))return 'Picos taquicárdicos'
+ if(v.length>1&&v.some(n=>n<60))return 'Picos bradicárdicos'
+ if(v[0]>100)return 'Taquicárdico'
+ if(v[0]<60)return 'Bradicárdico'
+ return 'Normocárdico'
+}
+export function classificarPA(valores:Array<{pas:number;pad:number}>):string|undefined {
+ const v=valores.filter(p=>Number.isFinite(p.pas)&&Number.isFinite(p.pad)&&p.pas>=50&&p.pas<=300&&p.pad>=20&&p.pad<=200&&p.pas>p.pad)
+ if(!v.length)return undefined
+ const alta=(p:{pas:number;pad:number})=>p.pas>=140||p.pad>=90
+ const baixa=(p:{pas:number;pad:number})=>p.pas<90
+ if(v.every(baixa))return 'Hipotenso'
+ if(v.every(alta))return 'Hipertenso'
+ if(v.length>1&&v.some(baixa))return 'Picos hipotensivos'
+ if(v.length>1&&v.some(alta))return 'Picos hipertensivos'
+ return 'Normotenso'
+}
+export function alertaRestricaoHidrica(s:LeitoState):string[] {
+ const n=(v?:string)=>v?.trim()&&/^-?\d+(?:[.,]\d+)?$/.test(v.trim())?Number(v.replace(',','.')):null
+ const limite=n(s.limiteHidrico24h),ingesta=n(s.ingestaHidrica24h),meta=n(s.metaBalanco24h),balanco=n(s.balanco)
+ const out:string[]=[]
+ if(s.restricaoHidrica&&limite!==null&&ingesta!==null&&ingesta>limite)out.push('Restrição hídrica excedida: ingesta '+ingesta+' mL / limite '+limite+' mL em 24h')
+ if(meta!==null&&balanco!==null&&balanco>meta)out.push('Meta de balanço excedida: BH '+balanco+' mL / meta máxima '+meta+' mL')
+ return out
 }

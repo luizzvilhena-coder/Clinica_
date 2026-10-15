@@ -14,20 +14,21 @@ export function Controles({ s, set, update, hoje }: SectionProps) {
         <Field label="Freq. cardíaca">
           <SelectInput
             value={gendered(s.fc)}
-            onChange={(fc) => set({ fc })}
-            options={['Normocárdico', 'Taquicárdico', 'Bradicárdico', 'Tendendo a taquicardia', 'Tendendo a bradicardia'].map(gendered)}
+            onChange={(fc) => set({ fc,fcManual:true })}
+            options={['Normocárdico', 'Taquicárdico', 'Bradicárdico', 'Picos taquicárdicos', 'Picos bradicárdicos'].map(gendered)}
           />
         </Field>
         <Field label="Pressão arterial">
           <SelectInput
             value={gendered(s.pa)}
-            onChange={(pa) => set({ pa })}
-            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Tendendo a hipotensão', 'Tendendo a hipertensão'].map(gendered)}
+            onChange={(pa) => set({ pa,paManual:true })}
+            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Picos hipotensivos', 'Picos hipertensivos'].map(gendered)}
           />
         </Field>
         <Field label="Temperatura"><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></Field>
       </div>
 
+      {(s.fcManual||s.paManual)&&<button type="button" className="text-xs underline" onClick={()=>set({fcManual:false,paManual:false})}>Permitir atualização automática na próxima foto</button>}
       <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
       <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim)=>set({hdSim})}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo>
 

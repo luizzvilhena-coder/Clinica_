@@ -1,7 +1,7 @@
 'use client'
 
 import { FileDown } from 'lucide-react'
-import { DVAS, SEDATIVOS, doseDva, glasgowTotal, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
 
@@ -108,7 +108,11 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
   if(s.temp) controls.push('T AX MÁX '+s.temp+'°C')
   else controls.push('T AX MÁX NÃO INFORMADA')
+  if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
+  if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')
   sections.push('AOS CONTROLES: ' + controls.join(', '))
+  const alertasHidricos=alertaRestricaoHidrica(s)
+  if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
 
   const via=s.p6Integracoes?.viaUrinaria||(s.svdSim?'SVD':s.diureseSemSvd==='fralda'?'Fralda':'')
   const padrao=(s.p6Integracoes?.padraoUrinario||'').trim()
