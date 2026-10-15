@@ -79,12 +79,12 @@ export function montarPassagem(hoje:string,setor:string):PassagemEditavel{
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
   return beds
 }
-export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return 'PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)}
+export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
  const gerar=()=>{
   const beds=montarPassagem(hoje,setor)
   if(!beds.length){alert('Nenhum leito preenchido.');return}
-  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje),beds)
+  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
  }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
