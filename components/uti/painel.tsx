@@ -10,7 +10,6 @@ import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
-import { EvolucaoPlantaoButton } from './evolucao-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
 
 const LEITOS = Array.from({ length: 9 }, (_, i) => i + 1)
@@ -21,7 +20,7 @@ export function Painel() {
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
-  const [hospital,setHospital] = useState('')
+  const [hospital,setHospital] = useState('HPS Dr. Roberto Macedo')
   const [metaErro,setMetaErro]=useState(false)
   const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
@@ -64,7 +63,7 @@ export function Painel() {
     const hoje = todayISO()
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
-    setHospital(localStorage.getItem('rm-painel:hospital')||'')
+    setHospital('HPS Dr. Roberto Macedo')
     setSetor(localStorage.getItem('rm-painel:setor')||'UTI')
     const savedTheme = localStorage.getItem('rm-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -86,10 +85,10 @@ export function Painel() {
         if(!active)return
         if(json.dados){
           const d=json.dados
-          setHospital(d.hospital||'')
+          setHospital('HPS Dr. Roberto Macedo')
           setSetor(d.setor||'UTI')
           if(d.plantao){setPlantao(d.plantao);savePlantao(d.plantao)}
-          localStorage.setItem('rm-painel:hospital',d.hospital||'')
+          localStorage.setItem('rm-painel:hospital','HPS Dr. Roberto Macedo')
           localStorage.setItem('rm-painel:setor',d.setor||'UTI')
         }
         setMetaErro(false)
@@ -101,7 +100,7 @@ export function Painel() {
   },[])
   const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('rm-painel:escala', String(valor)) }
 
-  const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
+  const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados:{...dados,hospital:'HPS Dr. Roberto Macedo'}})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const updatePlantao = (patch: Partial<Plantao>) =>
     setPlantao((p) => {
       const next = { ...p, ...patch }
@@ -240,9 +239,9 @@ export function Painel() {
       <main className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 px-3 py-4 pb-24 lg:px-6 2xl:px-8">
         <section
           aria-label="Dados do plantão"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-end"
+          className="flex flex-row flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2 shadow-sm"
         >
-          <div className="sm:flex-1">
+          <div className="min-w-[135px] flex-1">
             <Field label="Data do plantão">
               <TextInput type="date" value={plantao.data} onChange={(data) => updatePlantao({ data })} />
             </Field>
@@ -259,7 +258,7 @@ export function Painel() {
             />
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('rm-painel:hospital',v);salvarMeta({hospital:v,setor,plantao})}} /></Field></section>
+        <section className="rounded-lg border border-border bg-card px-3 py-2"><span className="text-xs font-semibold text-muted-foreground">Hospital do plantão</span><p className="text-sm font-bold">HPS Dr. Roberto Macedo</p></section>
         <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('rm-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field></section>
         <section className="rounded-lg border border-border bg-card p-3">
           <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>

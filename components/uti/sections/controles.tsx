@@ -1,3 +1,4 @@
+import { ImportarControles } from '../importar-controles'
 import { IntegracoesP6 } from './integracoes-p6'
 import { Terapias } from './terapias'
 import { Field, Grid, Section, SelectInput, Segmented, SubBox, TextInput, YesNo } from '../form'
@@ -8,7 +9,7 @@ export function Controles({ s, set, update, hoje }: SectionProps) {
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   return (
-    <Section index={2} title="Controles Clínicos">
+    <Section index={2} title="Controles Clínicos"><ImportarControles s={s} set={set} update={update} hoje={hoje}/>
       <div className="grid grid-cols-3 gap-1.5 items-start [&>*]:min-w-0">
         <Field label="Freq. cardíaca">
           <SelectInput
