@@ -50,17 +50,17 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — ${dataExt(s.cvcImplante)}${troca(s.cvcTroca)}`)
  if(s.outrosDispositivosSim)(s.outrosDispositivos||[]).filter(Boolean).forEach(x=>disp.push(x))
  ;(s.p6Integracoes?.dispositivos||[]).filter(x=>!x.retirado).forEach(x=>disp.push([x.nome,x.local,x.data?dataExt(x.data):'',x.debito?'Débito '+x.debito+' mL':'',x.aspecto].filter(Boolean).join(' — ')))
- return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
+ return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${n===9?' — ISOLAMENTO':''}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e((s.diag||'—').toLocaleUpperCase('pt-BR'))}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao&&['Enteral','Mista','Parenteral Total'].includes(s.dietaVia)?' — '+s.dietaVazao+' ml/h':'')):'—')}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Tomografias / RX</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}<b>Sinais vitais</b><p>${e(sinaisResumo(s))}</p></div>
- <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}<b>Prescrição</b>${ul(resumoPrescricao(s))}</div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}</div>
+ <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}</div>
  </div></section>`
 }
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
  const gerar=()=>{
-  const beds=Array.from({length:10},(_,i)=>{
+  const beds=Array.from({length:9},(_,i)=>{
    const stored=loadLeito(i+1)
    if(!stored)return null
    const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor),'text/html')
@@ -75,7 +75,7 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Pl
     }
     return {title,entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.label==='HIPÓTESE DIAGNÓSTICA'||item.label==='LABORATÓRIO'||item.label==='SINAIS VITAIS'?item.text:preserveCodes(sentence(item.text))}))}
    })
-   return {title:'Leito '+String(i+1).padStart(2,'0')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):''),columns}
+   return {title:'Leito '+String(i+1).padStart(2,'0')+(i===8?' — ISOLAMENTO':'')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):''),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
   if(!beds.length){alert('Nenhum leito preenchido.');return}
   downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje),beds)
