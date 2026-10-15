@@ -50,6 +50,7 @@ export function Painel() {
   const [escala, setEscala] = useState(100)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
+  const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
@@ -138,13 +139,13 @@ export function Painel() {
 
   const dadosLeito = (n: number) => loadLeito(n)?.data ?? null
   const abrirNavegador = () => {
+    setLeitoSelecionado(leitoAtivo)
     setResumo(leitoAtivo ? dadosLeito(leitoAtivo) : null)
     setNavegador(true)
   }
   const selecionarResumo = (n: number) => {
     const dados = dadosLeito(n)
-    setLeitoAtivo(n)
-    setIniciaisAtivas(dados?.nomeCompleto || dados?.iniciais || '')
+    setLeitoSelecionado(n)
     setResumo(dados)
   }
 
@@ -161,7 +162,7 @@ export function Painel() {
     // offsetLeft is relative to the positioned ancestor, so use bounding rectangles
     // to align the entire target column with the left edge of the carousel.
     const left = faixa.scrollLeft + coluna.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft
-    faixa.scrollTo({ left, behavior: 'smooth' })
+    faixa.scrollTo({ left, behavior: 'instant' })
     topoDaFaixa()
   }
   const aoDeslizar = () => {
@@ -275,9 +276,9 @@ export function Painel() {
               <div className="flex-1"><b className="text-lg">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
               <button type="button" onClick={()=>setNavegador(false)} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
-            <div className="mb-2 grid grid-cols-5 gap-1">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold "+(leitoAtivo===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
-            {leitoAtivo && resumo ? <div className="space-y-1.5">
-              <div className="rounded-md border bg-muted/30 p-1.5 text-xs"><div className="font-bold">LEITO {String(leitoAtivo).padStart(2,'0')}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
+            <div className="mb-2 grid grid-cols-5 gap-1">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold "+(leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
+            {leitoSelecionado && resumo ? <div className="space-y-1.5">
+              <div className="rounded-md border bg-muted/30 p-1.5 text-xs"><div className="font-bold">LEITO {String(leitoSelecionado).padStart(2,'0')}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="grid min-w-0 grid-cols-2 gap-1 lg:grid-cols-3 [&>*]:min-w-0 [&_*]:break-words">
                 <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[11px] uppercase text-primary">Sinais vitais</b><p className="mt-0.5 text-[10px] leading-[1.25]"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>ClCr</b> {calcTfg(resumo)!==null?calcTfg(resumo)!.toFixed(1)+' ml/min':'—'} · <b>Diurese</b> {resumo.svdDebito?resumo.svdDebito+' ml':resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}</p></div>
               <div className="rounded-md border border-border/70 bg-muted/20 p-1.5"><b className="text-[10px] uppercase text-primary">Pendências selecionadas</b><div className="mt-1 text-[10px] leading-[1.25]">{(()=>{const p=(resumo.p6Pendencias||[]).filter(x=>x.status!=='Concluída').map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências selecionadas'})()}</div></div>
@@ -297,7 +298,7 @@ export function Painel() {
                   ))}
                 </div>
               </div>
-              <button type="button" onClick={()=>{setNavegador(false);window.setTimeout(()=>document.getElementById('leito-'+leitoAtivo)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
+              <button type="button" onClick={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
           </div>
         </div>, document.body)}
