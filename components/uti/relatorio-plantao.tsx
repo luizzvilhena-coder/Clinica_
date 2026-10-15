@@ -58,8 +58,8 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}</div>
  </div></section>`
 }
-export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
- const gerar=()=>{
+export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
+export function montarPassagem(hoje:string,setor:string):PassagemEditavel{
   const beds=Array.from({length:9},(_,i)=>{
    const stored=loadLeito(i+1)
    if(!stored)return null
@@ -77,8 +77,14 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Pl
    })
    return {title:'Leito '+String(i+1).padStart(2,'0')+(i===8?' — ISOLAMENTO':'')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):''),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
+ return beds
+}
+export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return 'PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)}
+export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
+ const gerar=()=>{
+  const beds=montarPassagem(hoje,setor)
   if(!beds.length){alert('Nenhum leito preenchido.');return}
-  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf','PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje),beds)
+  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
  }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
