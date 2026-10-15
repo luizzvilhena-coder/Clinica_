@@ -15,7 +15,19 @@ export async function POST(request:Request){
  }
  const prompt='Você lê fotos clínicas para revisão humana, não toma decisões clínicas. '+labels[body.tipo]+' Retorne somente JSON com campos (objeto de strings), itens (array de strings) e observacoes (array de strings). Não invente dados, não converta valores duvidosos, omita campos ilegíveis. Para identificação, nunca confunda nome do médico com o paciente. Para controles, não confunda medidas pontuais com médias ou totais. Informe incertezas em observacoes.'
  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_VISION_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:prompt},{role:'user',content:[{type:'text',text:'Leia a imagem e extraia os dados visíveis para conferência.'},{type:'image_url',image_url:{url:body.imagem,detail:'high'}}]}],max_tokens:1800})})
- if(!res.ok)return NextResponse.json({error:'Serviço de leitura indisponível ('+res.status+'). Tente novamente.'},{status:502})
+ if(!res.ok){
+  if(res.status===429){
+    const detalhe=await res.json().catch(()=>null)
+    const codigo=detalhe?.error?.code
+    const cotaEsgotada=codigo==='insufficient_quota'
+    const mensagem=cotaEsgotada
+      ?'A conta da API OpenAI está sem créditos ou atingiu o limite de gastos. Confira faturamento e limites da API; a assinatura do ChatGPT não inclui créditos da API.'
+      :'A API OpenAI atingiu o limite de requisições. Aguarde antes de tentar novamente. Se persistir, confira os limites e a cota da API.'
+    return NextResponse.json({error:mensagem},{status:429,headers:{'Cache-Control':'no-store'}})
+  }
+  if(res.status===401||res.status===403)return NextResponse.json({error:'A chave da API OpenAI foi recusada. Verifique OPENAI_API_KEY no ambiente Preview do Vercel.'},{status:502})
+  return NextResponse.json({error:'Serviço de leitura indisponível ('+res.status+'). Verifique a configuração da API.'},{status:502})
+ }
  const json=await res.json()
  const data=JSON.parse(json.choices?.[0]?.message?.content||'{}')
  const fields=data.campos&&typeof data.campos==='object'?data.campos:{}
