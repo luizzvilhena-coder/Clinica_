@@ -161,7 +161,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   },[numero,modifiedAt,savedAt])
 
   const clear = useCallback(async () => {
-    if(!stateRef.current.nomeCompleto?.trim()||!String(stateRef.current.idade||'').trim()){setHistoricoErro('Informe nome completo e idade para limpar o leito.');return}
+    if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
     setHistoricoErro('')
     setSyncStatus('pendente')
@@ -224,7 +224,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   }
   const arquivar=async()=>{
     setHistoricoErro('')
-    if(!s.nomeCompleto?.trim()||!s.dataNascimento){setHistoricoErro('Informe nome completo e data de nascimento antes de salvar.');return}
+    if(!s.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de salvar.');return}
     try{
       const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
       if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body?.error||'Não foi possível salvar no histórico')}
