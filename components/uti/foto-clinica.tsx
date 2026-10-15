@@ -11,6 +11,7 @@ const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
 }
 export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  const file=useRef<HTMLInputElement>(null)
+ const gallery=useRef<HTMLInputElement>(null)
  const [dados,setDados]=useState<Extraido|null>(null),[busy,setBusy]=useState(false),[erro,setErro]=useState('')
  const cfg=defs[tipo]
  async function capturar(f?:File){if(!f)return;setBusy(true);setErro('');setDados(null)
@@ -21,7 +22,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  const json=await response.json()
  if(!response.ok)throw Error(json.error||'Falha ao interpretar foto')
  setDados({campos:json.campos||{},itens:json.itens||[],observacoes:json.observacoes||[]})
- }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar foto')}finally{setBusy(false);if(file.current)file.current.value=''}}
+ }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar foto')}finally{setBusy(false);if(file.current)file.current.value='';if(gallery.current)gallery.current.value=''}}
  function salvar(){if(!dados)return
  if(tipo==='prescricao'){const itens=(dados.itens||[]).map(x=>x.trim()).filter(Boolean);if(!itens.length){setErro('Nenhum item confirmado');return}update(old=>({...old,prescManual:[...old.prescManual.filter(Boolean),...itens,'']}))}
  else {const patch:Record<string,string>={};for(const [k,v] of Object.entries(dados.campos)){if(k in cfg.fields&&v.trim())patch[k]=v.trim()}
@@ -33,7 +34,8 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  setDados(null);setErro('Dados conferidos e enviados para o leito. Confira o status Supabase: salvo.')}
  return <div className="my-2 rounded-lg border border-sky-500/40 p-2 text-xs">
  <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" aria-label={'Fotografar '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
- <button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>file.current?.click()}>{busy?'Lendo imagem...':'📷 Fotografar '+cfg.title}</button>
+ <input ref={gallery} type="file" accept="image/*" className="hidden" aria-label={'Selecionar imagem da galeria para '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
+ <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>file.current?.click()}>{busy?'Lendo imagem...':'📷 Fotografar '+cfg.title}</button><button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>gallery.current?.click()}>🖼️ Escolher da galeria</button></div>
  {erro&&<p role="status" className="mt-2 text-amber-700 dark:text-amber-300">{erro}</p>}
  {dados&&<div className="mt-2 space-y-2 rounded border bg-background p-2"><b>Conferir antes de salvar — nada foi gravado ainda</b>
  {Object.entries(cfg.fields).map(([k,label])=><label key={k} className="block"><span>{label}</span><input className="mt-1 w-full rounded border bg-background p-2" value={dados.campos[k]||''} onChange={e=>setDados(old=>old?{...old,campos:{...old.campos,[k]:e.target.value}}:old)} placeholder="Não identificado"/></label>)}
