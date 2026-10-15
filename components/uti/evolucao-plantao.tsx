@@ -1,7 +1,7 @@
 'use client'
 
 import { FileDown } from 'lucide-react'
-import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, doseDva, glasgowTotal, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
 
@@ -101,18 +101,13 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   sections.push(respiratoryText(s))
   sections.push(sedationText(s))
   if (s.dvaSim) {
-    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];return x&&(x.conc||x.vazao)?[d.n.toUpperCase()+(x.conc?' '+x.conc+' '+d.unidade.toUpperCase():'')+(x.vazao?' A '+x.vazao+' ML/H':'')]:[]})
+    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!x||( !x.conc&&!x.vazao))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):' (DOSE NÃO CALCULÁVEL: CONFERIR CONCENTRAÇÃO, VAZÃO E PESO)')+(x.vazao?' · '+x.vazao+' ML/H':'')]})
     sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
-  if (s.febreSim) {
-    controls.push('FEBRIL, TEMPERATURA MÁXIMA ' + informed(s.temp) + '°C')
-  } else if (s.temp) {
-    controls.push('AFEBRIL, TÁXIMA ' + s.temp + '°C')
-  } else {
-    controls.push('SEM REGISTRO DE FEBRE')
-  }
+  if(s.temp) controls.push('T AX MÁX '+s.temp+'°C')
+  else controls.push('T AX MÁX NÃO INFORMADA')
   sections.push('AOS CONTROLES: ' + controls.join(', '))
 
   const via=s.p6Integracoes?.viaUrinaria||(s.svdSim?'SVD':s.diureseSemSvd==='fralda'?'Fralda':'')
@@ -133,12 +128,14 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
   sections.push(urine)
   if(s.hdSim){
-    const hdData=s.p6Integracoes?.hdData
-    const status=hdData===dataPlantao?s.p6Integracoes?.hdStatus:''
+    const status=s.p6Integracoes?.hdStatus||''
+    const hdData=s.p6Integracoes?.hdData||''
     const volume=String(s.hdTxt||'').trim()
-    if(status==='Programada')sections.push('HEMODIÁLISE PROGRAMADA PARA HOJE')
-    else if(status==='Realizando')sections.push('REALIZANDO HEMODIÁLISE HOJE')
-    else sections.push('REALIZOU HEMODIÁLISE'+(volume?' COM '+volume+' ML DE PERDAS':''))
+    const hojeHd=!hdData||hdData===dataPlantao
+    if(status==='Programada')sections.push('HEMODIÁLISE PROGRAMADA'+(hojeHd?' PARA HOJE':hdData?' PARA '+hdData:''))
+    else if(status==='Realizando')sections.push('HEMODIÁLISE EM REALIZAÇÃO'+(hojeHd?' HOJE':''))
+    else if(status==='Realizada')sections.push('REALIZOU HEMODIÁLISE'+(hojeHd?' HOJE':hdData?' EM '+hdData:'')+(volume?' COM ULTRAFILTRAÇÃO DE '+volume+' ML':''))
+    else sections.push('HEMODIÁLISE INFORMADA, SEM STATUS DE REALIZAÇÃO CONFIRMADO')
   }
 
   const nutrition: string[] = []
