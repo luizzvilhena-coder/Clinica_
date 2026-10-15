@@ -144,6 +144,7 @@ export type LeitoState = {
   hidroVia: '' | 'venosa' | 'oral_gavagem'
   hidroSol: string
   hidroVol: string
+  hidroMlH?: string
   hidroDoseMl?: string
   hidroIntervaloH?: string
   tevSim: boolean
@@ -306,7 +307,7 @@ export function createLeito(): LeitoState {
     dietaTipo: '',
     dietaVazao: '',
     hidroVia: '',
-    hidroSol: 'RL / RS',
+    hidroSol: '',
     hidroVol: '',
     tevSim: false,
     tevTxt: '',
@@ -660,7 +661,7 @@ export function prescricaoAuto(s: LeitoState): string[] {
     for (const atb of s.atbs) {
       if (atb.nome) {
         const data = atb.data ? ` (Início: ${atb.data.split('-').reverse().join('/')})` : ''
-        itens.push(`Antibiótico: ${atb.nome}${atb.aprazamento ? ' — '+atb.aprazamento : ''}${data}`)
+        itens.push(`Antibiótico: ${atb.nome}${atb.conc ? ' — '+atb.conc : ''}${atb.aprazamento ? ' — '+atb.aprazamento : ''}${data}`)
       }
     }
   }
