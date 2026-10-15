@@ -33,7 +33,7 @@ export function EvolucaoClinicaP6({s,update,hoje}:{s:LeitoState;update:(fn:(s:Le
  <button type="button" className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={salvar}>SALVAR EVOLUÇÃO</button>
  <button type="button" className="rounded-md border px-3 py-2" onClick={()=>{setTexto(historico.at(-1)?.texto||'');setAviso(historico.length?'Última evolução carregada para edição':'Sem evolução anterior')}}>REPETIR ÚLTIMA</button>
  <button type="button" className="rounded-md border px-3 py-2" onClick={()=>setMostrar(!mostrar)}>CONSULTAR HISTÓRICO ({historico.length})</button>
- <button type="button" className="rounded-md border px-3 py-2" disabled={gerando} onClick={()=>void resumir()}>{gerando?'GERANDO RESUMO...':'RESUMIR HISTÓRIA CLÍNICA'</button></div>
+ <button type="button" className="rounded-md border px-3 py-2" disabled={gerando} onClick={()=>void resumir()}>{gerando?'GERANDO RESUMO...':'RESUMIR HISTÓRIA CLÍNICA'}</button></div>
  <label className="block font-semibold">RESUMO CLÍNICO — REVISAR ANTES DE SALVAR<textarea className="mt-1 min-h-32 w-full rounded-md border bg-background p-2" value={resumo} onChange={e=>setResumo(e.target.value)} placeholder="O resumo interpretativo aparecerá aqui, sem substituir os textos originais."/></label>
  {resumo&&<button type="button" className="rounded-md border px-3 py-2" onClick={()=>{update(prev=>({...prev,evolucoesClinicasP6:[...((prev as Estado).evolucoesClinicasP6||[]),{data:hoje,texto:resumo.trim()}]} as LeitoState));setAviso('Resumo revisado salvo no histórico do leito.')}}>SALVAR RESUMO REVISADO</button>}
  {aviso&&<p role="status" className="text-xs text-muted-foreground">{aviso}</p>}
