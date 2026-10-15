@@ -668,6 +668,21 @@ export function prescricaoSemDuplicatas(items:string[]):string[]{
  return output
 }
 /** Oculta o rótulo automático abreviado quando existe a linha detalhada do mesmo esquema. */
+
+/** Resumo visual: mantém dose, diluição, via, horários, BIC e condições. */
+export function resumirPrescricao(texto:string):string{
+ return texto
+ .replace(/\b(?:PO PARA SOLUCAO INJETAVEL|PÓ PARA SOLUÇÃO INJETÁVEL|SOLUÇÃO INJETÁVEL|EMULSÃO INJETÁVEL|EMULSAO INJETAVEL)\b/gi,'')
+ .replace(/\b(?:DILUIÇÃO|DILUICAO)\s*:\s*/gi,' + ')
+ .replace(/\bOBS\.?\s*:\s*/gi,' — ')
+ .replace(/\b(\d+)\s*AMPOLA\(S\)/gi,'$1 amp.')
+ .replace(/\bBIC \(bomba de infusão contínua\)/gi,'BIC')
+ .replace(/\s+-\s+\+/g,' + ')
+ .replace(/\s{2,}/g,' ')
+ .replace(/\s+-\s+-\s+/g,' — ')
+ .trim()
+}
+
 export function juntarPrescricao(auto:string[],manuais:string[]):string[]{
  const man=prescricaoSemDuplicatas(manuais)
  const limpo=auto.filter(item=>{
@@ -677,7 +692,7 @@ export function juntarPrescricao(auto:string[],manuais:string[]):string[]{
   // Não suprimir registros de regimes diferentes: só rótulos sem dose/vazão.
   return !/^[A-Za-zÀ-ÿ ]+$/.test(item.trim())
  })
- return prescricaoSemDuplicatas([...limpo,...man]).map(normalizarAdministracaoPrescricao)
+ return prescricaoSemDuplicatas([...limpo,...man]).map(normalizarAdministracaoPrescricao).map(resumirPrescricao)
 }
 
 export function prescricaoAuto(s: LeitoState): string[] {
