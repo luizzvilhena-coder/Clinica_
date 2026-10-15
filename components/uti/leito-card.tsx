@@ -159,6 +159,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   },[numero,modifiedAt,savedAt])
 
   const clear = useCallback(async () => {
+    if(!stateRef.current.nomeCompleto?.trim()||!String(stateRef.current.idade||'').trim()){setHistoricoErro('Informe nome completo e idade para limpar o leito.');return}
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
     setHistoricoErro('')
     setSyncStatus('pendente')
