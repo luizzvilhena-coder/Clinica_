@@ -1,7 +1,7 @@
 'use client'
 import {useRef,useState} from 'react'
 import type {SectionProps} from './types'
-import {classificarFC,classificarPA,ANTIBIOTICOS} from '@/lib/uti'
+import {classificarFC,classificarPA,ANTIBIOTICOS,prescricaoSemDuplicatas} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
 type TerapiaFoto={tipo:'tev'|'lamg'|'dva'|'sedo';nome:string;texto:string;conc?:string;vazao?:string;confirmado?:boolean}
 type Extraido={terapias?:TerapiaFoto[];campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
@@ -32,7 +32,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  if(tipo==='ventilador'&&patch.vmModo&&!['PSV','VCV','PCV'].includes(patch.vmModo.toUpperCase())){setErro('Modo não reconhecido.');return}
  if(tipo==='ventilador'&&patch.vmModo)patch.vmModo=patch.vmModo.toUpperCase()
  if(tipo==='prescricao'){
-  const itens=(dados.itens||[]).map(x=>x.trim()).filter(Boolean)
+  const itens=prescricaoSemDuplicatas((dados.itens||[]).map(x=>x.trim()).filter(Boolean))
   const terapias=(dados.terapias||[]).filter(x=>x.confirmado)
   if(patch.dietaVia&&!['Zero','Enteral','Via Oral','Mista','Parenteral Total'].includes(patch.dietaVia)){setErro('Via da dieta não reconhecida.');return}
   if(patch.hidroVia&&!['venosa','oral_gavagem'].includes(patch.hidroVia)){setErro('Via de hidratação inválida.');return}
@@ -62,7 +62,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
    const dvaPatch=Object.fromEntries(dvas.map(x=>[x.nome,{...(old.dva?.[x.nome]||{conc:'',vazao:''}),...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
    const sedoPatch=Object.fromEntries(sedativos.map(x=>[x.nome,{...(old.sedo?.[x.nome]||{on:false,vazao:'',conc:''}),on:true,...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
    const manuais=itens.filter(item=>!detected.some(x=>x.item===item&&x.atb)&&!(textoRinger===item&&!!ringerSol)&&!terapias.some(x=>x.texto===item&&(x.tipo==='dva'||x.tipo==='sedo'||(x.tipo==='tev'&&!!teve)||(x.tipo==='lamg'&&!!lamg)))&&!old.prescManual.some(y=>normalize(y)===normalize(item)))
-   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(dvas.length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(sedativos.length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||novosAtbs.length>0,atbs:novosAtbs.length?[...old.atbs.filter(a=>a.nome),...novosAtbs]:old.atbs,prescManual:manuais.length?[...old.prescManual.filter(Boolean),...manuais,'']:old.prescManual}
+   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(dvas.length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(sedativos.length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||novosAtbs.length>0,atbs:novosAtbs.length?[...old.atbs.filter(a=>a.nome),...novosAtbs]:old.atbs,prescManual:manuais.length?[...prescricaoSemDuplicatas([...old.prescManual.filter(Boolean),...manuais]),'']:old.prescManual}
   })
  }else if(tipo==='controles'){
   const fc=(dados.fcAfericoes||[]).filter(n=>Number.isFinite(n)&&n>=20&&n<=260)

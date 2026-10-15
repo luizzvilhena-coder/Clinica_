@@ -1,7 +1,7 @@
 import { FotoClinica } from '../foto-clinica'
 import { useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
-import { MEDICAMENTOS, prescricaoAuto, setGrowingList } from '@/lib/uti'
+import { MEDICAMENTOS, prescricaoAuto, setGrowingList, prescricaoSemDuplicatas } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
@@ -39,7 +39,7 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
   const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroDoseMl ? ` — ${s.hidroDoseMl} mL por administração` : ''}${s.hidroIntervaloH ? ` a cada ${s.hidroIntervaloH}h` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
   const autoComHidratacao = hidratacao && !auto.some(x => x.startsWith('Hidratação')) ? [...auto, hidratacao] : auto
-  const todos = [...autoComHidratacao, ...manuais]
+  const todos = prescricaoSemDuplicatas([...autoComHidratacao, ...manuais])
 
   return (
     <Section index={4} title="Prescrição Médica"><FotoClinica tipo="prescricao" s={s} set={set} update={update} hoje={hoje}/><div className="mb-2 space-y-2 rounded border p-2"><textarea aria-label="Colar prescrição" rows={4} value={lote} onChange={e=>setLote(e.target.value)} placeholder="Uma medicação por linha; revise antes de salvar" className="w-full rounded border bg-background p-2 text-xs"/><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{const linhas=lote.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/,'').trim()).filter(Boolean);const normal=(x:string)=>x.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim();const atuais=[...autoComHidratacao,...s.prescManual].filter(Boolean);setAlertas(linhas.filter(x=>atuais.some(y=>normal(x).split(' ')[0]===normal(y).split(' ')[0])).map(x=>'Conferir possível duplicidade: '+x));setConferir(linhas.filter(x=>!atuais.some(y=>normal(x)===normal(y))))}}>Verificar prescrição</button>{alertas.map((x,i)=><p key={i} className="text-xs text-amber-700">{x}</p>)}{conferir.map((x,i)=><div key={i} className="flex gap-1"><input aria-label={'Item importado '+(i+1)} value={x} onChange={e=>setConferir(a=>a.map((v,j)=>i===j?e.target.value:v))} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"/><button type="button" onClick={()=>setConferir(a=>a.filter((_,j)=>i!==j))}>×</button></div>)}{conferir.length>0&&<button type="button" className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground" onClick={()=>{update(st=>({...st,prescManual:[...st.prescManual.filter(Boolean),...conferir.filter(Boolean),'']}));setConferir([]);setLote('');setAlertas([])}}>Confirmar inclusão</button>}</div>

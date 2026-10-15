@@ -645,6 +645,23 @@ export function glasgowTotal(s: LeitoState): number | null {
   return vals.every(Number.isFinite) ? vals.reduce((a,b)=>a+b,0) : null
 }
 
+
+export function prescricaoSemDuplicatas(items: string[]): string[] {
+ const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\bMAV\b/g,'').replace(/\bENDOVENOSO\b/g,'EV').replace(/[^A-Z0-9]+/g,' ').trim()
+ const output:string[]=[]
+ for(const item of items){
+  if(!item.trim())continue
+  const key=normal(item)
+  const index=output.findIndex(other=>{
+   const prev=normal(other)
+   return prev===key || (prev.length>25 && key.length>25 && (prev.includes(key)||key.includes(prev)) && /\b(?:MIDAZOLAM|PROPOFOL|ROCURONIO|OMEPRAZOL|PANTOPRAZOL)\b/.test(key) && !(/\bBOLUS\b/.test(prev)!==/\bBOLUS\b/.test(key)))
+  })
+  if(index<0)output.push(item)
+  else if(item.length>output[index].length)output[index]=item
+ }
+ return output
+}
+
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao && ['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) ? ' — '+s.dietaVazao+' ml/h' : ''}`)
