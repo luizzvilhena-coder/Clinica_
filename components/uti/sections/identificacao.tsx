@@ -3,7 +3,7 @@ import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
 function idadePelaData(data: string): string {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(data)) return ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return ''
   const [ano, mes, dia] = data.split('-').map(Number)
   const nasc = new Date(ano, mes - 1, dia)
   const hoje = new Date()
@@ -16,20 +16,14 @@ function idadePelaData(data: string): string {
 export function Identificacao({ s, set }: SectionProps) {
   return (
     <div className="flex flex-col gap-3">
-      <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
-      <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field>
-      <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
-      <Field label="Diagnóstico">
+      <div className="grid grid-cols-2 gap-2"><Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
+      <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field></div>
+      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-1.5 items-end">
+      <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
-      <Grid>
-        <Field label="Antecedentes pessoais">
-          <TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." />
-        </Field>
-        <Field label="Alergias">
-          <TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." />
-        </Field>
-      </Grid>
+      <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
+      </div>
       {isIctus(s.diag) && (
         <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
           <Field label="Data do Ictus (AVCH / AVCI)">
@@ -37,21 +31,20 @@ export function Identificacao({ s, set }: SectionProps) {
           </Field>
         </div>
       )}
-      <Grid cols={3}>
+      <div className="grid grid-cols-4 gap-2">
+        <Field label="Data de nascimento" className="col-span-2"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
         <Field label="Peso (kg)">
           <TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="Ex: 70" />
         </Field>
         <Field label="Idade (anos)">
           <TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="Ex: 55" />
         </Field>
-        <Field label="Sexo" className="col-span-2 sm:col-span-1">
-          <SelectInput
-            value={s.sexo}
-            onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })}
-            options={['Masculino', 'Feminino']}
-          />
-        </Field>
-      </Grid>
+      </div>
+      <div className="grid grid-cols-2 gap-2"><Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field><Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field></div>
+      <div className="grid grid-cols-2 gap-1.5 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
+        <Field label="Antecedentes pessoais"><TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
+        <Field label="Alergias"><TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
+      </div>
     </div>
   )
 }

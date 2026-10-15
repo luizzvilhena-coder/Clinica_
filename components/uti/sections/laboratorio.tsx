@@ -1,5 +1,8 @@
-import { calcTfg, hbBaixa, type LeitoState } from '@/lib/uti'
-import { Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
+'use client'
+import { useState } from 'react'
+import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
+import { calcTfg, hbBaixa, CULTURAS, PATOGENOS, resize, type LeitoState } from '@/lib/uti'
+import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
 type LabKey = 'plaquetas' | 'magnesio' | 'tp' | 'ttpa' | 'inr' | 'tgo' | 'tgp' | 'ureia' | 'sodio' | 'potassio'
@@ -33,73 +36,69 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 
 export function Laboratorio({ s, set, update }: SectionProps) {
   const tfg = calcTfg(s)
+  const [dataColeta,setDataColeta] = useState(()=>new Date().toISOString().slice(0,10))
+  const [mostrarHistorico,setMostrarHistorico] = useState(false)
+  const [culturaSelecionada,setCulturaSelecionada] = useState<string>(CULTURAS[0])
+  const [culturaAberta,setCulturaAberta] = useState(false)
+  const valores=currentLab(s)
+  const historico=s.labHistory||[]
 
   return (
     <Section index={3} title="Laboratório e Imagem">
-      <Grid>
-        <Field label="Hb">
-          <TextInput type="number" step="0.1" value={s.hb} onChange={(hb) => set({ hb })} />
-        </Field>
-        {hbBaixa(s.hb) && (
-          <Field label="Hematócrito (Ht)">
-            <TextInput type="number" step="0.1" value={s.ht} onChange={(ht) => set({ ht })} />
-          </Field>
-        )}
-      </Grid>
-
-      <Grid>
-        <Field label="Leucócitos">
-          <TextInput type="number" value={s.leuco} onChange={(leuco) => set({ leuco })} />
-        </Field>
-        <Field label="Padrão leucocitário">
-          <SelectInput
-            value={s.padraoLeuco}
-            onChange={(padraoLeuco) => set({ padraoLeuco })}
-            placeholder="Selecione..."
-            options={['Ascensão', 'Descendência', 'Manutenção']}
-          />
-        </Field>
-      </Grid>
-
-      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-3">
-        <Field label="Creatinina">
-          <TextInput type="number" step="0.01" value={s.creat} onChange={(creat) => set({ creat })} />
-        </Field>
-        <Result tone="success">
-          {tfg === null ? 'TFG: aguardando dados' : `TFG (Cockcroft-Gault): ${tfg.toFixed(1)} mL/min`}
-        </Result>
+      <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
+        <strong className="text-xs">Culturas · cadastro compacto</strong>
+        <div className="flex items-center gap-2">
+          <select aria-label="Selecionar cultura" className="min-w-0 flex-1 rounded border border-border bg-background p-2 text-xs" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(true)}}>{CULTURAS.map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select>
+          <button type="button" className="rounded bg-primary px-2 py-1.5 text-xs text-primary-foreground" onClick={()=>setCulturaAberta(true)}>+ Adicionar</button>
+        </div>
+        {culturaAberta&&(()=>{
+          const cultura=s.culturas[culturaSelecionada]??{on:false,detalhe:'',data:'',sensibilidade:''}
+          const patch=(p:Partial<typeof cultura>)=>update(st=>({...st,culturas:{...st.culturas,[culturaSelecionada]:{...cultura,...p}}}))
+          return <div className="space-y-2 rounded border border-border bg-background p-2">
+            <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={data=>patch({data})}/></Field>
+            <Field label="Patógeno / resultado"><AutoCompleteInput value={cultura.detalhe} onChange={detalhe=>patch({detalhe})} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field>
+            <Field label="Sensibilidade"><TextInput value={cultura.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma / sensibilidade"/></Field>
+            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{patch({on:true});setCulturaAberta(false)}}>Salvar cultura</button>
+          </div>
+        })()}
+        <div className="space-y-1">
+          {CULTURAS.filter(tipo=>s.culturas[tipo]?.on).map(tipo=>{const c=s.culturas[tipo];return <div key={tipo} className="flex items-start justify-between gap-2 rounded border border-border/60 bg-background p-1.5 text-xs">
+            <div className="min-w-0 break-words"><b>{tipo}</b> · {c.data||'sem data'} · {c.detalhe||'resultado pendente'}{c.sensibilidade?' · Sensibilidade: '+c.sensibilidade:''}</div>
+            <div className="flex shrink-0 gap-1"><button type="button" className="rounded border px-1.5" onClick={()=>{setCulturaSelecionada(tipo);setCulturaAberta(true)}}>Editar</button><button type="button" className="rounded border px-1.5" onClick={()=>update(st=>({...st,culturas:{...st.culturas,[tipo]:{...st.culturas[tipo],on:false}}}))}>Excluir</button></div>
+          </div>})}
+        </div>
+        <details className="rounded border border-border/60 p-1.5 text-xs"><summary className="cursor-pointer">Outras culturas cadastradas</summary>
+          <div className="mt-2 flex items-center gap-2"><button type="button" className="rounded border px-2" onClick={()=>update(st=>({...st,outrasCulturas:resize(st.outrasCulturas||[{texto:'',data:''}],Math.max(1,(st.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2" onClick={()=>update(st=>({...st,outrasCulturas:resize(st.outrasCulturas||[{texto:'',data:''}],Math.min(10,(st.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
+          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={'Outra cultura '+(j+1)+' / patógeno'}><AutoCompleteInput value={item.texto} onChange={texto=>update(st=>({...st,outrasCulturas:(st.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field><Field label="Data"><TextInput type="date" value={item.data} onChange={data=>update(st=>({...st,outrasCulturas:(st.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
+        </details>
       </div>
 
-      <Grid cols={3}>
-        {LABS.map((l) => (
-          <Field key={l.k} label={l.label}>
-            <TextInput type="number" step="0.01" value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
-          </Field>
-        ))}
-      </Grid>
 
-      <Field label="Outros laboratórios (texto livre)">
-        <TextArea value={s.outrosLaboratorios ?? ''} onChange={(outrosLaboratorios) => set({ outrosLaboratorios })} placeholder="Ex.: PCR 120; Procalcitonina 2,4; Bilirrubina total 1,8..." />
-      </Field>
+      <div className="rounded-lg border p-3 space-y-3">
+        <Field label="Laboratório corrido — digite apenas uma vez">
+          <TextArea value={s.outrosLaboratorios||''} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
+        </Field>
+        <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2 text-xs font-semibold text-foreground" role="status">ClCr Cockcroft-Gault: {tfg===null?"Aguardando idade, peso e creatinina no laboratório corrido":`${tfg.toFixed(1)} mL/min (estimativa)`}</div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Data da coleta"><TextInput type="date" value={dataColeta} onChange={setDataColeta}/></Field>
+          <button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>{
+            if(!dataColeta||!Object.keys(valores).length)return
+            if(!window.confirm('Confirmar os exames reconhecidos para '+dataColeta+'?'))return
+            update(p=>({...p,labHistory:[...(p.labHistory||[]).filter(x=>x.date!==dataColeta),{date:dataColeta,values:currentLab(p),text:p.outrosLaboratorios||''}].sort((a,b)=>a.date.localeCompare(b.date))}))
+          }}>Salvar laboratório desta data</button>
+          <button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'Fechar histórico':'Últimos laboratórios'}</button>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">{LAB_FIELDS.filter(([key])=>valores[key]).map(([key,label])=>{
+          const datas=historico.slice().sort((a,b)=>b.date.localeCompare(a.date));const referencia=datas.find(x=>x.date<dataColeta);const trend=labTrend(valores[key]!,referencia?.values[key])
+          return <span key={key} className="rounded border px-2 py-1">{label} {valores[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>
+        })}</div>
+        {mostrarHistorico&&<div className="max-h-56 overflow-y-auto rounded border p-2 text-xs">{historico.length?historico.slice().reverse().map(item=><div key={item.date} className="border-b py-2"><b>{item.date.split('-').reverse().join('/')}</b> — {LAB_FIELDS.filter(([key])=>item.values[key]).map(([key,label])=>label+' '+item.values[key]).join(' / ')}</div>):'Nenhum laboratório salvo neste leito.'}</div>}
+        <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
+      </div>
 
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
-        <Grid cols={5}>
-          {GASO.map((g) => (
-            <TextInput
-              key={g.k}
-              aria-label={g.label}
-              type="number"
-              step="0.01"
-              placeholder={g.label}
-              value={s.gaso[g.k]}
-              onChange={(v) => update((p) => ({ ...p, gaso: { ...p.gaso, [g.k]: v } }))}
-            />
-          ))}
-        </Grid>
-      </fieldset>
 
-      <YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
+
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
         <Field label="Data">
           <TextInput type="date" value={s.rxData} onChange={(rxData) => set({ rxData })} />
         </Field>
@@ -146,7 +145,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
           onChange={(tcLaudo) => set({ tcLaudo })}
           placeholder="Laudo / descrição das tomografias"
         />
-      </YesNo>
+      </YesNo></div>
     </Section>
   )
 }

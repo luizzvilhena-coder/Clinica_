@@ -19,3 +19,133 @@ export function downloadTextPdf(filename:string,title:string,sections:{heading:s
  let out='%PDF-1.4\n';const offsets=[0];objects.forEach((o,i)=>{offsets.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});const xref=out.length;out+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<=objects.length;i++)out+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';out+=`trailer\n<< /Size ${objects.length+1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`
  const blob=new Blob([out],{type:'application/pdf'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
+
+
+
+/** Real downloadable PDF: rasterized text preserves Unicode glyphs and accents. */
+export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
+ const W=1191,H=842,margin=24,gap=10,cw=(W-48-40)/5
+ const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
+ ctx.scale(2,2)
+ const font=(bold:boolean,size:number)=> (bold?'bold ':'')+size+'px Arial, sans-serif'
+ const wrap=(str:string,width:number,bold=false,size=11)=>{
+  ctx.font=font(bold,size);const lines:string[]=[];let line=''
+  for(const word of String(str||'—').split(/\s+/)){
+   const next=line?line+' '+word:word
+   if(ctx.measureText(next).width<=width){line=next;continue}
+   if(line){lines.push(line);line=''}
+   let part=''
+   for(const char of word){if(part&&ctx.measureText(part+char).width>width){lines.push(part);part=char}else part+=char}
+   line=part
+  }
+  if(line)lines.push(line)
+  return lines.length?lines:['—']
+ }
+ type L={t:string;b:boolean;lab?:boolean;accent?:boolean}
+ const prepared=beds.map(b=>({title:b.title,cols:b.columns.map(c=>{
+  const lines:L[]=[]
+  let inLab=false
+  let inAccent=false
+  for(const e of c.entries){
+   if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=['sinais vitais','prescrição'].includes(e.label.toLowerCase())}
+   // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
+   if(e.label&&lines.length&&c.title!=='Identificação')lines.push({t:'',b:false})
+   if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
+   const itemLines=wrap('- '+e.text,cw-14,false,inLab?9:11)
+   itemLines.forEach(t=>lines.push({t,b:false,lab:inLab,accent:inAccent}))
+  }
+  return {title:c.title,lines}
+ })}))
+ const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
+ const headerH=26,blockHeader=43,bottom=18
+ const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
+ let current:typeof pages[number]=[],used=headerH
+ for(const bed of prepared){
+  const count=countLines(bed)
+  // Two beds per page at most. A long bed occupies its own page.
+  const normalLineH=15
+  const fullHeight=blockHeader+count*normalLineH+6
+  if(current.length && (current.length>=2 || used+fullHeight>H-bottom)){
+   pages.push(current);current=[];used=headerH
+  }
+  // Fit unusually long beds on one page by adapting vertical spacing,
+  // never splitting the patient's record or dropping lines.
+  const available=H-bottom-used-blockHeader-6
+  const lineH=Math.min(normalLineH,available/count)
+  const height=blockHeader+count*lineH+6
+  current.push({title:bed.title,cols:bed.cols,top:used,height,lineH})
+  used+=height+12
+  if(lineH<11){pages.push(current);current=[];used=headerH}
+ }
+ if(current.length)pages.push(current)
+ const enc=new TextEncoder(),chunks:Uint8Array[]=[];let len=0
+ const add=(v:string|Uint8Array)=>{const bytes=typeof v==='string'?enc.encode(v):v;chunks.push(bytes);len+=bytes.length}
+ const offsets=[0];let n=0
+ const begin=()=>{offsets.push(len);n++;add(n+' 0 obj\n');return n}
+ const end=()=>add('endobj\n')
+ add('%PDF-1.4\n')
+ const imgs:number[]=[]
+ for(const page of pages){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)
+  ctx.fillStyle='#10243b';ctx.font=font(true,15)
+  const header=wrap(title,W-margin*2,true,15)
+  ctx.fillText(header[0]||'',margin,16)
+  if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,25)}
+  for(const block of page){
+   const top=block.top
+   ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,top,W-margin*2,24)
+   ctx.fillStyle='#10243b';ctx.font=font(true,14);ctx.fillText(block.title,margin+8,top+17)
+   block.cols.forEach((col,i)=>{
+    const x=margin+i*(cw+gap)
+    ctx.fillStyle='#e6f0fb';ctx.fillRect(x,top+27,cw,16)
+    ctx.fillStyle='#12283e';ctx.font=font(true,10)
+    ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
+    let y=top+56
+    for(const l of col.lines){if(l.t){
+      if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,block.lineH+2)}
+      ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:l.lab?9:11);ctx.fillText(l.t,x+5,y)
+      // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
+      // Aplicado apenas na terceira coluna e sob o tópico Laboratório.
+      if(i===2 && l.lab && !l.b){
+       const pattern=/(^|[^A-Za-zÀ-ÿ])((?:HEMOGLOBINA|HEMOGLOBINAS|HB|POTÁSSIO|POTASSIO|K|SÓDIO|SODIO|NA|LEUCOCITOSE|LEUCÓCITOS|LEUCOCITOS|LEUCO|CREATININA|CR|UREIA|UR|\d+(?:[.,]\d+)?))(?=$|[^A-Za-zÀ-ÿ])/gi
+       let match:RegExpExecArray|null
+       while((match=pattern.exec(l.t))!==null){
+        const key=match[2]
+        const start=match.index+match[1].length
+        const left=x+5+ctx.measureText(l.t.slice(0,start)).width
+        const right=left+ctx.measureText(key).width
+        ctx.strokeStyle='#dc2626';ctx.lineWidth=1;ctx.beginPath()
+        for(let xx=left;xx<=right;xx+=2){
+         const yy=y+2+Math.sin((xx-left)*Math.PI/3)*1.2
+         if(xx===left)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)
+        }
+        ctx.stroke()
+       }
+      }
+     }y+=block.lineH}
+   })
+  }
+  const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])
+  const bytes=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+  imgs.push(begin());add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream\n');end()
+ }
+ const pageIds:number[]=[]
+ const pagesId=imgs.length*3+1
+ for(let i=0;i<imgs.length;i++){
+  const stream='q\n842 0 0 595 0 0 cm\n/Im'+i+' Do\nQ\n'
+  const cid=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
+  const pid=begin();pageIds.push(pid)
+  add('<< /Type /Page /Parent '+pagesId+' 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im'+i+' '+imgs[i]+' 0 R >> >> /Contents '+cid+' 0 R >>\n');end()
+ }
+ const actualPages=begin();if(actualPages!==pagesId)throw Error('PDF page references')
+ add('<< /Type /Pages /Kids ['+pageIds.map(x=>x+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>\n');end()
+ const root=begin();add('<< /Type /Catalog /Pages '+actualPages+' 0 R >>\n');end()
+ const xref=len;add('xref\n0 '+(n+1)+'\n0000000000 65535 f \n')
+ for(let i=1;i<=n;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
+ add('trailer\n<< /Size '+(n+1)+' /Root '+root+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
+ const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}))
+ const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf'
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}

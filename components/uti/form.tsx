@@ -1,9 +1,11 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
+
+const upperCompletedWords=(value:string)=>value.replace(/\S+(?=\s)/gu,word=>word.toLocaleUpperCase('pt-BR'))
 
 const controlBase =
   'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
@@ -19,9 +21,10 @@ export function Field({
   children: ReactNode
   className?: string
 }) {
+  const [visitedEmpty,setVisitedEmpty]=useState(true)
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="text-[9px] font-medium text-foreground">{label}</span>
+    <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
+      <span className="text-[9px] font-medium text-foreground">{label}{visitedEmpty&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
@@ -49,6 +52,7 @@ export function TextInput({
   'aria-label'?: string
 }) {
   return (
+    <div className={type === 'date' ? 'flex min-w-0 items-center gap-1' : 'min-w-0'}>
     <input
       type={type}
       inputMode={type === 'number' ? 'decimal' : undefined}
@@ -58,9 +62,13 @@ export function TextInput({
       max={max}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={(e)=>{if(type==='text')onChange(e.target.value.toLocaleUpperCase('pt-BR'))}}
+      onKeyDown={(e)=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, 'h-8', className)}
     />
+    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
+    </div>
   )
 }
 
@@ -69,20 +77,24 @@ export function TextArea({
   onChange,
   placeholder,
   'aria-label': ariaLabel,
+  compact = false,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder?: string
   'aria-label'?: string
+  compact?: boolean
 }) {
   return (
     <textarea
       value={value}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      rows={3}
-      onChange={(e) => onChange(e.target.value.toUpperCase())}
-      className={cn(controlBase, 'min-h-20 py-2')}
+      rows={compact ? 2 : 3}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={(e)=>onChange(e.target.value.toLocaleUpperCase('pt-BR'))}
+      onKeyDown={(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
+      className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
 }
@@ -244,16 +256,11 @@ export function Checkbox({
   )
 }
 
-export function Section({ index, title, children }: { index: number; title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(true)
+/** The numbered bed topic is the only accordion; keep its form always visible when expanded. */
+export function Section({ index: _index, title: _title, children }: { index: number; title: string; children: ReactNode }) {
   return (
-    <section className="w-full min-w-0 self-start overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={cn('flex w-full items-center text-left text-[9px] font-semibold uppercase tracking-wider text-muted-foreground transition-all', open ? 'min-h-8 gap-2 px-2.5' : 'h-5 gap-1 px-1.5')}>
-        <span className={cn('flex items-center justify-center rounded bg-primary/10 text-primary transition-all', open ? 'size-5 text-[9px]' : 'size-3.5 text-[7px]')}>{index}</span>
-        <span className="flex-1">{title}</span>
-        <ChevronDown className={cn('transition-transform', open ? 'size-4 rotate-180' : 'size-3.5')} />
-      </button>
-      {open && <div className="flex min-w-0 flex-col gap-2 border-t border-border p-2 [&>*]:min-w-0">{children}</div>}
+    <section className="w-full min-w-0 self-start rounded-lg border border-border bg-card shadow-sm">
+      <div className="flex min-w-0 flex-col gap-2 p-2 [&>*]:min-w-0">{children}</div>
     </section>
   )
 }
