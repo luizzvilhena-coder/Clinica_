@@ -127,9 +127,19 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   else if(via){urine='DIURESE '+via.toUpperCase();if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'}
   if(padrao&&padrao!=='Anúria')urine+=', '+padrao.toUpperCase()
   if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
-  const periodo=s.p6Integracoes?.diureseHoras\n  if(s.svdDebito&&via==='SVD'&&periodo)urine+=' EM '+periodo+'H'\n  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo?' EM '+periodo+'H':'')
+  const periodo=s.p6Integracoes?.diureseHoras
+  if(s.svdDebito&&via==='SVD'&&periodo)urine+=' EM '+periodo+'H'
+  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo?' EM '+periodo+'H':'')
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
-  sections.push(urine)\n  if(s.hdSim){\n    const hdData=s.p6Integracoes?.hdData\n    const status=hdData===dataPlantao?s.p6Integracoes?.hdStatus:''\n    const volume=String(s.hdTxt||'').trim()\n    if(status==='Programada')sections.push('HEMODIÁLISE PROGRAMADA PARA HOJE')\n    else if(status==='Realizando')sections.push('REALIZANDO HEMODIÁLISE HOJE')\n    else sections.push('REALIZOU HEMODIÁLISE'+(volume?' COM '+volume+' ML DE PERDAS':''))\n  }
+  sections.push(urine)
+  if(s.hdSim){
+    const hdData=s.p6Integracoes?.hdData
+    const status=hdData===dataPlantao?s.p6Integracoes?.hdStatus:''
+    const volume=String(s.hdTxt||'').trim()
+    if(status==='Programada')sections.push('HEMODIÁLISE PROGRAMADA PARA HOJE')
+    else if(status==='Realizando')sections.push('REALIZANDO HEMODIÁLISE HOJE')
+    else sections.push('REALIZOU HEMODIÁLISE'+(volume?' COM '+volume+' ML DE PERDAS':''))
+  }
 
   const nutrition: string[] = []
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
