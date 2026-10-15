@@ -1,12 +1,12 @@
 'use client'
 import {useRef,useState} from 'react'
 import type {SectionProps} from './types'
-import {classificarFC,classificarPA} from '@/lib/uti'
+import {classificarFC,classificarPA,ANTIBIOTICOS} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
 type Extraido={campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
 const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
  identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'DN / Nascimento (AAAA-MM-DD)',admissaoHospital:'DIH / Internação hospitalar (AAAA-MM-DD)',admissaoSetor:'Admissão no setor (AAAA-MM-DD)',prontuario:'Prontuário',diag:'Diagnóstico / HD / história e procedimentos',dataIctus:'Data do ictus (AAAA-MM-DD)',antecedentes:'Antecedentes (AMP)',alergias:'Alergias'}},
- prescricao:{title:'Prescrição',fields:{dietaVia:'Via da dieta',dietaTipo:'Tipo de dieta',dietaVazao:'Dieta (mL/h)',hidroVia:'Hidratação (venosa / oral_gavagem)',hidroSol:'Solução',hidroVol:'Volume de hidratação (mL/24h)',hidroMlH:'Vazão da hidratação (mL/h)',limiteHidrico24h:'Limite hídrico (mL/24h)',metaBalanco24h:'Meta máxima de BH (mL)',restricaoHidrica:'Restrição hídrica explícita (sim)'}},
+ prescricao:{title:'Prescrição',fields:{dietaVia:'Via da dieta',dietaTipo:'Tipo de dieta',dietaVazao:'Dieta (mL/h)',hidroVia:'Hidratação (venosa / oral_gavagem)',hidroSol:'Solução',hidroDoseMl:'Volume por administração (mL)',hidroIntervaloH:'Intervalo (horas)',hidroVol:'Volume de hidratação (mL/24h)',hidroMlH:'Vazão da hidratação (mL/h)',limiteHidrico24h:'Limite hídrico (mL/24h)',metaBalanco24h:'Meta máxima de BH (mL)',restricaoHidrica:'Restrição hídrica explícita (sim)'}},
  controles:{title:'Controles e balanço',fields:{temp:'Temperatura (°C)',glicemiaValor:'Glicemia (mg/dL)',svdDebito:'Diurese (mL)',balanco:'Balanço hídrico (mL)',ingestaHidrica24h:'Ingesta real (mL/24h)'}},
  ventilador:{title:'Ventilador mecânico',fields:{vmModo:'Modo (PSV, VCV ou PCV)',vmParams:'Parâmetros com unidades e indicação de ajustado/monitorado'}}
 }
@@ -34,11 +34,11 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
   const itens=(dados.itens||[]).map(x=>x.trim()).filter(Boolean)
   if(patch.dietaVia&&!['Zero','Enteral','Via Oral','Mista','Parenteral Total'].includes(patch.dietaVia)){setErro('Via da dieta não reconhecida.');return}
   if(patch.hidroVia&&!['venosa','oral_gavagem'].includes(patch.hidroVia)){setErro('Via de hidratação inválida.');return}
-  if(patch.hidroSol&&!['RL / RS','SF 0,9%','Solução Salina','Água Livre'].includes(patch.hidroSol)){setErro('Solução fora das opções disponíveis.');return}
+  if(patch.hidroSol){const n=(x:string)=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const v=n(patch.hidroSol);const alias:Record<string,string>={rs:'Ringer Simples (RS)','ringer simples':'Ringer Simples (RS)',rl:'Ringer Lactato (RL)','ringer lactato':'Ringer Lactato (RL)','ringer lactado':'Ringer Lactato (RL)','agua por sng':'Água livre','agua por sne':'Água livre','agua livre':'Água livre','agua':'Água livre','sf 0 9':'SF 0,9%','soro fisiologico':'SF 0,9%'};const choices=patch.hidroVia==='oral_gavagem'?['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']:['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução'];const found=alias[v]||choices.find(x=>n(x)===v);if(!found||!choices.includes(found)){setErro('Solução não reconhecida para a via informada. Revise antes de salvar.');return}patch.hidroSol=found}
   const restricao=patch.restricaoHidrica==='sim'||!!patch.limiteHidrico24h
   delete patch.restricaoHidrica
   if(!itens.length&&!Object.keys(patch).length&&!restricao){setErro('Nenhum dado confirmado');return}
-  update(old=>({...old,...patch,restricaoHidrica:restricao||old.restricaoHidrica,prescManual:itens.length?[...old.prescManual.filter(Boolean),...itens,'']:old.prescManual}))
+  update(old=>{const normalize=(x:string)=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const detected=itens.map(item=>({item,atb:ANTIBIOTICOS.find(name=>normalize(item).startsWith(normalize(name)+' ')||normalize(item)===normalize(name))}));const novosAtbs=detected.filter(x=>x.atb&&!old.atbs.some(a=>normalize(a.nome)===normalize(x.atb||''))).map(x=>({nome:x.atb||'',data:'',conc:'',vazao:'',aprazamento:(x.item.match(/\b(4|6|8|12|18|24|36|48|72)\s*\/\s*\1\s*h\b/i)?.[0]||'').replace(/\s/g,'')}));const manuais=itens.filter(item=>!detected.some(x=>x.item===item&&x.atb)&&!old.prescManual.some(y=>normalize(y)===normalize(item)));return {...old,...patch,restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||novosAtbs.length>0,atbs:novosAtbs.length?[...old.atbs.filter(a=>a.nome),...novosAtbs]:old.atbs,prescManual:manuais.length?[...old.prescManual.filter(Boolean),...manuais,'']:old.prescManual}})
  }else if(tipo==='controles'){
   const fc=(dados.fcAfericoes||[]).filter(n=>Number.isFinite(n)&&n>=20&&n<=260)
   const pa=(dados.paAfericoes||[]).filter(p=>Number.isFinite(p.pas)&&Number.isFinite(p.pad)&&p.pas>p.pad&&p.pas>=50&&p.pas<=300&&p.pad>=20&&p.pad<=200)

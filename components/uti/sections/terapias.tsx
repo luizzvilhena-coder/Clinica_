@@ -267,10 +267,11 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
             <SelectInput
               value={s.hidroSol}
               onChange={(hidroSol) => set({ hidroSol })}
-              options={['RL / RS', 'SF 0,9%', 'Solução Salina', 'Água Livre']}
+              options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}
             />
           </Field>
-        ) : <Field label="Solução"><div className="flex h-8 items-center rounded-md border border-border px-2 text-[9px] text-muted-foreground">—</div></Field>}
+        ) : <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field>}
+        {s.hidroVia === 'oral_gavagem'&&<><Field label="Volume por dose (mL)"><TextInput type="number" value={s.hidroDoseMl||''} onChange={hidroDoseMl=>set({hidroDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput type="number" value={s.hidroIntervaloH||''} onChange={hidroIntervaloH=>set({hidroIntervaloH})}/></Field></>}
         <Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
         </Field>
