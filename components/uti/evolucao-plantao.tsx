@@ -95,7 +95,7 @@ function gasometryText(s: LeitoState) {
   return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
 }
 
-function evolutionText(s: LeitoState) {
+function evolutionText(s: LeitoState, dataPlantao: string) {
   const sections: string[] = []
 
   sections.push(respiratoryText(s))
@@ -127,9 +127,9 @@ function evolutionText(s: LeitoState) {
   else if(via){urine='DIURESE '+via.toUpperCase();if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'}
   if(padrao&&padrao!=='Anúria')urine+=', '+padrao.toUpperCase()
   if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
-  if(s.balanco)urine+=', BH '+s.balanco+' ML'
+  const periodo=s.p6Integracoes?.diureseHoras\n  if(s.svdDebito&&via==='SVD'&&periodo)urine+=' EM '+periodo+'H'\n  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo?' EM '+periodo+'H':'')
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
-  sections.push(urine)
+  sections.push(urine)\n  if(s.hdSim){\n    const hdData=s.p6Integracoes?.hdData\n    const status=hdData===dataPlantao?s.p6Integracoes?.hdStatus:''\n    const volume=String(s.hdTxt||'').trim()\n    if(status==='Programada')sections.push('HEMODIÁLISE PROGRAMADA PARA HOJE')\n    else if(status==='Realizando')sections.push('REALIZANDO HEMODIÁLISE HOJE')\n    else sections.push('REALIZOU HEMODIÁLISE'+(volume?' COM '+volume+' ML DE PERDAS':''))\n  }
 
   const nutrition: string[] = []
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
@@ -200,7 +200,7 @@ function evolutionText(s: LeitoState) {
 
 export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
   const gerar = () => {
-    const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
+    const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data,plantao.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
     downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
   }

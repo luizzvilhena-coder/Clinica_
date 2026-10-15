@@ -28,7 +28,7 @@ export function Controles({ s, set, update, hoje }: SectionProps) {
       </div>
 
       <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
-      <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim)=>set({hdSim})}><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor / UF em ml" /></YesNo>
+      <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim)=>set({hdSim})}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo>
 
       <div className="grid grid-cols-3 items-start gap-1.5 [&>*]:min-w-0">
         <Field label="Glicemia">
