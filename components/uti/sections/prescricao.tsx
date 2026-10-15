@@ -34,33 +34,33 @@ export function NumberedList({
 
 type MedicamentoImportado={original:string;nome:string;apresentacao:string;quantidade:string;via:string;frequencia:string;horarios:string;status:string;revisar:boolean;selecionado:boolean}
 function interpretarPrescricao(texto:string):MedicamentoImportado[]{
- return texto.split(/\\r?\\n/).map(l=>l.trim()).filter(Boolean).map(original=>{
-  const linha=original.replace(/^\\s*\\d+[.)-]\\s*/,'').toLocaleUpperCase('pt-BR')
-  const dose=linha.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)
-  const qtd=linha.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:CP|COMPRIMIDOS?|AMP|AMPOLAS?|FR|FRASCOS?|GOTAS?)\\b/)
-  const via=linha.match(/\\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|IN|INALATÓRIA|TÓPICA)\\b/)
-  const frequencia=linha.match(/\\b(?:\\d{1,2}\\s*\[/]\\s*\\d{1,2}\\s*H|\\d{1,2}\\s*X\\s*\[/]\\s*DIA|\\d{1,2}\\s*X\\s*AO\\s*DIA|DOSE ÚNICA)\\b/)
-  const horarios=linha.match(/\\b(?:ÀS?\\s*)?\\d{1,2}:\\d{2}(?:\\s*[,/;-]\\s*\\d{1,2}:\\d{2})*\\b/)
-  const status=/\\b(?:SUSPENS[OA]|SUSPENDER|NÃO ADMINISTRAR)\\b/.test(linha)?'SUSPENSO':/\\b(?:SOS|S\[/]?N|SE NECESSÁRIO|ACM|SE DOR)\\b/.test(linha)?'SE NECESSÁRIO':'PROGRAMADO'
-  const nome=linha.split(/\\s+[-–—:]\\s+|\\s+\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)[0].trim()
+ return texto.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(original=>{
+  const linha=original.replace(/^\s*\d+[.)-]\s*/,'').toLocaleUpperCase('pt-BR')
+  const dose=linha.match(/\b\d+(?:[.,]\d+)?\s*(?:MCG|MG|G|UI|MEQ|ML)\b/)
+  const qtd=linha.match(/\b\d+(?:[.,]\d+)?\s*(?:CP|COMPRIMIDOS?|AMP|AMPOLAS?|FR|FRASCOS?|GOTAS?)\b/)
+  const via=linha.match(/\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|IN|INALATÓRIA|TÓPICA)\b/)
+  const frequencia=linha.match(/\b(?:\d{1,2}\s*[/]\s*\d{1,2}\s*H|\d{1,2}\s*X\s*[/]\s*DIA|\d{1,2}\s*X\s*AO\s*DIA|DOSE ÚNICA)\b/)
+  const horarios=linha.match(/\b(?:ÀS?\s*)?\d{1,2}:\d{2}(?:\s*[,/;-]\s*\d{1,2}:\d{2})*\b/)
+  const status=/\b(?:SUSPENS[OA]|SUSPENDER|NÃO ADMINISTRAR)\b/.test(linha)?'SUSPENSO':/\b(?:SOS|S[/]?N|SE NECESSÁRIO|ACM|SE DOR)\b/.test(linha)?'SE NECESSÁRIO':'PROGRAMADO'
+  const nome=linha.split(/\s+[-–—:]\s+|\s+\d+(?:[.,]\d+)?\s*(?:MCG|MG|G|UI|MEQ|ML)\b/)[0].trim()
   return {original,nome,apresentacao:dose?.[0]||'',quantidade:qtd?.[0]||'',via:via?.[0]||'',frequencia:frequencia?.[0]||'',horarios:horarios?.[0]||'',status,revisar:!nome||!dose||!via||(!frequencia&&!horarios&&status==='PROGRAMADO'),selecionado:true}
  })
 }
 function resumir(m:MedicamentoImportado){return [m.nome,m.apresentacao,m.quantidade,m.via,m.frequencia,m.horarios,m.status==='PROGRAMADO'?'':m.status].filter(Boolean).join(' — ').toLocaleUpperCase('pt-BR')}
-function normalizar(v:string){return v.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim()}
+function normalizar(v:string){return v.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim()}
 const aliases:Record<string,string>={MIDAZOAM:'MIDAZOLAM',MIDAZOLAN:'MIDAZOLAM',DORMONID:'MIDAZOLAM',DORMICUM:'MIDAZOLAM'}
 function nomeCanonico(v:string){
- const n=normalizar(v).replace(/^(ANTIBIOTICO|PROFILAXIA TEV|PROFILAXIA LAMG)\\s+/,'')
+ const n=normalizar(v).replace(/^(ANTIBIOTICO|PROFILAXIA TEV|PROFILAXIA LAMG)\s+/,'')
  const primeiro=n.split(' ')[0]||''
  return aliases[primeiro]||primeiro
 }
 function dadosPrescricao(v:string){
  const n=normalizar(v)
- const dose=n.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)?.[0]||''
- const via=n.match(/\\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|INALATORIA|TOPICA)\\b/)?.[0]||''
- const freq=n.match(/\\b\\d{1,2}\\s*\[/]\\s*\\d{1,2}\\s*H\\b/)?.[0]||''
- const continua=/\\b(?:VAZAO|INFUSAO CONTINUA|ML H|BIC|BOMBA)\\b/.test(n)
- const sos=/\\b(?:SOS|SN|SE NECESSARIO|ACM)\\b/.test(n)
+ const dose=n.match(/\b\d+(?:[.,]\d+)?\s*(?:MCG|MG|G|UI|MEQ|ML)\b/)?.[0]||''
+ const via=n.match(/\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|INALATORIA|TOPICA)\b/)?.[0]||''
+ const freq=n.match(/\b\d{1,2}\s*[/]\s*\d{1,2}\s*H\b/)?.[0]||''
+ const continua=/\b(?:VAZAO|INFUSAO CONTINUA|ML H|BIC|BOMBA)\b/.test(n)
+ const sos=/\b(?:SOS|SN|SE NECESSARIO|ACM)\b/.test(n)
  return {dose,via,freq,continua,sos}
 }
 function verificarDuplicidade(m:MedicamentoImportado,existentes:string[]){
