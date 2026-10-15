@@ -1,3 +1,4 @@
+import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
@@ -378,7 +379,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
         </div>}
       </div>}
 
-      {part==="oxigenio"&&<div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+      {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
@@ -418,7 +419,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
           </div>
         </div>
       </details>}
-      </div>}
+      </div></>}
       {part==="sedacao"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
