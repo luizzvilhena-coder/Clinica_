@@ -115,16 +115,20 @@ function evolutionText(s: LeitoState) {
   }
   sections.push('AOS CONTROLES: ' + controls.join(', '))
 
-  let urine = 'DIURESE NÃO INFORMADA'
-  if (s.svdSim) {
-    urine = 'DIURESE POR SVD'
-    if (s.svdDebito) urine += ' DE ' + s.svdDebito + ' ML'
-  } else if (s.diureseSemSvd === 'anurico') {
-    urine = 'DIURESE AUSENTE (ANÚRICO[A])'
-  } else if (s.diureseSemSvd === 'fralda') {
-    urine = 'DIURESE EM FRALDA'
-  }
-  if (s.balanco) urine += ', BH ' + s.balanco + ' ML'
+  const via=s.p6Integracoes?.viaUrinaria||(s.svdSim?'SVD':s.diureseSemSvd==='fralda'?'Fralda':'')
+  const padrao=(s.p6Integracoes?.padraoUrinario||'').trim()
+  const aspecto=(s.p6Integracoes?.aspectoUrinario||s.svdAspecto||'').trim()
+  let urine='DIURESE NÃO INFORMADA'
+  if(via==='SVD'){
+    urine='DIURESE POR SVD'
+    if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'
+  }else if(via==='Fralda')urine='DIURESE EM FRALDA'
+  else if(s.diureseSemSvd==='anurico'||padrao==='Anúria')urine='DIURESE AUSENTE (ANÚRIA)'
+  else if(via){urine='DIURESE '+via.toUpperCase();if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'}
+  if(padrao&&padrao!=='Anúria')urine+=', '+padrao.toUpperCase()
+  if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
+  if(s.balanco)urine+=', BH '+s.balanco+' ML'
+  else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
   sections.push(urine)
 
   const nutrition: string[] = []
