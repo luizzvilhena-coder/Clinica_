@@ -450,14 +450,16 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg 1x/dia SC","Enoxaparina 1 mg/kg 12/12h SC","Heparina não fracionada 5.000 UI SC 12/12h"]} />
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg SC 24/24h — profilática","Enoxaparina 1 mg/kg SC 12/12h — terapêutica","Enoxaparina 1,5 mg/kg SC 24/24h — terapêutica","Heparina não fracionada 5.000 UI SC 12/12h — profilática","Heparina não fracionada 5.000 UI SC 8/8h — profilática","Heparina não fracionada EV contínua — terapêutica conforme protocolo"]} />
       </YesNo>
       <EscorePadua />
+      {s.tevSim&&<div className="col-span-2"><Field label="Anticoagulação / profilaxia: dose, via e intervalo editáveis"><TextInput value={s.tevTxt} onChange={tevTxt=>set({tevTxt})}/></Field>{/enoxaparina/i.test(s.tevTxt)&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr. Ajuste renal não é automático.</Alert>}</div>}
 
       <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
-        <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 40 mg 1x/dia","Omeprazol 40 mg 2x/dia","Pantoprazol 40 mg 1x/dia","Pantoprazol 40 mg 2x/dia"]} />
+        <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 20 mg VO 24/24h","Omeprazol 40 mg VO 24/24h","Omeprazol 40 mg EV 24/24h","Omeprazol 40 mg EV 12/12h","Pantoprazol 20 mg VO 24/24h","Pantoprazol 40 mg VO 24/24h","Pantoprazol 40 mg EV 24/24h","Pantoprazol 40 mg EV 12/12h","Famotidina 20 mg VO 12/12h","Famotidina 20 mg EV 12/12h","Famotidina 40 mg VO 24/24h"]} />
       </YesNo>
+      {s.lamgSim&&<div className="col-span-2"><Field label="LAMG: dose, via e intervalo editáveis"><TextInput value={s.lamgTxt} onChange={lamgTxt=>set({lamgTxt})}/></Field>{/famotidina/i.test(s.lamgTxt)&&<Alert tone="warning">Famotidina: avaliar ajuste conforme função renal.</Alert>}</div>}
 
       </div>
       <div className="space-y-1">

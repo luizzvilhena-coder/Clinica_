@@ -1,6 +1,31 @@
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
 
+// Classificacao para conferencia: nao presume indicacao clinica de anticoagulantes ou IBP.
+function classificarTerapias(itens:string[]){
+ const norm=(x:string)=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const encontrados:{tipo:'tev'|'lamg'|'dva'|'sedo';nome:string;texto:string;conc?:string;vazao?:string}[]=[]
+ const defs:[string,'tev'|'lamg'|'dva'|'sedo',RegExp][]=[
+  ['Enoxaparina','tev',/\benoxaparina\b/],['Heparina não fracionada','tev',/\bheparina\b/],
+  ['Omeprazol','lamg',/\bomeprazol\b/],['Pantoprazol','lamg',/\bpantoprazol\b/],['Famotidina','lamg',/\bfamotidina\b/],
+  ['noradrenalina','dva',/\bnoradrenalina\b/],['adrenalina','dva',/\badrenalina\b/],['dobutamina','dva',/\bdobutamina\b/],['dopamina','dva',/\bdopamina\b/],['vasopressina','dva',/\bvasopressina\b/],['nipride','dva',/\bnitroprussiato\b|\bnipride\b/],['nitroglicerina','dva',/\bnitroglicerina\b/],
+  ['propofol','sedo',/\bpropofol\b/],['midazolam','sedo',/\bmidazolam\b/],['fentanil','sedo',/\bfentanil\b/],['precedex','sedo',/\bdexmedetomidina\b|\bprecedex\b/],['ketamina','sedo',/\bcetamina\b|\bketamina\b/],['morfina','sedo',/\bmorfina\b/]
+ ]
+ for(const texto of itens){
+  const n=norm(texto)
+  for(const [nome,tipo,regex] of defs){
+   if(!regex.test(n)||encontrados.some(e=>e.nome===nome))continue
+   const vazao=n.match(/\b(\d+(?:[.,]\d+)?)\s*ml\s*\/\s*h\b/)?.[1]?.replace(',','.')
+   // Aceitar apenas concentracao FINAL explicitamente identificada, nunca a da ampola.
+   const conc=n.match(/(?:concentracao\s+final|concentracao\s+da\s+solucao)\s*:?\s*(\d+(?:[.,]\d+)?)\s*(mcg|mg|ui)\s*\/\s*ml\b/)
+   const c=conc?String(Number(conc[1].replace(',','.'))*(conc[2]==='mg'&&tipo==='dva'?1000:1)):''
+   encontrados.push({tipo,nome,texto,...(vazao?{vazao}:{}),...(c?{conc:c}:{})})
+  }
+ }
+ return encontrados
+}
+
+
 // Etapa deterministica: recupera campos estruturados mesmo quando o modelo
 // devolve dieta, agua por sonda ou solucao venosa apenas em "itens".
 function estruturarPrescricao(campos:Record<string,string>,itens:string[],observacoes:string[]){
@@ -97,6 +122,6 @@ export async function POST(request:Request){
  const paAfericoes=body.tipo==='controles'&&Array.isArray(data.paAfericoes)?data.paAfericoes.filter((p:unknown)=>!!p&&typeof p==='object'&&Number.isFinite((p as {pas:number}).pas)&&Number.isFinite((p as {pad:number}).pad)).slice(0,48):[]
  if(body.tipo==='identificacao'&&!Object.keys(campos).length&&!observacoes.length)return NextResponse.json({error:'A IA não retornou nenhum dado de identificação. Confira o enquadramento e tente novamente; nada foi alterado.'},{status:422,headers:{'Cache-Control':'no-store'}})
  const estruturado=body.tipo==='prescricao'?estruturarPrescricao(campos,itens,observacoes):{campos,itens,observacoes}
- return NextResponse.json({...estruturado,fcAfericoes,paAfericoes},{headers:{'Cache-Control':'no-store'}})
+ return NextResponse.json({...estruturado,terapias:body.tipo==='prescricao'?classificarTerapias(itens):[],fcAfericoes,paAfericoes},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
 }

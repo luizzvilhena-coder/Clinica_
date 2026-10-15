@@ -3,7 +3,8 @@ import {useRef,useState} from 'react'
 import type {SectionProps} from './types'
 import {classificarFC,classificarPA,ANTIBIOTICOS} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
-type Extraido={campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
+type TerapiaFoto={tipo:'tev'|'lamg'|'dva'|'sedo';nome:string;texto:string;conc?:string;vazao?:string;confirmado?:boolean}
+type Extraido={terapias?:TerapiaFoto[];campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
 const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
  identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'DN / Nascimento (AAAA-MM-DD)',admissaoHospital:'DIH / Internação hospitalar (AAAA-MM-DD)',admissaoSetor:'Admissão no setor (AAAA-MM-DD)',prontuario:'Prontuário',diag:'Diagnóstico / HD / história e procedimentos',dataIctus:'Data do ictus (AAAA-MM-DD)',antecedentes:'Antecedentes (AMP)',alergias:'Alergias'}},
  prescricao:{title:'Prescrição',fields:{dietaVia:'Via da dieta',dietaTipo:'Tipo de dieta',dietaVazao:'Dieta (mL/h)',hidroVia:'Hidratação (venosa / oral_gavagem)',hidroSol:'Solução',hidroDoseMl:'Volume por administração (mL)',hidroIntervaloH:'Intervalo (horas)',hidroVol:'Volume de hidratação (mL/24h)',hidroMlH:'Vazão da hidratação (mL/h)',limiteHidrico24h:'Limite hídrico (mL/24h)',metaBalanco24h:'Meta máxima de BH (mL)',restricaoHidrica:'Restrição hídrica explícita (sim)'}},
@@ -22,7 +23,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  const response=await fetch('/api/foto-clinica',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo,imagem:b64})})
  const json=await response.json()
  if(!response.ok)throw Error(json.error||'Falha ao interpretar foto')
- setDados({campos:json.campos||{},itens:json.itens||[],observacoes:json.observacoes||[],fcAfericoes:json.fcAfericoes||[],paAfericoes:json.paAfericoes||[]})
+ setDados({terapias:(json.terapias||[]).map((x:TerapiaFoto)=>({...x,confirmado:true})),campos:json.campos||{},itens:json.itens||[],observacoes:json.observacoes||[],fcAfericoes:json.fcAfericoes||[],paAfericoes:json.paAfericoes||[]})
  }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar foto')}finally{setBusy(false);if(file.current)file.current.value='';if(gallery.current)gallery.current.value=''}}
  function salvar(){if(!dados)return
  const patch:Record<string,string>={}
@@ -32,6 +33,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  if(tipo==='ventilador'&&patch.vmModo)patch.vmModo=patch.vmModo.toUpperCase()
  if(tipo==='prescricao'){
   const itens=(dados.itens||[]).map(x=>x.trim()).filter(Boolean)
+  const terapias=(dados.terapias||[]).filter(x=>x.confirmado)
   if(patch.dietaVia&&!['Zero','Enteral','Via Oral','Mista','Parenteral Total'].includes(patch.dietaVia)){setErro('Via da dieta não reconhecida.');return}
   if(patch.hidroVia&&!['venosa','oral_gavagem'].includes(patch.hidroVia)){setErro('Via de hidratação inválida.');return}
   if(!patch.hidroVia&&patch.hidroSol&&/agua/i.test(patch.hidroSol))patch.hidroVia='oral_gavagem'
@@ -53,8 +55,14 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
    const ringerSol=textoRinger?(/ringer\s+simples/i.test(textoRinger)?'Ringer Simples (RS)':'Ringer Lactato (RL)'):''
    const taxaRinger=textoRinger?.match(/\b(\d+(?:[.,]\d+)?)\s*ml\s*\/\s*h\b/i)?.[1]||''
    const extraHidro=(!patch.hidroSol&&ringerSol&&(!old.hidroVia||!old.hidroSol))?{hidroVia:'venosa' as const,hidroSol:ringerSol,...(taxaRinger?{hidroMlH:taxaRinger}:{})}:{}
-   const manuais=itens.filter(item=>!detected.some(x=>x.item===item&&x.atb)&&!(textoRinger===item&&!!ringerSol)&&!old.prescManual.some(y=>normalize(y)===normalize(item)))
-   return {...old,...extraHidro,...patch,restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||novosAtbs.length>0,atbs:novosAtbs.length?[...old.atbs.filter(a=>a.nome),...novosAtbs]:old.atbs,prescManual:manuais.length?[...old.prescManual.filter(Boolean),...manuais,'']:old.prescManual}
+   const teve=terapias.find(x=>x.tipo==='tev'&&/profilax/i.test(x.texto))
+   const lamg=terapias.find(x=>x.tipo==='lamg'&&/profilax|lamg/i.test(x.texto))
+   const dvas=terapias.filter(x=>x.tipo==='dva')
+   const sedativos=terapias.filter(x=>x.tipo==='sedo')
+   const dvaPatch=Object.fromEntries(dvas.map(x=>[x.nome,{...(old.dva?.[x.nome]||{conc:'',vazao:''}),...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
+   const sedoPatch=Object.fromEntries(sedativos.map(x=>[x.nome,{...(old.sedo?.[x.nome]||{on:false,vazao:'',conc:''}),on:true,...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
+   const manuais=itens.filter(item=>!detected.some(x=>x.item===item&&x.atb)&&!(textoRinger===item&&!!ringerSol)&&!terapias.some(x=>x.texto===item&&(x.tipo==='dva'||x.tipo==='sedo'||(x.tipo==='tev'&&!!teve)||(x.tipo==='lamg'&&!!lamg)))&&!old.prescManual.some(y=>normalize(y)===normalize(item)))
+   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(dvas.length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(sedativos.length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||novosAtbs.length>0,atbs:novosAtbs.length?[...old.atbs.filter(a=>a.nome),...novosAtbs]:old.atbs,prescManual:manuais.length?[...old.prescManual.filter(Boolean),...manuais,'']:old.prescManual}
   })
  }else if(tipo==='controles'){
   const fc=(dados.fcAfericoes||[]).filter(n=>Number.isFinite(n)&&n>=20&&n<=260)
@@ -72,6 +80,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  {erro&&<p role="status" className="mt-2 text-amber-700 dark:text-amber-300">{erro}</p>}
  {dados&&<div className="mt-2 space-y-2 rounded border bg-background p-2"><b>Conferir antes de salvar — nada foi gravado ainda</b>
  {Object.entries(cfg.fields).map(([k,label])=><label key={k} className="block"><span>{label}</span><input className="mt-1 w-full rounded border bg-background p-2" value={dados.campos[k]||''} onChange={e=>setDados(old=>old?{...old,campos:{...old.campos,[k]:e.target.value}}:old)} placeholder="Não identificado"/></label>)}
+ {tipo==='prescricao'&&!!dados.terapias?.length&&<div className="space-y-2 rounded border border-sky-500/40 p-2"><b>Terapias reconhecidas — confirmar antes de preencher</b><p className="text-[11px]">Doses calculadas somente se concentração final, vazão e peso estiverem disponíveis. Anticoagulantes e protetores gástricos só ativam profilaxia se a indicação estiver explícita.</p>{dados.terapias.map((x,i)=><div key={i} className="rounded border p-2"><label className="flex gap-2 items-center"><input type="checkbox" checked={x.confirmado!==false} onChange={e=>setDados(old=>old?{...old,terapias:old.terapias?.map((v,j)=>j===i?{...v,confirmado:e.target.checked}:v)}:old)}/><b>{x.nome}</b> <span>({x.tipo.toUpperCase()})</span></label><textarea className="mt-1 w-full rounded border bg-background p-1" value={x.texto} onChange={e=>setDados(old=>old?{...old,terapias:old.terapias?.map((v,j)=>j===i?{...v,texto:e.target.value}:v)}:old)}/>{(x.tipo==='dva'||x.tipo==='sedo')&&<div className="grid grid-cols-2 gap-1"><label>Concentração final ({x.tipo==='dva'?'mcg/mL ou UI/mL':'mg/mL ou mcg/mL'})<input className="w-full rounded border bg-background p-1" value={x.conc||''} onChange={e=>setDados(old=>old?{...old,terapias:old.terapias?.map((v,j)=>j===i?{...v,conc:e.target.value}:v)}:old)}/></label><label>Vazão (mL/h)<input className="w-full rounded border bg-background p-1" value={x.vazao||''} onChange={e=>setDados(old=>old?{...old,terapias:old.terapias?.map((v,j)=>j===i?{...v,vazao:e.target.value}:v)}:old)}/></label></div>}</div>)}</div>}
  {tipo==='prescricao'&&<div className="space-y-1">{(dados.itens||[]).map((item,i)=><div key={i} className="flex gap-1"><textarea aria-label={'Medicamento '+(i+1)} className="min-w-0 flex-1 rounded border bg-background p-1" value={item} onChange={e=>setDados(old=>old?{...old,itens:old.itens?.map((v,j)=>i===j?e.target.value:v)}:old)}/><button type="button" onClick={()=>setDados(old=>old?{...old,itens:old.itens?.filter((_,j)=>i!==j)}:old)}>Remover</button></div>)}</div>}
  {tipo==='controles'&&<div className="space-y-2 rounded border p-2"><b>Aferições reconhecidas — revisar</b><label className="block">FC (bpm, separadas por vírgula)<input className="w-full rounded border bg-background p-2" value={(dados.fcAfericoes||[]).join(', ')} onChange={e=>setDados(old=>old?{...old,fcAfericoes:e.target.value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n)&&n>0)}:old)}/></label><label className="block">PA (PAS/PAD, separadas por vírgula)<input className="w-full rounded border bg-background p-2" value={(dados.paAfericoes||[]).map(p=>p.pas+'/'+p.pad).join(', ')} onChange={e=>setDados(old=>old?{...old,paAfericoes:e.target.value.split(/[,;]+/).map(v=>v.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/)).filter((m):m is RegExpMatchArray=>!!m).map(m=>({pas:Number(m[1]),pad:Number(m[2])}))}:old)}/></label><p>FC: {classificarFC(dados.fcAfericoes||[])||'Sem dados'} · PA: {classificarPA(dados.paAfericoes||[])||'Sem dados'}</p></div>}
  {!!dados.observacoes?.length&&<p className="text-amber-700 dark:text-amber-300">Outros dados identificados (não importados automaticamente): {dados.observacoes.join(' · ')}</p>}
