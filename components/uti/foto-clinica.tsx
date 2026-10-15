@@ -4,7 +4,7 @@ import type {SectionProps} from './types'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
 type Extraido={campos:Record<string,string>;itens?:string[];observacoes?:string[]}
 const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
- identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'Nascimento (AAAA-MM-DD)',prontuario:'Prontuário'}},
+ identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'DN / Nascimento (AAAA-MM-DD)',admissaoHospital:'DIH / Internação hospitalar (AAAA-MM-DD)',admissaoSetor:'Admissão no setor (AAAA-MM-DD)',prontuario:'Prontuário'}},
  prescricao:{title:'Prescrição',fields:{}},
  controles:{title:'Controles e balanço',fields:{temp:'Temperatura (°C)',glicemiaValor:'Glicemia (mg/dL)',svdDebito:'Diurese (mL)',balanco:'Balanço hídrico (mL)'}},
  ventilador:{title:'Ventilador mecânico',fields:{vmModo:'Modo (PSV, VCV ou PCV)',vmParams:'Parâmetros com unidades e indicação de ajustado/monitorado'}}

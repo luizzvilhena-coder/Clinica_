@@ -8,7 +8,7 @@ export async function POST(request:Request){
  const body=await request.json()
  if(!tipos.includes(body.tipo)||typeof body.imagem!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(body.imagem)||body.imagem.length>11_000_000)return NextResponse.json({error:'Foto ou tipo inválido (máximo 8 MB).'},{status:400})
  const labels:Record<string,string>={
- identificacao:'Extraia apenas nomeCompleto, idade (anos), dataNascimento (AAAA-MM-DD) e prontuario.',
+ identificacao:'Extraia nomeCompleto, idade (anos), dataNascimento (DN, data de nascimento), admissaoHospital (DIH, data de internação hospitalar), admissaoSetor (data de admissão no setor atual, como UTI, CTI ou PS) e prontuario. Datas no formato AAAA-MM-DD. Nunca confunda DIH com admissão no setor, nem infira uma data a partir da outra. Se alguma data não estiver visível ou legível, omita-a.',
  prescricao:'Extraia itens da prescrição como strings completas incluindo dose, via, frequência e horários, se legíveis. Não deduza medicações nem doses.',
  controles:'Extraia campos temp (°C), glicemiaValor (mg/dL), svdDebito (diurese total em mL), balanco (balanço líquido em mL). Para PA, FC, FR, SpO2, horários e outros controles, coloque em observacoes com unidade e horário. Não calcule balanço se entradas/saídas incompletas.',
  ventilador:'Extraia vmModo (somente PSV, VCV ou PCV se explícito) e vmParams (texto com FiO2, PEEP, FR, VC, PS, pressão inspiratória e valores identificados; distinga configurado de monitorado).'
@@ -19,7 +19,7 @@ export async function POST(request:Request){
  const json=await res.json()
  const data=JSON.parse(json.choices?.[0]?.message?.content||'{}')
  const fields=data.campos&&typeof data.campos==='object'?data.campos:{}
- const allowed:Record<string,string[]>={identificacao:['nomeCompleto','idade','dataNascimento','prontuario'],prescricao:[],controles:['temp','glicemiaValor','svdDebito','balanco'],ventilador:['vmModo','vmParams']}
+ const allowed:Record<string,string[]>={identificacao:['nomeCompleto','idade','dataNascimento','admissaoHospital','admissaoSetor','prontuario'],prescricao:[],controles:['temp','glicemiaValor','svdDebito','balanco'],ventilador:['vmModo','vmParams']}
  const campos=Object.fromEntries(Object.entries(fields).filter(([k,v])=>allowed[body.tipo].includes(k)&&typeof v==='string').map(([k,v])=>[k,String(v).slice(0,1500)]))
  const itens=Array.isArray(data.itens)?data.itens.filter((x:unknown)=>typeof x==='string').slice(0,60).map((x:string)=>x.slice(0,500)):[]
  const observacoes=Array.isArray(data.observacoes)?data.observacoes.filter((x:unknown)=>typeof x==='string').slice(0,30).map((x:string)=>x.slice(0,400)):[]
