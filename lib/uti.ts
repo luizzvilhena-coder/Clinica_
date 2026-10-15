@@ -646,20 +646,38 @@ export function glasgowTotal(s: LeitoState): number | null {
 }
 
 
-export function prescricaoSemDuplicatas(items: string[]): string[] {
- const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\bMAV\b/g,'').replace(/\bENDOVENOSO\b/g,'EV').replace(/[^A-Z0-9]+/g,' ').trim()
+/** Normaliza abreviações sem alterar o texto original nem inferir horários. */
+export function normalizarAdministracaoPrescricao(texto:string):string {
+ return texto.replace(/\bACM\b/gi,'a critério médico (ACM)')
+  .replace(/\b(?:SOS|S\/N|S\.N\.|SN)\b/gi,'se necessário (SN)')
+  .replace(/\b(?:CONTINUO|CONTÍNUO)\b/gi,'infusão contínua')
+  .replace(/\bBIC\b/gi,'BIC (bomba de infusão contínua)')
+}
+const limparPrescricao=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\bMAV\b/g,'').replace(/\bENDOVENOSO\b/g,'EV').replace(/\bSOS\b/g,'SN').replace(/[^A-Z0-9]+/g,' ').trim()
+/** Deduplica somente cópias equivalentes; dose, via, horário e modo distintos permanecem. */
+export function prescricaoSemDuplicatas(items:string[]):string[]{
  const output:string[]=[]
+ const canonical=(s:string)=>limparPrescricao(s).replace(/\b(?:ACM|A CRITERIO MEDICO)\b/g,'ACM').replace(/\b(?:SE NECESSARIO)\b/g,'SN').replace(/\b(?:BOMBA DE INFUSAO CONTINUA)\b/g,'BIC').replace(/\s+/g,' ').trim()
  for(const item of items){
   if(!item.trim())continue
-  const key=normal(item)
-  const index=output.findIndex(other=>{
-   const prev=normal(other)
-   return prev===key || (prev.length>25 && key.length>25 && (prev.includes(key)||key.includes(prev)) && /\b(?:MIDAZOLAM|PROPOFOL|ROCURONIO|OMEPRAZOL|PANTOPRAZOL)\b/.test(key) && !(/\bBOLUS\b/.test(prev)!==/\bBOLUS\b/.test(key)))
-  })
+  const key=canonical(item)
+  const index=output.findIndex(other=>canonical(other)===key)
   if(index<0)output.push(item)
   else if(item.length>output[index].length)output[index]=item
  }
  return output
+}
+/** Oculta o rótulo automático abreviado quando existe a linha detalhada do mesmo esquema. */
+export function juntarPrescricao(auto:string[],manuais:string[]):string[]{
+ const man=prescricaoSemDuplicatas(manuais)
+ const limpo=auto.filter(item=>{
+  const a=limparPrescricao(item)
+  const nome=a.match(/^(?:ANTIBIOTICO )?([A-Z]+)/)?.[1]
+  if(!nome||!man.some(x=>limparPrescricao(x).startsWith(nome+' ')))return true
+  // Não suprimir registros de regimes diferentes: só rótulos sem dose/vazão.
+  return !/^[A-Za-zÀ-ÿ ]+$/.test(item.trim())
+ })
+ return prescricaoSemDuplicatas([...limpo,...man]).map(normalizarAdministracaoPrescricao)
 }
 
 export function prescricaoAuto(s: LeitoState): string[] {
