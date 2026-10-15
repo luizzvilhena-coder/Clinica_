@@ -34,7 +34,6 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  if(tipo==='prescricao'){
   const itens=prescricaoSemDuplicatas((dados.itens||[]).map(x=>x.trim()).filter(Boolean))
   const terapias=(dados.terapias||[]).filter(x=>x.confirmado)
-  if(patch.dietaVia&&!['Zero','Enteral','Via Oral','Mista','Parenteral Total'].includes(patch.dietaVia)){setErro('Via da dieta não reconhecida.');return}
   if(patch.hidroVia&&!['venosa','oral_gavagem'].includes(patch.hidroVia)){setErro('Via de hidratação inválida.');return}
   if(!patch.hidroVia&&patch.hidroSol&&/agua/i.test(patch.hidroSol))patch.hidroVia='oral_gavagem'
   if(!patch.hidroVia&&patch.hidroSol&&/ringer|albumina|sf |sg |salina/i.test(patch.hidroSol))patch.hidroVia='venosa'

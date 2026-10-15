@@ -706,7 +706,7 @@ export function itemDeHorario(v:string):boolean {
 }
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
-  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao && ['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) ? ' — '+s.dietaVazao+' ml/h' : ''}`)
+  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
   if (s.tevSim) itens.push(`Profilaxia TEV: ${s.tevTxt || 'Profilaxia de TEV conforme prescrição'}`)
   if (s.lamgSim) itens.push(`Profilaxia LAMG: ${s.lamgTxt || 'Profilaxia de LAMG conforme prescrição'}`)
   if (s.hidroVia && s.hidroSol && (s.hidroVol || s.hidroDoseMl || s.hidroMlH || s.hidroVia === 'venosa')) {
