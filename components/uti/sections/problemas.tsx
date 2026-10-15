@@ -34,7 +34,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
   const abrir=(nome:string)=>{setEdit(nome);setRascunho({...{data:'',conduta:''},...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}
-  return <Section index={6} title="Avaliação prévia de especialistas">
+  return <Section index={6} title="Pareceres de especialistas">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
@@ -381,9 +381,10 @@ export function Metas({ s, update }: SectionProps) {
 }
 
 export function Condutas({ s, update, setor = 'UTI' }: SectionProps & { setor?: string }) {
+ const [lote,setLote]=useState('')
   const automaticas = condutasAutomaticas(s, setor)
   return (
-    <Section index={9} title="Condutas">
+    <Section index={9} title="Condutas"><div className="mb-2 space-y-2 rounded border p-2"><textarea aria-label="Colar várias condutas" value={lote} onChange={e=>setLote(e.target.value)} rows={4} placeholder="Cole uma conduta por linha" className="w-full rounded border bg-background p-2 text-xs"/><button type="button" disabled={!lote.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-50" onClick={()=>{const novas=lote.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/,'').trim().toLocaleUpperCase('pt-BR')).filter(Boolean);update(st=>({...st,condutas:[...st.condutas.filter(Boolean),...novas,'']}));setLote('')}}>Adicionar condutas abaixo</button></div>
       <div className="flex flex-col gap-1">
         {automaticas.map((texto, i) => (
           <div key={texto} className="flex w-full min-w-0 items-start gap-1">

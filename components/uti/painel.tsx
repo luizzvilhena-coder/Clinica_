@@ -8,6 +8,7 @@ import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } fr
 import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
+import { PendenciasPopup } from './pendencias-popup'
 import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PrescricoesPlantaoButton } from './prescricoes-plantao'
@@ -26,6 +27,8 @@ export function Painel() {
   const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
+  const [pendenciasAberto,setPendenciasAberto]=useState(false)
+  const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'>('horizontal')
   const [popupHeight, setPopupHeight] = useState<number | null>(null)
   const [popupTop, setPopupTop] = useState(0)
   const [popupMounted, setPopupMounted] = useState(false)
@@ -65,6 +68,7 @@ export function Painel() {
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
+    if(localStorage.getItem('uti-painel:modo-leitos')==='vertical')setModoLeitos('vertical')
     setSetor(localStorage.getItem('uti-painel:setor')||'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -271,15 +275,17 @@ export function Painel() {
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
-        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · DESLIZE PARA OS LADOS</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
-        <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
+        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · {modoLeitos==='horizontal'?'DESLIZE PARA OS LADOS':'ROLAGEM VERTICAL'}</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
+        <div className="mb-2 flex gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos','vertical')}}>Leitos na vertical</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]":"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {LEITOS.map((n) => (
-          <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <div key={n} data-leito-coluna={n} className={modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
         </section>
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
+        <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="fixed bottom-5 left-4 z-30 rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-lg">Pendências</button>
+        {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
         {popupMounted && navegador && createPortal(<div className="fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1" style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
           <div className="relative h-full min-h-0 w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-contain rounded-none bg-card p-2 pb-5 shadow-2xl sm:h-full sm:max-w-[min(96vw,1600px)] sm:rounded-2xl" onClick={e=>e.stopPropagation()}>

@@ -104,6 +104,7 @@ export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transfer�
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
 export type LeitoState = {
+ examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
