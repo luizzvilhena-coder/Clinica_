@@ -1,3 +1,5 @@
+'use client'
+import { useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
 import { MEDICAMENTOS, prescricaoAuto, setGrowingList } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
@@ -30,8 +32,27 @@ export function NumberedList({
   )
 }
 
+type MedicamentoImportado={original:string;nome:string;apresentacao:string;quantidade:string;via:string;frequencia:string;horarios:string;status:string;revisar:boolean;selecionado:boolean}
+function interpretarPrescricao(texto:string):MedicamentoImportado[]{
+ return texto.split(/\\r?\\n/).map(l=>l.trim()).filter(Boolean).map(original=>{
+  const linha=original.replace(/^\\s*\\d+[.)-]\\s*/,'').toLocaleUpperCase('pt-BR')
+  const dose=linha.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)
+  const qtd=linha.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:CP|COMPRIMIDOS?|AMP|AMPOLAS?|FR|FRASCOS?|GOTAS?)\\b/)
+  const via=linha.match(/\\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|IN|INALATÓRIA|TÓPICA)\\b/)
+  const frequencia=linha.match(/\\b(?:\\d{1,2}\\s*\\/\\s*\\d{1,2}\\s*H|\\d{1,2}\\s*X\\s*\\/\\s*DIA|\\d{1,2}\\s*X\\s*AO\\s*DIA|DOSE ÚNICA)\\b/)
+  const horarios=linha.match(/\\b(?:ÀS?\\s*)?\\d{1,2}:\\d{2}(?:\\s*[,/;-]\\s*\\d{1,2}:\\d{2})*\\b/)
+  const status=/\\b(?:SUSPENS[OA]|SUSPENDER|NÃO ADMINISTRAR)\\b/.test(linha)?'SUSPENSO':/\\b(?:SOS|S\\/?N|SE NECESSÁRIO|ACM|SE DOR)\\b/.test(linha)?'SE NECESSÁRIO':'PROGRAMADO'
+  const nome=linha.split(/\\s+[-–—:]\\s+|\\s+\\d+(?:[.,]\\d+)?\\s*(?:MCG|MG|G|UI|MEQ|ML)\\b/)[0].trim()
+  return {original,nome,apresentacao:dose?.[0]||'',quantidade:qtd?.[0]||'',via:via?.[0]||'',frequencia:frequencia?.[0]||'',horarios:horarios?.[0]||'',status,revisar:!nome||!dose||!via||(!frequencia&&!horarios&&status==='PROGRAMADO'),selecionado:true}
+ })
+}
+function resumir(m:MedicamentoImportado){return [m.nome,m.apresentacao,m.quantidade,m.via,m.frequencia,m.horarios,m.status==='PROGRAMADO'?'':m.status].filter(Boolean).join(' — ').toLocaleUpperCase('pt-BR')}
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
 export function Prescricao({ s, update }: SectionProps) {
+  const [colarAberto,setColarAberto]=useState(false)
+  const [textoColado,setTextoColado]=useState('')
+  const [importados,setImportados]=useState<MedicamentoImportado[]>([])
+  const [revisao,setRevisao]=useState(false)
   const auto = prescricaoAuto(s)
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
   const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroVia === 'venosa' && s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
@@ -40,6 +61,29 @@ export function Prescricao({ s, update }: SectionProps) {
 
   return (
     <Section index={4} title="Prescrição Médica">
+      <div className="mb-2 rounded-md border border-sky-600/30 p-2">
+        <button type="button" className="rounded bg-sky-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>setColarAberto(v=>!v)}>Importar prescrição — leitura inteligente</button>
+        {colarAberto&&<div className="mt-2 grid gap-2">
+          <label className="text-xs font-semibold">Cole a prescrição completa, uma medicação por linha</label>
+          <textarea rows={7} value={textoColado} onChange={e=>setTextoColado(e.target.value)} className="w-full rounded border bg-background p-2 text-sm" placeholder="LOSARTANA 50 MG — 1 CP VO 12/12H"/>
+          <button type="button" className="rounded bg-sky-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{setImportados(interpretarPrescricao(textoColado));setRevisao(true)}}>Ler e organizar medicamentos</button>
+          {revisao&&<div className="grid gap-2">
+            <p className="text-xs font-semibold">CONFIRA TODOS OS ITENS ANTES DE IMPORTAR. LEITURA AUTOMÁTICA POR PADRÕES, NÃO É VALIDAÇÃO FARMACOLÓGICA.</p>
+            {importados.map((m,i)=><div key={i} className="grid gap-1 rounded border p-2 text-xs">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={m.selecionado} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,selecionado:e.target.checked}:x))}/><b>{m.revisar?'⚠ CONFERIR — ':''}{m.status}</b></label>
+              <input aria-label={'Resumo do medicamento '+(i+1)} value={resumir(m)} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,nome:e.target.value,apresentacao:'',quantidade:'',via:'',frequencia:'',horarios:'',status:'PROGRAMADO',revisar:false}:x))} className="w-full rounded border bg-background px-2 py-1.5 text-xs"/>
+              <span className="break-words text-muted-foreground">ORIGINAL: {m.original}</span>
+            </div>)}
+            <button type="button" className="rounded bg-emerald-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{
+              const itens=importados.filter(m=>m.selecionado).map(resumir).filter(Boolean)
+              if(!itens.length)return
+              if(!window.confirm('Confirmar a importação dos medicamentos selecionados? Confira dose, via, horários e status antes de utilizar.'))return
+              update(p=>({...p,prescManual:[...p.prescManual.filter(t=>t.trim()),...itens]}))
+              setRevisao(false);setColarAberto(false);setTextoColado('');setImportados([])
+            }}>Confirmar e adicionar à prescrição</button>
+          </div>}
+        </div>}
+      </div>
       <div className="rounded-md border border-primary/20 bg-primary/5 p-2">
         <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p>
         {todos.length === 0 ? (
