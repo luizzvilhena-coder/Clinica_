@@ -5,7 +5,7 @@ import {classificarFC,classificarPA} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
 type Extraido={campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
 const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
- identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'DN / Nascimento (AAAA-MM-DD)',admissaoHospital:'DIH / Internação hospitalar (AAAA-MM-DD)',admissaoSetor:'Admissão no setor (AAAA-MM-DD)',prontuario:'Prontuário'}},
+ identificacao:{title:'Identificação',fields:{nomeCompleto:'Nome completo',idade:'Idade (anos)',dataNascimento:'DN / Nascimento (AAAA-MM-DD)',admissaoHospital:'DIH / Internação hospitalar (AAAA-MM-DD)',admissaoSetor:'Admissão no setor (AAAA-MM-DD)',prontuario:'Prontuário',diag:'Diagnóstico / HD / história e procedimentos',dataIctus:'Data do ictus (AAAA-MM-DD)',antecedentes:'Antecedentes (AMP)',alergias:'Alergias'}},
  prescricao:{title:'Prescrição',fields:{dietaVia:'Via da dieta',dietaTipo:'Tipo de dieta',dietaVazao:'Dieta (mL/h)',hidroVia:'Hidratação (venosa / oral_gavagem)',hidroSol:'Solução',hidroVol:'Volume de hidratação (mL/24h)',hidroMlH:'Vazão da hidratação (mL/h)',limiteHidrico24h:'Limite hídrico (mL/24h)',metaBalanco24h:'Meta máxima de BH (mL)',restricaoHidrica:'Restrição hídrica explícita (sim)'}},
  controles:{title:'Controles e balanço',fields:{temp:'Temperatura (°C)',glicemiaValor:'Glicemia (mg/dL)',svdDebito:'Diurese (mL)',balanco:'Balanço hídrico (mL)',ingestaHidrica24h:'Ingesta real (mL/24h)'}},
  ventilador:{title:'Ventilador mecânico',fields:{vmModo:'Modo (PSV, VCV ou PCV)',vmParams:'Parâmetros com unidades e indicação de ajustado/monitorado'}}
@@ -45,7 +45,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
   const fcStatus=classificarFC(fc),paStatus=classificarPA(pa)
   if(!Object.keys(patch).length&&!fcStatus&&!paStatus){setErro('Nenhuma aferição confirmada');return}
   update(old=>({...old,...patch,...(fcStatus?{fcAfericoes:fc,...(!old.fcManual?{fc:fcStatus}:{})}:{}),...(paStatus?{paAfericoes:pa,...(!old.paManual?{pa:paStatus}:{})}:{})}))
- }else set(patch as Partial<typeof s>)
+ }else {if(tipo==='identificacao'&&!Object.keys(patch).length){setErro('Nenhum campo de identificação encontrado. Nada foi salvo.');return}set(patch as Partial<typeof s>)}
  setDados(null);setErro('Dados enviados ao leito. Confira o salvamento.')
  }
  return <div className="my-2 rounded-lg border border-sky-500/40 p-2 text-xs">
