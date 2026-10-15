@@ -273,7 +273,7 @@ export function Painel() {
         <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
         {LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)] lg:w-[min(100%,1500px)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-64"}`}>
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
+          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>{const abrindo=leitoAtivo!==x;setLeitoAtivo(abrindo?x:null);setIniciaisAtivas(abrindo?loadLeito(x)?.data?.iniciais??'':'');if(abrindo){window.setTimeout(()=>deslizarPara(x),60);window.setTimeout(()=>deslizarPara(x),240)}}} onJump={irParaLeito} />
           </div>
         ))}
         </section>
