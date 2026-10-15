@@ -148,15 +148,21 @@ export function Painel() {
     setResumo(dados)
   }
 
+  const topoDaFaixa = () => {
+    const faixa = carrosselRef.current
+    if (!faixa) return
+    const top = faixa.getBoundingClientRect().top + window.scrollY - 76
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  }
   const deslizarPara = (n: number) => {
     const faixa = carrosselRef.current
     const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
     if (!faixa || !coluna) return
-    faixa.scrollTo({ left: coluna.offsetLeft - faixa.offsetLeft - faixa.clientLeft, behavior: 'smooth' })
-    if (window.matchMedia('(max-width: 639px)').matches) {
-      setLeitoAtivo(null)
-      faixa.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
+    // offsetLeft is relative to the positioned ancestor, so use bounding rectangles
+    // to align the entire target column with the left edge of the carousel.
+    const left = faixa.scrollLeft + coluna.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft
+    faixa.scrollTo({ left, behavior: 'smooth' })
+    topoDaFaixa()
   }
   const aoDeslizar = () => {
     if (!window.matchMedia('(max-width: 639px)').matches) return
@@ -165,19 +171,26 @@ export function Painel() {
       const faixa = carrosselRef.current
       if (!faixa) return
       const colunas = Array.from(faixa.querySelectorAll<HTMLElement>('[data-leito-coluna]'))
-      const atual = colunas.reduce<HTMLElement | null>((melhor, coluna) => !melhor || Math.abs(coluna.offsetLeft - faixa.offsetLeft - faixa.scrollLeft) < Math.abs(melhor.offsetLeft - faixa.offsetLeft - faixa.scrollLeft) ? coluna : melhor, null)
+      const atual = colunas.reduce<HTMLElement | null>((melhor, coluna) => {
+        const distancia = Math.abs(coluna.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft)
+        if (!melhor) return coluna
+        const anterior = Math.abs(melhor.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft)
+        return distancia < anterior ? coluna : melhor
+      }, null)
       const numero = Number(atual?.dataset.leitoColuna)
       if (numero && leitoAtivo !== null && numero !== leitoAtivo) {
         setLeitoAtivo(null)
-        faixa.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        setIniciaisAtivas('')
+        topoDaFaixa()
       }
-    }, 160)
+    }, 180)
   }
   const irParaLeito = (n: number) => {
-    setLeitoAtivo(n)
+    setLeitoAtivo(null)
     setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
-    window.setTimeout(() => { deslizarPara(n); document.getElementById(`leito-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 50)
+    // Wait for the closed-column layout before positioning the carousel.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => deslizarPara(n)))
   }
 
   return (
@@ -247,7 +260,7 @@ export function Painel() {
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
         <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · DESLIZE PARA OS LADOS</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
-        <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-proximity items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
+        <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
         {LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
