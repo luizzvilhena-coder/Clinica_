@@ -270,14 +270,14 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
         {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button></div></details>)}
         <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button>
       </div>
-      <ul className="grid grid-cols-2 gap-1 items-start [&>li]:min-w-0">
+      <ul className="grid grid-cols-2 gap-2 items-start [&>li]:min-w-0">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
-            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 border-b border-border/60 py-1 last:border-0":"hidden"}>
+            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 rounded-md border border-border/50 px-2 py-2.5 "+(PROBLEMAS.indexOf(p)%4===0||PROBLEMAS.indexOf(p)%4===3?"bg-sky-100/50 dark:bg-sky-950/30":"bg-amber-50/70 dark:bg-amber-950/20"):"hidden"}>
               <div className="flex flex-wrap items-start gap-1">
                 <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox

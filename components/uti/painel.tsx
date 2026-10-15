@@ -11,7 +11,7 @@ import { LeitoCard } from './leito-card'
 import { PendenciasPopup } from './pendencias-popup'
 import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
-import { PrescricoesPlantaoButton } from './prescricoes-plantao'
+import { PassagemEditavelButton } from './passagem-editavel-button'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
@@ -306,7 +306,7 @@ export function Painel() {
         </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
-          <div className="flex flex-col gap-2"><PrescricoesPlantaoButton plantao={plantao} /><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
+          <div className="flex flex-col gap-2"><PassagemEditavelButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
     </div>

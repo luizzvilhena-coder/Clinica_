@@ -1,4 +1,4 @@
-import { currentLab, type LabSnapshot } from '@/lib/lab-history'
+import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
 export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: string }
@@ -604,7 +604,7 @@ export function detalheLaboratorialProblema(s: LeitoState, k: ProbKey): string {
     add(s.gaso.pco2,35,45,'pCO2 baixo','pCO2 elevado','mmHg')
     add(s.gaso.hco3,22,26,'HCO3 baixo','HCO3 elevado','mEq/L')
   }
-  if (k === 'leuco' && valid(s.leuco) && n(s.leuco) > 11000) out.push(`Leucócitos ${s.leuco}/mm³`)
+  if (k === 'leuco' && valid(s.leuco) && n(s.leuco) > 11000) { const prev=previousLab(s.labHistory||[],(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date||new Date().toISOString().slice(0,10),'leuco'); const trend=labTrend(s.leuco,prev);out.push(`Leucócitos ${s.leuco}/mm³`+(trend==='up'?' — em ascensão':trend==='down'?' — em redução':trend==='same'?' — estável':'')) }
   if (k === 'coagulacao') {
     if (valid(s.inr) && n(s.inr) > 1.2) out.push(`INR ${s.inr}`)
     if (valid(s.tp) && n(s.tp) > 14) out.push(`TP ${s.tp} s`)
