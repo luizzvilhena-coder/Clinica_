@@ -33,19 +33,19 @@ export function NumberedList({
 }
 
 
-const limparCondicionais=(s:string)=>s.replace(/\\b(?:ACM|SOS|S\\/?N|SE NECESS[ÁA]RIO|A CRIT[ÉE]RIO M[ÉE]DICO)\\b/gi,'').replace(/\\s{2,}/g,' ').trim()
+const limparCondicionais=(s:string)=>s.replace(/\b(?:ACM|SOS|S\/?N|SE NECESS[ÁA]RIO|A CRIT[ÉE]RIO M[ÉE]DICO)\b/gi,'').replace(/\s{2,}/g,' ').trim()
 function organizarMedicamento(linha:string){
- let texto=limparCondicionais(linha.replace(/^\\s*(?:[-•*]|\\d+[.)-])\\s*/,'').trim())
+ let texto=limparCondicionais(linha.replace(/^\s*(?:[-•*]|\d+[.)-])\s*/,'').trim())
  if(!texto)return ''
- const colunas=texto.split(/\\t|\\s*;\\s*|\\s*\\|\\s*/).map(limparCondicionais).filter(Boolean)
+ const colunas=texto.split(/\t|\s*;\s*|\s*\|\s*/).map(limparCondicionais).filter(Boolean)
  if(colunas.length>=4)return [colunas[0],colunas[1],colunas[2],colunas.slice(3).join(' ')].join(' — ')
- const apraz=texto.match(/\\b(?:\\d{1,2}\\s*\\/\\s*\\d{1,2}\\s*h?|\\d{1,2}:\\d{2}(?:\\s*[-,/]\\s*\\d{1,2}:\\d{2})*|(?:a cada|de)\\s*\\d{1,2}\\s*h(?:oras)?|\\d\\s*x\\s*(?:ao|por)\\s*dia|di[áa]rio)\\b/i)?.[0]||''
+ const apraz=texto.match(/\b(?:\d{1,2}\s*\/\s*\d{1,2}\s*h?|\d{1,2}:\d{2}(?:\s*[-,/]\s*\d{1,2}:\d{2})*|(?:a cada|de)\s*\d{1,2}\s*h(?:oras)?|\d\s*x\s*(?:ao|por)\s*dia|di[áa]rio)\b/i)?.[0]||''
  if(apraz)texto=texto.replace(apraz,' ')
- const via=texto.match(/\\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\\b/i)?.[0]||''
- if(via)texto=texto.replace(/\\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\\b/i,' ')
- const dose=texto.match(/\\b\\d+(?:[.,]\\d+)?\\s*(?:mg|mcg|µg|g|ml|UI|ampolas?|comprimidos?|cp|gotas?)\\b/i)?.[0]||''
+ const via=texto.match(/\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\b/i)?.[0]||''
+ if(via)texto=texto.replace(/\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\b/i,' ')
+ const dose=texto.match(/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|UI|ampolas?|comprimidos?|cp|gotas?)\b/i)?.[0]||''
  if(dose)texto=texto.replace(dose,' ')
- const nome=texto.replace(/^[\\s,:—-]+|[\\s,:—-]+$/g,'').replace(/\\s{2,}/g,' ')
+ const nome=texto.replace(/^[\s,:—-]+|[\s,:—-]+$/g,'').replace(/\s{2,}/g,' ')
  return nome?[nome,dose,via,apraz].filter(Boolean).join(' — '):''
 }
 
