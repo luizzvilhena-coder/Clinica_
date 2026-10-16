@@ -43,19 +43,19 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   return lines.length?lines:['—']
  }
  type L={t:string;b:boolean;lab?:boolean;accent?:boolean}
- const prepared=beds.map(b=>({title:b.title,cols:b.columns.map(c=>{
+ const prepared=beds.map(b=>({title:b.title.toLocaleUpperCase('pt-BR'),cols:b.columns.map(c=>{
   const lines:L[]=[]
   let inLab=false
   let inAccent=false
   for(const e of c.entries){
    if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=['sinais vitais','prescrição'].includes(e.label.toLowerCase())}
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
-   if(e.label&&lines.length&&c.title!=='Identificação')lines.push({t:'',b:false})
+   if(e.label&&lines.length&&c.title.toLocaleUpperCase('pt-BR')!=='IDENTIFICAÇÃO')lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
-   const itemLines=String(e.text||'').split(/\r?\n/).flatMap(part=>wrap('- '+part,cw-14,false,inLab?9:11))
+   const itemLines=wrap('- '+e.text.toLocaleUpperCase('pt-BR'),cw-14,false,inLab?9:11)
    itemLines.forEach(t=>lines.push({t,b:false,lab:inLab,accent:inAccent}))
   }
-  return {title:c.title,lines}
+  return {title:c.title.toLocaleUpperCase('pt-BR'),lines}
  })}))
  const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
  const headerH=26,blockHeader=43,bottom=18
@@ -89,7 +89,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
  for(const page of pages){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#10243b';ctx.font=font(true,15)
-  const header=wrap(title,W-margin*2,true,15)
+  const header=wrap(title.toLocaleUpperCase('pt-BR'),W-margin*2,true,15)
   ctx.fillText(header[0]||'',margin,16)
   if(header[1]){ctx.font=font(true,11);ctx.fillText(header[1],margin,25)}
   for(const block of page){

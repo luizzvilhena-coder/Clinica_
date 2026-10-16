@@ -1,4 +1,4 @@
-import { currentLab, type LabSnapshot } from '@/lib/lab-history'
+import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
 export type Infusao = { conc: string; vazao: string }
 export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: string }
@@ -82,8 +82,13 @@ export const PROBLEMAS = [
   { k: 'hipotermia', label: 'Hipotermia', alerta: 'Considerar medidas de aquecimento' },
   { k: 'leuco', label: 'Leucocitose', alerta: 'Considerar troca de ATB / falar com CCIH' },
   { k: 'coma', label: 'Coma arreflexivo' },
-  { k: 'disglicemia', label: 'Disglicemia', alerta: 'Considerar corrigir ou iniciar NPH' },
-  { k: 'ritmo', label: 'Alteração de ritmo e/ou frequência', alerta: 'Considerar controle de FC e/ou ritmo' },
+  { k: 'rebaixamento', label: 'Rebaixamento do nível de consciência' },
+  { k: 'rass_profundo', label: 'RASS -4/-5 ou necessidade de sedação profunda' },
+  { k: 'delirium', label: 'Delirium — CAM-ICU positivo' },
+  { k: 'dor_bps', label: 'Dor / desconforto — BPS maior que 3' },
+  { k: 'hipertensao_refrataria', label: 'Hipertensão de difícil controle / refratária' },
+  { k: 'disglicemia', label: 'Disglicemia' },
+  { k: 'ritmo', label: 'Alteração de ritmo e/ou frequência', alerta: 'Considerar controle de ritmo, frequência cardíaca e solicitar ECG' },
   { k: 'hipertensao', label: 'Hipertensão', alerta: 'Avaliar meta de PAM/PAS' },
   { k: 'pospcr', label: 'Pós-PCR' },
   { k: 'falencia', label: 'Falência terapêutica' },
@@ -103,9 +108,10 @@ export type ProbKey = (typeof PROBLEMAS)[number]['k']
 export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transferência interna' | 'Transferência à UTI' | 'Alta'
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
-export type EvolucaoClinicaRegistro = { data:string; turno:'Diurno'|'Noturno'; texto:string; salvoEm:string; paciente:string }
 export type LeitoState = {
-  evolucoesClinicas?: EvolucaoClinicaRegistro[];
+ examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string}>;
+ rassProfundoNecessario?:boolean;
+ camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
@@ -128,12 +134,19 @@ export type LeitoState = {
   dietaVia: string
   dietaTipo?: string
   dietaVazao?: string
+  restricaoHidrica?: boolean
+  limiteHidrico24h?: string
+  ingestaHidrica24h?: string
+  metaBalanco24h?: string
   dietaDrc?: boolean
   dietaDiabetico?: boolean
   dietaHipertenso?: boolean
   hidroVia: '' | 'venosa' | 'oral_gavagem'
   hidroSol: string
   hidroVol: string
+  hidroMlH?: string
+  hidroDoseMl?: string
+  hidroIntervaloH?: string
   tevSim: boolean
   tevTxt: string
   lamgSim: boolean
@@ -201,6 +214,10 @@ export type LeitoState = {
 
   fc: string
   pa: string
+  fcAfericoes?: number[]
+  paAfericoes?: Array<{pas:number;pad:number}>
+  fcManual?: boolean
+  paManual?: boolean
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
@@ -290,7 +307,7 @@ export function createLeito(): LeitoState {
     dietaTipo: '',
     dietaVazao: '',
     hidroVia: '',
-    hidroSol: 'RL / RS',
+    hidroSol: '',
     hidroVol: '',
     tevSim: false,
     tevTxt: '',
@@ -566,8 +583,14 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     dhel: (s.sodio !== '' && (num(s.sodio) < 135 || num(s.sodio) > 145)) || (s.potassio !== '' && (num(s.potassio) < 3.5 || num(s.potassio) > 5.1)) || (s.magnesio !== '' && (num(s.magnesio) < 1.7 || num(s.magnesio) > 2.4)) || (s.gaso.ph !== '' && (num(s.gaso.ph) < 7.35 || num(s.gaso.ph) > 7.45)) || (s.gaso.pco2 !== '' && (num(s.gaso.pco2) < 35 || num(s.gaso.pco2) > 45)) || (s.gaso.hco3 !== '' && (num(s.gaso.hco3) < 22 || num(s.gaso.hco3) > 26)),
     dist_hemato: s.hb !== '' && num(s.hb) < 12,
     coagulacao: (s.inr !== '' && num(s.inr) > 1.2) || (s.tp !== '' && num(s.tp) > 14) || (s.ttpa !== '' && num(s.ttpa) > 40),
-    ritmo: ['Taquicárdico', 'Bradicárdico', 'Tendência a Taqui', 'Tendência a Bradi'].includes(s.fc),
-    hipertensao: s.pa === 'Hipertenso' || s.pa === 'Tendência a Hiper',
+    ritmo: /taquicárdic|bradicárdic/i.test(s.fc),
+    hipertensao: /hipertens|hipertensiv/i.test(s.pa),
+    balanco: alertaRestricaoHidrica(s).length>0,
+    rebaixamento: false,
+    rass_profundo: ['-4','-5'].includes(s.rass) || !!s.rassProfundoNecessario,
+    delirium: s.camIcu?.[s.camIcu.length-1]?.resultado === 'Positivo',
+    dor_bps: Number(s.bps) > 3,
+    hipertensao_refrataria: false,
     disglicemia: ['Hiperglicêmico','Hipoglicêmico','Hiperglicêmica','Hipoglicêmica'].includes(s.glicemia),
     sedo: s.sedoSim && SEDATIVOS_FORTES.some((k) => s.sedo[k]?.on),
   }
@@ -593,7 +616,7 @@ export function detalheLaboratorialProblema(s: LeitoState, k: ProbKey): string {
     add(s.gaso.pco2,35,45,'pCO2 baixo','pCO2 elevado','mmHg')
     add(s.gaso.hco3,22,26,'HCO3 baixo','HCO3 elevado','mEq/L')
   }
-  if (k === 'leuco' && valid(s.leuco) && n(s.leuco) > 11000) out.push(`Leucócitos ${s.leuco}/mm³`)
+  if (k === 'leuco' && valid(s.leuco) && n(s.leuco) > 11000) { const prev=previousLab(s.labHistory||[],(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date||new Date().toISOString().slice(0,10),'leuco'); const trend=labTrend(s.leuco,prev);out.push(`Leucócitos ${s.leuco}/mm³`+(trend==='up'?' — em ascensão':trend==='down'?' — em redução':trend==='same'?' — estável':'')) }
   if (k === 'coagulacao') {
     if (valid(s.inr) && n(s.inr) > 1.2) out.push(`INR ${s.inr}`)
     if (valid(s.tp) && n(s.tp) > 14) out.push(`TP ${s.tp} s`)
@@ -622,23 +645,82 @@ export function glasgowTotal(s: LeitoState): number | null {
   return vals.every(Number.isFinite) ? vals.reduce((a,b)=>a+b,0) : null
 }
 
+
+/** Normaliza abreviações sem alterar o texto original nem inferir horários. */
+export function normalizarAdministracaoPrescricao(texto:string):string {
+ return texto.replace(/\bACM\b/gi,'a critério médico (ACM)')
+  .replace(/\b(?:SOS|S\/N|S\.N\.|SN)\b/gi,'se necessário (SN)')
+  .replace(/\b(?:CONTINUO|CONTÍNUO)\b/gi,'infusão contínua')
+  .replace(/\bBIC\b/gi,'BIC (bomba de infusão contínua)')
+}
+const limparPrescricao=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\bMAV\b/g,'').replace(/\bENDOVENOSO\b/g,'EV').replace(/\bSOS\b/g,'SN').replace(/[^A-Z0-9]+/g,' ').trim()
+/** Deduplica somente cópias equivalentes; dose, via, horário e modo distintos permanecem. */
+export function prescricaoSemDuplicatas(items:string[]):string[]{
+ const output:string[]=[]
+ const canonical=(s:string)=>limparPrescricao(s).replace(/\b(?:ACM|A CRITERIO MEDICO)\b/g,'ACM').replace(/\b(?:SE NECESSARIO)\b/g,'SN').replace(/\b(?:BOMBA DE INFUSAO CONTINUA)\b/g,'BIC').replace(/\s+/g,' ').trim()
+ for(const item of items){
+  if(!item.trim())continue
+  const key=canonical(item)
+  const index=output.findIndex(other=>canonical(other)===key)
+  if(index<0)output.push(item)
+  else if(item.length>output[index].length)output[index]=item
+ }
+ return output
+}
+/** Oculta o rótulo automático abreviado quando existe a linha detalhada do mesmo esquema. */
+
+/** Resumo visual: mantém dose, diluição, via, horários, BIC e condições. */
+export function resumirPrescricao(texto:string):string{
+ return texto
+ .replace(/\b(?:PO PARA SOLUCAO INJETAVEL|PÓ PARA SOLUÇÃO INJETÁVEL|SOLUÇÃO INJETÁVEL|EMULSÃO INJETÁVEL|EMULSAO INJETAVEL)\b/gi,'')
+ .replace(/\b(?:DILUIÇÃO|DILUICAO)\s*:\s*/gi,' + ')
+ .replace(/\bOBS\.?\s*:\s*/gi,' — ')
+ .replace(/\b(\d+)\s*AMPOLA\(S\)/gi,'$1 amp.')
+ .replace(/\bBIC \(bomba de infusão contínua\)/gi,'BIC')
+ .replace(/\s+-\s+\+/g,' + ')
+ .replace(/\s{2,}/g,' ')
+ .replace(/\s+-\s+-\s+/g,' — ')
+ .trim()
+}
+
+export function juntarPrescricao(auto:string[],manuais:string[]):string[]{
+ const man=prescricaoSemDuplicatas(manuais)
+ const limpo=auto.filter(item=>{
+  const a=limparPrescricao(item)
+  const nome=a.match(/^(?:ANTIBIOTICO )?([A-Z]+)/)?.[1]
+  if(!nome||!man.some(x=>limparPrescricao(x).startsWith(nome+' ')))return true
+  // Não suprimir registros de regimes diferentes: só rótulos sem dose/vazão.
+  return !/^[A-Za-zÀ-ÿ ]+$/.test(item.trim())
+ })
+ return prescricaoSemDuplicatas([...limpo,...man]).map(normalizarAdministracaoPrescricao)
+}
+
+export function itemPontualOuCondicional(v:string):boolean {
+ const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+ return /\b(SOS|SN|ACM|AGORA|STAT|IMEDIATO)\b|S\/N|DOSE UNICA|BOLUS UNICO|UMA VEZ|SE NECESSARIO|A CRITERIO MEDICO/.test(t)
+}
+export function itemDeHorario(v:string):boolean {
+ if(itemPontualOuCondicional(v))return false
+ const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+ return /\b(BIC|INFUSAO CONTINUA|CONTINUO|VAZAO|APRAZAMENTO)\b|ML\s*\/\s*H|\b(?:[468]|12|24)\s*\/\s*(?:[468]|12|24)\s*H?\b|A CADA\s+\d+\s*H|\b\d{1,2}:\d{2}\b/.test(t)
+}
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
-  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao && ['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) ? ' — '+s.dietaVazao+' ml/h' : ''}`)
+  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
   if (s.tevSim) itens.push(`Profilaxia TEV: ${s.tevTxt || 'Profilaxia de TEV conforme prescrição'}`)
   if (s.lamgSim) itens.push(`Profilaxia LAMG: ${s.lamgTxt || 'Profilaxia de LAMG conforme prescrição'}`)
-  if (s.hidroVol) {
+  if (s.hidroVia && s.hidroSol && (s.hidroVol || s.hidroDoseMl || s.hidroMlH || s.hidroVia === 'venosa')) {
     if (s.hidroVia === 'venosa') {
-      itens.push(`Hidratação Venosa: ${s.hidroSol} — Volume total: ${s.hidroVol} ml/24h`)
+      itens.push(`Hidratação Venosa: ${s.hidroSol}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}${s.hidroMlH ? ' — '+s.hidroMlH+' ml/h' : ''}`)
     } else if (s.hidroVia === 'oral_gavagem') {
-      itens.push(`Hidratação Oral/Gavagem — Volume total: ${s.hidroVol} ml/24h`)
+      itens.push(`Hidratação Oral/Gavagem: ${s.hidroSol||'solução não especificada'}${s.hidroDoseMl ? ' — '+s.hidroDoseMl+' mL por administração' : ''}${s.hidroIntervaloH ? ' a cada '+s.hidroIntervaloH+'h' : ''}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}`)
     }
   }
   if (s.atbSim) {
     for (const atb of s.atbs) {
       if (atb.nome) {
         const data = atb.data ? ` (Início: ${atb.data.split('-').reverse().join('/')})` : ''
-        itens.push(`Antibiótico: ${atb.nome}${atb.aprazamento ? ' — '+atb.aprazamento : ''}${data}`)
+        itens.push(`Antibiótico: ${atb.nome}${atb.conc ? ' — '+atb.conc : ''}${atb.aprazamento ? ' — '+atb.aprazamento : ''}${data}`)
       }
     }
   }
@@ -684,13 +766,14 @@ export { emptyAtb }
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
-  const especialistas = ESPECIALIDADES.filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
+  const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
   const nefro = especialistas.some(esp => esp.toLowerCase().includes('nefrologia'))
   for (const esp of especialistas) {
+    const dataParecer = s.avaliacaoPreviaDetalhes[esp].data.split('-').reverse().join('/')
     if (esp.toLowerCase().includes('nefrologia') && s.hdSim) {
-      result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS' + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ' — '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
+      result.push('EM SEGUIMENTO COM A NEFROLOGIA — PARECER DE '+dataParecer+': EM TRS' + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ' — '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
     } else {
-      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase() + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ': '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
+      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase() + ' — PARECER DE '+dataParecer + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ': '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
     }
   }
   for (const item of s.avaliacaoPreviaOutros || []) {
@@ -711,4 +794,36 @@ export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const unique = Array.from(new Set(result))
   const manual = (s.condutas || []).map(x=>x.trim().toUpperCase())
   return unique.filter(x=>!manual.includes(x))
+}
+
+// Classificação orientativa de aferições confirmadas; picos exigem múltiplos registros.
+export function classificarFC(valores:number[]):string|undefined {
+ const v=valores.filter(n=>Number.isFinite(n)&&n>=20&&n<=260)
+ if(!v.length)return undefined
+ if(v.every(n=>n>100))return 'Taquicárdico'
+ if(v.every(n=>n<60))return 'Bradicárdico'
+ if(v.length>1&&v.some(n=>n>100))return 'Picos taquicárdicos'
+ if(v.length>1&&v.some(n=>n<60))return 'Picos bradicárdicos'
+ if(v[0]>100)return 'Taquicárdico'
+ if(v[0]<60)return 'Bradicárdico'
+ return 'Normocárdico'
+}
+export function classificarPA(valores:Array<{pas:number;pad:number}>):string|undefined {
+ const v=valores.filter(p=>Number.isFinite(p.pas)&&Number.isFinite(p.pad)&&p.pas>=50&&p.pas<=300&&p.pad>=20&&p.pad<=200&&p.pas>p.pad)
+ if(!v.length)return undefined
+ const alta=(p:{pas:number;pad:number})=>p.pas>=140||p.pad>=90
+ const baixa=(p:{pas:number;pad:number})=>p.pas<90
+ if(v.every(baixa))return 'Hipotenso'
+ if(v.every(alta))return 'Hipertenso'
+ if(v.length>1&&v.some(baixa))return 'Picos hipotensivos'
+ if(v.length>1&&v.some(alta))return 'Picos hipertensivos'
+ return 'Normotenso'
+}
+export function alertaRestricaoHidrica(s:LeitoState):string[] {
+ const n=(v?:string)=>v?.trim()&&/^-?\d+(?:[.,]\d+)?$/.test(v.trim())?Number(v.replace(',','.')):null
+ const limite=n(s.limiteHidrico24h),ingesta=n(s.ingestaHidrica24h),meta=n(s.metaBalanco24h),balanco=n(s.balanco)
+ const out:string[]=[]
+ if(s.restricaoHidrica&&limite!==null&&ingesta!==null&&ingesta>limite)out.push('Restrição hídrica excedida: ingesta '+ingesta+' mL / limite '+limite+' mL em 24h')
+ if(meta!==null&&balanco!==null&&balanco>meta)out.push('Meta de balanço excedida: BH '+balanco+' mL / meta máxima '+meta+' mL')
+ return out
 }

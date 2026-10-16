@@ -44,7 +44,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
   const historico=s.labHistory||[]
 
   return (
-    <Section index={3} title="Laboratório e imagens">
+    <Section index={3} title="Laboratório e Imagem">
       <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
         <strong className="text-xs">Culturas · cadastro compacto</strong>
         <div className="flex items-center gap-2">
@@ -90,62 +90,15 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         </div>
         <div className="flex flex-wrap gap-2 text-xs">{LAB_FIELDS.filter(([key])=>valores[key]).map(([key,label])=>{
           const datas=historico.slice().sort((a,b)=>b.date.localeCompare(a.date));const referencia=datas.find(x=>x.date<dataColeta);const trend=labTrend(valores[key]!,referencia?.values[key])
-          return <span key={key} className="rounded border px-2 py-1">{label} {valores[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':'Sem alteração sinalizada'}>{trend==='up'?'▲':trend==='down'?'▼':''}</b></span>
+          return <span key={key} className="rounded border px-2 py-1">{label} {valores[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>
         })}</div>
         {mostrarHistorico&&<div className="max-h-64 overflow-auto rounded border p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{historico.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><tr key={item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
-        <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas aparecem somente quando há aumento ou redução em relação ao resultado anterior; não indicam necessariamente valores fora da referência.</p>
+        <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
       </div>
 
 
 
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
-        <Field label="Data">
-          <TextInput type="date" value={s.rxData} onChange={(rxData) => set({ rxData })} />
-        </Field>
-        <Field label="Achados da radiografia">
-          <TextArea
-            value={s.rxAchados}
-            onChange={(rxAchados) => set({ rxAchados })}
-            placeholder="Descreva os achados da radiografia..."
-          />
-        </Field>
-      </YesNo>
 
-      <YesNo label="Tomografia" value={s.tcSim} onChange={(tcSim) => set({ tcSim })}>
-        {TC.map((t) => {
-          const reg = s.tc[t.k]
-          const setReg = (patch: Partial<typeof reg>) =>
-            update((p) => ({ ...p, tc: { ...p.tc, [t.k]: { ...p.tc[t.k], ...patch } } }))
-          return (
-            <div key={t.k} className="flex items-center gap-3">
-              <div className="w-28 shrink-0">
-                <Checkbox checked={reg.on} onChange={(on) => setReg({ on })}>
-                  {t.label}
-                </Checkbox>
-              </div>
-              <TextInput
-                type="date"
-                aria-label={`Data tomografia ${t.label}`}
-                value={reg.data}
-                onChange={(data) => setReg({ data })}
-              />
-            </div>
-          )
-        })}
-        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-          <strong className="text-sm">Outras tomografias</strong>
-          {(s.tcOutros ?? [{ texto:'', data:'' }]).map((item, i, arr) => <div key={i} className="grid gap-2 sm:grid-cols-2">
-            <TextInput value={item.texto} onChange={(texto)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],texto};if(i===list.length-1&&texto.trim())list.push({texto:'',data:''});return {...p,tcOutros:list}})} placeholder={`Outro exame ${i+1}`} />
-            <TextInput type="date" value={item.data} onChange={(data)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],data};return {...p,tcOutros:list}})} />
-          </div>)}
-        </div>
-        <TextArea
-          aria-label="Laudo das tomografias"
-          value={s.tcLaudo}
-          onChange={(tcLaudo) => set({ tcLaudo })}
-          placeholder="Laudo / descrição das tomografias"
-        />
-      </YesNo></div>
     </Section>
   )
 }

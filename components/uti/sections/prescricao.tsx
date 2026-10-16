@@ -1,7 +1,6 @@
-'use client'
 import { useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
-import { MEDICAMENTOS, prescricaoAuto, setGrowingList } from '@/lib/uti'
+import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
@@ -32,95 +31,27 @@ export function NumberedList({
   )
 }
 
-type MedicamentoImportado={original:string;nome:string;apresentacao:string;quantidade:string;via:string;frequencia:string;horarios:string;status:string;revisar:boolean;selecionado:boolean}
-function interpretarPrescricao(texto:string):MedicamentoImportado[]{
- return texto.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(original=>{
-  const linha=original.replace(/^\s*\d+[.)-]\s*/,'').toLocaleUpperCase('pt-BR')
-  const dose=linha.match(/\b\d+(?:[.,]\d+)?\s*(?:MCG|MG|G|UI|MEQ|ML)\b/)
-  const qtd=linha.match(/\b\d+(?:[.,]\d+)?\s*(?:CP|COMPRIMIDOS?|AMP|AMPOLAS?|FR|FRASCOS?|GOTAS?)\b/)
-  const via=linha.match(/\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|IN|INALATÓRIA|TÓPICA)\b/)
-  const frequencia=linha.match(/\b(?:\d{1,2}\s*[/]\s*\d{1,2}\s*H|\d{1,2}\s*X\s*[/]\s*DIA|\d{1,2}\s*X\s*AO\s*DIA|DOSE ÚNICA)\b/)
-  const horarios=linha.match(/\b(?:ÀS?\s*)?\d{1,2}:\d{2}(?:\s*[,/;-]\s*\d{1,2}:\d{2})*\b/)
-  const status=/\b(?:SUSPENS[OA]|SUSPENDER|NÃO ADMINISTRAR)\b/.test(linha)?'SUSPENSO':/\b(?:SOS|S[/]?N|SE NECESSÁRIO|ACM|SE DOR)\b/.test(linha)?'SE NECESSÁRIO':'PROGRAMADO'
-  const nome=linha.split(/\s+[-–—:]\s+|\s+\d+(?:[.,]\d+)?\s*(?:MCG|MG|G|UI|MEQ|ML)\b/)[0].trim()
-  return {original,nome,apresentacao:dose?.[0]||'',quantidade:qtd?.[0]||'',via:via?.[0]||'',frequencia:frequencia?.[0]||'',horarios:horarios?.[0]||'',status,revisar:!nome||!dose||!via||(!frequencia&&!horarios&&status==='PROGRAMADO'),selecionado:true}
- })
-}
-function resumir(m:MedicamentoImportado){return [m.nome,m.apresentacao,m.quantidade,m.via,m.frequencia,m.horarios,m.status==='PROGRAMADO'?'':m.status].filter(Boolean).join(' — ').toLocaleUpperCase('pt-BR')}
-function normalizar(v:string){return v.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim()}
-const aliases:Record<string,string>={MIDAZOAM:'MIDAZOLAM',MIDAZOLAN:'MIDAZOLAM',DORMONID:'MIDAZOLAM',DORMICUM:'MIDAZOLAM'}
-function nomeCanonico(v:string){
- const n=normalizar(v).replace(/^(ANTIBIOTICO|PROFILAXIA TEV|PROFILAXIA LAMG)\s+/,'')
- const primeiro=n.split(' ')[0]||''
- return aliases[primeiro]||primeiro
-}
-function dadosPrescricao(v:string){
- const n=normalizar(v)
- const dose=n.match(/\b\d+(?:[.,]\d+)?\s*(?:MCG|MG|G|UI|MEQ|ML)\b/)?.[0]||''
- const via=n.match(/\b(?:VO|EV|IV|IM|SC|SL|SNE|SNG|INALATORIA|TOPICA)\b/)?.[0]||''
- const freq=n.match(/\b\d{1,2}\s*[/]\s*\d{1,2}\s*H\b/)?.[0]||''
- const continua=/\b(?:VAZAO|INFUSAO CONTINUA|ML H|BIC|BOMBA)\b/.test(n)
- const sos=/\b(?:SOS|SN|SE NECESSARIO|ACM)\b/.test(n)
- return {dose,via,freq,continua,sos}
-}
-function verificarDuplicidade(m:MedicamentoImportado,existentes:string[]){
- const nome=nomeCanonico(m.nome)
- if(!nome||nome.length<4)return {tipo:'revisar' as const,comparacao:''}
- const iguais=existentes.filter(v=>nomeCanonico(v)===nome||normalizar(v).split(' ').includes(nome))
- if(!iguais.length)return {tipo:'novo' as const,comparacao:''}
- const novo=dadosPrescricao(resumir(m))
- const exato=iguais.find(v=>{
-  const a=dadosPrescricao(v)
-  if(a.continua!==novo.continua||a.sos!==novo.sos)return false
-  if(!a.dose||!novo.dose||!a.via||!novo.via)return false
-  return a.dose===novo.dose&&a.via===novo.via&&a.freq===novo.freq
- })
- if(exato)return {tipo:'duplicado' as const,comparacao:exato}
- return {tipo:'divergencia' as const,comparacao:iguais[0]}
-}
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
-export function Prescricao({ s, update }: SectionProps) {
-  const [colarAberto,setColarAberto]=useState(false)
-  const [textoColado,setTextoColado]=useState('')
-  const [importados,setImportados]=useState<MedicamentoImportado[]>([])
-  const [revisao,setRevisao]=useState(false)
+export function Prescricao({ s, set, update, hoje }: SectionProps) {
+ const [manter,setManter]=useState<Record<string,boolean>>({}),[escolhas,setEscolhas]=useState<Record<string,'topico'|'prescricao'|'ambos'>>({})
+ const [ocultarSOS,setOcultarSOS]=useState(false),[ocultarACM,setOcultarACM]=useState(false),[lote,setLote]=useState(''),[conferir,setConferir]=useState<string[]>([]),[alertas,setAlertas]=useState<string[]>([])
   const auto = prescricaoAuto(s)
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
-  const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroVia === 'venosa' && s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
+  const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroDoseMl ? ` — ${s.hidroDoseMl} mL por administração` : ''}${s.hidroIntervaloH ? ` a cada ${s.hidroIntervaloH}h` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
   const autoComHidratacao = hidratacao && !auto.some(x => x.startsWith('Hidratação')) ? [...auto, hidratacao] : auto
-  const todos = [...autoComHidratacao, ...manuais]
-  const existentes=[...autoComHidratacao,...manuais]
-  const avaliacoes=importados.map(m=>verificarDuplicidade(m,existentes))
+  const pares=autoComHidratacao.flatMap((a,i)=>manuais.map((m,j)=>({a,m,i,j})).filter(p=>p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]===p.m.toLowerCase().trim().split(' ')[0] && p.a!==p.m))
+  const removidosA=pares.filter(p=>escolhas[p.i+'-'+p.j]==='prescricao').map(p=>p.a)
+  const removidosM=pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m)
+  const itens=juntarPrescricao(autoComHidratacao.filter(v=>!removidosA.includes(v)),manuais.filter(v=>!removidosM.includes(v)))
+  const opcionais=itens.filter(itemPontualOuCondicional)
+  const todos = itens.filter(v=>!itemPontualOuCondicional(v)||manter[v]).map(resumirPrescricao).filter(x=>!(ocultarSOS&&/\b(?:SOS|SN|S\/N|SE NECESSÁRIO)\b/i.test(x))&&!(ocultarACM&&/\bACM\b|A CRITÉRIO MÉDICO/i.test(x)))
 
   return (
-    <Section index={4} title="Prescrição Médica">
-      <div className="mb-2 rounded-md border border-sky-600/30 p-2">
-        <button type="button" className="rounded bg-sky-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>setColarAberto(v=>!v)}>Importar prescrição — leitura inteligente</button>
-        {colarAberto&&<div className="mt-2 grid gap-2">
-          <label className="text-xs font-semibold">Cole a prescrição completa, uma medicação por linha</label>
-          <textarea rows={7} value={textoColado} onChange={e=>setTextoColado(e.target.value)} className="w-full rounded border bg-background p-2 text-sm" placeholder="LOSARTANA 50 MG — 1 CP VO 12/12H"/>
-          <button type="button" className="rounded bg-sky-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{setImportados(interpretarPrescricao(textoColado).map(m=>({...m,selecionado:verificarDuplicidade(m,existentes).tipo==='novo'})));setRevisao(true)}}>Ler e organizar medicamentos</button>
-          {revisao&&<div className="grid gap-2">
-            <p className="text-xs font-semibold">CONFIRA TODOS OS ITENS ANTES DE IMPORTAR. LEITURA AUTOMÁTICA POR PADRÕES, NÃO É VALIDAÇÃO FARMACOLÓGICA.</p>
-            {importados.map((m,i)=><div key={i} className="grid gap-1 rounded border p-2 text-xs">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={m.selecionado} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,selecionado:e.target.checked}:x))}/><b>{m.revisar?'⚠ CONFERIR — ':''}{avaliacoes[i]?.tipo==='duplicado'?'JÁ EXISTE — NÃO IMPORTAR':avaliacoes[i]?.tipo==='divergencia'?'DIVERGÊNCIA — CONFERIR':avaliacoes[i]?.tipo==='revisar'?'IDENTIFICAÇÃO INCERTA':m.status}</b></label>
-              <input aria-label={'Resumo do medicamento '+(i+1)} value={resumir(m)} onChange={e=>setImportados(p=>p.map((x,j)=>j===i?{...x,nome:e.target.value,apresentacao:'',quantidade:'',via:'',frequencia:'',horarios:'',status:'PROGRAMADO',revisar:false}:x))} className="w-full rounded border bg-background px-2 py-1.5 text-xs"/>
-              {avaliacoes[i]?.comparacao&&<span className="break-words font-semibold text-amber-700 dark:text-amber-300">CADASTRADO: {avaliacoes[i].comparacao}</span>}
-              <span className="break-words text-muted-foreground">ORIGINAL: {m.original}</span>
-            </div>)}
-            <button type="button" className="rounded bg-emerald-700 px-3 py-2 text-xs font-bold text-white" onClick={()=>{
-              const itens=importados.filter((m,i)=>m.selecionado&&avaliacoes[i]?.tipo!=='duplicado').map(resumir).filter(Boolean)
-              if(!itens.length){window.alert('Nenhum medicamento novo selecionado. Duplicatas idênticas não são importadas.');return}
-              if(importados.some((m,i)=>m.selecionado&&avaliacoes[i]?.tipo==='divergencia')&&!window.confirm('Há medicamentos com mesmo nome e esquema diferente. Confirme que não é uma duplicidade indevida. Deseja continuar?'))return
-              if(!window.confirm('Confirmar a importação dos medicamentos selecionados? Confira dose, via, horários e status antes de utilizar.'))return
-              update(p=>({...p,prescManual:[...p.prescManual.filter(t=>t.trim()),...itens]}))
-              setRevisao(false);setColarAberto(false);setTextoColado('');setImportados([])
-            }}>Confirmar e adicionar à prescrição</button>
-          </div>}
-        </div>}
-      </div>
+    <Section index={4} title="Prescrição Médica"><div className="mb-2 space-y-2 rounded border p-2"><textarea aria-label="Colar prescrição" rows={4} value={lote} onChange={e=>setLote(e.target.value)} placeholder="Uma medicação por linha; revise antes de salvar" className="w-full rounded border bg-background p-2 text-xs"/><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{const linhas=lote.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/,'').trim()).filter(Boolean);const normal=(x:string)=>x.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim();const atuais=[...autoComHidratacao,...s.prescManual].filter(Boolean);setAlertas(linhas.filter(x=>atuais.some(y=>normal(x).split(' ')[0]===normal(y).split(' ')[0])).map(x=>'Conferir possível duplicidade: '+x));setConferir(linhas.filter(x=>!atuais.some(y=>normal(x)===normal(y))))}}>Verificar prescrição</button>{alertas.map((x,i)=><p key={i} className="text-xs text-amber-700">{x}</p>)}{conferir.map((x,i)=><div key={i} className="flex gap-1"><input aria-label={'Item importado '+(i+1)} value={x} onChange={e=>setConferir(a=>a.map((v,j)=>i===j?e.target.value:v))} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"/><button type="button" onClick={()=>setConferir(a=>a.filter((_,j)=>i!==j))}>×</button></div>)}{conferir.length>0&&<button type="button" className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground" onClick={()=>{update(st=>({...st,prescManual:[...st.prescManual.filter(Boolean),...conferir.filter(Boolean),'']}));setConferir([]);setLote('');setAlertas([])}}>Confirmar inclusão</button>}</div>
+      {pares.length>0&&<div className="mb-2 rounded border p-2 text-xs"><strong>Conferir itens repetidos entre tópicos</strong>{pares.map(p=><div key={p.i+'-'+p.j} className="my-2 rounded border p-2"><p>Tópico: {p.a}</p><p>Prescrição: {p.m}</p><div className="flex flex-wrap gap-2">{(['topico','prescricao','ambos'] as const).map(op=><button type="button" key={op} className={'rounded border px-2 py-1 '+(escolhas[p.i+'-'+p.j]===op?'bg-primary text-primary-foreground':'')} onClick={()=>setEscolhas(prev=>({...prev,[p.i+'-'+p.j]:op}))}>{op==='ambos'?'Manter os dois':op==='topico'?'Exibir tópico':'Exibir prescrição'}</button>)}</div><p className="text-[10px]">A seleção controla o resumo. Revise os campos de origem antes de alterá-los.</p></div>)}</div>}
+      {opcionais.length>0&&<div className="mb-2 rounded border p-2 text-xs"><strong>SOS, ACM e doses pontuais</strong>{opcionais.map((v,i)=><label key={i} className="mt-2 flex items-center gap-2"><input type="checkbox" checked={!!manter[v]} onChange={e=>setManter(prev=>({...prev,[v]:e.target.checked}))}/> Quero manter — {resumirPrescricao(v)}</label>)}</div>}
       <div className="rounded-md border border-primary/20 bg-primary/5 p-2">
-        <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p>
+        <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p><div className="my-1 flex flex-wrap gap-3 text-[10px]"><label><input type="checkbox" checked={ocultarSOS} onChange={e=>setOcultarSOS(e.target.checked)}/> Ocultar SOS/SN</label><label><input type="checkbox" checked={ocultarACM} onChange={e=>setOcultarACM(e.target.checked)}/> Ocultar ACM</label></div>
         {todos.length === 0 ? (
           <p className="mt-1.5 text-sm italic text-muted-foreground">
             Preencha os tópicos acima ou adicione um item para carregar a prescrição...

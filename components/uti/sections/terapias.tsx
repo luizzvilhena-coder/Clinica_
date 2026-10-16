@@ -1,9 +1,8 @@
-import { CamIcu } from '../cam-icu'
+import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
-  DIETAS,
   ANTIBIOTICOS,
   PROFILAXIAS,
   CVC_LOCAIS,
@@ -245,10 +244,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
   return (
     <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Dispositivos"}[part]}>
       {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
-        <Field label="Dieta"><SelectInput value={s.dietaVia} onChange={(dietaVia) => set({ dietaVia })} placeholder="Selecione..." options={DIETAS} /></Field>
-        {s.dietaVia && s.dietaVia !== 'Zero' && <Field label="Tipo de dieta"><SelectInput value={s.dietaTipo ?? ''} onChange={(dietaTipo) => set({ dietaTipo })} placeholder="Selecione..." options={['Livre','Geral','Branda','Pastosa','Líquida','Líquida restrita','Líquida completa','Hipossódica','Para hipertenso','Diabética','Para diabético','Renal','Renal (DRC)','Renal conservadora','Renal para hemodiálise','Hipoglicídica','Hipocalórica','Normocalórica','Hipercalórica','Normoproteica','Hiperproteica','Hipoproteica','Hipolipídica','Rica em fibras','Pobre em resíduos','Constipante','Laxativa','Sem lactose','Sem glúten','Baixo teor de potássio','Baixo teor de fósforo','Restrição hídrica','Polimérica','Oligomérica','Imunomoduladora']} /></Field>}
+        <Field label="Dieta"><TextInput value={s.dietaVia} onChange={(dietaVia)=>set({dietaVia})} placeholder="Ex.: Enteral, oral, líquido-pastosa, zero" /></Field>
+        <Field label="Tipo de dieta"><TextInput value={s.dietaTipo??''} onChange={(dietaTipo)=>set({dietaTipo})} placeholder="Ex.: HAS, DM, nefropata" /></Field>
       </div>
-      {['Enteral','Mista','Parenteral Total'].includes(s.dietaVia) && <Field label="Vazão da dieta (ml/h)"><TextInput type="number" min={0} value={s.dietaVazao ?? ''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex: 40" /></Field>}</>}
+      {s.dietaVia&&s.dietaVia.toLocaleLowerCase('pt-BR')!=='zero'&&<Field label="Vazão da dieta (mL/h)"><TextInput type="number" min={0} value={s.dietaVazao??''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex.: 40" /></Field>}</>}
 
       {part==="dieta"&&<div className="grid grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
@@ -267,10 +266,11 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
             <SelectInput
               value={s.hidroSol}
               onChange={(hidroSol) => set({ hidroSol })}
-              options={['RL / RS', 'SF 0,9%', 'Solução Salina', 'Água Livre']}
+              options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}
             />
           </Field>
-        ) : <Field label="Solução"><div className="flex h-8 items-center rounded-md border border-border px-2 text-[9px] text-muted-foreground">—</div></Field>}
+        ) : <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field>}
+        {s.hidroVia === 'oral_gavagem'&&<><Field label="Volume por dose (mL)"><TextInput type="number" value={s.hidroDoseMl||''} onChange={hidroDoseMl=>set({hidroDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput type="number" value={s.hidroIntervaloH||''} onChange={hidroIntervaloH=>set({hidroIntervaloH})}/></Field></>}
         <Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
         </Field>
@@ -287,6 +287,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
 
 
 
+      {part==="dieta"&&<details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details>}
       {part==="dva"&&<div className="space-y-2 rounded-md border border-amber-500/35 bg-amber-500/5 p-2">
         <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim})}/>
@@ -305,7 +306,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
             const vaso=d.k==='vasopressina'
             return <div key={d.k} className={dvaAberta===d.k?'col-span-2 rounded border p-2':'min-w-0 rounded border p-2'}>
-              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{d.n} · {inf.vazao||'—'} mL/h</button>
+              <button type="button" className="w-full text-left text-xs font-semibold" onClick={()=>setDvaAberta(dvaAberta===d.k?'':d.k)}>{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{d.n} · {dose!==null?dose.toFixed(vaso?3:2)+' '+(vaso?'UI/min':'mcg/kg/min'):(inf.vazao||'—')+' mL/h'}</button>
               {dvaAberta===d.k&&<div className="mt-2 space-y-2">
                 <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
@@ -326,9 +327,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
           </div>
       <div className="min-w-0 flex flex-col gap-1.5 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
         <strong className="text-sm">Avaliação neurológica</strong>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
         {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
           <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
-          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10']}/></Field>
+          <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10','11','12']}/></Field>
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
         </div> : <>
           <div className="grid grid-cols-1 gap-1.5">
@@ -342,7 +344,6 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
         </>}
       </div>
         </div>
-        <CamIcu/>
         {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
           {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
@@ -379,7 +380,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
         </div>}
       </div>}
 
-      {part==="oxigenio"&&<div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
+      {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim })}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <Field label="Interface">
           <SelectInput
@@ -419,7 +420,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
           </div>
         </div>
       </details>}
-      </div>}
+      </div></>}
       {part==="sedacao"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
@@ -448,14 +449,16 @@ export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg 1x/dia SC","Enoxaparina 1 mg/kg 12/12h SC","Heparina não fracionada 5.000 UI SC 12/12h"]} />
+      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+        <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg SC 24/24h — profilática","Enoxaparina 1 mg/kg SC 12/12h — terapêutica","Enoxaparina 1,5 mg/kg SC 24/24h — terapêutica","Heparina não fracionada 5.000 UI SC 12/12h — profilática","Heparina não fracionada 5.000 UI SC 8/8h — profilática","Heparina não fracionada EV contínua — terapêutica conforme protocolo"]} />
       </YesNo>
       <EscorePadua />
+      {s.tevSim&&<div className="col-span-2"><Field label="Anticoagulação / profilaxia: dose, via e intervalo editáveis"><TextInput value={s.tevTxt} onChange={tevTxt=>set({tevTxt})}/></Field>{/enoxaparina/i.test(s.tevTxt)&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr. Ajuste renal não é automático.</Alert>}</div>}
 
       <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
-        <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 40 mg 1x/dia","Omeprazol 40 mg 2x/dia","Pantoprazol 40 mg 1x/dia","Pantoprazol 40 mg 2x/dia"]} />
+        <SelectInput value={s.lamgTxt} onChange={(lamgTxt)=>set({lamgTxt})} placeholder="Selecione a dose" options={["Omeprazol 20 mg VO 24/24h","Omeprazol 40 mg VO 24/24h","Omeprazol 40 mg EV 24/24h","Omeprazol 40 mg EV 12/12h","Pantoprazol 20 mg VO 24/24h","Pantoprazol 40 mg VO 24/24h","Pantoprazol 40 mg EV 24/24h","Pantoprazol 40 mg EV 12/12h","Famotidina 20 mg VO 12/12h","Famotidina 20 mg EV 12/12h","Famotidina 40 mg VO 24/24h"]} />
       </YesNo>
+      {s.lamgSim&&<div className="col-span-2"><Field label="LAMG: dose, via e intervalo editáveis"><TextInput value={s.lamgTxt} onChange={lamgTxt=>set({lamgTxt})}/></Field>{/famotidina/i.test(s.lamgTxt)&&<Alert tone="warning">Famotidina: avaliar ajuste conforme função renal.</Alert>}</div>}
 
       </div>
       <div className="space-y-1">

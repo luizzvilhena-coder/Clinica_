@@ -1,3 +1,4 @@
+import { FotoClinica } from '../foto-clinica'
 import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
@@ -13,9 +14,9 @@ function idadePelaData(data: string): string {
   return String(idade)
 }
 
-export function Identificacao({ s, set }: SectionProps) {
+export function Identificacao({ s, set, update, hoje }: SectionProps) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3"><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <div className="grid grid-cols-2 gap-2"><Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
       <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field></div>
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-1.5 items-end">

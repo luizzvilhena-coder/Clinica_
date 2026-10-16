@@ -8,6 +8,7 @@ import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } fr
 import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
+import { PendenciasPopup } from './pendencias-popup'
 import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
@@ -25,6 +26,8 @@ export function Painel() {
   const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
+  const [pendenciasAberto,setPendenciasAberto]=useState(false)
+  const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'>('horizontal')
   const [popupHeight, setPopupHeight] = useState<number | null>(null)
   const [popupTop, setPopupTop] = useState(0)
   const [popupMounted, setPopupMounted] = useState(false)
@@ -64,11 +67,12 @@ export function Painel() {
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
     setHospital('HPS Dr. Roberto Macedo')
-    setSetor(localStorage.getItem('rm-painel:setor')||'UTI')
-    const savedTheme = localStorage.getItem('rm-painel:theme')
+    if(localStorage.getItem('uti-painel:modo-leitos')==='vertical')setModoLeitos('vertical')
+    setSetor(localStorage.getItem('uti-painel:setor')||'UTI')
+    const savedTheme = localStorage.getItem('uti-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setDarkMode(dark)
-    const savedScale = Number(localStorage.getItem('rm-painel:escala'))
+    const savedScale = Number(localStorage.getItem('uti-painel:escala'))
     if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
@@ -88,8 +92,8 @@ export function Painel() {
           setHospital('HPS Dr. Roberto Macedo')
           setSetor(d.setor||'UTI')
           if(d.plantao){setPlantao(d.plantao);savePlantao(d.plantao)}
-          localStorage.setItem('rm-painel:hospital','HPS Dr. Roberto Macedo')
-          localStorage.setItem('rm-painel:setor',d.setor||'UTI')
+          localStorage.setItem('uti-painel:hospital',d.hospital||'')
+          localStorage.setItem('uti-painel:setor',d.setor||'UTI')
         }
         setMetaErro(false)
       }catch{if(active)setMetaErro(true)}
@@ -98,9 +102,9 @@ export function Painel() {
     const timer=window.setInterval(()=>{if(!['INPUT','SELECT'].includes(document.activeElement?.tagName||''))void pull()},2000)
     return()=>{active=false;window.clearInterval(timer)}
   },[])
-  const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('rm-painel:escala', String(valor)) }
+  const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
 
-  const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados:{...dados,hospital:'HPS Dr. Roberto Macedo'}})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
+  const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const updatePlantao = (patch: Partial<Plantao>) =>
     setPlantao((p) => {
       const next = { ...p, ...patch }
@@ -193,7 +197,7 @@ export function Painel() {
     }, 180)
   }
   const irParaLeito = (n: number) => {
-    setLeitoAtivo(n)
+    setLeitoAtivo(null)
     setLeitoSelecionado(n)
     setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
@@ -201,22 +205,21 @@ export function Painel() {
     window.setTimeout(() => {
       deslizarPara(n)
       window.setTimeout(() => deslizarPara(n), 180)
-      window.setTimeout(() => deslizarPara(n), 400)
     }, 90)
   }
 
   return (
     <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
       <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1800px] items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-2 py-1.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Activity className="size-5" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
+            <h1 className="truncate text-sm font-semibold leading-tight text-foreground">Painel de UTI</h1>
             <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
           </div>
-          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('rm-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
           <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option><option value={120}>120%</option><option value={130}>130%</option><option value={140}>140%</option><option value={150}>150%</option></select></label>
           <NovoPainelButton
             onConfirm={async () => {
@@ -236,50 +239,37 @@ export function Painel() {
           />
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 px-3 py-4 pb-24 lg:px-6 2xl:px-8">
-        <section
-          aria-label="Dados do plantão"
-          className="flex flex-row flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-2 shadow-sm"
-        >
-          <div className="min-w-[135px] flex-1">
-            <Field label="Data do plantão">
-              <TextInput type="date" value={plantao.data} onChange={(data) => updatePlantao({ data })} />
-            </Field>
-          </div>
-          <div className="sm:flex-1">
-            <Segmented
-              label="Tipo do plantão"
-              value={plantao.turno}
-              onChange={(turno) => updatePlantao({ turno })}
-              options={[
-                { value: 'Diurno', label: 'Diurno' },
-                { value: 'Noturno', label: 'Noturno' },
-              ]}
-            />
+      <main className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 pb-24">
+        <section aria-label="Dados do plantão" className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-4">
+            <Field label="Data do plantão"><TextInput type="date" value={plantao.data} onChange={(data)=>updatePlantao({data})}/></Field>
+            <Segmented label="Tipo do plantão" value={plantao.turno} onChange={(turno)=>updatePlantao({turno})} options={[{value:'Diurno',label:'Diurno'},{value:'Noturno',label:'Noturno'}]}/>
+            <div className="text-xs font-semibold">HPS Dr. Roberto Macedo</div>
+            <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field>
           </div>
         </section>
-        <section className="rounded-lg border border-border bg-card px-3 py-2"><span className="text-xs font-semibold text-muted-foreground">Hospital do plantão</span><p className="text-sm font-bold">HPS Dr. Roberto Macedo</p></section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('rm-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field></section>
-        <section className="rounded-lg border border-border bg-card p-3">
-          <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
-          <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Leito de origem" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
+        <section className="rounded-lg border border-border bg-card px-2 py-2">
+          <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos</h2>
+          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde “Supabase: salvo” nos leitos.</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Leito de destino" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
-            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="min-h-10 rounded-md border border-blue-800 bg-blue-700 px-4 text-xs font-bold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
+            <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
+            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
-        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · DESLIZE PARA OS LADOS</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
-        <section ref={carrosselRef} onScroll={aoDeslizar} aria-label="Leitos — deslize horizontalmente" className="flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]">
+        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
+        <div className="mb-2 flex gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos','vertical')}}>Leitos na vertical</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]":"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {LEITOS.map((n) => (
-          <div key={n} data-leito-coluna={n} className={`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)] lg:w-[min(100%,1500px)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-64"}`}>
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>{const abrindo=leitoAtivo!==x;setLeitoAtivo(abrindo?x:null);setIniciaisAtivas(abrindo?loadLeito(x)?.data?.iniciais??'':'');if(abrindo){window.setTimeout(()=>deslizarPara(x),60);window.setTimeout(()=>deslizarPara(x),240)}}} onJump={irParaLeito} />
+          <div key={n} data-leito-coluna={n} className={modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
         </section>
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
+        <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="fixed bottom-5 left-4 z-30 rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-lg">Pendências e pareceres</button>
+        {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
         {popupMounted && navegador && createPortal(<div className="fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1" style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
           <div className="relative h-full min-h-0 w-full max-w-none overflow-x-hidden overflow-y-auto overscroll-contain rounded-none bg-card p-2 pb-5 shadow-2xl sm:h-full sm:max-w-[min(96vw,1600px)] sm:rounded-2xl" onClick={e=>e.stopPropagation()}>
@@ -315,7 +305,7 @@ export function Painel() {
         </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
-          <div className="mb-3"><a href="/relatorios" className="inline-flex rounded-lg border border-violet-500 bg-violet-100 px-4 py-3 text-sm font-bold text-violet-950 dark:bg-violet-950 dark:text-violet-100">Relatórios administrativos — acesso com senha</a></div><div className="flex flex-col gap-2"><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /><PassagemEditavelButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
+          <div className="flex flex-col gap-2"><PassagemEditavelButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
     </div>

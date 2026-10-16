@@ -9,6 +9,7 @@ import {
   computeAutoProblems,
   condutasAutomaticas,
   detalheLaboratorialProblema,
+  alertaRestricaoHidrica,
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
@@ -34,7 +35,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
   const abrir=(nome:string)=>{setEdit(nome);setRascunho({...{data:'',conduta:''},...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}
-  return <Section index={6} title="Avaliação prévia de especialistas">
+  return <Section index={6} title="Parecer de especialista">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
@@ -251,6 +252,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
   const [novoProblema,setNovoProblema]=useState('')
 
   const auto = computeAutoProblems(s)
+  const alertasHidricos=alertaRestricaoHidrica(s)
   const procAmanha = procedimentoAmanha(s, hoje)
   const n = (v: string) => {
     const x = Number(v.replace(',', '.'))
@@ -264,20 +266,21 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={7} title="Problemas Ativos">
+      {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
       <div className="rounded border p-2 space-y-2 text-xs">
         <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="rounded border px-2" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button></div>
         {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button></div></details>)}
         <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button>
       </div>
-      <ul className="grid grid-cols-2 gap-1 items-start [&>li]:min-w-0">
+      <ul className="grid grid-cols-2 gap-2 items-start [&>li]:min-w-0">
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
-          const alerta = 'alerta' in p ? p.alerta : undefined
+          const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
-            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 border-b border-border/60 py-1 last:border-0":"hidden"}>
+            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 rounded-md border border-border/50 px-2 py-2.5 "+(PROBLEMAS.indexOf(p)%4===0||PROBLEMAS.indexOf(p)%4===3?"bg-sky-100/50 dark:bg-sky-950/30":"bg-amber-50/70 dark:bg-amber-950/20"):"hidden"}>
               <div className="flex flex-wrap items-start gap-1">
                 <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox
@@ -374,61 +377,27 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
 export function Metas({ s, update }: SectionProps) {
   return (
-    <Section index={10} title="Metas"><p className="mb-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">Preenchimento preferencial pelo médico diarista ou coordenador. Campo liberado para edição.</p><p className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs font-semibold">Preenchimento preferencial pelo médico diarista ou coordenador. Campo livre para toda a equipe médica.</p>
+    <Section index={10} title="Metas">
       <NumberedList wide items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
     </Section>
   )
 }
 
 export function Condutas({ s, update, setor = 'UTI' }: SectionProps & { setor?: string }) {
+ const [lote,setLote]=useState('')
   const automaticas = condutasAutomaticas(s, setor)
-  const [textoEmLote,setTextoEmLote] = useState('')
-  const [mostrarLote,setMostrarLote] = useState(false)
-  const [edicaoEmLote,setEdicaoEmLote] = useState(false)
-  const [rascunho,setRascunho] = useState('')
-  const [novaConduta,setNovaConduta] = useState('')
-  const todas = [...automaticas.map(t=>s.condutasEditadas?.[t]??t),...s.condutas].map(t=>t.trim().toLocaleUpperCase('pt-BR')).filter(Boolean)
-  const formatar = (lista:string[]) => lista.map(t=>'- '+t.toLocaleUpperCase('pt-BR').replace(/^\\s*(?:[-•*]|\\d+[.)-])\\s*/, '').trim()).filter(t=>t!=='-').join('\\n')
-  const separar = (texto:string) => texto.split(/\\r?\\n|;/).map(t=>t.replace(/^\\s*(?:[-•*]|\\d+[.)-])\\s*/, '').trim()).filter(Boolean)
-  const importar = () => {
-    const linhas = separar(textoEmLote)
-    if(!linhas.length)return
-    update(p=>({...p,condutas:[...p.condutas.filter(t=>t.trim()),...linhas]}))
-    setTextoEmLote('');setMostrarLote(false)
-  }
-  const copiar = () => {
-    const texto=formatar(todas)
-    void navigator.clipboard.writeText(texto).catch(()=>{
-      const el=document.createElement('textarea');el.value=texto;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove()
-    })
-  }
-  const iniciarEdicao = () => {setRascunho(formatar(todas));setEdicaoEmLote(true)}
-  const salvarEdicao = () => {
-    const linhas=separar(rascunho)
-    // Preserva as condutas geradas automaticamente; edita somente as manuais.
-    const automaticasAtuais=automaticas.map(t=>s.condutasEditadas?.[t]??t).filter(t=>t.trim())
-    const manuais=linhas.filter(t=>!automaticasAtuais.includes(t))
-    update(p=>({...p,condutas:manuais}))
-    setEdicaoEmLote(false)
-  }
   return (
-    <Section index={9} title="Condutas">
-      <div className="flex flex-wrap gap-2 pb-1">
-        <button type="button" className="rounded-md border border-sky-700 bg-sky-600 px-3 py-1.5 text-xs font-bold text-white" onClick={()=>setMostrarLote(v=>!v)}>Colar várias condutas</button>
-        <button type="button" className="rounded-md border border-emerald-700 bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white" onClick={copiar}>Copiar todas as condutas</button>
-        <button type="button" className="rounded-md border px-3 py-1.5 text-xs font-bold" onClick={iniciarEdicao}>Editar lista inteira</button>
+    <Section index={9} title="Condutas"><div className="mb-2 space-y-2 rounded border p-2"><textarea aria-label="Colar várias condutas" value={lote} onChange={e=>setLote(e.target.value)} rows={4} placeholder="Cole uma conduta por linha" className="w-full rounded border bg-background p-2 text-xs"/><button type="button" disabled={!lote.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-50" onClick={()=>{const novas=lote.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/,'').trim().toLocaleUpperCase('pt-BR')).filter(Boolean);update(st=>({...st,condutas:[...st.condutas.filter(Boolean),...novas,'']}));setLote('')}}>Adicionar condutas abaixo</button></div>
+      <div className="flex flex-col gap-1">
+        {automaticas.map((texto, i) => (
+          <div key={texto} className="flex w-full min-w-0 items-start gap-1">
+            <span className="w-5 shrink-0 pt-2 text-right text-sm font-semibold text-primary">{i+1}.</span>
+            <div className="min-w-0 flex-1"><TextArea compact aria-label={'Editar conduta automática '+(i+1)} value={s.condutasEditadas?.[texto]??texto} onChange={v=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}/></div>
+          </div>
+        ))}
       </div>
-      {mostrarLote&&<div className="mb-1 grid gap-1 rounded-md border border-sky-500/50 bg-sky-500/5 p-2"><label className="text-xs font-semibold" htmlFor="condutas-lote">Cole uma conduta por linha ou separadas por ponto e vírgula</label><textarea id="condutas-lote" value={textoEmLote} onChange={e=>setTextoEmLote(e.target.value)} rows={4} className="w-full rounded-md border bg-background p-2 text-sm" placeholder={'- Manter suporte intensivo\\n- Solicitar culturas'} /><button type="button" className="rounded-md bg-sky-700 px-3 py-1.5 text-xs font-bold text-white" onClick={importar} disabled={!textoEmLote.trim()}>Adicionar condutas</button></div>}
-      {edicaoEmLote&&<div className="mb-1 grid gap-1 rounded-md border p-2"><label className="text-xs font-semibold" htmlFor="editar-condutas">Edite ou apague linhas. Condutas automáticas permanecem vinculadas aos dados clínicos.</label><textarea id="editar-condutas" value={rascunho} onChange={e=>setRascunho(e.target.value)} rows={Math.min(12,Math.max(4,todas.length))} className="w-full rounded-md border bg-background p-2 text-sm leading-5" /><div className="flex gap-2"><button type="button" className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white" onClick={salvarEdicao}>Salvar lista</button><button type="button" className="rounded-md border px-3 py-1.5 text-xs" onClick={()=>setEdicaoEmLote(false)}>Cancelar</button></div></div>}
-      <div className="flex flex-col gap-0.5">
-        {automaticas.map((texto,i)=>{
-          const valor=s.condutasEditadas?.[texto]??texto
-          if(!valor.trim())return null
-          return <div key={texto} className="flex min-w-0 items-start gap-1"><span className="shrink-0 pt-1 text-sm font-semibold">-</span><div className="min-w-0 flex-1"><TextArea compact aria-label={'Editar conduta automática '+(i+1)} value={valor} onChange={v=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}/></div></div>
-        })}
-        {s.condutas.map((valor,i)=>valor.trim()?<div key={i} className="flex min-w-0 items-start gap-1"><span className="shrink-0 pt-1 text-sm font-semibold">-</span><textarea aria-label={'Conduta '+(i+1)} value={valor} rows={1} onChange={e=>update(p=>({...p,condutas:p.condutas.map((t,j)=>j===i?e.target.value.toLocaleUpperCase('pt-BR'):t)}))} onBlur={()=>update(p=>({...p,condutas:p.condutas.filter(t=>t.trim())}))} className="min-h-7 w-full min-w-0 flex-1 resize-y rounded-md border bg-background px-2 py-1 text-sm leading-5" /><button type="button" aria-label={'Remover conduta '+(i+1)} className="rounded-md border px-2 py-1 text-xs" onClick={()=>update(p=>({...p,condutas:p.condutas.filter((_,j)=>j!==i)}))}>×</button></div>:null)}
-        <div className="flex min-w-0 items-center gap-1"><span className="shrink-0 text-sm">-</span><input aria-label="Nova conduta" value={novaConduta} onChange={e=>setNovaConduta(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(novaConduta.trim()){update(p=>({...p,condutas:[...p.condutas.filter(t=>t.trim()),novaConduta.trim().toLocaleUpperCase('pt-BR')]}));setNovaConduta('')}}}} placeholder="Nova conduta — Enter para adicionar" className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" /><button type="button" className="rounded-md border px-2 py-1 text-xs" onClick={()=>{if(novaConduta.trim()){update(p=>({...p,condutas:[...p.condutas.filter(t=>t.trim()),novaConduta.trim()]}));setNovaConduta('')}}}>Adicionar</button></div>
-      </div>
+      <NumberedList wide offset={automaticas.length} items={s.condutas} label="Conduta"
+        onChange={(i, v) => update(p => ({...p, condutas: setGrowingList(p.condutas, i, v)}))} />
     </Section>
   )
 }
