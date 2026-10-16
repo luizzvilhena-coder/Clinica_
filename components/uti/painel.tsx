@@ -91,7 +91,7 @@ export function Painel() {
         if(json.dados){
           const d=json.dados
           setHospital(d.hospital||'')
-          setSetor(d.setor||'UTI')
+          setSetor(d.setor==='Enfermaria'?'UTI':d.setor||'UTI')
           if(d.plantao){setPlantao(d.plantao);savePlantao(d.plantao)}
           localStorage.setItem('uti-painel:hospital',d.hospital||'')
           localStorage.setItem('uti-painel:setor',d.setor||'UTI')
@@ -246,7 +246,7 @@ export function Painel() {
             <Field label="Data do plantão"><TextInput type="date" value={plantao.data} onChange={(data)=>updatePlantao({data})}/></Field>
             <Segmented label="Tipo do plantão" value={plantao.turno} onChange={(turno)=>updatePlantao({turno})} options={[{value:'Diurno',label:'Diurno'},{value:'Noturno',label:'Noturno'}]}/>
             <Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v);salvarMeta({hospital:v,setor,plantao})}}/></Field>
-            <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option></select></Field>
+            <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{if(ev.target.value==='Enfermaria'){window.location.href='/enfermaria';return}setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option><option value="Enfermaria">Enfermaria</option></select></Field>
           </div>
         </section>
         <section className="rounded-lg border border-border bg-card px-2 py-2">
