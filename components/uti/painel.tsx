@@ -141,10 +141,25 @@ export function Painel() {
   }
 
   const dadosLeito = (n: number) => loadLeito(n)?.data ?? null
+  const carregarResumo = async (n: number) => {
+    const local = dadosLeito(n)
+    if (local) setResumo(local)
+    try {
+      const resposta = await fetch('/api/leito?numero='+n,{cache:'no-store'})
+      if (!resposta.ok) return
+      const remoto = await resposta.json()
+      // O Supabase e a fonte atualizada; nao apagar o cache ou sobrescrever o leito aqui.
+      if (remoto?.dados && typeof remoto.dados === 'object') {
+        setResumo(remoto.dados as LeitoState)
+      }
+    } catch { /* preserva o resumo local em caso de falha de rede */ }
+  }
   const abrirNavegador = () => {
-    setLeitoSelecionado(leitoAtivo)
-    setResumo(leitoAtivo ? dadosLeito(leitoAtivo) : null)
+    const numero = leitoAtivo || LEITOS.find(n=>Boolean(dadosLeito(n))) || 1
+    setLeitoSelecionado(numero)
+    setResumo(dadosLeito(numero))
     setNavegador(true)
+    void carregarResumo(numero)
   }
   const fecharNavegador = () => {
     const destino = leitoSelecionado
@@ -152,9 +167,9 @@ export function Painel() {
     if (destino) window.setTimeout(() => { deslizarPara(destino); window.setTimeout(() => deslizarPara(destino), 160) }, 90)
   }
   const selecionarResumo = (n: number) => {
-    const dados = dadosLeito(n)
     setLeitoSelecionado(n)
-    setResumo(dados)
+    setResumo(dadosLeito(n))
+    void carregarResumo(n)
   }
 
   const topoDaFaixa = () => {
