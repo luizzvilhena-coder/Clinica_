@@ -78,8 +78,13 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
         const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
+        const currentStored=loadLeito(numero)
+        const remoteVersion=Number(remote?.versao)||0
+        // A versão do servidor é a fonte de verdade. Nunca republique automaticamente
+        // um cache antigo de outro dispositivo sobre uma versão mais recente.
+        if(readyRef.current && remoteVersion===versionRef.current)return
         readyRef.current=true
-        if(remote?.dados && (!stored || remoteModified>=currentModified)){
+        if(remote?.dados && (!currentStored || remoteVersion>versionRef.current || remoteModified>=currentModified)){
           versionRef.current=Number(remote.versao)||0
           setState(remote.dados)
           stateRef.current=remote.dados
@@ -88,22 +93,33 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           saveLeito(numero,remote.dados,Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
-        }else if(stored && (!remote?.dados || currentModified>remoteModified)){
+        }else if(currentStored && remote?.dados && currentModified>remoteModified && !readyRef.current){
           versionRef.current=Number(remote?.versao)||0
           dirtyRef.current=true
           setSyncStatus('pendente')
           setModifiedAt(Date.now())
         }else{
-          versionRef.current=Number(remote?.versao)||0
+          versionRef.current=remoteVersion
+          if(!remote?.dados && !dirtyRef.current){
+            removeLeito(numero)
+            localStorage.removeItem('uti-painel:modified-'+numero)
+            setState(createLeito())
+            stateRef.current=createLeito()
+            setSavedAt(null)
+            setModifiedAt(0)
+          }
           setSyncStatus('salvo')
         }
       }catch{if(!cancelled)setSyncStatus('erro')}
     }
     void pull()
     const poll=window.setInterval(()=>{void pull()},1500)
+    const onFocus=()=>{void pull()}
+    window.addEventListener('focus',onFocus)
+    document.addEventListener('visibilitychange',onFocus)
     const clock=window.setInterval(()=>setNow(Date.now()),60000)
     setNow(Date.now())
-    return ()=>{cancelled=true;window.clearInterval(poll);window.clearInterval(clock)}
+    return ()=>{cancelled=true;window.clearInterval(poll);window.clearInterval(clock);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}
   },[numero])
 
   useEffect(()=>{
