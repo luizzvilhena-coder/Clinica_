@@ -15,8 +15,5 @@ if(error)throw error;if(!data)return NextResponse.json({error:'conflito'},{statu
 }catch(e){return NextResponse.json({error:String(e)},{status:500})}}
 export async function DELETE(req:NextRequest){try{
 const numero=Number(req.nextUrl.searchParams.get('numero'));const versao=Number(req.nextUrl.searchParams.get('versao'));if(!valido(numero)||!Number.isInteger(versao)||versao<1)return NextResponse.json({error:'Parâmetros inválidos'},{status:400})
-const db=supabaseServer();const {data,error}=await db.from('p6_enfermaria_leitos').select('dados').eq('numero',numero).eq('versao',versao).maybeSingle();if(error)throw error;if(!data)return NextResponse.json({error:'conflito'},{status:409})
-const {error:archError}=await db.from('p6_enfermaria_historico').insert({numero,dados:data.dados});if(archError)throw archError
-const {data:deleted,error:delError}=await db.from('p6_enfermaria_leitos').delete().eq('numero',numero).eq('versao',versao).select('numero').maybeSingle();if(delError)throw delError;if(!deleted)return NextResponse.json({error:'conflito; histórico preservado'},{status:409})
-return NextResponse.json({ok:true})
+const {data,error}=await supabaseServer().rpc('p6_enfermaria_arquivar_leito',{p_numero:numero,p_versao:versao});if(error)throw error;if(data?.error)return NextResponse.json(data,{status:409});return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}})
 }catch(e){return NextResponse.json({error:String(e)},{status:500})}}
