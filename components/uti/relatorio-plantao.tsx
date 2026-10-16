@@ -59,11 +59,11 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  </div></section>`
 }
 export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
-export function montarPassagem(hoje:string,setor:string):PassagemEditavel{
+export function montarPassagem(hoje:string,setor:string,leitos?:Array<LeitoState|null>):PassagemEditavel{
   const beds=Array.from({length:9},(_,i)=>{
-   const stored=loadLeito(i+1)
-   if(!stored)return null
-   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor),'text/html')
+   const dados=leitos ? leitos[i] : loadLeito(i+1)?.data
+   if(!dados)return null
+   const doc=new DOMParser().parseFromString(bloco(i+1,dados,hoje,setor),'text/html')
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
@@ -75,14 +75,27 @@ export function montarPassagem(hoje:string,setor:string):PassagemEditavel{
     }
     return {title,entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.label==='HIPÓTESE DIAGNÓSTICA'||item.label==='LABORATÓRIO'||item.label==='SINAIS VITAIS'?item.text:preserveCodes(sentence(item.text))}))}
    })
-   return {title:'Leito '+String(i+1).padStart(2,'0')+(i===8?' — ISOLAMENTO':'')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):''),columns}
+   return {title:'Leito '+String(i+1).padStart(2,'0')+(i===8?' — ISOLAMENTO':'')+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):''),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
  return beds
 }
+export async function carregarLeitosPassagem():Promise<Array<LeitoState|null>> {
+ const resposta=await Promise.all(Array.from({length:9},async(_,i)=>{
+  const local=loadLeito(i+1)?.data??null
+  try {
+   const r=await fetch('/api/leito?numero='+(i+1),{cache:'no-store'})
+   if(!r.ok)return local
+   const json=await r.json()
+   return json?.dados && typeof json.dados==='object' ? json.dados as LeitoState : local
+  } catch {return local}
+ }))
+ return resposta
+}
 export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return 'PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)}
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
- const gerar=()=>{
-  const beds=montarPassagem(hoje,setor)
+ const gerar=async()=>{
+  const leitos=await carregarLeitosPassagem()
+  const beds=montarPassagem(hoje,setor,leitos)
   if(!beds.length){alert('Nenhum leito preenchido.');return}
   downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
  }
