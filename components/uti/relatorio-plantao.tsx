@@ -1,6 +1,6 @@
 'use client'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, SEDATIVOS, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -38,7 +38,7 @@ const sinaisResumo=(s:LeitoState)=>{
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pendNovas=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
- const pendAntigas=Object.entries(s.pendencias||{}).filter(([,ativo])=>ativo===true).map(([nome])=>nome)
+ const pendAntigas=PENDENCIAS.filter(nome=>isPendenciaAtiva(s,nome,hoje))
  const pend=[...new Set([...pendNovas,...pendAntigas])]
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
