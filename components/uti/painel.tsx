@@ -21,7 +21,7 @@ export function Painel() {
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
-  const [hospital,setHospital] = useState('')
+  const [hospital,setHospital] = useState('PSM Roberto Macedo')
   const [metaErro,setMetaErro]=useState(false)
   const [setor,setSetor] = useState('Sala Vermelha')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
