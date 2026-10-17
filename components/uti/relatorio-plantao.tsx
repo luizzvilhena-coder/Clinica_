@@ -95,7 +95,7 @@ const sinaisResumo=(s:LeitoState)=>{
  const ev=s.evac==='sim'?'✓ '+(s.evacAspecto||'Registrada'):s.evac==='nao'?'✗'+(s.evacUltima?' Última: '+dataExt(s.evacUltima):''):'—'
  return [['PA',pa],['TAX',tax],['FC',fc],['DU',du?du+' mL':'—'],['GC',gc.trim()],['BH',s.balanco||'—'],['EVAC',ev]] as Array<[string,string]>
 }
-function bloco(n:number,s:LeitoState,hoje:string,setor:string){
+function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  const pendNovas=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
  const pendAntigas=PENDENCIAS.filter(nome=>isPendenciaAtiva(s,nome,hoje))
  const pend=[...new Set([...pendNovas,...pendAntigas])]
@@ -120,16 +120,16 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}<b>SINAIS VITAIS</b><div class="sv-destaque" style="display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px;border:1px solid #b7cce0;border-radius:7px;background:#eff6ff">${sinaisResumo(s).map(([k,v])=>`<p><strong>${k}</strong> ${e(v)}</p>`).join("")}</div></div>
- <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}<b>Prescrição</b>${ul(resumoPrescricao(s))}</div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}${premium?`<b>SINAIS VITAIS</b><div class="sv-destaque" style="display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px;border:1px solid #b7cce0;border-radius:7px;background:#eff6ff">${sinaisResumo(s).map(([k,v])=>`<p><strong>${k}</strong> ${e(v)}</p>`).join("")}</div>`:""}</div>
+ <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
 export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
-export function montarPassagem(hoje:string,setor:string):PassagemEditavel{
+export function montarPassagem(hoje:string,setor:string,premium=false):PassagemEditavel{
   const beds=Array.from({length:10},(_,i)=>{
    const stored=loadLeito(i+1)
    if(!stored)return null
-   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor),'text/html')
+   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor,premium),'text/html')
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
@@ -146,9 +146,9 @@ export function montarPassagem(hoje:string,setor:string):PassagemEditavel{
   return beds
 }
 export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}
-export function RelatorioPlantaoButton({plantao,hoje,hospital,setor}:{plantao:Plantao;hoje:string;hospital:string;setor:string}){
+export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=false}:{plantao:Plantao;hoje:string;hospital:string;setor:string;premium?:boolean}){
  const gerar=()=>{
-  const beds=montarPassagem(hoje,setor)
+  const beds=montarPassagem(hoje,setor,premium)
   if(!beds.length){alert('Nenhum leito preenchido.');return}
   downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
  }

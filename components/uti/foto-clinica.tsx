@@ -12,7 +12,7 @@ const defs:Record<Tipo,{title:string;fields:Record<string,string>}>={
  controles:{title:'Controles e balanço',fields:{temp:'Temperatura (°C)',glicemiaValor:'Glicemia (mg/dL)',svdDebito:'Diurese (mL)',balanco:'Balanço hídrico (mL)',ingestaHidrica24h:'Ingesta real (mL/24h)'}},
  ventilador:{title:'Ventilador mecânico',fields:{vmModo:'Modo (PSV, VCV ou PCV)',vmParams:'Parâmetros com unidades e indicação de ajustado/monitorado'}}
 }
-export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
+function FotoClinicaImpl({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  const file=useRef<HTMLInputElement>(null)
  const gallery=useRef<HTMLInputElement>(null)
  const [dados,setDados]=useState<Extraido|null>(null),[busy,setBusy]=useState(false),[erro,setErro]=useState('')
@@ -95,3 +95,4 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  </div>}
  </div>
 }
+export function FotoClinica(props:SectionProps&{tipo:Tipo}){const premium=usePremium();return premium?<FotoClinicaImpl {...props}/>:null}
