@@ -16,11 +16,10 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  const gallery=useRef<HTMLInputElement>(null)
  const [dados,setDados]=useState<Extraido|null>(null),[busy,setBusy]=useState(false),[erro,setErro]=useState('')
  const cfg=defs[tipo]
- async function capturar(f?:File){if(!f)return;setBusy(true);setErro('');setDados(null)
- try{if(!f.type.startsWith('image/'))throw Error('Selecione uma foto.')
- if(f.size>8*1024*1024)throw Error('Foto maior que 8 MB. Reduza a resolução.')
- const b64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error('Falha ao ler foto'));reader.readAsDataURL(f)})
- const response=await fetch('/api/foto-clinica',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo,imagem:b64})})
+ async function capturar(files?:FileList|null){if(!files?.length)return;setBusy(true);setErro('');setDados(null)
+ try{const fotos=Array.from(files);if(fotos.length>6)throw Error('Máximo de 6 fotos por leitura.')
+ const b64=await Promise.all(fotos.map(f=>new Promise<string>((resolve,reject)=>{if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>8*1024*1024){reject(Error('Cada foto deve ser JPEG, PNG ou WebP de até 8 MB.'));return}const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error('Falha ao ler foto'));reader.readAsDataURL(f)})))
+ const response=await fetch('/api/foto-clinica',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tipo,imagens:b64})})
  const json=await response.json()
  if(!response.ok)throw Error(json.error||'Falha ao interpretar foto')
  setDados({terapias:(json.terapias||[]).map((x:TerapiaFoto)=>({...x,confirmado:true})),campos:json.campos||{},itens:json.itens||[],observacoes:json.observacoes||[],fcAfericoes:json.fcAfericoes||[],paAfericoes:json.paAfericoes||[]})
@@ -73,9 +72,9 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
  setDados(null);setErro('Dados enviados ao leito. Confira o salvamento.')
  }
  return <div className="my-2 rounded-lg border border-sky-500/40 p-2 text-xs">
- <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" aria-label={'Fotografar '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
- <input ref={gallery} type="file" accept="image/*" className="hidden" aria-label={'Selecionar imagem da galeria para '+cfg.title} onChange={e=>void capturar(e.target.files?.[0])}/>
- <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>file.current?.click()}>{busy?'Lendo imagem...':'📷 Fotografar '+cfg.title}</button><button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>gallery.current?.click()}>🖼️ Escolher da galeria</button></div>
+ <input ref={file} type="file" accept="image/*" capture="environment" className="hidden" aria-label={'Fotografar '+cfg.title} onChange={e=>void capturar(e.target.files)}/>
+ <input ref={gallery} type="file" accept="image/*" multiple className="hidden" aria-label={'Selecionar imagem da galeria para '+cfg.title} onChange={e=>void capturar(e.target.files)}/>
+ <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>file.current?.click()}>{busy?'Lendo imagem...':'📷 Fotografar '+cfg.title}</button><button type="button" disabled={busy} className="rounded-md border border-sky-500/60 bg-sky-500/10 px-3 py-2 font-semibold" onClick={()=>gallery.current?.click()}>🖼️ Escolher até 6 fotos</button></div>
  {erro&&<p role="status" className="mt-2 text-amber-700 dark:text-amber-300">{erro}</p>}
  {dados&&<div className="mt-2 space-y-2 rounded border bg-background p-2"><b>Conferir antes de salvar — nada foi gravado ainda</b>
  {Object.entries(cfg.fields).map(([k,label])=><label key={k} className="block"><span>{label}</span><input className="mt-1 w-full rounded border bg-background p-2" value={dados.campos[k]||''} onChange={e=>setDados(old=>old?{...old,campos:{...old.campos,[k]:e.target.value}}:old)} placeholder="Não identificado"/></label>)}
