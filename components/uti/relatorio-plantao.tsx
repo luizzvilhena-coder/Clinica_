@@ -25,17 +25,28 @@ const linhaImagem=(s:LeitoState)=>{
 const resumoPrescricao=(s:LeitoState)=>{
  const auto=prescricaoAuto(s)
  const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
- const tudo=[...auto,...manuais].filter(x=>!itemPontualOuCondicional(x))
+ const escolhas=s.prescEscolhas||{}
+ const pares=auto.flatMap((a,i)=>manuais.map((m,j)=>({a,m,i,j})).filter(p=>p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]===p.m.toLowerCase().trim().split(' ')[0]&&p.a!==p.m))
+ const omitAuto=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='prescricao').map(p=>p.a))
+ const omitManual=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m))
+ const itens=[...auto.filter(x=>!omitAuto.has(x)),...manuais.filter(x=>!omitManual.has(x))]
+ const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
+ const limpar=(v:string)=>v.replace(/^(?:Profilaxia (?:TEV|LAMG)|Antibiótico|Hidratação (?:Venosa|Oral\/Gavagem)):\s*/i,'').replace(/\s*\(Início:\s*[^)]*\)/gi,'').replace(/\s*—\s*(?:Concentração|Vazão):/gi,' — ').trim()
  const prioridade=(v:string)=>{
   if(/^Dieta/i.test(v))return 0
-  if(/^Hidrata[cç][aã]o/i.test(v))return 1
-  if(/^Antibi[oó]tico/i.test(v))return 2
-  if(/^Profilaxia/i.test(v))return 3
-  if(SEDATIVOS.some(d=>v.toLowerCase().startsWith(d.n.toLowerCase())))return 4
-  if(DVAS.some(d=>v.toLowerCase().startsWith(d.n.toLowerCase())))return 5
+  if(/^Hidrata[cç][aã]o/i.test(v)||/^(?:[ÁA]gua livre|SF\s*0[,\.]9|Ringer|SG\s*\d)/i.test(v))return 1
+  if(/^Antibi[oó]tico/i.test(v)||s.atbs.some(a=>a.nome&&normal(v).startsWith(normal(a.nome))))return 2
+  if(/^Profilaxia/i.test(v)||[s.tevTxt,s.lamgTxt].some(t=>t&&normal(v).startsWith(normal(t).split(' ')[0])))return 3
+  if(SEDATIVOS.some(d=>normal(v).startsWith(normal(d.n))))return 4
+  if(DVAS.some(d=>normal(v).startsWith(normal(d.n))))return 5
   return 6
  }
- return tudo.map((v,i)=>({v,i})).sort((a,b)=>prioridade(a.v)-prioridade(b.v)||a.i-b.i).map(x=>x.v)
+ const seen=new Set<string>()
+ return itens.filter(v=>!itemPontualOuCondicional(v)).map((v,i)=>({v,i})).sort((a,b)=>prioridade(a.v)-prioridade(b.v)||a.i-b.i).map(x=>limpar(x.v)).filter(v=>{
+  const key=normal(v)
+  if(!key||seen.has(key))return false
+  seen.add(key);return true
+ })
 }
 const sinaisResumo=(s:LeitoState)=>{
  const estados=(v:string)=>{
@@ -66,7 +77,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pendNovas=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
  const pendAntigas=PENDENCIAS.filter(nome=>isPendenciaAtiva(s,nome,hoje))
  const pend=[...new Set([...pendNovas,...pendAntigas])]
-  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>`${a.nome} — D1 ${dataExt(a.data)}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
+  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>{const inicio=a.data?new Date(a.data+'T12:00:00'):null;const dia=hoje?new Date(hoje+'T12:00:00'):null;const dias=inicio&&dia?Math.floor((dia.getTime()-inicio.getTime())/86400000)+1:null;return [a.nome,a.conc,a.aprazamento,a.data?'D1 '+dataExt(a.data):'',dias!==null&&dias>0?'D'+dias:'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')}):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
   const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]

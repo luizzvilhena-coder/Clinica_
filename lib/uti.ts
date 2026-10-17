@@ -259,6 +259,7 @@ export type LeitoState = {
   tcLaudo: string
   tcOutros: OutroComData[]
 
+  prescEscolhas?: Record<string, 'topico'|'prescricao'|'ambos'>
   prescManual: string[]
   pendencias: Record<string, boolean>
   pendTcRegiao: string
