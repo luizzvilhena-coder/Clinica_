@@ -1,5 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
+import {usePremium} from './premium-access'
 import type {SectionProps} from './types'
 import {classificarFC,classificarPA,ANTIBIOTICOS,prescricaoSemDuplicatas,extrairInfusoesPrescricao} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'

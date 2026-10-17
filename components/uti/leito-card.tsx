@@ -16,6 +16,7 @@ import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
+import { Saps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
 import { Controles } from './sections/controles'
@@ -25,7 +26,7 @@ import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Pendencias, Problemas } from './sections/problemas'
 
-export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump }: { numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
+export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
   const [s, setState] = useState<LeitoState>(createLeito)
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
@@ -384,6 +385,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         </div>}
         <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-2 pb-3 md:gap-3 lg:gap-4 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0">
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">1. IDENTIFICAÇÃO</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-saps3`} className="min-w-0 rounded-lg border-l-[3px] border-l-sky-500 bg-sky-500/[0.05]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">2. SAPS 3 — ADMISSÃO</summary><div className="px-3 pb-3"><Saps3 s={s} set={set}/></div></details>
           <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-600/70 bg-slate-500/[0.12] dark:bg-slate-300/[0.12]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">2. EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje}/></details>
           <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">3. SUPORTE DE O2 E VENTILATÓRIO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="oxigenio" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-2') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-600/70 bg-slate-500/[0.12] dark:bg-slate-300/[0.12]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">4. SEDAÇÃO E AVALIAÇÃO NEUROLÓGICA</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="sedacao" /><CamIcu {...sectionProps}/><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-3') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>

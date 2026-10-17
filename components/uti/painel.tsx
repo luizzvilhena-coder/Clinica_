@@ -8,6 +8,7 @@ import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } fr
 import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, itemDeHorario, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
+import { PremiumAccess, usePremium } from './premium-access'
 import { ImportacaoLote } from './importacao-lote'
 import { PendenciasPopup } from './pendencias-popup'
 import { NovoPainelButton } from './novo-painel-button'
@@ -18,6 +19,7 @@ import { EvolucaoPlantaoButton } from './evolucao-plantao'
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 
 export function Painel() {
+  const premium=usePremium()
   const carrosselRef = useRef<HTMLElement | null>(null)
   const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [geracao, setGeracao] = useState(0)
@@ -251,7 +253,8 @@ export function Painel() {
             <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{if(ev.target.value==='Enfermaria'){window.location.href='/enfermaria';return}setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option><option value="Enfermaria">Enfermaria</option></select></Field>
           </div>
         </section>
-        <ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/>
+        <PremiumAccess />
+        {premium&&<ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/>}
         <section className="rounded-lg border border-border bg-card px-2 py-2">
           <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos</h2>
           <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde “Supabase: salvo” nos leitos.</p>
@@ -267,7 +270,7 @@ export function Painel() {
         <div className="mb-2 flex gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos','grade')}}>Leitos em grade</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
+          <LeitoCard premium={premium} key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
         </section>
@@ -314,7 +317,7 @@ export function Painel() {
         </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
-          <div className="flex flex-col gap-2"><PassagemEditavelButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
+          <div className="flex flex-col gap-2"><PassagemEditavelButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>{premium&&<EvolucaoPlantaoButton plantao={plantao} />}<RelatorioPlantaoButton plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
     </div>
