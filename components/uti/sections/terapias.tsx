@@ -258,10 +258,11 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
             options={[
               { value: 'venosa', label: 'Venosa' },
               { value: 'oral_gavagem', label: 'Oral / Gavagem' },
+              { value: 'ambas', label: 'Venosa + Oral / Gavagem' },
             ]}
           />
         </Field>
-        {s.hidroVia === 'venosa' ? (
+        {s.hidroVia === 'ambas' ? <div className="col-span-4 grid grid-cols-2 gap-2 rounded border p-2"><div className="space-y-2"><b className="text-xs">Venosa</b><Field label="Solução EV"><SelectInput value={s.hidroVenosaSol||''} onChange={hidroVenosaSol=>set({hidroVenosaSol})} options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','Albumina 5%','Albumina 20%','Outra solução']}/></Field><Field label="Volume EV (mL/24h)"><TextInput value={s.hidroVenosaVol||''} onChange={hidroVenosaVol=>set({hidroVenosaVol})}/></Field><Field label="Vazão EV (mL/h)"><TextInput value={s.hidroVenosaMlH||''} onChange={hidroVenosaMlH=>set({hidroVenosaMlH})}/></Field></div><div className="space-y-2"><b className="text-xs">Oral / Gavagem</b><Field label="Solução oral"><SelectInput value={s.hidroOralSol||''} onChange={hidroOralSol=>set({hidroOralSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']}/></Field><Field label="Volume por dose (mL)"><TextInput value={s.hidroOralDoseMl||''} onChange={hidroOralDoseMl=>set({hidroOralDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput value={s.hidroOralIntervaloH||''} onChange={hidroOralIntervaloH=>set({hidroOralIntervaloH})}/></Field></div></div> : s.hidroVia === 'venosa' ? (
           <Field label="Solução">
             <SelectInput
               value={s.hidroSol}
@@ -269,7 +270,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
               options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}
             />
           </Field>
-        ) : <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field>}
+        ) : s.hidroVia === 'oral_gavagem' ? <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field> : null}
         {s.hidroVia === 'oral_gavagem'&&<><Field label="Volume por dose (mL)"><TextInput type="number" value={s.hidroDoseMl||''} onChange={hidroDoseMl=>set({hidroDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput type="number" value={s.hidroIntervaloH||''} onChange={hidroIntervaloH=>set({hidroIntervaloH})}/></Field></>}
         <Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />

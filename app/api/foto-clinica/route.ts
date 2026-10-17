@@ -130,6 +130,8 @@ function complementarPrescricao(campos:Record<string,string>,itens:string[],obse
  }
  // Não perder a água quando a solução venosa também aparece: ambos precisam de revisão.
  if(hydration.length>1)observacoes.push('Itens de dieta/hidratação: '+hydration.join(' | '))
+ const oral=hydration.find(x=>/^AGUA\s+LIVRE\b/.test(norm(x).trim()));const venosa=hydration.find(x=>/^SF\s*0[,.]9/.test(norm(x).trim()))
+ if(oral&&venosa){out.hidroVia='ambas';out.hidroOralSol='Água livre';out.hidroVenosaSol='SF 0,9%';const volume=norm(venosa).match(/\b(\d+)\s*ML\b/);const freq=norm(venosa).match(/\b(\d{1,2})\s*\/\s*\1\s*H\b/);if(volume&&freq)out.hidroVenosaVol=String(Number(volume[1])*24/Number(freq[1]));else if(volume)observacoes.push('SF EV: '+venosa+' — volume de 24h não inferido.');delete out.hidroSol;delete out.hidroDoseMl;delete out.hidroIntervaloH;delete out.hidroMlH;delete out.hidroVol}
  return {campos:out,itens:remaining,observacoes}
 }
 
