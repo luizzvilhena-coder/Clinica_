@@ -30,6 +30,12 @@ const resumoPrescricao=(s:LeitoState)=>{
  const omitAuto=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='prescricao').map(p=>p.a))
  const omitManual=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m))
  const itens=[...auto.filter(x=>!omitAuto.has(x)),...manuais.filter(x=>!omitManual.has(x))]
+ // Na prescrição da passagem, ATB vem dos campos estruturados, sem datas nem diluentes.
+ const atbsPrescricao=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.conc,a.aprazamento].filter(Boolean).join(' — ')):[]
+ const nomesAtb=s.atbs.filter(a=>a.nome).map(a=>a.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase())
+ const ehAtb=(v:string)=>{const n=v.replace(/^Antibiótico:\s*/i,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();return nomesAtb.some(nome=>n.startsWith(nome)&&(!n[nome.length]||/[^A-Z]/.test(n[nome.length])))}
+ const itensPassagem=[...itens.filter(v=>!ehAtb(v)),...atbsPrescricao]
+
  const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
  const limpar=(v:string)=>{
   let t=v.replace(/^(?:Profilaxia (?:TEV|LAMG)|Antibiótico|Hidratação (?:Venosa|Oral\/Gavagem)):\s*/i,'').replace(/\s*\(Início:\s*[^)]*\)/gi,'').replace(/\s*—\s*(?:Concentração|Vazão):/gi,' — ').trim()
@@ -58,7 +64,7 @@ const resumoPrescricao=(s:LeitoState)=>{
   return 6
  }
  const seen=new Set<string>()
- return itens.filter(v=>!itemPontualOuCondicional(v)).map((v,i)=>({v,i})).sort((a,b)=>prioridade(a.v)-prioridade(b.v)||a.i-b.i).map(x=>limpar(x.v)).filter(v=>{
+ return itensPassagem.filter(v=>!itemPontualOuCondicional(v)).map((v,i)=>({v,i})).sort((a,b)=>prioridade(a.v)-prioridade(b.v)||a.i-b.i).map(x=>limpar(x.v)).filter(v=>{
   const key=normal(v)
   if(!key||seen.has(key))return false
   seen.add(key);return true
