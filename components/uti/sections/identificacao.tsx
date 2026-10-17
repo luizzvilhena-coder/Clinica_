@@ -25,6 +25,7 @@ export function Identificacao({ s, set, update, hoje }: SectionProps) {
       </Field>
       <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
       </div>
+      <Field label="Hipótese diagnóstica secundária (opcional)"><TextInput value={s.diagSecundaria||''} onChange={(diagSecundaria)=>set({diagSecundaria})} placeholder="Segundo diagnóstico" /></Field>
       {isIctus(s.diag) && (
         <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
           <Field label="Data do Ictus (AVCH / AVCI)">
