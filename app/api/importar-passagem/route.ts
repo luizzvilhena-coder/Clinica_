@@ -18,13 +18,13 @@ export async function POST(req:Request){
     let importados=0
     for(const item of leitos){
       const numero=Number(item?.numero)
-      if(!Number.isInteger(numero)||numero<1||numero>10||!item?.dados)continue
+      if(!Number.isInteger(numero)||numero<1||numero>9||!item?.dados)continue
       const incoming=Number(item.savedAt||Date.now())
-      const {data:old,error:readError}=await db.from('uti_leitos').select('saved_at,versao').eq('numero',numero).maybeSingle()
+      const {data:old,error:readError}=await db.from('rm_leitos').select('saved_at,versao').eq('numero',numero).maybeSingle()
       if(readError)throw readError
       const existing=Number(old?.saved_at||0)
       if(existing>incoming)continue
-      const {error}=await db.from('uti_leitos').upsert({numero,dados:item.dados,saved_at:incoming,versao:Number(old?.versao||0)+1,updated_at:new Date().toISOString()},{onConflict:'numero'})
+      const {error}=await db.from('rm_leitos').upsert({numero,dados:item.dados,saved_at:incoming,versao:Number(old?.versao||0)+1,updated_at:new Date().toISOString()},{onConflict:'numero'})
       if(error)throw error
       importados++
     }
