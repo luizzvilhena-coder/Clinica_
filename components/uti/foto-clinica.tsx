@@ -1,7 +1,7 @@
 'use client'
 import {useRef,useState} from 'react'
 import type {SectionProps} from './types'
-import {classificarFC,classificarPA,ANTIBIOTICOS,prescricaoSemDuplicatas} from '@/lib/uti'
+import {classificarFC,classificarPA,ANTIBIOTICOS,prescricaoSemDuplicatas,extrairInfusoesPrescricao} from '@/lib/uti'
 type Tipo='identificacao'|'prescricao'|'controles'|'ventilador'
 type TerapiaFoto={tipo:'tev'|'lamg'|'dva'|'sedo';nome:string;texto:string;conc?:string;vazao?:string;confirmado?:boolean}
 type Extraido={terapias?:TerapiaFoto[];campos:Record<string,string>;itens?:string[];observacoes?:string[];fcAfericoes?:number[];paAfericoes?:Array<{pas:number;pad:number}>}
@@ -62,12 +62,13 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
    const extraHidro=(!patch.hidroSol&&ringerSol&&(!old.hidroVia||!old.hidroSol))?{hidroVia:'venosa' as const,hidroSol:ringerSol,...(taxaRinger?{hidroMlH:taxaRinger}:{})}:{}
    const teve=terapias.find(x=>x.tipo==='tev'&&/profilax/i.test(x.texto))
    const lamg=terapias.find(x=>x.tipo==='lamg'&&/\b(?:omeprazol|pantoprazol|famotidina)\b/i.test(x.texto))
+   const infusoesExtraidas=extrairInfusoesPrescricao(itens)
    const dvas=terapias.filter(x=>x.tipo==='dva')
    const sedativos=terapias.filter(x=>x.tipo==='sedo')
-   const dvaPatch=Object.fromEntries(dvas.map(x=>[x.nome,{...(old.dva?.[x.nome]||{conc:'',vazao:''}),...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
-   const sedoPatch=Object.fromEntries(sedativos.map(x=>[x.nome,{...(old.sedo?.[x.nome]||{on:false,vazao:'',conc:''}),on:true,...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
+   const dvaPatch={...infusoesExtraidas.dva,...Object.fromEntries(dvas.map(x=>[x.nome,{...(old.dva?.[x.nome]||{conc:'',vazao:''}),...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))}
+   const sedoPatch={...infusoesExtraidas.sedo,...Object.fromEntries(sedativos.map(x=>[x.nome,{...(old.sedo?.[x.nome]||{on:false,vazao:'',conc:''}),on:true,...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))}
    const manuais=itens.filter(item=>!detected.some(x=>x.item===item&&x.atb)&&!(textoRinger===item&&!!ringerSol)&&!terapias.some(x=>x.texto===item&&(x.tipo==='dva'||x.tipo==='sedo'||(x.tipo==='tev'&&!!teve)||(x.tipo==='lamg'&&!!lamg)))&&!old.prescManual.some(y=>normalize(y)===normalize(item)))
-   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(dvas.length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(sedativos.length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||extraidos.length>0,atbs:novosAtbs.length?[...atbsAtualizados.filter(a=>a.nome),...novosAtbs]:atbsAtualizados,prescManual:manuais.length?[...prescricaoSemDuplicatas([...old.prescManual.filter(Boolean),...manuais]),'']:old.prescManual}
+   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(Object.keys(dvaPatch).length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(Object.keys(sedoPatch).length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim,atbs:old.atbs,prescManual:manuais.length?[...prescricaoSemDuplicatas([...old.prescManual.filter(Boolean),...manuais]),'']:old.prescManual}
   })
  }else if(tipo==='controles'){
   const fc=(dados.fcAfericoes||[]).filter(n=>Number.isFinite(n)&&n>=20&&n<=260)

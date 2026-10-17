@@ -838,3 +838,39 @@ export function alertaRestricaoHidrica(s:LeitoState):string[] {
  if(meta!==null&&balanco!==null&&balanco>meta)out.push('Meta de balanço excedida: BH '+balanco+' mL / meta máxima '+meta+' mL')
  return out
 }
+
+/** Extrai somente diluições explícitas. Não presume volume final, concentração ou dose. */
+export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Infusao>;sedo:Record<string,Sedativo>} {
+ const dva:Record<string,Infusao>={},sedo:Record<string,Sedativo>={}
+ const normal=(t:string)=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ for(const item of itens){
+  const n=normal(item)
+  const drogaDva=DVAS.find(d=>n.includes(normal(d.n).replace(/ \(.*/,''))||(d.k==='nipride'&&/nitroprussiato|nipride/.test(n)))
+  const drogaSedo=SEDATIVOS.find(d=>n.includes(normal(d.n))||(d.k==='precedex'&&/dexmedetomidina/.test(n))||(d.k==='ketamina'&&/cetamina|ketamina/.test(n)))
+  if(!drogaDva&&!drogaSedo)continue
+  const fluxo=item.match(/(\d+(?:[,.]\d+)?)\s*(?:ml\s*\/\s*h|ml\s*\/\s*hora|ml\s*h-?1)/i)?.[1]?.replace(',','.')||''
+  // Concentração explícita (mg/mL, mcg/mL, UI/mL) ou quantidade total + volume final explícito.
+  const concDireta=item.match(/(\d+(?:[,.]\d+)?)\s*(mg|mcg|ug|ui|u)\s*\/\s*ml\b/i)
+  const total=item.match(/(\d+(?:[,.]\d+)?)\s*(mg|mcg|ug|ui|u)\b(?!\s*\/)/i)
+  const final=item.match(/(?:volume\s*final|q\.?s\.?p\.?)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*ml/i)
+  let conc=''
+  const unidade=drogaDva?.unidade||''
+  if(concDireta){
+   const valor=Number(concDireta[1].replace(',','.'))
+   const u=concDireta[2].toLowerCase()
+   if(drogaDva){if(drogaDva.k==='vasopressina'&&/ui|u/.test(u))conc=String(valor);else if(drogaDva.k!=='vasopressina'&&/mg|mcg|ug/.test(u))conc=String(u==='mg'?valor*1000:valor)}
+   else if(drogaSedo)conc=String(u==='mg'?valor:u==='mcg'||u==='ug'?valor/1000:0)
+  }else if(total&&final){
+   const amount=Number(total[1].replace(',','.')),vol=Number(final[1].replace(',','.'))
+   const u=total[2].toLowerCase()
+   if(vol>0){
+    if(drogaDva){if(drogaDva.k==='vasopressina'&&/ui|u/.test(u))conc=String(amount/vol);else if(drogaDva.k!=='vasopressina'&&/mg|mcg|ug/.test(u))conc=String((u==='mg'?amount*1000:amount)/vol)}
+    else if(drogaSedo&&/mg|mcg|ug/.test(u))conc=String((u==='mg'?amount:amount/1000)/vol)
+   }
+  }
+  if(!conc&&!fluxo)continue
+  if(drogaDva)dva[drogaDva.k]={conc,vazao:fluxo}
+  if(drogaSedo)sedo[drogaSedo.k]={on:true,conc,vazao:fluxo}
+ }
+ return {dva,sedo}
+}

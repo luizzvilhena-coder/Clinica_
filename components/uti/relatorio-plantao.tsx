@@ -1,6 +1,6 @@
 'use client'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -31,7 +31,7 @@ const resumoPrescricao=(s:LeitoState)=>{
  const omitManual=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m))
  const itens=[...auto.filter(x=>!omitAuto.has(x)),...manuais.filter(x=>!omitManual.has(x))]
  // Na prescrição da passagem, ATB vem dos campos estruturados, sem datas nem diluentes.
- const atbsPrescricao=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.conc,a.aprazamento].filter(Boolean).join(' — ')):[]
+ const atbsPrescricao=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.conc,a.vazao||'EV',a.aprazamento].filter(Boolean).join(' — ')):[]
  const nomesAtb=s.atbs.filter(a=>a.nome).map(a=>a.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase())
  const ehAtb=(v:string)=>{const n=v.replace(/^Antibiótico:\s*/i,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();return nomesAtb.some(nome=>n.startsWith(nome)&&(!n[nome.length]||/[^A-Z]/.test(n[nome.length])))}
  const itensPassagem=[...itens.filter(v=>!ehAtb(v)),...atbsPrescricao]
@@ -102,9 +102,9 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
   const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
- const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
+ const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];if(!x?.vazao)return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n+': '+(dose!==null?Number(dose.toFixed(3)).toLocaleString('pt-BR')+(d.k==='vasopressina'?' UI/min':' mcg/kg/min'):x.vazao+' mL/h')]}):[]
  if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
- const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo?.[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
+ const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const c=Number((x.conc||'').replace(',','.')),v=Number((x.vazao||'').replace(',','.')),p=Number((s.peso||'').replace(',','.'));let dose='';if(c>0&&v>0&&p>0){const mgKgH=c*v/p;const mcgKgMin=c*v*1000/60/p;if(f.k==='ketamina'||f.k==='midazolam'||f.k==='propofol'||f.k==='morfina')dose=Number(mgKgH.toFixed(3)).toLocaleString('pt-BR')+' mg/kg/h';else if(f.k==='fentanil'||f.k==='precedex')dose=Number(mcgKgMin.toFixed(3)).toLocaleString('pt-BR')+' mcg/kg/min'}return [f.n+': '+(dose|| (x.vazao?x.vazao+' mL/h':'vazão pendente'))]}):[]
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):''))
  const lab=linhaLab(s,hoje)
  const imagem=linhaImagem(s)
