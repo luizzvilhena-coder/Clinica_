@@ -1,3 +1,5 @@
+import {cookies} from 'next/headers'
+import {validPremiumCookie} from '../premium/route'
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
 
@@ -137,6 +139,7 @@ function complementarPrescricao(campos:Record<string,string>,itens:string[],obse
 
 const tipos=['identificacao','prescricao','controles','ventilador'] as const
 export async function POST(request:Request){
+ if(!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
  const key=process.env.OPENAI_API_KEY
  if(!key)return NextResponse.json({error:'Leitura por IA indisponível: configure OPENAI_API_KEY no servidor.'},{status:503})
