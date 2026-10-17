@@ -28,7 +28,7 @@ export function Painel() {
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [navegador, setNavegador] = useState(false)
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
-  const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'>('horizontal')
+  const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'>('horizontal')
   const [popupHeight, setPopupHeight] = useState<number | null>(null)
   const [popupTop, setPopupTop] = useState(0)
   const [popupMounted, setPopupMounted] = useState(false)
@@ -68,7 +68,7 @@ export function Painel() {
     setHojeReal(hoje)
     setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
-    if(localStorage.getItem('uti-painel:modo-leitos')==='vertical')setModoLeitos('vertical')
+    if(['vertical','horizontal','grade'].includes(localStorage.getItem('uti-painel:modo-leitos')||''))setModoLeitos(localStorage.getItem('uti-painel:modo-leitos') as 'horizontal'|'vertical'|'grade')
     setSetor(localStorage.getItem('uti-painel:setor')||'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
     const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -166,6 +166,7 @@ export function Painel() {
   }
   const deslizarPara = (n: number) => {
     const faixa = carrosselRef.current
+    if(modoLeitos!=='horizontal'){document.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)?.scrollIntoView({behavior:'smooth',block:'start'});return}
     const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
     if (!faixa || !coluna) return
     // Measure both elements in the same coordinate system (works with CSS zoom).
@@ -260,10 +261,10 @@ export function Painel() {
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>
-        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
-        <div className="mb-2 flex gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos','vertical')}}>Leitos na vertical</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]":"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
+        <div className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"><span className="text-xs font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : 'modoLeitos==='grade' ? 'GRADE 2 COLUNAS' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-2"><button type="button" aria-label="Leito anterior" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-3 py-1 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
+        <div className="mb-2 flex gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos','grade')}}>Leitos em grade</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {LEITOS.map((n) => (
-          <div key={n} data-leito-coluna={n} className={modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <div key={n} data-leito-coluna={n} className={modoLeitos!=='horizontal'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
