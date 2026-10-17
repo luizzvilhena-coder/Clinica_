@@ -96,6 +96,43 @@ function estruturarPrescricao(campos:Record<string,string>,itens:string[],observ
  return {campos:out,itens:remaining,observacoes:[...observacoes,...extras]}
 }
 
+
+// Classificação determinística para prescrições fotografadas: mantém condições SOS/SN
+// e separa dieta e hidratação sem transformar diluentes em infusões independentes.
+function complementarPrescricao(campos:Record<string,string>,itens:string[],observacoes:string[]){
+ const out={...campos};const remaining:string[]=[];const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+ const hydration:string[]=[]
+ for(const item of itens){
+  const t=norm(item).trim()
+  if(/^DIETA\s+/.test(t)){
+   if(!out.dietaVia)out.dietaVia='Oral'
+   if(!out.dietaTipo)out.dietaTipo=item.replace(/^\s*DIETA\s+/i,'').trim()
+   continue
+  }
+  if(/^AGUA\s+LIVRE\b/.test(t)){
+   hydration.push(item)
+   if(!out.hidroVia)out.hidroVia='oral_gavagem'
+   if(!out.hidroSol)out.hidroSol='Água livre'
+   if(!/\b(?:SNG|SNE|SONDA|GAVAGEM)\b/.test(t))observacoes.push('Via de administração da água livre não explícita; conferir se é oral ou por sonda.')
+   continue
+  }
+  if(/^SF\s*0[,.]9\s*%?\s+\d+\s*ML\b/.test(t)&&/\bEV\b|\bIV\b/.test(t)){
+   hydration.push(item)
+   if(!out.hidroVia||out.hidroVia==='venosa'){out.hidroVia='venosa';out.hidroSol='SF 0,9%'}
+   else observacoes.push('Hidratação EV adicional: '+item)
+   const volume=t.match(/\b(\d+)\s*ML\b/)
+   const interval=t.match(/\b(\d{1,2})\s*\/\s*\1\s*H\b/)
+   if(out.hidroVia==='venosa'&&volume&&!out.hidroDoseMl)out.hidroDoseMl=volume[1]
+   if(out.hidroVia==='venosa'&&interval&&!out.hidroIntervaloH)out.hidroIntervaloH=interval[1]
+   continue
+  }
+  remaining.push(item)
+ }
+ // Não perder a água quando a solução venosa também aparece: ambos precisam de revisão.
+ if(hydration.length>1)observacoes.push('Itens de dieta/hidratação: '+hydration.join(' | '))
+ return {campos:out,itens:remaining,observacoes}
+}
+
 const tipos=['identificacao','prescricao','controles','ventilador'] as const
 export async function POST(request:Request){
  try{
@@ -135,7 +172,8 @@ export async function POST(request:Request){
  const fcAfericoes=body.tipo==='controles'&&Array.isArray(data.fcAfericoes)?data.fcAfericoes.filter((n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=20&&n<=260).slice(0,48):[]
  const paAfericoes=body.tipo==='controles'&&Array.isArray(data.paAfericoes)?data.paAfericoes.filter((p:unknown)=>!!p&&typeof p==='object'&&Number.isFinite((p as {pas:number}).pas)&&Number.isFinite((p as {pad:number}).pad)).slice(0,48):[]
  if(body.tipo==='identificacao'&&!Object.keys(campos).length&&!observacoes.length)return NextResponse.json({error:'A IA não retornou nenhum dado de identificação. Confira o enquadramento e tente novamente; nada foi alterado.'},{status:422,headers:{'Cache-Control':'no-store'}})
- const estruturado=body.tipo==='prescricao'?estruturarPrescricao(campos,itens,observacoes):{campos,itens,observacoes}
+ const inicial=body.tipo==='prescricao'?estruturarPrescricao(campos,itens,observacoes):{campos,itens,observacoes}
+ const estruturado=body.tipo==='prescricao'?complementarPrescricao(inicial.campos,inicial.itens,inicial.observacoes):inicial
  return NextResponse.json({...estruturado,terapias:body.tipo==='prescricao'?classificarTerapias(itens):[],fcAfericoes,paAfericoes},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
 }

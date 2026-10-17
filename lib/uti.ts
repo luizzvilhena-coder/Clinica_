@@ -697,7 +697,7 @@ export function juntarPrescricao(auto:string[],manuais:string[]):string[]{
 
 export function itemPontualOuCondicional(v:string):boolean {
  const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
- return /\b(SOS|SN|ACM|AGORA|STAT|IMEDIATO)\b|S\/N|DOSE UNICA|BOLUS UNICO|UMA VEZ|SE NECESSARIO|A CRITERIO MEDICO/.test(t)
+ return /\b(SOS|SN|ACM|AGORA|STAT|IMEDIATO)\b|S\/N|DOSE UNICA|BOLUS UNICO|UMA VEZ|SE NECESSARIO|A CRITERIO MEDICO|\bSE\s+(?:DOR|DEXTRO|GLICEMIA|FEBRE|NAUSEA|VOMITO|AGITACAO|CONVULSAO)\b|\bSE\s+(?:HOUVER|APRESENTAR)\b/.test(t)
 }
 export function itemDeHorario(v:string):boolean {
  if(itemPontualOuCondicional(v))return false
