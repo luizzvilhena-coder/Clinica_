@@ -22,7 +22,7 @@ export function Controles({ s, set, update, hoje }: SectionProps) {
           <SelectInput
             value={gendered(s.pa)}
             onChange={(pa) => set({ pa,paManual:true })}
-            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Picos hipotensivos', 'Picos hipertensivos'].map(gendered)}
+            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Picos hipotensivos', 'Picos hipertensivos', 'Oscilante'].map(gendered)}
           />
         </Field>
         <Field label="Temperatura"><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></Field>

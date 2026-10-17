@@ -23,18 +23,44 @@ const linhaImagem=(s:LeitoState)=>{
  return tcs.join(' / ')
 }
 const resumoPrescricao=(s:LeitoState)=>{
- const dieta=s.dietaVia?[s.dietaVia==='Zero'?'Dieta zero':'Dieta '+s.dietaVia]:[]
- const itens=prescricaoAuto(s).filter(x=>!/^Dieta:|^Dieta zero/i.test(x)).map(x=>x.replace(/^Profilaxia (?:TEV|LAMG):\s*/i,'').replace(/^Antibiótico:\s*/i,'').replace(/\s*\(Início:.*?\)/gi,'').trim()).filter(Boolean)
+ const auto=prescricaoAuto(s)
  const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
- const hidratacaoVazao=s.hidroMlH?` — Vazão: ${s.hidroMlH} ml/h`:''
- return [...itens.map(x=>/^Hidratação/i.test(x)?x+hidratacaoVazao:x),...manuais].filter(x=>!itemPontualOuCondicional(x))
+ const tudo=[...auto,...manuais].filter(x=>!itemPontualOuCondicional(x))
+ const prioridade=(v:string)=>{
+  if(/^Dieta/i.test(v))return 0
+  if(/^Hidrata[cç][aã]o/i.test(v))return 1
+  if(/^Antibi[oó]tico/i.test(v))return 2
+  if(/^Profilaxia/i.test(v))return 3
+  if(SEDATIVOS.some(d=>v.toLowerCase().startsWith(d.n.toLowerCase())))return 4
+  if(DVAS.some(d=>v.toLowerCase().startsWith(d.n.toLowerCase())))return 5
+  return 6
+ }
+ return tudo.map((v,i)=>({v,i})).sort((a,b)=>prioridade(a.v)-prioridade(b.v)||a.i-b.i).map(x=>x.v)
 }
 const sinaisResumo=(s:LeitoState)=>{
- const pa=s.pa||'';const fc=s.fc||''
- const tendencia=(v:string)=>/tend[eê]ncia/i.test(v)?'T'+(/hiper|taqui|alta/i.test(v)?'↑':/hipo|bradi|baixa/i.test(v)?'↓':''): /hiper|taqui|alta/i.test(v)?'↑':/hipo|bradi|baixa/i.test(v)?'↓':''
+ const estados=(v:string)=>{
+  const t=v.toLocaleLowerCase('pt-BR')
+  const alta=/hiper|taqui|alta|picos hipertens|picos taquic/i.test(t)
+  const baixa=/hipo|bradi|baixa|picos hipotens|picos bradic/i.test(t)
+  const oscil=/oscilante/i.test(t)
+  const tende=/tend[eê]n/i.test(t)
+  return oscil||alta&&baixa?'↑↓':tende&&alta?'T↑':tende&&baixa?'T↓':alta?'↑':baixa?'↓':''
+ }
+ const picos=(values:number[],low:number,high:number)=>{
+  if(!values.length)return ''
+  const baixos=values.filter(v=>v<low),altos=values.filter(v=>v>high)
+  return [baixos.length?Math.min(...baixos)+'↓':'',altos.length?Math.max(...altos)+'↑':''].filter(Boolean).join(' / ')
+ }
+ const paPicos=(s.paAfericoes||[]).flatMap(x=>Number.isFinite(x.pas)?[x.pas]:[])
+ const paExtra=picos(paPicos,90,140)
+ const fcExtra=picos(s.fcAfericoes||[],60,100)
+ const pa=[s.pa||'—',estados(s.pa||''),paExtra].filter(Boolean).join(' ')
+ const fc=[s.fc||'—',estados(s.fc||''),fcExtra].filter(Boolean).join(' ')
+ const tax=s.temp? s.temp+' °C'+(s.hipotermiaSim?' ↓':s.febreSim?' ↑':''):(s.hipotermiaSim?'Hipotermia ↓':s.febreSim?'Febre ↑':'—')
+ const gc=(s.glicemiaValor||'—')+(s.glicemiaValor?' mg/dL':'')+' '+estados(s.glicemia||'')
  const du=s.p6Integracoes?.diureseMl||s.svdDebito||''
- const ev=s.evac==='sim'?'✓'+(s.evacAspecto?' '+s.evacAspecto:''):s.evac==='nao'?'✗':'—'
- return ['DU '+(du?du+' mL':'—'),'BH '+(s.balanco||'—'),'PA '+(pa||'—')+' '+tendencia(pa),'FC '+(fc||'—')+' '+tendencia(fc),'GC '+(s.glicemiaValor||s.glicemia||'—'),'EV '+ev].join('  |  ')
+ const ev=s.evac==='sim'?'✓ '+(s.evacAspecto||'Registrada'):s.evac==='nao'?'✗'+(s.evacUltima?' Última: '+dataExt(s.evacUltima):''):'—'
+ return [['PA',pa],['TAX',tax],['FC',fc],['DU',du?du+' mL':'—'],['GC',gc.trim()],['BH',s.balanco||'—'],['EVAC',ev]] as Array<[string,string]>
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pendNovas=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
@@ -61,7 +87,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e((s.diag||'—').toLocaleUpperCase('pt-BR'))}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}<b>SINAIS VITAIS</b><p class="sv-destaque" style="padding:7px 9px;border:1px solid #b7cce0;border-radius:7px;background:#eff6ff;font-weight:700;line-height:1.65">${e(sinaisResumo(s))}</p></div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}<b>SINAIS VITAIS</b><div class="sv-destaque" style="display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px;border:1px solid #b7cce0;border-radius:7px;background:#eff6ff">${sinaisResumo(s).map(([k,v])=>`<p><strong>${k}</strong> ${e(v)}</p>`).join("")}</div></div>
  <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}<b>Prescrição</b>${ul(resumoPrescricao(s))}</div>
  </div></section>`
 }
