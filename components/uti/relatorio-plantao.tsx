@@ -31,7 +31,22 @@ const resumoPrescricao=(s:LeitoState)=>{
  const omitManual=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m))
  const itens=[...auto.filter(x=>!omitAuto.has(x)),...manuais.filter(x=>!omitManual.has(x))]
  const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
- const limpar=(v:string)=>v.replace(/^(?:Profilaxia (?:TEV|LAMG)|Antibiótico|Hidratação (?:Venosa|Oral\/Gavagem)):\s*/i,'').replace(/\s*\(Início:\s*[^)]*\)/gi,'').replace(/\s*—\s*(?:Concentração|Vazão):/gi,' — ').trim()
+ const limpar=(v:string)=>{
+  let t=v.replace(/^(?:Profilaxia (?:TEV|LAMG)|Antibiótico|Hidratação (?:Venosa|Oral\/Gavagem)):\s*/i,'').replace(/\s*\(Início:\s*[^)]*\)/gi,'').replace(/\s*—\s*(?:Concentração|Vazão):/gi,' — ').trim()
+  if(/^Dieta/i.test(v))return t
+  // Conservar o volume total de hidratação, mas não diluentes de medicamentos.
+  if(/^(?:Hidratação|SF\s*0[,\.]9|SG\s*\d|Ringer|Água livre)/i.test(v))return t
+  if(/\b(?:INSULINA|REGULAR|NPH)\b/i.test(t)&&/\b(?:CONFORME\s+(?:DEXTRO|GLICEMIA)|ESCALA\s+(?:M[ÓO]VEL|DE\s+CORRE[CÇ][AÃ]O))\b/i.test(t))return ''
+  t=t.replace(/\s*\+\s*\d+(?:[,.]\d+)?\s*(?:ML\s*)?(?:SF\s*0[,\.]9%|SG\s*\d+%|SORO FISIOL[ÓO]GICO)(?:\s*\[[^\]]*\])?/gi,'')
+    .replace(/\s*\+\s*DILUENTE\s*(?:EV|IV)?/gi,'')
+    .replace(/\s*\b(?:1\s*AMP\s*\+\s*)?DILUENTE\b/gi,'')
+    .replace(/\b(ONDANSETRONA)\s+\d+(?:[,.]\d+)?\s*MG\s*\/\s*ML\b/gi,'$1 1 ampola')
+    .replace(/\b(DIPIRONA)\s+1\s*AMP(?:OLA)?\b/gi,'$1 1 g')
+    .replace(/\b(DIPIRONA)\s+\d+(?:[,.]\d+)?\s*MG\s*\/\s*ML\s*[-–—]?\s*1\s*AMP(?:OLA)?\b/gi,'$1 1 g')
+    .replace(/\b(\d+(?:[,.]\d+)?\s*(?:MG|G|MCG|UI))\s*[-–—]?\s*1\s*AMP(?:OLA)?\b/gi,'$1')
+    .replace(/\s*[-–—]\s*[-–—]\s*/g,' — ').replace(/\s{2,}/g,' ').replace(/\s*[-–—+]\s*$/,'').trim()
+  return t
+ }
  const prioridade=(v:string)=>{
   if(/^Dieta/i.test(v))return 0
   if(/^Hidrata[cç][aã]o/i.test(v)||/^(?:[ÁA]gua livre|SF\s*0[,\.]9|Ringer|SG\s*\d)/i.test(v))return 1
@@ -77,7 +92,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const pendNovas=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
  const pendAntigas=PENDENCIAS.filter(nome=>isPendenciaAtiva(s,nome,hoje))
  const pend=[...new Set([...pendNovas,...pendAntigas])]
-  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>{const inicio=a.data?new Date(a.data+'T12:00:00'):null;const dia=hoje?new Date(hoje+'T12:00:00'):null;const dias=inicio&&dia?Math.floor((dia.getTime()-inicio.getTime())/86400000)+1:null;return [a.nome,a.conc,a.aprazamento,a.data?'D1 '+dataExt(a.data):'',dias!==null&&dias>0?'D'+dias:'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')}):[]
+  const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
   const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
