@@ -6,8 +6,8 @@ import './globals.css'
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
-  title: 'Painel UTI - 10 Leitos',
-  description: 'Painel interativo de UTI para evolução, prescrição e problemas ativos de 10 leitos.',
+  title: 'PSM Roberto Macedo - Sala Vermelha - 9 Leitos',
+  description: 'Sala Vermelha PSM Roberto Macedo, passagem de plantão e prescrição inteligente em 9 leitos.',
   generator: 'v0.app',
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'Painel UTI', statusBarStyle: 'default' },

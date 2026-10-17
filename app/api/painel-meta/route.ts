@@ -11,7 +11,7 @@ export async function PUT(req:Request){
  try{
   const {dados}=await req.json()
   if(!dados||typeof dados.hospital!=='string'||typeof dados.setor!=='string'||!dados.plantao||typeof dados.plantao.data!=='string'||typeof dados.plantao.turno!=='string')return NextResponse.json({error:'Dados inválidos'},{status:400})
-  const {error}=await supabaseServer().from('uti_painel_metadados').upsert({id:1,dados})
+  const {error}=await supabaseServer().from('uti_painel_metadados').upsert({id:1,dados:{...dados,hospital:'PSM Roberto Macedo',setor:'Sala Vermelha'}})
   if(error)throw error
   return NextResponse.json({ok:true})
  }catch{return NextResponse.json({error:'Falha ao salvar'},{status:503})}
