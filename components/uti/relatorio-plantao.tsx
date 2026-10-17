@@ -103,9 +103,9 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string){
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
   const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];return x&&(x.conc||x.vazao)?[`${d.n}: ${x.conc?x.conc+' '+d.unidade:''}${x.vazao?' · '+x.vazao+' ml/h':''}`]:[]}):[]
- if(s.dvaStop && s.dvaStopData)dva.push('STOP DVA — '+dataExt(s.dvaStopData))
+ if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>s.sedo?.[f.k]?.on?[`${f.n}${s.sedo[f.k].vazao?' · '+s.sedo[f.k].vazao+' ml/h':''}`]:[]):[]
- if(s.sedoStop && s.sedoStopData)sed.push('STOP SEDAÇÃO — '+dataExt(s.sedoStopData))
+ if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):''))
  const lab=linhaLab(s,hoje)
  const imagem=linhaImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
