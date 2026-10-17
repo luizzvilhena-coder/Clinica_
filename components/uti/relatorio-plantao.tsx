@@ -37,6 +37,7 @@ const resumoPrescricao=(s:LeitoState)=>{
   // Conservar o volume total de hidratação, mas não diluentes de medicamentos.
   if(/^(?:Hidratação|SF\s*0[,\.]9|SG\s*\d|Ringer|Água livre)/i.test(v))return t
   if(/\b(?:INSULINA|REGULAR|NPH)\b/i.test(t)&&/\b(?:CONFORME\s+(?:DEXTRO|GLICEMIA)|ESCALA\s+(?:M[ÓO]VEL|DE\s+CORRE[CÇ][AÃ]O))\b/i.test(t))return ''
+  t=t.replace(/\s*\bD1\s*[:\-]?\s*(?:\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/gi,'').replace(/\s*\bDF\s*[:\-]?\s*(?:\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/gi,'')
   t=t.replace(/\s*\+\s*\d+(?:[,.]\d+)?\s*(?:ML\s*)?(?:SF\s*0[,\.]9%|SG\s*\d+%|SORO FISIOL[ÓO]GICO)(?:\s*\[[^\]]*\])?/gi,'')
     .replace(/\s*\+\s*DILUENTE\s*(?:EV|IV)?/gi,'')
     .replace(/\s*\b(?:1\s*AMP\s*\+\s*)?DILUENTE\b/gi,'')

@@ -44,12 +44,18 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
   update(old=>{
    const normalize=(x:string)=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
    const detected=itens.map(item=>{const n=normalize(item);const atb=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).find(name=>{const nameN=normalize(name);return new RegExp('(?:^| )'+nameN.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&')+'(?: |$)').test(n)});return {item,atb}})
-   const novosAtbs=detected.filter(x=>x.atb&&!old.atbs.some(a=>normalize(a.nome)===normalize(x.atb||''))).map(x=>{
-    const name=x.atb||''
-    const details=x.item.replace(new RegExp(name.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&'),'i'),'').replace(/^\s*[-–:]\s*/,'').trim()
-    const intervalo=x.item.match(/\b(4|6|8|12|18|24|36|48|72)\s*\/\s*\1\s*h\b/i)?.[0].replace(/\s/g,'')||''
-    return {nome:name,data:'',conc:details,vazao:'',aprazamento:intervalo}
-   })
+   const extrairAtb=(item:string,nome:string)=>{
+    const detalhes=item.replace(nome,'').replace(/^\s*[-–:]\s*/,'').trim()
+    const dataIso=(raw:string)=>{const m=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:raw}
+    const inicio=item.match(/\bD1\s*[:\-]?\s*(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})/i)
+    const fim=item.match(/\bDF\s*[:\-]?\s*(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})/i)
+    const intervalo=item.match(/\b(?:\d{1,2}\s*\/\s*\d{1,2}\s*h?|a cada\s*\d{1,2}\s*h|\d{1,2}:\d{2}(?:\s*[-,]\s*\d{1,2}:\d{2})*)\b/i)?.[0]||''
+    const dose=detalhes.match(/\b\d+(?:[,.]\d+)?\s*(?:mg|mcg|g|ui|ampolas?)\b/i)?.[0]||''
+    return {nome,data:inicio?dataIso(inicio[1]):'',fim:fim?dataIso(fim[1]):'',conc:dose,vazao:'',aprazamento:intervalo}
+   }
+   const extraidos=detected.filter(x=>x.atb).map(x=>extrairAtb(x.item,x.atb||''))
+   const novosAtbs=extraidos.filter(x=>!old.atbs.some(a=>normalize(a.nome)===normalize(x.nome)))
+   const atbsAtualizados=old.atbs.map(a=>{const x=extraidos.find(v=>normalize(v.nome)===normalize(a.nome));return x?{...a,...(!a.data&&x.data?{data:x.data}:{}),...(!a.fim&&x.fim?{fim:x.fim}:{}),...(!a.conc&&x.conc?{conc:x.conc}:{}),...(!a.aprazamento&&x.aprazamento?{aprazamento:x.aprazamento}:{})}:a})
    const textoRinger=itens.find(item=>/\bringer\s+(?:simples|lactato|lactado)\b/i.test(item))
    const ringerSol=textoRinger?(/ringer\s+simples/i.test(textoRinger)?'Ringer Simples (RS)':'Ringer Lactato (RL)'):''
    const taxaRinger=textoRinger?.match(/\b(\d+(?:[.,]\d+)?)\s*ml\s*\/\s*h\b/i)?.[1]||''
@@ -61,7 +67,7 @@ export function FotoClinica({tipo,s,set,update}:SectionProps&{tipo:Tipo}){
    const dvaPatch=Object.fromEntries(dvas.map(x=>[x.nome,{...(old.dva?.[x.nome]||{conc:'',vazao:''}),...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
    const sedoPatch=Object.fromEntries(sedativos.map(x=>[x.nome,{...(old.sedo?.[x.nome]||{on:false,vazao:'',conc:''}),on:true,...(x.conc?{conc:x.conc}:{}),...(x.vazao?{vazao:x.vazao}:{})}]))
    const manuais=itens.filter(item=>!detected.some(x=>x.item===item&&x.atb)&&!(textoRinger===item&&!!ringerSol)&&!terapias.some(x=>x.texto===item&&(x.tipo==='dva'||x.tipo==='sedo'||(x.tipo==='tev'&&!!teve)||(x.tipo==='lamg'&&!!lamg)))&&!old.prescManual.some(y=>normalize(y)===normalize(item)))
-   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(dvas.length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(sedativos.length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||novosAtbs.length>0,atbs:novosAtbs.length?[...old.atbs.filter(a=>a.nome),...novosAtbs]:old.atbs,prescManual:manuais.length?[...prescricaoSemDuplicatas([...old.prescManual.filter(Boolean),...manuais]),'']:old.prescManual}
+   return {...old,...extraHidro,...patch,...(teve?{tevSim:true,tevTxt:teve.texto}:{}),...(lamg?{lamgSim:true,lamgTxt:lamg.texto}:{}),...(dvas.length?{dvaSim:true,dva:{...old.dva,...dvaPatch}}:{}),...(sedativos.length?{sedoSim:true,sedo:{...old.sedo,...sedoPatch}}:{}),restricaoHidrica:restricao||old.restricaoHidrica,atbSim:old.atbSim||extraidos.length>0,atbs:novosAtbs.length?[...atbsAtualizados.filter(a=>a.nome),...novosAtbs]:atbsAtualizados,prescManual:manuais.length?[...prescricaoSemDuplicatas([...old.prescManual.filter(Boolean),...manuais]),'']:old.prescManual}
   })
  }else if(tipo==='controles'){
   const fc=(dados.fcAfericoes||[]).filter(n=>Number.isFinite(n)&&n>=20&&n<=260)
