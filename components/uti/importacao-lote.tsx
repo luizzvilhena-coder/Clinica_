@@ -1,6 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
-import {classificarFC,classificarPA,prescricaoSemDuplicatas} from '@/lib/uti'
+import {classificarFC,classificarPA,prescricaoSemDuplicatas,createLeito} from '@/lib/uti'
 type Paciente={nomeCompleto:string;prontuario:string;dataNascimento:string;idade:string;diag:string;antecedentes:string;alergias:string;admissaoHospital:string;admissaoSetor:string;observacoes:string;leito:string;selecionado:boolean;leitoDocumento?:string;controles?:Record<string,unknown>;ventilador?:Record<string,unknown>;prescricaoItens?:string[]}
 const fields:[keyof Paciente,string][]=[['nomeCompleto','Nome'],['prontuario','Prontuário'],['dataNascimento','Nascimento'],['idade','Idade'],['diag','Diagnóstico'],['antecedentes','Antecedentes'],['alergias','Alergias'],['admissaoHospital','DIH'],['admissaoSetor','Admissão no setor'],['observacoes','Observações / incertezas']]
 export function ImportacaoLote({onSaved}:{onSaved:()=>void}){
@@ -43,7 +43,7 @@ export function ImportacaoLote({onSaved}:{onSaved:()=>void}){
  const {leito,selecionado,observacoes,...fields}=p
  if(!window.confirm('Confirmar importação de '+p.nomeCompleto+' para o leito '+n+'? Confira o prontuário e o paciente.'))continue
  const patch=Object.fromEntries(Object.entries(fields).filter(([,v])=>typeof v==='string'&&v.trim()))
- const result=await fetch('/api/leito',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero:n,dados:{...remote.dados,...patch},savedAt:Date.now(),versao:Number(remote.versao)||0,geracao:Number(remote.geracao)})});if(!result.ok)throw Error('Não foi possível salvar leito '+n+'. Importações anteriores foram mantidas.');count++
+ const result=await fetch('/api/leito',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero:n,dados:{...createLeito(),...(remote.dados||{}),...patch},savedAt:Date.now(),versao:Number(remote.versao)||0,geracao:Number(remote.geracao)})});if(!result.ok)throw Error('Não foi possível salvar leito '+n+'. Importações anteriores foram mantidas.');count++
  }
  setMessage(count+' paciente(s) importado(s). Confira cada leito.');onSaved();setPacientes([])
  }catch(e){setMessage((e instanceof Error?e.message:'Erro ao salvar')+' ('+count+' salvo(s))')}finally{setSaving(false)}}

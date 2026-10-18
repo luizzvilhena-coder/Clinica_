@@ -26,6 +26,22 @@ import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Pendencias, Problemas } from './sections/problemas'
 
+// Dados importados de versões anteriores podem conter apenas a identificação.
+// Completar a estrutura antes de renderizar evita erro em .map/.filter nos tópicos.
+function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
+ const base=createLeito()
+ if(!dados || typeof dados!=='object')return base
+ const merged={...base,...dados}
+ for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas'] as const){
+  if(!Array.isArray((merged as any)[key]))(merged as any)[key]=(base as any)[key]||[]
+ }
+ for(const key of ['dva','sedo','culturas','pendencias','problemas','gaso','tc'] as const){
+  const value=(merged as any)[key]
+  if(value===null||typeof value!=='object'||Array.isArray(value))(merged as any)[key]=(base as any)[key]
+ }
+ return merged
+}
+
 export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
   const [s, setState] = useState<LeitoState>(createLeito)
   const [localOpen, setLocalOpen] = useState(false)
@@ -54,7 +70,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     let cancelled = false
     const stored = loadLeito(numero)
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
-    if(stored){setState(stored.data);stateRef.current=stored.data;setSavedAt(stored.savedAt);setModifiedAt(localModified)}
+    if(stored){setState(normalizarLeito(stored.data));stateRef.current=normalizarLeito(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
       if(dirtyRef.current || sendingRef.current)return
       try {
@@ -69,7 +85,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
-          setState(remote?.dados||createLeito())
+          setState(normalizarLeito(remote?.dados))
           setSavedAt(remote?.dados?Number(remote.saved_at):null)
           setModifiedAt(remote?.dados?Date.now():0)
           setSyncStatus('salvo')
@@ -87,11 +103,11 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         readyRef.current=true
         if(remote?.dados && (!currentStored || remoteVersion>versionRef.current || remoteModified>=currentModified)){
           versionRef.current=Number(remote.versao)||0
-          setState(remote.dados)
-          stateRef.current=remote.dados
+          setState(normalizarLeito(remote.dados))
+          stateRef.current=normalizarLeito(remote.dados)
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
-          saveLeito(numero,remote.dados,Number(remote.saved_at))
+          saveLeito(numero,normalizarLeito(remote.dados),Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
         }else if(currentStored && remote?.dados && currentModified>remoteModified && !readyRef.current){
