@@ -44,7 +44,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
   const historico=s.labHistory||[]
 
   return (
-    <Section index={3} title="Laboratório e Imagem">
+    <Section index={3} title="Laboratório e Culturas">
       <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
         <strong className="text-xs">Culturas · cadastro compacto</strong>
         <div className="flex items-center gap-2">
@@ -58,13 +58,13 @@ export function Laboratorio({ s, set, update }: SectionProps) {
             <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={data=>patch({data})}/></Field>
             <Field label="Patógeno / resultado"><AutoCompleteInput value={cultura.detalhe} onChange={detalhe=>patch({detalhe})} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field>
             <Field label="Sensibilidade"><TextInput value={cultura.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma / sensibilidade"/></Field>
-            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{patch({on:true});setCulturaAberta(false)}}>Salvar cultura</button>
+            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{update(st=>{const tipo=culturaSelecionada;const atual=st.culturas[tipo]??{on:false,detalhe:'',data:'',sensibilidade:''};const pendId='cultura:'+tipo;const pendencias=(st.p6Pendencias||[]).filter(p=>p.id!==pendId);if(!atual.detalhe?.trim())pendencias.push({id:pendId,nome:('AGUARDA RESULTADO DE '+tipo).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'});return {...st,culturas:{...st.culturas,[tipo]:{...atual,on:true}},p6Pendencias:pendencias}});setCulturaAberta(false)}}>Salvar cultura</button>
           </div>
         })()}
         <div className="space-y-1">
           {CULTURAS.filter(tipo=>s.culturas[tipo]?.on).map(tipo=>{const c=s.culturas[tipo];return <div key={tipo} className="flex items-start justify-between gap-2 rounded border border-border/60 bg-background p-1.5 text-xs">
             <div className="min-w-0 break-words"><b>{tipo}</b> · {c.data||'sem data'} · {c.detalhe||'resultado pendente'}{c.sensibilidade?' · Sensibilidade: '+c.sensibilidade:''}</div>
-            <div className="flex shrink-0 gap-1"><button type="button" className="rounded border px-1.5" onClick={()=>{setCulturaSelecionada(tipo);setCulturaAberta(true)}}>Editar</button><button type="button" className="rounded border px-1.5" onClick={()=>update(st=>({...st,culturas:{...st.culturas,[tipo]:{...st.culturas[tipo],on:false}}}))}>Excluir</button></div>
+            <div className="flex shrink-0 gap-1"><button type="button" className="rounded border px-1.5" onClick={()=>{setCulturaSelecionada(tipo);setCulturaAberta(true)}}>Editar</button><button type="button" className="rounded border px-1.5" onClick={()=>update(st=>({...st,culturas:{...st.culturas,[tipo]:{...st.culturas[tipo],on:false}},p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='cultura:'+tipo)}))}>Excluir</button></div>
           </div>})}
         </div>
         <details className="rounded border border-border/60 p-1.5 text-xs"><summary className="cursor-pointer">Outras culturas cadastradas</summary>
