@@ -30,6 +30,7 @@ const AutoTag = () => (
 
 export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const [esp,setEsp]=useState<string>('')
+  const [motivo,setMotivo]=useState('')
   const [edit,setEdit]=useState<string|null>(null)
   const [rascunho,setRascunho]=useState({data:'',conduta:'',solicitacao:''})
   const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
@@ -42,7 +43,8 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
         <button type="button" disabled={!esp} className="rounded bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-40" onClick={()=>abrir(esp)}>+ Adicionar</button>
       </div>
-      <button type="button" disabled={!esp} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={()=>{const nome=esp;const dia=new Date().toLocaleDateString('en-CA');update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:true},avaliacaoPreviaDetalhes:{...st.avaliacaoPreviaDetalhes,[nome]:{...(st.avaliacaoPreviaDetalhes?.[nome]||{data:'',conduta:''}),solicitacao:dia}},p6Pendencias:[...(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+nome),{id:'especialista:'+nome,nome:('AGUARDA AVALIAÇÃO DA '+nome).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]}));setEsp('')}}>+ NOVA SOLICITAÇÃO (SEM DESCRIÇÃO)</button>
+      <textarea aria-label="Motivo da solicitação de especialista" value={motivo} onChange={e=>setMotivo(e.target.value)} rows={2} placeholder="Motivo da avaliação solicitada (texto livre)" className="w-full rounded border bg-background p-2 text-xs"/>
+      <button type="button" disabled={!esp} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={()=>{const nome=esp;const dia=new Date().toLocaleDateString('en-CA');update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:true},avaliacaoPreviaDetalhes:{...st.avaliacaoPreviaDetalhes,[nome]:{...(st.avaliacaoPreviaDetalhes?.[nome]||{data:'',conduta:''}),solicitacao:dia,motivo}},p6Pendencias:[...(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+nome),{id:'especialista:'+nome,nome:('AGUARDA AVALIAÇÃO DA '+nome).toLocaleUpperCase('pt-BR'),detalhe:motivo,prazo:dia,status:'Pendente'}]}));setEsp('');setMotivo('')}}>+ NOVA SOLICITAÇÃO</button>
       <div className="grid grid-cols-2 gap-1.5">{confirmadas.map(nome=><button type="button" key={nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(nome)}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'AGUARDA AVALIAÇÃO'}</span></button>)}</div>
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
         <strong>{edit} · avaliação</strong>
