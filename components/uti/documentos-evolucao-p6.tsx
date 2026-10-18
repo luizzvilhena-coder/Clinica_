@@ -1,6 +1,6 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,doseDva,PROBLEMAS} from '@/lib/uti'
+import {DVAS,SEDATIVOS,doseDva,PROBLEMAS,condutasAutomaticas} from '@/lib/uti'
 import {downloadTextPdf} from '@/lib/pdf-download'
 type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
 type Sec={heading:string;lines:string[]}
@@ -19,7 +19,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  const dva=DVAS.flatMap(d=>{const v=s.dva?.[d.k];if(!s.dvaSim||!v||( !v.conc&&!v.vazao))return [];const dose=doseDva(d.k,v.conc,v.vazao,s.peso);return [d.n.toUpperCase()+': '+(dose===null?'DOSE NÃO CALCULÁVEL':Number(dose.toFixed(4)).toLocaleString('pt-BR')+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'))]})
  add('DROGAS VASOATIVAS',...dva)
  add('SEDOANALGESIA',...(s.sedoSim?SEDATIVOS.filter(d=>s.sedo?.[d.k]?.on).map(d=>d.n.toUpperCase()+': '+(s.sedo[d.k].vazao||'VAZÃO NÃO INFORMADA')+' ML/H'):[]),s.sedoSim&&s.rass?'RASS '+s.rass:'')
- add('VENTILAÇÃO MECÂNICA',s.o2Sim?[s.o2Interface,s.vmModo,s.vmParams].filter(Boolean).join(' | '):'AR AMBIENTE')
+ add('SUPORTE VENTILATÓRIO',s.o2Sim?[s.o2Interface==='iot'?'IOT':s.o2Interface==='tqt'?'TQT':s.o2Interface,s.o2Interface==='iot'||s.o2Interface==='tqt'?(s.viaAereaImplante?'DATA '+s.viaAereaImplante:''):s.o2Litros?s.o2Litros+' L/MIN':'',(s.o2Interface==='iot'||s.o2Interface==='tqt')?s.vmModo:'',(s.o2Interface==='iot'||s.o2Interface==='tqt')?s.vmParams:'',(s.o2Interface==='iot'||s.o2Interface==='tqt')&&s.vmAcoplado?'ACOPLADO':'',(s.o2Interface==='iot'||s.o2Interface==='tqt')&&s.vmSincronico?'SINCRÔNICO':''].filter(Boolean).join(' | '):'AR AMBIENTE')
  add('DISPOSITIVOS',s.cvcSim?'CVC: '+[s.cvcTxt,s.cvcImplante].filter(Boolean).join(' | '):'',s.svdSim?'SVD: '+s.svdImplante:'',s.sngSim?'SNG: '+s.sngImplante:'',...(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado).map(d=>[d.nome,d.local,d.data].filter(Boolean).join(' | ')))
  add('ANTIBIÓTICOS ATUAIS',...(s.atbSim?s.atbs:[]).filter(a=>a.nome).map(a=>a.nome+' | D1 '+a.data))
  add('ANTIBIÓTICOS PRÉVIOS',...(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome).map(a=>a.nome+' | '+a.data+(a.fim?' A '+a.fim:'')))
@@ -29,12 +29,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  add('AVALIAÇÃO DE ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta).map(([nome,v])=>[nome,v.data,v.conduta].filter(Boolean).join(' | ')))
  add('PROBLEMAS ATIVOS',...(s.p6Problemas||[]).filter(p=>p.status!=='manejado').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),...PROBLEMAS.filter(p=>s.probOverride?.[p.k]&&!s.probResolvido?.[p.k]).map(p=>p.label))
  add('PENDÊNCIAS',...(s.p6Pendencias||[]).filter(p=>p.status!=='concluida').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),s.pendOutrasTexto||'')
- add('CONDUTAS',...Object.values(s.condutasEditadas||{}),...(s.condutas||[]))
+ add('CONDUTAS',...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...(s.condutas||[]))
  return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.map(line=>line.toLocaleUpperCase('pt-BR'))}))
 }
 export function DocumentosEvolucaoP6({s,hoje,numero,premium,setor}:{s:LeitoState;hoje:string;numero:number;premium:boolean;setor:string}){
  const sections=()=>montarEvolucaoP6(s,hoje,setor)
  const copiar=async()=>{const texto=sections().map(sec=>sec.heading+'\n'+sec.lines.join('\n')).join('\n\n');try{await navigator.clipboard.writeText(texto);alert('EVOLUÇÃO COPIADA COM ESPAÇAMENTO ENTRE TÓPICOS')}catch{alert('NÃO FOI POSSÍVEL COPIAR. VERIFIQUE A PERMISSÃO DA ÁREA DE TRANSFERÊNCIA.')}}
- const pdf=()=>downloadTextPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+numero,sections())
+ const pdf=()=>downloadTextPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+numero,sections().map(sec=>({...sec,lines:sec.lines.map(line=>'- '+line.replace(/^[-•]\s*/,''))})))
  return <div className="mb-3 rounded-lg border p-3"><strong className="text-sm">DOCUMENTOS DO LEITO {String(numero).padStart(2,'0')}</strong><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="col-span-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>void copiar()}>COPIAR EVOLUÇÃO COMPLETA</button><button type="button" className="col-span-2 rounded-md border px-3 py-2 text-xs font-semibold" onClick={pdf}>BAIXAR PDF DA EVOLUÇÃO {premium?'PREMIUM':'NORMAL'}</button></div></div>
 }
