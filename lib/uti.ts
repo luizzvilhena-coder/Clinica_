@@ -6,7 +6,7 @@ export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
 export type Cultura = { on: boolean; detalhe: string; data: string; sensibilidade?: string }
-export type AvaliacaoEspecialista = { data: string; conduta: string }
+export type AvaliacaoEspecialista = { data: string; conduta: string; solicitacao?:string }
 
 export const DVAS = [
   { k: 'noradrenalina', n: 'Noradrenalina', unidade: 'mcg/ml' },
@@ -109,7 +109,7 @@ export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transfer�
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
 export type LeitoState = {
- examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string}>;
+ examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string;solicitado?:boolean}>;
  rassProfundoNecessario?:boolean;
  camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
@@ -780,20 +780,12 @@ export { emptyAtb }
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
-  const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp => s.avaliacaoPreviaEspecialistas?.[esp] && s.avaliacaoPreviaDetalhes?.[esp]?.data)
-  const nefro = especialistas.some(esp => esp.toLowerCase().includes('nefrologia'))
-  for (const esp of especialistas) {
-    const dataParecer = s.avaliacaoPreviaDetalhes[esp].data.split('-').reverse().join('/')
-    if (esp.toLowerCase().includes('nefrologia') && s.hdSim) {
-      result.push('EM SEGUIMENTO COM A NEFROLOGIA — PARECER DE '+dataParecer+': EM TRS' + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ' — '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
-    } else {
-      result.push('EM SEGUIMENTO COM A ' + esp.toUpperCase() + ' — PARECER DE '+dataParecer + (s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim() ? ': '+s.avaliacaoPreviaDetalhes[esp].conduta.trim().toUpperCase() : ''))
-    }
-  }
+  const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp=>s.avaliacaoPreviaEspecialistas[esp] && !!s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim())
+  for (const esp of especialistas) result.push('EM SEGUIMENTO COM '+esp.toUpperCase())
   for (const item of s.avaliacaoPreviaOutros || []) {
-    if (item.texto?.trim() && item.data) result.push('EM SEGUIMENTO COM ' + item.texto.trim().toUpperCase())
+    if (item.texto?.trim() && item.data) result.push('EM SEGUIMENTO COM '+item.texto.trim().toUpperCase())
   }
-  if (s.hdSim && !nefro) result.push('EM SEGUIMENTO COM A NEFROLOGIA: EM TRS')
+  if (s.hdSim && !especialistas.some(esp=>esp.toLowerCase().includes('nefrologia'))) result.push('EM SEGUIMENTO COM NEFROLOGIA')
   // Resultado de TRE aparece automaticamente nas condutas, sem modificar as condutas digitadas.
   const tre = s.p6Integracoes?.tre
   const resultadoTre = s.p6Integracoes?.resultadoTre
