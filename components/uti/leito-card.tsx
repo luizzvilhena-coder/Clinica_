@@ -297,18 +297,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
             <span className={cn('truncate text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               {s.diag || 'Sem diagnóstico'}
             </span>
-            <span className={cn('text-[10px]',open?'text-primary-foreground/80':'text-muted-foreground')}>Supabase: {syncStatus==='salvo'?'salvo':syncStatus==='pendente'?'salvando...':syncStatus==='erro'?'erro ao sincronizar':'carregando...'}</span>
-            {remaining !== null && remaining > 0 && (
-              <span
-                className={cn(
-                  'mt-0.5 flex items-center gap-1 text-[11px] tabular-nums',
-                  open ? 'text-primary-foreground/80' : 'text-muted-foreground',
-                )}
-              >
-                <Clock className="size-3" aria-hidden="true" />
-                Apaga em {formatRemaining(remaining)}
-              </span>
-            )}
+            {syncStatus==='erro'&&<span role="alert" className="text-[10px] text-destructive">Falha ao salvar — confira a conexão</span>}
           </span>
           <span className="flex flex-col items-end gap-1">
             {sangramento && (
