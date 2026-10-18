@@ -1,0 +1,40 @@
+'use client'
+import type {LeitoState} from '@/lib/uti'
+import {DVAS,SEDATIVOS,doseDva,PROBLEMAS} from '@/lib/uti'
+import {downloadTextPdf} from '@/lib/pdf-download'
+type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
+type Sec={heading:string;lines:string[]}
+const val=(x:unknown)=>String(x??'').trim()
+export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
+ const x=s as Extra,ultima=x.evolucoesEstruturadasP6?.at(-1),secoes:Sec[]=[]
+ const add=(heading:string,...lines:string[])=>{const validas=lines.map(val).filter(Boolean);if(validas.length)secoes.push({heading,lines:validas})}
+ add('IDENTIFICAÇÃO', [s.nomeCompleto||s.iniciais,s.idade&&s.idade+' ANOS',s.prontuario&&'PRONTUÁRIO '+s.prontuario,'DATA '+hoje].filter(Boolean).join(' | '))
+ add('HIPÓTESES DIAGNÓSTICAS',s.diag,s.diagSecundaria||'')
+ add('ANTECEDENTES',s.antecedentes)
+ add('ALERGIAS',s.alergias)
+ add('HDA',ultima?.hda||x.hdaP6||'')
+ for(const a of x.admissoesP6||[])add('ADMISSÃO — '+a.local+' — '+a.data,a.texto)
+ add('EVOLUÇÃO CLÍNICA',ultima?.evolucao||x.evolucoesClinicasP6?.at(-1)?.texto||'')
+ add('EXAME FÍSICO',ultima?.exameFisico||'')
+ const dva=DVAS.flatMap(d=>{const v=s.dva?.[d.k];if(!s.dvaSim||!v||( !v.conc&&!v.vazao))return [];const dose=doseDva(d.k,v.conc,v.vazao,s.peso);return [d.n.toUpperCase()+': '+(dose===null?'DOSE NÃO CALCULÁVEL':Number(dose.toFixed(4)).toLocaleString('pt-BR')+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'))]})
+ add('DROGAS VASOATIVAS',...dva)
+ add('SEDOANALGESIA',...(s.sedoSim?SEDATIVOS.filter(d=>s.sedo?.[d.k]?.on).map(d=>d.n.toUpperCase()+': '+(s.sedo[d.k].vazao||'VAZÃO NÃO INFORMADA')+' ML/H'):[]),s.sedoSim&&s.rass?'RASS '+s.rass:'')
+ add('VENTILAÇÃO MECÂNICA',s.o2Sim?[s.o2Interface,s.vmModo,s.vmParams].filter(Boolean).join(' | '):'AR AMBIENTE')
+ add('DISPOSITIVOS',s.cvcSim?'CVC: '+[s.cvcTxt,s.cvcImplante].filter(Boolean).join(' | '):'',s.svdSim?'SVD: '+s.svdImplante:'',s.sngSim?'SNG: '+s.sngImplante:'',...(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado).map(d=>[d.nome,d.local,d.data].filter(Boolean).join(' | ')))
+ add('ANTIBIÓTICOS ATUAIS',...(s.atbSim?s.atbs:[]).filter(a=>a.nome).map(a=>a.nome+' | D1 '+a.data))
+ add('ANTIBIÓTICOS PRÉVIOS',...(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome).map(a=>a.nome+' | '+a.data+(a.fim?' A '+a.fim:'')))
+ add('CULTURAS',...Object.entries(s.culturas||{}).filter(([,c])=>c.on).map(([nome,c])=>[nome,c.data,c.detalhe].filter(Boolean).join(' | ')),...(s.outrasCulturas||[]).filter(c=>c.texto).map(c=>c.texto))
+ add('LABORATÓRIO',s.outrosLaboratorios,[s.hb&&'HB '+s.hb,s.leuco&&'LEUCO '+s.leuco,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio].filter(Boolean).join(' | '))
+ add('EXAMES DE IMAGEM',...(s.examesImagem||[]).filter(e=>e.laudo).map(e=>[e.tipo,e.data,e.laudo].filter(Boolean).join(' | ')),s.rxSim?[s.rxData,s.rxAchados].filter(Boolean).join(' | '):'')
+ add('AVALIAÇÃO DE ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta).map(([nome,v])=>[nome,v.data,v.conduta].filter(Boolean).join(' | ')))
+ add('PROBLEMAS ATIVOS',...(s.p6Problemas||[]).filter(p=>p.status!=='manejado').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),...PROBLEMAS.filter(p=>s.probOverride?.[p.k]&&!s.probResolvido?.[p.k]).map(p=>p.label))
+ add('PENDÊNCIAS',...(s.p6Pendencias||[]).filter(p=>p.status!=='concluida').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),s.pendOutrasTexto||'')
+ add('CONDUTAS',...Object.values(s.condutasEditadas||{}),...(s.condutas||[]))
+ return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.map(line=>line.toLocaleUpperCase('pt-BR'))}))
+}
+export function DocumentosEvolucaoP6({s,hoje,numero,premium,setor}:{s:LeitoState;hoje:string;numero:number;premium:boolean;setor:string}){
+ const sections=()=>montarEvolucaoP6(s,hoje,setor)
+ const copiar=async()=>{const texto=sections().map(sec=>sec.heading+'\n'+sec.lines.join('\n')).join('\n\n');try{await navigator.clipboard.writeText(texto);alert('EVOLUÇÃO COPIADA COM ESPAÇAMENTO ENTRE TÓPICOS')}catch{alert('NÃO FOI POSSÍVEL COPIAR. VERIFIQUE A PERMISSÃO DA ÁREA DE TRANSFERÊNCIA.')}}
+ const pdf=()=>downloadTextPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+numero,sections())
+ return <div className="mb-3 rounded-lg border p-3"><strong className="text-sm">DOCUMENTOS DO LEITO {String(numero).padStart(2,'0')}</strong><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="col-span-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>void copiar()}>COPIAR EVOLUÇÃO COMPLETA</button><button type="button" className="col-span-2 rounded-md border px-3 py-2 text-xs font-semibold" onClick={pdf}>BAIXAR PDF DA EVOLUÇÃO {premium?'PREMIUM':'NORMAL'}</button></div></div>
+}
