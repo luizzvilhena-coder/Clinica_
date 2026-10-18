@@ -30,18 +30,19 @@ const AutoTag = () => (
 export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const [esp,setEsp]=useState<string>('')
   const [edit,setEdit]=useState<string|null>(null)
-  const [rascunho,setRascunho]=useState({data:'',conduta:''})
+  const [rascunho,setRascunho]=useState({data:'',conduta:'',solicitacao:''})
   const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
   const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
-  const abrir=(nome:string)=>{setEdit(nome);setRascunho({...{data:'',conduta:''},...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}
+  const abrir=(nome:string)=>{setEdit(nome);setRascunho({...{data:'',conduta:'',solicitacao:''},...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}
   return <Section index={6} title="Parecer de especialista">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
         <button type="button" disabled={!esp} className="rounded bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-40" onClick={()=>abrir(esp)}>+ Adicionar</button>
       </div>
-      <div className="grid grid-cols-2 gap-1.5">{confirmadas.map(nome=><button type="button" key={nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(nome)}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Toque para editar'}</span></button>)}</div>
+      <button type="button" disabled={!esp} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={()=>{const nome=esp;const dia=new Date().toLocaleDateString('en-CA');update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:true},avaliacaoPreviaDetalhes:{...st.avaliacaoPreviaDetalhes,[nome]:{...(st.avaliacaoPreviaDetalhes?.[nome]||{data:'',conduta:''}),solicitacao:dia}}}));setEsp('')}}>+ NOVA SOLICITAÇÃO (SEM DESCRIÇÃO)</button>
+      <div className="grid grid-cols-2 gap-1.5">{confirmadas.map(nome=><button type="button" key={nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(nome)}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'AGUARDA AVALIAÇÃO'}</span></button>)}</div>
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
         <strong>{edit} · avaliação</strong>
         <Field label="Data"><TextInput type="date" value={rascunho.data} onChange={data=>setRascunho(v=>({...v,data}))}/></Field>
@@ -50,16 +51,16 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
         <button type="button" className="rounded border px-3 py-1.5" onClick={()=>setEdit(null)}>Cancelar</button>
         {confirmadas.includes(edit)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const nome=edit;update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:false}}));setEdit(null)}}>Excluir</button>}</div>
       </div>}
-      <p className="text-[10px] text-muted-foreground">As avaliações confirmadas aparecem completas e editáveis nas condutas automáticas; não duplicar na passagem de plantão.</p>
+      <p className="text-[10px] text-muted-foreground">O parecer detalhado permanece exclusivamente neste tópico; resumos mostram apenas a especialidade.</p>
     </div>
   </Section>
 }
 
 export function Pendencias({ s, set, update, hoje }: SectionProps) {
   const [nova,setNova]=useState('')
-  const [verbo,setVerbo]=useState('Aguardar')
+  const [verbo,setVerbo]=useState('Aguarda')
   const [complemento,setComplemento]=useState('')
-  const verbos=['Aguardar','Solicitar','Realizar','Reavaliar','Avaliar','Programar','Agendar','Confirmar','Conferir','Iniciar','Suspender','Reiniciar','Ajustar','Repetir','Coletar','Encaminhar','Discutir','Acionar','Comunicar','Atualizar','Registrar','Revisar','Monitorar','Investigar','Providenciar','Liberar','Transferir','Retirar','Trocar','Descalonar','Escalonar','Definir']
+  const verbos=['Aguarda','Solicitar','Realizar','Reavaliar','Avaliar','Programar','Agendar','Confirmar','Conferir','Iniciar','Suspender','Reiniciar','Ajustar','Repetir','Coletar','Encaminhar','Discutir','Acionar','Comunicar','Atualizar','Registrar','Revisar','Monitorar','Investigar','Providenciar','Liberar','Transferir','Retirar','Trocar','Descalonar','Escalonar','Definir']
   const sugestoes=['Laudo de TC de crânio','Laudo de TC de tórax','Laudo de TC de abdome','Laudo de RX de tórax','Laudo de ecocardiograma','Resultado de hemocultura','Resultado de urocultura','Resultado de cultura de secreção traqueal','Resultado de antibiograma','Resultado de gasometria','Resultado de lactato','Coleta de hemocultura','Coleta de urocultura','Coleta de cultura de secreção traqueal','Exame de imagem','Tomografia de crânio','Ecocardiograma','Avaliação da nefrologia','Reavaliação da nefrologia','Avaliação da infectologia','Avaliação da cardiologia','Avaliação da neurologia','Avaliação da neurocirurgia','Avaliação da cirurgia geral','Avaliação de cuidados paliativos','Parecer de especialista','Realização de traqueostomia','Realização de hemodiálise','Realização de broncoscopia','Realização de endoscopia','Agendamento de ecocardiograma','Agendamento de traqueostomia','Agendamento de TC','Início de antibioticoterapia','Ajuste de antibioticoterapia','Descalonamento de ATB','Início de protocolo de morte encefálica','Protocolo de sepse','Conferência familiar','Reunião familiar','Discussão de paliatividade','Definição de metas de cuidado','Consentimento familiar','Teste de respiração espontânea','Extubação','Desmame de sedação','Desmame de DVA','Transferência para enfermaria','Vaga de enfermaria','Transfusão de hemocomponentes','Retirada de CVC','Troca de cateter de hemodiálise']
 
   const [categoria,setCategoria]=useState('Respiratório')
