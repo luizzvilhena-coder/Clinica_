@@ -1,6 +1,6 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,doseDva,PROBLEMAS,condutasAutomaticas,pendenciasAutomaticasP6} from '@/lib/uti'
+import {DVAS,SEDATIVOS,doseDva,PROBLEMAS,condutasAutomaticas} from '@/lib/uti'
 import {downloadTextPdf} from '@/lib/pdf-download'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
@@ -29,13 +29,14 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  add('EXAMES DE IMAGEM',...(s.examesImagem||[]).filter(e=>e.laudo).map(e=>[e.tipo,e.data,e.laudo].filter(Boolean).join(' | ')),s.rxSim?[s.rxData,s.rxAchados].filter(Boolean).join(' | '):'')
  add('SEGUIMENTO COM ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([nome,v])=>'EM SEGUIMENTO COM '+nome+' | PARECER'+(v.data?' EM '+v.data:'')+': '+v.conduta))
  add('PROBLEMAS ATIVOS',...(s.p6Problemas||[]).filter(p=>p.status!=='manejado').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),...PROBLEMAS.filter(p=>s.probOverride?.[p.k]&&!s.probResolvido?.[p.k]).map(p=>p.label))
- add('PENDÊNCIAS',...Array.from(new Set([...pendenciasVisiveisP6(s).map(p=>[p.nome,p.prazo?'SOLICITADA EM '+p.prazo:'',p.detalhe].filter(Boolean).join(' — ')),...pendenciasAutomaticasP6(s)])),s.pendOutrasTexto||'')
+ const pendencias=pendenciasVisiveisP6(s); const vistos=new Set<string>(); const unicas=pendencias.filter(p=>{const chave=p.nome.toUpperCase().replace(/\s+/g,' ').trim();if(vistos.has(chave))return false;vistos.add(chave);return true})
+ add('PENDÊNCIAS',...unicas.map(p=>[p.nome,p.prazo?'SOLICITADA EM '+p.prazo:'',p.detalhe].filter(Boolean).join(' — ')))
  add('CONDUTAS',...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...(s.condutas||[]))
- return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.map(line=>line.toLocaleUpperCase('pt-BR'))}))
+ return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.flatMap(line=>line.split(/\r?\n/).map(t=>t.trim()).filter(Boolean).map(t=>'- '+t.replace(/^[-•]\s*/, '').toLocaleUpperCase('pt-BR')))}))
 }
 export function DocumentosEvolucaoP6({s,hoje,numero,premium,setor}:{s:LeitoState;hoje:string;numero:number;premium:boolean;setor:string}){
  const sections=()=>montarEvolucaoP6(s,hoje,setor)
  const copiar=async()=>{const texto=sections().map(sec=>sec.heading+'\n'+sec.lines.join('\n')).join('\n\n');try{await navigator.clipboard.writeText(texto);alert('EVOLUÇÃO COPIADA COM ESPAÇAMENTO ENTRE TÓPICOS')}catch{alert('NÃO FOI POSSÍVEL COPIAR. VERIFIQUE A PERMISSÃO DA ÁREA DE TRANSFERÊNCIA.')}}
- const pdf=()=>downloadTextPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+numero,sections().map(sec=>({...sec,lines:sec.lines.map(line=>'- '+line.replace(/^[-•]\s*/,''))})))
+ const pdf=()=>downloadTextPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+numero,sections())
  return <div className="mb-3 rounded-lg border p-3"><strong className="text-sm">DOCUMENTOS DO LEITO {String(numero).padStart(2,'0')}</strong><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="col-span-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>void copiar()}>COPIAR EVOLUÇÃO COMPLETA</button><button type="button" className="col-span-2 rounded-md border px-3 py-2 text-xs font-semibold" onClick={pdf}>BAIXAR PDF DA EVOLUÇÃO {premium?'PREMIUM':'NORMAL'}</button></div></div>
 }
