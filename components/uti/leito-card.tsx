@@ -14,6 +14,7 @@ import {
 } from '@/lib/uti'
 import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
+import { DocumentosEvolucaoP6 } from './documentos-evolucao-p6'
 import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Saps3 } from './sections/saps3'
@@ -388,7 +389,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
             </div>
           </div>
         </div>}
-        <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-2 pb-3 md:gap-3 lg:gap-4 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0">
+        <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-2 gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&_details[open]]:col-span-2">
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">1. IDENTIFICAÇÃO</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-saps3`} className="min-w-0 rounded-lg border-l-[3px] border-l-sky-500 bg-sky-500/[0.05]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">2. SAPS 3 — ADMISSÃO</summary><div className="px-3 pb-3"><Saps3 s={s} set={set}/></div></details>
           <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-600/70 bg-slate-500/[0.12] dark:bg-slate-300/[0.12]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">2. EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje}/></details>
@@ -408,6 +409,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           <details id={`leito-${numero}-topico-14`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-600/70 bg-slate-500/[0.12] dark:bg-slate-300/[0.12]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">16. CONDUTAS</summary><div className="px-1 pb-2"><Condutas {...sectionProps} setor={setor} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-14') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-16`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">17. DESFECHO</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-16') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
         </div>
+        <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
 
         <div className="mb-2 grid grid-cols-3 gap-1.5">
           <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
