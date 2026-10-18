@@ -6,6 +6,7 @@ import {
   PROBLEMAS,
   atbsFinalizando,
   computeAutoPendencias,
+  pendenciasAutomaticasP6,
   computeAutoProblems,
   condutasAutomaticas,
   detalheLaboratorialProblema,
@@ -209,11 +210,13 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 }
 
   const auto = computeAutoPendencias(s, hoje)
+  const automaticasP6=pendenciasAutomaticasP6(s)
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
     <Section index={8} title="Pendências">
       <div className="rounded-md border border-border p-2 space-y-2 text-xs">
+        {automaticasP6.map(p=><div key={p} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold">{p}</div>)}
         <div className="space-y-1 rounded border border-border/70 p-2">
           <strong className="text-[11px]">Montar pendência na mesma linha</strong>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-1.5">
