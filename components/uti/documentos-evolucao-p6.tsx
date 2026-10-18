@@ -26,7 +26,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  add('CULTURAS',...Object.entries(s.culturas||{}).filter(([,c])=>c.on).map(([nome,c])=>[nome,c.data,c.detalhe].filter(Boolean).join(' | ')),...(s.outrasCulturas||[]).filter(c=>c.texto).map(c=>c.texto))
  add('LABORATÓRIO',s.outrosLaboratorios,[s.hb&&'HB '+s.hb,s.leuco&&'LEUCO '+s.leuco,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio].filter(Boolean).join(' | '))
  add('EXAMES DE IMAGEM',...(s.examesImagem||[]).filter(e=>e.laudo).map(e=>[e.tipo,e.data,e.laudo].filter(Boolean).join(' | ')),s.rxSim?[s.rxData,s.rxAchados].filter(Boolean).join(' | '):'')
- add('AVALIAÇÃO DE ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta).map(([nome,v])=>[nome,v.data,v.conduta].filter(Boolean).join(' | ')))
+ add('SEGUIMENTO COM ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([nome])=>'EM SEGUIMENTO COM '+nome))
  add('PROBLEMAS ATIVOS',...(s.p6Problemas||[]).filter(p=>p.status!=='manejado').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),...PROBLEMAS.filter(p=>s.probOverride?.[p.k]&&!s.probResolvido?.[p.k]).map(p=>p.label))
  add('PENDÊNCIAS',...pendenciasAutomaticasP6(s),...(s.p6Pendencias||[]).filter(p=>p.status!=='concluida').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),s.pendOutrasTexto||'')
  add('CONDUTAS',...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...(s.condutas||[]))
