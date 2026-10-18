@@ -6,7 +6,7 @@ export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
 export type Cultura = { on: boolean; detalhe: string; data: string; sensibilidade?: string }
-export type AvaliacaoEspecialista = { data: string; conduta: string; solicitacao?:string }
+export type AvaliacaoEspecialista = { data: string; conduta: string; solicitacao?:string; motivo?:string }
 
 export const DVAS = [
   { k: 'noradrenalina', n: 'Noradrenalina', unidade: 'mcg/ml' },
