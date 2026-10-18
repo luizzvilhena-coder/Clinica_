@@ -2,6 +2,7 @@
 import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,doseDva,PROBLEMAS,condutasAutomaticas,pendenciasAutomaticasP6} from '@/lib/uti'
 import {downloadTextPdf} from '@/lib/pdf-download'
+import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
 type Sec={heading:string;lines:string[]}
 const val=(x:unknown)=>String(x??'').trim()
@@ -23,12 +24,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  add('DISPOSITIVOS',s.cvcSim?'CVC: '+[s.cvcTxt,s.cvcImplante].filter(Boolean).join(' | '):'',s.svdSim?'SVD: '+s.svdImplante:'',s.sngSim?'SNG: '+s.sngImplante:'',...(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado).map(d=>[d.nome,d.local,d.data].filter(Boolean).join(' | ')))
  add('ANTIBIÓTICOS ATUAIS',...(s.atbSim?s.atbs:[]).filter(a=>a.nome).map(a=>a.nome+' | D1 '+a.data))
  add('ANTIBIÓTICOS PRÉVIOS',...(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome).map(a=>a.nome+' | '+a.data+(a.fim?' A '+a.fim:'')))
- add('CULTURAS',...Object.entries(s.culturas||{}).filter(([,c])=>c.on).map(([nome,c])=>[nome,c.data,c.detalhe].filter(Boolean).join(' | ')),...(s.outrasCulturas||[]).filter(c=>c.texto).map(c=>c.texto))
- add('LABORATÓRIO',s.outrosLaboratorios,[s.hb&&'HB '+s.hb,s.leuco&&'LEUCO '+s.leuco,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio].filter(Boolean).join(' | '))
+ add('CULTURAS',...Object.entries(s.culturas||{}).filter(([,c])=>c.on).map(([nome,c])=>{const p=(s.p6Pendencias||[]).find(p=>p.id==='cultura:'+nome);return [nome,p?.prazo?'SOLICITADA EM '+p.prazo:'',c.data?'COLETADA EM '+c.data:'AGUARDA COLETA',c.detalhe?'RESULTADO: '+c.detalhe:'AGUARDA RESULTADO',c.sensibilidade?'SENSIBILIDADE: '+c.sensibilidade:''].filter(Boolean).join(' | ')}),...(s.outrasCulturas||[]).filter(c=>c.texto).map(c=>c.texto))
+ add('LABORATÓRIO',...(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2).map(h=>['DATA '+h.date,Object.entries(h.values||{}).filter(([,v])=>String(v||'').trim()).map(([k,v])=>k.toUpperCase()+' '+v).join(' | ')].filter(Boolean).join(' | ')),s.outrosLaboratorios,[s.hb&&'HB '+s.hb,s.leuco&&'LEUCO '+s.leuco,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio].filter(Boolean).join(' | '))
  add('EXAMES DE IMAGEM',...(s.examesImagem||[]).filter(e=>e.laudo).map(e=>[e.tipo,e.data,e.laudo].filter(Boolean).join(' | ')),s.rxSim?[s.rxData,s.rxAchados].filter(Boolean).join(' | '):'')
- add('SEGUIMENTO COM ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([nome])=>'EM SEGUIMENTO COM '+nome))
+ add('SEGUIMENTO COM ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([nome,v])=>'EM SEGUIMENTO COM '+nome+' | PARECER'+(v.data?' EM '+v.data:'')+': '+v.conduta))
  add('PROBLEMAS ATIVOS',...(s.p6Problemas||[]).filter(p=>p.status!=='manejado').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),...PROBLEMAS.filter(p=>s.probOverride?.[p.k]&&!s.probResolvido?.[p.k]).map(p=>p.label))
- add('PENDÊNCIAS',...pendenciasAutomaticasP6(s),...(s.p6Pendencias||[]).filter(p=>p.status!=='concluida').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),s.pendOutrasTexto||'')
+ add('PENDÊNCIAS',...Array.from(new Set([...pendenciasVisiveisP6(s).map(p=>[p.nome,p.prazo?'SOLICITADA EM '+p.prazo:'',p.detalhe].filter(Boolean).join(' — ')),...pendenciasAutomaticasP6(s)])),s.pendOutrasTexto||'')
  add('CONDUTAS',...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...(s.condutas||[]))
  return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.map(line=>line.toLocaleUpperCase('pt-BR'))}))
 }
