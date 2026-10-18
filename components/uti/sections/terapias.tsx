@@ -455,7 +455,6 @@ export function ProfilaxiasAtb({ s, set, update, hoje }: SectionProps) {
       <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg SC 24/24h — profilática","Enoxaparina 1 mg/kg SC 12/12h — terapêutica","Enoxaparina 1,5 mg/kg SC 24/24h — terapêutica","Heparina não fracionada 5.000 UI SC 12/12h — profilática","Heparina não fracionada 5.000 UI SC 8/8h — profilática","Heparina não fracionada EV contínua — terapêutica conforme protocolo"]} />
       </YesNo>
-      <EscorePadua />
       {s.tevSim&&<div className="col-span-2"><Field label="Anticoagulação / profilaxia: dose, via e intervalo editáveis"><TextInput value={s.tevTxt} onChange={tevTxt=>set({tevTxt})}/></Field>{/enoxaparina/i.test(s.tevTxt)&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr. Ajuste renal não é automático.</Alert>}</div>}
 
       <YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
