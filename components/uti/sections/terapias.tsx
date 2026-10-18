@@ -1,3 +1,4 @@
+import { AvaliacaoProfilaxiasP6 } from './avaliacao-profilaxias-p6'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { useState } from 'react'
@@ -445,11 +446,12 @@ function EscorePadua() {
   </details>
 }
 
-export function ProfilaxiasAtb({ s, set, hoje }: SectionProps) {
+export function ProfilaxiasAtb({ s, set, update, hoje }: SectionProps) {
   const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
+      <AvaliacaoProfilaxiasP6 s={s} update={update}/>
       <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <SelectInput value={s.tevTxt} onChange={(tevTxt)=>set({tevTxt})} placeholder="Selecione a dose" options={["Enoxaparina 40 mg SC 24/24h — profilática","Enoxaparina 1 mg/kg SC 12/12h — terapêutica","Enoxaparina 1,5 mg/kg SC 24/24h — terapêutica","Heparina não fracionada 5.000 UI SC 12/12h — profilática","Heparina não fracionada 5.000 UI SC 8/8h — profilática","Heparina não fracionada EV contínua — terapêutica conforme protocolo"]} />
       </YesNo>
