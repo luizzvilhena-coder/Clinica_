@@ -776,6 +776,25 @@ export function resize<T>(list: T[], size: number, make: () => T): T[] {
 
 export { emptyAtb }
 
+/** Pendências derivadas: não grava duplicatas e desaparece quando o resultado é registrado. */
+export function pendenciasAutomaticasP6(s:LeitoState):string[] {
+ const fmt=(d:string)=>d&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
+ const itens:string[]=[]
+ for(const [nome,c] of Object.entries(s.culturas||{})){
+  if(!c.on||!c.data)continue
+  const resultado=(c.detalhe||'').trim()
+  if(!resultado||/^(pendente|aguard|em andamento|em an[aá]lise|sem resultado|n[aã]o liberado)/i.test(resultado))
+   itens.push('AGUARDA RESULTADO DE '+nome.toUpperCase()+' COLETADA EM '+fmt(c.data))
+ }
+ for(const [nome,d] of Object.entries(s.avaliacaoPreviaDetalhes||{})){
+  if(d.solicitacao&&!d.conduta?.trim())itens.push('AGUARDA AVALIAÇÃO DA '+nome.toUpperCase()+' SOLICITADA EM '+fmt(d.solicitacao))
+ }
+ for(const x of s.examesImagem||[]){
+  if(x.solicitado&&!x.laudo?.trim())itens.push('AGUARDA '+x.tipo.toUpperCase()+' SOLICITADO EM '+fmt(x.data))
+ }
+ return [...new Set(itens)]
+}
+
 /** Condutas derivadas do setor e de avaliações registradas; não altera dados manuais. */
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
