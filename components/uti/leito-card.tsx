@@ -14,7 +14,7 @@ import {
 } from '@/lib/uti'
 import { Checkout } from './sections/checkout'
 import { Desfecho } from './sections/desfecho'
-import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
+import { TTL_MS, formatRemaining, loadLeito, normalizeLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Identificacao } from './sections/identificacao'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
@@ -66,7 +66,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
-          setState(remote?.dados||createLeito())
+          setState(normalizeLeito(remote?.dados))
           setSavedAt(remote?.dados?Number(remote.saved_at):null)
           setModifiedAt(remote?.dados?Date.now():0)
           setSyncStatus('salvo')
@@ -79,11 +79,12 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         readyRef.current=true
         if(remote?.dados && (!stored || remoteModified>=currentModified)){
           versionRef.current=Number(remote.versao)||0
-          setState(remote.dados)
-          stateRef.current=remote.dados
+          const normalized = normalizeLeito(remote.dados)
+          setState(normalized)
+          stateRef.current=normalized
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
-          saveLeito(numero,remote.dados,Number(remote.saved_at))
+          saveLeito(numero,normalized,Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
         }else if(stored && (!remote?.dados || currentModified>remoteModified)){
