@@ -130,7 +130,7 @@ export function montarPassagem(hoje:string,setor:string,premium=false):PassagemE
    const stored=loadLeito(i+1)
    if(!stored)return null
    const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor,premium),'text/html')
-   const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
+   const columns=Array.from(doc.querySelectorAll('.col')).flatMap(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
     let label=''
@@ -139,7 +139,9 @@ export function montarPassagem(hoje:string,setor:string,premium=false):PassagemE
      if(el.tagName==='B'){label=text;continue}
      if(text){entries.push({label,text});label=''}
     }
-    return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
+    const grupos:{title:string;entries:{label:string;text:string}[]}[]=[]
+    for(const item of entries){const rotulo=item.label.trim();if(rotulo||!grupos.length)grupos.push({title:(rotulo||title).toLocaleUpperCase('pt-BR'),entries:[]});grupos[grupos.length-1].entries.push({label:'',text:item.text.toLocaleUpperCase('pt-BR')})}
+    return grupos.filter(g=>!/^(SINAIS VITAIS|PRESCRIÇÃO)$/i.test(g.title))
    })
    return {title:('Leito '+String(i+1).padStart(2,'0')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)

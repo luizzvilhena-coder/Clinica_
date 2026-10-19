@@ -466,7 +466,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje }: SectionProps) {
       <div className="space-y-1">
         <details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
-          <div className="mt-1"><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
+          <div className="mt-2"><button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="mb-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{if(!window.confirm("Transferir TODOS os antibióticos atuais para prévios e liberar o esquema atual?"))return;update(st=>{const atuais=st.atbs.filter(a=>a.nome.trim());if(!atuais.length)return st;return {...st,atbsPrev:[...st.atbsPrev.filter(a=>a.nome.trim()),...atuais.map(a=>({...a,fim:a.fim||hoje}))],atbPrevSim:true,atbs:[emptyAtb()],atbSim:true}})}}>Transferir atuais para prévios</button><YesNo label="Antibióticos atuais" value={s.atbSim} onChange={(atbSim)=>set({atbSim})}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
