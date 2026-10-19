@@ -228,7 +228,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
           </div>
           <button type="button" disabled={!verbo.trim()||!complemento.trim()} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:String(Date.now()),nome:(verbo.trim()+' '+complemento.trim()).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]});setComplemento('')}}>+ Adicionar</button>
         </div>
-        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
+        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer text-sm font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
       </div>
     </Section>
   )
@@ -274,20 +274,20 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
   return (
     <Section index={7} title="Problemas Ativos">
       {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
-      <div className="rounded border p-2 space-y-2 text-xs">
+      <div className="rounded border p-2 space-y-2 text-sm">
         <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="rounded border px-2" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button></div>
         {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button></div></details>)}
         <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button>
       </div>
-      <ul className="grid grid-cols-2 gap-2 items-start [&>li]:min-w-0">
+      <ul className="grid grid-cols-2 gap-1.5 items-start [&>li]:min-w-0 [&_label]:text-sm [&_label]:leading-snug>
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
-            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 rounded-md border border-border/50 px-2 py-2.5 "+(PROBLEMAS.indexOf(p)%4===0||PROBLEMAS.indexOf(p)%4===3?"bg-sky-100/50 dark:bg-sky-950/30":"bg-amber-50/70 dark:bg-amber-950/20"):"hidden"}>
+            <li key={p.k} className={catalogoProblemas||ativo?"flex min-w-0 flex-col gap-1 rounded-md border border-border/50 px-2 py-1.5 "+(PROBLEMAS.indexOf(p)%4===0||PROBLEMAS.indexOf(p)%4===3?"bg-sky-100/50 dark:bg-sky-950/30":"bg-amber-50/70 dark:bg-amber-950/20"):"hidden"}>
               <div className="flex flex-wrap items-start gap-1">
                 <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox
@@ -302,7 +302,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                   >
                     {p.k === 'dhel' && dhelAlteracoes.length ? `DHEL — ${dhelAlteracoes.join(', ')}` : p.label}
                     {auto[p.k] && <AutoTag />}
-                    {ativo && detalheLaboratorialProblema(s,p.k) && <span className="block text-[9px] font-semibold text-destructive">{detalheLaboratorialProblema(s,p.k)}</span>}
+                    {ativo && detalheLaboratorialProblema(s,p.k) && <span className="block text-xs font-semibold text-destructive">{detalheLaboratorialProblema(s,p.k)}</span>}
                   </Checkbox>
                 </div>
                 {ativo && (

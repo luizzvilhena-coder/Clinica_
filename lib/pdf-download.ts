@@ -48,7 +48,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   let inLab=false
   let inAccent=false
   for(const e of c.entries){
-   if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=['sinais vitais','prescrição'].includes(e.label.toLowerCase())}
+   if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=e.label.toLowerCase()==='prescrição'}
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
    if(e.label&&lines.length&&c.title.toLocaleUpperCase('pt-BR')!=='IDENTIFICAÇÃO')lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
@@ -58,13 +58,13 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   return {title:c.title.toLocaleUpperCase('pt-BR'),lines}
  })}))
  const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
- const headerH=26,blockHeader=43,bottom=18
+ const headerH=24,blockHeader=43,bottom=18
  const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
  let current:typeof pages[number]=[],used=headerH
  for(const bed of prepared){
   const count=countLines(bed)
   // Two beds per page at most. A long bed occupies its own page.
-  const normalLineH=15
+  const normalLineH=12
   const fullHeight=blockHeader+count*normalLineH+6
   if(current.length && (current.length>=2 || used+fullHeight>H-bottom)){
    pages.push(current);current=[];used=headerH
@@ -75,7 +75,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   const lineH=Math.min(normalLineH,available/count)
   const height=blockHeader+count*lineH+6
   current.push({title:bed.title,cols:bed.cols,top:used,height,lineH})
-  used+=height+12
+  used+=height+6
   if(lineH<11){pages.push(current);current=[];used=headerH}
  }
  if(current.length)pages.push(current)

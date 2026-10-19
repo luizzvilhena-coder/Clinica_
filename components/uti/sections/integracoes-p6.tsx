@@ -52,7 +52,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
 {(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>
  <div className="mt-2 grid grid-cols-3 gap-2 [&>*]:min-w-0">
  <Escolha nome="Forma de eliminação" valor={x.viaUrinaria||(svd?'SVD':'')} opcoes={['SVD','Espontânea','Fralda','Nefrostomia','Não quantificada']} onChange={v=>patch({viaUrinaria:v})}/>
- <Escolha nome="Padrão urinário" valor={x.padraoUrinario||''} opcoes={['Preservada','Oligúria','Anúria','Não quantificada']} onChange={v=>patch({padraoUrinario:v})}/>
+ <Escolha nome="Padrão urinário" valor={x.padraoUrinario||''} opcoes={['Preservada','Poliúria','Oligúria','Anúria','Não quantificada']} onChange={v=>patch({padraoUrinario:v})}/>
  <Escolha nome="Aspecto" valor={x.aspectoUrinario||''} opcoes={['Clara','Escura','Colúrica','Com grumos','Sem grumos','Hematúrica','Turva','Outro']} onChange={v=>patch({aspectoUrinario:v})}/>
  <Campo nome="Diurese medida (mL)" type="number" valor={s.svdDebito||''} onChange={v=>set({svdDebito:v})}/>
  <Campo nome="Balanço hídrico (mL)" valor={s.balanco||''} onChange={v=>set({balanco:v})}/>

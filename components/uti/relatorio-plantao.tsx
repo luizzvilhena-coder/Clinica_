@@ -120,7 +120,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Especialidades</b>${ul(especialistas)}<b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}${premium?`<b>SINAIS VITAIS</b><div class="sv-destaque" style="display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px;border:1px solid #b7cce0;border-radius:7px;background:#eff6ff">${sinaisResumo(s).map(([k,v])=>`<p><strong>${k}</strong> ${e(v)}</p>`).join("")}</div>`:""}</div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Especialidades</b>${ul(especialistas)}<b>Pendências</b>${ul(pend)}<b>Metas</b>${ul((s.metas||[]).filter(Boolean))}<b>Sinais vitais</b>${ul(sinaisResumo(s).map(([k,v])=>k+" — "+v))}</div>
  <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
@@ -130,7 +130,7 @@ export function montarPassagem(hoje:string,setor:string,premium=false):PassagemE
    const stored=loadLeito(i+1)
    if(!stored)return null
    const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor,premium),'text/html')
-   const columns=Array.from(doc.querySelectorAll('.col')).flatMap(col=>{
+   const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
     let label=''
@@ -139,9 +139,7 @@ export function montarPassagem(hoje:string,setor:string,premium=false):PassagemE
      if(el.tagName==='B'){label=text;continue}
      if(text){entries.push({label,text});label=''}
     }
-    const grupos:{title:string;entries:{label:string;text:string}[]}[]=[]
-    for(const item of entries){const rotulo=item.label.trim();if(rotulo||!grupos.length)grupos.push({title:(rotulo||title).toLocaleUpperCase('pt-BR'),entries:[]});grupos[grupos.length-1].entries.push({label:'',text:item.text.toLocaleUpperCase('pt-BR')})}
-    return grupos.filter(g=>!/^(SINAIS VITAIS|PRESCRIÇÃO)$/i.test(g.title))
+    return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
    })
    return {title:('Leito '+String(i+1).padStart(2,'0')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
