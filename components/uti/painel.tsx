@@ -8,7 +8,7 @@ import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } fr
 import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, itemDeHorario, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
-import { PremiumAccess, usePremium } from './premium-access'
+import { usePremium } from './premium-access'
 import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
 import { PendenciasPopup } from './pendencias-popup'
@@ -267,7 +267,7 @@ export function Painel() {
             <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{if(ev.target.value==='Enfermaria'){window.location.href='/enfermaria';return}setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option><option value="Enfermaria">Enfermaria</option></select></Field>
           </div>
         </section>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><PremiumAccess />{premium&&<LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/>}</div>
+        {premium&&<LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/> }
         {premium&&<ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/>}
         <section className="rounded-lg border border-border bg-card px-2 py-2">
           <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos</h2>
