@@ -30,7 +30,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  add('SEGUIMENTO COM ESPECIALISTAS',...Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([nome,v])=>'EM SEGUIMENTO COM '+nome+' | PARECER'+(v.data?' EM '+v.data:'')+': '+v.conduta))
  add('PROBLEMAS ATIVOS',...(s.p6Problemas||[]).filter(p=>p.status!=='manejado').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),...PROBLEMAS.filter(p=>s.probOverride?.[p.k]&&!s.probResolvido?.[p.k]).map(p=>p.label))
  const pendencias=pendenciasVisiveisP6(s); const vistos=new Set<string>(); const unicas=pendencias.filter(p=>{const chave=p.nome.toUpperCase().replace(/\s+/g,' ').trim();if(vistos.has(chave))return false;vistos.add(chave);return true})
- add('PENDÊNCIAS',...unicas.map(p=>[p.nome,p.prazo?'SOLICITADA EM '+p.prazo:'',p.detalhe].filter(Boolean).join(' — ')))
+ add('PENDÊNCIAS',...unicas.map(p=>[p.nome,p.prazo?'SOLICITADA EM '+p.prazo:'',p.detalhe].filter(Boolean).join(' — ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('CONDUTAS',...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...(s.condutas||[]))
  return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.flatMap(line=>line.split(/\r?\n/).map(t=>t.trim()).filter(Boolean).map(t=>'- '+t.replace(/^[-•]\s*/, '').toLocaleUpperCase('pt-BR')))}))
 }

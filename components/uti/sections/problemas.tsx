@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { Alert, Checkbox, Field, Section, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { NumberedList } from './prescricao'
+import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
 
 const AutoTag = () => (
   <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
@@ -52,7 +53,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
         <Field label="Avaliação / recomendações"><TextArea value={rascunho.conduta} onChange={conduta=>setRascunho(v=>({...v,conduta}))} placeholder="Descreva a avaliação..."/></Field>
         <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" onClick={()=>{const nome=edit;update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:true},avaliacaoPreviaDetalhes:{...st.avaliacaoPreviaDetalhes,[nome]:{...rascunho,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR')}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+nome&&rascunho.conduta.trim()?{...p,status:'Concluída'}:p)}));setEdit(null)}}>Confirmar</button>
         <button type="button" className="rounded border px-3 py-1.5" onClick={()=>setEdit(null)}>Cancelar</button>
-        {confirmadas.includes(edit)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const nome=edit;update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:false}}));setEdit(null)}}>Excluir</button>}</div>
+        {confirmadas.includes(edit)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const nome=edit;update(st=>({...st,avaliacaoPreviaEspecialistas:{...st.avaliacaoPreviaEspecialistas,[nome]:false},p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+nome)}));setEdit(null)}}>Excluir</button>}</div>
       </div>}
       <p className="text-[10px] text-muted-foreground">O parecer detalhado permanece exclusivamente neste tópico; resumos mostram apenas a especialidade.</p>
     </div>
@@ -212,13 +213,13 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
 }
 
   const auto = computeAutoPendencias(s, hoje)
-  const automaticasP6=pendenciasAutomaticasP6(s)
+  const automaticasP6=pendenciasVisiveisP6(s)
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
     <Section index={8} title="Pendências">
       <div className="rounded-md border border-border p-2 space-y-2 text-xs">
-        {automaticasP6.map(p=><div key={p} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold">{p}</div>)}
+        {automaticasP6.filter(p=>p.origem!=="registro").map(p=><div key={p.id} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold">{p.nome}</div>)}
         <div className="space-y-1 rounded border border-border/70 p-2">
           <strong className="text-[11px]">Montar pendência na mesma linha</strong>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-1.5">
@@ -227,7 +228,7 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
           </div>
           <button type="button" disabled={!verbo.trim()||!complemento.trim()} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:String(Date.now()),nome:(verbo.trim()+' '+complemento.trim()).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]});setComplemento('')}}>+ Adicionar</button>
         </div>
-        {(s.p6Pendencias||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
+        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
       </div>
     </Section>
   )
