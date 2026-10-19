@@ -55,6 +55,15 @@ function suggested(key:string,raw:string):string {
  default:return ''
  }}
 const valid=(key:string,value:string)=>groups.flatMap(g=>g.items).find(x=>x.key===key)?.options.find(o=>o[0]===value)
+export function pontuacaoSaps3(s:LeitoState):number|null {
+ const v=s.saps3||{}
+ const all=groups.flatMap(g=>g.items)
+ if(all.some(item=>!valid(item.key,v[item.key]||'')))return null
+ if(v.comorbidityReviewed!=='yes'||v.reasonReviewed!=='yes'||v.infectionReviewed!=='yes')return null
+ if(v.surgery!=='none'&&!valid('site',v.site||''))return null
+ const subtotal=(index:number)=>groups[index].items.reduce((sum,item)=>sum+(item.key==='site'&&v.surgery==='none'?0:(valid(item.key,v[item.key]||'')?.[2]||0)),0)+flags.filter(f=>f.group===index&&v[f.key]==='yes').reduce((sum,f)=>sum+f.points,0)
+ return 16+subtotal(0)+subtotal(1)+subtotal(2)+(v.rhythm==='yes'&&v.seizures==='yes'?5:0)
+}
 export function Saps3({s,set}:Props){
  const v=s.saps3||{}
  const first=[...(s.labHistory||[])].filter(x=>x.date).sort((a,b)=>a.date.localeCompare(b.date))[0]
