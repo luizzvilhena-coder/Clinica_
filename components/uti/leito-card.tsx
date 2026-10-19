@@ -358,7 +358,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
 
       <div id={bodyId} hidden={!open} className="p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
-          <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
+          <button type="button" className="rounded-md border border-emerald-600/50 bg-emerald-600/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <a href={"/historico/"+numero} className="rounded-md border px-3 py-2 font-semibold">Histórico do leito / Administrar</a>
           <button type="button" className="rounded-md border border-sky-500/50 bg-sky-500/10 px-3 py-2 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
           <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
