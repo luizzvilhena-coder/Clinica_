@@ -38,7 +38,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
   const tfg = calcTfg(s)
   const [dataColeta,setDataColeta] = useState(()=>new Date().toISOString().slice(0,10))
   const [mostrarHistorico,setMostrarHistorico] = useState(false)
-  const [culturaSelecionada,setCulturaSelecionada] = useState<string>(CULTURAS[0])
+  const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
   const [culturaAberta,setCulturaAberta] = useState(false)
   const [dataSolicitacaoCultura,setDataSolicitacaoCultura] = useState(()=>new Date().toISOString().slice(0,10))
   const [dataConfirmacaoColeta,setDataConfirmacaoColeta] = useState(()=>new Date().toISOString().slice(0,10))
@@ -51,10 +51,10 @@ export function Laboratorio({ s, set, update }: SectionProps) {
       <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
         <strong className="text-xs">Culturas · cadastro compacto</strong>
         <div className="flex items-center gap-2">
-          <select aria-label="Selecionar cultura" className="min-w-0 flex-1 rounded border border-border bg-background p-2 text-xs" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(true)}}>{CULTURAS.map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select>
-          <button type="button" className="rounded bg-primary px-2 py-1.5 text-xs text-primary-foreground" onClick={()=>setCulturaAberta(true)}>+ Adicionar</button>
+          <select aria-label="Selecionar cultura" className="min-w-0 flex-1 rounded border border-border bg-background p-2 text-xs" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(true)}}><option value="">Selecione uma cultura</option>{CULTURAS.map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select>
+          <button type="button" className="rounded bg-primary px-2 py-1.5 text-xs text-primary-foreground" onClick={()=>{if(culturaSelecionada)setCulturaAberta(true)}} disabled={!culturaSelecionada}>+ Adicionar</button>
         </div>
-        {culturaAberta&&(()=>{
+        {culturaAberta&&Boolean(culturaSelecionada)&&(()=>{
           const cultura=s.culturas[culturaSelecionada]??{on:false,detalhe:'',data:'',sensibilidade:''}
           const patch=(alteracao:Partial<typeof cultura>)=>update(st=>({...st,culturas:{...st.culturas,[culturaSelecionada]:{...st.culturas[culturaSelecionada],...alteracao,on:true}}}))
           const confirmado=cultura.coletaConfirmada===true||(cultura.coletaConfirmada===undefined&&Boolean(cultura.data))
