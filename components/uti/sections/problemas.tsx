@@ -287,7 +287,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
           const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
-            <li key={p.k} className={catalogoProblemas || ativo ? ['flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1.5', (PROBLEMAS.indexOf(p) % 4 === 0 || PROBLEMAS.indexOf(p) % 4 === 3) ? 'bg-sky-100/50 dark:bg-sky-950/30' : 'bg-amber-50/70 dark:bg-amber-950/20'].join(' ') : 'hidden'}>
+            <li key={p.k} className={catalogoProblemas || ativo ? 'flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1.5 bg-sky-100/50 dark:bg-sky-950/30' : 'hidden'}>
               <div className="flex flex-wrap items-start gap-1">
                 <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox
