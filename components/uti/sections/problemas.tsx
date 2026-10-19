@@ -399,28 +399,12 @@ export function Metas({ s, update }: SectionProps) {
   </Section>
 }
 
-export function Condutas({ s, update, setor = 'UTI' }: SectionProps & { setor?: string }) {
- const [lote,setLote]=useState('')
- const [abertas,setAbertas]=useState<Record<string,boolean>>({})
+export function Condutas({s,update,setor='UTI'}:SectionProps & {setor?:string}){
  const automaticas=condutasAutomaticas(s,setor).filter(t=>s.condutasEditadas?.[t]!=='')
  const manuais=(s.condutas||[]).filter(Boolean)
- const salvarManuais=(lista:string[])=>update(st=>({...st,condutas:lista.filter(Boolean)}))
- const alternar=(id:string)=>setAbertas(v=>({...v,[id]:!v[id]}))
- return <Section index={9} title="Condutas">
-   <div className="mb-2 space-y-2 rounded border p-2">
-     <textarea aria-label="Colar várias condutas" value={lote} onChange={e=>setLote(e.target.value)} rows={3} placeholder="Cole uma conduta por linha" className="w-full rounded border bg-background p-2 text-xs"/>
-     <button type="button" disabled={!lote.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-50" onClick={()=>{const novas=lote.split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/,'').trim().toLocaleUpperCase('pt-BR')).filter(Boolean);salvarManuais([...manuais,...novas]);setLote('')}}>Adicionar condutas</button>
-   </div>
-   <div className="space-y-1">
-    {automaticas.map((texto,i)=><div key={texto} className="rounded border p-1.5">
-      <div className="flex items-center gap-2"><button type="button" className="min-w-0 flex-1 text-left text-xs font-semibold" onClick={()=>alternar('auto:'+texto)}>{i+1}. {abertas['auto:'+texto]?'▾':'▸'} {(s.condutasEditadas?.[texto]??texto).slice(0,110)}</button><button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:''}}))}>Excluir</button></div>
-      {abertas['auto:'+texto]&&<TextArea compact aria-label={'Conduta automática '+(i+1)} value={s.condutasEditadas?.[texto]??texto} onChange={v=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}/>}
-    </div>)}
-    {manuais.map((texto,i)=><div key={i} className="rounded border p-1.5">
-      <div className="flex items-center gap-2"><button type="button" className="min-w-0 flex-1 text-left text-xs font-semibold" onClick={()=>alternar('manual:'+i)}>{automaticas.length+i+1}. {abertas['manual:'+i]?'▾':'▸'} {texto.slice(0,110)}</button><button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>{salvarManuais(manuais.filter((_,j)=>j!==i));setAbertas({})}}>Excluir</button></div>
-      {abertas['manual:'+i]&&<textarea aria-label={'Conduta '+(automaticas.length+i+1)} className="mt-1 w-full rounded border bg-background p-2 text-xs" rows={2} value={texto} onChange={e=>salvarManuais(manuais.map((t,j)=>j===i?e.target.value:t))}/>}
-    </div>)}
-    <button type="button" className="rounded border px-3 py-1.5 text-xs" onClick={()=>{salvarManuais([...manuais,'NOVA CONDUTA']);setAbertas(v=>({...v,['manual:'+manuais.length]:true}))}}>+ Nova conduta</button>
-   </div>
- </Section>
+ const salvar=(lista:string[])=>update(st=>({...st,condutas:lista.filter(Boolean)}))
+ return <Section index={9} title="Condutas"><div className="space-y-2">
+ {automaticas.map((texto,i)=><div key={texto} className="flex items-start gap-2"><span className="w-6 shrink-0 pt-2 text-xs">{i+1}.</span><div className="min-w-0 flex-1"><TextArea compact aria-label={'Conduta automática '+(i+1)} value={s.condutasEditadas?.[texto]??texto} onChange={v=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}/></div><button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:''}}))}>Excluir</button></div>)}
+ {[...manuais,''].map((texto,i)=><div key={i} className="flex items-start gap-2"><span className="w-6 shrink-0 pt-2 text-xs">{automaticas.length+i+1}.</span><textarea aria-label={'Conduta '+(automaticas.length+i+1)} rows={2} placeholder="Digite ou cole uma conduta..." className="min-w-0 flex-1 rounded border bg-background p-2 text-xs" value={texto} onChange={ev=>{const v=ev.target.value;if(i===manuais.length){if(v.trim())salvar([...manuais,v])}else salvar(manuais.map((x,j)=>j===i?v:x))}}/>{i<manuais.length&&<button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>salvar(manuais.filter((_,j)=>j!==i))}>Excluir</button>}</div>)}
+ </div></Section>
 }
