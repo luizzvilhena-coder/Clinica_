@@ -1,4 +1,5 @@
-import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'\n'use client'
+'use client'
+import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
