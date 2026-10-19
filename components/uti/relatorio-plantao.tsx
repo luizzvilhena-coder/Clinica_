@@ -1,4 +1,4 @@
-'use client'
+import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'\n'use client'
 import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
@@ -96,10 +96,8 @@ const sinaisResumo=(s:LeitoState)=>{
  return [['PA',pa],['TAX',tax],['FC',fc],['DU',du?du+' mL':'—'],['GC',gc.trim()],['BH',s.balanco||'—'],['EVAC',ev]] as Array<[string,string]>
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
- const especialistas=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>!!v.conduta?.trim()).map(([nome])=>`EM SEGUIMENTO COM ${nome}`)
- const pendNovas=(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída').map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
- const pendAntigas=PENDENCIAS.filter(nome=>isPendenciaAtiva(s,nome,hoje))
- const pend=[...new Set([...pendNovas,...pendAntigas,...pendenciasAutomaticasP6(s)])]
+ const especialistas=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,v])=>s.avaliacaoPreviaEspecialistas?.[nome]&&!!v.conduta?.trim()).map(([nome,v])=>[nome.toLocaleUpperCase('pt-BR'),v.data?dataExt(v.data):'',v.conduta.trim()].filter(Boolean).join(' — '))
+ const pend=pendenciasVisiveisP6(s).map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
   const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})

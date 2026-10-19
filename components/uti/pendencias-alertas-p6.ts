@@ -9,7 +9,7 @@ export function pendenciasVisiveisP6(s:LeitoState|null|undefined):PendenciaVisiv
  for(const [nome,c] of Object.entries(s.culturas||{}))if(c?.on&&!c.detalhe?.trim())adicionar({id:'cultura:'+nome,nome:(((c.coletaConfirmada===true||(c.coletaConfirmada===undefined&&Boolean(c.data)))?'AGUARDA RESULTADO DE ':'AGUARDA COLETA DE ')+nome).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:(s.p6Pendencias||[]).find(p=>p.id==='cultura:'+nome)?.prazo||c.solicitacao||'',status:'Pendente',origem:'cultura'})
  for(const [nome,ativo] of Object.entries(s.avaliacaoPreviaEspecialistas||{}))if(ativo&&!s.avaliacaoPreviaDetalhes?.[nome]?.conduta?.trim())adicionar({id:'especialista:'+nome,nome:('AGUARDA AVALIAÇÃO DA '+nome).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:s.avaliacaoPreviaDetalhes?.[nome]?.solicitacao||'',status:'Pendente',origem:'especialista'})
  for(const exame of s.examesImagem||[])if(exame.solicitado&&!exame.laudo?.trim())adicionar({id:'imagem:'+exame.id,nome:('AGUARDA '+exame.tipo).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:exame.data||'',status:'Pendente',origem:'imagem'})
- for(const [nome,ativo] of Object.entries(s.pendencias||{}))if(ativo)adicionar({id:'legado:'+nome,nome:nome.toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente',origem:'legado'})
+ // Pendências legadas não entram no relatório quando o cadastro P6 já está em uso.\n if(!(s.p6Pendencias||[]).length)for(const [nome,ativo] of Object.entries(s.pendencias||{}))if(ativo)adicionar({id:'legado:'+nome,nome:nome.toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente',origem:'legado'})
  return itens
 }
 export function alertasTopicosP6(s:LeitoState|null|undefined):Record<string,string[]>{
