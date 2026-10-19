@@ -6,10 +6,10 @@ import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
 type Sec={heading:string;lines:string[]}
 const val=(x:unknown)=>String(x??'').trim()
-const fmt=(d:string)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
+const fmt=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
 export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  const x=s as Extra,ultima=x.evolucoesEstruturadasP6?.at(-1),secoes:Sec[]=[]
- secoes.push({heading:'EVOLUÇÃO MÉDICA - '+(setor||'SALA VERMELHA').toLocaleUpperCase('pt-BR')+' - '+(s as unknown as {turno?:string}).turno?.toLocaleUpperCase('pt-BR')?.trim()+' - '+fmt(hoje),lines:[]})
+ secoes.push({heading:'EVOLUÇÃO MÉDICA - '+(setor||'SALA VERMELHA').toLocaleUpperCase('pt-BR')+' - '+((s as unknown as {turno?:string}).turno||'DIURNO').toLocaleUpperCase('pt-BR')+' - '+fmt(hoje),lines:[]})
  const add=(heading:string,...lines:string[])=>{const validas=lines.map(val).filter(Boolean);if(validas.length)secoes.push({heading,lines:validas})}
  add('IDENTIFICAÇÃO', [s.nomeCompleto||s.iniciais,s.idade&&s.idade+' ANOS',s.prontuario&&'PRONTUÁRIO '+s.prontuario,''].filter(Boolean).join(' | '))
  add('HIPÓTESES DIAGNÓSTICAS',s.diag,s.diagSecundaria||'')
