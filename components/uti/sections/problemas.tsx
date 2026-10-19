@@ -383,11 +383,20 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 }
 
 export function Metas({ s, update }: SectionProps) {
-  return (
-    <Section index={10} title="Metas">
-      <NumberedList wide items={s.metas} label="Meta" onChange={(i, v) => update((p) => ({ ...p, metas: setGrowingList(p.metas, i, v) }))} />
-    </Section>
-  )
+  type MetaP6={id:string;descricao:string;data:string;alcancada:boolean}
+  const atual=s as typeof s & {metasHistoricoP6?:MetaP6[]}
+  const metas=atual.metasHistoricoP6||[]
+  const alterar=(id:string, patch:Partial<MetaP6>)=>update(st=>({...st,metasHistoricoP6:((st as typeof atual).metasHistoricoP6||[]).map(m=>m.id===id?{...m,...patch}:m)}))
+  return <Section index={10} title="Metas">
+    <div className="space-y-2">
+      {metas.map((m,i)=><div key={m.id} className="rounded border border-border p-2">
+        <div className="mb-1 flex items-center gap-2 text-xs"><strong>{i+1}.</strong><label className="flex items-center gap-1"><input type="checkbox" checked={m.alcancada} onChange={e=>alterar(m.id,{alcancada:e.target.checked})}/>Meta alcançada</label><span className="text-muted-foreground">{m.alcancada?'ALCANÇADA':'PENDENTE'}</span></div>
+        <textarea aria-label={'Descrição da meta '+(i+1)} className="w-full rounded border bg-background p-2 text-xs" rows={2} value={m.descricao} onChange={e=>alterar(m.id,{descricao:e.target.value})}/>
+        <label className="flex items-center gap-2 text-xs">Inclusão <input type="date" className="rounded border bg-background p-1" value={m.data} onChange={e=>alterar(m.id,{data:e.target.value})}/></label>
+      </div>)}
+      <button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={()=>update(st=>({...st,metasHistoricoP6:[...((st as typeof atual).metasHistoricoP6||[]),{id:Date.now().toString(36),descricao:'',data:new Date().toLocaleDateString('en-CA'),alcancada:false}]}))}>+ Adicionar meta</button>
+    </div>
+  </Section>
 }
 
 export function Condutas({ s, update, setor = 'UTI' }: SectionProps & { setor?: string }) {
