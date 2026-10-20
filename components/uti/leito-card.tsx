@@ -31,6 +31,11 @@ import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } 
 
 // Dados importados de versões anteriores podem conter apenas a identificação.
 // Completar a estrutura antes de renderizar evita erro em .map/.filter nos tópicos.
+function leitoTemPendencias(dados:LeitoState){
+ const alerts=alertasTopicosP6(dados)
+ return Object.keys(alerts).length>0 || !dados.nomeCompleto?.trim() || !dados.prontuario?.trim() || !dados.dataNascimento?.trim() || !dados.diag?.trim()
+}
+
 function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  const base=createLeito()
  if(!dados || typeof dados!=='object')return base
@@ -58,6 +63,32 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const alertas=alertasTopicosP6(s)
+    root.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{
+      const summary=details.querySelector<HTMLElement>(':scope > summary')
+      if(!summary)return
+      const id=details.id
+      const pending = (
+        (id.endsWith('-topico-1') && (!s.nomeCompleto?.trim() || !s.prontuario?.trim() || !s.dataNascimento?.trim() || !s.diag?.trim())) ||
+        (id.endsWith('-topico-saps3') && !s.saps3) ||
+        (id.endsWith('-topico-7') && (!s.fc?.trim() || !s.pa?.trim() || !s.temp?.trim())) ||
+        Object.keys(alertas).length>0 && (id.includes('-topico-13') || id.includes('-topico-14') || id.includes('-topico-15'))
+      )
+      const old=summary.querySelector<HTMLElement>('[data-p6-topic-star]')
+      if(old)old.remove()
+      if(pending){
+        const star=document.createElement('span')
+        star.dataset.p6TopicStar='true'
+        star.className='ml-1 font-bold text-red-600'
+        star.title='Preenchimento pendente neste tópico'
+        star.textContent='*'
+        summary.appendChild(star)
+      }
+    })
+  },[s])
   useEffect(()=>{
     const fecharEmCascata=(e:KeyboardEvent)=>{
       if(e.key!=='Escape'||!open)return
@@ -345,7 +376,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
             {String(numero).padStart(2, '0')}
           </span>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-            <span className="truncate text-xs font-semibold tracking-wide sm:text-sm">{primeiroNome||s.iniciais||'Leito livre'}{Object.keys(alertasTopicosP6(s)).length>0&&<span className="ml-1 font-bold text-red-600" title="Informações pendentes neste leito">*</span>}</span>
+            <span className="truncate text-xs font-semibold tracking-wide sm:text-sm">{primeiroNome||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
             <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos:''}
             </span>
