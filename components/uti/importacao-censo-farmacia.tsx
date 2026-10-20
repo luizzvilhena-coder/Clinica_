@@ -78,7 +78,9 @@ export function ImportacaoCensoFarmacia({ onSaved }: { onSaved: () => void }) {
   }
 
   const importarPaciente = (p: PacienteImportado, numero: number, dadosExtra?: Partial<import('@/lib/uti').LeitoState>) => {
-    const detail: any = { numero, dados: { ...identidadeImportada(p), ...dadosExtra } }
+    const importado = (p as PacientePlanilha).dados || {}
+    const identidade = p.nomeCompleto && p.nomeCompleto !== 'Texto importado' ? identidadeImportada(p) : {}
+    const detail: any = { numero, dados: { ...identidade, ...importado, ...dadosExtra } }
     window.dispatchEvent(new CustomEvent('uti:importar-identificacao', { detail }))
     if (detail.resultado?.ok === false) setErro(`Leito ${numero}: ${detail.resultado.erro}`)
   }

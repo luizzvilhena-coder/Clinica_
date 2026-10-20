@@ -108,7 +108,6 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
     return matches.at(-1)?.[1]?.trim() || ''
   }
   const nome = get('nome(?: completo)?(?: do paciente)?', 'paciente')
-  if (!nome) return { pacientes: [], avisos: ['Não encontrei “Nome” ou “Paciente”. Mantenha os rótulos no texto colado.'] }
   const linha = (...labels: string[]) => get(...labels)
   const data = (v: string) => { const m = v.match(/(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : '' }
   const sexoTexto = norm(linha('sexo', 'gênero'))
@@ -126,6 +125,11 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   for (const [key, labels] of extra) { const v = linha(...labels); if (v) Object.assign(dados as Record<string, unknown>, { [key]: v.replace(/\s*(?:%|ml|mg\/dl|°c|irpm)$/i, '').replace(',', '.') }) }
   const presc = original.match(/(?:prescrição|prescricao|prescritos)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:evolução|evolucao|exame físico|exame fisico|laboratório|laboratorio)\b|$)/i)?.[1]?.trim()
   if (presc) dados.prescManual = presc.split(/\n|;|•/).map(x => x.trim()).filter(Boolean)
+  // Texto que começa diretamente por itens numerados também é tratado como prescrição.
+  if (!presc && /(?:^|\n)\s*\d+[.)]\s+[^\n]{3,}/.test(original)) {
+    const linhasPrescricao = original.split(/\n+/).map(x => x.trim()).filter(x => /^\d+[.)]\s+/.test(x))
+    if (linhasPrescricao.length) dados.prescManual = linhasPrescricao.map(x => x.replace(/^\d+[.)]\s+/, '').trim()).filter(Boolean)
+  }
   const evolucao = original.match(/(?:evolução diária|evolucao diaria|evolução clínica|evolucao clinica|evolução)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:exame físico|exame fisico|prescrição|prescricao|avaliação|avaliacao|parecer|laboratório|laboratorio)\b|$)/i)?.[1]?.trim()
   if (evolucao) Object.assign(dados as Record<string, unknown>, { evolucoesClinicasP6: [{ data: '', texto: evolucao }] })
   const exame = original.match(/(?:exame físico|exame fisico)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:prescrição|prescricao|avaliação|avaliacao|parecer|laboratório|laboratorio|conduta)\b|$)/i)?.[1]?.trim()
@@ -135,6 +139,7 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   const conteudo = original
   Object.assign(dados as Record<string, unknown>, { importacaoPlanilhaP6: { origem: fonte, fonte, capturadoEm: Date.now(), conteudo }, textoImportadoP6: conteudo })
   const camposEncontrados = Object.entries({ nomeCompleto:p.nomeCompleto, prontuario:p.prontuario, diag:p.diag, sexo:p.sexo, dataNascimento:p.dataNascimento, alergias:p.alergias, hda:(dados as any).hdaP6, evolucao:(dados as any).evolucoesClinicasP6, exame:(dados as any).exameFisicoImportadoP6, especialista:(dados as any).avaliacoesEspecialistasImportadasP6, prescricao:(dados as any).prescManual }).filter(([,v]) => Boolean(v)).map(([k]) => k)
+  if (!nome && !camposEncontrados.length) return { pacientes: [], avisos: ['Não encontrei campos clínicos reconhecíveis nesse texto.'] }
   return { pacientes: [{ ...p, dados, fonte, conteudo, camposEncontrados }], avisos: ['Confira a prévia: texto não reconhecido permanece no conteúdo original.'] }
 }
 
