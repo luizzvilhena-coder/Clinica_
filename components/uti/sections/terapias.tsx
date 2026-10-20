@@ -1,6 +1,7 @@
 import { AvaliacaoProfilaxiasP6 } from './avaliacao-profilaxias-p6'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
+import { VentiladorP6 } from './ventilador-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
@@ -405,7 +406,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
           {s.cabeceiraElevada && <Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field>}
         </div>
       </div>
-      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details open className="col-span-2 min-w-0 rounded-md border border-cyan-500/40 bg-cyan-500/10 p-2">
+      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details open className="col-span-2 min-w-0 rounded-md border border-emerald-600/40 bg-emerald-500/10 p-2">
         <summary className="cursor-pointer text-xs font-semibold">Ventilação mecânica · parâmetros</summary>
         <div className="mt-2">
 <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
@@ -418,7 +419,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
               <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico })}>Sincrônico</Checkbox>
               <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico })}>Assincrônico</Checkbox>
             </div>
-            <div className="grid grid-cols-2 gap-2 items-end [&>*]:min-w-0"><Field label="Modo VM"><SelectInput value={s.vmModo} onChange={vmModo=>set({vmModo})} options={['PSV','VCV','PCV']}/></Field><Field label="Parâmetros VM"><TextInput aria-label="Parâmetros VM" value={s.vmParams} onChange={vmParams=>set({vmParams})} placeholder="Parâmetros atuais / Ajustes"/></Field></div>
+            <VentiladorP6 s={s} set={set} update={update} hoje={hoje}/>
           </div>
         </div>
       </details>}
@@ -482,3 +483,4 @@ export function ProfilaxiasAtb({ s, set, update, hoje }: SectionProps) {
     </Section>
   )
 }
+

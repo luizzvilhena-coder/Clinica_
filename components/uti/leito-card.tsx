@@ -34,8 +34,12 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  const base=createLeito()
  if(!dados || typeof dados!=='object')return base
  const merged={...base,...dados}
- for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas'] as const){
+ for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas','vmHistoricoP6'] as const){
   if(!Array.isArray((merged as any)[key]))(merged as any)[key]=(base as any)[key]||[]
+ }
+ merged.vmParametrosP6={
+  fio2:'',peep:'',volumeCorrente:'',frequencia:'',pressaoSuporte:'',pressaoPico:'',pressaoPlato:'',relacaoIE:'',
+  ...(base.vmParametrosP6||{}),...(dados.vmParametrosP6||{}),
  }
  for(const key of ['dva','sedo','culturas','pendencias','problemas','gaso','tc'] as const){
   const value=(merged as any)[key]
@@ -294,7 +298,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article id={`leito-${numero}`} className="scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+    <article id={`leito-${numero}`} className="nextpep-clinical-section scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <h2>
         <button
           type="button"
@@ -437,3 +441,4 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     </article>
   )
 }
+

@@ -27,6 +27,7 @@ export function Painel() {
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
+  const [relogioLocal,setRelogioLocal]=useState('')
   const [hospital,setHospital] = useState('')
   const [metaErro,setMetaErro]=useState(false)
   const [setor,setSetor] = useState('UTI')
@@ -82,8 +83,14 @@ export function Painel() {
     check()
     const healthTimer = window.setInterval(check,30000)
     const hoje = todayISO()
+    const horaAtual=new Date().getHours()
+    const turnoAutomatico=horaAtual>=7&&horaAtual<19?'Diurno':'Noturno'
     setHojeReal(hoje)
-    setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
+    const plantaoSalvo=loadPlantao()
+    setPlantao(plantaoSalvo?.data?{...plantaoSalvo,turno:plantaoSalvo.turno||turnoAutomatico}:{data:hoje,turno:turnoAutomatico})
+    const atualizarRelogio=()=>setRelogioLocal(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))
+    atualizarRelogio()
+    const clockTimer=window.setInterval(atualizarRelogio,30000)
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
     if(['vertical','horizontal','grade','duasColunas'].includes(localStorage.getItem('uti-painel:modo-leitos-v2')||''))setModoLeitos(localStorage.getItem('uti-painel:modo-leitos-v2') as 'horizontal'|'vertical'|'grade'|'duasColunas')
     setSetor(localStorage.getItem('uti-painel:setor')||'UTI')
@@ -94,7 +101,7 @@ export function Painel() {
     if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
-    return () => { active=false;window.clearInterval(healthTimer) }
+    return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer) }
   }, [])
 
   useEffect(()=>{
@@ -107,10 +114,10 @@ export function Painel() {
         if(!active)return
         if(json.dados){
           const d=json.dados
-          setHospital(d.hospital||'')
+          setHospital(localStorage.getItem('uti-painel:hospital')||d.hospital||'')
           setSetor(d.setor==='Enfermaria'?'UTI':d.setor||'UTI')
           if(d.plantao){setPlantao(d.plantao);savePlantao(d.plantao)}
-          localStorage.setItem('uti-painel:hospital',d.hospital||'')
+          localStorage.setItem('uti-painel:hospital',localStorage.getItem('uti-painel:hospital')||d.hospital||'')
           localStorage.setItem('uti-painel:setor',d.setor||'UTI')
         }
         setMetaErro(false)
@@ -228,42 +235,53 @@ export function Painel() {
   }
 
   return (
-    <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
-      <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Activity className="size-5" aria-hidden="true" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
-            {dbStatus==='erro'&&<p role="alert" className="text-[10px] text-destructive">Falha de conexão</p>}
+    <div className="p6-nextpep-shell min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
+      <header className="sticky top-0 z-20 w-full overflow-hidden bg-gradient-to-br from-[#073b3b] via-[#0b514d] to-[#14806f] text-white shadow-lg">
+        <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-emerald-100"><Activity className="size-7" aria-hidden="true" /></span>
+              <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100">UTI ADULTO · P6</p><h1 className="truncate text-xl font-bold leading-tight sm:text-2xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 text-xs text-emerald-50/85">Informações do plantão em um só lugar.</p></div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="rounded-xl border border-white/20 bg-white/10 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">LUIZ CARLOS VILHENA BATALHA FILHO</p></div>
+              <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+              <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-10 rounded-lg border border-white/30 bg-white/10 px-2 text-xs font-semibold text-white"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
+              <div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
+                onConfirm={async () => {
+                  const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
+                  if(!current.ok)throw new Error('Não foi possível verificar a versão do painel.')
+                  const {geracao:epoch}=await current.json()
+                  const params=new URLSearchParams({todos:'1',geracao:String(epoch),hospital,data:plantao.data,turno:plantao.turno})
+                  const response=await fetch('/api/leito?'+params.toString(),{method:'DELETE',cache:'no-store'})
+                  if(!response.ok)throw new Error('O painel foi alterado em outro dispositivo ou o histórico não pôde ser salvo. Nada foi apagado deste aparelho.')
+                  removeAllLeitos()
+                  setLeitoAtivo(null)
+                  setNavegador(false)
+                  setResumo(null)
+                  setIniciaisAtivas('')
+                  setGeracao((g) => g + 1)
+                }}
+              /></div>
+            </div>
           </div>
-          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
-          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option><option value={120}>120%</option><option value={130}>130%</option><option value={140}>140%</option><option value={150}>150%</option></select></label>
-          <NovoPainelButton
-            onConfirm={async () => {
-              const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
-              if(!current.ok)throw new Error('Não foi possível verificar a versão do painel.')
-              const {geracao:epoch}=await current.json()
-              const params=new URLSearchParams({todos:'1',geracao:String(epoch),hospital,data:plantao.data,turno:plantao.turno})
-              const response=await fetch('/api/leito?'+params.toString(),{method:'DELETE',cache:'no-store'})
-              if(!response.ok)throw new Error('O painel foi alterado em outro dispositivo ou o histórico não pôde ser salvo. Nada foi apagado deste aparelho.')
-              removeAllLeitos()
-              setLeitoAtivo(null)
-              setNavegador(false)
-              setResumo(null)
-              setIniciaisAtivas('')
-              setGeracao((g) => g + 1)
-            }}
-          />
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {[
+              ['Hospital',hospital.trim()||'Não informado'],
+              ['Data e plantão',`${plantao.data?plantao.data.split('-').reverse().join('/'):'—'}${plantao.turno?' · '+plantao.turno:''}`],
+              ['Horário local',relogioLocal||'—'],
+              ['Leitos / conexão',`${LEITOS.length} leitos · ${dbStatus==='conectado'?'Conectado':dbStatus==='erro'?'Indisponível':'Verificando'}`],
+            ].map(([titulo,valor])=><div key={titulo} className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">{titulo}</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{valor}</p></div>)}
+          </div>
+          {dbStatus==='erro'&&<p role="status" className="mt-2 text-[10px] text-amber-100">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
-      <main className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 pb-24">
-        <section aria-label="Dados do plantão" className="rounded-lg border border-border bg-card p-2.5 shadow-sm">
-          <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-4">
+      <main className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3 py-4 pb-24 sm:px-6 sm:py-5">
+        <section aria-label="Dados do plantão" className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
+          <div className="mb-2"><h2 className="text-sm font-bold">Dados do plantão</h2><p className="text-xs text-muted-foreground">Data e turno preenchidos automaticamente; ajuste se necessário.</p></div>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-3">
             <Field label="Data do plantão"><TextInput type="date" value={plantao.data} onChange={(data)=>updatePlantao({data})}/></Field>
             <Segmented label="Tipo do plantão" value={plantao.turno} onChange={(turno)=>updatePlantao({turno})} options={[{value:'Diurno',label:'Diurno'},{value:'Noturno',label:'Noturno'}]}/>
-            <Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v);salvarMeta({hospital:v,setor,plantao})}}/></Field>
             <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{if(ev.target.value==='Enfermaria'){window.location.href='/enfermaria';return}setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option><option value="Enfermaria">Enfermaria</option></select></Field>
           </div>
         </section>
@@ -344,3 +362,4 @@ export function Painel() {
     </div>
   )
 }
+

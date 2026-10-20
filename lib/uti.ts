@@ -109,6 +109,8 @@ export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transfer�
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
 export type LeitoState = {
+ vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string }
+ vmHistoricoP6?: Array<{id:string;data:string;hora:string;modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string};observacoes:string}>
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string;solicitado?:boolean}>;
  rassProfundoNecessario?:boolean;
  camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
@@ -357,6 +359,8 @@ export function createLeito(): LeitoState {
     viaAereaTroca: '',
     vmModo: 'PSV',
     vmParams: '',
+    vmParametrosP6: { fio2:'', peep:'', volumeCorrente:'', frequencia:'', pressaoSuporte:'', pressaoPico:'', pressaoPlato:'', relacaoIE:'' },
+    vmHistoricoP6: [],
     vmAcoplado: false,
     vmSincronico: false,
     vmAssincronico: false,
@@ -888,3 +892,4 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
