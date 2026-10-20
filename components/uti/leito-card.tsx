@@ -316,7 +316,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const saps3Pontos=pontuacaoSaps3(s)
   const bodyId = `leito-body-${numero}`
-  const sectionProps = { s, set, update, hoje }
+  const sectionProps = { s, set, update, hoje, numero }
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 

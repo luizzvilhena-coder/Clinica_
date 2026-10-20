@@ -6,4 +6,6 @@ export type SectionProps = {
   update: (fn: (s: LeitoState) => LeitoState) => void
   /** Data de referência (data do plantão ou hoje), formato YYYY-MM-DD. */
   hoje: string
+  numero?: number
 }
+

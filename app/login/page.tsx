@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Activity, Building2, LockKeyhole } from 'lucide-react'
 
 export default function LoginPage() {
-  const localPreview = process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview'
+  const localPreview = process.env.NODE_ENV !== 'production'
   const [hospital, setHospital] = useState('')
   const [password, setPassword] = useState('')
   const [slide, setSlide] = useState(0)
