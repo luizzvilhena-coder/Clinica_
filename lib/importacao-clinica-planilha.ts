@@ -95,15 +95,22 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   if (!original) return { pacientes: [], avisos: ['Cole o texto clínico antes de ler.'] }
   // A passagem costuma vir como vários blocos consecutivos. Separe cada leito/paciente
   // antes de extrair os campos; assim um bloco não sobrescreve os dados do anterior.
-  const leitosInicio = [...original.matchAll(/\bleito\s*[:=-]?\s*(?:uti\s*)?\d+/gim)].map(m => m.index ?? 0)
-  const nomesInicio = [...original.matchAll(/\bnome(?:\s+completo)?(?:\s+do\s+paciente)?\s*[:=-]?\s+[^\n]+/gim)].map(m => m.index ?? 0)
-  // Localiza os marcadores em qualquer ponto do texto, sem exigir começo de linha
-  // ou uma ordem fixa dos campos.
-  const inicios = leitosInicio.length > 1 ? leitosInicio : nomesInicio
-  if (inicios.length > 1) {
-    const blocos = inicios.map((inicio, i) => original.slice(inicio, inicios[i + 1] ?? original.length).trim()).filter(Boolean)
-    const partes = blocos.map(bloco => extrairTextoCorrido(bloco, fonte))
-    return { pacientes: partes.flatMap(x => x.pacientes), avisos: partes.flatMap(x => x.avisos) }
+  // Divide a passagem pelos cabeçalhos reais de cada paciente. Aceita nomes sem rótulo
+  // (ex.: JOSE RIBAMAR CORDEIRO (UTI 8)) e também LEITO/NOME quando existirem.
+  const cabecalhos: Array<{ index: number; nome?: string; leito?: number }> = []
+  const cabecalhoNome = /^[ \\t]*([A-ZÀ-Ú][A-ZÀ-Ú0-9 .'-]{4,}?)\\s*\\((?:UTI\\s*)?(?:LEITO\\s*)?(\\d+)\\)\\s*$/gim
+  for (const m of original.matchAll(cabecalhoNome)) cabecalhos.push({ index: m.index ?? 0, nome: m[1].trim(), leito: Number(m[2]) })
+  const leitosInicio = [...original.matchAll(/\\bleito\\s*[:=-]?\\s*(?:uti\\s*)?\\d+/gim)].map(m => ({ index: m.index ?? 0, leito: Number(m[0].match(/\\d+/)?.[0]) }))
+  const nomesInicio = [...original.matchAll(/\\bnome(?:\\s+completo)?(?:\\s+do\\s+paciente)?\\s*[:=-]?\\s+[^\\n]+/gim)].map(m => ({ index: m.index ?? 0 }))
+  const marcadores = cabecalhos.length > 1 ? cabecalhos : leitosInicio.length > 1 ? leitosInicio : nomesInicio
+  if (marcadores.length > 1) {
+    const blocos = marcadores.map((marcador, i) => {
+      const bruto = original.slice(marcador.index, marcadores[i + 1]?.index ?? original.length).trim()
+      const cab = marcador as { nome?: string; leito?: number }
+      const prefixo = cab.nome ? `Nome: ${cab.nome}\\nLeito: ${cab.leito ?? ''}\\n` : ''
+      return extrairTextoCorrido(prefixo + bruto, fonte)
+    })
+    return { pacientes: blocos.flatMap(x => x.pacientes), avisos: blocos.flatMap(x => x.avisos) }
   }
   const linhas = original.split(/\n+/).map(x => x.trim()).filter(Boolean)
   const get = (...labels: string[]) => {
