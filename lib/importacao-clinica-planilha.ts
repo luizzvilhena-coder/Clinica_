@@ -95,10 +95,10 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   if (!original) return { pacientes: [], avisos: ['Cole o texto clínico antes de ler.'] }
   // A passagem costuma vir como vários blocos consecutivos. Separe cada leito/paciente
   // antes de extrair os campos; assim um bloco não sobrescreve os dados do anterior.
-  const leitosInicio = [...original.matchAll(/(?=^\s*leito\s*[:=-]?\s*(?:uti\s*)?\d+)/gim)].map(m => m.index ?? 0)
-  const nomesInicio = [...original.matchAll(/(?=^\s*nome(?:\s+completo)?(?:\s+do\s+paciente)?\s*[:=-]?\s+\S+)/gim)].map(m => m.index ?? 0)
-  // Havendo mais de um leito, ele é o único delimitador. Isso mantém NOME/DN/PEP
-  // dentro do mesmo bloco em vez de separar a identificação do número do leito.
+  const leitosInicio = [...original.matchAll(/\bleito\s*[:=-]?\s*(?:uti\s*)?\d+/gim)].map(m => m.index ?? 0)
+  const nomesInicio = [...original.matchAll(/\bnome(?:\s+completo)?(?:\s+do\s+paciente)?\s*[:=-]?\s+[^\n]+/gim)].map(m => m.index ?? 0)
+  // Localiza os marcadores em qualquer ponto do texto, sem exigir começo de linha
+  // ou uma ordem fixa dos campos.
   const inicios = leitosInicio.length > 1 ? leitosInicio : nomesInicio
   if (inicios.length > 1) {
     const blocos = inicios.map((inicio, i) => original.slice(inicio, inicios[i + 1] ?? original.length).trim()).filter(Boolean)
@@ -107,7 +107,7 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   }
   const linhas = original.split(/\n+/).map(x => x.trim()).filter(Boolean)
   const get = (...labels: string[]) => {
-    const re = new RegExp(`(?:^|\\n)\\s*(?:${labels.join('|')})(?:\\s*[:=-]\\s*|\\s+)([^\\n]+)`, 'i')
+    const re = new RegExp(`\\b(?:${labels.join('|')})(?:\\s*[:=-]\\s*|\\s+)([^\\n;|]+)`, 'i')
     const matches = [...original.matchAll(new RegExp(re.source, 'gi'))]
     return matches.at(-1)?.[1]?.trim() || ''
   }
