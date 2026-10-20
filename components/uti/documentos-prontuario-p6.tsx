@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import type { LeitoState } from '@/lib/uti'
 import { downloadModeloOficialPdf, downloadModeloOficialPng } from '@/lib/pdf-download'
 import { montarEvolucaoP6 } from './documentos-evolucao-p6'
@@ -71,7 +71,7 @@ function defaultsFor(s: LeitoState, numero: number, hoje: string): Record<string
 }
 function ModeloOficialEditavel({type, values, onChange}:{type:'AIH'|'APAC';values:Record<string,string>;onChange:(key:string,value:string)=>void}) {
   const fields=type==='AIH'?AIH_FIELDS:APAC_FIELDS
-  return <div className="overflow-auto rounded-md border bg-slate-100 p-1"><div className="relative min-w-[760px]"><img src={type==='AIH'?'/documentos/aih-original.svg':'/documentos/apac-original.svg'} alt={'Modelo oficial '+type+' editável'} className="block w-full" />{fields.map(field=>{const style={left:(field.x*100)+'%',top:(field.y*100)+'%',width:(field.w*100)+'%',height:((field.h||.016)*100)+'%'};const common={value:values[field.key]||'',onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>onChange(field.key,e.target.value),placeholder:field.label,'aria-label':field.label,className:'absolute z-10 rounded border border-teal-700/40 bg-white/75 px-1 text-[8px] leading-tight text-black outline-none focus:border-teal-700 focus:ring-1 focus:ring-teal-600'};return field.area?<textarea {...common} style={style} rows={2}/>:<input {...common} style={style}/>)})}</div></div>
+  return <div className="overflow-auto rounded-md border bg-slate-100 p-1"><div className="relative min-w-[760px]"><img src={type==='AIH'?'/documentos/aih-original.svg':'/documentos/apac-original.svg'} alt={'Modelo oficial '+type+' editável'} className="block w-full" />{fields.map(field=>{const style={left:(field.x*100)+'%',top:(field.y*100)+'%',width:(field.w*100)+'%',height:((field.h||.016)*100)+'%'};const common={value:values[field.key]||'',onChange:(e:ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>onChange(field.key,e.target.value),placeholder:field.label,'aria-label':field.label,className:'absolute z-10 rounded border border-teal-700/40 bg-white/75 px-1 text-[8px] leading-tight text-black outline-none focus:border-teal-700 focus:ring-1 focus:ring-teal-600'};return field.area?<textarea {...common} style={style} rows={2}/>:<input {...common} style={style}/>)})}</div></div>
 }
 export function ImportadorExtratorP6({ s, update }: { s: LeitoState; update: Props['update'] }) {
   const [texto, setTexto] = useState(''), [mensagem, setMensagem] = useState('')
