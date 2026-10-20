@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P6 · Prévia de sinais vitais</title>
+<style>
+:root{--bg:#071f24;--panel:#0d3439;--line:#1d656a;--text:#e8ffff;--muted:#9fc4c3;--green:#35d39b;--red:#ff6b6b;--blue:#61a8ff;--amber:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#062328,#0c4a4b);color:var(--text);font:15px system-ui,sans-serif;padding:22px}.shell{max-width:1050px;margin:auto}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:16px}.eyebrow{font-size:12px;letter-spacing:.12em;color:#8ee4d0;font-weight:800}.title{font-size:26px;font-weight:900}.sub{color:var(--muted)}.panel{background:#0b3035e8;border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 12px 32px #00141666}.controls{display:flex;flex-wrap:wrap;gap:8px}.button,select{border:1px solid #4f9d9e;background:#123f44;color:var(--text);border-radius:10px;padding:9px 12px;font-weight:750;cursor:pointer}.button.active{background:var(--green);color:#062328;border-color:var(--green)}.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.card{border-radius:12px;padding:11px;background:#123f44;border:1px solid #2b7778}.label{font-size:12px;color:var(--muted)}.value{font-size:22px;font-weight:900;margin-top:3px}.badge{display:inline-block;margin-top:5px;font-size:11px;border-radius:999px;padding:3px 7px;font-weight:900}.normal{color:#062328;background:var(--green)}.alto{color:#330000;background:var(--red)}.baixo{color:#04182f;background:var(--blue)}.pico{color:#3a2600;background:var(--amber)}.chart-wrap{height:360px;position:relative}.chart{width:100%;height:100%;background:#08272c;border-radius:14px;border:1px solid #1b5b60}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:9px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px}.foot{color:var(--muted);font-size:12px;line-height:1.4}@media(max-width:700px){body{padding:12px}.title{font-size:21px}.cards{grid-template-columns:repeat(2,1fr)}.chart-wrap{height:290px}}
+</style>
+</head>
+<body><main class="shell">
+<header class="head"><div><div class="eyebrow">P6 · PRÉVIA INTERATIVA</div><div class="title">Controles e sinais vitais</div><div class="sub">Leito 08 · histórico comparativo</div></div><select id="mode"><option>Normal</option><option>Premium</option></select></header>
+<section class="panel"><div class="controls"><button class="button active" data-range="5">Últimos 5</button><button class="button" data-range="7">Última semana</button><button class="button" data-range="all">Todos os registros</button><select id="metric"><option value="fc">Frequência cardíaca</option><option value="pas">Pressão arterial sistólica</option><option value="fr">Frequência respiratória</option><option value="sat">Saturação</option><option value="temp">Temperatura</option><option value="diu">Diurese</option><option value="glic">Glicemia</option></select></div></section>
+<section class="panel"><div class="cards" id="cards"></div></section>
+<section class="panel"><div class="chart-wrap"><canvas class="chart" id="chart"></canvas></div><div class="legend"><span><i class="dot" style="background:var(--green)"></i>normal</span><span><i class="dot" style="background:var(--red)"></i>alto/taquicárdico</span><span><i class="dot" style="background:var(--blue)"></i>baixo/bradicárdico</span><span><i class="dot" style="background:var(--amber)"></i>pico do período</span></div></section>
+<p class="foot">Cada ponto representa um registro salvo no plantão. Picos recebem marcador próprio; a classificação usa a faixa de referência do sinal selecionado. A mesma tela será usada no P6 normal e Premium.</p>
+</main>
+<script>
+const data=[
+ {d:'14/10 08h',fc:92,pas:124,fr:18,sat:97,temp:36.5,diu:80,glic:108},
+ {d:'15/10 08h',fc:118,pas:145,fr:23,sat:94,temp:37.2,diu:65,glic:156},
+ {d:'16/10 08h',fc:74,pas:98,fr:14,sat:99,temp:36.1,diu:110,glic:94},
+ {d:'17/10 08h',fc:132,pas:168,fr:28,sat:91,temp:38.1,diu:35,glic:214},
+ {d:'18/10 08h',fc:101,pas:128,fr:20,sat:96,temp:37.0,diu:72,glic:142},
+ {d:'19/10 08h',fc:88,pas:116,fr:17,sat:98,temp:36.7,diu:95,glic:116},
+ {d:'20/10 08h',fc:126,pas:152,fr:25,sat:93,temp:37.8,diu:42,glic:188}
+];
+const refs={fc:[60,100,'bpm'],pas:[90,140,'mmHg'],fr:[12,20,'irpm'],sat:[94,100,'%'],temp:[36,37.8,'°C'],diu:[50,200,'mL'],glic:[70,180,'mg/dL']};
+let range=5,metric='fc';
+const $=s=>document.querySelector(s);
+function status(v,k){const [lo,hi]=refs[k];return v>hi?'alto':v<lo?'baixo':'normal'}
+function label(k,s){if(k==='fc')return s==='alto'?'taquicárdico':s==='baixo'?'bradicárdico':'normal';return s==='alto'?'alto':s==='baixo'?'baixo':'normal'}
+function draw(){const rows=range==='all'?data:data.slice(-range), vals=rows.map(x=>x[metric]), [lo,hi,unit]=refs[metric], max=Math.max(...vals,hi),min=Math.min(...vals,lo),c=$('#chart'),ctx=c.getContext('2d'),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);ctx.strokeStyle='#1b5b60';ctx.fillStyle='#9fc4c3';ctx.font='12px system-ui';for(let i=0;i<5;i++){let y=24+i*(h-55)/4;ctx.beginPath();ctx.moveTo(42,y);ctx.lineTo(w-18,y);ctx.stroke();let v=max-(max-min)*i/4;ctx.fillText(v.toFixed(metric==='temp'?1:0),6,y+4)}ctx.strokeStyle='#35d39b';ctx.lineWidth=2.5;ctx.beginPath();rows.forEach((r,i)=>{let x=48+i*(w-72)/Math.max(1,rows.length-1),y=24+(max-r[metric])/(max-min)*(h-55);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();rows.forEach((r,i)=>{let x=48+i*(w-72)/Math.max(1,rows.length-1),y=24+(max-r[metric])/(max-min)*(h-55),st=status(r[metric],metric),peak=r[metric]===Math.max(...vals)||r[metric]===Math.min(...vals);ctx.fillStyle=st==='alto'?'#ff6b6b':st==='baixo'?'#61a8ff':'#35d39b';ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();if(peak){ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke()}ctx.fillStyle='#9fc4c3';ctx.fillText(r.d,x-27,h-14)});const current=rows.at(-1);$('#cards').innerHTML=[['Atual',current[metric],unit],['Mínimo',Math.min(...vals),unit],['Máximo',Math.max(...vals),unit],['Média',(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(metric==='temp'?1:0),unit],['Picos',vals.filter(v=>v===Math.max(...vals)||v===Math.min(...vals)).length,'marcados']].map(([a,v,u],i)=>'<div class="card"><div class="label">'+a+'</div><div class="value">'+v+' <small>'+u+'</small></div><span class="badge '+(i===4?'pico':status(Number(v),metric))+'">'+(i===4?'pico':label(metric,status(Number(v),metric)))+'</span></div>').join('')}
+document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-range]').forEach(x=>x.classList.remove('active'));b.classList.add('active');range=b.dataset.range==='all'?'all':Number(b.dataset.range);draw()});$('#metric').onchange=e=>{metric=e.target.value;draw()};$('#mode').onchange=e=>document.querySelector('.sub').textContent=e.target.value+' · histórico comparativo';addEventListener('resize',draw);draw();
+</script></body></html>
