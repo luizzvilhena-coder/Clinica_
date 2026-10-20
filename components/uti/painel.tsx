@@ -32,6 +32,18 @@ declare global {
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 
+function linhasCopiadas(texto: string, html = ''): string[][] {
+  if (html && typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const tabela = doc.querySelector('table')
+    if (tabela) {
+      const linhas = Array.from(tabela.rows).map(linha => Array.from(linha.cells).map(celula => celula.innerText.trim()))
+      if (linhas.length) return linhas
+    }
+  }
+  return texto.replace(/\r/g, '').trim().split('\n').filter(Boolean).map(linha => linha.split('\t').map(celula => celula.trim()))
+}
+
 export function Painel() {
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
@@ -50,6 +62,8 @@ export function Painel() {
   const [transferenciaErro, setTransferenciaErro] = useState('')
   const [urlPlanilha, setUrlPlanilha] = useState('')
   const [urlFarmacia, setUrlFarmacia] = useState('')
+  const [dadosCensoColados, setDadosCensoColados] = useState('')
+  const [dadosFarmaciaColados, setDadosFarmaciaColados] = useState('')
   const [lendoPlanilha, setLendoPlanilha] = useState(false)
   const [lendoFarmacia, setLendoFarmacia] = useState(false)
   const [erroPlanilha, setErroPlanilha] = useState('')
@@ -186,6 +200,18 @@ export function Painel() {
     finally { setLendoPlanilha(false) }
   }
 
+  const lerDadosCensoColados = () => {
+    setErroPlanilha('')
+    const rows=linhasCopiadas(dadosCensoColados)
+    if(rows.length<2){setErroPlanilha('Cole aqui as linhas copiadas da planilha, incluindo a linha dos títulos das colunas.');return}
+    const pacientes=extrairPacientes(rows)
+    if(!pacientes.length){setErroPlanilha('Não encontrei pacientes nessa tabela. Copie a linha de cabeçalhos junto com os dados e confira se há uma coluna “Paciente” ou “Nome”.');return}
+    setPlanilhaLida({rows,count:rows.length,columns:rows.reduce((max,row)=>Math.max(max,row.length),0)})
+    setPacientesImportados(pacientes)
+    setLeitosImportacao(Object.fromEntries(pacientes.map((p,i)=>[i,p.leitoSugerido||i+1])))
+    setMostrarTodasLinhas(true)
+  }
+
   const lerFarmacia = async () => {
     setErroFarmacia('')
     setLendoFarmacia(true)
@@ -198,6 +224,15 @@ export function Painel() {
       window.dispatchEvent(new CustomEvent('uti:estoque-farmacia-atualizado',{detail:itens}))
     } catch(error) { setErroFarmacia(error instanceof Error?error.message:'Falha ao ler o estoque da farmácia.') }
     finally { setLendoFarmacia(false) }
+  }
+
+  const importarEstoqueColado = () => {
+    setErroFarmacia('')
+    const itens=extrairEstoque(linhasCopiadas(dadosFarmaciaColados))
+    if(!itens.length){setErroFarmacia('Não identifiquei medicamento e quantidade. Cole também os cabeçalhos da planilha, como Medicamento e Quantidade/Estoque.');return}
+    setEstoqueFarmacia(itens)
+    localStorage.setItem('uti-painel:estoque-farmacia',JSON.stringify(itens))
+    window.dispatchEvent(new CustomEvent('uti:estoque-farmacia-atualizado',{detail:itens}))
   }
 
   const importarPaciente = (paciente: PacienteImportado, idx: number) => {
@@ -272,16 +307,25 @@ export function Painel() {
         </div>
       </header>
       <main className="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-4 pb-24">
-        <section aria-label="Importar painel da planilha" className="rounded-xl border-2 border-primary/60 bg-primary/10 p-4 shadow-sm sm:p-5">
-          <div className="mb-3 flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary text-lg font-black text-primary-foreground">↥</span><div><h2 className="text-lg font-extrabold text-foreground sm:text-xl">IMPORTAR DADOS DO PAINEL</h2><p className="mt-1 text-sm text-muted-foreground">Cole o link, abra a planilha em outra guia e entre na sua conta Google. Depois volte aqui e toque em “Ler painel”.</p></div></div>
+        <section aria-label="Importar painel da planilha" className="overflow-hidden rounded-xl border-2 border-primary/60 bg-card shadow-sm">
+          <details>
+            <summary className="flex cursor-pointer list-none items-center gap-3 bg-primary/10 p-3 sm:p-4 [&::-webkit-details-marker]:hidden">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-lg font-black text-primary-foreground">↥</span>
+              <span className="min-w-0 flex-1"><strong className="block text-base font-extrabold text-foreground sm:text-lg">IMPORTAR DADOS DO PAINEL</strong><span className="mt-0.5 block text-xs text-muted-foreground sm:text-sm">Abrir a planilha, entrar no Google e importar o censo completo</span></span>
+              <span aria-hidden="true" className="shrink-0 text-lg font-bold text-primary">⌄</span>
+            </summary>
+            <div className="border-t border-primary/20 p-3 sm:p-5">
           <label className="mb-1 block text-sm font-bold" htmlFor="url-painel-planilha">Link da planilha</label>
-          <div className="flex flex-col gap-2 sm:flex-row"><input id="url-painel-planilha" type="url" value={urlPlanilha} onChange={e=>{setUrlPlanilha(e.target.value);localStorage.setItem('uti-painel:link-planilha',e.target.value)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();abrirPlanilhaGoogle()}}} placeholder="https://docs.google.com/spreadsheets/.../htmlview" className="min-h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm"/><button type="button" disabled={!urlPlanilha.trim()} onClick={()=>abrirPlanilhaGoogle()} className="min-h-12 rounded-lg border border-primary px-4 text-sm font-bold text-primary disabled:opacity-50">Abrir planilha / entrar</button><button type="button" disabled={lendoPlanilha||!urlPlanilha.trim()||(!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID&&!googleScriptReady)} onClick={()=>void lerPlanilha()} className="min-h-12 rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">{lendoPlanilha?'Lendo painel…':process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID&&!googleScriptReady?'Carregando Google…':'Ler painel'}</button></div>
-          <p className="mt-2 text-xs text-muted-foreground">O P6 só lê a planilha depois que você voltar e clicar em “Ler painel”; o Google pedirá autorização de leitura. O link não precisa ser público. A prévia fica nesta tela e não grava dados nos leitos.</p>
+          <div className="flex flex-col gap-2 sm:flex-row"><input id="url-painel-planilha" type="url" value={urlPlanilha} onChange={e=>{setUrlPlanilha(e.target.value);localStorage.setItem('uti-painel:link-planilha',e.target.value)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();abrirPlanilhaGoogle()}}} placeholder="https://docs.google.com/spreadsheets/.../htmlview" className="min-h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm"/><button type="button" disabled={!urlPlanilha.trim()} onClick={()=>abrirPlanilhaGoogle()} className="min-h-12 rounded-lg border border-primary px-4 text-sm font-bold text-primary disabled:opacity-50">Abrir planilha / entrar</button><button type="button" disabled={lendoPlanilha||!urlPlanilha.trim()||!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID||!googleScriptReady} onClick={()=>void lerPlanilha()} className="min-h-12 rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">{lendoPlanilha?'Lendo painel…':!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?'Automático indisponível':!googleScriptReady?'Carregando Google…':'Ler painel automaticamente'}</button></div>
+          <p className="mt-2 text-xs text-muted-foreground">Abrir a planilha permite visualizar. Para o P6 importar automaticamente, o Google precisa estar autorizado nesta aplicação; se não estiver, use a colagem da tabela abaixo.</p>
+          <div className="mt-3 rounded-lg border border-border bg-background p-3"><label htmlFor="dados-censo-colados" className="block text-sm font-bold">Importar o censo copiado da planilha</label><p className="mt-1 text-xs text-muted-foreground">Na planilha, selecione e copie a tabela inteira, incluindo os títulos. Volte aqui, cole os dados e toque em “Ler tabela copiada”. O P6 mostra todos os pacientes para você conferir os leitos antes de preencher.</p><textarea id="dados-censo-colados" value={dadosCensoColados} onChange={e=>setDadosCensoColados(e.target.value)} placeholder="Cole aqui as células copiadas do Google Sheets" rows={4} className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-2 text-xs"/><button type="button" disabled={!dadosCensoColados.trim()} onClick={lerDadosCensoColados} className="mt-2 min-h-10 rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">Ler tabela copiada</button></div>
           {erroPlanilha&&<p role="alert" className="mt-3 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{erroPlanilha}</p>}
           {planilhaLida&&<div className="mt-3 overflow-hidden rounded-lg border border-border bg-background"><div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"><strong className="text-sm">Prévia do painel</strong><span className="text-xs text-muted-foreground">{planilhaLida.count} linhas · {planilhaLida.columns} colunas · {mostrarTodasLinhas?'todas as linhas visíveis':'prévia das primeiras 12'}</span><button type="button" onClick={()=>void lerPlanilha()} className="rounded-md border px-3 py-1.5 text-xs font-semibold">Ler novamente</button><button type="button" onClick={()=>setMostrarTodasLinhas(v=>!v)} className="rounded-md border px-3 py-1.5 text-xs font-semibold">{mostrarTodasLinhas?'Mostrar prévia':'Ver todas as linhas'}</button></div>
           {pacientesImportados.length>0&&<div className="space-y-2 border-b p-3"><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Censo importável: {pacientesImportados.length} pacientes</b><button type="button" onClick={importarTodosPacientes} className="min-h-9 rounded-md bg-primary px-4 text-xs font-bold text-primary-foreground">Preencher todos os leitos</button></div><p className="text-xs text-muted-foreground">O P6 usa o número do leito encontrado na planilha. Confira a associação abaixo; se não houver leito na planilha, ajuste antes de importar o censo inteiro.</p>{pacientesImportados.map((p,i)=><div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2"><span className="min-w-40 flex-1 text-sm font-semibold">{p.nomeCompleto}<small className="block font-normal text-muted-foreground">{[p.prontuario&&`PEP ${p.prontuario}`,p.diag,p.camposEncontrados.join(', ')].filter(Boolean).join(' · ')}</small></span><label className="text-xs">Leito <select className="ml-1 h-9 rounded border bg-background px-2" value={leitosImportacao[i]||i+1} onChange={e=>setLeitosImportacao(v=>({...v,[i]:Number(e.target.value)}))}>{LEITOS.map(n=><option key={n} value={n}>{n}</option>)}</select></label><button type="button" onClick={()=>importarPaciente(p,i)} className="min-h-9 rounded-md border border-primary px-3 text-xs font-bold text-primary">Só este</button></div>)}</div>}
           <div className="max-h-80 overflow-auto"><table className="min-w-full border-collapse text-xs"><tbody>{planilhaLida.rows.slice(0,mostrarTodasLinhas?planilhaLida.rows.length:12).map((row,i)=><tr key={i} className={i===0?'sticky top-0 bg-muted font-bold':'odd:bg-background even:bg-muted/30'}>{Array.from({length:planilhaLida.columns},(_,j)=><td key={j} className="max-w-64 border-b border-r px-2 py-1.5 align-top">{row[j]||''}</td>)}</tr>)}</tbody></table></div></div>}
-          <div className="mt-4 border-t border-primary/20 pt-4"><h3 className="text-sm font-bold">Planilha da farmácia <span className="font-normal text-muted-foreground">(separada do painel)</span></h3><p className="mt-1 text-xs text-muted-foreground">Cole o link com colunas de medicamento, apresentação/dose e quantidade em estoque. Após importar, a quantidade aparece nas sugestões e na prescrição deste navegador.</p><div className="mt-2 flex flex-col gap-2 sm:flex-row"><input type="url" aria-label="Link da planilha da farmácia" value={urlFarmacia} onChange={e=>{setUrlFarmacia(e.target.value);localStorage.setItem('uti-painel:link-farmacia',e.target.value)}} placeholder="Link da planilha da farmácia" className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" disabled={!urlFarmacia.trim()} onClick={()=>abrirPlanilhaGoogle(urlFarmacia)} className="min-h-11 rounded-lg border border-primary px-3 text-xs font-bold text-primary">Abrir farmácia / entrar</button><button type="button" disabled={lendoFarmacia||!urlFarmacia.trim()||!googleScriptReady} onClick={()=>void lerFarmacia()} className="min-h-11 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-50">{lendoFarmacia?'Lendo estoque…':'Importar estoque'}</button></div>{erroFarmacia&&<p role="alert" className="mt-2 text-xs text-destructive">{erroFarmacia}</p>}{estoqueFarmacia.length>0&&<><p className="mt-2 text-xs font-semibold text-primary">{estoqueFarmacia.length} itens de estoque carregados neste navegador. Atualize pela planilha para buscar as quantidades mais recentes.</p><details className="mt-2 rounded-md border bg-background p-2"><summary className="cursor-pointer text-xs font-semibold">Conferir os medicamentos e as quantidades importadas</summary><div className="mt-2 max-h-56 overflow-auto"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-1">Medicamento</th><th className="p-1">Apresentação/dose</th><th className="p-1">Quantidade</th></tr></thead><tbody>{estoqueFarmacia.map((item,i)=><tr key={i} className="border-t"><td className="p-1">{item.medicamento}</td><td className="p-1">{item.apresentacao||'—'}</td><td className="p-1">{item.quantidade||'Não informada'} {item.unidade}</td></tr>)}</tbody></table></div></details></>}</div>
+          <div className="mt-4 border-t border-primary/20 pt-4"><h3 className="text-sm font-bold">Planilha da farmácia <span className="font-normal text-muted-foreground">(separada do painel)</span></h3><p className="mt-1 text-xs text-muted-foreground">Cole o link com colunas de medicamento, apresentação/dose e quantidade em estoque. Após importar, a quantidade aparece nas sugestões e na prescrição deste navegador.</p><div className="mt-2 flex flex-col gap-2 sm:flex-row"><input type="url" aria-label="Link da planilha da farmácia" value={urlFarmacia} onChange={e=>{setUrlFarmacia(e.target.value);localStorage.setItem('uti-painel:link-farmacia',e.target.value)}} placeholder="Link da planilha da farmácia" className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-sm"/><button type="button" disabled={!urlFarmacia.trim()} onClick={()=>abrirPlanilhaGoogle(urlFarmacia)} className="min-h-11 rounded-lg border border-primary px-3 text-xs font-bold text-primary">Abrir farmácia / entrar</button><button type="button" disabled={lendoFarmacia||!urlFarmacia.trim()||!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID||!googleScriptReady} onClick={()=>void lerFarmacia()} className="min-h-11 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-50">{lendoFarmacia?'Lendo estoque…':!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?'Automático indisponível':!googleScriptReady?'Carregando Google…':'Importar estoque automaticamente'}</button></div>{!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID&&<div className="mt-3 rounded-lg border border-border bg-background p-3"><label htmlFor="dados-farmacia-colados" className="block text-sm font-bold">Ou cole os dados da farmácia</label><p className="mt-1 text-xs text-muted-foreground">Copie a tabela inteira com os cabeçalhos, cole aqui e importe para mostrar o estoque nas sugestões de medicamentos.</p><textarea id="dados-farmacia-colados" value={dadosFarmaciaColados} onChange={e=>setDadosFarmaciaColados(e.target.value)} placeholder="Medicamento    Apresentação    Quantidade" rows={3} className="mt-2 min-h-20 w-full rounded-md border border-input bg-background p-2 text-xs"/><button type="button" disabled={!dadosFarmaciaColados.trim()} onClick={importarEstoqueColado} className="mt-2 min-h-10 rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">Importar estoque copiado</button></div>}{erroFarmacia&&<p role="alert" className="mt-2 text-xs text-destructive">{erroFarmacia}</p>}{estoqueFarmacia.length>0&&<><p className="mt-2 text-xs font-semibold text-primary">{estoqueFarmacia.length} itens de estoque carregados neste navegador. Atualize pela planilha para buscar as quantidades mais recentes.</p><details className="mt-2 rounded-md border bg-background p-2"><summary className="cursor-pointer text-xs font-semibold">Conferir os medicamentos e as quantidades importadas</summary><div className="mt-2 max-h-56 overflow-auto"><table className="w-full text-left text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-1">Medicamento</th><th className="p-1">Apresentação/dose</th><th className="p-1">Quantidade</th></tr></thead><tbody>{estoqueFarmacia.map((item,i)=><tr key={i} className="border-t"><td className="p-1">{item.medicamento}</td><td className="p-1">{item.apresentacao||'—'}</td><td className="p-1">{item.quantidade||'Não informada'} {item.unidade}</td></tr>)}</tbody></table></div></details></>}</div>
+            </div>
+          </details>
         </section>
         <section
           aria-label="Dados do plantão"
