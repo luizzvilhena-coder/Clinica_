@@ -209,7 +209,7 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
  const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+imageBytes.length+' >>\\nstream\\n');add(imageBytes);add('\\nendstream\\n');end()
  const stream='q\\n842 0 0 595 0 0 cm\\n/Im0 Do\\nQ\\n'
  const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\\nstream\\n'+stream+'endstream\\n');end()
- const pageId=begin();add('<< /Type /Page /Parent 5 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\\n');end()
+ const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\\n');end()
  const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\\n');end()
  const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\\n');end()
  const xref=length;add('xref\\n0 '+(obj+1)+'\\n0000000000 65535 f \\n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \\n')
