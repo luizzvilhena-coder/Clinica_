@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { extrairEstoque, extrairPacientes, identidadeImportada, type ItemEstoqueFarmacia, type PacienteImportado } from '@/lib/importacao-planilha'
-import { extrairTabelas, validarLeitura, type PacientePlanilha } from '@/lib/importacao-clinica-planilha'
+import { extrairTabelas, extrairTextoCorrido, validarLeitura, type PacientePlanilha } from '@/lib/importacao-clinica-planilha'
 
 const ESTOQUE_KEY = 'uti-painel:estoque-farmacia-v1'
 const LINK_CENSO_KEY = 'uti-painel:link-planilha'
@@ -20,6 +20,7 @@ export function ImportacaoCensoFarmacia({ onSaved }: { onSaved: () => void }) {
   const [linkCenso, setLinkCenso] = useState('')
   const [linkFarmacia, setLinkFarmacia] = useState('')
   const [censoColado, setCensoColado] = useState('')
+  const [novoTexto, setNovoTexto] = useState('')
   const [farmaciaColada, setFarmaciaColada] = useState('')
   const [pacientes, setPacientes] = useState<PacienteImportado[]>([])
   const [leitos, setLeitos] = useState<Record<number, number>>({})
@@ -62,11 +63,15 @@ export function ImportacaoCensoFarmacia({ onSaved }: { onSaved: () => void }) {
     } catch (e) { setErro(e instanceof Error ? e.message : 'Link inválido.') }
   }
 
-  const lerCenso = () => {
-    const rows = linhasDaTabela(censoColado)
-    const encontrados = extrairTabelas([{ titulo: 'Texto colado do Google Sheets', gid: '', linhas: rows }]).pacientes
+  const lerCenso = (adicionar = false) => {
+    const textoCompleto = adicionar ? [censoColado, novoTexto].filter(Boolean).join('\n\n') : censoColado
+    const rows = linhasDaTabela(textoCompleto)
+    const resultadoTexto = extrairTextoCorrido(textoCompleto)
+    const resultadoTabela = extrairTabelas([{ titulo: 'Tabela colada', gid: '', linhas: rows }])
+    const encontrados = resultadoTexto.pacientes.length ? resultadoTexto.pacientes : resultadoTabela.pacientes
     if (!encontrados.length) { setErro('Não encontrei pacientes. Cole a tabela inteira, incluindo o cabeçalho com a coluna de nome do paciente.'); return }
     setPacientes(encontrados)
+    if (adicionar) { setCensoColado(textoCompleto); setNovoTexto('') }
     setLeitos(Object.fromEntries(encontrados.map((p, i) => [i, p.leitoSugerido || LEITOS[i % LEITOS.length]])))
     setErro('')
     setAviso(`${encontrados.length} pacientes identificados. Revise os leitos antes de preencher.`)
@@ -110,11 +115,12 @@ export function ImportacaoCensoFarmacia({ onSaved }: { onSaved: () => void }) {
       <div className="rounded-md border border-primary/30 bg-primary/5 p-2 text-xs">No iPhone/iPad: abra o link, faça login no Google, selecione e copie a tabela inteira. Volte ao P6, cole abaixo e toque em <b>Ler todos os pacientes</b>. O conteúdo só é aplicado depois da sua conferência.</div>
       {extensao.length > 0 && <div className="space-y-2 rounded-md border border-primary/40 p-2"><div className="flex items-center justify-between gap-2"><b className="text-sm">Importação da extensão · {extensao.length} pacientes</b><button type="button" onClick={() => { extensao.forEach((p, i) => importarPaciente(p, p.leitoSugerido || i + 1, p.dados)); setAviso(`${extensao.length} pacientes enviados aos leitos. Confira cada identificação.`); setExtensao([]) }} className="min-h-9 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground">Aplicar dados reconhecidos</button></div>{extAvisos.length > 0 && <p className="text-xs text-muted-foreground">{extAvisos.join(' · ')}</p>}{extensao.map((p, i) => <div key={`${p.nomeCompleto}-${i}`} className="flex items-center justify-between gap-2 rounded border p-2 text-xs"><span><b>{p.nomeCompleto}</b><span className="ml-2 text-muted-foreground">{p.fonte} · {p.camposEncontrados.join(', ')}</span></span><span>Leito {p.leitoSugerido || 'revisar'}</span></div>)}</div>}
       <div className="space-y-2">
-        <h3 className="text-sm font-bold">Censo de pacientes</h3>
+        <h3 className="text-sm font-bold">Leitura automática do texto clínico</h3>
         <div className="flex flex-col gap-2 sm:flex-row"><input type="url" value={linkCenso} onChange={e => { setLinkCenso(e.target.value); localStorage.setItem(LINK_CENSO_KEY, e.target.value) }} placeholder="Cole o link da planilha do Google" className="min-h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><button type="button" onClick={() => abrirPlanilha(linkCenso)} disabled={!linkCenso.trim()} className="min-h-10 rounded-md border border-primary px-3 text-sm font-bold text-primary disabled:opacity-50">Abrir / entrar</button></div>
-        <p className="text-xs text-muted-foreground">Depois de entrar no Google, selecione e copie as linhas da planilha. O navegador não permite que o P6 leia uma planilha privada apenas por abrir o link; cole a tabela abaixo para importar todos os pacientes.</p>
-        <textarea value={censoColado} onChange={e => setCensoColado(e.target.value)} rows={3} placeholder="Cole aqui a tabela copiada do Google Sheets, incluindo os cabeçalhos" className="min-h-20 w-full rounded-md border bg-background p-2 text-xs"/>
-        <button type="button" onClick={lerCenso} disabled={!censoColado.trim()} className="min-h-10 rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">Ler todos os pacientes</button>
+        <p className="text-xs text-muted-foreground">Cole aqui texto corrido do prontuário, evolução ou planilha. O P6 identifica os rótulos, mostra o que encontrou e preserva o restante para conferência.</p>
+        <textarea value={censoColado} onChange={e => setCensoColado(e.target.value)} rows={7} placeholder="Ex.: Nome: Maria da Silva\nProntuário: 12345\nLeito: 3\nDiagnóstico: Sepse\nAlergias: Nega\nPeso: 70 kg\nEvolução: ..." className="min-h-32 w-full rounded-md border bg-background p-2 text-sm"/>
+        <button type="button" onClick={() => lerCenso(false)} disabled={!censoColado.trim()} className="min-h-10 rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">Ler e mostrar prévia</button>
+        <div className="rounded-md border border-primary/30 p-2"><label className="mb-1 block text-xs font-bold">ADICIONAR OUTRO TEXTO SEM APAGAR O ANTERIOR</label><textarea value={novoTexto} onChange={e => setNovoTexto(e.target.value)} rows={4} placeholder="Cole aqui outra evolução, prescrição ou informação do mesmo paciente" className="min-h-20 w-full rounded-md border bg-background p-2 text-sm"/><button type="button" onClick={() => lerCenso(true)} disabled={!novoTexto.trim()} className="mt-2 min-h-10 rounded-md border border-primary px-4 text-sm font-bold text-primary disabled:opacity-50">Adicionar e atualizar leitura</button><p className="mt-1 text-[11px] text-muted-foreground">O texto anterior permanece guardado nesta leitura até você aplicar.</p></div>
         {pacientes.length > 0 && <div className="space-y-2 rounded-md border p-2"><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{pacientes.length} pacientes encontrados</b><button type="button" onClick={importarTodos} className="min-h-9 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground">Preencher todos os leitos</button></div>{pacientes.map((p, i) => <div key={`${p.nomeCompleto}-${i}`} className="flex flex-wrap items-center gap-2 rounded border p-2"><span className="min-w-40 flex-1 text-sm font-semibold">{p.nomeCompleto}<small className="block font-normal text-muted-foreground">{[p.prontuario && `PEP ${p.prontuario}`, p.diag, p.camposEncontrados.join(', ')].filter(Boolean).join(' · ')}</small></span><label className="text-xs">Leito <select value={leitos[i] || 1} onChange={e => setLeitos(v => ({ ...v, [i]: Number(e.target.value) }))} className="ml-1 h-9 rounded border bg-background px-2">{LEITOS.map(n => <option key={n} value={n}>{n}</option>)}</select></label><button type="button" onClick={() => importarPaciente(p, leitos[i] || 1)} className="min-h-9 rounded-md border border-primary px-3 text-xs font-bold text-primary">Só este</button></div>)}</div>}
       </div>
       <div className="space-y-2 border-t pt-3">

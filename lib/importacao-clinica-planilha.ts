@@ -89,6 +89,40 @@ export function extrairTabelas(tabelas: TabelaImportada[]): { pacientes: Pacient
   return { pacientes: pacientes.filter(p => { const key = JSON.stringify([p.nomeCompleto, p.prontuario, p.conteudo]); if (seen.has(key)) return false; seen.add(key); return true }), avisos }
 }
 
+/** Reads a copied clinical note or a continuous text block without requiring a table. */
+export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colado'): { pacientes: PacientePlanilha[]; avisos: string[] } {
+  const original = texto.replace(/\r/g, '').trim()
+  if (!original) return { pacientes: [], avisos: ['Cole o texto clínico antes de ler.'] }
+  const linhas = original.split(/\n+/).map(x => x.trim()).filter(Boolean)
+  const get = (...labels: string[]) => {
+    const re = new RegExp(`(?:^|\\n)\\s*(?:${labels.join('|')})\\s*[:=-]\\s*([^\\n]+)`, 'i')
+    const matches = [...original.matchAll(new RegExp(re.source, 'gi'))]
+    return matches.at(-1)?.[1]?.trim() || ''
+  }
+  const nome = get('nome(?: completo)?(?: do paciente)?', 'paciente')
+  if (!nome) return { pacientes: [], avisos: ['Não encontrei “Nome” ou “Paciente”. Mantenha os rótulos no texto colado.'] }
+  const linha = (...labels: string[]) => get(...labels)
+  const data = (v: string) => { const m = v.match(/(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : '' }
+  const sexoTexto = norm(linha('sexo', 'gênero'))
+  const p: PacienteImportado = {
+    nomeCompleto: nome, prontuario: linha('prontuário', 'prontuario', 'pep', 'registro'), diag: linha('hipótese diagnóstica', 'hipotese diagnostica', 'diagnóstico', 'diagnostico', 'hd'),
+    sexo: sexoTexto.startsWith('m') ? 'Masculino' : sexoTexto.startsWith('f') ? 'Feminino' : undefined,
+    dataNascimento: data(linha('data de nascimento', 'nascimento', 'dn')), dataAdmissaoHospital: data(linha('admissão hospitalar', 'admissao hospital', 'dih')), dataAdmissaoSetor: data(linha('admissão no setor', 'admissao setor')),
+    peso: linha('peso'), idade: linha('idade'), antecedentes: linha('antecedentes', 'comorbidades', 'amp'), alergias: linha('alergias', 'alergia'),
+    leitoSugerido: Number(linha('leito', 'box').match(/\d+/)?.[0]) || undefined, camposEncontrados: []
+  }
+  const dados = identidadeImportada(p)
+  const extra: Array<[string, string[], RegExp?]> = [
+    ['hdaP6', ['hda', 'história da doença atual', 'historia da doenca atual']], ['vmModo', ['modo ventilatório', 'modo ventilatorio']], ['vmParams', ['parâmetros ventilatórios', 'parametros ventilatorios']], ['outrosLaboratorios', ['laboratório', 'laboratorio', 'exames laboratoriais']], ['glicemiaValor', ['glicemia', 'dextro']], ['fr', ['fr', 'frequência respiratória', 'frequencia respiratoria']], ['spo2', ['spo2', 'saturação', 'saturacao']], ['temp', ['temperatura', 'tax']], ['svdDebito', ['diurese']], ['balanco', ['balanço hídrico', 'balanco hidrico']]
+  ]
+  for (const [key, labels] of extra) { const v = linha(...labels); if (v) Object.assign(dados as Record<string, unknown>, { [key]: v.replace(/\s*(?:%|ml|mg\/dl|°c|irpm)$/i, '').replace(',', '.') }) }
+  const presc = original.match(/(?:prescrição|prescricao|prescritos)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:evolução|evolucao|exame físico|exame fisico|laboratório|laboratorio)\b|$)/i)?.[1]?.trim()
+  if (presc) dados.prescManual = presc.split(/\n|;|•/).map(x => x.trim()).filter(Boolean)
+  const conteudo = original
+  const camposEncontrados = Object.entries({ nomeCompleto:p.nomeCompleto, prontuario:p.prontuario, diag:p.diag, sexo:p.sexo, dataNascimento:p.dataNascimento, alergias:p.alergias, hda:(dados as any).hdaP6, prescricao:(dados as any).prescManual }).filter(([,v]) => Boolean(v)).map(([k]) => k)
+  return { pacientes: [{ ...p, dados, fonte, conteudo, camposEncontrados }], avisos: ['Confira a prévia: texto não reconhecido permanece no conteúdo original.'] }
+}
+
 export type PedidoImportacao = { numero: number; dados: Partial<LeitoState>; somenteValidar?: boolean; resultado?: { ok: boolean; erro?: string } }
 export function conflitoPaciente(atual: Partial<LeitoState>, novo: Partial<LeitoState>): string | undefined {
   if (atual.prontuario?.trim() && novo.prontuario?.trim() && norm(atual.prontuario) !== norm(novo.prontuario)) return 'O prontuário atual é diferente. Escolha o leito correto ou encerre o paciente atual antes.'
