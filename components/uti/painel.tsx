@@ -6,7 +6,6 @@ import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, itemDeHorario, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
-import { Field, Segmented, TextInput } from './form'
 import { LeitoCard } from './leito-card'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ImportacaoLote } from './importacao-lote'
@@ -130,13 +129,12 @@ export function Painel() {
   const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
 
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
-  const updatePlantao = (patch: Partial<Plantao>) =>
-    setPlantao((p) => {
-      const next = { ...p, ...patch }
-      savePlantao(next)
-      salvarMeta({hospital,setor,plantao:next})
-      return next
-    })
+  const alterarSetor = (valor: string) => {
+    if (valor === 'Enfermaria') { window.location.href = '/enfermaria'; return }
+    setSetor(valor)
+    localStorage.setItem('uti-painel:setor', valor)
+    salvarMeta({ hospital, setor: valor, plantao })
+  }
 
   const hoje = plantao.data || hojeReal
 
@@ -237,16 +235,16 @@ export function Painel() {
   return (
     <div className="p6-nextpep-shell min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
       <header className="sticky top-0 z-20 w-full overflow-hidden bg-gradient-to-br from-[#073b3b] via-[#0b514d] to-[#14806f] text-white shadow-lg">
-        <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 sm:py-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-emerald-100"><Activity className="size-7" aria-hidden="true" /></span>
-              <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100">UTI ADULTO · P6</p><h1 className="truncate text-xl font-bold leading-tight sm:text-2xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 text-xs text-emerald-50/85">Informações do plantão em um só lugar.</p></div>
+        <div className="mx-auto max-w-[1440px] px-3 py-2 sm:px-6 sm:py-5">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-emerald-100 sm:size-12 sm:rounded-xl"><Activity className="size-5 sm:size-7" aria-hidden="true" /></span>
+              <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-emerald-100 sm:text-[11px] sm:tracking-[0.2em]">UTI ADULTO · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-2xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-xs text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <div className="rounded-xl border border-white/20 bg-white/10 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">LUIZ CARLOS VILHENA BATALHA FILHO</p></div>
-              <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
-              <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-10 rounded-lg border border-white/30 bg-white/10 px-2 text-xs font-semibold text-white"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
+            <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+              <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">LUIZ CARLOS VILHENA BATALHA FILHO</p></div>
+              <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+              <label className="hidden shrink-0 items-center gap-1 text-xs sm:flex" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-10 rounded-lg border border-white/30 bg-white/10 px-2 text-xs font-semibold text-white"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
               <div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
                 onConfirm={async () => {
                   const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
@@ -265,26 +263,23 @@ export function Painel() {
               /></div>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {[
-              ['Hospital',hospital.trim()||'Não informado'],
-              ['Data e plantão',`${plantao.data?plantao.data.split('-').reverse().join('/'):'—'}${plantao.turno?' · '+plantao.turno:''}`],
-              ['Horário local',relogioLocal||'—'],
-              ['Leitos / conexão',`${LEITOS.length} leitos · ${dbStatus==='conectado'?'Conectado':dbStatus==='erro'?'Indisponível':'Verificando'}`],
-            ].map(([titulo,valor])=><div key={titulo} className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">{titulo}</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{valor}</p></div>)}
+          <div className="mt-1.5 sm:hidden">
+            <p className="truncate text-[9px] font-semibold leading-tight text-emerald-50/90">LUIZ CARLOS VILHENA BATALHA FILHO</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-[10px] font-medium text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
+              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 max-w-[112px] shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Laranja">Sala Laranja</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select>
+            </div>
           </div>
-          {dbStatus==='erro'&&<p role="status" className="mt-2 text-[10px] text-amber-100">Sem conexão com o banco nesta prévia.</p>}
+          <div className="mt-4 hidden grid-cols-2 gap-2 sm:grid lg:grid-cols-4">
+            <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Data e plantão</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''}</p></div>
+            <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Horário local</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{relogioLocal||'—'}</p></div>
+            <label className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><span className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Setor</span><select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="mt-0.5 block h-7 w-full rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-xs font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Laranja">Sala Laranja</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select></label>
+            <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Leitos / conexão</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{LEITOS.length} leitos · {dbStatus==='conectado'?'Conectado':dbStatus==='erro'?'Indisponível':'Verificando'}</p></div>
+          </div>
+          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
       <main className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3 py-4 pb-24 sm:px-6 sm:py-5">
-        <section aria-label="Dados do plantão" className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
-          <div className="mb-2"><h2 className="text-sm font-bold">Dados do plantão</h2><p className="text-xs text-muted-foreground">Data e turno preenchidos automaticamente; ajuste se necessário.</p></div>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-2 sm:grid-cols-3">
-            <Field label="Data do plantão"><TextInput type="date" value={plantao.data} onChange={(data)=>updatePlantao({data})}/></Field>
-            <Segmented label="Tipo do plantão" value={plantao.turno} onChange={(turno)=>updatePlantao({turno})} options={[{value:'Diurno',label:'Diurno'},{value:'Noturno',label:'Noturno'}]}/>
-            <Field label="Setor do plantão"><select aria-label="Setor do plantão" value={setor} onChange={ev=>{if(ev.target.value==='Enfermaria'){window.location.href='/enfermaria';return}setSetor(ev.target.value);localStorage.setItem('uti-painel:setor',ev.target.value);salvarMeta({hospital,setor:ev.target.value,plantao})}} className="h-9 w-full rounded-md border border-input bg-card px-2 text-xs"><option value="UTI">UTI</option><option value="Sala Vermelha">Sala Vermelha</option><option value="Sala Laranja">Sala Laranja</option><option value="Sala Amarela">Sala Amarela</option><option value="Enfermaria">Enfermaria</option></select></Field>
-          </div>
-        </section>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><PremiumAccess />{premium&&<LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/>}</div>
         {premium&&<ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/>}
         <section className="rounded-lg border border-border bg-card px-2 py-2">
