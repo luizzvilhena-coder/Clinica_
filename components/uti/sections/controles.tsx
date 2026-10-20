@@ -15,7 +15,7 @@ export function Controles({ s, set }: SectionProps) {
             options={['Normocárdico', 'Taquicárdico', 'Bradicárdico', 'Tendendo a taquicardia', 'Tendendo a bradicardia'].map(gendered)}
           />
         </Field>
-        <Field label="Pressão arterial">
+        <Field label="PAM">
           <SelectInput
             value={gendered(s.pa)}
             onChange={(pa) => set({ pa })}
