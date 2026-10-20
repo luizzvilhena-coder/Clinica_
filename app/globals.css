@@ -169,19 +169,33 @@
   }
 }
 
-/* Tipografia mais legível, mantendo os campos clínicos compactos como no NextPep. */
+/* Tipografia uniforme em toda a interface clínica, sem alterar dimensões dos campos. */
+.p6-nextpep-shell {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.p6-nextpep-shell :is(h1, h2, h3, h4, p, span, label, button, a, li, small) {
+  font-family: inherit;
+}
 .nextpep-clinical-section :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
-  font-size: max(14px, 1em);
-  line-height: 1.4;
+  font-size: 16px !important;
+  line-height: 1.35;
+}
+.nextpep-clinical-section label > span,
+.nextpep-clinical-section [role="radiogroup"] > span,
+.nextpep-clinical-section [role="radio"],
+.nextpep-clinical-section label:has(input[type="checkbox"]) {
+  font-size: 14px !important;
+  line-height: 1.35;
 }
 .nextpep-clinical-section :is(input, textarea, select) { min-height: 36px; }
 .nextpep-clinical-section :is(input[type="checkbox"], input[type="radio"]) { min-height: auto; }
-.p6-nextpep-shell { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif; }
 
 
 /* Campos de sinais vitais: maior legibilidade e tom do botão Salvar do cabeçalho. */
-.p6-vitals-form label > span { font-size: 0.75rem !important; line-height: 1rem; font-weight: 600; }
+.p6-vitals-form label > span { font-size: 14px !important; line-height: 1.35; font-weight: 600; }
 .p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
-.p6-vitals-form select { font-size: 0.875rem !important; background-color: rgb(5 150 105 / 0.10); border-color: rgb(5 150 105 / 0.50); }
+.p6-vitals-form select { font-size: 16px !important; background-color: rgb(5 150 105 / 0.10); border-color: rgb(5 150 105 / 0.50); }
 .dark .p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
 .dark .p6-vitals-form select { background-color: rgb(5 150 105 / 0.16); border-color: rgb(5 150 105 / 0.50); }

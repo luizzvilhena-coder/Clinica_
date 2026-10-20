@@ -303,6 +303,7 @@ export function Painel() {
         ))}
         </section>
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
+        <button type="button" onClick={abrirNavegador} aria-label="Retornar à navegação dos leitos" className="fixed bottom-[76px] right-4 z-30 flex items-center gap-2 rounded-full border border-primary/30 bg-card/95 px-4 py-3 text-sm font-bold text-primary shadow-lg backdrop-blur sm:hidden"><span aria-hidden="true">↩</span> Retornar</button>
         <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="fixed bottom-5 left-4 z-30 rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-lg">Pendências e pareceres</button>
         {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto; depois, leito</span>
