@@ -16,6 +16,7 @@ import { NovoPainelButton } from './novo-painel-button'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
+import { ImportacaoCensoFarmacia } from './importacao-censo-farmacia'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 
@@ -281,6 +282,7 @@ export function Painel() {
         </div>
       </header>
       <main className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3 py-4 pb-24 sm:px-6 sm:py-5">
+        <ImportacaoCensoFarmacia onSaved={()=>setGeracao(v=>v+1)} />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><PremiumAccess />{premium&&<LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/>}</div>
         {premium&&<ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/>}
         <section className="rounded-lg border border-border bg-card px-2 py-2">
@@ -359,4 +361,5 @@ export function Painel() {
     </div>
   )
 }
+
 

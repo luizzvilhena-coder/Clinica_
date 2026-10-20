@@ -1,6 +1,7 @@
 import { FotoClinica } from '../foto-clinica'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
+import { estoqueDoMedicamento, type ItemEstoqueFarmacia } from '@/lib/importacao-planilha'
 import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
@@ -53,6 +54,13 @@ function organizarMedicamento(linha:string){
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
 export function Prescricao({ s, set, update, hoje }: SectionProps) {
  const [historicoAberto,setHistoricoAberto]=useState(false)
+ const [estoqueFarmacia,setEstoqueFarmacia]=useState<ItemEstoqueFarmacia[]>([])
+ useEffect(()=>{
+  const carregar=()=>{try{setEstoqueFarmacia(JSON.parse(localStorage.getItem('uti-painel:estoque-farmacia-v1')||'[]') as ItemEstoqueFarmacia[])}catch{setEstoqueFarmacia([])}}
+  carregar()
+  window.addEventListener('uti:estoque-farmacia',carregar)
+  return()=>window.removeEventListener('uti:estoque-farmacia',carregar)
+ },[])
  const salvarPrescricaoDia=()=>{
   if(!s.nomeCompleto?.trim()){window.alert('Identifique o paciente antes de salvar a prescrição.');return}
   const atual={data:hoje,itens:[...prescricaoAuto(s),...s.prescManual.filter(Boolean)],antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a}))}
@@ -124,7 +132,7 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
 
         <div className="mt-2 border-t border-primary/20 pt-2">
           <ol className="flex flex-col gap-2">
-            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div></li>)}
+            {s.prescManual.map((value,i)=>{const item=estoqueDoMedicamento(value,estoqueFarmacia);return <li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={[...OPCOES_MEDICAMENTOS,...estoqueFarmacia.map(x=>x.medicamento+(x.apresentacao?' — '+x.apresentacao:''))]} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/>{value.trim()&&<p className={`mt-1 text-[11px] font-semibold ${item&&Number(item.quantidade.replace(',','.'))>0?'text-emerald-700 dark:text-emerald-300':'text-amber-700 dark:text-amber-300'}`}>{item?`Farmácia: ${item.quantidade||'quantidade não informada'} ${item.unidade} ${item.apresentacao?`· ${item.apresentacao}`:''}`:estoqueFarmacia.length?'Não localizado na planilha de estoque importada':'Estoque da farmácia não carregado'}</p>}</div></li>})}
           </ol>
         </div>
       </div>
@@ -139,4 +147,5 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
     </Section>
   )
 }
+
 
