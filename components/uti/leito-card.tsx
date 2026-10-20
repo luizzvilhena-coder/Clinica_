@@ -359,7 +359,14 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
-          onClick={toggle}
+          onClick={(event)=>{
+            if((event.target as HTMLElement).closest('[data-leito-numero]')){
+              if(onJump) onJump(numero)
+              else toggle()
+              return
+            }
+            toggle()
+          }}
           className={cn(
             'flex h-[72px] min-h-[72px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-2 text-left transition-colors sm:gap-3 sm:px-3',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
@@ -372,6 +379,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
               open ? 'bg-primary-foreground/15' : 'bg-primary/10 text-primary',
             )}
             aria-hidden="true"
+            data-leito-numero="true"
           >
             {String(numero).padStart(2, '0')}
           </span>
