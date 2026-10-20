@@ -93,6 +93,14 @@ export function extrairTabelas(tabelas: TabelaImportada[]): { pacientes: Pacient
 export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colado'): { pacientes: PacientePlanilha[]; avisos: string[] } {
   const original = texto.replace(/\r/g, '').trim()
   if (!original) return { pacientes: [], avisos: ['Cole o texto clínico antes de ler.'] }
+  // A passagem costuma vir como vários blocos consecutivos. Separe cada leito/paciente
+  // antes de extrair os campos; assim um bloco não sobrescreve os dados do anterior.
+  const inicios = [...original.matchAll(/(?=^\s*(?:leito|nome(?: completo)?(?: do paciente)?)\s*[:=-])/gim)].map(m => m.index ?? 0)
+  if (inicios.length > 1) {
+    const blocos = inicios.map((inicio, i) => original.slice(inicio, inicios[i + 1] ?? original.length).trim()).filter(Boolean)
+    const partes = blocos.map(bloco => extrairTextoCorrido(bloco, fonte))
+    return { pacientes: partes.flatMap(x => x.pacientes), avisos: partes.flatMap(x => x.avisos) }
+  }
   const linhas = original.split(/\n+/).map(x => x.trim()).filter(Boolean)
   const get = (...labels: string[]) => {
     const re = new RegExp(`(?:^|\\n)\\s*(?:${labels.join('|')})\\s*[:=-]\\s*([^\\n]+)`, 'i')
