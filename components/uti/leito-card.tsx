@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { Identificacao } from './sections/identificacao'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
 import { Controles } from './sections/controles'
+import { GraficoAfericoes } from './grafico-afericoes'
 import { Laboratorio } from './sections/laboratorio'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
@@ -362,7 +363,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
         <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-2 pb-3 md:gap-3 lg:gap-4 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0">
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">1. Identificação</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /></div></details>
           <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">2. Terapias</summary><div className="px-1 pb-2"><Terapias {...sectionProps} /></div></details>
-          <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">3. Controles e sinais vitais</summary><div className="px-1 pb-2"><Controles {...sectionProps} /></div></details>
+          <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">3. Controles e sinais vitais</summary><div className="px-1 pb-2"><Controles {...sectionProps} />
+          <GraficoAfericoes /></div></details>
           <details id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">4. Laboratório</summary><div className="px-1 pb-2"><Laboratorio {...sectionProps} /></div></details>
           <details id={`leito-${numero}-topico-5`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">5. Profilaxias e ATB</summary><div className="px-1 pb-2"><ProfilaxiasAtb {...sectionProps} /></div></details>
           <details id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">6. Prescrição</summary><div className="px-1 pb-2"><Prescricao {...sectionProps} /></div></details>
