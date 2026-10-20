@@ -34,11 +34,11 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  const base=createLeito()
  if(!dados || typeof dados!=='object')return base
  const merged={...base,...dados}
- for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas','vmHistoricoP6'] as const){
+ for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas','vmHistoricoP6','p6ControlesHistorico','metasHistoricoP6'] as const){
   if(!Array.isArray((merged as any)[key]))(merged as any)[key]=(base as any)[key]||[]
  }
  merged.vmParametrosP6={
-  fio2:'',peep:'',volumeCorrente:'',frequencia:'',pressaoSuporte:'',pressaoPico:'',pressaoPlato:'',relacaoIE:'',
+  fio2:'',peep:'',volumeCorrente:'',frequencia:'',pressaoSuporte:'',pressaoInspiratoria:'',pressaoPico:'',pressaoPlato:'',relacaoIE:'',volumeMinuto:'',
   ...(base.vmParametrosP6||{}),...(dados.vmParametrosP6||{}),
  }
  for(const key of ['dva','sedo','culturas','pendencias','problemas','gaso','tc'] as const){
@@ -290,6 +290,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const auto = computeAutoProblems(s)
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
+  const primeiroNome=s.nomeCompleto?.trim().split(/\s+/)[0]||''
   const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const saps3Pontos=pontuacaoSaps3(s)
   const bodyId = `leito-body-${numero}`
@@ -298,7 +299,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article id={`leito-${numero}`} className="nextpep-clinical-section scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+    <article id={`leito-${numero}`} className={cn('nextpep-clinical-section scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
       <h2>
         <button
           type="button"
@@ -306,51 +307,40 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           aria-controls={bodyId}
           onClick={toggle}
           className={cn(
-            'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors',
+            'flex h-[72px] min-h-[72px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-2 text-left transition-colors sm:gap-3 sm:px-3',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
           )}
+          aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
         >
           <span
             className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-md text-sm font-bold tabular-nums',
+              'flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold tabular-nums sm:size-9',
               open ? 'bg-primary-foreground/15' : 'bg-primary/10 text-primary',
             )}
             aria-hidden="true"
           >
             {String(numero).padStart(2, '0')}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold tracking-wide">{label}{Object.keys(alertasTopicosP6(s)).length>0&&<span className="ml-1 font-bold text-red-600" title="Informações pendentes neste leito">*</span>}</span>
-            <span className={cn('truncate text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+' pontos':''}
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+            <span className="truncate text-xs font-semibold tracking-wide sm:text-sm">{primeiroNome||s.iniciais||'Leito livre'}{Object.keys(alertasTopicosP6(s)).length>0&&<span className="ml-1 font-bold text-red-600" title="Informações pendentes neste leito">*</span>}</span>
+            <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+              HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos:''}
             </span>
-            {syncStatus==='erro'&&<span role="alert" className="text-[10px] text-destructive">Falha ao salvar — confira a conexão</span>}
           </span>
-          <span className="flex flex-col items-end gap-1">
-            {sangramento && (
-              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
-                Sangramento
-              </span>
-            )}
-            {procAmanha && (
-              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
-                Proc. amanhã
-              </span>
-            )}
-            {trocaAtb && (
-              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
-                Troca ATB
-              </span>
-            )}
+          <span className="flex shrink-0 items-center gap-0.5">
+            {syncStatus==='erro'&&<span role="alert" title="Falha ao salvar — confira a conexão" aria-label="Falha ao salvar" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white">!</span>}
+            {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
+            {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}
+            {trocaAtb&&<span title="Troca de antibiótico" aria-label="Troca de antibiótico" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">A</span>}
           </span>
           {ativos > 0 && (
             <span
               className={cn(
-                'rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+                'rounded-full px-1.5 py-0.5 text-[9px] font-semibold tabular-nums sm:px-2 sm:text-[11px]',
                 open ? 'bg-primary-foreground/20' : 'bg-warning/20 text-warning-foreground',
               )}
             >
-              {ativos} {ativos === 1 ? 'problema' : 'problemas'}
+              <span title={`${ativos} ${ativos===1?'problema':'problemas'} ativos`} aria-label={`${ativos} ${ativos===1?'problema':'problemas'} ativos`}>{ativos}</span>
             </span>
           )}
           <ChevronDown

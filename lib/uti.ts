@@ -107,10 +107,46 @@ export type ProbKey = (typeof PROBLEMAS)[number]['k']
 
 export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transferência interna' | 'Transferência à UTI' | 'Alta'
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
+export type MetaP6Status = 'Planejada' | 'Em andamento' | 'Alcançada' | 'Não alcançada' | 'Suspensa'
+export const MODOS_VM_P6 = ['PSV','VCV','PCV','PRVC','SIMV (VCV)','SIMV (PCV)','SIMV + PSV','CPAP/PS','CPAP','APRV','BIPAP'] as const
+export type ModoVMP6 = (typeof MODOS_VM_P6)[number]
+export type MetaP6 = {
+  id: string
+  descricao: string
+  data: string
+  alcancada: boolean
+  categoria?: string
+  indicador?: string
+  linhaBase?: string
+  alvo?: string
+  valorAtual?: string
+  unidade?: string
+  prazo?: string
+  status?: MetaP6Status
+  plano?: string
+  observacoes?: string
+}
+export type LeituraControleP6 = { valor:number; hora?:string }
+export type LeituraPressaoP6 = { pas:number; pad:number; hora?:string }
+export type ControleSnapshotP6 = {
+  id: string
+  data: string
+  hora: string
+  criadoEm?: number
+  fcAfericoes: LeituraControleP6[]
+  paAfericoes: LeituraPressaoP6[]
+  frAfericoes: LeituraControleP6[]
+  spo2Afericoes: LeituraControleP6[]
+  tempAfericoes: LeituraControleP6[]
+  glicemiaAfericoes: LeituraControleP6[]
+  diureseAfericoes: LeituraControleP6[]
+}
 
 export type LeitoState = {
- vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string }
- vmHistoricoP6?: Array<{id:string;data:string;hora:string;modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string};observacoes:string}>
+ vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoInspiratoria:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string; volumeMinuto:string }
+ vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto';modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoInspiratoria:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string;volumeMinuto:string};observacoes:string}>
+ p6ControlesHistorico?: ControleSnapshotP6[]
+ metasHistoricoP6?: MetaP6[]
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string;solicitado?:boolean}>;
  rassProfundoNecessario?:boolean;
  camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
@@ -228,6 +264,8 @@ export type LeitoState = {
   paAfericoes?: Array<{pas:number;pad:number}>
   fcManual?: boolean
   paManual?: boolean
+  fr: string
+  spo2: string
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
@@ -359,8 +397,9 @@ export function createLeito(): LeitoState {
     viaAereaTroca: '',
     vmModo: 'PSV',
     vmParams: '',
-    vmParametrosP6: { fio2:'', peep:'', volumeCorrente:'', frequencia:'', pressaoSuporte:'', pressaoPico:'', pressaoPlato:'', relacaoIE:'' },
+    vmParametrosP6: { fio2:'', peep:'', volumeCorrente:'', frequencia:'', pressaoSuporte:'', pressaoInspiratoria:'', pressaoPico:'', pressaoPlato:'', relacaoIE:'', volumeMinuto:'' },
     vmHistoricoP6: [],
+    p6ControlesHistorico: [],
     vmAcoplado: false,
     vmSincronico: false,
     vmAssincronico: false,
@@ -387,6 +426,8 @@ export function createLeito(): LeitoState {
     hdTxt: '',
     fc: 'Normocárdico',
     pa: 'Normotenso',
+    fr: '',
+    spo2: '',
     febreSim: false,
     hipotermiaSim: false,
     temp: '',
@@ -450,6 +491,7 @@ export function createLeito(): LeitoState {
     outrosTxt: '',
     acaoAntibiotico: '',
     metas: [''],
+    metasHistoricoP6: [],
     condutas: [''],
   }
 }

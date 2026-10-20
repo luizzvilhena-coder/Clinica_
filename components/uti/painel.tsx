@@ -57,7 +57,7 @@ export function Painel() {
   }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
-  const [escala, setEscala] = useState(100)
+  const [escala, setEscala] = useState(70)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
@@ -98,6 +98,7 @@ export function Painel() {
     setDarkMode(dark)
     const savedScale = Number(localStorage.getItem('uti-painel:escala'))
     if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
+    else setEscala(window.matchMedia('(max-width: 639px)').matches ? 70 : 100)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer) }
@@ -244,7 +245,7 @@ export function Painel() {
             <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
               <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">LUIZ CARLOS VILHENA BATALHA FILHO</p></div>
               <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
-              <label className="hidden shrink-0 items-center gap-1 text-xs sm:flex" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-10 rounded-lg border border-white/30 bg-white/10 px-2 text-xs font-semibold text-white"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
+              <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
               <div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
                 onConfirm={async () => {
                   const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
