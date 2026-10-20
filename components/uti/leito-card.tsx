@@ -147,7 +147,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         }else{
           versionRef.current=remoteVersion
           if(!remote?.dados && !dirtyRef.current){
-            removeLeito(numero)            localStorage.removeItem('uti-painel:modified-'+numero)
+            removeLeito(numero)
+            localStorage.removeItem('uti-painel:modified-'+numero)
             setState(createLeito())
             stateRef.current=createLeito()
             setSavedAt(null)
@@ -296,7 +297,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       await listarHistorico()
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao arquivar')}
   }
-  const recuperar=async()=>{    if(!historicoId)return
+  const recuperar=async()=>{
+    if(!historicoId)return
     if((s.nomeCompleto?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
     try{
       const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
