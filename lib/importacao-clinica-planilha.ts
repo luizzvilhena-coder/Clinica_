@@ -95,7 +95,11 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   if (!original) return { pacientes: [], avisos: ['Cole o texto clínico antes de ler.'] }
   // A passagem costuma vir como vários blocos consecutivos. Separe cada leito/paciente
   // antes de extrair os campos; assim um bloco não sobrescreve os dados do anterior.
-  const inicios = [...original.matchAll(/(?=^\s*(?:leito(?:\s+\w+)?\s*\d+|nome(?:\s+completo)?(?:\s+do\s+paciente)?)(?:\s*[:=-]|\s+))/gim)].map(m => m.index ?? 0)
+  const leitosInicio = [...original.matchAll(/(?=^\s*leito\s*[:=-]?\s*(?:uti\s*)?\d+)/gim)].map(m => m.index ?? 0)
+  const nomesInicio = [...original.matchAll(/(?=^\s*nome(?:\s+completo)?(?:\s+do\s+paciente)?\s*[:=-]?\s+\S+)/gim)].map(m => m.index ?? 0)
+  // Havendo mais de um leito, ele é o único delimitador. Isso mantém NOME/DN/PEP
+  // dentro do mesmo bloco em vez de separar a identificação do número do leito.
+  const inicios = leitosInicio.length > 1 ? leitosInicio : nomesInicio
   if (inicios.length > 1) {
     const blocos = inicios.map((inicio, i) => original.slice(inicio, inicios[i + 1] ?? original.length).trim()).filter(Boolean)
     const partes = blocos.map(bloco => extrairTextoCorrido(bloco, fonte))
