@@ -126,8 +126,15 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   for (const [key, labels] of extra) { const v = linha(...labels); if (v) Object.assign(dados as Record<string, unknown>, { [key]: v.replace(/\s*(?:%|ml|mg\/dl|°c|irpm)$/i, '').replace(',', '.') }) }
   const presc = original.match(/(?:prescrição|prescricao|prescritos)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:evolução|evolucao|exame físico|exame fisico|laboratório|laboratorio)\b|$)/i)?.[1]?.trim()
   if (presc) dados.prescManual = presc.split(/\n|;|•/).map(x => x.trim()).filter(Boolean)
+  const evolucao = original.match(/(?:evolução diária|evolucao diaria|evolução clínica|evolucao clinica|evolução)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:exame físico|exame fisico|prescrição|prescricao|avaliação|avaliacao|parecer|laboratório|laboratorio)\b|$)/i)?.[1]?.trim()
+  if (evolucao) Object.assign(dados as Record<string, unknown>, { evolucoesClinicasP6: [{ data: '', texto: evolucao }] })
+  const exame = original.match(/(?:exame físico|exame fisico)\s*[:=-]?\s*([\s\S]*?)(?=\n\s*(?:prescrição|prescricao|avaliação|avaliacao|parecer|laboratório|laboratorio|conduta)\b|$)/i)?.[1]?.trim()
+  if (exame) Object.assign(dados as Record<string, unknown>, { exameFisicoImportadoP6: exame })
+  const parecer = original.match(/(?:avaliação|avaliacao|parecer)(?:\s+(?:da|do))?\s*([^:\n]{0,50})\s*[:=-]\s*([\s\S]*?)(?=\n\s*(?:avaliação|avaliacao|parecer|prescrição|prescricao|evolução|evolucao)\b|$)/i)
+  if (parecer) Object.assign(dados as Record<string, unknown>, { avaliacoesEspecialistasImportadasP6: [{ especialidade: parecer[1].trim(), data: '', conduta: parecer[2].trim() }] })
   const conteudo = original
-  const camposEncontrados = Object.entries({ nomeCompleto:p.nomeCompleto, prontuario:p.prontuario, diag:p.diag, sexo:p.sexo, dataNascimento:p.dataNascimento, alergias:p.alergias, hda:(dados as any).hdaP6, prescricao:(dados as any).prescManual }).filter(([,v]) => Boolean(v)).map(([k]) => k)
+  Object.assign(dados as Record<string, unknown>, { importacaoPlanilhaP6: { origem: fonte, fonte, capturadoEm: Date.now(), conteudo } })
+  const camposEncontrados = Object.entries({ nomeCompleto:p.nomeCompleto, prontuario:p.prontuario, diag:p.diag, sexo:p.sexo, dataNascimento:p.dataNascimento, alergias:p.alergias, hda:(dados as any).hdaP6, evolucao:(dados as any).evolucoesClinicasP6, exame:(dados as any).exameFisicoImportadoP6, especialista:(dados as any).avaliacoesEspecialistasImportadasP6, prescricao:(dados as any).prescManual }).filter(([,v]) => Boolean(v)).map(([k]) => k)
   return { pacientes: [{ ...p, dados, fonte, conteudo, camposEncontrados }], avisos: ['Confira a prévia: texto não reconhecido permanece no conteúdo original.'] }
 }
 
