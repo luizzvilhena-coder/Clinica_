@@ -144,6 +144,7 @@ export type ControleSnapshotP6 = {
 
 export type LeitoState = {
  importacaoPlanilhaP6?: {origem:string;fonte:string;capturadoEm:number;conteudo:string}
+ textoImportadoP6?: string
  exameFisicoImportadoP6?: string
  avaliacoesEspecialistasImportadasP6?: Array<{especialidade:string;data:string;conduta:string}>
 
