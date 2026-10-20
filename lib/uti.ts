@@ -94,6 +94,13 @@ export type ProbKey = (typeof PROBLEMAS)[number]['k']
 export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transferência interna' | 'Transferência à UTI' | 'Alta'
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
 
+export type PrescricaoSalva = {
+  salvoEm: string
+  texto: string
+  itens: string[]
+  valores: Pick<LeitoState, 'dietaVia' | 'dietaTipo' | 'dietaVazao' | 'hidroVia' | 'hidroSol' | 'hidroVol' | 'hidroMlH' | 'tevSim' | 'tevTxt' | 'lamgSim' | 'lamgTxt' | 'atbSim' | 'atbs' | 'atbPrevSim' | 'atbsPrev' | 'dvaSim' | 'dva' | 'sedoSim' | 'sedo' | 'prescManual'>
+}
+
 export type LeitoState = {
   desfecho: Desfecho
   diag: string
@@ -116,6 +123,7 @@ export type LeitoState = {
   hidroVia: '' | 'venosa' | 'oral_gavagem'
   hidroSol: string
   hidroVol: string
+  hidroMlH?: string
   tevSim: boolean
   tevTxt: string
   lamgSim: boolean
@@ -230,6 +238,7 @@ export type LeitoState = {
   outrosTxt: string
   metas: string[]
   condutas: string[]
+  prescHistorico: PrescricaoSalva[]
 }
 
 const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '' })
@@ -371,6 +380,7 @@ export function createLeito(): LeitoState {
     outrosTxt: '',
     metas: [''],
     condutas: [''],
+    prescHistorico: [],
   }
 }
 
@@ -626,3 +636,4 @@ export function resize<T>(list: T[], size: number, make: () => T): T[] {
 }
 
 export { emptyAtb }
+

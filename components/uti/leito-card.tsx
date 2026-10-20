@@ -215,6 +215,18 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
     return () => window.removeEventListener('uti:condutas-popup', receberCondutas)
   }, [numero, update])
 
+  useEffect(() => {
+    const importarIdentificacao = (event: Event) => {
+      const detalhe = (event as CustomEvent<{ numero: number; dados: Partial<LeitoState>; confirmarSeOcupado?: boolean }>).detail
+      if (detalhe?.numero !== numero || !detalhe.dados || typeof detalhe.dados !== 'object') return
+      const atual = stateRef.current
+      if (!detalhe.confirmarSeOcupado && (atual.nomeCompleto || atual.diag) && !window.confirm(`O leito ${numero} já tem identificação preenchida. Substituir apenas os campos encontrados na planilha?`)) return
+      update(anterior => ({ ...anterior, ...detalhe.dados }))
+    }
+    window.addEventListener('uti:importar-identificacao', importarIdentificacao)
+    return () => window.removeEventListener('uti:importar-identificacao', importarIdentificacao)
+  }, [numero, update])
+
   const listarHistorico=async()=>{
     const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
     if(!r.ok)throw Error('Histórico indisponível')
@@ -394,3 +406,4 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
     </article>
   )
 }
+

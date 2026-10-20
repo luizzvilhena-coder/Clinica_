@@ -1,9 +1,9 @@
 'use client'
 
 import { FileDown } from 'lucide-react'
-import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
-import { downloadTextPdf } from '@/lib/pdf-download'
+import { imprimirEvolucoes } from '@/lib/print-documentos'
 
 function esc(value: string) {
   return String(value || '').replace(/[&<>"']/g, (char) => {
@@ -98,12 +98,31 @@ function gasometryText(s: LeitoState) {
 function evolutionText(s: LeitoState) {
   const sections: string[] = []
 
-  sections.push(respiratoryText(s))
-  sections.push(sedationText(s))
   if (s.dvaSim) {
     const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];return x&&(x.conc||x.vazao)?[d.n.toUpperCase()+(x.conc?' '+x.conc+' '+d.unidade.toUpperCase():'')+(x.vazao?' A '+x.vazao+' ML/H':'')]:[]})
-    sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
-  } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
+    sections.push('DROGAS VASOATIVAS: ' + (drogas.length ? drogas.join(', ') : 'EM USO, DOSE NÃO INFORMADA'))
+  } else sections.push('DROGAS VASOATIVAS: NÃO EM USO')
+  sections.push('SEDOANALGESIA / NEUROLÓGICO: '+sedationText(s))
+  sections.push('SUPORTE RESPIRATÓRIO: '+respiratoryText(s))
+
+  const dispositivos:string[]=[]
+  if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))dispositivos.push((s.o2Interface==='iot'?'IOT':'TQT')+(s.viaAereaImplante?' DESDE '+s.viaAereaImplante:''))
+  if(s.sngSim)dispositivos.push('SNG/SNE'+(s.sngImplante?' DESDE '+s.sngImplante:''))
+  if(s.svdSim)dispositivos.push('SVD'+(s.svdImplante?' DESDE '+s.svdImplante:''))
+  if(s.cvcSim)dispositivos.push('CVC'+(s.cvcTxt?' '+s.cvcTxt:'')+(s.cvcImplante?' DESDE '+s.cvcImplante:''))
+  if(s.outrosDispositivosSim)dispositivos.push(...s.outrosDispositivos.filter(Boolean))
+  if(s.drenoSim)dispositivos.push(...s.drenos.filter(Boolean))
+  if(s.hdSim&&s.hdTxt)dispositivos.push('HEMODIÁLISE: '+s.hdTxt)
+  if(dispositivos.length)sections.push('DISPOSITIVOS: '+dispositivos.join('; '))
+
+  const dateShort=(value?:string)=>value&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('/'):value||''
+  const atbAtuais=s.atbSim?s.atbs.filter(a=>a.nome.trim()).map(a=>a.nome.toUpperCase()+(a.conc?' '+a.conc:'')+(a.vazao?' A '+a.vazao:'')+(a.data?' — DI '+dateShort(a.data):'')):[]
+  if(atbAtuais.length)sections.push('ANTIBIÓTICOS ATUAIS: '+atbAtuais.join('; '))
+  const atbPrevios=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome.trim()).map(a=>a.nome.toUpperCase()+(a.data?' — '+dateShort(a.data):'')+(a.fim?' A '+dateShort(a.fim):'')):[]
+  if(atbPrevios.length)sections.push('ANTIBIÓTICOS PRÉVIOS: '+atbPrevios.join('; '))
+  const culturas=CULTURAS.filter(nome=>s.culturas?.[nome]?.on).map(nome=>{const c=s.culturas[nome];return nome.toUpperCase()+(c.data?' — '+dateShort(c.data):'')+(c.detalhe?' — '+c.detalhe:'')})
+  culturas.push(...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>c.texto+(c.data?' — '+dateShort(c.data):'')))
+  if(culturas.length)sections.push('CULTURAS: '+culturas.join('; '))
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
   if (s.febreSim) {
@@ -158,14 +177,14 @@ function evolutionText(s: LeitoState) {
   if (s.outrosLaboratorios?.trim()) labs.push('OUTROS EXAMES: ' + s.outrosLaboratorios.trim())
   if (labs.length) sections.push('AO LABORATÓRIO: ' + labs.join(', '))
 
-  return concordancia(sections.join('. ') + '.',s.sexo)
+  return concordancia(sections.join('\n'),s.sexo)
 }
 
 export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
   const gerar = () => {
-    const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
-    if(!sections.length)return alert('Nenhum leito preenchido.')
-    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
+    const rows=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {n:index+1,s:stored.data,texto:evolutionText(stored.data)}}).filter(Boolean) as {n:number;s:LeitoState;texto:string}[]
+    if(!rows.length)return alert('Nenhum leito preenchido.')
+    imprimirEvolucoes(rows,plantao,localStorage.getItem('uti-painel:hospital')||'')
   }
 
   return (
