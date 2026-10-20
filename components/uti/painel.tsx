@@ -222,15 +222,29 @@ export function Painel() {
     }, 180)
   }
   const irParaLeito = (n: number) => {
-    setLeitoAtivo(null)
+    const mesmoLeito = leitoAtivo === n
+    setLeitoAtivo(n)
     setLeitoSelecionado(n)
     setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
-    // The portal unlocks document scrolling after closing; wait for layout to settle.
+    // O clique no número sempre leva ao leito; se ele já estiver aberto,
+    // leva ao tópico aberto (ou abre a Identificação como ponto de entrada).
     window.setTimeout(() => {
       deslizarPara(n)
-      window.setTimeout(() => deslizarPara(n), 180)
-    }, 90)
+      window.setTimeout(() => {
+        const artigo = document.getElementById('leito-'+n)
+        const cabecalho = artigo?.querySelector<HTMLButtonElement>('h2 button')
+        if (cabecalho && cabecalho.getAttribute('aria-expanded') !== 'true') cabecalho.click()
+        window.setTimeout(() => {
+          const aberto = artigo?.querySelector<HTMLElement>('details[id*="-topico-"][open]')
+          const alvo = aberto || artigo?.querySelector<HTMLDetailsElement>('details[id*="-topico-"]')
+          if (alvo) {
+            if (alvo instanceof HTMLDetailsElement) alvo.open = true
+            alvo.scrollIntoView({behavior:'smooth',block:'start'})
+          }
+        }, 70)
+      }, 160)
+    }, mesmoLeito ? 0 : 90)
   }
 
   return (
