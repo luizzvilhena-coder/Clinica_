@@ -20,6 +20,8 @@ function parseClinicalText(text: string): Partial<LeitoState> {
     ['diagSecundaria', [/(?:diagnóstico secundário|diagnostico secundario|hd secundária)\s*[:=-]\s*([^\n]+)/i]],
     ['antecedentes', [/(?:antecedentes|amp)\s*[:=-]\s*([^\n]+)/i]], ['alergias', [/(?:alergias|alergia)\s*[:=-]\s*([^\n]+)/i]],
     ['peso', [/(?:peso)\s*[:=-]\s*([\d,\.]+)\s*(?:kg)?/i]], ['idade', [/(?:idade)\s*[:=-]\s*(\d{1,3})\s*anos?/i]],
+    ['cid', [/(?:cid(?:-10)?|código cid|codigo cid)\s*[:=-]\s*([^\n|]+)/i]],
+    ['procedimento', [/(?:código do procedimento|codigo do procedimento|procedimento)\s*[:=-]\s*([^\n|]+)/i]],
   ]
   for (const [key, patterns] of fields) { const found = first(normalized, patterns); if (found) result[key] = found }
   return result as Partial<LeitoState>
