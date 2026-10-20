@@ -52,11 +52,33 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const [s, setState] = useState<LeitoState>(createLeito)
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
+  const rootRef = useRef<HTMLElement | null>(null)
   const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
-  useEffect(()=>{if(!seletorTopicos)return;const fechar=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setSeletorTopicos(false)}};window.addEventListener('keydown',fechar,true);return()=>window.removeEventListener('keydown',fechar,true)},[seletorTopicos])
+  useEffect(()=>{
+    const fecharEmCascata=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||!open)return
+      const root=rootRef.current
+      if(!root||(!root.contains(e.target as Node)&&!root.contains(document.activeElement)))return
+      e.preventDefault()
+      e.stopPropagation()
+      if(seletorTopicos){setSeletorTopicos(false);return}
+      const abertos=Array.from(root.querySelectorAll<HTMLDetailsElement>('details[open]'))
+      const profundidade=(element:HTMLElement)=>{let level=0,parent=element.parentElement;while(parent&&parent!==root){if(parent instanceof HTMLDetailsElement)level++;parent=parent.parentElement}return level}
+      if(abertos.length){
+        const maisInterno=abertos.reduce((maisProfundo,item)=>profundidade(item)>=profundidade(maisProfundo)?item:maisProfundo)
+        maisInterno.open=false
+        maisInterno.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+        return
+      }
+      toggle()
+      window.requestAnimationFrame(()=>root.querySelector<HTMLButtonElement>('h2 button')?.focus({preventScroll:true}))
+    }
+    window.addEventListener('keydown',fecharEmCascata,true)
+    return()=>window.removeEventListener('keydown',fecharEmCascata,true)
+  },[open,seletorTopicos,active,onToggle,numero])
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
@@ -299,7 +321,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article id={`leito-${numero}`} className={cn('nextpep-clinical-section scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
+    <article ref={rootRef} id={`leito-${numero}`} className={cn('nextpep-clinical-section scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
       <h2>
         <button
           type="button"
