@@ -248,3 +248,98 @@ export function downloadFormularioProntuarioPdf(filename:string,type:'AIH'|'APAC
  const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
+
+
+/** Gera AIH/APAC sobre o formulário oficial original usado pelo NextPep. */
+export async function downloadModeloOficialPdf(
+  filename:string,
+  type:'AIH'|'APAC',
+  patient:Record<string, string|number|undefined>,
+  numero:number,
+  hoje:string,
+){
+  const src=type==='AIH'?'/documentos/aih-original.svg':'/documentos/apac-original.svg'
+  const image=new Image()
+  image.src=src
+  await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('Modelo oficial indisponível'))})
+  const W=image.naturalWidth||1653,H=image.naturalHeight||2339
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
+  ctx.drawImage(image,0,0,W,H)
+  const clean=(value:unknown)=>String(value??'').trim()
+  const date=clean(patient.emissao)||clean(hoje)
+  const draw=(value:unknown,p:{x:number;y:number;w:number;h?:number},opts:{bold?:boolean;align?:CanvasTextAlign}={})=>{
+    const text=clean(value);if(!text)return
+    const x=p.x*W,y=p.y*H,w=p.w*W,h=(p.h??0.016)*H
+    let size=Math.max(13,Math.min(31,h*0.82))
+    ctx.textAlign=opts.align||'left';ctx.textBaseline='middle';ctx.fillStyle='#111827'
+    while(size>9){ctx.font=(opts.bold?'700 ':'500 ')+size+'px Arial, sans-serif';if(ctx.measureText(text).width<=w)break;size-=1}
+    const tx=opts.align==='right'?x+w:opts.align==='center'?x+w/2:x
+    ctx.fillText(text,tx,y+h/2)
+  }
+  const tick=(value:string|undefined,p:{x:number;y:number;w:number;h?:number})=>{
+    if(clean(value))draw('X',p,{bold:true})
+  }
+  const common={
+    hospital:patient.hospital||'',
+    cnes:patient.cnes||'',
+    paciente:patient.nomeCompleto||'',
+    prontuario:patient.prontuario||'',
+    nascimento:patient.dataNascimento||'',
+    sexo:patient.sexo||'',
+    raca:patient.raca||'',
+    mae:patient.mae||'',
+    telefone:patient.telefone||'',
+    responsavel:patient.responsavel||'',
+    telefoneResponsavel:patient.telefoneResponsavel||'',
+    endereco:patient.endereco||'',
+    municipio:patient.municipio||'',
+    ibge:patient.ibge||'',
+    uf:patient.uf||'',
+    cep:patient.cep||'',
+    diagnostico:patient.diag||'',
+    cidPrincipal:patient.cid||'',
+    procedimento:patient.procedimento||'',
+    prescritor:patient.prescritor||'LUIZ CARLOS VILHENA BATALHA FILHO',
+  }
+  if(type==='AIH'){
+    draw(common.hospital,{x:.057,y:.104,w:.71})
+    draw(common.cnes,{x:.793,y:.104,w:.168})
+    draw(common.paciente,{x:.057,y:.183,w:.7},{bold:true})
+    draw(common.prontuario,{x:.784,y:.183,w:.177})
+    draw(patient.cns,{x:.057,y:.211,w:.45})
+    draw(common.nascimento,{x:.531,y:.211,w:.12})
+    tick(common.sexo==='Masculino'?'X':'',{x:.704,y:.211,w:.012,h:.012});tick(common.sexo==='Feminino'?'X':'',{x:.79,y:.211,w:.012,h:.012})
+    draw(common.raca,{x:.852,y:.211,w:.108})
+    draw(common.mae,{x:.057,y:.239,w:.623});draw(common.telefone,{x:.701,y:.239,w:.259})
+    draw(common.responsavel,{x:.057,y:.266,w:.623});draw(common.telefoneResponsavel,{x:.701,y:.266,w:.259})
+    draw(common.endereco,{x:.057,y:.29,w:.903});draw(common.municipio,{x:.057,y:.319,w:.548});draw(common.ibge,{x:.613,y:.319,w:.144});draw(common.uf,{x:.765,y:.319,w:.037});draw(common.cep,{x:.81,y:.319,w:.148})
+    draw(patient.sintomas,{x:.058,y:.36,w:.902,h:.109});draw(patient.justificativa,{x:.058,y:.488,w:.902,h:.047});draw(patient.exames,{x:.058,y:.554,w:.902,h:.044})
+    draw(common.diagnostico,{x:.058,y:.613,w:.39});draw(common.cidPrincipal,{x:.459,y:.613,w:.15});draw(patient.cidSecundario,{x:.623,y:.613,w:.15});draw(patient.cidAssociado,{x:.787,y:.613,w:.171})
+    draw(common.procedimento,{x:.058,y:.663,w:.576});draw(patient.codigoProcedimento||common.procedimento,{x:.651,y:.663,w:.307})
+    draw(patient.setor||'UTI',{x:.058,y:.691,w:.158});draw(patient.carater||'',{x:.23,y:.691,w:.17});tick(patient.documentoProfissional==='CNS'?'X':'',{x:.445,y:.691,w:.012,h:.012});tick(patient.documentoProfissional==='CPF'?'X':'',{x:.516,y:.691,w:.012,h:.012});draw(patient.numeroDocProfissional,{x:.56,y:.691,w:.398})
+    draw(common.prescritor,{x:.058,y:.718,w:.429},{bold:true});draw(date,{x:.498,y:.718,w:.137});draw(patient.conselho||'CRM-PA 20344',{x:.646,y:.719,w:.311})
+  }else{
+    draw(common.hospital,{x:.058,y:.109,w:.7});draw(common.cnes,{x:.774,y:.11,w:.168})
+    draw(common.paciente,{x:.058,y:.159,w:.73},{bold:true});draw(common.prontuario,{x:.804,y:.159,w:.137});draw(patient.cns,{x:.058,y:.187,w:.44});draw(common.nascimento,{x:.511,y:.187,w:.14})
+    tick(common.sexo==='Masculino'?'X':'',{x:.694,y:.187,w:.012,h:.012});tick(common.sexo==='Feminino'?'X':'',{x:.745,y:.187,w:.012,h:.012});draw(common.raca,{x:.771,y:.187,w:.069});draw(patient.etnia,{x:.849,y:.187,w:.092})
+    draw(common.mae,{x:.058,y:.215,w:.61});draw(common.telefone,{x:.683,y:.219,w:.258,h:.01});draw(common.responsavel,{x:.058,y:.245,w:.61});draw(common.telefoneResponsavel,{x:.683,y:.248,w:.258,h:.01});draw(common.endereco,{x:.058,y:.274,w:.883});draw(common.municipio,{x:.058,y:.299,w:.533});draw(common.ibge,{x:.6,y:.299,w:.128});draw(common.uf,{x:.737,y:.299,w:.044});draw(common.cep,{x:.793,y:.3,w:.148,h:.013})
+    draw(patient.codigoProcedimento||common.procedimento,{x:.058,y:.348,w:.278});draw(patient.servico,{x:.347,y:.348,w:.072});draw(patient.classe,{x:.43,y:.348,w:.068});draw(common.procedimento,{x:.513,y:.348,w:.335});draw(patient.quantidade||'1',{x:.866,y:.348,w:.074})
+    draw(common.diagnostico,{x:.058,y:.581,w:.502,h:.019});draw(common.cidPrincipal,{x:.572,y:.581,w:.09});draw(patient.cidSecundario,{x:.674,y:.581,w:.097});draw(patient.cidAssociado,{x:.785,y:.581,w:.155});draw(patient.observacoes,{x:.058,y:.618,w:.883,h:.074})
+    draw(common.prescritor,{x:.058,y:.735,w:.438},{bold:true});draw(date,{x:.517,y:.735,w:.128});draw(patient.cnsProfissional,{x:.058,y:.763,w:.586});draw(patient.conselho||'CRM-PA 20344',{x:.662,y:.75,w:.277,h:.023});draw(patient.executante||'UTI ADULTO',{x:.058,y:.947,w:.648});draw(patient.cnesExecutante,{x:.744,y:.947,w:.18,h:.013})
+  }
+  ctx.textAlign='left';ctx.textBaseline='alphabetic'
+  const base64=canvas.toDataURL('image/jpeg',.95).split(',')[1],binary=atob(base64),bytes=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let length=0,obj=0;const offsets:number[]=[0]
+  const add=(v:string|Uint8Array)=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length}
+  const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\n');return obj};const end=()=>add('endobj\n')
+  add('%PDF-1.4\n')
+  const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+W+' /Height '+H+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream\n');end()
+  const stream='q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n';const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
+  const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\n');end()
+  const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
+  const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
+  const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
+  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
