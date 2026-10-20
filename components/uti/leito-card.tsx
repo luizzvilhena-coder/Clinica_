@@ -15,6 +15,7 @@ import {
 import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosEvolucaoP6 } from './documentos-evolucao-p6'
+import { DocumentosProntuarioP6, ImportadorExtratorP6 } from './documentos-prontuario-p6'
 import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
@@ -432,6 +433,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           <details id={`leito-${numero}-topico-15`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Target aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom" />18. PLANO DE CUIDADO</summary><div className="px-2 pb-2"><Metas {...sectionProps} /></div></details>
           <details id={`leito-${numero}-topico-16`} className="col-span-2 min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Flag aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />19. DESFECHO</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-16') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
         </div>
+        <ImportadorExtratorP6 s={s} update={update}/>
+        <DocumentosProntuarioP6 s={s} update={update} numero={numero} hoje={hoje}/>
         <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
 
         <div className="mb-2 grid grid-cols-3 gap-1.5">
