@@ -343,3 +343,55 @@ export async function downloadModeloOficialPdf(
   const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
   const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
+
+
+/** Exporta também uma prévia PNG do formulário oficial preenchido. */
+export async function downloadModeloOficialPng(
+  filename:string,
+  type:'AIH'|'APAC',
+  patient:Record<string, string|number|undefined>,
+  numero:number,
+  hoje:string,
+){
+  const src=type==='AIH'?'/documentos/aih-original.svg':'/documentos/apac-original.svg'
+  const image=new Image()
+  image.src=src
+  await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('Modelo oficial indisponível'))})
+  const W=image.naturalWidth||1653,H=image.naturalHeight||2339
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
+  ctx.drawImage(image,0,0,W,H)
+  const clean=(value:unknown)=>String(value??'').trim()
+  const draw=(value:unknown,x:number,y:number,w:number,size=22,bold=false)=>{
+    const text=clean(value);if(!text)return
+    ctx.fillStyle='#111827';ctx.textBaseline='middle';ctx.font=(bold?'700 ':'500 ')+size+'px Arial, sans-serif'
+    let current=size
+    while(current>10 && ctx.measureText(text).width>w){current-=1;ctx.font=(bold?'700 ':'500 ')+current+'px Arial, sans-serif'}
+    ctx.fillText(text,x,y)
+  }
+  const date=clean(patient.emissao)||clean(hoje)
+  const common={
+    paciente:patient.nomeCompleto||'',prontuario:patient.prontuario||'',nascimento:patient.dataNascimento||'',
+    idade:patient.idade||'',sexo:patient.sexo||'',mae:patient.mae||'',telefone:patient.telefone||'',
+    diagnostico:patient.diag||'',cid:patient.cid||'',procedimento:patient.procedimento||'',
+    prescritor:patient.prescritor||'LUIZ CARLOS VILHENA BATALHA FILHO'
+  }
+  if(type==='AIH'){
+    draw(common.paciente,W*.057,H*.183,W*.70,27,true);draw(common.prontuario,W*.784,H*.183,W*.177)
+    draw(common.nascimento,W*.531,H*.211,W*.12);draw(common.sexo,W*.704,H*.211,W*.20)
+    draw(common.mae,W*.057,H*.239,W*.62);draw(common.telefone,W*.701,H*.239,W*.26)
+    draw(common.diagnostico,W*.058,H*.613,W*.39);draw(common.cid,W*.459,H*.613,W*.15)
+    draw(common.procedimento,W*.058,H*.663,W*.58);draw(date,W*.498,H*.718,W*.14)
+    draw(common.prescritor,W*.058,H*.718,W*.43,20,true)
+  }else{
+    draw(common.paciente,W*.058,H*.159,W*.73,27,true);draw(common.prontuario,W*.804,H*.159,W*.14)
+    draw(common.nascimento,W*.511,H*.187,W*.14);draw(common.sexo,W*.694,H*.187,W*.15)
+    draw(common.mae,W*.058,H*.215,W*.61);draw(common.telefone,W*.683,H*.219,W*.26)
+    draw(common.procedimento,W*.058,H*.348,W*.34);draw(common.diagnostico,W*.058,H*.581,W*.50)
+    draw(common.cid,W*.572,H*.581,W*.09);draw(common.prescritor,W*.058,H*.735,W*.44,20,true);draw(date,W*.517,H*.735,W*.13)
+  }
+  ctx.textBaseline='alphabetic'
+  const url=canvas.toDataURL('image/png')
+  const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.png')?filename:filename+'.png'
+  document.body.appendChild(a);a.click();a.remove()
+}
