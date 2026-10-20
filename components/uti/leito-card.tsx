@@ -409,6 +409,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-4` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>DVA e choque</button>
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-3` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Sedação e avaliação neurológica</button>
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-2` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Suporte de O2 e ventilatório</button>
+              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-20` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start')}},40)}}>Documentos do prontuário</button>
             </div>
           </div>
         </div>}
@@ -433,9 +434,15 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           <details id={`leito-${numero}-topico-15`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Target aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom" />18. PLANO DE CUIDADO</summary><div className="px-2 pb-2"><Metas {...sectionProps} /></div></details>
           <details id={`leito-${numero}-topico-16`} className="col-span-2 min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Flag aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />19. DESFECHO</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-16') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
         </div>
-        <ImportadorExtratorP6 s={s} update={update}/>
-        <DocumentosProntuarioP6 s={s} update={update} numero={numero} hoje={hoje}/>
-        <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
+        <details id={`leito-${numero}-topico-20`} className="col-span-2 min-w-0 scroll-mt-24 rounded-lg border border-border bg-background">
+          <summary className="cursor-pointer px-3 py-3 text-sm font-semibold">20. DOCUMENTOS DO PRONTUÁRIO</summary>
+          <div className="px-1 pb-2">
+            <ImportadorExtratorP6 s={s} update={update}/>
+            <DocumentosProntuarioP6 s={s} update={update} numero={numero} hoje={hoje}/>
+            <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
+            <button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-20') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button>
+          </div>
+        </details>
 
         <div className="mb-2 grid grid-cols-3 gap-1.5">
           <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
