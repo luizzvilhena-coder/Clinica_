@@ -24,7 +24,7 @@ export type PacienteImportado = {
 }
 
 const normalizar = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-const encontrar = (headers: string[], termos: string[]) => headers.findIndex(h => termos.some(t => h === t || h.includes(t)))
+const encontrar = (headers: string[], termos: string[]) => headers.findIndex(h => termos.some(t => h === t || (t.length > 3 && h.includes(t))))
 const valor = (row: string[], headers: string[], termos: string[]) => {
   const i = encontrar(headers, termos)
   return i >= 0 ? String(row[i] ?? '').trim() : ''
@@ -116,8 +116,8 @@ export function identidadeImportada(p: PacienteImportado): Partial<LeitoState> {
     diag: p.diag || '',
     ...(p.sexo ? { sexo: p.sexo } : {}),
     ...(p.dataNascimento ? { dataNascimento: p.dataNascimento } : {}),
-    ...(p.dataAdmissaoHospital ? { dataAdmissaoHospital: p.dataAdmissaoHospital } : {}),
-    ...(p.dataAdmissaoSetor ? { dataAdmissaoSetor: p.dataAdmissaoSetor } : {}),
+    ...(p.dataAdmissaoHospital ? { admissaoHospital: p.dataAdmissaoHospital } : {}),
+    ...(p.dataAdmissaoSetor ? { admissaoSetor: p.dataAdmissaoSetor } : {}),
     ...(p.peso ? { peso: p.peso.replace(',', '.') } : {}),
     ...(p.idade || idadeCalculada ? { idade: p.idade || idadeCalculada } : {}),
     ...(p.antecedentes ? { antecedentes: p.antecedentes } : {}),
