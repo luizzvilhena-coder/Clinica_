@@ -216,3 +216,35 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
  add('trailer\\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF')
  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
+
+/** Modelo compacto de AIH/APAC preenchido com os dados do leito. */
+export function downloadFormularioProntuarioPdf(filename:string,type:'AIH'|'APAC',patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;dataNascimento?:string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;diagSecundaria?:string;cid?:string;procedimento?:string},numero:number,hoje:string){
+ const W=595,H=842,margin=34
+ const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
+ ctx.scale(2,2)
+ const font=(bold:boolean,size:number)=> (bold?'bold ':'')+size+'px Arial, sans-serif'
+ const wrap=(value:string,width:number,bold=false,size=10)=>{ctx.font=font(bold,size);const out:string[]=[];let line='';for(const word of String(value||'—').split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width<=width){line=next;continue}if(line)out.push(line);line=word}if(line)out.push(line);return out.length?out:['—']}
+ const text=(value:string,x:number,y:number,size=10,bold=false,color='#1f2937')=>{ctx.fillStyle=color;ctx.font=font(bold,size);ctx.fillText(value,x,y)}
+ ctx.fillStyle='#f7f4ec';ctx.fillRect(0,0,W,H)
+ ctx.fillStyle='#0f766e';ctx.fillRect(margin,24,W-margin*2,70)
+ text('HOSPITAL MODELO · UTI ADULTO',margin+14,52,13,true,'#fff')
+ ctx.textAlign='right';text(type==='AIH'?'AIH · AUTORIZAÇÃO DE INTERNAÇÃO HOSPITALAR':'APAC · PROCEDIMENTO AMBULATORIAL',W-margin-14,52,13,true,'#fff');text('MODELO PREENCHIDO PELO P6 · CONFERIR ANTES DE USAR',W-margin-14,72,8,false,'#e2f5f1');ctx.textAlign='left'
+ text(String(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR'),margin,126,14,true)
+ text(['LEITO '+String(numero).padStart(2,'0'),patient.prontuario?'PEP '+patient.prontuario:'',patient.idade?String(patient.idade)+' ANOS':'',hoje].filter(Boolean).join('  |  '),margin,145,9,false)
+ const box=(title:string,top:number,rows:string[])=>{const h=30+Math.max(1,rows.length)*24;ctx.strokeStyle='#94a3b8';ctx.lineWidth=1;ctx.strokeRect(margin,top,W-margin*2,h);ctx.fillStyle='#d8ece8';ctx.fillRect(margin,top,W-margin*2,24);text(title,margin+8,top+17,10,true,'#0f514b');let y=top+42;for(const row of rows){const line=wrap(row,W-margin*2-18,false,9);line.slice(0,2).forEach(v=>{text(v,margin+9,y,9,false);y+=13});y+=5}return top+h}
+ let y=168
+ y=box('IDENTIFICAÇÃO DO PACIENTE',y,['Nome: '+(patient.nomeCompleto||'NÃO INFORMADO'),'Nascimento: '+(patient.dataNascimento||'NÃO INFORMADA')+'   |   Idade: '+(patient.idade||'NÃO INFORMADA'),'Prontuário/PEP: '+(patient.prontuario||'NÃO INFORMADO')+'   |   Leito: '+String(numero).padStart(2,'0'),'Admissão hospitalar: '+(patient.admissaoHospital||'NÃO INFORMADA')+'   |   Setor: '+(patient.admissaoSetor||'UTI')])+14
+ y=box('DIAGNÓSTICO E PROCEDIMENTO',y,['Hipótese diagnóstica: '+(patient.diag||'NÃO INFORMADA'),'Diagnóstico secundário: '+(patient.diagSecundaria||'NÃO INFORMADO'),'CID-10: '+(patient.cid||'PREENCHER')+'   |   Código/procedimento: '+(patient.procedimento||'PREENCHER')])+14
+ y=box(type==='AIH'?'DADOS DA AIH':'DADOS DA APAC',y,['Caráter/justificativa: PREENCHER CONFORME DOCUMENTAÇÃO','Solicitação e critérios: PREENCHER E CONFERIR','Observações: ________________________________________________'])+14
+ ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(margin,H-84);ctx.lineTo(W-margin,H-84);ctx.stroke();text('MÉDICO RESPONSÁVEL / CARIMBO',margin,H-62,9,true);text('LUIZ CARLOS VILHENA BATALHA FILHO  |  CRM-PA 20344',margin,H-44,10,false);ctx.textAlign='right';text('ASSINATURA',W-margin,H-44,8,false);ctx.textAlign='left'
+ const b64=canvas.toDataURL('image/jpeg',0.95).split(',')[1],binary=atob(b64),imageBytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)imageBytes[i]=binary.charCodeAt(i)
+ const enc=new TextEncoder(),chunks:Uint8Array[]=[];let length=0,obj=0;const offsets:number[]=[0];const add=(v:string|Uint8Array)=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length};const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\n');return obj};const end=()=>add('endobj\n');add('%PDF-1.4\n')
+ const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+imageBytes.length+' >>\nstream\n');add(imageBytes);add('\nendstream\n');end()
+ const stream='q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n';const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
+ const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\n');end()
+ const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
+ const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
+ const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
+ const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
