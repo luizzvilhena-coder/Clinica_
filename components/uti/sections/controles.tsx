@@ -23,7 +23,7 @@ export function Controles({ s, set, update, hoje }: SectionProps) {
   return (
     <Section index={2} title="Controles Clínicos"><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {premium&&<HistoricoControlesP6 snapshots={s.p6ControlesHistorico||[]}/>}
-      <div className="grid grid-cols-2 gap-1.5 items-start sm:grid-cols-3 lg:grid-cols-5 [&>*]:min-w-0">
+      <div className="p6-vitals-form grid grid-cols-2 gap-1.5 items-start sm:grid-cols-3 lg:grid-cols-5 [&>*]:min-w-0">
         <Field label="Freq. cardíaca">
           <SelectInput
             value={gendered(s.fc)}

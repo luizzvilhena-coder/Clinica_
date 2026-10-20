@@ -1,12 +1,15 @@
 'use client'
 
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Activity, Building2, LockKeyhole } from 'lucide-react'
 
 export default function LoginPage() {
-  const localPreview = process.env.NODE_ENV !== 'production'
+  const localPreview = process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview'
   const [hospital, setHospital] = useState('')
   const [password, setPassword] = useState('')
+  const [slide, setSlide] = useState(0)
+  const fotos = ['https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=2000&q=85', 'https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=2000&q=85', 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=2000&q=85']
+  useEffect(() => { const timer = window.setInterval(() => setSlide(v => (v + 1) % fotos.length), 5000); return () => window.clearInterval(timer) }, [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -35,8 +38,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_#d8f3eb,_#f5faf8_52%,_#f7f9fb)] p-4 text-foreground">
-      <form onSubmit={submit} className="w-full max-w-md overflow-hidden rounded-2xl border border-emerald-900/10 bg-card shadow-xl shadow-emerald-950/10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#073b3b] p-4 text-foreground">
+      <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center transition-[background-image] duration-1000" style={{backgroundImage:`linear-gradient(120deg,rgba(3,39,42,.78),rgba(7,59,59,.45)),url('${fotos[slide]}')`}} />
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#073b3b]/70 via-transparent to-emerald-950/15" />
+      <form onSubmit={submit} className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/20 bg-white/95 shadow-2xl shadow-emerald-950/30 backdrop-blur-sm">
         <div className="bg-gradient-to-br from-[#073b3b] via-[#0b514d] to-[#14806f] px-6 py-7 text-white sm:px-8">
           <div className="mb-5 flex size-12 items-center justify-center rounded-xl border border-white/20 bg-white/10">
             <Activity className="size-7" aria-hidden="true" />
@@ -64,9 +69,10 @@ export default function LoginPage() {
           <button disabled={busy || !hospital.trim() || (!localPreview && !password)} className="h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? 'Entrando…' : 'Entrar no P6'}
           </button>
-          {localPreview && <p className="text-center text-xs text-muted-foreground">Prévia local · informe apenas o hospital para visualizar.</p>}
+          <p className="text-center text-xs text-muted-foreground">{localPreview ? 'Prévia · informe apenas o hospital para continuar.' : 'Informe os dados de acesso do plantão.'}</p>
         </div>
       </form>
+      <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 gap-2" aria-label="Fotos da tela inicial">{fotos.map((_,i)=><button key={i} type="button" aria-label={`Mostrar foto ${i+1}`} onClick={()=>setSlide(i)} className={`size-2.5 rounded-full border border-white/80 transition ${slide===i?'bg-white':'bg-white/30'}`} />)}</div>
     </main>
   )
 }

@@ -178,3 +178,10 @@
 .nextpep-clinical-section :is(input[type="checkbox"], input[type="radio"]) { min-height: auto; }
 .p6-nextpep-shell { font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif; }
 
+
+/* Campos de sinais vitais: maior legibilidade e tom do botão Salvar do cabeçalho. */
+.p6-vitals-form label > span { font-size: 0.75rem !important; line-height: 1rem; font-weight: 600; }
+.p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
+.p6-vitals-form select { font-size: 0.875rem !important; background-color: rgb(5 150 105 / 0.10); border-color: rgb(5 150 105 / 0.50); }
+.dark .p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
+.dark .p6-vitals-form select { background-color: rgb(5 150 105 / 0.16); border-color: rgb(5 150 105 / 0.50); }
