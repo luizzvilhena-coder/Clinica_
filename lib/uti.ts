@@ -156,6 +156,8 @@ export type LeitoState = {
   p6Integracoes?: { acessoHd?:string; hdData?:string; hdStatus?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
   desfecho: Desfecho
   diag: string
+  cid?: string
+  procedimento?: string
   diagSecundaria?: string
   saps3?: Record<string,string>
   iniciais: string
