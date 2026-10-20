@@ -3,7 +3,7 @@ import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,doseDva,PROBLEMAS,condutasAutomaticas} from '@/lib/uti'
 import {downloadTextPdf} from '@/lib/pdf-download'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
-type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
+type Extra=LeitoState&{textoImportadoP6?:string;prescManual?:string[];hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
 type Sec={heading:string;lines:string[]}
 const val=(x:unknown)=>String(x??'').trim()
 const fmt=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
@@ -40,6 +40,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
 export function DocumentosEvolucaoP6({s,hoje,numero,premium,setor}:{s:LeitoState;hoje:string;numero:number;premium:boolean;setor:string}){
  const sections=()=>montarEvolucaoP6(s,hoje,setor)
  const copiar=async()=>{const texto=sections().map(sec=>sec.heading+'\n'+sec.lines.join('\n')).join('\n\n');try{await navigator.clipboard.writeText(texto);alert('EVOLUÇÃO COPIADA COM ESPAÇAMENTO ENTRE TÓPICOS')}catch{alert('NÃO FOI POSSÍVEL COPIAR. VERIFIQUE A PERMISSÃO DA ÁREA DE TRANSFERÊNCIA.')}}
+ const copiarPrescricao=async()=>{const texto=(s as Extra).prescManual?.filter(Boolean).join('\\n')||'';if(!texto){alert('NÃO HÁ PRESCRIÇÃO IMPORTADA NESTE LEITO.');return}try{await navigator.clipboard.writeText(texto);alert('PRESCRIÇÃO COPIADA')}catch{alert('NÃO FOI POSSÍVEL COPIAR.')}}
+ const copiarImportado=async()=>{const texto=(s as Extra).textoImportadoP6||'';if(!texto){alert('NÃO HÁ TEXTO IMPORTADO NESTE LEITO.');return}try{await navigator.clipboard.writeText(texto);alert('TEXTO DO PRONTUÁRIO COPIADO')}catch{alert('NÃO FOI POSSÍVEL COPIAR.')}}
  const pdf=()=>downloadTextPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+numero,sections())
- return <div className="mb-3 rounded-lg border p-3"><strong className="text-sm">DOCUMENTOS DO LEITO {String(numero).padStart(2,'0')}</strong><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="col-span-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>void copiar()}>COPIAR EVOLUÇÃO COMPLETA</button><button type="button" className="col-span-2 rounded-md border px-3 py-2 text-xs font-semibold" onClick={pdf}>BAIXAR PDF DA EVOLUÇÃO {premium?'PREMIUM':'NORMAL'}</button></div></div>
+ return <div className="mb-3 rounded-lg border p-3"><strong className="text-sm">DOCUMENTOS DO PRONTUÁRIO — LEITO {String(numero).padStart(2,'0')}</strong><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="col-span-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>void copiar()}>COPIAR EVOLUÇÃO COMPLETA</button><button type="button" className="col-span-2 rounded-md border px-3 py-2 text-xs font-semibold" onClick={pdf}>BAIXAR PDF DA EVOLUÇÃO {premium?'PREMIUM':'NORMAL'}</button></div></div>
 }
