@@ -95,7 +95,7 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   if (!original) return { pacientes: [], avisos: ['Cole o texto clínico antes de ler.'] }
   // A passagem costuma vir como vários blocos consecutivos. Separe cada leito/paciente
   // antes de extrair os campos; assim um bloco não sobrescreve os dados do anterior.
-  const inicios = [...original.matchAll(/(?=^\s*(?:leito|nome(?: completo)?(?: do paciente)?)\s*[:=-])/gim)].map(m => m.index ?? 0)
+  const inicios = [...original.matchAll(/(?=^\s*(?:leito(?:\s+\w+)?\s*\d+|nome(?:\s+completo)?(?:\s+do\s+paciente)?)(?:\s*[:=-]|\s+))/gim)].map(m => m.index ?? 0)
   if (inicios.length > 1) {
     const blocos = inicios.map((inicio, i) => original.slice(inicio, inicios[i + 1] ?? original.length).trim()).filter(Boolean)
     const partes = blocos.map(bloco => extrairTextoCorrido(bloco, fonte))
@@ -103,7 +103,7 @@ export function extrairTextoCorrido(texto: string, fonte = 'Texto clínico colad
   }
   const linhas = original.split(/\n+/).map(x => x.trim()).filter(Boolean)
   const get = (...labels: string[]) => {
-    const re = new RegExp(`(?:^|\\n)\\s*(?:${labels.join('|')})\\s*[:=-]\\s*([^\\n]+)`, 'i')
+    const re = new RegExp(`(?:^|\\n)\\s*(?:${labels.join('|')})(?:\\s*[:=-]\\s*|\\s+)([^\\n]+)`, 'i')
     const matches = [...original.matchAll(new RegExp(re.source, 'gi'))]
     return matches.at(-1)?.[1]?.trim() || ''
   }
