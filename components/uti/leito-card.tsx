@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 12204)
-Total output lines: 456
-
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -150,8 +147,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         }else{
           versionRef.current=remoteVersion
           if(!remote?.dados && !dirtyRef.current){
-            removeLeito(numero)
-            localStorage.removeItem('uti-painel:modified-'+numero)
+            removeLeito(numero)            localStorage.removeItem('uti-painel:modified-'+numero)
             setState(createLeito())
             stateRef.current=createLeito()
             setSavedAt(null)
@@ -300,8 +296,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       await listarHistorico()
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao arquivar')}
   }
-  const recuperar=async()=>{
-    if(!historicoId)return
+  const recuperar=async()=>{    if(!historicoId)return
     if((s.nomeCompleto?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
     try{
       const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
@@ -387,7 +382,12 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         <div className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border bg-muted/40 p-2">
           <span className="shrink-0 text-xs font-semibold text-muted-foreground">Ir para leito:</span>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => …204 tokens truncated…ion()}>
+            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
+          ))}
+        </div>
+        <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-20 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border border-primary bg-card px-5 text-sm font-bold text-primary shadow-xl">Ir para tópico deste leito</button>
+        {seletorTopicos && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={()=>setSeletorTopicos(false)}>
+          <div className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-card p-4 shadow-2xl sm:h-auto sm:max-h-[95dvh] sm:max-w-3xl sm:rounded-xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
               <button type="button" className="min-h-12 rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-11` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Avaliação prévia de especialistas</button>
@@ -451,4 +451,3 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     </article>
   )
 }
-
