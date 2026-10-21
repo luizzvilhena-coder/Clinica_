@@ -288,3 +288,12 @@
  .p6-nextpep-shell>header button,.p6-nextpep-shell>header span{transform:scale(.78);transform-origin:center}
 }
 
+
+/* Contraste consistente do P6 em tema escuro: superfícies profundas e texto claro. */
+.dark .p6-nextpep-shell details[id*="-topico-"] { background:#17252b; border-color:#34464e; color:#e6edf0; }
+.dark .p6-nextpep-shell details[id*="-topico-"][open] { background:#1b2d34; border-color:#287f89; }
+.dark .p6-nextpep-shell details[id*="-topico-"][open] > summary { background:#203a42; border-color:#315961; color:#f1f7f8; }
+.dark .p6-nextpep-shell details[id*="-topico-"] > div { color:inherit; }
+.dark .p6-nextpep-shell details[id*="-topico-"] .bg-teal-50\/60 { background-color:#1d3438; }
+.dark .p6-nextpep-shell details[id*="-topico-"] .bg-indigo-50\/60 { background-color:#242d42; }
+.dark .p6-nextpep-shell details[id*="-topico-"] .bg-slate-100 { background-color:#202d33; }
