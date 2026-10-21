@@ -304,6 +304,8 @@ export type LeitoState = {
   tcOutros: OutroComData[]
 
   prescEscolhas?: Record<string, 'topico'|'prescricao'|'ambos'>
+  /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
+  prescOcultos?: string[]
   prescricaoHistorico?: {data:string; itens:string[]; antibioticos:Atb[]}[]
   prescManual: string[]
   pendencias: Record<string, boolean>
@@ -468,6 +470,7 @@ export function createLeito(): LeitoState {
     tcLaudo: '',
     tcOutros: [{ texto: '', data: '' }],
     prescManual: [''],
+    prescOcultos: [],
     pendencias: {},
     pendTcRegiao: '',
     pendImagem: '',

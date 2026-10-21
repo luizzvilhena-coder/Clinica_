@@ -64,7 +64,7 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  const base=createLeito()
  if(!dados || typeof dados!=='object')return base
  const merged={...base,...dados}
- for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas','vmHistoricoP6','p6ControlesHistorico','metasHistoricoP6'] as const){
+ for(const key of ['atbs','atbsPrev','prescManual','prescOcultos','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas','vmHistoricoP6','p6ControlesHistorico','metasHistoricoP6'] as const){
   if(!Array.isArray((merged as any)[key]))(merged as any)[key]=(base as any)[key]||[]
  }
  merged.vmParametrosP6={
