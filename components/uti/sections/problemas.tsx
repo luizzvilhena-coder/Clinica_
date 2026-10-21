@@ -409,15 +409,7 @@ export function Metas({ s, update }: SectionProps) {
 }
 
 export function Condutas({s,update}:SectionProps & {setor?:string}){
- const manuais=(s.condutas||[]).filter(Boolean)
- const salvar=(lista:string[])=>update(st=>({...st,condutas:lista.filter(Boolean)}))
- return <Section index={9} title="Condutas"><div className="space-y-2">
-   {[...manuais,''].map((texto,i)=><div key={i} className="flex items-start gap-2">
-     <span className="w-6 shrink-0 pt-2 text-xs">{i+1}.</span>
-     <textarea aria-label={'Conduta '+(i+1)} rows={2} placeholder="Digite ou cole uma conduta..." className="min-w-0 flex-1 rounded border bg-background p-2 text-xs" value={texto}
-       onChange={ev=>{const v=ev.target.value;if(i===manuais.length){if(v.trim())salvar([...manuais,v])}else salvar(manuais.map((x,j)=>j===i?v:x))}}/>
-     {i<manuais.length&&<button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>salvar(manuais.filter((_,j)=>j!==i))}>Excluir</button>}
-   </div>)}
- </div></Section>
+ const texto=(s.condutas||[]).filter(Boolean).join('\n')
+ return <Section index={9} title="Condutas"><textarea aria-label="Condutas" rows={5} placeholder="Digite ou cole a conduta..." className="min-h-28 w-full resize-y rounded border bg-background p-3 text-sm" value={texto} onChange={ev=>update(st=>({...st,condutas:ev.target.value.split(/\n/).map(x=>x.trim()).filter(Boolean)}))}/></Section>
 }
 

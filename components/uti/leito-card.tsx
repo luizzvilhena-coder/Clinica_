@@ -327,12 +327,19 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     setSyncStatus('pendente')
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
-  const sugestoesBusca=buscaTopico.trim()?BUSCA_TOPICOS_P6.filter(item=>normalizaBusca(item.label).includes(normalizaBusca(buscaTopico))).slice(0,8):[]
-  const abrirResultadoBusca=(item:(typeof BUSCA_TOPICOS_P6)[number])=>{
+  const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
+    const leitos=Array.from({length:10},(_,i)=>({label:'Leito '+(i+1),id:'__leito-'+(i+1)})).filter(item=>normalizaBusca(item.label).includes(q))
+    const paciente=s.nomeCompleto?.trim()&&normalizaBusca('Paciente '+s.nomeCompleto).includes(q)?[{label:'Paciente '+s.nomeCompleto,id:'__leito-'+numero}]:[]
+    const topicos=BUSCA_TOPICOS_P6.filter(item=>normalizaBusca(item.label).includes(q))
+    return [...leitos,...paciente,...topicos].slice(0,8)
+  })()
+  const abrirResultadoBusca=(item:{label:string;id:string})=>{
     setBuscaTopico(item.label)
     setBuscaIndex(0)
+    if(item.id.startsWith('__leito-')){const alvo=Number(item.id.slice(9));setSeletorTopicos(false);if(alvo!==numero&&onJump)onJump(alvo);else document.getElementById('leito-'+alvo)?.scrollIntoView({behavior:'smooth',block:'start'});return}
     const el=document.getElementById('leito-'+numero+'-topico-'+item.id) as HTMLDetailsElement|null
     if(!el)return
+    setSeletorTopicos(false)
     el.open=true
     window.setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('ring-2','ring-primary','bg-primary/10');window.setTimeout(()=>el.classList.remove('ring-2','ring-primary','bg-primary/10'),1800)},40)
   }
@@ -449,21 +456,6 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       </h2>
 
       <div id={bodyId} hidden={!open} className="p-4">
-        <div className="relative z-30 mb-3 rounded-lg border border-primary/30 bg-primary/5 p-2">
-          <label className="mb-1 block text-xs font-semibold text-primary" htmlFor={'busca-topico-'+numero}>Pesquisar tópico ou campo</label>
-          <input id={'busca-topico-'+numero} value={buscaTopico} role="combobox" aria-autocomplete="list" aria-expanded={sugestoesBusca.length>0} placeholder="Ex.: diurese, RASS, creatinina, prescrição..."
-            className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
-            onChange={e=>{setBuscaTopico(e.target.value);setBuscaIndex(0)}} onKeyDown={e=>{
-              if(e.key==='ArrowDown'&&sugestoesBusca.length){e.preventDefault();setBuscaIndex(i=>(i+1)%sugestoesBusca.length)}
-              else if(e.key==='ArrowUp'&&sugestoesBusca.length){e.preventDefault();setBuscaIndex(i=>(i-1+sugestoesBusca.length)%sugestoesBusca.length)}
-              else if(e.key==='Enter'&&sugestoesBusca.length){e.preventDefault();abrirResultadoBusca(sugestoesBusca[buscaIndex]||sugestoesBusca[0])}
-              else if(e.key==='Escape'){setBuscaTopico('');setBuscaIndex(0)}
-            }} />
-          {sugestoesBusca.length>0&&<div role="listbox" className="absolute left-2 right-2 top-[4.4rem] max-h-64 overflow-auto rounded-md border border-border bg-card shadow-xl">
-            {sugestoesBusca.map((item,i)=><button key={item.id} type="button" role="option" aria-selected={i===buscaIndex} onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setBuscaIndex(i)} onClick={()=>abrirResultadoBusca(item)} className={cn('block w-full border-b border-border/50 px-3 py-2 text-left text-xs last:border-0',i===buscaIndex&&'bg-primary/10 text-primary')}>{item.label}</button>)}
-          </div>}
-          <p className="mt-1 text-[10px] text-muted-foreground">Use ↑/↓ e Enter para abrir o tópico; o campo relacionado fica destacado.</p>
-        </div>
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
           <button type="button" className="rounded-md border border-emerald-600/50 bg-emerald-600/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <a href={"/historico/"+numero} className="rounded-md border px-3 py-2 font-semibold">Histórico do leito / Administrar</a>
@@ -478,10 +470,25 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
             <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-20 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border border-primary bg-card px-5 text-sm font-bold text-primary shadow-xl">Ir para tópico deste leito</button>
+        <button type="button" onClick={()=>setSeletorTopicos(true)} className="sticky bottom-4 z-40 mx-auto mb-3 flex h-14 w-fit min-w-40 items-center justify-center whitespace-nowrap rounded-full border-2 border-primary bg-card px-7 text-base font-bold text-primary shadow-2xl">Ir para</button>
         {seletorTopicos && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={()=>setSeletorTopicos(false)}>
           <div className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-card p-4 shadow-2xl sm:h-auto sm:max-h-[95dvh] sm:max-w-3xl sm:rounded-xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
+            <div className="relative z-30 mb-3 rounded-lg border border-primary/30 bg-primary/5 p-2">
+              <label className="mb-1 block text-xs font-semibold text-primary" htmlFor={'busca-destino-'+numero}>Ir para tópico ou leito</label>
+              <input id={'busca-destino-'+numero} autoFocus value={buscaTopico} role="combobox" aria-autocomplete="list" aria-expanded={sugestoesBusca.length>0} placeholder="Ex.: diurese, RASS, prescrição, leito 6 ou nome..."
+                className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+                onChange={e=>{setBuscaTopico(e.target.value);setBuscaIndex(0)}} onKeyDown={e=>{
+                  if(e.key==='ArrowDown'&&sugestoesBusca.length){e.preventDefault();setBuscaIndex(i=>(i+1)%sugestoesBusca.length)}
+                  else if(e.key==='ArrowUp'&&sugestoesBusca.length){e.preventDefault();setBuscaIndex(i=>(i-1+sugestoesBusca.length)%sugestoesBusca.length)}
+                  else if(e.key==='Enter'&&sugestoesBusca.length){e.preventDefault();abrirResultadoBusca(sugestoesBusca[buscaIndex]||sugestoesBusca[0])}
+                  else if(e.key==='Escape'){setBuscaTopico('');setBuscaIndex(0)}
+                }} />
+              {sugestoesBusca.length>0&&<div role="listbox" className="absolute left-2 right-2 top-[4.7rem] max-h-64 overflow-auto rounded-md border border-border bg-card shadow-xl">
+                {sugestoesBusca.map((item,i)=><button key={item.id} type="button" role="option" aria-selected={i===buscaIndex} onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setBuscaIndex(i)} onClick={()=>abrirResultadoBusca(item)} className={cn('block w-full border-b border-border/50 px-3 py-2 text-left text-xs last:border-0',i===buscaIndex&&'bg-primary/10 text-primary')}>{item.label}</button>)}
+              </div>}
+              <p className="mt-1 text-[10px] text-muted-foreground">Use ↑/↓ e Enter para abrir tópico ou leito.</p>
+            </div>
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
               <button type="button" className="min-h-12 rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-11` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Avaliação prévia de especialistas</button>
               <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-16` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Desfecho</button>
