@@ -227,13 +227,21 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           setModifiedAt(Date.now())
         }else{
           versionRef.current=remoteVersion
-          if(!remote?.dados && !dirtyRef.current){
+          // Se o servidor responder vazio, preserve um paciente que ainda está no
+          // cache local. Isso evita que uma consulta transitória apague a tela;
+          // a limpeza explícita continua sendo controlada por geração/DELETE.
+          if(!remote?.dados && !dirtyRef.current && !currentStored){
             removeLeito(numero)
             localStorage.removeItem('uti-painel:modified-'+numero)
             setState(createLeito())
             stateRef.current=createLeito()
             setSavedAt(null)
             setModifiedAt(0)
+          } else if (!remote?.dados && currentStored && !dirtyRef.current) {
+            setState(normalizarLeito(currentStored.data))
+            stateRef.current=normalizarLeito(currentStored.data)
+            setSavedAt(currentStored.savedAt)
+            setModifiedAt(currentModified)
           }
           setSyncStatus('salvo')
         }
