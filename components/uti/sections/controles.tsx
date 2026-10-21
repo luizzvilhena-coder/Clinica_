@@ -47,7 +47,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
   const fem=s.sexo==='Feminino'
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
-  const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string}
+  const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;glicemiaMin?:string;glicemiaMax?:string}
   return (
     <Section index={2} title="Controles Clínicos"><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {(premium||previewBuild)&&<div className="mt-3 flex flex-wrap items-center gap-2"><label className="text-xs font-semibold" htmlFor={`origem-controles-${numero}`}>Comparar controles:</label><select id={`origem-controles-${numero}`} value={origem} onChange={e=>setOrigem(e.target.value as 'fotos'|'plantoes')} className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 text-xs font-semibold"><option value="fotos">Fotos dos controles</option><option value="plantoes">Outros plantões salvos</option></select></div>}
@@ -87,15 +87,16 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       <YesNo label="Hemodiálise" value={s.hdSim} onChange={(hdSim)=>set({hdSim})}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo>
 
       <div className="grid grid-cols-3 items-start gap-1.5 [&>*]:min-w-0">
-        <Field label="Glicemia">
+        <Field label="Glicemia / classificação">
           <SelectInput
             value={gendered(s.glicemia)}
             onChange={(glicemia) => set({ glicemia })}
             options={glicOptions}
           />
-        </Field>
-        <Field label="Valor máx (mg/dL)">
-          <TextInput value={s.glicemiaValor} onChange={(glicemiaValor) => set({ glicemiaValor })} placeholder="Ex: 180" />
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            <TextInput type="number" value={vitaisNumericos.glicemiaMin||''} onChange={glicemiaMin=>set({glicemiaMin} as any)} placeholder="Mín. mg/dL" aria-label="Glicemia mínima" />
+            <TextInput type="number" value={vitaisNumericos.glicemiaMax||s.glicemiaValor||''} onChange={glicemiaMax=>set({glicemiaMax,glicemiaValor:glicemiaMax} as any)} placeholder="Máx. mg/dL" aria-label="Glicemia máxima" />
+          </div>
         </Field>
         <div className="min-w-0">
         <Segmented
