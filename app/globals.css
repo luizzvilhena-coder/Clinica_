@@ -252,3 +252,10 @@
 
 @media (max-width: 640px){.p6-nextpep-shell .p6-hydration-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.p6-nextpep-shell .p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr));}}
 .p6-nextpep-shell .p6-pastel-red{border-color:#f2b8bd!important;background:#fff1f2!important}.p6-nextpep-shell .p6-pastel-blue{border-color:#acd1ef!important;background:#eef7ff!important}
+
+/* AJUSTES FINAIS DE NAVEGAÇÃO P6 */
+.p6-active-leito{animation:p6-active-leito-pulse .72s ease-in-out infinite;box-shadow:0 0 0 4px rgb(8 127 148 / .28),0 0 18px rgb(8 127 148 / .42)!important}
+@keyframes p6-active-leito-pulse{0%,100%{transform:translateX(-50%) scale(1);filter:saturate(1)}50%{transform:translateX(-50%) scale(1.06);filter:saturate(1.35)}}
+.p6-leito-jump{letter-spacing:.08em}
+.p6-nextpep-shell button[aria-label*="Salvar"],.p6-nextpep-shell button[title*="Salvar"]{background:var(--p6-petroleo-escuro,#056579)!important;color:#fff!important;font-weight:900!important;box-shadow:0 2px 8px rgb(5 101 121 / .3)}
+.p6-nextpep-shell button[aria-label*="Salvar"]::before,.p6-nextpep-shell button[title*="Salvar"]::before{content:"💾";margin-right:.4rem}
