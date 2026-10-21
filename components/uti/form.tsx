@@ -145,17 +145,19 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  pending = false,
 }: {
   label: string
   value: T
   onChange: (v: T) => void
   options: readonly { value: T; label: string }[]
+  pending?: boolean
 }) {
   const id = useId()
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
       <span id={id} className="!text-lg font-bold text-foreground">
-        {label}
+        {label}{pending && <span className="p6-pending-star ml-1" aria-label="PREENCHIMENTO PENDENTE">*</span>}
       </span>
       <div className="flex w-fit max-w-full rounded-md border border-input bg-muted p-1">
         {options.map((o) => {
@@ -196,13 +198,14 @@ export function YesNo({
   value: boolean
   onChange: (v: boolean) => void
   children?: ReactNode
+  pending?: boolean
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true)
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
       <div className="flex items-end gap-2">
         <div className="min-w-0">
-          <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
+          <Segmented pending={pending} label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
         {value && children ? (
           <button type="button" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen} className="mb-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card" aria-label={detailsOpen ? 'Recolher detalhes' : 'Expandir detalhes'}>
