@@ -259,3 +259,13 @@
 .p6-leito-jump{letter-spacing:.08em}
 .p6-nextpep-shell button[aria-label*="Salvar"],.p6-nextpep-shell button[title*="Salvar"]{background:var(--p6-petroleo-escuro,#056579)!important;color:#fff!important;font-weight:900!important;box-shadow:0 2px 8px rgb(5 101 121 / .3)}
 .p6-nextpep-shell button[aria-label*="Salvar"]::before,.p6-nextpep-shell button[title*="Salvar"]::before{content:"💾";margin-right:.4rem}
+
+/* TÓPICOS: ÍCONES GRANDES E ACTIVE VISÍVEL */
+.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:4.5rem!important;height:4.5rem!important;stroke-width:2.6!important;margin-right:1rem!important}
+.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:4.5rem!important;min-height:4.5rem!important;padding:.65rem 1rem!important;font-size:1.65rem!important;line-height:1!important}
+.p6-nextpep-shell details[id*="-topico-"][open]>summary{box-shadow:inset 0 -4px 0 var(--p6-petroleo,#087f94),0 0 0 3px rgb(8 127 148/.22)}
+.p6-nextpep-shell details[id*="-topico-"][open]{animation:p6-last-open-pulse .72s ease-in-out infinite}
+.p6-nextpep-shell .p6-hd-control{grid-column:span 1}
+@media(max-width:640px){.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:3.2rem!important;height:3.2rem!important}.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:3.2rem!important;min-height:3.2rem!important;font-size:1.25rem!important}}
+
+.p6-nextpep-shell .p6-lower-controls{align-items:stretch}.p6-nextpep-shell .p6-lower-controls>label,.p6-nextpep-shell .p6-lower-controls>[role="radiogroup"]{min-height:100%}
