@@ -40,15 +40,26 @@ function organizarMedicamento(linha:string){
  let texto=limparCondicionais(linha.replace(/^\s*(?:[-•*]|\d+[.)-])\s*/,'').trim())
  if(!texto)return ''
  const colunas=texto.split(/\t|\s*;\s*|\s*\|\s*/).map(limparCondicionais).filter(Boolean)
- if(colunas.length>=4)return [colunas[0],colunas[1],colunas[2],colunas.slice(3).join(' ')].join(' — ')
- const apraz=texto.match(/\b(?:\d{1,2}\s*\/\s*\d{1,2}\s*h?|\d{1,2}:\d{2}(?:\s*[-,/]\s*\d{1,2}:\d{2})*|(?:a cada|de)\s*\d{1,2}\s*h(?:oras)?|\d\s*x\s*(?:ao|por)\s*dia|di[áa]rio)\b/i)?.[0]||''
+ const doseRe=/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|UI|ampolas?|comprimidos?|cp|gotas?)\b/i
+ const aprazRe=/\b(?:\d{1,2}\s*\/\s*\d{1,2}\s*h?|\d{1,2}:\d{2}(?:\s*[-,\/]\s*\d{1,2}:\d{2})*|(?:a cada|de)\s*\d{1,2}\s*h(?:oras)?|\d\s*x\s*(?:ao|por)\s*dia|di[áa]rio|por\s+\d+\s+dias?)\b/i
+ const qtdRe=/\b\d+(?:[.,]\d+)?\s*(?:ampolas?|amp\.?|comprimidos?|cp\.?|cps\.?)\b/i
+ if(colunas.length>=2){
+   const med=colunas[0]
+   const dose=colunas.find(x=>doseRe.test(x))||''
+   const apraz=colunas.find(x=>aprazRe.test(x))||''
+   const qtd=colunas.find(x=>qtdRe.test(x))||''
+   return [med,dose,apraz,qtd].filter(Boolean).join(' — ')
+ }
+ const qtd=texto.match(qtdRe)?.[0]||''
+ if(qtd)texto=texto.replace(qtd,' ')
+ const apraz=texto.match(aprazRe)?.[0]||''
  if(apraz)texto=texto.replace(apraz,' ')
- const via=texto.match(/\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\b/i)?.[0]||''
- if(via)texto=texto.replace(/\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\b/i,' ')
- const dose=texto.match(/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|UI|ampolas?|comprimidos?|cp|gotas?)\b/i)?.[0]||''
+ const dose=texto.match(doseRe)?.[0]||''
  if(dose)texto=texto.replace(dose,' ')
+ const via=texto.match(/\b(?:EV|IV|VO|IM|SC|SL|SNE|SNG|ORAL|ENDOVENOSA|INTRAVENOSA|SUBCUT[ÂA]NEA|INALAT[ÓO]RIA)\b/i)?.[0]||''
+ if(via)texto=texto.replace(via,' ')
  const nome=texto.replace(/^[\s,:—-]+|[\s,:—-]+$/g,'').replace(/\s{2,}/g,' ')
- return nome?[nome,dose,via,apraz].filter(Boolean).join(' — '):''
+ return nome?[nome,dose,apraz,qtd].filter(Boolean).join(' — '):''
 }
 
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
