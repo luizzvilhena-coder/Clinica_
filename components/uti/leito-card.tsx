@@ -455,7 +455,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         </button>
       </h2>
 
-      <div id={bodyId} hidden={!open} className="p-4 text-lg font-semibold [&_label]:!text-lg [&_input]:!text-lg [&_textarea]:!text-lg [&_select]:!text-lg [&_p]:!text-lg [&_button]:!text-lg [&_span]:!text-lg">
+      <div id={bodyId} hidden={!open} className="p-4 text-lg font-normal uppercase [&_label]:!text-lg [&_label]:!font-bold [&_input]:!text-lg [&_input]:!font-normal [&_input]:!italic [&_textarea]:!text-lg [&_textarea]:!font-normal [&_textarea]:!italic [&_select]:!text-lg [&_select]:!font-normal [&_select]:!italic [&_p]:!text-lg [&_button]:!text-lg [&_button]:!font-normal [&_button]:!italic [&_span]:!text-lg">
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
           <button type="button" className="rounded-md border border-emerald-600/50 bg-emerald-600/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <a href={"/historico/"+numero} className="rounded-md border px-3 py-2 font-semibold">Histórico do leito / Administrar</a>
