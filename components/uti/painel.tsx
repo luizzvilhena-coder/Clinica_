@@ -76,6 +76,32 @@ export function Painel() {
     if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;
     const botao=leito.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(botao){e.preventDefault();botao.click()}
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador])
+  useEffect(() => {
+    const atalhos = (e: KeyboardEvent) => {
+      if (e.key === 'CapsLock' && !e.metaKey) {
+        const altGr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey)
+        const alt = e.altKey && !e.ctrlKey && !altGr
+        if (altGr || alt) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          if (altGr) abrirNavegador()
+          else setBuscarTodosAberta(true)
+          return
+        }
+      }
+      if (navegador && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        const alvo = e.target as HTMLElement | null
+        if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        const atual = leitoSelecionado ?? leitoAtivo ?? 1
+        const proximo = e.key === 'ArrowRight' ? Math.min(LEITOS.length, atual + 1) : Math.max(1, atual - 1)
+        if (proximo !== atual) selecionarResumo(proximo)
+      }
+    }
+    window.addEventListener('keydown', atalhos, true)
+    return () => window.removeEventListener('keydown', atalhos, true)
+  }, [navegador, leitoSelecionado, leitoAtivo])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(!d?.numero||!d.dados)return;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
@@ -172,8 +198,9 @@ export function Painel() {
 
   const dadosLeito = (n: number) => loadLeito(n)?.data ?? null
   const abrirNavegador = () => {
-    setLeitoSelecionado(leitoAtivo)
-    setResumo(leitoAtivo ? dadosLeito(leitoAtivo) : null)
+    const destino = leitoAtivo ?? leitoSelecionado ?? 1
+    setLeitoSelecionado(destino)
+    setResumo(dadosLeito(destino))
     setNavegador(true)
   }
   const fecharNavegador = () => {
@@ -340,7 +367,11 @@ export function Painel() {
               <div className="flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
               <button type="button" onClick={fecharNavegador} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
-            <div className="mb-3 grid grid-cols-5 gap-2 lg:mb-5 lg:grid-cols-10">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] lg:text-sm font-bold lg:h-11 lg:text-base "+(leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
+            <div className="mb-3 flex items-center gap-2 lg:mb-5">
+              <button type="button" aria-label="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold lg:size-11" disabled={!leitoSelecionado || leitoSelecionado<=1} onClick={()=>selecionarResumo(Math.max(1,(leitoSelecionado||1)-1))}>←</button>
+              <div className="grid min-w-0 flex-1 grid-cols-5 gap-2 lg:grid-cols-10">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold lg:h-11 lg:text-sm "+(leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
+              <button type="button" aria-label="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold lg:size-11" disabled={!leitoSelecionado || leitoSelecionado>=LEITOS.length} onClick={()=>selecionarResumo(Math.min(LEITOS.length,(leitoSelecionado||1)+1))}>→</button>
+            </div>
             {leitoSelecionado && resumo ? <div className="space-y-2 lg:space-y-4">
               <div className="rounded-md border bg-muted/30 p-2 lg:p-4 text-xs"><div className="font-bold">LEITO {String(leitoSelecionado).padStart(2,'0')}{Object.keys(alertasTopicosP6(resumo)).length>0&&<span title="Há informações a revisar" className="ml-1 text-red-600">*</span>}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 [&>*]:min-w-0 [&_*]:break-words">
