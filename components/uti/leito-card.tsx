@@ -101,7 +101,11 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       const pending = (
         (id.endsWith('-topico-1') && (!s.nomeCompleto?.trim() || !s.prontuario?.trim() || !s.dataNascimento?.trim() || !s.diag?.trim())) ||
         (id.endsWith('-topico-saps3') && !s.saps3) ||
-        (id.endsWith('-topico-7') && (!s.fc?.trim() || !s.pa?.trim() || !s.temp?.trim())) ||
+        (id.endsWith('-topico-2') && (!s.confirmacoes?.o2 || !s.confirmacoes?.cabeceira)) ||
+        (id.endsWith('-topico-4') && !s.confirmacoes?.dva) ||
+        (id.endsWith('-topico-7') && (!s.fc?.trim() || !s.pa?.trim() || !s.temp?.trim() || !s.confirmacoes?.hd || !s.confirmacoes?.evac || !s.confirmacoes?.glicemia)) ||
+        (id.endsWith('-topico-9') && (!s.confirmacoes?.atb && !s.confirmacoes?.atbPrev)) ||
+        (id.endsWith('-topico-8') && Object.keys(alertas).length>0) ||
         Object.keys(alertas).length>0 && (id.includes('-topico-13') || id.includes('-topico-14') || id.includes('-topico-15'))
       )
       const old=summary.querySelector<HTMLElement>('[data-p6-topic-star]')
