@@ -467,7 +467,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         <div className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border bg-muted/40 p-2">
           <span className="shrink-0 text-xs font-semibold text-muted-foreground">Ir para leito:</span>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
+            <button key={n} type="button" className="p6-leito-jump h-12 min-w-12 shrink-0 rounded-md border-2 border-primary/40 bg-card px-3 text-base font-extrabold tracking-wider" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
         <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-24 left-1/2 z-50 flex h-16 w-fit min-w-48 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border-2 border-primary bg-card px-8 text-lg font-bold text-primary shadow-2xl">Ir para</button>
