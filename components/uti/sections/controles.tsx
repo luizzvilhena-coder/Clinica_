@@ -47,6 +47,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
   const fem=s.sexo==='Feminino'
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
+  const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string}
   return (
     <Section index={2} title="Controles Clínicos"><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {(premium||previewBuild)&&<div className="mt-3 flex flex-wrap items-center gap-2"><label className="text-xs font-semibold" htmlFor={`origem-controles-${numero}`}>Comparar controles:</label><select id={`origem-controles-${numero}`} value={origem} onChange={e=>setOrigem(e.target.value as 'fotos'|'plantoes')} className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 text-xs font-semibold"><option value="fotos">Fotos dos controles</option><option value="plantoes">Outros plantões salvos</option></select></div>}
@@ -60,13 +61,21 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             onChange={(fc) => set({ fc,fcManual:true })}
             options={['Normocárdico', 'Taquicárdico', 'Bradicárdico', 'Picos taquicárdicos', 'Picos bradicárdicos'].map(gendered)}
           />
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            <TextInput type="number" value={vitaisNumericos.fcMin||''} onChange={fcMin=>set({fcMin} as any)} placeholder="FC mín." aria-label="Frequência cardíaca mínima" />
+            <TextInput type="number" value={vitaisNumericos.fcMax||''} onChange={fcMax=>set({fcMax} as any)} placeholder="FC máx." aria-label="Frequência cardíaca máxima" />
+          </div>
         </Field>
-        <Field label="PAM">
+        <Field label="PAM / pressão">
           <SelectInput
             value={gendered(s.pa)}
             onChange={(pa) => set({ pa,paManual:true })}
             options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Picos hipotensivos', 'Picos hipertensivos', 'Oscilante'].map(gendered)}
           />
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            <TextInput type="number" value={vitaisNumericos.pamMin||''} onChange={pamMin=>set({pamMin} as any)} placeholder="PAM mín." aria-label="PAM mínima" />
+            <TextInput type="number" value={vitaisNumericos.pamMax||''} onChange={pamMax=>set({pamMax} as any)} placeholder="PAM máx." aria-label="PAM máxima" />
+          </div>
         </Field>
         <Field label="Temperatura"><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></Field>
         <Field label="Frequência respiratória"><TextInput type="number" value={s.fr} onChange={fr=>set({fr})} placeholder="irpm" /></Field>
