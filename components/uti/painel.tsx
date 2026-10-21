@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, itemDeHorario, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
+import { PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
 import { LeitoCard } from './leito-card'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ImportacaoLote } from './importacao-lote'
@@ -60,6 +60,7 @@ export function Painel() {
   const [escala, setEscala] = useState(70)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
+  const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
   const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
     if(document.querySelector('[aria-label="Fechar pendências e pareceres tocando fora"]')){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
@@ -70,7 +71,7 @@ export function Painel() {
     if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;
     const botao=leito.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(botao){e.preventDefault();botao.click()}
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador])
-  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(navegador&&d?.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
+  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(!d?.numero||!d.dados)return;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
@@ -345,7 +346,7 @@ export function Painel() {
               </div>
                 <div className="rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
-                  {(()=>{const itens=[...prescricaoAuto(resumo),...(resumo.prescManual||[])].filter(x=>x.trim()&&itemDeHorario(x));const meio=Math.ceil(itens.length/2);return itens.length?<div className="mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
+                  {(()=>{const itens=[...prescricaoAuto(resumo),...(resumo.prescManual||[])].filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-1 pl-4 text-[10px] lg:text-sm leading-[1.3] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
                 </div>
@@ -367,7 +368,7 @@ export function Painel() {
         </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
-          <div className="flex flex-col gap-2"><PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>{premium&&<EvolucaoPlantaoButton plantao={plantao} />}<RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
+          <div className="flex flex-col gap-2"><PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/><EvolucaoPlantaoButton plantao={plantao} states={estadosLeitos} /><RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
     </div>

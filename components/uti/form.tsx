@@ -311,15 +311,35 @@ export function Alert({
 export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string }) {
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
+  const [activeIndex,setActiveIndex]=useState(0)
+  const listId=useId()
   const q=value.trim().toLowerCase()
   const exact=options.some(x=>x.toLowerCase()===q)
   const filtered=focused && q && !exact && value!==selected ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,8) : []
+  const choose=(option:string)=>{
+    onChange(option.toUpperCase())
+    setSelected(option.toUpperCase())
+    setFocused(false)
+    setActiveIndex(0)
+  }
   return <div className="relative min-w-0">
     <input className={cn(controlBase,'h-8')} value={value} aria-label={ariaLabel} placeholder={placeholder}
+      role="combobox" aria-autocomplete="list" aria-expanded={filtered.length>0}
+      aria-controls={filtered.length>0?listId:undefined}
+      aria-activedescendant={filtered.length>0?listId+'-option-'+activeIndex:undefined}
       onFocus={()=>setFocused(true)} onBlur={()=>setTimeout(()=>setFocused(false),120)}
-      onChange={e=>{setSelected('');onChange(e.target.value.toUpperCase())}} />
-    {filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
-      {filtered.map(x=><button key={x} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{onChange(x.toUpperCase());setSelected(x.toUpperCase());setFocused(false)}} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[11px] last:border-0 hover:bg-muted">{x}</button>)}
+      onChange={e=>{setSelected('');setActiveIndex(0);onChange(e.target.value.toUpperCase())}}
+      onKeyDown={e=>{
+        if(!filtered.length){if(e.key==='ArrowDown'){setFocused(true);setActiveIndex(0)}return}
+        if(e.key==='ArrowDown'){e.preventDefault();setActiveIndex(i=>(i+1)%filtered.length)}
+        else if(e.key==='ArrowUp'){e.preventDefault();setActiveIndex(i=>(i-1+filtered.length)%filtered.length)}
+        else if(e.key==='Enter'){e.preventDefault();choose(filtered[activeIndex]||filtered[0])}
+        else if(e.key==='Escape'){e.preventDefault();setFocused(false);setActiveIndex(0)}
+      }} />
+    {filtered.length>0 && <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
+      {filtered.map((x,i)=><button id={listId+'-option-'+i} key={x} type="button" role="option" aria-selected={i===activeIndex}
+        onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setActiveIndex(i)} onClick={()=>choose(x)}
+        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-[11px] last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
     </div>}
   </div>
 }
