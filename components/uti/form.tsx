@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 const upperCompletedWords=(value:string)=>value.replace(/\S+(?=\s)/gu,word=>word.toLocaleUpperCase('pt-BR'))
 
 const controlBase =
-  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal italic text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal italic uppercase text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -28,7 +28,7 @@ export function Field({
   const showRequired=currentValue===undefined?visitedEmpty:String(currentValue??'').trim()===''
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
-      <span className="!text-lg font-bold text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
+      <span className="!text-lg font-bold uppercase text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
@@ -168,7 +168,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-base font-normal italic transition-colors',
+                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-base font-normal italic uppercase transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -248,7 +248,7 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-w-0 min-h-10 cursor-pointer items-start gap-2 text-base font-normal italic">
+    <label className="flex min-w-0 min-h-10 cursor-pointer items-start gap-2 text-base font-normal italic uppercase">
       <input
         type="checkbox"
         checked={checked}
@@ -273,7 +273,7 @@ export function Result({ tone = 'danger', children }: { tone?: 'danger' | 'succe
   return (
     <p
       className={cn(
-        'text-base font-normal italic tabular-nums',
+        'text-base font-normal italic uppercase tabular-nums',
         tone === 'danger' ? 'text-destructive' : 'text-success',
       )}
       aria-live="polite"
@@ -339,7 +339,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     {filtered.length>0 && <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
       {filtered.map((x,i)=><button id={listId+'-option-'+i} key={x} type="button" role="option" aria-selected={i===activeIndex}
         onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setActiveIndex(i)} onClick={()=>choose(x)}
-        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-base font-normal italic last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
+        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-base font-normal italic uppercase last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
     </div>}
   </div>
 }
