@@ -96,7 +96,13 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
   const removidosM=pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m)
   const itens=juntarPrescricao(autoComHidratacao.filter(v=>!removidosA.includes(v)),manuais.filter(v=>!removidosM.includes(v)))
   const opcionais=itens.filter(itemPontualOuCondicional)
-  const todos = itens.filter(v=>!itemPontualOuCondicional(v)||manter[v]).map(resumirPrescricao).filter(x=>!(ocultarSOS&&/\b(?:SOS|SN|S\/N|SE NECESSÁRIO)\b/i.test(x))&&!(ocultarACM&&/\bACM\b|A CRITÉRIO MÉDICO/i.test(x)))
+  const visivel=(v:string)=>!itemPontualOuCondicional(v)||!!manter[v]
+  const semOcultos=(v:string)=>{const x=resumirPrescricao(v);return !(ocultarSOS&&/\b(?:SOS|SN|S\/N|SE NECESSÁRIO)\b/i.test(x))&&!(ocultarACM&&/\bACM\b|A CRITÉRIO MÉDICO/i.test(x))}
+  const todos = itens.filter(v=>visivel(v)).map(resumirPrescricao).filter(semOcultos)
+  const todosVisual=[
+    ...autoComHidratacao.filter(v=>!removidosA.includes(v)&&visivel(v)&&semOcultos(v)).map(texto=>({texto:resumirPrescricao(texto),origem:'tópico'})),
+    ...manuais.filter(v=>!removidosM.includes(v)&&visivel(v)&&semOcultos(v)).map(texto=>({texto:resumirPrescricao(texto),origem:'adicionada'})),
+  ]
   const gerarModeloPrescricao=()=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
     const lista=todos.length?todos:itens
@@ -143,17 +149,17 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
       {pares.length>0&&<div className="mb-2 rounded border p-2 text-xs"><strong>Conferir itens repetidos entre tópicos</strong>{pares.map(p=><div key={p.i+'-'+p.j} className="my-2 rounded border p-2"><p>Tópico: {p.a}</p><p>Prescrição: {p.m}</p><div className="flex flex-wrap gap-2">{(['topico','prescricao','ambos'] as const).map(op=><button type="button" key={op} className={'rounded border px-2 py-1 '+(escolhas[p.i+'-'+p.j]===op?'bg-primary text-primary-foreground':'')} onClick={()=>set({prescEscolhas:{...escolhas,[p.i+'-'+p.j]:op}})}>{op==='ambos'?'Manter os dois':op==='topico'?'Exibir tópico':'Exibir prescrição'}</button>)}</div><p className="text-[10px]">A seleção controla o resumo. Revise os campos de origem antes de alterá-los.</p></div>)}</div>}
       {opcionais.length>0&&<div className="mb-2 rounded border p-2 text-xs"><strong>SOS, ACM e doses pontuais</strong>{opcionais.map((v,i)=><label key={i} className="mt-2 flex items-center gap-2"><input type="checkbox" checked={!!manter[v]} onChange={e=>setManter(prev=>({...prev,[v]:e.target.checked}))}/> Quero manter — {resumirPrescricao(v)}</label>)}</div>}
       <div className="rounded-md border border-primary/20 bg-primary/5 p-2">
-        <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p><div className="my-1 flex flex-wrap gap-3 text-[10px]"><label><input type="checkbox" checked={ocultarSOS} onChange={e=>setOcultarSOS(e.target.checked)}/> Ocultar SOS/SN</label><label><input type="checkbox" checked={ocultarACM} onChange={e=>setOcultarACM(e.target.checked)}/> Ocultar ACM</label></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[9px] font-semibold text-primary">Itens da prescrição</p><div className="flex flex-wrap gap-2 text-[9px]"><span className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">Tópicos automáticos</span><span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">Adicionada/colada</span></div></div><div className="my-1 flex flex-wrap gap-3 text-[10px]"><label><input type="checkbox" checked={ocultarSOS} onChange={e=>setOcultarSOS(e.target.checked)}/> Ocultar SOS/SN</label><label><input type="checkbox" checked={ocultarACM} onChange={e=>setOcultarACM(e.target.checked)}/> Ocultar ACM</label></div>
         {todos.length === 0 ? (
           <p className="mt-1.5 text-sm italic text-muted-foreground">
             Preencha os tópicos acima ou adicione um item para carregar a prescrição...
           </p>
         ) : (
           <ol className="mt-1.5 flex flex-col gap-1 text-[9px] leading-tight">
-            {todos.map((txt, i) => (
-              <li key={i} className="flex gap-2">
+            {todosVisual.map((item, i) => (
+              <li key={i} className={'flex gap-2 rounded border px-1.5 py-1 '+(item.origem==='tópico'?(i%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35'):(i%2===0?'border-emerald-300/80 bg-emerald-50/90 dark:border-emerald-800/80 dark:bg-emerald-950/25':'border-emerald-400/90 bg-emerald-100/90 dark:border-emerald-700/90 dark:bg-emerald-900/35'))}>
                 <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i + 1}.</span>
-                <span className="min-w-0 flex-1">{txt}</span><button type="button" aria-label={`Remover ${txt} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(txt)}>×</button>
+                <span className="min-w-0 flex-1">{item.texto}</span><button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item.texto)}>×</button>
               </li>
             ))}
           </ol>

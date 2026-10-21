@@ -89,13 +89,15 @@ export function Painel() {
           return
         }
       }
-      if (navegador && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         const alvo = e.target as HTMLElement | null
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
         e.preventDefault()
         e.stopImmediatePropagation()
         const atual = leitoSelecionado ?? leitoAtivo ?? 1
-        const proximo = e.key === 'ArrowRight' ? Math.min(LEITOS.length, atual + 1) : Math.max(1, atual - 1)
+        const colunas = window.matchMedia('(max-width: 639px)').matches ? 5 : 10
+        const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? colunas : -colunas
+        const proximo = Math.min(LEITOS.length, Math.max(1, atual + delta))
         if (proximo !== atual) selecionarResumo(proximo)
       }
     }
