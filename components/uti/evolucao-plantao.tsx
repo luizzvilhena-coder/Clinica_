@@ -209,6 +209,12 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   return concordancia(sections.join('. ') + '.',s.sexo)
 }
 
+export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number) {
+  downloadTextPdf('evolucao-modelo-corrido-leito-'+numero+'-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+String(numero).padStart(2,'0'),[
+    {heading:'LEITO '+String(numero).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data)]},
+  ])
+}
+
 export function EvolucaoPlantaoButton({ plantao, states }: { plantao: Plantao; states: Record<number,LeitoState> }) {
   const gerar = () => {
     const sections=Array.from({length:10},(_,index)=>{
