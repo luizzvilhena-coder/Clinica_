@@ -335,6 +335,7 @@ export type LeitoState = {
   acaoAntibiotico?: '' | 'Encerrar' | 'Trocar' | 'Escalonar'
   metas: string[]
   condutas: string[]
+  confirmacoes?: Record<string, boolean>
 }
 
 const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' })
@@ -495,6 +496,7 @@ export function createLeito(): LeitoState {
     metas: [''],
     metasHistoricoP6: [],
     condutas: [''],
+    confirmacoes: {},
   }
 }
 
