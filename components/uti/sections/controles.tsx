@@ -90,7 +90,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
         <Field label="Glicemia / classificação">
           <SelectInput
             value={s.glicemia && (s.glicemia !== 'Euglicêmico' && s.glicemia !== 'Euglicêmica' || !!s.glicemiaValor) ? gendered(s.glicemia) : ''}
-            onChange={(glicemia) => set({ glicemia,confirmacoes:{...s.confirmacoes,glicemia:true} } as any)
+            onChange={(glicemia) => set({ glicemia,confirmacoes:{...s.confirmacoes,glicemia:true} } as any)}
             placeholder="Selecione..."
             options={glicOptions}
           />
