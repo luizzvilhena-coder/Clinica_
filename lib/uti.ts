@@ -939,3 +939,4 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  return {dva,sedo}
 }
 
+

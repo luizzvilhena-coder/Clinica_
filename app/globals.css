@@ -261,12 +261,15 @@
 .p6-nextpep-shell button[aria-label*="Salvar"]::before,.p6-nextpep-shell button[title*="Salvar"]::before{content:"💾";margin-right:.4rem}
 
 /* TÓPICOS: ÍCONES GRANDES E ACTIVE VISÍVEL */
-.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:3.6rem!important;height:3.6rem!important;stroke-width:2.6!important;margin-right:1rem!important}
+.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:2.9rem!important;height:2.9rem!important;stroke-width:2.6!important;margin-right:.8rem!important}
+.p6-nextpep-shell details[id*="-topico-"]>summary{color:var(--foreground)!important;font-weight:900!important;letter-spacing:.01em;text-transform:uppercase}
+.dark .p6-nextpep-shell details[id*="-topico-"]>summary{color:#f8fafc!important;text-shadow:0 1px 2px rgb(0 0 0/.35)}
+.dark .p6-nextpep-shell details[id*="-topico-"]>summary svg{stroke:currentColor!important}
 .p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:auto!important;min-height:auto!important;padding:0!important;font-size:2.1rem!important;line-height:1!important;background:transparent!important}
 .p6-nextpep-shell details[id*="-topico-"][open]>summary{box-shadow:inset 0 -4px 0 var(--p6-petroleo,#087f94),0 0 0 3px rgb(8 127 148/.22)}
 .p6-nextpep-shell details[id*="-topico-"][open]{animation:p6-last-open-pulse .72s ease-in-out infinite}
 .p6-nextpep-shell .p6-hd-control{grid-column:span 1}
-@media(max-width:640px){.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:2.6rem!important;height:2.6rem!important}.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:auto!important;min-height:auto!important;padding:0!important;font-size:1.65rem!important;background:transparent!important}}
+@media(max-width:640px){.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:2.1rem!important;height:2.1rem!important}.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:auto!important;min-height:auto!important;padding:0!important;font-size:1.65rem!important;background:transparent!important}}
 
 .p6-nextpep-shell .p6-lower-controls{align-items:stretch}.p6-nextpep-shell .p6-lower-controls>label,.p6-nextpep-shell .p6-lower-controls>[role="radiogroup"]{min-height:100%}
 
@@ -284,3 +287,4 @@
  .p6-nextpep-shell>header p{font-size:.55rem!important;line-height:1!important}
  .p6-nextpep-shell>header button,.p6-nextpep-shell>header span{transform:scale(.78);transform-origin:center}
 }
+
