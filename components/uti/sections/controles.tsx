@@ -89,8 +89,9 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       <div className="grid grid-cols-3 items-start gap-1.5 [&>*]:min-w-0">
         <Field label="Glicemia / classificação">
           <SelectInput
-            value={gendered(s.glicemia)}
+            value={s.glicemia && (s.glicemia !== 'Euglicêmico' && s.glicemia !== 'Euglicêmica' || !!s.glicemiaValor) ? gendered(s.glicemia) : ''}
             onChange={(glicemia) => set({ glicemia })}
+            placeholder="Selecione..."
             options={glicOptions}
           />
           <div className="mt-1 grid grid-cols-2 gap-1">
