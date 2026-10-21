@@ -2,7 +2,7 @@
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import { montarEvolucaoP6 } from '../documentos-evolucao-p6'
-import { downloadTextPdf } from '@/lib/pdf-download'
+import { downloadEvolucaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
 
 export type AdmissaoP6={id:string;local:string;data:string;texto:string}
 export type EvolucaoP6={data:string;hda:string;evolucao:string;exameFisico:string}
@@ -38,7 +38,7 @@ export function EvolucaoClinicaP6({s,update,hoje,premium=false}:{s:LeitoState;up
  const separar=()=>{const x=extrair(colado);if(!x){setAviso('NÃO FORAM ENCONTRADOS TÍTULOS HDA, ADMISSÃO, EVOLUÇÃO OU EXAME FÍSICO. NENHUM CAMPO FOI ALTERADO.');return}if(x.hda)setHda(x.hda);if(x.evolucao)setEvolucao(x.evolucao);if(x.exameFisico)setExame(x.exameFisico);if(x.admissoes.length){setLocal(x.admissoes[0].local);setAdmissao(x.admissoes.map(a=>a.texto).join('\n\n'));}setSegmentado(true);setAviso('TEXTO SEPARADO PARA REVISÃO. CONFIRA E SALVE CADA REGISTRO; NADA FOI SALVO AUTOMATICAMENTE.')}
  const textoCompleto=()=>montarEvolucaoP6(s,hoje,'UTI').map(sec=>[sec.heading,...sec.lines.map(line=>'- '+line)].join('\n')).join('\n\n')
  const copiarEvolucaoCompleta=async()=>{try{await navigator.clipboard.writeText(textoCompleto());setAviso('EVOLUÇÃO COMPLETA COPIADA')}catch{setAviso('NÃO FOI POSSÍVEL COPIAR AUTOMATICAMENTE; SELECIONE O TEXTO NA PRÉVIA')}}
- const gerarPdfEvolucaoCompleta=()=>downloadTextPdf('evolucao-completa-leito-'+String(s.nomeCompleto||'paciente').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf','EVOLUÇÃO MÉDICA — LEITO UTI',montarEvolucaoP6(s,hoje,'UTI'))
+ const gerarPdfEvolucaoCompleta=()=>downloadEvolucaoModeloPdf('evolucao-completa-leito-'+String(s.nomeCompleto||'paciente').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf',{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,peso:s.peso,admissaoHospital:s.admissaoHospital,admissaoSetor:s.admissaoSetor,diag:s.diag},Number((s as Estado).leito||0),hoje,'UTI',montarEvolucaoP6(s,hoje,'UTI'))
  const area='mt-1 w-full rounded-md border bg-background p-2 text-sm'
  return <div className="space-y-3 px-2 pb-2 text-sm">
   <div className="rounded-md border p-2"><strong>EVOLUÇÃO EM TEXTO ÚNICO</strong><textarea className={area} rows={4} style={{fieldSizing:"content",minHeight:110,maxHeight:"65vh"}} value={colado} onChange={e=>setColado(e.target.value)} placeholder="HDA:\n...\n\nADMISSÃO — UTI:\n...\n\nEVOLUÇÃO:\n...\n\nEXAME FÍSICO:\nGERAL: ..."/>{premium&&<button type="button" className="rounded-md border px-3 py-2" onClick={separar}>SEGMENTAR EVOLUÇÃO PARA EDITAR</button>}{!premium&&<button type="button" className="rounded-md border px-3 py-2" onClick={()=>{const x=extrair(colado);if(x){separar()}else{setEvolucao(colado);setSegmentado(true);setAviso("TEXTO LIVRE CARREGADO PARA REVISÃO E SALVAMENTO")}}}>EDITAR E SALVAR TEXTO</button>}<p className="text-xs text-muted-foreground">A separação reconhece títulos explícitos. Confira todos os campos antes de salvar; dados de outros tópicos não são importados automaticamente.</p></div>

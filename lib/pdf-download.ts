@@ -151,6 +151,55 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
 }
 
 
+
+/** Gera a evolução clínica no modelo corrido de uma página, com dados do leito atual. */
+export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
+ const W=595,H=842,scale=2,margin=38
+ const canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
+ ctx.scale(scale,scale)
+ const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
+ const clean=(v:unknown)=>String(v??'').trim()
+ const wrap=(v:string,width:number,size:number)=>{ctx.font=font(false,size);const out:string[]=[];let line='';for(const word of clean(v).split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width<=width){line=next;continue}if(line)out.push(line);line=word}if(line)out.push(line);return out}
+ ctx.fillStyle='#f7f4ec';ctx.fillRect(0,0,W,H)
+ ctx.fillStyle='#0f766e';ctx.fillRect(margin,20,W-margin*2,36)
+ ctx.fillStyle='#fff';ctx.font=font(true,9);ctx.fillText('HOSPITAL MODELO | UTI ADULTO',margin+9,36)
+ ctx.textAlign='right';ctx.font=font(true,11);ctx.fillText('EVOLUÇÃO MÉDICA',W-margin-9,35);ctx.font=font(false,6.5);ctx.fillText(clean(data)+' | PLANTÃO '+(clean(setor)||'UTI'),W-margin-9,47);ctx.textAlign='left'
+ ctx.fillStyle='#1f2937';ctx.font=font(true,11);ctx.fillText((clean(patient.nomeCompleto)||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR'),margin,72)
+ ctx.font=font(false,6.8);ctx.fillText([patient.idade?clean(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+clean(patient.prontuario):'',patient.sexo?clean(patient.sexo):'',patient.peso?clean(patient.peso)+' KG':'',patient.admissaoHospital?'DIH '+clean(patient.admissaoHospital):''].filter(Boolean).join(' | '),margin,84)
+ ctx.textAlign='right';ctx.font=font(true,8);ctx.fillText('LEITO '+String(numero).padStart(2,'0'),W-margin,72);ctx.textAlign='left'
+ ctx.strokeStyle='#1f2937';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(margin,94);ctx.lineTo(W-margin,94);ctx.stroke()
+ let y=108
+ const available=W-margin*2
+ const content=sections.filter(s=>s.heading||s.lines.length)
+ const totalChars=content.reduce((n,s)=>n+s.heading.length+s.lines.join(' ').length,0)
+ const size=totalChars>4200?6.1:totalChars>3200?6.6:7.1
+ const lineH=size+2.2
+ for(const sec of content){
+   if(y>H-78)break
+   ctx.fillStyle='#102a2a';ctx.font=font(true,size+1.2);ctx.fillText(clean(sec.heading).toLocaleUpperCase('pt-BR'),margin,y);y+=lineH+1
+   ctx.fillStyle='#1f2937';ctx.font=font(false,size)
+   for(const raw of (sec.lines.length?sec.lines:['-'])){
+     for(const line of wrap(raw,available,size)){if(y>H-74)break;ctx.fillText(line,margin+4,y);y+=lineH}
+     y+=.8
+   }
+   y+=1.1
+ }
+ ctx.strokeStyle='#9aa9a8';ctx.beginPath();ctx.moveTo(margin,H-53);ctx.lineTo(W-margin,H-53);ctx.stroke()
+ ctx.fillStyle='#1f2937';ctx.font=font(true,7);ctx.fillText('CARIMBO / ASSINATURA MÉDICA',margin,H-38);ctx.font=font(false,8);ctx.fillText('LUIZ CARLOS VILHENA BATALHA FILHO | CRM-PA 20344',margin,H-25);ctx.textAlign='right';ctx.font=font(false,6.5);ctx.fillText('ASSINATURA',W-margin,H-25);ctx.textAlign='left'
+ const b64=canvas.toDataURL('image/jpeg',.96).split(',')[1],binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+ const enc=new TextEncoder(),chunks:Uint8Array[]=[];let length=0,obj=0;const offsets:number[]=[0]
+ const add=(v:string|Uint8Array)=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length}
+ const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\\n');return obj};const end=()=>add('endobj\\n');add('%PDF-1.4\\n')
+ const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\\nstream\\n');add(bytes);add('\\nendstream\\n');end()
+ const stream='q\\n595 0 0 842 0 0 cm\\n/Im0 Do\\nQ\\n';const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\\nstream\\n'+stream+'endstream\\n');end()
+ const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\\n');end()
+ const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\\n');end()
+ const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\\n');end()
+ const xref=length;add('xref\\n0 '+(obj+1)+'\\n0000000000 65535 f \\n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \\n');add('trailer\\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF')
+ const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+
 /** Gera o receituário preenchido no modelo visual do P6 (A4 paisagem). */
 export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;setor?:string;data?:string}, items:string[]){
  const W=1191,H=842,margin=42
