@@ -193,6 +193,7 @@ export function YesNo({
   value,
   onChange,
   children,
+  pending = false,
 }: {
   label: string
   value: boolean
