@@ -40,8 +40,9 @@ function organizarMedicamento(linha:string){
  let texto=limparCondicionais(linha.replace(/^\s*(?:[-•*]|\d+[.)-])\s*/,'').trim())
  if(!texto)return ''
  const colunas=texto.split(/\t|\s*;\s*|\s*\|\s*/).map(limparCondicionais).filter(Boolean)
- const doseRe=/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|UI|ampolas?|comprimidos?|cp|gotas?)\b/i
- const aprazRe=/\b(?:\d{1,2}\s*\/\s*\d{1,2}\s*h?|\d{1,2}:\d{2}(?:\s*[-,\/]\s*\d{1,2}:\d{2})*|(?:a cada|de)\s*\d{1,2}\s*h(?:oras)?|\d\s*x\s*(?:ao|por)\s*dia|di[áa]rio|por\s+\d+\s+dias?)\b/i
+ // Keep explicit concentration and infusion flow for topic integration.
+ const doseRe=/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|UI|u)\s*\/\s*ml\b|\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|UI|u|ampolas?|comprimidos?|cp|gotas?)\b/i
+ const aprazRe=/\b\d+(?:[.,]\d+)?\s*ml\s*\/\s*h(?:ora)?\b|\b(?:\d{1,2}\s*\/\s*\d{1,2}\s*h?|\d{1,2}:\d{2}(?:\s*[-,\/]\s*\d{1,2}:\d{2})*|(?:a cada|de)\s*\d{1,2}\s*h(?:oras)?|\d\s*x\s*(?:ao|por)\s*dia|di[áa]rio|por\s+\d+\s+dias?)\b/i
  const qtdRe=/\b\d+(?:[.,]\d+)?\s*(?:ampolas?|amp\.?|comprimidos?|cp\.?|cps\.?)\b/i
  if(colunas.length>=2){
    const med=colunas[0]
@@ -64,7 +65,7 @@ function organizarMedicamento(linha:string){
 
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
 export function Prescricao({ s, set, update, hoje }: SectionProps) {
- const [historicoAberto,setHistoricoAberto]=useState(false)
+  const [historicoAberto,setHistoricoAberto]=useState(false)
  const salvarPrescricaoDia=()=>{
   if(!s.nomeCompleto?.trim()){window.alert('Identifique o paciente antes de salvar a prescrição.');return}
   const atual={data:hoje,itens:[...prescricaoAuto(s),...s.prescManual.filter(Boolean)],antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a}))}
@@ -83,12 +84,13 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
  }
  const [manter,setManter]=useState<Record<string,boolean>>({})
  const escolhas=s.prescEscolhas||{}
- const [ocultarSOS,setOcultarSOS]=useState(true),[ocultarACM,setOcultarACM]=useState(true),[lote,setLote]=useState(''),[conferir,setConferir]=useState<string[]>([]),[alertas,setAlertas]=useState<string[]>([]),[decisoes,setDecisoes]=useState<Record<number,'revisar'|'manter'|'ignorar'>>({})
+  const [ocultarSOS,setOcultarSOS]=useState(true),[ocultarACM,setOcultarACM]=useState(true),[lote,setLote]=useState(''),[conferir,setConferir]=useState<string[]>([]),[alertas,setAlertas]=useState<string[]>([]),[decisoes,setDecisoes]=useState<Record<number,'revisar'|'manter'|'editar'|'ignorar'>>({})
   const ocultos = s.prescOcultos || []
   const auto = prescricaoAuto(s).filter(item => !ocultos.includes(item))
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
   const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroDoseMl ? ` — ${s.hidroDoseMl} mL por administração` : ''}${s.hidroIntervaloH ? ` a cada ${s.hidroIntervaloH}h` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
-  const autoComHidratacao = hidratacao && !auto.some(x => x.startsWith('Hidratação')) ? [...auto, hidratacao] : auto
+  const autoComHidratacaoBase = hidratacao && !auto.some(x => x.startsWith('Hidratação')) ? [...auto, hidratacao] : auto
+  const autoComHidratacao = autoComHidratacaoBase.filter(item => !ocultos.includes(item))
   const pares=autoComHidratacao.flatMap((a,i)=>manuais.map((m,j)=>({a,m,i,j})).filter(p=>p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]===p.m.toLowerCase().trim().split(' ')[0] && p.a!==p.m))
   const removidosA=pares.filter(p=>escolhas[p.i+'-'+p.j]==='prescricao').map(p=>p.a)
   const removidosM=pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m)
@@ -113,7 +115,7 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
   }
   const medicamentosAtivos=[...autoComHidratacao,...manuais].filter(Boolean)
   const removerItemDaPrescricao = (texto: string) => update(old => {
-    const autoOriginal = prescricaoAuto(old)
+    const autoOriginal = autoComHidratacao
     const autoAlvo = autoOriginal.find(item => resumirPrescricao(item) === texto || item === texto)
     if (autoAlvo) return { ...old, prescOcultos: [...new Set([...(old.prescOcultos || []), autoAlvo])] }
     return { ...old, prescManual: old.prescManual.filter(item => resumirPrescricao(item) !== texto && item !== texto) }

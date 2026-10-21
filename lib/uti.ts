@@ -914,7 +914,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  for(const item of itens){
   const n=normal(item)
   const drogaDva=DVAS.find(d=>n.includes(normal(d.n).replace(/ \(.*/,''))||(d.k==='nipride'&&/nitroprussiato|nipride/.test(n)))
-  const drogaSedo=SEDATIVOS.find(d=>n.includes(normal(d.n))||(d.k==='precedex'&&/dexmedetomidina/.test(n))||(d.k==='ketamina'&&/cetamina|ketamina/.test(n)))
+  const drogaSedo=SEDATIVOS.find(d=>n.includes(normal(d.n))||(d.k==='midazolam'&&/midazolan|midazolam/.test(n))||(d.k==='precedex'&&/dexmedetomidina/.test(n))||(d.k==='ketamina'&&/cetamina|ketamina/.test(n)))
   if(!drogaDva&&!drogaSedo)continue
   const fluxo=item.match(/(\d+(?:[,.]\d+)?)\s*(?:ml\s*\/\s*h|ml\s*\/\s*hora|ml\s*h-?1)/i)?.[1]?.replace(',','.')||''
   // Concentração explícita (mg/mL, mcg/mL, UI/mL) ou quantidade total + volume final explícito.
