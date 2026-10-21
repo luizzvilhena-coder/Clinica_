@@ -190,13 +190,13 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
  const b64=canvas.toDataURL('image/jpeg',.96).split(',')[1],binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let length=0,obj=0;const offsets:number[]=[0]
  const add=(v:string|Uint8Array)=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length}
- const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\\n');return obj};const end=()=>add('endobj\\n');add('%PDF-1.4\\n')
- const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\\nstream\\n');add(bytes);add('\\nendstream\\n');end()
- const stream='q\\n595 0 0 842 0 0 cm\\n/Im0 Do\\nQ\\n';const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\\nstream\\n'+stream+'endstream\\n');end()
- const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\\n');end()
- const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\\n');end()
- const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\\n');end()
- const xref=length;add('xref\\n0 '+(obj+1)+'\\n0000000000 65535 f \\n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \\n');add('trailer\\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF')
+ const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\n');return obj};const end=()=>add('endobj\n');add('%PDF-1.4\n')
+ const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream\n');end()
+ const stream='q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n';const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
+ const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\n');end()
+ const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
+ const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
+ const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
