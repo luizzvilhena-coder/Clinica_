@@ -29,6 +29,30 @@ import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
 
+const BUSCA_TOPICOS_P6 = [
+  {label:'Identificação — nome, prontuário, nascimento, idade, admissão, sexo, alergias, antecedentes', id:'1'},
+  {label:'SAPS 3 — admissão e pontuação', id:'saps3'},
+  {label:'Evolução clínica — HDA, admissão e evolução', id:'18'},
+  {label:'Suporte de O2 e ventilatório — O2, IOT, TQT, VM, modo e parâmetros', id:'2'},
+  {label:'Sedação e avaliação neurológica — sedação, RASS, BPS, Glasgow, pupilas, CAM-ICU', id:'3'},
+  {label:'Drogas vasoativas e choque — DVA, noradrenalina, vasopressina, dose e vazão', id:'4'},
+  {label:'Dispositivos — CVC, SVD, TOT, TQT, drenos, datas e acessos', id:'5'},
+  {label:'Dieta e hidratação — dieta, água, hidratação venosa, restrição e balanço', id:'6'},
+  {label:'Controles e sinais vitais — FC, PA, FR, Sat, temperatura, diurese, glicemia, BH, taquicardia, bradicardia, hipertensão, hipotensão', id:'7'},
+  {label:'Laboratório e culturas — hemograma, creatinina, sódio, potássio, culturas e coleta', id:'8'},
+  {label:'Profilaxias e antibióticos — ATB, omeprazol, enoxaparina, heparina e profilaxia TEV', id:'9'},
+  {label:'Prescrição — medicamentos, horários, diluições, SOS e ACM', id:'10'},
+  {label:'Parecer de especialista — nefro, cardio, neuro, cirurgia, vascular e outras especialidades', id:'11'},
+  {label:'Exames de imagem — RX, TC, ultrassom e laudos', id:'17'},
+  {label:'Problemas ativos — diagnóstico, instabilidade e problemas manejados', id:'12'},
+  {label:'Pendências — exames, culturas, laudos, avaliações e procedimentos', id:'13'},
+  {label:'Condutas — texto livre', id:'14'},
+  {label:'Plano de cuidado — metas e objetivos', id:'15'},
+  {label:'Desfecho — transferência, alta, óbito e encerramento', id:'16'},
+] as const
+
+const normalizaBusca=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+
 // Dados importados de versões anteriores podem conter apenas a identificação.
 // Completar a estrutura antes de renderizar evita erro em .map/.filter nos tópicos.
 function leitoTemPendencias(dados:LeitoState){
@@ -63,6 +87,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
+  const [buscaTopico,setBuscaTopico]=useState('')
+  const [buscaIndex,setBuscaIndex]=useState(0)
   useEffect(()=>{
     const root=rootRef.current
     if(!root)return
@@ -301,6 +327,16 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     setSyncStatus('pendente')
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
+  const sugestoesBusca=buscaTopico.trim()?BUSCA_TOPICOS_P6.filter(item=>normalizaBusca(item.label).includes(normalizaBusca(buscaTopico))).slice(0,8):[]
+  const abrirResultadoBusca=(item:(typeof BUSCA_TOPICOS_P6)[number])=>{
+    setBuscaTopico(item.label)
+    setBuscaIndex(0)
+    const el=document.getElementById('leito-'+numero+'-topico-'+item.id) as HTMLDetailsElement|null
+    if(!el)return
+    el.open=true
+    window.setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('ring-2','ring-primary','bg-primary/10');window.setTimeout(()=>el.classList.remove('ring-2','ring-primary','bg-primary/10'),1800)},40)
+  }
+
 
   useEffect(() => {
     const receberCondutas = (event: Event) => {
@@ -413,6 +449,21 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       </h2>
 
       <div id={bodyId} hidden={!open} className="p-4">
+        <div className="relative z-30 mb-3 rounded-lg border border-primary/30 bg-primary/5 p-2">
+          <label className="mb-1 block text-xs font-semibold text-primary" htmlFor={'busca-topico-'+numero}>Pesquisar tópico ou campo</label>
+          <input id={'busca-topico-'+numero} value={buscaTopico} role="combobox" aria-autocomplete="list" aria-expanded={sugestoesBusca.length>0} placeholder="Ex.: diurese, RASS, creatinina, prescrição..."
+            className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            onChange={e=>{setBuscaTopico(e.target.value);setBuscaIndex(0)}} onKeyDown={e=>{
+              if(e.key==='ArrowDown'&&sugestoesBusca.length){e.preventDefault();setBuscaIndex(i=>(i+1)%sugestoesBusca.length)}
+              else if(e.key==='ArrowUp'&&sugestoesBusca.length){e.preventDefault();setBuscaIndex(i=>(i-1+sugestoesBusca.length)%sugestoesBusca.length)}
+              else if(e.key==='Enter'&&sugestoesBusca.length){e.preventDefault();abrirResultadoBusca(sugestoesBusca[buscaIndex]||sugestoesBusca[0])}
+              else if(e.key==='Escape'){setBuscaTopico('');setBuscaIndex(0)}
+            }} />
+          {sugestoesBusca.length>0&&<div role="listbox" className="absolute left-2 right-2 top-[4.4rem] max-h-64 overflow-auto rounded-md border border-border bg-card shadow-xl">
+            {sugestoesBusca.map((item,i)=><button key={item.id} type="button" role="option" aria-selected={i===buscaIndex} onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setBuscaIndex(i)} onClick={()=>abrirResultadoBusca(item)} className={cn('block w-full border-b border-border/50 px-3 py-2 text-left text-xs last:border-0',i===buscaIndex&&'bg-primary/10 text-primary')}>{item.label}</button>)}
+          </div>}
+          <p className="mt-1 text-[10px] text-muted-foreground">Use ↑/↓ e Enter para abrir o tópico; o campo relacionado fica destacado.</p>
+        </div>
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
           <button type="button" className="rounded-md border border-emerald-600/50 bg-emerald-600/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <a href={"/historico/"+numero} className="rounded-md border px-3 py-2 font-semibold">Histórico do leito / Administrar</a>
