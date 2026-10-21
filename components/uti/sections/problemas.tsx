@@ -23,6 +23,7 @@ import { Alert, Checkbox, Field, Section, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { NumberedList } from './prescricao'
 import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
+import { CondutasEditor } from '../condutas-editor'
 
 const AutoTag = () => (
   <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
@@ -409,7 +410,6 @@ export function Metas({ s, update }: SectionProps) {
 }
 
 export function Condutas({s,update}:SectionProps & {setor?:string}){
- const texto=(s.condutas||[]).filter(Boolean).join('\n')
- return <Section index={9} title="Condutas"><textarea aria-label="Condutas" rows={5} placeholder="Digite ou cole a conduta..." className="min-h-28 w-full resize-y rounded border bg-background p-3 text-sm" value={texto} onChange={ev=>update(st=>({...st,condutas:ev.target.value.split(/\n/).map(x=>x.trim()).filter(Boolean)}))}/></Section>
+ return <Section index={9} title="Condutas"><CondutasEditor value={s.condutas||[]} onSave={texto=>update(st=>({...st,condutas:texto===''?[]:texto.split('\n')}))}/></Section>
 }
 
