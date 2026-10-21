@@ -242,10 +242,13 @@
   background: #eef7ff !important;
 }
 .p6-nextpep-shell .p6-hydration-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
 }
 .p6-nextpep-shell .p6-pending-control {
   border-color: #ef9a9a !important;
   box-shadow: 0 0 0 2px rgb(220 38 38 / 0.10);
 }
+
+@media (max-width: 640px){.p6-nextpep-shell .p6-hydration-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.p6-nextpep-shell .p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.p6-nextpep-shell .p6-pastel-red{border-color:#f2b8bd!important;background:#fff1f2!important}.p6-nextpep-shell .p6-pastel-blue{border-color:#acd1ef!important;background:#eef7ff!important}
