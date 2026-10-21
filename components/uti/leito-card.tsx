@@ -455,7 +455,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         </button>
       </h2>
 
-      <div id={bodyId} hidden={!open} className="p-4 text-base font-semibold [&_label]:!text-base [&_input]:!text-base [&_textarea]:!text-base [&_select]:!text-base [&_p]:!text-base">
+      <div id={bodyId} hidden={!open} className="p-4 text-lg font-semibold [&_label]:!text-lg [&_input]:!text-lg [&_textarea]:!text-lg [&_select]:!text-lg [&_p]:!text-lg [&_button]:!text-lg [&_span]:!text-lg">
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
           <button type="button" className="rounded-md border border-emerald-600/50 bg-emerald-600/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
           <a href={"/historico/"+numero} className="rounded-md border px-3 py-2 font-semibold">Histórico do leito / Administrar</a>
@@ -470,7 +470,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
             <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-5 left-1/2 z-50 flex h-14 w-fit min-w-40 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border-2 border-primary bg-card px-7 text-base font-bold text-primary shadow-2xl">Ir para</button>
+        <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-24 left-1/2 z-50 flex h-16 w-fit min-w-48 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border-2 border-primary bg-card px-8 text-lg font-bold text-primary shadow-2xl">Ir para</button>
         {seletorTopicos && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3" onClick={()=>setSeletorTopicos(false)}>
           <div className="flex h-auto max-h-[90dvh] w-full flex-col overflow-hidden rounded-xl bg-card p-4 shadow-2xl sm:max-w-3xl" onClick={e=>e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
