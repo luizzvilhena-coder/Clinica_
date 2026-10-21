@@ -57,7 +57,7 @@
   --card-foreground: oklch(0.22 0.025 190);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.46 0.095 178);
+  --primary: oklch(0.53 0.13 205);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
@@ -68,7 +68,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.9 0.018 178);
   --input: oklch(0.86 0.02 178);
-  --ring: oklch(0.46 0.095 178);
+  --ring: oklch(0.53 0.13 205);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -96,7 +96,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.72 0.105 178);
+  --primary: oklch(0.70 0.13 205);
   --primary-foreground: oklch(0.17 0.03 190);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
@@ -107,7 +107,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.72 0.105 178);
+  --ring: oklch(0.70 0.13 205);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -199,3 +199,53 @@
 .p6-vitals-form select { font-size: 16px !important; background-color: rgb(5 150 105 / 0.10); border-color: rgb(5 150 105 / 0.50); }
 .dark .p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
 .dark .p6-vitals-form select { background-color: rgb(5 150 105 / 0.16); border-color: rgb(5 150 105 / 0.50); }
+
+
+/* PALETA P6: AZUL-PETRÓLEO/TURQUESA DA REFERÊNCIA VISUAL */
+.p6-nextpep-shell {
+  --p6-petroleo: #087f94;
+  --p6-petroleo-escuro: #056579;
+  --p6-petroleo-claro: #e8f7f8;
+  --p6-petroleo-aberto: #f3fbfb;
+}
+.p6-nextpep-shell details[id*="-topico-"] {
+  border-color: #c6deda;
+  background: var(--p6-petroleo-claro);
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.p6-nextpep-shell details[id*="-topico-"][open] {
+  border-color: var(--p6-petroleo);
+  background: var(--p6-petroleo-aberto);
+  box-shadow: 0 0 0 2px rgb(8 127 148 / 0.12);
+}
+.p6-nextpep-shell details[id*="-topico-"][open] > summary {
+  background: rgb(8 127 148 / 0.13);
+  border-bottom: 1px solid rgb(8 127 148 / 0.24);
+}
+.p6-nextpep-shell .p6-pending-star {
+  color: #dc2626 !important;
+  font-weight: 900 !important;
+}
+.p6-nextpep-shell .p6-last-open {
+  animation: p6-last-open-pulse 1.8s ease-in-out infinite;
+}
+@keyframes p6-last-open-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgb(8 127 148 / 0.08); }
+  50% { box-shadow: 0 0 0 4px rgb(8 127 148 / 0.28); }
+}
+.p6-nextpep-shell .p6-pastel-red {
+  border-color: #f2b8bd !important;
+  background: #fff1f2 !important;
+}
+.p6-nextpep-shell .p6-pastel-blue {
+  border-color: #acd1ef !important;
+  background: #eef7ff !important;
+}
+.p6-nextpep-shell .p6-hydration-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+.p6-nextpep-shell .p6-pending-control {
+  border-color: #ef9a9a !important;
+  box-shadow: 0 0 0 2px rgb(220 38 38 / 0.10);
+}
