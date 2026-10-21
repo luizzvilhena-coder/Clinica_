@@ -261,11 +261,26 @@
 .p6-nextpep-shell button[aria-label*="Salvar"]::before,.p6-nextpep-shell button[title*="Salvar"]::before{content:"💾";margin-right:.4rem}
 
 /* TÓPICOS: ÍCONES GRANDES E ACTIVE VISÍVEL */
-.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:4.5rem!important;height:4.5rem!important;stroke-width:2.6!important;margin-right:1rem!important}
-.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:4.5rem!important;min-height:4.5rem!important;padding:.65rem 1rem!important;font-size:1.65rem!important;line-height:1!important}
+.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:3.6rem!important;height:3.6rem!important;stroke-width:2.6!important;margin-right:1rem!important}
+.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:auto!important;min-height:auto!important;padding:0!important;font-size:2.1rem!important;line-height:1!important;background:transparent!important}
 .p6-nextpep-shell details[id*="-topico-"][open]>summary{box-shadow:inset 0 -4px 0 var(--p6-petroleo,#087f94),0 0 0 3px rgb(8 127 148/.22)}
 .p6-nextpep-shell details[id*="-topico-"][open]{animation:p6-last-open-pulse .72s ease-in-out infinite}
 .p6-nextpep-shell .p6-hd-control{grid-column:span 1}
-@media(max-width:640px){.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:3.2rem!important;height:3.2rem!important}.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:3.2rem!important;min-height:3.2rem!important;font-size:1.25rem!important}}
+@media(max-width:640px){.p6-nextpep-shell details[id*="-topico-"]>summary svg{width:2.6rem!important;height:2.6rem!important}.p6-nextpep-shell details[id*="-topico-"]>summary span:first-child{min-width:auto!important;min-height:auto!important;padding:0!important;font-size:1.65rem!important;background:transparent!important}}
 
 .p6-nextpep-shell .p6-lower-controls{align-items:stretch}.p6-nextpep-shell .p6-lower-controls>label,.p6-nextpep-shell .p6-lower-controls>[role="radiogroup"]{min-height:100%}
+
+/* AJUSTES VISUAIS FINAIS SOLICITADOS */
+.p6-nextpep-shell .p6-topic-number{background:transparent!important;border:0!important;box-shadow:none!important}
+.p6-nextpep-shell .p6-last-open,.p6-nextpep-shell details[id*="-topico-"][open]{animation:p6-last-open-strong .58s ease-in-out infinite}
+@keyframes p6-last-open-strong{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148/.12),0 0 0 rgb(8 127 148/0)}50%{box-shadow:0 0 0 7px rgb(8 127 148/.42),0 0 24px 8px rgb(8 127 148/.24)}}
+.p6-nextpep-shell details[id*="-topico-9"] summary,.p6-nextpep-shell details[id*="-topico-13"] summary{font-size:1.12rem!important;font-weight:900!important}
+.p6-nextpep-shell details[id*="-topico-9"] summary~div,.p6-nextpep-shell details[id*="-topico-13"] summary~div{font-size:1.05rem}
+.p6-rx-skeleton{color:#087f94}
+@media (orientation:landscape) and (max-height:700px){
+ .p6-nextpep-shell>header{height:52px!important}
+ .p6-nextpep-shell>header>div{padding:.25rem .75rem!important}
+ .p6-nextpep-shell>header h1{font-size:.95rem!important}
+ .p6-nextpep-shell>header p{font-size:.55rem!important;line-height:1!important}
+ .p6-nextpep-shell>header button,.p6-nextpep-shell>header span{transform:scale(.78);transform-origin:center}
+}
