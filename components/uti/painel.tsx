@@ -93,16 +93,11 @@ export function Painel() {
       }
       if (e.key === 'CapsLock' && !e.metaKey) {
         const altGr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey)
-        const alt = e.altKey && !e.ctrlKey && !altGr
-        if (altGr || alt) {
+        if (altGr) {
           e.preventDefault()
           e.stopImmediatePropagation()
-          if (altGr) {
-            if (navegador) setNavegador(false)
-            else abrirNavegador()
-          } else {
-            setBuscarTodosAberta(!buscarTodosAberta)
-          }
+          if (navegador) setNavegador(false)
+          else abrirNavegador()
           return
         }
       }
@@ -442,5 +437,6 @@ export function Painel() {
     </div>
   )
 }
+
 
 
