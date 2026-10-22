@@ -215,7 +215,7 @@ export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, nume
   ])
 }
 
-export function EvolucaoPlantaoButton({ plantao, states }: { plantao: Plantao; states: Record<number,LeitoState> }) {
+export function EvolucaoPlantaoButton({ plantao, states, premium }: { plantao: Plantao; states: Record<number,LeitoState>; premium: boolean }) {
   const gerar = () => {
     const sections=Array.from({length:10},(_,index)=>{
       const numero=index+1
@@ -226,6 +226,8 @@ export function EvolucaoPlantaoButton({ plantao, states }: { plantao: Plantao; s
     if(!sections.length)return alert('Nenhum leito preenchido.')
     downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
   }
+
+  if (!premium) return null
 
   return (
     <button
