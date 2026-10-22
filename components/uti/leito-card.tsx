@@ -521,8 +521,8 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article ref={rootRef} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
-      <h2 className="p6-leito-heading">
+    <article ref={rootRef} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
+      <h2 className={cn('p6-leito-heading', open && 'p6-leito-heading-active')}>
         <button
           type="button"
           aria-expanded={open}

@@ -375,8 +375,8 @@
   .p6-resumo-popup .grid > div { padding: .45rem !important; }
 }
 
-/* Abertura do leito: a identificação permanece visível enquanto os tópicos são percorridos. */
-.p6-nextpep-shell .p6-leito-heading {
+/* O cabeçalho do leito aberto permanece logo abaixo do cabeçalho da UTI enquanto o conteúdo rola. */
+.p6-nextpep-shell .p6-leito-heading-active {
   position: sticky;
   top: clamp(3.5rem, 9vh, 6.25rem);
   z-index: 45;
