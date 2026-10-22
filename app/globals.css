@@ -466,6 +466,34 @@
   --p6-petroleo-aberto: #f8fbff;
   background: #f8fbff !important;
 }
+.p6-ir-para-azul {
+  --p6-petroleo: #0b5cab;
+  --p6-petroleo-escuro: #08447e;
+  --p6-petroleo-claro: #eef6ff;
+  --p6-petroleo-aberto: #f8fbff;
+  background: #f8fbff !important;
+  color: #102d49;
+}
+.p6-ir-para-azul button:not(.bg-primary),
+.p6-ir-para-azul [class*="bg-teal"],
+.p6-ir-para-azul [class*="bg-emerald"],
+.p6-ir-para-azul [class*="bg-cyan"],
+.p6-ir-para-azul [class*="bg-background"],
+.p6-ir-para-azul [class*="bg-muted"] {
+  background-color: #ffffff !important;
+}
+.p6-ir-para-azul button:not(.bg-primary) { color: #16324f !important; }
+.p6-ir-para-azul button.bg-primary { background-color: #0b5cab !important; color: #ffffff !important; }
+.p6-ir-para :is(h2,h3,h4) { font-weight: 800 !important; }
+.p6-ir-para > section > div > .grid > button { font-size: .78rem !important; line-height: 1.2 !important; }
+.p6-ir-para [data-guia-leito] h4 { font-size: .82rem !important; }
+.p6-ir-para [data-guia-leito] label,
+.p6-ir-para [data-guia-leito] input,
+.p6-ir-para [data-guia-leito] select,
+.p6-ir-para [data-guia-leito] textarea { font-size: .78rem !important; }
+.p6-ir-para [data-guia-leito] input,
+.p6-ir-para [data-guia-leito] select { min-height: 2rem !important; }
+.p6-ir-para [data-guia-leito] textarea { line-height: 1.35 !important; }
 .p6-ir-para-azul input,
 .p6-ir-para-azul textarea,
 .p6-ir-para-azul select,
@@ -480,6 +508,14 @@
 .dark .p6-resumo-azul .p6-resumo-popup {
   background: #0b2035 !important;
 }
+.dark .p6-ir-para-azul { background: #0b2035 !important; color: #e7f2ff; }
+.dark .p6-ir-para-azul button:not(.bg-primary),
+.dark .p6-ir-para-azul [class*="bg-teal"],
+.dark .p6-ir-para-azul [class*="bg-emerald"],
+.dark .p6-ir-para-azul [class*="bg-cyan"],
+.dark .p6-ir-para-azul [class*="bg-background"],
+.dark .p6-ir-para-azul [class*="bg-muted"] { background-color: #102d49 !important; }
+.dark .p6-ir-para-azul button.bg-primary { background-color: #6aa8e8 !important; color: #08223f !important; }
 .dark .p6-ir-para-azul input,
 .dark .p6-ir-para-azul textarea,
 .dark .p6-ir-para-azul select,

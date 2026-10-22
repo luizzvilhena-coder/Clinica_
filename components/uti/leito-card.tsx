@@ -261,27 +261,25 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         generationRef.current=Number(remote.geracao)
         if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
-        const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
         const currentStored=loadLeito(numero)
         const remoteVersion=Number(remote?.versao)||0
         // A versão do servidor é a fonte de verdade. Nunca republique automaticamente
         // um cache antigo de outro dispositivo sobre uma versão mais recente.
         if(readyRef.current && remoteVersion===versionRef.current)return
         readyRef.current=true
-        if(remote?.dados && (!currentStored || remoteVersion>versionRef.current || remoteModified>=currentModified)){
+        // Quando não há edição local pendente, o servidor é a fonte de verdade.
+        // O cache pode conter uma cópia antiga (inclusive vazia) e não deve
+        // impedir que os tópicos do leito sejam preenchidos com o banco.
+        if(remote?.dados && !dirtyRef.current && !sendingRef.current){
           versionRef.current=Number(remote.versao)||0
-          setState(normalizarLeito(remote.dados))
-          stateRef.current=normalizarLeito(remote.dados)
+          const remoto=normalizarLeito(remote.dados)
+          setState(remoto)
+          stateRef.current=remoto
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
-          saveLeito(numero,normalizarLeito(remote.dados),Number(remote.saved_at))
+          saveLeito(numero,remoto,Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
-        }else if(currentStored && remote?.dados && currentModified>remoteModified && !readyRef.current){
-          versionRef.current=Number(remote?.versao)||0
-          dirtyRef.current=true
-          setSyncStatus('pendente')
-          setModifiedAt(Date.now())
         }else{
           versionRef.current=remoteVersion
           // Se o servidor responder vazio, preserve um paciente que ainda está no
@@ -298,7 +296,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
             setState(normalizarLeito(currentStored.data))
             stateRef.current=normalizarLeito(currentStored.data)
             setSavedAt(currentStored.savedAt)
-            setModifiedAt(currentModified)
+            setModifiedAt(Number(localStorage.getItem('uti-painel:modified-'+numero)||currentStored.savedAt))
           }
           setSyncStatus('salvo')
         }
