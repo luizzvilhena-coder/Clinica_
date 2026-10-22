@@ -1,0 +1,190 @@
+'use client'
+
+import { useEffect, useState, type ChangeEvent } from 'react'
+import type { LeitoState } from '@/lib/uti'
+import { downloadModeloOficialPdf, downloadModeloOficialPng } from '@/lib/pdf-download'
+import { montarEvolucaoP6 } from './documentos-evolucao-p6'
+import { APAC_EXAMES_SUS, type ApacExameSus } from '@/lib/apac-exames'
+
+type Props = { s: LeitoState; update: (fn: (s: LeitoState) => LeitoState) => void; numero: number; hoje: string }
+const value = (s: LeitoState, key: string) => String((s as unknown as Record<string, unknown>)[key] ?? '')
+type PersistedProcedure = { codigo: string; nome: string }
+type DocumentosP6State = {
+  aihCidSelecionado?: string
+  aihCidDescricao?: string
+  aihProcedimentoCodigo?: string
+  aihProcedimentoNome?: string
+  cidSelecionado?: string
+  cidDescricao?: string
+  cidProcedimentos?: PersistedProcedure[]
+  procedimentoCodigo?: string
+  procedimentoNome?: string
+  apacExameSelecionado?: PersistedProcedure & { grupo?: string }
+  competencia?: string
+}
+function documentosState(s: LeitoState): DocumentosP6State {
+  return ((s as unknown as Record<string, unknown>).documentosP6 || {}) as DocumentosP6State
+}
+function first(text: string, patterns: RegExp[]) { for (const pattern of patterns) { const found = text.match(pattern)?.[1]?.trim(); if (found) return found } return '' }
+
+function parseClinicalText(text: string): Partial<LeitoState> {
+  const normalized = text.replace(/\r/g, ''), result: Record<string, string> = {}
+  const fields: Array<[string, RegExp[]]> = [
+    ['nomeCompleto', [/nome(?: completo)?\s*(?:do paciente)?\s*[:=-]\s*([^\n]+)/i, /paciente\s*[:=-]\s*([^\n]+)/i]],
+    ['prontuario', [/(?:prontuário|prontuario|pep)\s*[:=-]\s*([^\n|]+)/i]],
+    ['dataNascimento', [/(?:data de nascimento|nascimento|dn)\s*[:=-]\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i]],
+    ['admissaoHospital', [/(?:admissão no hospital|admissao hospitalar|data de admissão)\s*[:=-]\s*([^\n|]+)/i]],
+    ['admissaoSetor', [/(?:admissão no setor|admissao no setor|entrada na uti)\s*[:=-]\s*([^\n|]+)/i]],
+    ['diag', [/(?:hipótese diagnóstica|hipotese diagnostica|diagnóstico|diagnostico|hd)\s*[:=-]\s*([^\n]+)/i]],
+    ['diagSecundaria', [/(?:diagnóstico secundário|diagnostico secundario|hd secundária)\s*[:=-]\s*([^\n]+)/i]],
+    ['antecedentes', [/(?:antecedentes|amp)\s*[:=-]\s*([^\n]+)/i]],
+    ['alergias', [/(?:alergias|alergia)\s*[:=-]\s*([^\n]+)/i]],
+    ['peso', [/(?:peso)\s*[:=-]\s*([\d,\.]+)\s*(?:kg)?/i]],
+    ['idade', [/(?:idade)\s*[:=-]\s*(\d{1,3})\s*anos?/i]],
+    ['cid', [/(?:cid(?:-10)?|código cid|codigo cid)\s*[:=-]\s*([^\n|]+)/i]],
+    ['procedimento', [/(?:código do procedimento|codigo do procedimento|procedimento)\s*[:=-]\s*([^\n|]+)/i]],
+  ]
+  for (const [key, patterns] of fields) { const found = first(normalized, patterns); if (found) result[key] = found }
+  return result as Partial<LeitoState>
+}
+
+type Field = { key: string; label: string; x: number; y: number; w: number; h?: number; area?: boolean }
+const AIH_FIELDS: Field[] = [
+  {key:'hospital',label:'Hospital',x:.057,y:.104,w:.71},{key:'cnes',label:'CNES',x:.793,y:.104,w:.168},
+  {key:'paciente',label:'Paciente',x:.057,y:.183,w:.7},{key:'prontuario',label:'Prontuário',x:.784,y:.183,w:.177},
+  {key:'cns',label:'CNS',x:.057,y:.211,w:.45},{key:'nascimento',label:'Nascimento',x:.531,y:.211,w:.12},
+  {key:'raca',label:'Raça/cor',x:.852,y:.211,w:.108},{key:'mae',label:'Nome da mãe',x:.057,y:.239,w:.623},
+  {key:'telefone',label:'Telefone',x:.701,y:.239,w:.259},{key:'responsavel',label:'Responsável',x:.057,y:.266,w:.623},
+  {key:'telefoneResponsavel',label:'Telefone do responsável',x:.701,y:.266,w:.259},{key:'endereco',label:'Endereço',x:.057,y:.29,w:.903},
+  {key:'municipio',label:'Município',x:.057,y:.319,w:.548},{key:'ibge',label:'IBGE',x:.613,y:.319,w:.144},
+  {key:'uf',label:'UF',x:.765,y:.319,w:.037},{key:'cep',label:'CEP',x:.81,y:.319,w:.148},
+  {key:'sintomas',label:'Sintomas/queixa',x:.058,y:.36,w:.902,h:.109,area:true},{key:'justificativa',label:'Justificativa',x:.058,y:.488,w:.902,h:.047,area:true},
+  {key:'exames',label:'Exames',x:.058,y:.554,w:.902,h:.044,area:true},{key:'diagnostico',label:'Diagnóstico',x:.058,y:.613,w:.39},
+  {key:'cidPrincipal',label:'CID principal',x:.459,y:.613,w:.15},{key:'cidSecundario',label:'CID secundário',x:.623,y:.613,w:.15},
+  {key:'cidAssociado',label:'CID associado',x:.787,y:.613,w:.171},{key:'procedimento',label:'Procedimento',x:.058,y:.663,w:.576},
+  {key:'codigoProcedimento',label:'Código do procedimento',x:.651,y:.663,w:.307},{key:'setor',label:'Setor',x:.058,y:.691,w:.158},
+  {key:'carater',label:'Caráter',x:.23,y:.691,w:.17},{key:'numeroDocProfissional',label:'Documento profissional',x:.56,y:.691,w:.398},
+  {key:'prescritor',label:'Profissional solicitante',x:.058,y:.718,w:.429},{key:'emissao',label:'Emissão',x:.498,y:.718,w:.137},
+  {key:'conselho',label:'Conselho/registro',x:.646,y:.719,w:.311},
+]
+const APAC_FIELDS: Field[] = [
+  {key:'hospital',label:'Hospital',x:.058,y:.109,w:.7},{key:'cnes',label:'CNES',x:.774,y:.11,w:.168},
+  {key:'paciente',label:'Paciente',x:.058,y:.159,w:.73},{key:'prontuario',label:'Prontuário',x:.804,y:.159,w:.137},
+  {key:'cns',label:'CNS',x:.058,y:.187,w:.44},{key:'nascimento',label:'Nascimento',x:.511,y:.187,w:.14},
+  {key:'raca',label:'Raça/cor',x:.771,y:.187,w:.069},{key:'etnia',label:'Etnia',x:.849,y:.187,w:.092},
+  {key:'mae',label:'Nome da mãe',x:.058,y:.215,w:.61},{key:'telefone',label:'Telefone',x:.683,y:.219,w:.258},
+  {key:'responsavel',label:'Responsável',x:.058,y:.245,w:.61},{key:'telefoneResponsavel',label:'Telefone do responsável',x:.683,y:.248,w:.258},
+  {key:'endereco',label:'Endereço',x:.058,y:.274,w:.883},{key:'municipio',label:'Município',x:.058,y:.299,w:.533},
+  {key:'ibge',label:'IBGE',x:.6,y:.299,w:.128},{key:'uf',label:'UF',x:.737,y:.299,w:.044},{key:'cep',label:'CEP',x:.793,y:.3,w:.148},
+  {key:'codigoProcedimento',label:'Código do procedimento',x:.058,y:.348,w:.278},{key:'servico',label:'Serviço',x:.347,y:.348,w:.072},
+  {key:'classe',label:'Classe',x:.43,y:.348,w:.068},{key:'procedimento',label:'Procedimento',x:.513,y:.348,w:.335},{key:'quantidade',label:'Quantidade',x:.866,y:.348,w:.074},
+  {key:'diagnostico',label:'Diagnóstico',x:.058,y:.581,w:.502},{key:'cidPrincipal',label:'CID principal',x:.572,y:.581,w:.09},
+  {key:'cidSecundario',label:'CID secundário',x:.674,y:.581,w:.097},{key:'cidAssociado',label:'CID associado',x:.785,y:.581,w:.155},
+  {key:'observacoes',label:'Observações',x:.058,y:.618,w:.883,h:.074,area:true},{key:'prescritor',label:'Profissional solicitante',x:.058,y:.735,w:.438},
+  {key:'emissao',label:'Emissão',x:.517,y:.735,w:.128},{key:'cnsProfissional',label:'CNS do profissional',x:.058,y:.763,w:.586},
+  {key:'conselho',label:'Conselho/registro',x:.662,y:.75,w:.277},{key:'executante',label:'Executante',x:.058,y:.947,w:.648},
+]
+function defaultsFor(s: LeitoState, numero: number, hoje: string): Record<string,string> {
+  const persisted = documentosState(s)
+  return { hospital:'HOSPITAL MODELO', paciente:value(s,'nomeCompleto')||value(s,'iniciais'), prontuario:value(s,'prontuario'), cns:'', nascimento:value(s,'dataNascimento'), sexo:value(s,'sexo'), raca:'', etnia:'', mae:'', telefone:'', responsavel:'', telefoneResponsavel:'', endereco:'', municipio:'', ibge:'', uf:'PA', cep:'', sintomas:value(s,'diag'), justificativa:value(s,'diagSecundaria'), exames:value(s,'outrosLaboratorios'), diagnostico:value(s,'diag'), cidPrincipal:persisted.cidSelecionado||value(s,'cid'), cidSecundario:'', cidAssociado:'', procedimento:persisted.procedimentoNome||value(s,'procedimento'), codigoProcedimento:persisted.procedimentoCodigo||value(s,'procedimento'), setor:'UTI '+String(numero).padStart(2,'0'), carater:'', numeroDocProfissional:'', prescritor:'LUIZ CARLOS VILHENA BATALHA FILHO', emissao:hoje, conselho:'CRM-PA 20344', servico:'', classe:'', quantidade:'1', observacoes:'', cnsProfissional:'', executante:'UTI ADULTO' }
+}
+function ModeloOficialEditavel({
+  type,
+  values,
+  onChange,
+}: {
+  type: 'AIH' | 'APAC'
+  values: Record<string, string>
+  onChange: (key: string, value: string) => void
+}) {
+  const fields = type === 'AIH' ? AIH_FIELDS : APAC_FIELDS
+  return (
+    <div className="overflow-auto rounded-md border bg-slate-100 p-1">
+      <div className="relative min-w-[760px]">
+        <img
+          src={type === 'AIH' ? '/documentos/aih-original.svg' : '/documentos/apac-original.svg'}
+          alt={'Modelo oficial ' + type + ' editável'}
+          className="block w-full"
+        />
+        {fields.map((field) => {
+          const style = {
+            left: (field.x * 100) + '%',
+            top: (field.y * 100) + '%',
+            width: (field.w * 100) + '%',
+            height: ((field.h || 0.016) * 100) + '%',
+          }
+          const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+            onChange(field.key, event.target.value)
+          }
+          const common = {
+            value: values[field.key] || '',
+            onChange: handleChange,
+            placeholder: field.label,
+            'aria-label': field.label,
+            className: 'absolute z-10 rounded border border-teal-700/40 bg-white/75 px-1 text-[8px] leading-tight text-black outline-none focus:border-teal-700 focus:ring-1 focus:ring-teal-600',
+          }
+          return field.area ? (
+            <textarea {...common} style={style} rows={2} />
+          ) : (
+            <input {...common} style={style} />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function ImportadorExtratorP6({ s, update }: { s: LeitoState; update: Props['update'] }) {
+  const [texto, setTexto] = useState(''), [mensagem, setMensagem] = useState('')
+  const extrair = () => { const patch = parseClinicalText(texto); const encontrados = Object.keys(patch).filter(key => String((patch as Record<string, unknown>)[key] || '').trim()); if (!encontrados.length) { setMensagem('Nenhum campo reconhecido. Use rótulos como Nome, DN, PEP, HD, alergias.'); return } update(prev => ({ ...prev, ...patch }) as LeitoState); setMensagem(encontrados.length + ' campo(s) extraído(s). Confira no tópico Identificação.') }
+  return <section className="mb-3 rounded-lg border border-primary/35 bg-primary/5 p-3"><div className="mb-1 text-sm font-bold">EXTRATOR DE DADOS DO LEITO</div><p className="mb-2 text-xs text-muted-foreground">Cole admissão, evolução, prescrição ou parecer. Os campos reconhecidos são aplicados ao leito sem apagar os anteriores.</p><textarea aria-label="Texto clínico para extração" value={texto} onChange={e => { setTexto(e.target.value); setMensagem('') }} rows={5} className="w-full rounded-md border bg-background p-2 text-sm" placeholder="Cole aqui qualquer documento ou texto clínico..." /><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!texto.trim()} onClick={extrair}>Extrair e preencher leito</button><button type="button" className="rounded-md border px-3 py-2 text-sm font-semibold" onClick={() => { setTexto(''); setMensagem('') }}>Limpar caixa</button>{mensagem && <span role="status" className="text-xs text-muted-foreground">{mensagem}</span>}</div></section>
+}
+export function DocumentosProntuarioP6({ s, update, numero, hoje }: Props) {
+  const [type,setType]=useState<'AIH'|'APAC'>('AIH')
+  const [overrides,setOverrides]=useState<Record<'AIH'|'APAC',Record<string,string>>>({AIH:{},APAC:{}})
+  const persisted=documentosState(s)
+  const base=defaultsFor(s,numero,hoje)
+  const aihDefaults={...base,cidPrincipal:persisted.aihCidSelecionado||persisted.cidSelecionado||value(s,'cid'),procedimento:persisted.aihProcedimentoNome||persisted.procedimentoNome||'',codigoProcedimento:persisted.aihProcedimentoCodigo||persisted.procedimentoCodigo||''}
+  const apacDefaults={...base,cidPrincipal:'',procedimento:persisted.apacExameSelecionado?.nome||'',codigoProcedimento:persisted.apacExameSelecionado?.codigo||''}
+  const values={...(type==='AIH'?aihDefaults:apacDefaults),...overrides[type]}
+  const [cidQuery,setCidQuery]=useState(aihDefaults.cidPrincipal)
+  const [cidSuggestions,setCidSuggestions]=useState<{codigo:string;nome:string}[]>([])
+  const [cidInfo,setCidInfo]=useState<{descricao?:string;procedimentos:PersistedProcedure[];mensagem?:string}>({descricao:persisted.aihCidDescricao||persisted.cidDescricao,procedimentos:persisted.cidProcedimentos||[]})
+  const [apacBusca,setApacBusca]=useState('')
+  const [competencia,setCompetencia]=useState(persisted.competencia||'')
+  const [apacCatalogo,setApacCatalogo]=useState<ApacExameSus[]>(APAC_EXAMES_SUS)
+  useEffect(()=>{let ativo=true;fetch('/api/sigtap-exames').then(async response=>{if(!response.ok)return;const data=await response.json();const procedimentos=Array.isArray(data.procedimentos)?data.procedimentos.map((item:unknown)=>{const row=item as Record<string,unknown>;return {codigo:String(row.codigo||''),nome:String(row.nome||''),grupo:'SUS 02'}}).filter((item:ApacExameSus)=>item.codigo&&item.nome):[];if(ativo&&procedimentos.length)setApacCatalogo(procedimentos)}).catch(()=>{});return()=>{ativo=false}},[])
+  useEffect(()=>{
+    const q=cidQuery.trim()
+    if(q.length<2){setCidSuggestions([]);return}
+    let ativo=true
+    const timer=setTimeout(()=>fetch('/api/cid-sigtap?q='+encodeURIComponent(q)).then(r=>r.json()).then(data=>{if(ativo)setCidSuggestions(Array.isArray(data.cids)?data.cids:[])}).catch(()=>{if(ativo)setCidSuggestions([])}),180)
+    return()=>{ativo=false;clearTimeout(timer)}
+  },[cidQuery])
+  const persistDocument=(patch:Partial<DocumentosP6State>)=>update(old=>({...old,documentosP6:{...documentosState(old),...patch}}) as LeitoState)
+  const setField=(key:string,valueNext:string)=>setOverrides(prev=>({...prev,[type]:{...prev[type],[key]:valueNext}}))
+  const selecionarCid=(item:{codigo:string;nome:string})=>{
+    setCidQuery(item.codigo+' — '+item.nome);setCidSuggestions([]);setCidInfo({descricao:item.nome,procedimentos:[],mensagem:'Carregando procedimentos relacionados…'})
+    setOverrides(prev=>({...prev,AIH:{...prev.AIH,cidPrincipal:item.codigo,codigoProcedimento:'',procedimento:''}}))
+    persistDocument({aihCidSelecionado:item.codigo,aihCidDescricao:item.nome,aihProcedimentoCodigo:'',aihProcedimentoNome:'',cidSelecionado:item.codigo,cidDescricao:item.nome,cidProcedimentos:[],procedimentoCodigo:'',procedimentoNome:''})
+    update(old=>({...old,cid:item.codigo,procedimento:''}) as LeitoState)
+    fetch('/api/cid-sigtap?cid='+encodeURIComponent(item.codigo)).then(r=>r.json()).then(data=>{const procedimentos=Array.isArray(data.procedimentos)?data.procedimentos:[];if(data.competencia){setCompetencia(String(data.competencia));persistDocument({competencia:String(data.competencia)})}setCidInfo({descricao:data.descricao||item.nome,procedimentos,mensagem:procedimentos.length?'':'Nenhum procedimento relacionado nesta competência.'});persistDocument({aihCidDescricao:data.descricao||item.nome,cidDescricao:data.descricao||item.nome,cidProcedimentos:procedimentos})}).catch(()=>setCidInfo({descricao:item.nome,procedimentos:[],mensagem:'Não foi possível carregar o catálogo local.'}))
+  }
+  const selecionarProcedimento=(item:PersistedProcedure & {grupo?:string})=>{
+    if(type==='AIH'){
+      setOverrides(prev=>({...prev,AIH:{...prev.AIH,codigoProcedimento:item.codigo,procedimento:item.nome}}))
+      persistDocument({aihProcedimentoCodigo:item.codigo,aihProcedimentoNome:item.nome,procedimentoCodigo:item.codigo,procedimentoNome:item.nome})
+      update(old=>({...old,procedimento:item.nome}) as LeitoState)
+    }else{
+      setOverrides(prev=>({...prev,APAC:{...prev.APAC,codigoProcedimento:item.codigo,procedimento:item.nome}}))
+      persistDocument({apacExameSelecionado:item})
+    }
+  }
+  const apacFiltrados=apacCatalogo.filter(item=>{const termo=apacBusca.trim().toLocaleUpperCase('pt-BR');return !termo||item.codigo.includes(termo)||item.nome.includes(termo)})
+  const gerar=async(kind:'AIH'|'APAC',format:'png'|'pdf')=>{const data={...(kind==='AIH'?aihDefaults:apacDefaults),...overrides[kind]};if(kind==='AIH')data.codigoProcedimento=data.codigoProcedimento||data.procedimento;await (format==='png'?downloadModeloOficialPng(kind.toLowerCase()+'-preenchida-leito-'+numero+'-'+hoje+'.png',kind,data,numero,hoje):downloadModeloOficialPdf(kind.toLowerCase()+'-preenchida-leito-'+numero+'-'+hoje+'.pdf',kind,data,numero,hoje))}
+  const copiarEvolucao=async()=>{const textoCompleto=montarEvolucaoP6(s,hoje,'UTI').map(sec=>[sec.heading,...sec.lines].join('\n')).join('\n\n');try{await navigator.clipboard.writeText(textoCompleto);window.alert('EVOLUÇÃO COMPLETA COPIADA COM DADOS DO LEITO')}catch{window.alert('Não foi possível copiar; selecione a prévia no tópico Evolução.')}}
+  const area='mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm'
+  return <section className="mb-3 rounded-lg border border-border bg-card p-3"><div className="text-sm font-bold">DOCUMENTOS DO PRONTUÁRIO</div><p className="mt-1 text-xs text-muted-foreground">AIH e APAC têm campos independentes. A identificação do leito preenche os dados do paciente, a data de hoje e o profissional solicitante.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='AIH'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('AIH')}>AIH</button><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='APAC'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('APAC')}>APAC</button><button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={()=>void gerar(type,'png')}>Gerar PNG preenchido</button><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>void gerar(type,'pdf')}>Gerar PDF preenchido</button><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>void copiarEvolucao()}>Copiar evolução com dados</button></div>
+    {type==='AIH'?<><div className="relative mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">CID-10<input className={area} value={cidQuery} onChange={e=>{setCidQuery(e.target.value);setCidInfo({procedimentos:[],mensagem:'Selecione um CID para carregar os procedimentos relacionados.'});setOverrides(prev=>({...prev,AIH:{...prev.AIH,cidPrincipal:e.target.value}}))}} placeholder="Digite código ou descrição do CID" autoComplete="off"/>{cidSuggestions.length>0&&<div className="absolute z-30 mt-1 max-h-60 w-[calc(50%-0.25rem)] overflow-auto rounded-md border bg-popover shadow-lg" role="listbox" aria-label="Sugestões de CID-10">{cidSuggestions.map(item=><button key={item.codigo} type="button" role="option" aria-selected={false} className="block w-full border-b px-3 py-2 text-left text-sm hover:bg-accent" onClick={()=>selecionarCid(item)}><strong>{item.codigo}</strong> — {item.nome}</button>)}</div>}</label><label className="text-xs font-semibold">Código do procedimento<input className={area} value={values.codigoProcedimento||''} onChange={e=>{setField('codigoProcedimento',e.target.value);setField('procedimento',e.target.value);persistDocument({aihProcedimentoCodigo:e.target.value,aihProcedimentoNome:e.target.value})}} placeholder="Selecione na lista relacionada ou digite"/></label></div><div className="mt-2 rounded-md border border-teal-700/30 bg-teal-50/60 p-3 text-sm dark:bg-teal-950/20"><div className="font-bold">PROCEDIMENTOS RELACIONADOS AO CID {cidInfo.descricao?'— '+(values.cidPrincipal||'') :''}</div>{cidInfo.descricao&&<p className="mt-1 font-semibold">{cidInfo.descricao}</p>}{cidInfo.procedimentos.length>0?<div className="mt-2 max-h-64 space-y-1 overflow-auto">{cidInfo.procedimentos.map(item=><button key={item.codigo} type="button" className="block w-full rounded border bg-background px-2 py-1.5 text-left text-sm font-semibold" onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}</button>)}</div>:<p className="mt-1 text-sm">{cidInfo.mensagem||'Digite e selecione um CID para ver os procedimentos relacionados.'}</p>}<p className="mt-2 text-xs text-muted-foreground">Catálogo SIGTAP local, competência {competencia||'incluída no catálogo'}.</p></div></>:<div className="mt-2 rounded-md border border-indigo-700/30 bg-indigo-50/60 p-3 text-sm dark:bg-indigo-950/20"><div className="font-bold">EXAMES APAC / SIGTAP — CATÁLOGO SUS</div><p className="mt-1 text-xs text-muted-foreground">Pesquise por nome ou código; a seleção preenche somente o formulário APAC.</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px]"><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={apacBusca} onChange={e=>setApacBusca(e.target.value)} placeholder="Ex.: TOMOGRAFIA DE ABDÔMEN"/><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={competencia} onChange={e=>{setCompetencia(e.target.value);persistDocument({competencia:e.target.value})}} placeholder="Competência AAAAMM"/></div><div className="mt-2 max-h-64 space-y-1 overflow-auto">{apacFiltrados.slice(0,80).map((item:ApacExameSus)=><button key={item.codigo} type="button" className={'block w-full rounded border px-2 py-1.5 text-left text-sm '+(persisted.apacExameSelecionado?.codigo===item.codigo?'border-primary bg-primary/10 font-bold':'bg-background')} onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}<span className="ml-2 text-xs text-muted-foreground">[{item.grupo}]</span></button>)}</div><p className="mt-2 text-[11px] text-muted-foreground">Confirme a competência e o instrumento APAC antes de transmitir.</p></div>}
+    <ModeloOficialEditavel type={type} values={values} onChange={setField}/><div className="mt-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs"><strong>Como funciona:</strong> os dados do paciente vêm da Identificação; os campos podem ser corrigidos aqui e saem preenchidos no documento gerado.</div></section>
+}
