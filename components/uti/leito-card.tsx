@@ -192,6 +192,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     if(!open)return
     const root=rootRef.current
     root?.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{details.open=false})
+    root?.querySelectorAll<HTMLDetailsElement>('#leito-'+numero+'-topico-saps3 details').forEach(details=>{details.open=false})
   },[open])
   useEffect(()=>{
     const root=rootRef.current
@@ -631,7 +632,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
           <div className="px-1 pb-2">
             <ImportadorExtratorP6 s={s} update={update}/>
             <DocumentosProntuarioP6 s={s} update={update} numero={numero} hoje={hoje}/>
-            {premium && <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium setor={setor}/>} 
+            <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
             <button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-20') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button>
           </div>
         </details>

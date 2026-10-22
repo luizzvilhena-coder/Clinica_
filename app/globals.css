@@ -375,6 +375,41 @@
   .p6-resumo-popup .grid > div { padding: .45rem !important; }
 }
 
+/* Identificação: campos pequenos ocupam somente o espaço necessário. */
+.p6-nextpep-shell .p6-identificacao {
+  gap: .45rem !important;
+}
+.p6-nextpep-shell .p6-identificacao > label,
+.p6-nextpep-shell .p6-identificacao > div > label {
+  gap: .2rem !important;
+}
+.p6-nextpep-shell .p6-identificacao label > span {
+  font-size: .72rem !important;
+  line-height: 1.05 !important;
+}
+.p6-nextpep-shell .p6-identificacao input,
+.p6-nextpep-shell .p6-identificacao select {
+  height: 1.85rem !important;
+  min-height: 1.85rem !important;
+  padding: .2rem .45rem !important;
+  font-size: .78rem !important;
+}
+.p6-nextpep-shell .p6-identificacao input[type="date"] + button {
+  height: 1.85rem !important;
+  padding: .15rem .4rem !important;
+  font-size: .68rem !important;
+}
+.p6-nextpep-shell .p6-identificacao textarea {
+  min-height: 3rem !important;
+  height: 3rem !important;
+  padding: .35rem .45rem !important;
+  font-size: .78rem !important;
+}
+.p6-nextpep-shell .p6-identificacao > .grid,
+.p6-nextpep-shell .p6-identificacao > label + .grid {
+  gap: .4rem !important;
+}
+
 /* No celular o Ir Para fica proporcionalmente compacto; tablet e desktop permanecem iguais. */
 @media (max-width: 640px) {
   .p6-ir-para > section > div > .grid > button {
