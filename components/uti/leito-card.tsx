@@ -164,7 +164,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     const root=rootRef.current
     if(!root)return
     const navegarTopicos=(e:KeyboardEvent)=>{
-      if(!open||!['Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+      if(!open||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
       const alvo=e.target as HTMLElement|null
       const summary=alvo?.closest('summary') as HTMLElement|null
       const topic=summary?.parentElement as HTMLDetailsElement|null
@@ -174,15 +174,6 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
       const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
       const index=topics.indexOf(topic)
       if(index<0)return
-      if(e.key==='Tab'){
-        e.preventDefault()
-        const next=index+(e.shiftKey?-1:1)
-        if(next<0||next>=topics.length)return
-        topics.forEach((item,i)=>{item.open=i===next})
-        topics[next].querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
-        topics[next].scrollIntoView({behavior:'smooth',block:'nearest'})
-        return
-      }
       const cols=topicosColunas
       const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='ArrowDown'?cols:-cols
       const next=Math.max(0,Math.min(topics.length-1,index+delta))
@@ -195,6 +186,37 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     root.addEventListener('keydown',navegarTopicos,true)
     return()=>root.removeEventListener('keydown',navegarTopicos,true)
   },[open,numero,topicosColunas])
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const campos=(topic:HTMLDetailsElement)=>Array.from(topic.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el.offsetParent!==null)
+    const navegarCampos=(e:KeyboardEvent)=>{
+      if(!open||e.key!=='Tab')return
+      const alvo=e.target as HTMLElement|null
+      const topic=alvo?.closest('details[id*="-topico-"]') as HTMLDetailsElement|null
+      if(!topic||!root.contains(topic))return
+      const grid=topic.parentElement
+      if(!grid)return
+      const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
+      const index=topics.indexOf(topic)
+      if(index<0)return
+      const lista=campos(topic)
+      const pos=alvo?lista.indexOf(alvo):-1
+      const saindoFrente=!e.shiftKey&&pos===lista.length-1
+      const saindoTras=e.shiftKey&&(pos===0||alvo===topic.querySelector(':scope > summary'))
+      if((saindoFrente||saindoTras)&&lista.length){
+        const next=index+(e.shiftKey?-1:1)
+        if(next<0||next>=topics.length)return
+        e.preventDefault()
+        topics.forEach((item,i)=>{item.open=i===next})
+        const destino=topics[next]
+        destino.scrollIntoView({behavior:'smooth',block:'nearest'})
+        window.requestAnimationFrame(()=>{const primeiro=campos(destino)[0]||destino.querySelector<HTMLElement>(':scope > summary');primeiro?.focus({preventScroll:true})})
+      }
+    }
+    root.addEventListener('keydown',navegarCampos,true)
+    return()=>root.removeEventListener('keydown',navegarCampos,true)
+  },[open,numero])
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')

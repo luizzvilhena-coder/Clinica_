@@ -416,10 +416,77 @@
   --p6-petroleo-claro: #102d49;
   --p6-petroleo-aberto: #0b2035;
 }
+.p6-classic-blue [data-leito-coluna] input,
+.p6-classic-blue [data-leito-coluna] textarea,
+.p6-classic-blue [data-leito-coluna] select,
+.p6-classic-blue [data-leito-coluna] [contenteditable="true"],
+.p6-classic-blue [data-leito-coluna] details,
+.p6-classic-blue [data-leito-coluna] article {
+  background-color: #f8fbff !important;
+  border-color: rgba(37, 99, 235, .32) !important;
+}
+.dark .p6-classic-blue [data-leito-coluna] input,
+.dark .p6-classic-blue [data-leito-coluna] textarea,
+.dark .p6-classic-blue [data-leito-coluna] select,
+.dark .p6-classic-blue [data-leito-coluna] [contenteditable="true"],
+.dark .p6-classic-blue [data-leito-coluna] details,
+.dark .p6-classic-blue [data-leito-coluna] article {
+  background-color: #102d49 !important;
+  border-color: rgba(106, 168, 232, .4) !important;
+}
 [aria-label="IR PARA tópicos em todos os leitos"] {
   width: 100vw !important;
   max-width: none !important;
   height: 100dvh !important;
   max-height: none !important;
   border-radius: 0 !important;
+}
+.p6-ir-para > section {
+  background: var(--p6-petroleo-aberto, #f3fbfb) !important;
+}
+.p6-ir-para {
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  background: var(--p6-petroleo-aberto, #f3fbfb) !important;
+}
+.p6-ir-para-turquesa input,
+.p6-ir-para-turquesa textarea,
+.p6-ir-para-turquesa select,
+.p6-ir-para-turquesa article,
+.p6-ir-para-turquesa article details {
+  background-color: #f3fbfb !important;
+}
+.p6-ir-para-azul > section,
+.p6-resumo-azul .p6-resumo-popup {
+  --primary: #0b5cab;
+  --primary-foreground: #ffffff;
+  --p6-petroleo: #0b5cab;
+  --p6-petroleo-escuro: #08447e;
+  --p6-petroleo-claro: #eef6ff;
+  --p6-petroleo-aberto: #f8fbff;
+  background: #f8fbff !important;
+}
+.p6-ir-para-azul input,
+.p6-ir-para-azul textarea,
+.p6-ir-para-azul select,
+.p6-ir-para-azul article,
+.p6-ir-para-azul article details,
+.p6-resumo-azul .p6-resumo-popup input,
+.p6-resumo-azul .p6-resumo-popup textarea,
+.p6-resumo-azul .p6-resumo-popup select {
+  background-color: #f8fbff !important;
+}
+.dark .p6-ir-para-azul > section,
+.dark .p6-resumo-azul .p6-resumo-popup {
+  background: #0b2035 !important;
+}
+.dark .p6-ir-para-azul input,
+.dark .p6-ir-para-azul textarea,
+.dark .p6-ir-para-azul select,
+.dark .p6-ir-para-azul article,
+.dark .p6-ir-para-azul article details,
+.dark .p6-resumo-azul .p6-resumo-popup input,
+.dark .p6-resumo-azul .p6-resumo-popup textarea,
+.dark .p6-resumo-azul .p6-resumo-popup select {
+  background-color: #102d49 !important;
 }
