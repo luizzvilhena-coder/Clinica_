@@ -80,6 +80,17 @@ export function Painel() {
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador])
   useEffect(() => {
     const atalhos = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null
+      if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+      if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code.startsWith('Digit') || e.code.startsWith('Numpad'))) {
+        const digito = e.code.replace('Digit','').replace('Numpad','')
+        if (/^[0-9]$/.test(digito)) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          irParaLeito(digito === '0' ? 10 : Number(digito))
+          return
+        }
+      }
       if (e.key === 'CapsLock' && !e.metaKey) {
         const altGr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey)
         const alt = e.altKey && !e.ctrlKey && !altGr
@@ -92,7 +103,6 @@ export function Painel() {
         }
       }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
-        const alvo = e.target as HTMLElement | null
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -291,23 +301,9 @@ export function Painel() {
     setLeitoSelecionado(n)
     setIniciaisAtivas(estadosLeitos[n]?.iniciais ?? loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
-    // O clique no número sempre leva ao leito; se ele já estiver aberto,
-    // leva ao tópico aberto (ou abre a Identificação como ponto de entrada).
+    // O clique no número/atalho abre somente o leito, sem abrir tópico.
     window.setTimeout(() => {
       deslizarPara(n)
-      window.setTimeout(() => {
-        const artigo = document.getElementById('leito-'+n)
-        const cabecalho = artigo?.querySelector<HTMLButtonElement>('h2 button')
-        if (cabecalho && cabecalho.getAttribute('aria-expanded') !== 'true') cabecalho.click()
-        window.setTimeout(() => {
-          const aberto = artigo?.querySelector<HTMLElement>('details[id*="-topico-"][open]')
-          const alvo = aberto || artigo?.querySelector<HTMLDetailsElement>('details[id*="-topico-"]')
-          if (alvo) {
-            if (alvo instanceof HTMLDetailsElement) alvo.open = true
-            alvo.scrollIntoView({behavior:'smooth',block:'start'})
-          }
-        }, 70)
-      }, 160)
     }, mesmoLeito ? 0 : 90)
   }
 
@@ -420,7 +416,7 @@ export function Painel() {
               </div>
                 <div className="rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
-                  {(()=>{const itens=[...prescricaoAuto(resumo),...(resumo.prescManual||[])].filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
+                  {(()=>{const ocultos=resumo.prescOcultos||[];const itens=[...prescricaoAuto(resumo).filter(x=>!ocultos.includes(x)),...(resumo.prescManual||[])].filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-1 pl-4 text-[10px] lg:text-sm leading-[1.3] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
                 </div>

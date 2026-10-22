@@ -814,7 +814,10 @@ export function prescricaoAuto(s: LeitoState): string[] {
     }
   }
   if (s.hdSim) itens.push(`Hemodiálise${s.hdTxt ? `: ${s.hdTxt}` : ''}`)
-  return itens
+  // Itens automáticos removidos na prescrição ficam ocultos em todas as
+  // visualizações derivadas (tópico, Ir para e resumo interativo).
+  const ocultos = s.prescOcultos || []
+  return itens.filter(item => !ocultos.includes(item))
 }
 
 /** Keeps exactly one trailing empty slot so the list grows as the user types. */

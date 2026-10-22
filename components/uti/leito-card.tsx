@@ -186,18 +186,13 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     root.addEventListener('keydown',navegarTopicos,true)
     return()=>root.removeEventListener('keydown',navegarTopicos,true)
   },[open,numero,topicosColunas])
+  // Abrir um leito não deve reabrir automaticamente o último tópico usado.
+  // A abertura de tópicos fica explícita pelo clique, Ir para ou navegação.
   useEffect(()=>{
     if(!open)return
     const root=rootRef.current
-    if(!root)return
-    const frame=window.requestAnimationFrame(()=>{
-      const primeiro=root.querySelector<HTMLDetailsElement>(`details[id="leito-${numero}-topico-1"]`)
-      if(!primeiro)return
-      primeiro.open=true
-      primeiro.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
-    })
-    return()=>window.cancelAnimationFrame(frame)
-  },[open,numero])
+    root?.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{details.open=false})
+  },[open])
   useEffect(()=>{
     const root=rootRef.current
     if(!root)return
