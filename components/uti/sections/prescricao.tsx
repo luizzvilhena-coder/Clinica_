@@ -127,7 +127,9 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
     }
     // A linha azul vem de um tópico: mantenha o tópico e registre a ocultação
     // no estado persistido para não reaparecer após salvar ou recarregar.
-    const autoAlvo = autoComHidratacao.find(value => resumirPrescricao(value) === item.texto || value === item.texto)
+    const normalizarLinha = (value:string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
+    const alvoNormalizado = normalizarLinha(item.texto)
+    const autoAlvo = autoComHidratacao.find(value => normalizarLinha(resumirPrescricao(value)) === alvoNormalizado || normalizarLinha(value) === alvoNormalizado)
     if(autoAlvo) return { ...old, prescOcultos: [...new Set([...(old.prescOcultos || []), autoAlvo])] }
     return old
   })
@@ -162,7 +164,7 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
         ) : (
           <ol className="mt-1.5 flex flex-col gap-1 text-[9px] leading-tight">
             {todosVisual.map((item, i) => (
-              <li key={i} className={'flex gap-2 rounded border px-1.5 py-1 '+(item.origem==='tópico'?(i%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35'):(i%2===0?'border-emerald-300/80 bg-emerald-50/90 dark:border-emerald-800/80 dark:bg-emerald-950/25':'border-emerald-400/90 bg-emerald-100/90 dark:border-emerald-700/90 dark:bg-emerald-900/35'))}>
+              <li key={i} className={'p6-prescricao-item flex gap-2 rounded border px-1.5 py-1 '+(item.origem==='tópico'?(i%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35'):(i%2===0?'border-emerald-300/80 bg-emerald-50/90 dark:border-emerald-800/80 dark:bg-emerald-950/25':'border-emerald-400/90 bg-emerald-100/90 dark:border-emerald-700/90 dark:bg-emerald-900/35'))}>
                 <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i + 1}.</span>
                 <span className="min-w-0 flex-1">{item.texto}</span><button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
               </li>

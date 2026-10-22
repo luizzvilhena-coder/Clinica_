@@ -289,8 +289,9 @@ export function Painel() {
       }, null)
       const numero = Number(atual?.dataset.leitoColuna)
       if (numero && leitoAtivo !== null && numero !== leitoAtivo) {
-        setLeitoAtivo(null)
-        setIniciaisAtivas('')
+        // A navegação horizontal não deve apagar o leito em foco nem sua
+        // identificação fixa; ele permanece disponível enquanto o usuário
+        // percorre o conteúdo do plantão.
         topoDaFaixa()
       }
     }, 180)

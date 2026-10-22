@@ -858,9 +858,10 @@ export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
   }))
   const removidosAuto = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'prescricao').map(p => p.a))
   const removidosManuais = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'topico').map(p => p.m))
+  const exibirPrescricao = (texto: string) => texto.toLocaleUpperCase('pt-BR')
   return [
-    ...automaticos.filter(texto => !removidosAuto.has(texto)).map(texto => ({ texto, origem: 'topico' as const })),
-    ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: item.texto, origem: 'adicionada' as const, index: item.index })),
+    ...automaticos.filter(texto => !removidosAuto.has(texto)).map(texto => ({ texto: exibirPrescricao(texto), origem: 'topico' as const })),
+    ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: exibirPrescricao(item.texto), origem: 'adicionada' as const, index: item.index })),
   ]
 }
 
