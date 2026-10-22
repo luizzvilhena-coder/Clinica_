@@ -374,3 +374,33 @@
   .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary { font-size: .8rem !important; }
   .p6-resumo-popup .grid > div { padding: .45rem !important; }
 }
+
+/* Paleta azul clássica opcional e IR PARA em tela cheia */
+.p6-classic-blue {
+  --primary: #0b5cab;
+  --primary-foreground: #ffffff;
+  --ring: #0b5cab;
+  --p6-petroleo: #0b5cab;
+  --p6-petroleo-escuro: #08447e;
+  --p6-petroleo-claro: #eef6ff;
+  --p6-petroleo-aberto: #f8fbff;
+}
+.p6-classic-blue .p6-header {
+  background: linear-gradient(135deg, #073b73, #0b5cab 55%, #2a79bd) !important;
+}
+.dark .p6-classic-blue {
+  --primary: #6aa8e8;
+  --primary-foreground: #08223f;
+  --ring: #6aa8e8;
+  --p6-petroleo: #6aa8e8;
+  --p6-petroleo-escuro: #18558d;
+  --p6-petroleo-claro: #102d49;
+  --p6-petroleo-aberto: #0b2035;
+}
+[aria-label="IR PARA tópicos em todos os leitos"] {
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+}

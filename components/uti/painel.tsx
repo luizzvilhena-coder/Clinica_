@@ -31,6 +31,8 @@ export function Painel() {
   const [hojeReal, setHojeReal] = useState('')
   const [relogioLocal,setRelogioLocal]=useState('')
   const [hospital,setHospital] = useState('')
+  const [profissional,setProfissional] = useState('')
+  const [paleta,setPaleta] = useState<'turquesa'|'azul'>('turquesa')
   const [metaErro,setMetaErro]=useState(false)
   const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
@@ -70,11 +72,10 @@ export function Painel() {
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
     if(document.querySelector('[aria-label="Fechar pendências e pareceres tocando fora"]')){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();setNavegador(false);return}
-    if(document.querySelector('.fixed.inset-0.z-50'))return;
+    if(document.querySelector('[role="dialog"]'))return;
     const leito=document.querySelector<HTMLElement>('article[id^="leito-"] button[aria-expanded="true"]')?.closest('article');if(!leito)return;
     const abertos=Array.from(leito.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"][open]'));if(abertos.length){e.preventDefault();abertos[abertos.length-1].open=false;leito.querySelectorAll('[data-p6-fechar-origem]').forEach(el=>el.remove());return}
     if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;
-    const botao=leito.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(botao){e.preventDefault();botao.click()}
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador])
   useEffect(() => {
     const atalhos = (e: KeyboardEvent) => {
@@ -125,6 +126,9 @@ export function Painel() {
     atualizarRelogio()
     const clockTimer=window.setInterval(atualizarRelogio,30000)
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
+    setProfissional(localStorage.getItem('uti-painel:profissional')||'')
+    const savedPalette=localStorage.getItem('uti-painel:palette')
+    if(savedPalette==='azul'||savedPalette==='turquesa')setPaleta(savedPalette)
     if(['vertical','horizontal','grade','duasColunas'].includes(localStorage.getItem('uti-painel:modo-leitos-v2')||''))setModoLeitos(localStorage.getItem('uti-painel:modo-leitos-v2') as 'horizontal'|'vertical'|'grade'|'duasColunas')
     setSetor(localStorage.getItem('uti-painel:setor')||'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
@@ -162,6 +166,7 @@ export function Painel() {
     return()=>{active=false;window.clearInterval(timer)}
   },[])
   const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
+  const alterarPaleta = (valor:'turquesa'|'azul') => { setPaleta(valor); localStorage.setItem('uti-painel:palette', valor) }
 
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const alterarSetor = (valor: string) => {
@@ -283,8 +288,8 @@ export function Painel() {
   }
 
   return (
-    <div className="p6-nextpep-shell min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
-      <header className="sticky top-0 z-20 w-full overflow-hidden bg-gradient-to-br from-[#073b3b] via-[#0b514d] to-[#14806f] text-white shadow-lg">
+    <div className={`p6-nextpep-shell min-h-dvh bg-background ${paleta==='azul'?'p6-classic-blue':''}`} style={{ zoom: `${escala}%` }}>
+      <header className="p6-header sticky top-0 z-20 w-full overflow-hidden bg-gradient-to-br from-[#073b3b] via-[#0b514d] to-[#14806f] text-white shadow-lg">
         <div className="mx-auto w-full max-w-[1720px] px-2 py-1.5 sm:px-3 sm:py-2.5 lg:px-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -292,8 +297,9 @@ export function Painel() {
               <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-[0.16em] text-emerald-100 sm:text-[10px] sm:tracking-[0.2em]">UTI ADULTO · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
-              <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">LUIZ CARLOS VILHENA BATALHA FILHO</p></div>
+              <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">{profissional.trim()||'Profissional não informado'}</p></div>
               <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+              <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul')} className="h-8 w-[76px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul antigo</option></select></label>
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
               <div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
                 onConfirm={async () => {
@@ -314,7 +320,7 @@ export function Painel() {
             </div>
           </div>
           <div className="mt-1.5 sm:hidden">
-            <p className="truncate text-[9px] font-semibold leading-tight text-emerald-50/90">LUIZ CARLOS VILHENA BATALHA FILHO</p>
+            <p className="truncate text-[9px] font-semibold leading-tight text-emerald-50/90">{profissional.trim()||'Profissional não informado'}</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <p className="min-w-0 truncate text-[10px] font-medium text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
               <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 max-w-[112px] shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Laranja">Sala Laranja</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select>

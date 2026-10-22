@@ -6,6 +6,7 @@ import { Activity, Building2, LockKeyhole } from 'lucide-react'
 export default function LoginPage() {
   const localPreview = process.env.NODE_ENV !== 'production'
   const [hospital, setHospital] = useState('')
+  const [profissional, setProfissional] = useState('')
   const [password, setPassword] = useState('')
   const [slide, setSlide] = useState(0)
   const fotos = ['https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=2000&q=85', 'https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=2000&q=85', 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=2000&q=85']
@@ -19,8 +20,9 @@ export default function LoginPage() {
     setError('')
     const localHospital = hospital.trim()
     if (localPreview) localStorage.setItem('uti-painel:hospital', localHospital)
+    localStorage.setItem('uti-painel:profissional', profissional.trim())
     try {
-      const body = localPreview ? { hospital: localHospital } : { hospital: localHospital, password }
+      const body = localPreview ? { hospital: localHospital, profissional: profissional.trim() } : { hospital: localHospital, profissional: profissional.trim(), password }
       const r = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -57,6 +59,10 @@ export default function LoginPage() {
               <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input id="hospital" autoFocus autoComplete="organization" required value={hospital} onChange={e => setHospital(e.target.value)} placeholder="Digite o nome do hospital" className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
             </span>
+          </label>
+          <label className="block text-sm font-semibold" htmlFor="profissional">
+            Profissional responsável
+            <input id="profissional" autoComplete="name" required value={profissional} onChange={e => setProfissional(e.target.value)} placeholder="Digite seu nome" className="mt-2 h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
           </label>
           {!localPreview && <label className="block text-sm font-semibold" htmlFor="password">
             Senha de acesso
