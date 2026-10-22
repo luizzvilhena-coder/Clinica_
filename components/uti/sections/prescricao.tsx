@@ -79,6 +79,7 @@ function organizarMedicamento(linha:string){
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
 export function Prescricao({ s, set, update, hoje, hospital, profissional }: SectionProps) {
   const [historicoAberto,setHistoricoAberto]=useState(false)
+  const [edicaoItem,setEdicaoItem]=useState<{source:string;value:string;sos:boolean;acm:boolean}|null>(null)
  const salvarPrescricaoDia=()=>{
   if(!s.nomeCompleto?.trim()){window.alert('Identifique o paciente antes de salvar a prescrição.');return}
   const atual={data:hoje,itens:prescricaoVisualAtual(s).map(item=>item.texto),antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a}))}
@@ -111,11 +112,18 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
   const opcionais=itens.filter(itemPontualOuCondicional)
   const visivel=(v:string)=>!itemPontualOuCondicional(v)||!!manter[v]
   const semOcultos=(v:string)=>{const x=resumirPrescricao(v);return !(ocultarSOS&&/\b(?:SOS|SN|S\/N|SE NECESSÁRIO)\b/i.test(x))&&!(ocultarACM&&/\bACM\b|A CRITÉRIO MÉDICO/i.test(x))}
-  const todos = itens.filter(v=>visivel(v)).map(resumoExibicaoPrescricao).filter(Boolean).filter(semOcultos)
   const todosVisual=prescricaoVisualAtual(s)
     .filter(item=>visivel(item.texto)&&semOcultos(item.texto))
-    .map(item=>({texto:resumoExibicaoPrescricao(item.texto),origem:item.origem==='topico'?'tópico':'adicionada',index:item.index}))
+    .map(item=>{
+      const editado=!!item.sourceText&&Object.prototype.hasOwnProperty.call(s.prescEditados||{},item.sourceText)
+      const marcadores=item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:item.index!==undefined?s.prescManualMarcadores?.[String(item.index)]:undefined
+      const conteudo=editado?item.texto:resumoExibicaoPrescricao(item.texto)
+      const sufixos=[marcadores?.sos?'SOS':'',marcadores?.acm?'ACM':''].filter(Boolean)
+      return {texto:[conteudo,...sufixos].join(' — '),origem:item.origem==='topico'?'tópico':'adicionada',index:item.index,sourceText:item.sourceText,editado}
+    })
     .filter(item=>item.texto)
+  // A edição feita na linha azul também é a versão enviada ao PDF.
+  const todos=todosVisual.map(item=>item.texto).filter(Boolean)
   const gerarModeloPrescricao=()=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
     const lista=todos
@@ -133,16 +141,31 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
     }
   }
   const medicamentosAtivos=[...autoComHidratacao,...manuais].filter(Boolean)
-  const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number }) => update(old => {
+  const atualizarMarcadorManual=(index:number,tipo:'sos'|'acm',checked:boolean)=>update(old=>{
+    const chave=String(index),marcadores={...(old.prescManualMarcadores||{})},flags={...(marcadores[chave]||{}),[tipo]:checked}
+    if(!flags.sos&&!flags.acm)delete marcadores[chave]
+    else marcadores[chave]=flags
+    return {...old,prescManualMarcadores:marcadores}
+  })
+  const removerPrescManual=(index:number)=>update(old=>{
+    const mantidos=old.prescManual.map((texto,antigo)=>({texto,antigo})).filter(item=>item.antigo!==index&&item.texto.trim())
+    const marcadores:NonNullable<typeof old.prescManualMarcadores>={}
+    mantidos.forEach((item,novo)=>{const flags=old.prescManualMarcadores?.[String(item.antigo)];if(flags)marcadores[String(novo)]=flags})
+    return {...old,prescManual:[...mantidos.map(item=>item.texto),''],prescManualMarcadores:marcadores}
+  })
+  const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number; sourceText?:string }) => update(old => {
     // A linha verde é uma prescrição adicionada/colada: remova somente aquela
     // posição, mesmo que exista um item automático com o mesmo nome.
     if(item.origem==='adicionada' && item.index!==undefined){
-      return { ...old, prescManual: old.prescManual.filter((_,index)=>index!==item.index) }
+      const removido=item.index
+      const prescManual=old.prescManual.filter((_,index)=>index!==removido),marcadores:typeof old.prescManualMarcadores={}
+      Object.entries(old.prescManualMarcadores||{}).forEach(([chave,flags])=>{const antigo=Number(chave);if(!Number.isInteger(antigo)||antigo===removido)return;marcadores[String(antigo>removido?antigo-1:antigo)]=flags})
+      return { ...old, prescManual,prescManualMarcadores:marcadores }
     }
     // A linha azul vem de um tópico: mantenha o tópico e registre a ocultação
     // no estado persistido para não reaparecer após salvar ou recarregar.
     const normalizarLinha = (value:string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
-    const alvoNormalizado = normalizarLinha(item.texto)
+    const alvoNormalizado = normalizarLinha(item.sourceText || item.texto)
     const autoAlvo = autoComHidratacao.find(value => normalizarLinha(resumirPrescricao(value)) === alvoNormalizado || normalizarLinha(value) === alvoNormalizado)
     if(autoAlvo) return { ...old, prescOcultos: [...new Set([...(old.prescOcultos || []), autoAlvo])] }
     return old
@@ -180,7 +203,10 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
             {todosVisual.map((item, i) => (
               <li key={i} className={'p6-prescricao-item flex gap-2 rounded border px-1.5 py-1 '+(item.origem==='tópico'?(i%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35'):(i%2===0?'border-emerald-300/80 bg-emerald-50/90 dark:border-emerald-800/80 dark:bg-emerald-950/25':'border-emerald-400/90 bg-emerald-100/90 dark:border-emerald-700/90 dark:bg-emerald-900/35'))}>
                 <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i + 1}.</span>
-                <span className="min-w-0 flex-1">{item.texto}</span><button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
+                {item.origem==='tópico'&&item.sourceText&&edicaoItem?.source===item.sourceText ? <input autoFocus aria-label={`Editar item ${i+1} da prescrição`} value={edicaoItem.value} onChange={e=>setEdicaoItem(v=>v?{...v,value:e.target.value}:v)} className="min-w-0 flex-1 rounded border border-sky-500 bg-sky-50 px-2 py-1 text-xs text-slate-900 dark:bg-sky-950 dark:text-sky-100" /> : <span className="min-w-0 flex-1">{item.texto}</span>}
+                {item.origem==='tópico'&&item.sourceText&&edicaoItem?.source===item.sourceText ? <><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label="Marcar como SOS" checked={edicaoItem.sos} onChange={e=>setEdicaoItem(v=>v?{...v,sos:e.target.checked}:v)}/>SOS</label><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label="Marcar como ACM" checked={edicaoItem.acm} onChange={e=>setEdicaoItem(v=>v?{...v,acm:e.target.checked}:v)}/>ACM</label><button type="button" aria-label="Confirmar edição" title="Aplicar edição" className="rounded border border-sky-600 px-2 py-0.5 text-xs font-bold text-sky-800 dark:text-sky-200" onClick={()=>{update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:edicaoItem.value},prescEditadosMarcadores:{...(old.prescEditadosMarcadores||{}),[item.sourceText!]:{sos:edicaoItem.sos,acm:edicaoItem.acm}}}));setEdicaoItem(null)}}>✓</button><button type="button" aria-label="Cancelar edição" title="Cancelar edição" className="rounded border px-2 py-0.5 text-xs" onClick={()=>setEdicaoItem(null)}>↩</button></> : item.origem==='tópico'&&item.sourceText&&<button type="button" aria-label={`Editar ${item.texto}`} title="Editar item da prescrição" className="rounded border border-sky-500 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:text-sky-200" onClick={()=>{const flags=s.prescEditadosMarcadores?.[item.sourceText!]||{};setEdicaoItem({source:item.sourceText!,value:item.editado?String(s.prescEditados?.[item.sourceText!]??item.texto):item.sourceText!,sos:!!flags.sos,acm:!!flags.acm})}}>✎</button>}
+                {item.origem==='adicionada'&&item.index!==undefined&&<><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${item.texto} como SOS`} checked={!!s.prescManualMarcadores?.[String(item.index)]?.sos} onChange={e=>atualizarMarcadorManual(item.index!,'sos',e.target.checked)}/>SOS</label><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${item.texto} como ACM`} checked={!!s.prescManualMarcadores?.[String(item.index)]?.acm} onChange={e=>atualizarMarcadorManual(item.index!,'acm',e.target.checked)}/>ACM</label></>}
+                <button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
               </li>
             ))}
           </ol>
@@ -188,7 +214,7 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
 
         <div className="mt-2 border-t border-primary/20 pt-2">
           <ol className="flex flex-col gap-2">
-            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>update(p=>({...p,prescManual:[...p.prescManual.filter((_,j)=>j!==i).filter(v=>v.trim()),'']}))}>×</button>}</li>)}
+            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}</li>)}
           </ol>
         </div>
       </div>

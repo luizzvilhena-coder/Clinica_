@@ -307,6 +307,12 @@ export type LeitoState = {
   tcOutros: OutroComData[]
 
   prescEscolhas?: Record<string, 'topico'|'prescricao'|'ambos'>
+  /** Texto editado na lista da prescrição para um item automático, indexado pelo texto original do tópico. */
+  prescEditados?: Record<string, string>
+  /** Marcações SOS/ACM escolhidas para linhas editadas da prescrição. */
+  prescEditadosMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
+  /** Marcações SOS/ACM para itens manuais, indexadas pela posição da linha. */
+  prescManualMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
   prescOcultos?: string[]
   prescricaoHistorico?: {data:string; itens:string[]; antibioticos:Atb[]}[]
@@ -825,7 +831,7 @@ export function prescricaoAuto(s: LeitoState): string[] {
   return itens.filter(item => !prescricaoItemOculto(item, ocultos))
 }
 
-export type PrescricaoVisualItem = { texto: string; origem: 'topico' | 'adicionada'; index?: number }
+export type PrescricaoVisualItem = { texto: string; origem: 'topico' | 'adicionada'; index?: number; sourceText?: string }
 
 /**
  * Fonte única da prescrição atual exibida no tópico, resumo e Ir para.
@@ -860,7 +866,7 @@ export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
   const removidosManuais = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'topico').map(p => p.m))
   const exibirPrescricao = (texto: string) => texto.toLocaleUpperCase('pt-BR')
   return [
-    ...automaticos.filter(texto => !removidosAuto.has(texto)).map(texto => ({ texto: exibirPrescricao(texto), origem: 'topico' as const })),
+    ...automaticos.filter(texto => !removidosAuto.has(texto)).map(texto => ({ texto: s.prescEditados?.[texto] ?? exibirPrescricao(texto), origem: 'topico' as const, sourceText: texto })),
     ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: exibirPrescricao(item.texto), origem: 'adicionada' as const, index: item.index })),
   ]
 }
@@ -993,5 +999,6 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
