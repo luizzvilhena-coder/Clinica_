@@ -297,3 +297,80 @@
 .dark .p6-nextpep-shell details[id*="-topico-"] .bg-teal-50\/60 { background-color:#1d3438; }
 .dark .p6-nextpep-shell details[id*="-topico-"] .bg-indigo-50\/60 { background-color:#242d42; }
 .dark .p6-nextpep-shell details[id*="-topico-"] .bg-slate-100 { background-color:#202d33; }
+
+/* PASSADA VISUAL P6: mais densidade, hierarquia e leitura em tablet */
+.p6-nextpep-shell > main { max-width: 1800px; }
+.p6-nextpep-shell section[aria-label="Leitos"] { gap: .3rem !important; padding: .3rem !important; border-radius: .35rem !important; }
+.p6-nextpep-shell [data-leito-coluna] > article {
+  border-width: 2px !important;
+  border-radius: .45rem !important;
+  box-shadow: 0 1px 3px rgb(15 70 80 / .10) !important;
+}
+.p6-nextpep-shell [data-leito-coluna]:nth-child(odd) > article { border-color: #9ccfc7 !important; }
+.p6-nextpep-shell [data-leito-coluna]:nth-child(even) > article { border-color: #9dbfe0 !important; }
+.p6-nextpep-shell [data-leito-coluna] > article:has(> h2 > button[aria-expanded="true"]) { border-color: var(--p6-petroleo, #087f94) !important; box-shadow: 0 0 0 2px rgb(8 127 148 / .14) !important; }
+.p6-nextpep-shell [data-leito-coluna] > article > h2 > button {
+  height: 60px !important;
+  min-height: 60px !important;
+  padding: .45rem .65rem !important;
+  gap: .55rem !important;
+}
+.p6-nextpep-shell [data-leito-coluna] > article > h2 > button > span:first-child {
+  font-size: 1.65rem !important;
+  line-height: 1 !important;
+}
+.p6-nextpep-shell [data-leito-coluna] > article > h2 > button > span:nth-child(2) > span:first-child {
+  font-size: .95rem !important;
+  letter-spacing: .02em !important;
+}
+.p6-nextpep-shell [data-leito-coluna] > article > h2 > button > span:nth-child(2) > span:last-child {
+  font-size: .65rem !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] {
+  padding: .65rem !important;
+  font-size: .875rem !important;
+  text-transform: none !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] :is(label,p,button,span) { font-size: .82rem !important; }
+.p6-nextpep-shell [id^="leito-body-"] :is(input,select,textarea) { font-size: .9rem !important; }
+.p6-nextpep-shell [id^="leito-body-"] > div:has(> details[id*="-topico-"]) {
+  max-width: none !important;
+  gap: .35rem !important;
+  padding-bottom: .35rem !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] {
+  border-radius: .3rem !important;
+  border-width: 1px !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary {
+  min-height: 42px !important;
+  padding: .45rem .6rem !important;
+  font-size: .9rem !important;
+  letter-spacing: .01em !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary svg {
+  width: 1.45rem !important;
+  height: 1.45rem !important;
+  margin-right: .35rem !important;
+  stroke-width: 2.2 !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary span:first-child {
+  font-size: 1.15rem !important;
+  margin-right: .35rem !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > div { padding: .35rem .45rem !important; }
+.p6-resumo-popup :is(.rounded-md,.rounded-lg) { border-radius: .35rem !important; }
+.p6-resumo-popup > div { gap: .5rem !important; }
+.p6-resumo-popup .grid { gap: .45rem !important; }
+.p6-resumo-popup .grid > div { padding: .55rem !important; }
+.p6-resumo-popup [class*="text-\[10px\]"] { line-height: 1.25 !important; }
+@media (min-width: 768px) {
+  .p6-nextpep-shell > main { padding-inline: .6rem !important; }
+  .p6-nextpep-shell [data-leito-coluna] > article > h2 > button { height: 56px !important; min-height: 56px !important; }
+  .p6-nextpep-shell [id^="leito-body-"] { padding: .55rem !important; }
+}
+@media (max-width: 640px) {
+  .p6-nextpep-shell [data-leito-coluna] > article > h2 > button { height: 56px !important; min-height: 56px !important; padding-inline: .5rem !important; }
+  .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary { font-size: .8rem !important; }
+  .p6-resumo-popup .grid > div { padding: .45rem !important; }
+}
