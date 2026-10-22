@@ -7,5 +7,6 @@ export type SectionProps = {
   /** Data de referência (data do plantão ou hoje), formato YYYY-MM-DD. */
   hoje: string
   numero?: number
+  hospital?: string
+  profissional?: string
 }
-

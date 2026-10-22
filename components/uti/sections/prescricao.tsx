@@ -35,6 +35,19 @@ export function NumberedList({
 
 
 const limparCondicionais=(s:string)=>s.replace(/\b(?:ACM|SOS|S\/?N|SE NECESS[ÁA]RIO|A CRIT[ÉE]RIO M[ÉE]DICO)\b/gi,'').replace(/\s{2,}/g,' ').trim()
+// Exibe um resumo limpo sem mexer nos valores editáveis dos tópicos azuis.
+// Dose, via e intervalo continuam visíveis; concentração e vazão ficam nos campos clínicos.
+const resumoExibicaoPrescricao=(valor:string)=>{
+ let texto=resumirPrescricao(valor)
+ texto=texto.replace(/^\s*ANTIBI[ÓO]TICO\s*:\s*/i,'')
+ texto=texto.replace(/^\s*HIDRATA[ÇC][ÃA]O\s+ORAL\s*\/\s*GAVAGEM\s*:\s*/i,'ÁGUA POR GAVAGEM — ')
+ texto=texto.replace(/^(ÁGUA POR GAVAGEM\s*[—-]\s*)(?:ÁGUA|AGUA)\s+FILTRADA\s*(?:[—-]\s*)?/i,'$1')
+ texto=texto.replace(/^\s*HIDRATA[ÇC][ÃA]O\s+VENOSA\s*:\s*/i,'')
+ texto=texto.replace(/\s*[—-]?\s*(?:CONCENTRA[ÇC][ÃA]O|VAZ[ÃA]O)\s*:\s*[^—;]+(?=\s*[—;]|$)/gi,'')
+ texto=texto.replace(/\s*[—-]\s*\d+(?:[.,]\d+)?\s*ml\s*\/\s*h(?:ora)?\b/gi,'')
+ texto=texto.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,(_,ano,mes,dia)=>`${dia}/${mes}/${ano}`)
+ return texto.replace(/\s*[—-]\s*[—-]\s*/g,' — ').replace(/\s{2,}/g,' ').replace(/[\s—-]+$/,'').trim()
+}
 const normalizarChecagem=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
 function organizarMedicamento(linha:string){
  let texto=limparCondicionais(linha.replace(/^\s*(?:[-•*]|\d+[.)-])\s*/,'').trim())
@@ -64,7 +77,7 @@ function organizarMedicamento(linha:string){
 }
 
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions(MEDICAMENTOS)
-export function Prescricao({ s, set, update, hoje }: SectionProps) {
+export function Prescricao({ s, set, update, hoje, hospital, profissional }: SectionProps) {
   const [historicoAberto,setHistoricoAberto]=useState(false)
  const salvarPrescricaoDia=()=>{
   if(!s.nomeCompleto?.trim()){window.alert('Identifique o paciente antes de salvar a prescrição.');return}
@@ -98,15 +111,16 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
   const opcionais=itens.filter(itemPontualOuCondicional)
   const visivel=(v:string)=>!itemPontualOuCondicional(v)||!!manter[v]
   const semOcultos=(v:string)=>{const x=resumirPrescricao(v);return !(ocultarSOS&&/\b(?:SOS|SN|S\/N|SE NECESSÁRIO)\b/i.test(x))&&!(ocultarACM&&/\bACM\b|A CRITÉRIO MÉDICO/i.test(x))}
-  const todos = itens.filter(v=>visivel(v)).map(resumirPrescricao).filter(semOcultos)
+  const todos = itens.filter(v=>visivel(v)).map(resumoExibicaoPrescricao).filter(Boolean).filter(semOcultos)
   const todosVisual=prescricaoVisualAtual(s)
     .filter(item=>visivel(item.texto)&&semOcultos(item.texto))
-    .map(item=>({texto:resumirPrescricao(item.texto),origem:item.origem==='topico'?'tópico':'adicionada',index:item.index}))
+    .map(item=>({texto:resumoExibicaoPrescricao(item.texto),origem:item.origem==='topico'?'tópico':'adicionada',index:item.index}))
+    .filter(item=>item.texto)
   const gerarModeloPrescricao=()=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
-    const lista=todos.length?todos:itens
+    const lista=todos
     try{
-      downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,setor:'UTI',data:hoje},lista)
+      downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,setor:'UTI',data:hoje,hospital,profissional},lista)
     }catch(error){
       console.error('Falha no modelo gráfico da prescrição; gerando versão simplificada.',error)
       try{
@@ -189,4 +203,5 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
     </Section>
   )
 }
+
 

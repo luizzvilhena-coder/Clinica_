@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { LeitoState } from '@/lib/uti'
 import { APAC_EXAMES_SUS, type ApacExameSus } from '@/lib/apac-exames'
 
-type Props = { s: LeitoState; update: (fn: (s: LeitoState) => LeitoState) => void; numero: number; hoje: string }
+type Props = { s: LeitoState; update: (fn: (s: LeitoState) => LeitoState) => void; numero: number; hoje: string; hospital?: string; profissional?: string }
 const value = (s: LeitoState, key: string) => String((s as unknown as Record<string, unknown>)[key] ?? '')
 type PersistedProcedure = { codigo: string; nome: string }
 type DocumentosP6State = {
@@ -24,6 +24,24 @@ function documentosState(s: LeitoState): DocumentosP6State {
   return ((s as unknown as Record<string, unknown>).documentosP6 || {}) as DocumentosP6State
 }
 function first(text: string, patterns: RegExp[]) { for (const pattern of patterns) { const found = text.match(pattern)?.[1]?.trim(); if (found) return found } return '' }
+function formatDateBR(raw: string) {
+  const date = raw.trim()
+  const iso = date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`
+  const br = date.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/)
+  if (br) return `${br[1].padStart(2, '0')}/${br[2].padStart(2, '0')}/${br[3].length === 2 ? '20' + br[3] : br[3]}`
+  return date
+}
+function cleanProfessionalName(raw: string) {
+  return raw.replace(/\s*(?:[|,–—-]\s*)?CRM(?:\s*[-/]?\s*[A-Z]{2})?\s*[:.]?\s*\d+(?:[-/]\d+)?/gi, '').replace(/[|,–—-]+\s*$/, '').replace(/\s{2,}/g, ' ').trim()
+}
+function sexoMarcado(raw: string, feminine: boolean) {
+  const sexo = raw.trim().toLocaleLowerCase('pt-BR')
+  if (!sexo) return ''
+  const isFemale = /^(f|fem|feminino|mulher)$/.test(sexo)
+  const isMale = /^(m|masc|masculino|homem)$/.test(sexo)
+  return (feminine ? isFemale : isMale) ? 'X' : ''
+}
 
 function parseClinicalText(text: string): Partial<LeitoState> {
   const normalized = text.replace(/\r/g, ''), result: Record<string, string> = {}
@@ -51,6 +69,7 @@ const AIH_FIELDS: Field[] = [
   {key:'hospital',label:'Hospital',x:.057,y:.104,w:.71},{key:'cnes',label:'CNES',x:.793,y:.104,w:.168},
   {key:'paciente',label:'Paciente',x:.057,y:.183,w:.7},{key:'prontuario',label:'Prontuário',x:.784,y:.183,w:.177},
   {key:'cns',label:'CNS',x:.057,y:.211,w:.45},{key:'nascimento',label:'Nascimento',x:.531,y:.211,w:.12},
+  {key:'sexoMasc',label:'Sexo masculino',x:.694,y:.202,w:.023},{key:'sexoFem',label:'Sexo feminino',x:.779,y:.202,w:.023},
   {key:'raca',label:'Raça/cor',x:.852,y:.211,w:.108},{key:'mae',label:'Nome da mãe',x:.057,y:.239,w:.623},
   {key:'telefone',label:'Telefone',x:.701,y:.239,w:.259},{key:'responsavel',label:'Responsável',x:.057,y:.266,w:.623},
   {key:'telefoneResponsavel',label:'Telefone do responsável',x:.701,y:.266,w:.259},{key:'endereco',label:'Endereço',x:.057,y:.29,w:.903},
@@ -62,29 +81,30 @@ const AIH_FIELDS: Field[] = [
   {key:'cidAssociado',label:'CID associado',x:.787,y:.613,w:.171},{key:'procedimento',label:'Procedimento',x:.058,y:.663,w:.576},
   {key:'codigoProcedimento',label:'Código do procedimento',x:.651,y:.663,w:.307},{key:'setor',label:'Setor',x:.058,y:.691,w:.158},
   {key:'carater',label:'Caráter',x:.23,y:.691,w:.17},{key:'numeroDocProfissional',label:'Documento profissional',x:.56,y:.691,w:.398},
-  {key:'prescritor',label:'Profissional solicitante',x:.058,y:.718,w:.429},{key:'emissao',label:'Emissão',x:.498,y:.718,w:.137},
-  {key:'conselho',label:'Conselho/registro',x:.646,y:.719,w:.311},
+  {key:'prescritor',label:'Profissional solicitante',x:.058,y:.718,w:.429},{key:'emissao',label:'Data da solicitação',x:.498,y:.718,w:.137},
 ]
 const APAC_FIELDS: Field[] = [
-  {key:'hospital',label:'Hospital',x:.058,y:.109,w:.7},{key:'cnes',label:'CNES',x:.774,y:.11,w:.168},
-  {key:'paciente',label:'Paciente',x:.058,y:.159,w:.73},{key:'prontuario',label:'Prontuário',x:.804,y:.159,w:.137},
-  {key:'cns',label:'CNS',x:.058,y:.187,w:.44},{key:'nascimento',label:'Nascimento',x:.511,y:.187,w:.14},
-  {key:'raca',label:'Raça/cor',x:.771,y:.187,w:.069},{key:'etnia',label:'Etnia',x:.849,y:.187,w:.092},
-  {key:'mae',label:'Nome da mãe',x:.058,y:.215,w:.61},{key:'telefone',label:'Telefone',x:.683,y:.219,w:.258},
-  {key:'responsavel',label:'Responsável',x:.058,y:.245,w:.61},{key:'telefoneResponsavel',label:'Telefone do responsável',x:.683,y:.248,w:.258},
-  {key:'endereco',label:'Endereço',x:.058,y:.274,w:.883},{key:'municipio',label:'Município',x:.058,y:.299,w:.533},
-  {key:'ibge',label:'IBGE',x:.6,y:.299,w:.128},{key:'uf',label:'UF',x:.737,y:.299,w:.044},{key:'cep',label:'CEP',x:.793,y:.3,w:.148},
-  {key:'codigoProcedimento',label:'Código do procedimento',x:.058,y:.348,w:.278},{key:'servico',label:'Serviço',x:.347,y:.348,w:.072},
-  {key:'classe',label:'Classe',x:.43,y:.348,w:.068},{key:'procedimento',label:'Procedimento',x:.513,y:.348,w:.335},{key:'quantidade',label:'Quantidade',x:.866,y:.348,w:.074},
-  {key:'diagnostico',label:'Diagnóstico',x:.058,y:.581,w:.502},{key:'cidPrincipal',label:'CID principal',x:.572,y:.581,w:.09},
-  {key:'cidSecundario',label:'CID secundário',x:.674,y:.581,w:.097},{key:'cidAssociado',label:'CID associado',x:.785,y:.581,w:.155},
-  {key:'observacoes',label:'Observações',x:.058,y:.618,w:.883,h:.074,area:true},{key:'prescritor',label:'Profissional solicitante',x:.058,y:.735,w:.438},
-  {key:'emissao',label:'Emissão',x:.517,y:.735,w:.128},{key:'cnsProfissional',label:'CNS do profissional',x:.058,y:.763,w:.586},
-  {key:'conselho',label:'Conselho/registro',x:.662,y:.75,w:.277},{key:'executante',label:'Executante',x:.058,y:.947,w:.648},
+  {key:'hospital',label:'Hospital',x:.055,y:.103,w:.70},{key:'cnes',label:'CNES',x:.755,y:.103,w:.168},
+  {key:'paciente',label:'Paciente',x:.055,y:.151,w:.73},{key:'prontuario',label:'Prontuário',x:.804,y:.151,w:.137},
+  {key:'cns',label:'CNS',x:.055,y:.183,w:.435},{key:'nascimento',label:'Nascimento',x:.494,y:.183,w:.145},
+  {key:'sexoMasc',label:'Sexo masculino',x:.675,y:.183,w:.021},{key:'sexoFem',label:'Sexo feminino',x:.724,y:.183,w:.021},
+  {key:'raca',label:'Raça/cor',x:.749,y:.183,w:.074},{key:'etnia',label:'Etnia',x:.826,y:.183,w:.097},
+  {key:'mae',label:'Nome da mãe',x:.055,y:.211,w:.60},{key:'telefone',label:'Telefone',x:.666,y:.211,w:.258},
+  {key:'responsavel',label:'Responsável',x:.055,y:.239,w:.60},{key:'telefoneResponsavel',label:'Telefone do responsável',x:.666,y:.239,w:.258},
+  {key:'endereco',label:'Endereço',x:.055,y:.267,w:.868},{key:'municipio',label:'Município',x:.055,y:.295,w:.533},
+  {key:'ibge',label:'IBGE',x:.582,y:.295,w:.136},{key:'uf',label:'UF',x:.729,y:.295,w:.040},{key:'cep',label:'CEP',x:.776,y:.295,w:.147},
+  {key:'codigoProcedimento',label:'Código do procedimento',x:.053,y:.343,w:.278},{key:'servico',label:'Serviço',x:.336,y:.343,w:.077},
+  {key:'classe',label:'Classe',x:.416,y:.343,w:.077},{key:'procedimento',label:'Procedimento',x:.498,y:.343,w:.336},{key:'quantidade',label:'Quantidade',x:.840,y:.343,w:.083},
+  {key:'diagnostico',label:'Diagnóstico',x:.053,y:.567,w:.499},{key:'cidPrincipal',label:'CID principal',x:.553,y:.567,w:.101},
+  {key:'cidSecundario',label:'CID secundário',x:.655,y:.567,w:.111},{key:'cidAssociado',label:'CID associado',x:.767,y:.567,w:.156},
+  {key:'observacoes',label:'Observações',x:.053,y:.598,w:.870,h:.074,area:true},{key:'prescritor',label:'Profissional solicitante',x:.053,y:.715,w:.435},
+  {key:'emissao',label:'Data da solicitação',x:.502,y:.715,w:.133},{key:'cnsProfissional',label:'CNS do profissional',x:.053,y:.747,w:.60},
+  {key:'executante',label:'Executante',x:.058,y:.947,w:.648},
 ]
-function defaultsFor(s: LeitoState, numero: number, hoje: string): Record<string,string> {
+function defaultsFor(s: LeitoState, numero: number, hoje: string, hospital: string, profissional: string): Record<string,string> {
   const persisted = documentosState(s)
-  return { hospital:'HOSPITAL MODELO', paciente:value(s,'nomeCompleto')||value(s,'iniciais'), prontuario:value(s,'prontuario'), cns:'', nascimento:value(s,'dataNascimento'), sexo:value(s,'sexo'), raca:'', etnia:'', mae:'', telefone:'', responsavel:'', telefoneResponsavel:'', endereco:'', municipio:'', ibge:'', uf:'PA', cep:'', sintomas:value(s,'diag'), justificativa:value(s,'diagSecundaria'), exames:value(s,'outrosLaboratorios'), diagnostico:value(s,'diag'), cidPrincipal:persisted.cidSelecionado||value(s,'cid'), cidSecundario:'', cidAssociado:'', procedimento:persisted.procedimentoNome||value(s,'procedimento'), codigoProcedimento:persisted.procedimentoCodigo||value(s,'procedimento'), setor:'UTI '+String(numero).padStart(2,'0'), carater:'', numeroDocProfissional:'', prescritor:'LUIZ CARLOS VILHENA BATALHA FILHO', emissao:hoje, conselho:'CRM-PA 20344', servico:'', classe:'', quantidade:'1', observacoes:'', cnsProfissional:'', executante:'UTI ADULTO' }
+  const sexo = value(s,'sexo')
+  return { hospital:hospital.trim()||'Painel de UTI', paciente:value(s,'nomeCompleto')||value(s,'iniciais'), prontuario:value(s,'prontuario'), cns:'', nascimento:formatDateBR(value(s,'dataNascimento')), sexo, sexoMasc:sexoMarcado(sexo,false), sexoFem:sexoMarcado(sexo,true), raca:'', etnia:'', mae:'', telefone:'', responsavel:'', telefoneResponsavel:'', endereco:'', municipio:'', ibge:'', uf:'PA', cep:'', sintomas:value(s,'diag'), justificativa:value(s,'diagSecundaria'), exames:value(s,'outrosLaboratorios'), diagnostico:value(s,'diag'), cidPrincipal:persisted.cidSelecionado||value(s,'cid'), cidSecundario:'', cidAssociado:'', procedimento:persisted.procedimentoNome||value(s,'procedimento'), codigoProcedimento:persisted.procedimentoCodigo||value(s,'procedimento'), setor:'UTI '+String(numero).padStart(2,'0'), carater:'', numeroDocProfissional:'', prescritor:cleanProfessionalName(profissional), emissao:formatDateBR(hoje), conselho:'', servico:'', classe:'', quantidade:'1', observacoes:'', cnsProfissional:'', executante:'UTI ADULTO' }
 }
 type FormMark = { id: string; label: string; x: number; y: number; w: number; h: number; text: string; fontSize: number }
 const FORM_WIDTH = 1653
@@ -133,7 +153,32 @@ function ModeloOficialEditavel({
   useEffect(() => {
     let saved: FormMark[] | null = null
     try { const raw = localStorage.getItem(storage); if (raw) saved = JSON.parse(raw) } catch { /* usa os valores do leito */ }
-    const next = Array.isArray(saved) ? saved : initialMarks()
+    const defaults = initialMarks()
+    const defaultById = new Map(defaults.map((mark) => [mark.id, mark]))
+    const defaultIds = new Set(defaultById.keys())
+    const next = Array.isArray(saved)
+      ? [
+          ...defaults.map((mark) => {
+            const previous = saved!.find((item) => item.id === mark.id)
+            if (!previous) return mark
+            const migrated = { ...mark, ...previous }
+            if (mark.id === 'nascimento' || mark.id === 'emissao') {
+              migrated.text = formatDateBR(previous.text)
+            }
+            if (mark.id === 'sexoMasc' || mark.id === 'sexoFem') {
+              migrated.text = mark.text
+            }
+            if (type === 'APAC') {
+              migrated.x = mark.x
+              migrated.y = mark.y
+              migrated.w = mark.w
+              migrated.h = mark.h
+            }
+            return migrated
+          }),
+          ...saved.filter((mark) => !defaultIds.has(mark.id)),
+        ]
+      : defaults
     marksRef.current = next
     valuesRef.current = values
     setMarks(next)
@@ -246,11 +291,11 @@ export function ImportadorExtratorP6({ s, update }: { s: LeitoState; update: Pro
   const extrair = () => { const patch = parseClinicalText(texto); const encontrados = Object.keys(patch).filter(key => String((patch as Record<string, unknown>)[key] || '').trim()); if (!encontrados.length) { setMensagem('Nenhum campo reconhecido. Use rótulos como Nome, DN, PEP, HD, alergias.'); return } update(prev => ({ ...prev, ...patch }) as LeitoState); setMensagem(encontrados.length + ' campo(s) extraído(s). Confira no tópico Identificação.') }
   return <section className="mb-3 rounded-lg border border-primary/35 bg-primary/5 p-3"><div className="mb-1 text-sm font-bold">EXTRATOR DE DADOS DO LEITO</div><p className="mb-2 text-xs text-muted-foreground">Cole admissão, evolução, prescrição ou parecer. Os campos reconhecidos são aplicados ao leito sem apagar os anteriores.</p><textarea aria-label="Texto clínico para extração" value={texto} onChange={e => { setTexto(e.target.value); setMensagem('') }} rows={5} className="w-full rounded-md border bg-background p-2 text-sm" placeholder="Cole aqui qualquer documento ou texto clínico..." /><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!texto.trim()} onClick={extrair}>Extrair e preencher leito</button><button type="button" className="rounded-md border px-3 py-2 text-sm font-semibold" onClick={() => { setTexto(''); setMensagem('') }}>Limpar caixa</button>{mensagem && <span role="status" className="text-xs text-muted-foreground">{mensagem}</span>}</div></section>
 }
-export function DocumentosProntuarioP6({ s, update, numero, hoje }: Props) {
+export function DocumentosProntuarioP6({ s, update, numero, hoje, hospital='', profissional='' }: Props) {
   const [type,setType]=useState<'AIH'|'APAC'>('AIH')
   const [overrides,setOverrides]=useState<Record<'AIH'|'APAC',Record<string,string>>>({AIH:{},APAC:{}})
   const persisted=documentosState(s)
-  const base=defaultsFor(s,numero,hoje)
+  const base=defaultsFor(s,numero,hoje,hospital,profissional)
   const aihDefaults={...base,cidPrincipal:persisted.aihCidSelecionado||persisted.cidSelecionado||value(s,'cid'),procedimento:persisted.aihProcedimentoNome||persisted.procedimentoNome||'',codigoProcedimento:persisted.aihProcedimentoCodigo||persisted.procedimentoCodigo||''}
   const apacDefaults={...base,cidPrincipal:'',procedimento:persisted.apacExameSelecionado?.nome||'',codigoProcedimento:persisted.apacExameSelecionado?.codigo||''}
   const values={...(type==='AIH'?aihDefaults:apacDefaults),...overrides[type]}

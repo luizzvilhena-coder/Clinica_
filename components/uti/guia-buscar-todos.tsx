@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   CVC_LOCAIS,
   DIETAS,
@@ -129,11 +129,6 @@ const TOPICS: Topic[] = [
   ]),
 ];
 
-const norm = (v: string) =>
-  v
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR");
 const emptyAtb = (): Atb => ({
   nome: "",
   data: "",
@@ -315,7 +310,6 @@ export function GuiaBuscarTodos({
   paleta?: "turquesa" | "azul";
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
-    [busca, setBusca] = useState(""),
     [topico, setTopico] = useState<Topic | null>(null),
     [topicoFoco, setTopicoFoco] = useState(-1),
     [leitoFoco, setLeitoFoco] = useState(1),
@@ -346,10 +340,7 @@ export function GuiaBuscarTodos({
     window.addEventListener("uti:leito-state-updated", onState);
     return () => window.removeEventListener("uti:leito-state-updated", onState);
   }, [aberta]);
-  const topics = useMemo(
-    () => TOPICS.filter((t) => !busca || norm(t.label).includes(norm(busca))),
-    [busca],
-  );
+  const topics = TOPICS;
   useEffect(() => {
     if (!aberta) return;
     const onKey = (e: KeyboardEvent) => {
@@ -904,17 +895,6 @@ export function GuiaBuscarTodos({
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3">
-          <input
-            autoFocus
-            value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value);
-              setTopico(null);
-              setTopicoFoco(-1);
-            }}
-            placeholder="Pesquisar tópico…"
-            className="mb-1.5 h-7 w-full border-2 border-border/80 bg-background px-2 text-[11px] sm:h-9 sm:text-xs"
-          />
           <div className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/80">
             {topics.map((t, i) => (
               <button
@@ -1018,3 +998,4 @@ export function GuiaBuscarTodos({
     document.body,
   );
 }
+
