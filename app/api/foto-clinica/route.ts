@@ -1,5 +1,5 @@
 import {cookies} from 'next/headers'
-import {validPremiumCookie} from '../premium/route'
+import {validPremiumCookie} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
 import {MODOS_VM_P6} from '@/lib/uti'
 export const runtime='nodejs'
