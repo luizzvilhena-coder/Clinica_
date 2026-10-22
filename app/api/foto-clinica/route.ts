@@ -1,6 +1,7 @@
 import {cookies} from 'next/headers'
-import {validPremiumCookie} from '../premium/route'
+import {validPremiumCookie} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
+import {MODOS_VM_P6} from '@/lib/uti'
 export const runtime='nodejs'
 
 // Classificacao para conferencia: nao presume indicacao clinica de anticoagulantes ou IBP.
@@ -25,6 +26,28 @@ function classificarTerapias(itens:string[]){
   }
  }
  return encontrados
+}
+
+function lerSerieNumerica(value:unknown,min:number,max:number){
+ if(!Array.isArray(value))return [] as Array<{valor:number;hora?:string}>
+ return value.slice(0,48).flatMap((raw:unknown)=>{
+  const item=typeof raw==='number'?{valor:raw}:raw&&typeof raw==='object'?raw as {valor?:unknown;hora?:unknown}:null
+  const valor=Number(item?.valor)
+  if(!Number.isFinite(valor)||valor<min||valor>max)return []
+  const hora=typeof item?.hora==='string'&&/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(item.hora)?item.hora.padStart(5,'0'):undefined
+  return [{valor,...(hora?{hora}:{})}]
+ })
+}
+function lerSeriePA(value:unknown){
+ if(!Array.isArray(value))return [] as Array<{pas:number;pad:number;hora?:string}>
+ return value.slice(0,48).flatMap((raw:unknown)=>{
+  if(!raw||typeof raw!=='object')return []
+  const item=raw as {pas?:unknown;pad?:unknown;hora?:unknown}
+  const pas=Number(item.pas),pad=Number(item.pad)
+  if(!Number.isFinite(pas)||!Number.isFinite(pad)||pas<=pad||pas<50||pas>300||pad<20||pad>200)return []
+  const hora=typeof item.hora==='string'&&/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(item.hora)?item.hora.padStart(5,'0'):undefined
+  return [{pas,pad,...(hora?{hora}:{})}]
+ })
 }
 
 
@@ -149,10 +172,10 @@ export async function POST(request:Request){
  const labels:Record<string,string>={
  identificacao:'Esta foto pode ser um recorte de PASSAGEM DE PLANTÃO com colunas. Leia todas as colunas visíveis do MESMO paciente, sem confundir com paciente de coluna adjacente. Extraia em campos nomeCompleto (nome do paciente, não do médico), idade (anos), prontuario, diag (história diagnóstica completa: HD, HSA, aneurisma, procedimentos e plano, preservando as datas e o texto clínico legível), antecedentes (AMP), alergias, dataIctus (data do ictus), dataNascimento (DN), admissaoHospital (somente DIH claramente identificado), admissaoSetor (somente admissão UTI/CTI/PS claramente identificada). Datas estruturadas no formato AAAA-MM-DD, apenas quando inequívocas. DH não significa necessariamente DIH: se constar DH e DIH/UTI juntos, registre DH e a ambiguidade de DIH/UTI em observacoes, sem inferir admissaoHospital ou admissaoSetor. Não confunda datas de procedimentos com internação. Procedência e outras informações sem campo devem ir em observacoes. Retorne valores em campos como STRINGS, mesmo idade numérica. Se parte da foto estiver cortada, extraia o que estiver legível e informe a parte cortada em observacoes. Nunca invente dados.',
  prescricao:'Extraia medicamentos como itens completos. Para dieta e hidratação explicitamente prescritas, extraia em campos dietaVia (texto livre da dieta, preserve a descrição exata, inclusive líquido-pastosa), dietaTipo, dietaVazao (mL/h somente se a vazão da DIETA estiver explícita, nunca use água por sonda como vazão da dieta), hidroVia (somente venosa ou oral_gavagem), hidroSol (solução explícita: diferencie Ringer Simples de Ringer Lactato, SF, SG, albumina, água livre por sonda), hidroDoseMl (mL por administração), hidroIntervaloH (intervalo em horas, 3/3h = 3), hidroVol (somente volume total explícito de 24h), hidroMlH (somente vazão contínua explícita em mL/h), limiteHidrico24h (mL/24h), metaBalanco24h (mL). Se restrição hídrica explicitamente prescrita, campo restricaoHidrica = sim. Não deduza valores. Medicamentos em itens devem conter texto completo (nome, dose, via, frequência, diluição e vazão quando vinculadas ao mesmo medicamento). Para antibióticos como VANCOMICINA 1 G, preserve a linha integral em itens. Para RINGER SIMPLES como infusão/hidratação independente, preencha hidroVia=venosa, hidroSol=Ringer Simples (RS), e hidroMlH somente se houver taxa explicitamente associada; se o volume do frasco for 500 mL não trate como total de 24h. Para água por SNG, preencha hidroVia=oral_gavagem, hidroSol=Água livre, hidroDoseMl e hidroIntervaloH. SF 0,9% usado somente como diluente de fármaco NÃO é hidratação separada. Não duplique dieta/hidratação nos itens de medicamentos. Não transforme diluição em tópico separado. Se houver múltiplas soluções diferentes, registre ambiguidade em observacoes.',
- controles:'Extraia campos temp (°C), glicemiaValor (mg/dL), svdDebito (mL), balanco (mL), ingestaHidrica24h (mL, apenas entradas realmente aferidas em 24h). Extraia TODAS as aferições legíveis de FC como fcAfericoes (array de números bpm) e PA como paAfericoes (array de objetos {pas,pad} em mmHg). Não confunda FC com FR nem PAS/PAD com PAM. Não invente aferições, registre incertezas em observacoes.',
- ventilador:'Extraia vmModo (somente PSV, VCV ou PCV se explícito) e vmParams (texto com FiO2, PEEP, FR, VC, PS, pressão inspiratória e valores identificados; distinga configurado de monitorado).'
+ controles:'Extraia campos temp (°C), fr (irpm), spo2 (%) e glicemiaValor (mg/dL) quando houver valor atual explícito; svdDebito (mL) somente quando houver um total explícito, balanco (mL), ingestaHidrica24h (mL, apenas entradas realmente aferidas em 24h). Extraia séries para gráficos: fcSerie (array de {valor,hora?} em bpm), paSerie (array de {pas,pad,hora?} em mmHg), frSerie, spo2Serie, tempSerie e glicemiaSerie (arrays de {valor,hora?}), diureseSerie (array de {valor,hora?} em mL por intervalo). Inclua todas as aferições legíveis da tabela/gráfico. Use hora apenas se estiver explicitamente legível ao lado da medida, no formato HH:MM; sem hora legível, omita. Não confunda FC com FR nem PAS/PAD com PAM. Não some valores de diurese por intervalo e não estime médias, horários ou totais. Não invente aferições; registre incertezas em observacoes.',
+ ventilador:'Extraia vmModo somente quando explícito e compatível com uma opção desta lista: PSV, VCV, PCV, PRVC, SIMV (VCV), SIMV (PCV), SIMV + PSV, CPAP/PS, CPAP, APRV, BIPAP. Em vmParametrosP6, retorne cada valor estruturado que estiver legível: fio2 (%), peep (cmH2O), volumeCorrente (mL), frequencia (irpm), pressaoSuporte (cmH2O), pressaoInspiratoria (cmH2O), pressaoPico (cmH2O), pressaoPlato (cmH2O), relacaoIE e volumeMinuto (L/min). Distinga valores programados de valores monitorados no texto vmParams. Não preencha campos ilegíveis nem deduza unidades ou valores.'
  }
- const prompt='Você é um extrator visual de documentos clínicos. Retorne sempre um objeto JSON com a chave campos; coloque cada valor no campo exato solicitado, nunca diretamente na raiz do JSON. Preserve a separação entre pacientes e não invente. Você lê fotos clínicas para revisão humana, não toma decisões clínicas. '+labels[body.tipo]+' Retorne somente JSON com campos (objeto de strings), itens (array de strings), observacoes (array de strings), fcAfericoes (array de números) e paAfericoes (array de objetos pas/pad). Não invente dados, não converta valores duvidosos, omita campos ilegíveis. Para identificação, nunca confunda nome do médico com o paciente. Para controles, não confunda medidas pontuais com médias ou totais. Informe incertezas em observacoes.'
+ const prompt='Você é um extrator visual de documentos clínicos. Retorne sempre JSON com a chave campos; coloque cada valor no campo exato solicitado, nunca diretamente na raiz. Preserve a separação entre pacientes, não invente e não tome decisões clínicas. '+labels[body.tipo]+' Retorne campos (objeto de strings), itens (array de strings), observacoes (array de strings), séries numéricas em arrays de objetos com valor e hora opcional, e paSerie como array de objetos com pas, pad e hora opcional. Não invente dados, não converta valores duvidosos, omita campos ilegíveis. Para identificação, nunca confunda o nome do médico com o paciente. Para controles, não confunda medidas pontuais com médias ou totais. Informe incertezas em observacoes.'
  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_VISION_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:prompt},{role:'user',content:[{type:'text',text:'Leia todas as páginas enviadas do mesmo paciente em conjunto, consolide os dados sem duplicar itens ou aferições. Se detectar pacientes diferentes, registre a ambiguidade e não misture informações.'},...imagens.map(url=>({type:'image_url',image_url:{url,detail:'high'}}))]}],max_tokens:1800})})
  if(!res.ok){
   if(res.status===429){
@@ -170,15 +193,32 @@ export async function POST(request:Request){
  const json=await res.json()
  const data=JSON.parse(json.choices?.[0]?.message?.content||'{}')
  const fields=data.campos&&typeof data.campos==='object'&&!Array.isArray(data.campos)?data.campos:{}
- const allowed:Record<string,string[]>={identificacao:['nomeCompleto','idade','dataNascimento','admissaoHospital','admissaoSetor','prontuario','diag','antecedentes','alergias','dataIctus'],prescricao:['dietaVia','dietaTipo','dietaVazao','hidroVia','hidroSol','hidroVol','hidroMlH','hidroDoseMl','hidroIntervaloH','limiteHidrico24h','metaBalanco24h','restricaoHidrica'],controles:['temp','glicemiaValor','svdDebito','balanco','ingestaHidrica24h'],ventilador:['vmModo','vmParams']}
+ const allowed:Record<string,string[]>={identificacao:['nomeCompleto','idade','dataNascimento','admissaoHospital','admissaoSetor','prontuario','diag','antecedentes','alergias','dataIctus'],prescricao:['dietaVia','dietaTipo','dietaVazao','hidroVia','hidroSol','hidroVol','hidroMlH','hidroDoseMl','hidroIntervaloH','limiteHidrico24h','metaBalanco24h','restricaoHidrica'],controles:['temp','fr','spo2','glicemiaValor','svdDebito','balanco','ingestaHidrica24h'],ventilador:['vmModo','vmParams']}
  const campos=Object.fromEntries(Object.entries(fields).filter(([k,v])=>allowed[body.tipo].includes(k)&&(typeof v==='string'||typeof v==='number')).map(([k,v])=>[k,String(v).slice(0,1500)]))
  const itens=Array.isArray(data.itens)?data.itens.filter((x:unknown)=>typeof x==='string').slice(0,60).map((x:string)=>x.slice(0,500)):[]
  const observacoes=Array.isArray(data.observacoes)?data.observacoes.filter((x:unknown)=>typeof x==='string').slice(0,30).map((x:string)=>x.slice(0,400)):[]
- const fcAfericoes=body.tipo==='controles'&&Array.isArray(data.fcAfericoes)?data.fcAfericoes.filter((n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=20&&n<=260).slice(0,48):[]
- const paAfericoes=body.tipo==='controles'&&Array.isArray(data.paAfericoes)?data.paAfericoes.filter((p:unknown)=>!!p&&typeof p==='object'&&Number.isFinite((p as {pas:number}).pas)&&Number.isFinite((p as {pad:number}).pad)).slice(0,48):[]
+ const fcSerie=body.tipo==='controles'?lerSerieNumerica(data.fcSerie??data.fcAfericoes,20,260):[]
+ const paSerie=body.tipo==='controles'?lerSeriePA(data.paSerie??data.paAfericoes):[]
+ const frSerie=body.tipo==='controles'?lerSerieNumerica(data.frSerie,1,100):[]
+ const spo2Serie=body.tipo==='controles'?lerSerieNumerica(data.spo2Serie,0,100):[]
+ const tempSerie=body.tipo==='controles'?lerSerieNumerica(data.tempSerie,25,45):[]
+ const glicemiaSerie=body.tipo==='controles'?lerSerieNumerica(data.glicemiaSerie,10,1000):[]
+ const diureseSerie=body.tipo==='controles'?lerSerieNumerica(data.diureseSerie,0,10000):[]
+ const fcAfericoes=fcSerie.map(x=>x.valor)
+ const paAfericoes=paSerie.map(({pas,pad})=>({pas,pad}))
+ if(body.tipo==='controles'){
+  if(!campos.temp&&tempSerie.length)campos.temp=String(tempSerie[tempSerie.length-1].valor)
+  if(!campos.fr&&frSerie.length)campos.fr=String(frSerie[frSerie.length-1].valor)
+  if(!campos.spo2&&spo2Serie.length)campos.spo2=String(spo2Serie[spo2Serie.length-1].valor)
+  if(!campos.glicemiaValor&&glicemiaSerie.length)campos.glicemiaValor=String(glicemiaSerie[glicemiaSerie.length-1].valor)
+ }
+ const vmKeys=['fio2','peep','volumeCorrente','frequencia','pressaoSuporte','pressaoInspiratoria','pressaoPico','pressaoPlato','relacaoIE','volumeMinuto']
+ const rawVm=data.vmParametrosP6&&typeof data.vmParametrosP6==='object'&&!Array.isArray(data.vmParametrosP6)?data.vmParametrosP6:{}
+ const vmParametrosP6=Object.fromEntries(Object.entries(rawVm).filter(([k,v])=>vmKeys.includes(k)&&(typeof v==='string'||typeof v==='number')&&String(v).trim()).map(([k,v])=>[k,String(v).trim().slice(0,80)]))
+ if(body.tipo==='ventilador'&&campos.vmModo){const normalized=campos.vmModo.trim().toUpperCase().replace(/\s+/g,' ');const modo=MODOS_VM_P6.find(x=>x.toUpperCase()===normalized);if(modo)campos.vmModo=modo;else delete campos.vmModo}
  if(body.tipo==='identificacao'&&!Object.keys(campos).length&&!observacoes.length)return NextResponse.json({error:'A IA não retornou nenhum dado de identificação. Confira o enquadramento e tente novamente; nada foi alterado.'},{status:422,headers:{'Cache-Control':'no-store'}})
  const inicial=body.tipo==='prescricao'?estruturarPrescricao(campos,itens,observacoes):{campos,itens,observacoes}
  const estruturado=body.tipo==='prescricao'?complementarPrescricao(inicial.campos,inicial.itens,inicial.observacoes):inicial
- return NextResponse.json({...estruturado,terapias:body.tipo==='prescricao'?classificarTerapias(itens):[],fcAfericoes,paAfericoes},{headers:{'Cache-Control':'no-store'}})
+ return NextResponse.json({...estruturado,terapias:body.tipo==='prescricao'?classificarTerapias(itens):[],fcAfericoes,paAfericoes,fcSerie,paSerie,frSerie,spo2Serie,tempSerie,glicemiaSerie,diureseSerie,vmParametrosP6},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
 }

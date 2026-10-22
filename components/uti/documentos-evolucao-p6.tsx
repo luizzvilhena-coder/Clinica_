@@ -1,7 +1,6 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,doseDva,PROBLEMAS,condutasAutomaticas} from '@/lib/uti'
-import {downloadEvolucaoModeloPdf,downloadTextPdf} from '@/lib/pdf-download'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 type Extra=LeitoState&{hdaP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
 type Sec={heading:string;lines:string[]}
@@ -36,10 +35,4 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string):Sec[]{
  add('PENDÊNCIAS',...unicas.map(p=>[p.nome,p.prazo?'SOLICITADA EM '+p.prazo:'',p.detalhe].filter(Boolean).join(' — ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('CONDUTAS',...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...(s.condutas||[]))
  return secoes.map(sec=>({heading:sec.heading.toLocaleUpperCase('pt-BR'),lines:sec.lines.map(line=>'- '+line.split(/\r?\n/).map(t=>t.trim().replace(/^[-•]\s*/, '')).filter(Boolean).join(' ').toLocaleUpperCase('pt-BR'))}))
-}
-export function DocumentosEvolucaoP6({s,hoje,numero,premium,setor}:{s:LeitoState;hoje:string;numero:number;premium:boolean;setor:string}){
- const sections=()=>montarEvolucaoP6(s,hoje,setor)
- const copiar=async()=>{const texto=sections().map(sec=>sec.heading+'\n'+sec.lines.join('\n')).join('\n\n');try{await navigator.clipboard.writeText(texto);alert('EVOLUÇÃO COPIADA COM ESPAÇAMENTO ENTRE TÓPICOS')}catch{alert('NÃO FOI POSSÍVEL COPIAR. VERIFIQUE A PERMISSÃO DA ÁREA DE TRANSFERÊNCIA.')}}
- const pdf=()=>downloadEvolucaoModeloPdf('evolucao-leito-'+numero+'-'+hoje+'.pdf',{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,peso:s.peso,admissaoHospital:s.admissaoHospital,admissaoSetor:setor,diag:s.diag},numero,hoje,setor,sections())
- return <div className="mb-3 rounded-lg border p-3"><strong className="text-sm">DOCUMENTOS DO LEITO {String(numero).padStart(2,'0')}</strong><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className="col-span-2 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>void copiar()}>COPIAR EVOLUÇÃO COMPLETA</button>{premium&&<button type="button" className="col-span-2 rounded-md border px-3 py-2 text-xs font-semibold" onClick={pdf}>BAIXAR PDF DA EVOLUÇÃO PREMIUM</button>}</div></div>
 }

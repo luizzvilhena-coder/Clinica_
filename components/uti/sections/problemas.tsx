@@ -8,20 +8,21 @@ import {
   computeAutoPendencias,
   pendenciasAutomaticasP6,
   computeAutoProblems,
-  condutasAutomaticas,
   detalheLaboratorialProblema,
   alertaRestricaoHidrica,
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
-  procedimentoAmanha,
   setGrowingList,
+  type MetaP6,
+  type MetaP6Status,
 } from '@/lib/uti'
 import { cn } from '@/lib/utils'
 import { Alert, Checkbox, Field, Section, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { NumberedList } from './prescricao'
 import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
+import { CondutasEditor } from '../condutas-editor'
 
 const AutoTag = () => (
   <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
@@ -260,7 +261,6 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   const auto = computeAutoProblems(s)
   const alertasHidricos=alertaRestricaoHidrica(s)
-  const procAmanha = procedimentoAmanha(s, hoje)
   const n = (v: string) => {
     const x = Number(v.replace(',', '.'))
     return Number.isFinite(x) ? x : null
@@ -284,7 +284,6 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
-          const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
             <li key={p.k} className={catalogoProblemas || ativo ? 'flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1.5 bg-sky-100/50 dark:bg-sky-950/30' : 'hidden'}>
@@ -330,9 +329,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
               {ativo && !manejado && alerta && (
                 <div className="pb-2 pl-8">
                   <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
-                    {p.k === 'procedimento' && procAmanha
-                      ? `Procedimento amanhã (${formatBR(s.procData)}): ${alerta.toLowerCase()}`
-                      : alerta}
+                    {alerta}
                   </div>
                 </div>
               )}
@@ -383,28 +380,31 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 }
 
 export function Metas({ s, update }: SectionProps) {
-  type MetaP6={id:string;descricao:string;data:string;alcancada:boolean}
-  const atual=s as typeof s & {metasHistoricoP6?:MetaP6[]}
-  const metas=atual.metasHistoricoP6||[]
-  const alterar=(id:string, patch:Partial<MetaP6>)=>update(st=>({...st,metasHistoricoP6:((st as typeof atual).metasHistoricoP6||[]).map(m=>m.id===id?{...m,...patch}:m)}))
-  return <Section index={10} title="Metas">
+  const planos=s.metasHistoricoP6||[]
+  const status:MetaP6Status[]=['Planejada','Em andamento','Alcançada','Não alcançada','Suspensa']
+  const normalizar=(m:MetaP6):MetaP6=>({...m,categoria:m.categoria||'Clínica',prazo:m.prazo||'',status:m.status||(m.alcancada?'Alcançada':'Planejada'),plano:m.plano||'',observacoes:m.observacoes||''})
+  const alterar=(id:string,patch:Partial<MetaP6>)=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).map(m=>m.id===id?{...m,...patch,...(patch.status?{alcancada:patch.status==='Alcançada'}:{})}:m)}))
+  const adicionar=()=>update(st=>({...st,metasHistoricoP6:[...(st.metasHistoricoP6||[]),{id:`${Date.now()}`,descricao:'',data:new Date().toLocaleDateString('en-CA'),alcancada:false,categoria:'Clínica',indicador:'',linhaBase:'',alvo:'',valorAtual:'',unidade:'',prazo:'',status:'Planejada',plano:'',observacoes:''}]}))
+  return <Section index={10} title="Plano de cuidado">
     <div className="space-y-2">
-      {metas.map((m,i)=><div key={m.id} className="rounded border border-border p-2">
-        <div className="mb-1 flex items-center gap-2 text-xs"><strong>{i+1}.</strong><label className="flex items-center gap-1"><input type="checkbox" checked={m.alcancada} onChange={e=>alterar(m.id,{alcancada:e.target.checked})}/>Meta alcançada</label><span className="text-muted-foreground">{m.alcancada?'ALCANÇADA':'PENDENTE'}</span></div>
-        <textarea aria-label={'Descrição da meta '+(i+1)} className="w-full rounded border bg-background p-2 text-xs" rows={2} value={m.descricao} onChange={e=>alterar(m.id,{descricao:e.target.value})}/>
-        <label className="flex items-center gap-2 text-xs">Inclusão <input type="date" className="rounded border bg-background p-1" value={m.data} onChange={e=>alterar(m.id,{data:e.target.value})}/></label>
-      </div>)}
-      <button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={()=>update(st=>({...st,metasHistoricoP6:[...((st as typeof atual).metasHistoricoP6||[]),{id:Date.now().toString(36),descricao:'',data:new Date().toLocaleDateString('en-CA'),alcancada:false}]}))}>+ Adicionar meta</button>
+      {planos.map((raw,i)=>{const m=normalizar(raw);return <details key={m.id} className="rounded-md border border-emerald-700/25 bg-emerald-50/40 p-2 dark:bg-emerald-950/15">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{m.descricao||`Plano de cuidado ${i+1}`}</span><span className="rounded-full bg-emerald-700/10 px-2 py-1">{m.status}</span></summary>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="text-[11px] font-medium">Área<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.categoria} onChange={e=>alterar(m.id,{categoria:e.target.value})}>{['Clínica','Ventilatória','Hemodinâmica','Neurológica','Infecciosa','Renal','Nutricional','Mobilidade','Alta / transição','Outra'].map(x=><option key={x}>{x}</option>)}</select></label>
+          <label className="text-[11px] font-medium">Status<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.status} onChange={e=>alterar(m.id,{status:e.target.value as MetaP6Status})}>{status.map(x=><option key={x}>{x}</option>)}</select></label>
+          <label className="col-span-2 text-[11px] font-medium">Necessidade / problema prioritário<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={2} value={m.descricao} onChange={e=>alterar(m.id,{descricao:e.target.value})} placeholder="Problema ou necessidade atual"/></label>
+          <label className="col-span-2 text-[11px] font-medium">Plano de cuidado / ações<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={2} value={m.plano||''} onChange={e=>alterar(m.id,{plano:e.target.value})} placeholder="Ações acordadas pela equipe para este cuidado"/></label>
+          <label className="text-[11px] font-medium">Reavaliar em<input type="date" className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.prazo||''} onChange={e=>alterar(m.id,{prazo:e.target.value})}/></label>
+          <label className="text-[11px] font-medium">Evolução do plantão<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={1} value={m.observacoes||''} onChange={e=>alterar(m.id,{observacoes:e.target.value})} placeholder="Atualização breve"/></label>
+        </div>
+        <button type="button" className="mt-2 rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir plano</button>
+      </details>})}
+      <button type="button" className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold text-white" onClick={adicionar}>+ Adicionar plano de cuidado</button>
     </div>
   </Section>
 }
 
-export function Condutas({s,update,setor='UTI'}:SectionProps & {setor?:string}){
- const automaticas=condutasAutomaticas(s,setor).filter(t=>s.condutasEditadas?.[t]!=='')
- const manuais=(s.condutas||[]).filter(Boolean)
- const salvar=(lista:string[])=>update(st=>({...st,condutas:lista.filter(Boolean)}))
- return <Section index={9} title="Condutas"><div className="space-y-2">
- {automaticas.map((texto,i)=><div key={texto} className="flex items-start gap-2"><span className="w-6 shrink-0 pt-2 text-xs">{i+1}.</span><div className="min-w-0 flex-1"><TextArea compact aria-label={'Conduta automática '+(i+1)} value={s.condutasEditadas?.[texto]??texto} onChange={v=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:v}}))}/></div><button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>update(st=>({...st,condutasEditadas:{...st.condutasEditadas,[texto]:''}}))}>Excluir</button></div>)}
- {[...manuais,''].map((texto,i)=><div key={i} className="flex items-start gap-2"><span className="w-6 shrink-0 pt-2 text-xs">{automaticas.length+i+1}.</span><textarea aria-label={'Conduta '+(automaticas.length+i+1)} rows={2} placeholder="Digite ou cole uma conduta..." className="min-w-0 flex-1 rounded border bg-background p-2 text-xs" value={texto} onChange={ev=>{const v=ev.target.value;if(i===manuais.length){if(v.trim())salvar([...manuais,v])}else salvar(manuais.map((x,j)=>j===i?v:x))}}/>{i<manuais.length&&<button type="button" className="rounded border border-red-500/40 px-2 py-1 text-xs text-red-600" onClick={()=>salvar(manuais.filter((_,j)=>j!==i))}>Excluir</button>}</div>)}
- </div></Section>
+export function Condutas({s,update}:SectionProps & {setor?:string}){
+ return <Section index={9} title="Condutas"><CondutasEditor value={s.condutas||[]} onSave={texto=>update(st=>({...st,condutas:texto===''?[]:texto.split('\n')}))}/></Section>
 }
+

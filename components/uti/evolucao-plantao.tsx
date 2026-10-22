@@ -209,12 +209,25 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   return concordancia(sections.join('. ') + '.',s.sexo)
 }
 
-export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
+export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number) {
+  downloadTextPdf('evolucao-modelo-corrido-leito-'+numero+'-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+String(numero).padStart(2,'0'),[
+    {heading:'LEITO '+String(numero).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data)]},
+  ])
+}
+
+export function EvolucaoPlantaoButton({ plantao, states, premium }: { plantao: Plantao; states: Record<number,LeitoState>; premium: boolean }) {
   const gerar = () => {
-    const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data,plantao.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
+    const sections=Array.from({length:10},(_,index)=>{
+      const numero=index+1
+      const data=states[numero]||loadLeito(numero)?.data
+      if(!data||!String(data.nomeCompleto||data.iniciais||data.diag||'').trim())return null
+      return {heading:'LEITO '+String(numero).padStart(2,'0')+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
+    }).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
     downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
   }
+
+  if (!premium) return null
 
   return (
     <button

@@ -315,7 +315,7 @@ export function Painel() {
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
-              <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-[0.16em] text-emerald-100 sm:text-[10px] sm:tracking-[0.2em]">UTI ADULTO · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
+              <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">UTI ADULTO · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
               <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Profissional</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">{profissional.trim()||'Profissional não informado'}</p></div>

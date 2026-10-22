@@ -817,3 +817,56 @@
 .dark .p6-resumo-azul .p6-resumo-popup select {
   background-color: #102d49 !important;
 }
+
+/* Contraste do Ir Para no modo escuro para todas as paletas.
+   As regras claras acima são intencionais para o modo claro, mas não podem
+   deixar texto claro sobre superfícies brancas quando o tema escuro está ativo. */
+.dark .p6-ir-para {
+  background: rgba(0, 0, 0, .72) !important;
+  color: #e6edf0 !important;
+}
+.dark .p6-ir-para > section,
+.dark .p6-ir-para-azul > section,
+.dark .p6-ir-para-turquesa > section {
+  background: #101c21 !important;
+  color: #e6edf0 !important;
+  border-color: #34464e !important;
+}
+.dark .p6-ir-para :is(h2,h3,h4,p,span,label,strong) {
+  color: #e6edf0;
+}
+.dark .p6-ir-para input,
+.dark .p6-ir-para textarea,
+.dark .p6-ir-para select,
+.dark .p6-ir-para article,
+.dark .p6-ir-para article details,
+.dark .p6-ir-para button:not(.bg-primary),
+.dark .p6-ir-para [class*="bg-background"],
+.dark .p6-ir-para [class*="bg-muted"],
+.dark .p6-ir-para [class*="bg-teal"],
+.dark .p6-ir-para [class*="bg-sky"] {
+  background-color: #17252b !important;
+  color: #e6edf0 !important;
+  border-color: #34464e !important;
+}
+.dark .p6-ir-para button.bg-primary,
+.dark .p6-ir-para [aria-current="true"] {
+  background-color: #287f89 !important;
+  color: #ffffff !important;
+  border-color: #4ba9b3 !important;
+}
+.dark .p6-ir-para ::placeholder {
+  color: #a7b8bd !important;
+  opacity: 1;
+}
+.dark .p6-ir-para [data-guia-leito]:nth-child(odd) {
+  background-color: #172d31 !important;
+  border-color: #3c8f87 !important;
+}
+.dark .p6-ir-para [data-guia-leito]:nth-child(even) {
+  background-color: #172b3b !important;
+  border-color: #3f83bb !important;
+}
+.dark .p6-ir-para [data-guia-leito] h4 {
+  color: #f1f7f8 !important;
+}

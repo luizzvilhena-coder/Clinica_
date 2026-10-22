@@ -1,5 +1,5 @@
 import {cookies} from 'next/headers'
-import {validPremiumCookie} from '../premium/route'
+import {validPremiumCookie} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
 type RecordData={nomeCompleto:string;prontuario?:string;dataNascimento?:string;idade?:string;diag?:string;antecedentes?:string;alergias?:string;admissaoHospital?:string;admissaoSetor?:string;observacoes?:string}

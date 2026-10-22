@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
 import { calcTfg, diffDays } from '@/lib/uti'
 type Registro = { id:string; nome:string; data:string; local:string; debito:string; aspecto:string; revisao:string; justificativa:string; retirado?:string }
@@ -15,6 +16,10 @@ const grupos:Record<string,string[]> = {
 }
 const inp='w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs'
 const lbl='block text-[10px] text-muted-foreground mb-1'
+function IconeDispositivo({nome}:{nome:string}){
+ const Icon=/SVD|Cistostomia|Nefrostomia|Duplo J|Ureterostomia/i.test(nome)?Droplets:/CVC|PICC|Port-a-Cath|Acesso|Cateter arterial|Shilley|Permcath|ECMO/i.test(nome)?Syringe:/TOT|TQT|Dreno torácico|Pigtail/i.test(nome)?Wind:/DVE|DVP|lombar|PIC|subgaleal/i.test(nome)?Brain:/SNE|SNG|nasojejunal|Gastrostomia|Jejunostomia|Colostomia|Ileostomia/i.test(nome)?Utensils:/dreno|penrose|portovac|jackson|blake/i.test(nome)?Droplets:Activity
+ return <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon aria-hidden="true" size={24} strokeWidth={2.4}/></span>
+}
 function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="mt-1 text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb'}){
@@ -37,8 +42,8 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Escolha nome="Dispositivo" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
  <button type="button" className="rounded bg-primary px-2 py-1.5 text-primary-foreground" onClick={inserir}>+ Adicionar</button>
  </div>
- <div className="mt-2 grid grid-cols-2 gap-1.5">{registros.map(r=><div key={r.id} className={`min-w-0 rounded border border-border p-1.5 ${expandido===r.id?'col-span-2':''}`}>
- <button type="button" className="w-full min-w-0 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><strong className="block truncate text-xs">{r.nome} · {r.retirado?'Retirado':'Em uso'}</strong><span className="block truncate text-[10px] text-muted-foreground">{r.local||r.data||'Toque para editar'}</span></button>
+ <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{registros.map(r=><div key={r.id} className={`min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'col-span-full ring-2 ring-primary/25':''}`}>
+ <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-2.5 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><IconeDispositivo nome={r.nome}/><span className="min-w-0 flex-1"><strong className="block truncate text-sm font-bold">{r.nome}</strong><span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.retirado?'Retirado':r.local||r.data||'Em uso · toque para editar'}</span></span><span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground">{expandido===r.id?'⌃':'⌄'}</span></button>
  {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2 [&>*]:min-w-0">
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
  <Campo nome="Local / lado" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>
