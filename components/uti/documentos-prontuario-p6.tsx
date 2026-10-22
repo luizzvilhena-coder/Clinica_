@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { LeitoState } from '@/lib/uti'
-import { downloadModeloOficialPdf, downloadModeloOficialPng } from '@/lib/pdf-download'
 import { APAC_EXAMES_SUS, type ApacExameSus } from '@/lib/apac-exames'
 
 type Props = { s: LeitoState; update: (fn: (s: LeitoState) => LeitoState) => void; numero: number; hoje: string }
@@ -87,50 +86,159 @@ function defaultsFor(s: LeitoState, numero: number, hoje: string): Record<string
   const persisted = documentosState(s)
   return { hospital:'HOSPITAL MODELO', paciente:value(s,'nomeCompleto')||value(s,'iniciais'), prontuario:value(s,'prontuario'), cns:'', nascimento:value(s,'dataNascimento'), sexo:value(s,'sexo'), raca:'', etnia:'', mae:'', telefone:'', responsavel:'', telefoneResponsavel:'', endereco:'', municipio:'', ibge:'', uf:'PA', cep:'', sintomas:value(s,'diag'), justificativa:value(s,'diagSecundaria'), exames:value(s,'outrosLaboratorios'), diagnostico:value(s,'diag'), cidPrincipal:persisted.cidSelecionado||value(s,'cid'), cidSecundario:'', cidAssociado:'', procedimento:persisted.procedimentoNome||value(s,'procedimento'), codigoProcedimento:persisted.procedimentoCodigo||value(s,'procedimento'), setor:'UTI '+String(numero).padStart(2,'0'), carater:'', numeroDocProfissional:'', prescritor:'LUIZ CARLOS VILHENA BATALHA FILHO', emissao:hoje, conselho:'CRM-PA 20344', servico:'', classe:'', quantidade:'1', observacoes:'', cnsProfissional:'', executante:'UTI ADULTO' }
 }
+type FormMark = { id: string; label: string; x: number; y: number; w: number; h: number; text: string; fontSize: number }
+const FORM_WIDTH = 1653
+const FORM_HEIGHT = 2339
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
 function ModeloOficialEditavel({
   type,
   values,
   onChange,
+  numero,
 }: {
   type: 'AIH' | 'APAC'
   values: Record<string, string>
   onChange: (key: string, value: string) => void
+  numero: number
 }) {
   const fields = type === 'AIH' ? AIH_FIELDS : APAC_FIELDS
-  return (
-    <div className="overflow-auto rounded-md border bg-slate-100 p-1">
-      <div className="relative min-w-[760px]">
-        <img
-          src={type === 'AIH' ? '/documentos/aih-original.svg' : '/documentos/apac-original.svg'}
-          alt={'Modelo oficial ' + type + ' editável'}
-          className="block w-full"
-        />
-        {fields.map((field) => {
-          const style = {
-            left: (field.x * 100) + '%',
-            top: (field.y * 100) + '%',
-            width: (field.w * 100) + '%',
-            height: ((field.h || 0.016) * 100) + '%',
+  const image = type === 'AIH' ? '/formularios/aih-original.png' : '/formularios/apac-original.png'
+  const storage = 'p6:formulario-imagem:v1:' + type + ':' + (values.prontuario || values.paciente || 'leito-' + numero)
+  const initialMarks = () => fields.map(field => ({
+    id: field.key,
+    label: field.label,
+    x: field.x,
+    y: field.y,
+    w: field.w,
+    h: field.h || 0.016,
+    text: values[field.key] || '',
+    fontSize: 22,
+  }))
+  const [marks, setMarks] = useState<FormMark[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [ready, setReady] = useState(false)
+  const frame = useRef<HTMLDivElement>(null)
+  const dragging = useRef<{ id: string; dx: number; dy: number } | null>(null)
+  const marksRef = useRef<FormMark[]>([])
+  const valuesRef = useRef(values)
+  const persist = (next: FormMark[]) => {
+    marksRef.current = next
+    setMarks(next)
+    try { localStorage.setItem(storage, JSON.stringify(next)) } catch { setMessage('Não foi possível salvar o rascunho neste dispositivo.') }
+  }
+
+  useEffect(() => {
+    let saved: FormMark[] | null = null
+    try { const raw = localStorage.getItem(storage); if (raw) saved = JSON.parse(raw) } catch { /* usa os valores do leito */ }
+    const next = Array.isArray(saved) ? saved : initialMarks()
+    marksRef.current = next
+    valuesRef.current = values
+    setMarks(next)
+    setReady(true)
+  // The storage key changes only when document type or patient changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storage])
+
+  const valuesSignature = JSON.stringify(values)
+  useEffect(() => {
+    const previous = valuesRef.current
+    const changed = fields.filter(field => previous[field.key] !== values[field.key])
+    valuesRef.current = values
+    if (!changed.length || !marksRef.current.length) return
+    const previousByKey = new Map(changed.map(field => [field.key, previous[field.key] || '']))
+    const next = marksRef.current.map(mark => {
+      if (!previousByKey.has(mark.id) || mark.text !== previousByKey.get(mark.id)) return mark
+      return { ...mark, text: values[mark.id] || '' }
+    })
+    persist(next)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valuesSignature])
+
+  function move(id: string, x: number, y: number) {
+    persist(marksRef.current.map(mark => mark.id === id
+      ? { ...mark, x: clamp(x, 0, 1 - mark.w), y: clamp(y, 0, 1 - mark.h) }
+      : mark))
+  }
+  function onMove(event: PointerEvent<HTMLDivElement>) {
+    if (!dragging.current || !frame.current) return
+    const rect = frame.current.getBoundingClientRect()
+    move(dragging.current.id, (event.clientX - rect.left) / rect.width - dragging.current.dx, (event.clientY - rect.top) / rect.height - dragging.current.dy)
+  }
+  function addAt(x: number, y: number) {
+    const id = 'livre-' + Date.now()
+    persist([...marksRef.current, { id, label: 'Texto livre', x: clamp(x, 0, .70), y: clamp(y, 0, .94), w: .26, h: .04, text: '', fontSize: 22 }])
+    setSelected(id)
+  }
+  async function exportPng() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const img = new Image()
+      img.src = image
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = FORM_WIDTH
+      canvas.height = FORM_HEIGHT
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('Canvas não disponível')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, FORM_WIDTH, FORM_HEIGHT)
+      context.drawImage(img, 0, 0, FORM_WIDTH, FORM_HEIGHT)
+      for (const mark of marksRef.current) {
+        if (!mark.text.trim()) continue
+        const x = mark.x * FORM_WIDTH, y = mark.y * FORM_HEIGHT
+        const maxWidth = mark.w * FORM_WIDTH, maxHeight = mark.h * FORM_HEIGHT
+        let size = clamp(mark.fontSize, 12, 38)
+        const layout = () => {
+          context.font = `${size}px Arial, sans-serif`
+          const lines: string[] = []
+          for (const paragraph of mark.text.split('\n')) {
+            let line = ''
+            for (const word of paragraph.split(/\s+/)) {
+              const next = line ? line + ' ' + word : word
+              if (context.measureText(next).width > maxWidth && line) { lines.push(line); line = word } else line = next
+            }
+            lines.push(line)
           }
-          const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-            onChange(field.key, event.target.value)
-          }
-          const common = {
-            value: values[field.key] || '',
-            onChange: handleChange,
-            placeholder: field.label,
-            'aria-label': field.label,
-            className: 'absolute z-10 rounded border border-teal-700/40 bg-white/75 px-1 text-[8px] leading-tight text-black outline-none focus:border-teal-700 focus:ring-1 focus:ring-teal-600',
-          }
-          return field.area ? (
-            <textarea {...common} style={style} rows={2} />
-          ) : (
-            <input {...common} style={style} />
-          )
-        })}
+          return lines
+        }
+        let lines = layout()
+        while (size > 12 && (lines.length * size * 1.2 > maxHeight || lines.some(line => context.measureText(line).width > maxWidth))) { size--; lines = layout() }
+        if (lines.length * size * 1.2 > maxHeight || lines.some(line => context.measureText(line).width > maxWidth)) throw new Error(`O texto de "${mark.label}" ultrapassa o espaço. Reduza ou revise o conteúdo.`)
+        context.fillStyle = '#111'
+        context.textBaseline = 'top'
+        context.font = `${size}px Arial, sans-serif`
+        lines.forEach((line, index) => context.fillText(line, x, y + index * size * 1.2))
+      }
+      const blob: Blob = await new Promise((resolve, reject) => canvas.toBlob(result => result ? resolve(result) : reject(new Error('Falha ao gerar imagem')), 'image/png'))
+      const href = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = href
+      anchor.download = `${type}-${values.prontuario || 'paciente'}-leito-${numero}.png`
+      anchor.click()
+      setTimeout(() => URL.revokeObjectURL(href), 30000)
+      setMessage('PNG gerado na resolução original. Confira os dados antes de utilizar.')
+    } catch (error) { setMessage('Imagem não gerada: ' + String(error)) } finally { setBusy(false) }
+  }
+
+  return <section className="mt-3 space-y-2">
+    <div className="flex flex-wrap items-center gap-2"><strong>{type} — formulário original preenchível</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => addAt(.12, .30)}>+ Texto livre</button><button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50" disabled={!ready || busy} onClick={() => void exportPng()}>{busy ? 'Gerando...' : 'Baixar PNG preenchido'}</button></div>
+    <p className="text-xs text-muted-foreground">Toque no campo para editar e arraste pela alça azul para ajustar a posição. O fundo é fixo; o rascunho fica salvo neste dispositivo por prontuário.</p>
+    <div ref={frame} className="relative mx-auto w-full max-w-[760px] overflow-hidden border bg-white" style={{ aspectRatio: `${FORM_WIDTH}/${FORM_HEIGHT}`, containerType: 'inline-size', touchAction: dragging.current ? 'none' : 'auto' }} onPointerMove={onMove} onPointerUp={() => { dragging.current = null }} onPointerCancel={() => { dragging.current = null }}>
+      <img src={image} alt={'Formulário oficial ' + type} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+      <div className="absolute inset-0" onClick={event => { if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect(); addAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height) }}>
+        {marks.map(mark => <div key={mark.id} className="absolute flex items-start" style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%`, width: `${mark.w * 100}%`, height: `${mark.h * 100}%`, zIndex: selected === mark.id ? 2 : 1 }} onClick={event => event.stopPropagation()}>
+          <button type="button" aria-label={'Arrastar ' + mark.label} className="h-full shrink-0 bg-blue-700/70 px-0.5 text-[8px] text-white print:hidden" onPointerDown={event => { if (!frame.current) return; const rect = frame.current.getBoundingClientRect(); dragging.current = { id: mark.id, dx: (event.clientX - rect.left) / rect.width - mark.x, dy: (event.clientY - rect.top) / rect.height - mark.y }; event.currentTarget.setPointerCapture(event.pointerId); setSelected(mark.id) }}>⋮</button>
+          <textarea aria-label={mark.label} value={mark.text} rows={1} onFocus={() => setSelected(mark.id)} onChange={event => { const nextText = event.target.value; persist(marksRef.current.map(item => item.id === mark.id ? { ...item, text: nextText } : item)); if (fields.some(field => field.key === mark.id)) onChange(mark.id, nextText) }} className="h-full min-w-0 flex-1 resize-none overflow-hidden bg-transparent p-0 text-black outline-1 outline-transparent focus:bg-white/80 focus:outline-blue-500" style={{ fontSize: `${mark.fontSize / FORM_WIDTH * 100}cqw`, lineHeight: 1.2 }} />
+        </div>)}
       </div>
     </div>
-  )
+    {selected && <div className="flex flex-wrap items-center gap-2 text-xs"><label>Tamanho da fonte <input type="number" min="12" max="38" className="w-16 rounded border px-1 py-2" value={marks.find(mark => mark.id === selected)?.fontSize || 22} onChange={event => persist(marksRef.current.map(mark => mark.id === selected ? { ...mark, fontSize: clamp(Number(event.target.value), 12, 38) } : mark))} /></label><button type="button" className="rounded border px-2 py-1" onClick={() => { persist(marksRef.current.filter(mark => mark.id !== selected)); setSelected(null) }}>Remover campo</button></div>}
+    <p role="status" className="text-xs">{message || 'Confira o alinhamento e os dados antes de usar o formulário.'}</p>
+  </section>
 }
 
 export function ImportadorExtratorP6({ s, update }: { s: LeitoState; update: Props['update'] }) {
@@ -180,9 +288,9 @@ export function DocumentosProntuarioP6({ s, update, numero, hoje }: Props) {
     }
   }
   const apacFiltrados=apacCatalogo.filter(item=>{const termo=apacBusca.trim().toLocaleUpperCase('pt-BR');return !termo||item.codigo.includes(termo)||item.nome.includes(termo)})
-  const gerar=async(kind:'AIH'|'APAC',format:'png'|'pdf')=>{const data={...(kind==='AIH'?aihDefaults:apacDefaults),...overrides[kind]};if(kind==='AIH')data.codigoProcedimento=data.codigoProcedimento||data.procedimento;await (format==='png'?downloadModeloOficialPng(kind.toLowerCase()+'-preenchida-leito-'+numero+'-'+hoje+'.png',kind,data,numero,hoje):downloadModeloOficialPdf(kind.toLowerCase()+'-preenchida-leito-'+numero+'-'+hoje+'.pdf',kind,data,numero,hoje))}
   const area='mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm'
-  return <section className="mb-3 rounded-lg border border-border bg-card p-3"><div className="text-sm font-bold">DOCUMENTOS DO PRONTUÁRIO</div><p className="mt-1 text-xs text-muted-foreground">AIH e APAC têm campos independentes. A identificação do leito preenche os dados do paciente, a data de hoje e o profissional solicitante.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='AIH'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('AIH')}>AIH</button><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='APAC'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('APAC')}>APAC</button><button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={()=>void gerar(type,'png')}>Gerar PNG preenchido</button><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>void gerar(type,'pdf')}>Gerar PDF preenchido</button></div>
+  return <section className="mb-3 rounded-lg border border-border bg-card p-3"><div className="text-sm font-bold">DOCUMENTOS DO PRONTUÁRIO</div><p className="mt-1 text-xs text-muted-foreground">AIH e APAC têm campos independentes. A identificação do leito preenche os dados do paciente, a data de hoje e o profissional solicitante.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='AIH'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('AIH')}>AIH</button><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='APAC'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('APAC')}>APAC</button></div>
     {type==='AIH'?<><div className="relative mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">CID-10<input className={area} value={cidQuery} onChange={e=>{setCidQuery(e.target.value);setCidInfo({procedimentos:[],mensagem:'Selecione um CID para carregar os procedimentos relacionados.'});setOverrides(prev=>({...prev,AIH:{...prev.AIH,cidPrincipal:e.target.value}}))}} placeholder="Digite código ou descrição do CID" autoComplete="off"/>{cidSuggestions.length>0&&<div className="absolute z-30 mt-1 max-h-60 w-[calc(50%-0.25rem)] overflow-auto rounded-md border bg-popover shadow-lg" role="listbox" aria-label="Sugestões de CID-10">{cidSuggestions.map(item=><button key={item.codigo} type="button" role="option" aria-selected={false} className="block w-full border-b px-3 py-2 text-left text-sm hover:bg-accent" onClick={()=>selecionarCid(item)}><strong>{item.codigo}</strong> — {item.nome}</button>)}</div>}</label><label className="text-xs font-semibold">Código do procedimento<input className={area} value={values.codigoProcedimento||''} onChange={e=>{setField('codigoProcedimento',e.target.value);setField('procedimento',e.target.value);persistDocument({aihProcedimentoCodigo:e.target.value,aihProcedimentoNome:e.target.value})}} placeholder="Selecione na lista relacionada ou digite"/></label></div><div className="mt-2 rounded-md border border-teal-700/30 bg-teal-50/60 p-3 text-sm dark:bg-teal-950/20"><div className="font-bold">PROCEDIMENTOS RELACIONADOS AO CID {cidInfo.descricao?'— '+(values.cidPrincipal||'') :''}</div>{cidInfo.descricao&&<p className="mt-1 font-semibold">{cidInfo.descricao}</p>}{cidInfo.procedimentos.length>0?<div className="mt-2 max-h-64 space-y-1 overflow-auto">{cidInfo.procedimentos.map(item=><button key={item.codigo} type="button" className="block w-full rounded border bg-background px-2 py-1.5 text-left text-sm font-semibold" onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}</button>)}</div>:<p className="mt-1 text-sm">{cidInfo.mensagem||'Digite e selecione um CID para ver os procedimentos relacionados.'}</p>}<p className="mt-2 text-xs text-muted-foreground">Catálogo SIGTAP local, competência {competencia||'incluída no catálogo'}.</p></div></>:<div className="mt-2 rounded-md border border-indigo-700/30 bg-indigo-50/60 p-3 text-sm dark:bg-indigo-950/20"><div className="font-bold">EXAMES APAC / SIGTAP — CATÁLOGO SUS</div><p className="mt-1 text-xs text-muted-foreground">Pesquise por nome ou código; a seleção preenche somente o formulário APAC.</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px]"><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={apacBusca} onChange={e=>setApacBusca(e.target.value)} placeholder="Ex.: TOMOGRAFIA DE ABDÔMEN"/><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={competencia} onChange={e=>{setCompetencia(e.target.value);persistDocument({competencia:e.target.value})}} placeholder="Competência AAAAMM"/></div><div className="mt-2 max-h-64 space-y-1 overflow-auto">{apacFiltrados.slice(0,80).map((item:ApacExameSus)=><button key={item.codigo} type="button" className={'block w-full rounded border px-2 py-1.5 text-left text-sm '+(persisted.apacExameSelecionado?.codigo===item.codigo?'border-primary bg-primary/10 font-bold':'bg-background')} onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}<span className="ml-2 text-xs text-muted-foreground">[{item.grupo}]</span></button>)}</div><p className="mt-2 text-[11px] text-muted-foreground">Confirme a competência e o instrumento APAC antes de transmitir.</p></div>}
-    <ModeloOficialEditavel type={type} values={values} onChange={setField}/><div className="mt-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs"><strong>Como funciona:</strong> os dados do paciente vêm da Identificação; os campos podem ser corrigidos aqui e saem preenchidos no documento gerado.</div></section>
+    <ModeloOficialEditavel type={type} values={values} onChange={setField} numero={numero}/><div className="mt-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs"><strong>Como funciona:</strong> os dados do paciente vêm da Identificação; os campos podem ser corrigidos, reposicionados e incluídos antes de baixar o PNG.</div></section>
 }
+
