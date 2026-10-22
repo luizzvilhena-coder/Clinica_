@@ -34,7 +34,7 @@ const BUSCA_TOPICOS_P6 = [
   {label:'SAPS 3 — admissão e pontuação', id:'saps3'},
   {label:'Evolução clínica — HDA, admissão e evolução', id:'18'},
   {label:'Suporte de O2 e ventilatório — O2, IOT, TQT, VM, modo e parâmetros', id:'2'},
-  {label:'Sedação e avaliação neurológica — sedação, RASS, BPS, Glasgow, pupilas, CAM-ICU', id:'3'},
+  {label:'Sedação e avaliação neurológica — sedação, RASS, BPS e Glasgow', id:'3'},
   {label:'Drogas vasoativas e choque — DVA, noradrenalina, vasopressina, dose e vazão', id:'4'},
   {label:'Dispositivos — CVC, SVD, TOT, TQT, drenos, datas e acessos', id:'5'},
   {label:'Dieta e hidratação — dieta, água, hidratação venosa, restrição e balanço', id:'6'},
@@ -78,7 +78,7 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  return merged
 }
 
-export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
+export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium, initialData }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
   const [s, setState] = useState<LeitoState>(createLeito)
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
@@ -187,32 +187,57 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     return()=>root.removeEventListener('keydown',navegarTopicos,true)
   },[open,numero,topicosColunas])
   useEffect(()=>{
+    if(!open)return
     const root=rootRef.current
     if(!root)return
-    const campos=(topic:HTMLDetailsElement)=>Array.from(topic.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el.offsetParent!==null)
+    const frame=window.requestAnimationFrame(()=>{
+      const primeiro=root.querySelector<HTMLDetailsElement>(`details[id="leito-${numero}-topico-1"]`)
+      if(!primeiro)return
+      primeiro.open=true
+      primeiro.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+    })
+    return()=>window.cancelAnimationFrame(frame)
+  },[open,numero])
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const campos=(topic:HTMLDetailsElement)=>{
+      const summary=topic.querySelector<HTMLElement>(':scope > summary')
+      return Array.from(topic.querySelectorAll<HTMLElement>(':scope > summary,button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el===summary||el.getClientRects().length>0)
+    }
     const navegarCampos=(e:KeyboardEvent)=>{
       if(!open||e.key!=='Tab')return
       const alvo=e.target as HTMLElement|null
-      const topic=alvo?.closest('details[id*="-topico-"]') as HTMLDetailsElement|null
+      const topic=alvo?.closest(`details[id^="leito-${numero}-topico-"]`) as HTMLDetailsElement|null
       if(!topic||!root.contains(topic))return
-      const grid=topic.parentElement
-      if(!grid)return
-      const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
+      const topics=Array.from(root.querySelectorAll<HTMLDetailsElement>(`details[id^="leito-${numero}-topico-"]`))
       const index=topics.indexOf(topic)
       if(index<0)return
+      if(!topic.open){
+        topic.open=true
+        if(!e.shiftKey){
+          e.preventDefault()
+          window.requestAnimationFrame(()=>{const primeiro=campos(topic)[1]||campos(topic)[0];primeiro?.focus({preventScroll:true})})
+        }
+        return
+      }
       const lista=campos(topic)
       const pos=alvo?lista.indexOf(alvo):-1
+      if(pos<0)return
       const saindoFrente=!e.shiftKey&&pos===lista.length-1
-      const saindoTras=e.shiftKey&&(pos===0||alvo===topic.querySelector(':scope > summary'))
-      if((saindoFrente||saindoTras)&&lista.length){
-        const next=index+(e.shiftKey?-1:1)
-        if(next<0||next>=topics.length)return
-        e.preventDefault()
-        topics.forEach((item,i)=>{item.open=i===next})
-        const destino=topics[next]
-        destino.scrollIntoView({behavior:'smooth',block:'nearest'})
-        window.requestAnimationFrame(()=>{const primeiro=campos(destino)[0]||destino.querySelector<HTMLElement>(':scope > summary');primeiro?.focus({preventScroll:true})})
-      }
+      const saindoTras=e.shiftKey&&pos===0
+      if(!saindoFrente&&!saindoTras)return
+      const next=index+(e.shiftKey?-1:1)
+      if(next<0||next>=topics.length)return
+      e.preventDefault()
+      topics.forEach((item,i)=>{item.open=i===next})
+      const destino=topics[next]
+      destino.scrollIntoView({behavior:'smooth',block:'nearest'})
+      window.requestAnimationFrame(()=>{
+        const destinoCampos=campos(destino)
+        const primeiro=e.shiftKey?destinoCampos[destinoCampos.length-1]:destinoCampos[1]||destinoCampos[0]
+        primeiro?.focus({preventScroll:true})
+      })
     }
     root.addEventListener('keydown',navegarCampos,true)
     return()=>root.removeEventListener('keydown',navegarCampos,true)
@@ -232,6 +257,13 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const dirtyRef = useRef(false)
   const stateRef = useRef(s)
   stateRef.current = s
+
+  useEffect(()=>{
+    if(!initialData||dirtyRef.current||sendingRef.current)return
+    const remoto=normalizarLeito(initialData)
+    setState(remoto)
+    stateRef.current=remoto
+  },[initialData])
 
   useEffect(() => {
     let cancelled = false

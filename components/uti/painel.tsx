@@ -69,6 +69,7 @@ export function Painel() {
   const [guiaAberta,setGuiaAberta]=useState(false)
   const [buscarTodosAberta,setBuscarTodosAberta]=useState(false)
   const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
+  const dbGeracaoRef = useRef<number | null>(null)
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
     if(document.querySelector('[aria-label="Fechar pendências e pareceres tocando fora"]')){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();setNavegador(false);return}
@@ -106,6 +107,29 @@ export function Painel() {
     return () => window.removeEventListener('keydown', atalhos, true)
   }, [navegador, leitoSelecionado, leitoAtivo])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(!d?.numero||!d.dados)return;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
+  useEffect(()=>{
+    let ativo=true
+    const carregarLeitos=async()=>{
+      try{
+        const response=await fetch('/api/leito?todos=1',{cache:'no-store'})
+        if(!response.ok)throw Error('Falha ao carregar os leitos')
+        const json=await response.json()
+        if(!ativo||!Array.isArray(json.leitos))return
+        const remoteGeracao=Number(json.geracao)||null
+        const painelMudou=dbGeracaoRef.current!==null&&remoteGeracao!==null&&remoteGeracao!==dbGeracaoRef.current
+        dbGeracaoRef.current=remoteGeracao
+        setEstadosLeitos(prev=>{
+          const next= painelMudou ? {} : {...prev}
+          for(const row of json.leitos as Array<{numero:number;dados?:LeitoState}>){
+            if(Number.isInteger(row.numero)&&row.dados&&typeof row.dados==='object'&&Object.keys(row.dados).length>0)next[row.numero]=row.dados
+          }
+          return next
+        })
+      }catch{}
+    }
+    void carregarLeitos()
+    return()=>{ativo=false}
+  },[geracao])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
@@ -203,7 +227,7 @@ export function Painel() {
     finally {setTransferindo(false)}
   }
 
-  const dadosLeito = (n: number) => loadLeito(n)?.data ?? null
+  const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n)?.data ?? null
   const abrirNavegador = () => {
     const destino = leitoAtivo ?? leitoSelecionado ?? 1
     setLeitoSelecionado(destino)
@@ -265,7 +289,7 @@ export function Painel() {
     const mesmoLeito = leitoAtivo === n
     setLeitoAtivo(n)
     setLeitoSelecionado(n)
-    setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
+    setIniciaisAtivas(estadosLeitos[n]?.iniciais ?? loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
     // O clique no número sempre leva ao leito; se ele já estiver aberto,
     // leva ao tópico aberto (ou abre a Identificação como ponto de entrada).
@@ -355,7 +379,7 @@ export function Painel() {
         <div className="col-span-2 mb-2 flex flex-wrap gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('duasColunas');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','duasColunas')}}>Grade 2×5 (padrão)</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos-v2','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos-v2','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','grade')}}>Leitos em grade</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
-          <LeitoCard premium={premium} key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
+          <LeitoCard premium={premium} key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?estadosLeitos[next]?.iniciais??loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
         </section>
@@ -363,7 +387,7 @@ export function Painel() {
         {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
         <button type="button" onClick={()=>{const leito=document.querySelector<HTMLElement>('article[id^="leito-"] button[aria-expanded="true"]')?.closest('article');if(leito){const abertos=Array.from(leito.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"][open]'));if(abertos.length){abertos[abertos.length-1].open=false;leito.querySelectorAll('[data-p6-fechar-origem]').forEach(el=>el.remove());return}const botao=leito.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');if(botao){botao.click();return}}setNavegador(false)}} aria-label="Retornar em cascata" className="fixed bottom-[76px] right-4 z-30 flex items-center gap-2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-4 text-base font-bold text-primary shadow-lg backdrop-blur sm:hidden"><span aria-hidden="true">↩</span> RETORNAR</button>
         <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="fixed bottom-5 left-4 z-30 rounded-full bg-primary px-6 py-4 text-base font-bold text-primary-foreground shadow-lg">PENDÊNCIAS E PARECERES</button>
-        {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
+        {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
         <GuiaPacientes aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         <GuiaBuscarTodos aberta={buscarTodosAberta} onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta}/>
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto</span>
