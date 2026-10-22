@@ -2,7 +2,7 @@ import { FotoClinica } from '../foto-clinica'
 import { downloadPrescricaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
 import { useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
-import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao } from '@/lib/uti'
+import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, prescricaoItemOculto, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
@@ -86,11 +86,11 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
  const escolhas=s.prescEscolhas||{}
   const [ocultarSOS,setOcultarSOS]=useState(true),[ocultarACM,setOcultarACM]=useState(true),[lote,setLote]=useState(''),[conferir,setConferir]=useState<string[]>([]),[alertas,setAlertas]=useState<string[]>([]),[decisoes,setDecisoes]=useState<Record<number,'revisar'|'manter'|'editar'|'ignorar'>>({})
   const ocultos = s.prescOcultos || []
-  const auto = prescricaoAuto(s).filter(item => !ocultos.includes(item))
+  const auto = prescricaoAuto(s).filter(item => !prescricaoItemOculto(item, ocultos))
   const manuais = s.prescManual.filter((item) => item.trim() !== '')
   const hidratacao = s.hidroVia ? `Hidratação ${s.hidroVia === 'venosa' ? 'Venosa' : 'Oral/Gavagem'}${s.hidroSol ? `: ${s.hidroSol}` : ''}${s.hidroDoseMl ? ` — ${s.hidroDoseMl} mL por administração` : ''}${s.hidroIntervaloH ? ` a cada ${s.hidroIntervaloH}h` : ''}${s.hidroVol ? ` — ${s.hidroVol} ml/24h` : ''}${s.hidroMlH ? ` — ${s.hidroMlH} ml/h` : ''}` : ''
   const autoComHidratacaoBase = hidratacao && !auto.some(x => x.startsWith('Hidratação')) ? [...auto, hidratacao] : auto
-  const autoComHidratacao = autoComHidratacaoBase.filter(item => !ocultos.includes(item))
+  const autoComHidratacao = autoComHidratacaoBase.filter(item => !prescricaoItemOculto(item, ocultos))
   const pares=autoComHidratacao.flatMap((a,i)=>manuais.map((m,j)=>({a,m,i,j})).filter(p=>p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]===p.m.toLowerCase().trim().split(' ')[0] && p.a!==p.m))
   const removidosA=pares.filter(p=>escolhas[p.i+'-'+p.j]==='prescricao').map(p=>p.a)
   const removidosM=pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m)
@@ -101,7 +101,7 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
   const todos = itens.filter(v=>visivel(v)).map(resumirPrescricao).filter(semOcultos)
   const todosVisual=[
     ...autoComHidratacao.filter(v=>!removidosA.includes(v)&&visivel(v)&&semOcultos(v)).map(texto=>({texto:resumirPrescricao(texto),origem:'tópico'})),
-    ...manuais.filter(v=>!removidosM.includes(v)&&visivel(v)&&semOcultos(v)).map(texto=>({texto:resumirPrescricao(texto),origem:'adicionada'})),
+    ...s.prescManual.map((texto,index)=>({texto,index})).filter(item=>item.texto.trim()&&!removidosM.includes(item.texto)&&visivel(item.texto)&&semOcultos(item.texto)).map(item=>({texto:resumirPrescricao(item.texto),origem:'adicionada',index:item.index})),
   ]
   const gerarModeloPrescricao=()=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
@@ -120,11 +120,17 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
     }
   }
   const medicamentosAtivos=[...autoComHidratacao,...manuais].filter(Boolean)
-  const removerItemDaPrescricao = (texto: string) => update(old => {
-    const autoOriginal = autoComHidratacao
-    const autoAlvo = autoOriginal.find(item => resumirPrescricao(item) === texto || item === texto)
-    if (autoAlvo) return { ...old, prescOcultos: [...new Set([...(old.prescOcultos || []), autoAlvo])] }
-    return { ...old, prescManual: old.prescManual.filter(item => resumirPrescricao(item) !== texto && item !== texto) }
+  const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number }) => update(old => {
+    // A linha verde é uma prescrição adicionada/colada: remova somente aquela
+    // posição, mesmo que exista um item automático com o mesmo nome.
+    if(item.origem==='adicionada' && item.index!==undefined){
+      return { ...old, prescManual: old.prescManual.filter((_,index)=>index!==item.index) }
+    }
+    // A linha azul vem de um tópico: mantenha o tópico e registre a ocultação
+    // no estado persistido para não reaparecer após salvar ou recarregar.
+    const autoAlvo = autoComHidratacao.find(value => resumirPrescricao(value) === item.texto || value === item.texto)
+    if(autoAlvo) return { ...old, prescOcultos: [...new Set([...(old.prescOcultos || []), autoAlvo])] }
+    return old
   })
   const alergias=s.alergias.split(/[\n,;]+/).map(x=>normalizarChecagem(x.replace(/^\s*(?:ALERGIA(?:S)?\s*(?:A|:)?|ALERGICO(?:S)?\s*A|ALERGICA(?:S)?\s*A|ANAFILAXIA\s*A)\s*/,''))).filter(x=>x.length>=3)
   const alergiasComCorrespondencia=alergias.flatMap(alergia=>medicamentosAtivos.filter(item=>{
@@ -159,7 +165,7 @@ export function Prescricao({ s, set, update, hoje }: SectionProps) {
             {todosVisual.map((item, i) => (
               <li key={i} className={'flex gap-2 rounded border px-1.5 py-1 '+(item.origem==='tópico'?(i%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35'):(i%2===0?'border-emerald-300/80 bg-emerald-50/90 dark:border-emerald-800/80 dark:bg-emerald-950/25':'border-emerald-400/90 bg-emerald-100/90 dark:border-emerald-700/90 dark:bg-emerald-900/35'))}>
                 <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i + 1}.</span>
-                <span className="min-w-0 flex-1">{item.texto}</span><button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item.texto)}>×</button>
+                <span className="min-w-0 flex-1">{item.texto}</span><button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
               </li>
             ))}
           </ol>

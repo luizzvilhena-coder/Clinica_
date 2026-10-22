@@ -416,7 +416,7 @@ export function Painel() {
               </div>
                 <div className="rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
-                  {(()=>{const ocultos=resumo.prescOcultos||[];const itens=[...prescricaoAuto(resumo).filter(x=>!ocultos.includes(x)),...(resumo.prescManual||[])].filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
+                  {(()=>{const itens=[...prescricaoAuto(resumo),...(resumo.prescManual||[])].filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-1 pl-4 text-[10px] lg:text-sm leading-[1.3] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
                 </div>

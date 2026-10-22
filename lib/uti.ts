@@ -771,6 +771,11 @@ export function itemDeHorario(v:string):boolean {
  const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
  return /\b(BIC|INFUSAO CONTINUA|CONTINUO|VAZAO|APRAZAMENTO)\b|ML\s*\/\s*H|\b(?:[468]|12|24)\s*\/\s*(?:[468]|12|24)\s*H?\b|A CADA\s+\d+\s*H|\b\d{1,2}:\d{2}\b/.test(t)
 }
+const chavePrescricao=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR')
+export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):boolean {
+ const chave=chavePrescricao(item)
+ return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave)
+}
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
@@ -817,7 +822,7 @@ export function prescricaoAuto(s: LeitoState): string[] {
   // Itens automáticos removidos na prescrição ficam ocultos em todas as
   // visualizações derivadas (tópico, Ir para e resumo interativo).
   const ocultos = s.prescOcultos || []
-  return itens.filter(item => !ocultos.includes(item))
+  return itens.filter(item => !prescricaoItemOculto(item, ocultos))
 }
 
 /** Keeps exactly one trailing empty slot so the list grows as the user types. */
