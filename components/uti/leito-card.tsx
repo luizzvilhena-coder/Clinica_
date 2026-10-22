@@ -584,7 +584,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar prontuário · 60 dias</button>
-            <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
+            <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>{const detalhes=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel details');if(detalhes)detalhes.open=true;void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}}>Consultar histórico</button>
           </div>
           <details className="mt-1">
             <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Selecionar prontuário salvo / recuperar paciente</summary>
