@@ -401,7 +401,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
-  useEffect(()=>{window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
+  useEffect(()=>{if(!readyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
   const clear = useCallback(async () => {
     if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}

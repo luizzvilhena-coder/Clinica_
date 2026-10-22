@@ -106,7 +106,7 @@ export function Painel() {
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
   }, [navegador, leitoSelecionado, leitoAtivo])
-  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(!d?.numero||!d.dados)return;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
+  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(!d?.numero||!d.dados)return;const preenchido=(x:LeitoState)=>Boolean(x.nomeCompleto?.trim()||x.iniciais?.trim()||x.prontuario?.trim()||x.diag?.trim()||x.prescManual?.some(Boolean)||x.atbs?.length||x.labHistory?.length);setEstadosLeitos(prev=>{const anterior=prev[d.numero];if(preenchido(anterior||({} as LeitoState))&&!preenchido(d.dados))return prev;return {...prev,[d.numero]:d.dados}});if(navegador&&d.numero===leitoSelecionado&&preenchido(d.dados))setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   useEffect(()=>{
     let ativo=true
     const carregarLeitos=async()=>{
