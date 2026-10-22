@@ -165,7 +165,6 @@ export const MEDICATION_DOSES: Record<string, readonly string[]> = {
 'Amlodipino':['2,5 mg VO','5 mg VO','10 mg VO'],
 'Enalapril':['5 mg VO','10 mg VO','20 mg VO'],
 'Captopril':['12,5 mg VO','25 mg VO','50 mg VO'],
-'Hidralazina':['25 mg VO','50 mg VO','20 mg EV'],
 'Furosemida':['20 mg VO','40 mg VO','20 mg EV','40 mg EV'],
 'Espironolactona':['25 mg VO','50 mg VO','100 mg VO'],
 'Hidroclorotiazida':['12,5 mg VO','25 mg VO'],

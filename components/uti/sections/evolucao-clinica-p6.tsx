@@ -6,7 +6,7 @@ import { downloadEvolucaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
 
 export type AdmissaoP6={id:string;local:string;data:string;texto:string}
 export type EvolucaoP6={data:string;hda:string;evolucao:string;exameFisico:string}
-type Estado=LeitoState&{hdaP6?:string;admissoesP6?:AdmissaoP6[];evolucoesEstruturadasP6?:EvolucaoP6[];evolucoesClinicasP6?:{data:string;texto:string}[]}
+type Estado=LeitoState&{hdaP6?:string;admissoesP6?:AdmissaoP6[];evolucoesEstruturadasP6?:EvolucaoP6[];evolucoesClinicasP6?:{data:string;texto:string}[];leito?:number}
 export const EXAME_MODELO='GERAL:\nNEURO:\nAP:\nAC:\nABD:\nEXT:\nPELE/ANEXOS:'
 const normal=(v:string)=>v.replace(/\r\n/g,'\n').trim()
 function extrair(texto:string){

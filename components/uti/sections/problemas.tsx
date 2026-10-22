@@ -13,7 +13,6 @@ import {
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
-  procedimentoAmanha,
   setGrowingList,
   type MetaP6,
   type MetaP6Status,
@@ -262,7 +261,6 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   const auto = computeAutoProblems(s)
   const alertasHidricos=alertaRestricaoHidrica(s)
-  const procAmanha = procedimentoAmanha(s, hoje)
   const n = (v: string) => {
     const x = Number(v.replace(',', '.'))
     return Number.isFinite(x) ? x : null
@@ -286,7 +284,6 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
-          const grave = ('grave' in p && p.grave) || (p.k === 'procedimento' && procAmanha)
           const manejado = ativo && !!s.probResolvido[p.k]
           return (
             <li key={p.k} className={catalogoProblemas || ativo ? 'flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1.5 bg-sky-100/50 dark:bg-sky-950/30' : 'hidden'}>
@@ -332,9 +329,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
               {ativo && !manejado && alerta && (
                 <div className="pb-2 pl-8">
                   <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
-                    {p.k === 'procedimento' && procAmanha
-                      ? `Procedimento amanhã (${formatBR(s.procData)}): ${alerta.toLowerCase()}`
-                      : alerta}
+                    {alerta}
                   </div>
                 </div>
               )}

@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react'
 import {downloadPlantaoColumnsPdf} from '@/lib/pdf-download'
 import type {PassagemEditavel} from '@/components/uti/relatorio-plantao'
-type Doc={title:string;beds:PassagemEditavel;filename:string}
+type Doc={title:string;beds:PassagemEditavel;filename:string;premium?:boolean}
 export default function PassagemEditavelPage(){
  const [doc,setDoc]=useState<Doc|null>(null),[key,setKey]=useState(''),[status,setStatus]=useState('')
  useEffect(()=>{const k=new URLSearchParams(window.location.search).get('chave')||'';setKey(k);try{const raw=localStorage.getItem(k);if(raw){const d=JSON.parse(raw) as Doc;if(Array.isArray(d.beds))setDoc(d)}}catch{setStatus('Falha ao abrir documento')}},[])

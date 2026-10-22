@@ -143,6 +143,9 @@ export type ControleSnapshotP6 = {
 }
 
 export type LeitoState = {
+ labTexto?: string
+ outrosLabs?: string
+ leito?: number
  vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoInspiratoria:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string; volumeMinuto:string }
  vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto';modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoInspiratoria:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string;volumeMinuto:string};observacoes:string}>
  p6ControlesHistorico?: ControleSnapshotP6[]
@@ -153,7 +156,7 @@ export type LeitoState = {
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
-  p6Integracoes?: { acessoHd?:string; hdData?:string; hdStatus?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
+  p6Integracoes?: { acessoHd?:string; hdData?:string; hdStatus?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;viaAereaPosTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
   desfecho: Desfecho
   diag: string
   cid?: string
@@ -579,7 +582,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     if (p === 'Tomografia') detalhe = s.pendTcRegiao || undefined
     if (p === 'Exame de imagem') detalhe = s.pendImagem || undefined
     if (p === 'Resultado de laboratório') detalhe = s.pendLaboratorio || undefined
-    if (p === 'Relacionar especialidade') detalhe = s.pendEspecialidade || undefined
+    if (p === 'Reacionar especialidade') detalhe = s.pendEspecialidade || undefined
     if (p === 'Coleta/Solicitação de cultura') detalhe = [s.pendCultura, s.culturaColetaData && `Data da coleta: ${formatBR(s.culturaColetaData)}`].filter(Boolean).join(' — ') || undefined
     if (p === 'Resultado de cultura') detalhe = [s.resultadoCultura, s.resultadoCulturaData && `em ${formatBR(s.resultadoCulturaData)}`].filter(Boolean).join(' ') || undefined
     if (p === 'Encerrar/trocar/escalonar antibiótico') {
