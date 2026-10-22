@@ -377,8 +377,22 @@
 
 /* Paleta azul clássica opcional e IR PARA em tela cheia */
 .p6-classic-blue {
+  --background: #f7fbff;
+  --foreground: #16324f;
+  --card: #ffffff;
+  --card-foreground: #16324f;
+  --popover: #ffffff;
+  --popover-foreground: #16324f;
   --primary: #0b5cab;
   --primary-foreground: #ffffff;
+  --secondary: #eef5fc;
+  --secondary-foreground: #16324f;
+  --muted: #eef5fc;
+  --muted-foreground: #55708b;
+  --accent: #eef5fc;
+  --accent-foreground: #16324f;
+  --border: #c8d9e8;
+  --input: #c8d9e8;
   --ring: #0b5cab;
   --p6-petroleo: #0b5cab;
   --p6-petroleo-escuro: #08447e;
@@ -408,8 +422,22 @@
   background-color: rgba(23, 60, 110, .52) !important;
 }
 .dark .p6-classic-blue {
+  --background: #0b2035;
+  --foreground: #e7f2ff;
+  --card: #102d49;
+  --card-foreground: #e7f2ff;
+  --popover: #102d49;
+  --popover-foreground: #e7f2ff;
   --primary: #6aa8e8;
   --primary-foreground: #08223f;
+  --secondary: #173c6e;
+  --secondary-foreground: #e7f2ff;
+  --muted: #173c6e;
+  --muted-foreground: #b8d3ed;
+  --accent: #173c6e;
+  --accent-foreground: #e7f2ff;
+  --border: rgba(106, 168, 232, .4);
+  --input: rgba(106, 168, 232, .45);
   --ring: #6aa8e8;
   --p6-petroleo: #6aa8e8;
   --p6-petroleo-escuro: #18558d;
@@ -494,6 +522,20 @@
 .p6-ir-para [data-guia-leito] input,
 .p6-ir-para [data-guia-leito] select { min-height: 2rem !important; }
 .p6-ir-para [data-guia-leito] textarea { line-height: 1.35 !important; }
+.p6-ir-para > section > div > .grid > button {
+  min-height: 3rem !important;
+  padding: .75rem !important;
+  font-size: .95rem !important;
+  line-height: 1.15 !important;
+}
+.p6-ir-para [data-guia-leito] h4 { font-size: .95rem !important; }
+.p6-ir-para [data-guia-leito] label,
+.p6-ir-para [data-guia-leito] input,
+.p6-ir-para [data-guia-leito] select,
+.p6-ir-para [data-guia-leito] textarea { font-size: .86rem !important; }
+.p6-ir-para [data-guia-leito] h3 + div.grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
 .p6-ir-para-azul input,
 .p6-ir-para-azul textarea,
 .p6-ir-para-azul select,
