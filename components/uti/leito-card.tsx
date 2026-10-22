@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, Clock, RotateCcw, UserRound, ChartNoAxesColumn, ClipboardPen, Brain, HeartPulse, Cable, Pill, ShieldPlus, Droplets, Activity, FlaskConical, Scan, Stethoscope, ClockAlert, ListChecks, ClipboardCheck, Flag, Target } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from 'react'
+import { ChevronDown, Clock, RotateCcw, UserRound, ChartNoAxesColumn, ClipboardPen, Brain, HeartPulse, GitFork, Pill, ShieldPlus, Droplets, Activity, FlaskConical, ScanLine, Stethoscope, ClockAlert, ListChecks, ClipboardCheck, Flag, Target, FileText } from 'lucide-react'
 import {
   PROBLEMAS,
   atbsFinalizando,
@@ -15,6 +15,7 @@ import {
 import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosEvolucaoP6 } from './documentos-evolucao-p6'
+import { DocumentosProntuarioP6, ImportadorExtratorP6 } from './documentos-prontuario-p6'
 import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
@@ -28,14 +29,47 @@ import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
 
+const BUSCA_TOPICOS_P6 = [
+  {label:'Identificação — nome, prontuário, nascimento, idade, admissão, sexo, alergias, antecedentes', id:'1'},
+  {label:'SAPS 3 — admissão e pontuação', id:'saps3'},
+  {label:'Evolução clínica — HDA, admissão e evolução', id:'18'},
+  {label:'Suporte de O2 e ventilatório — O2, IOT, TQT, VM, modo e parâmetros', id:'2'},
+  {label:'Sedação e avaliação neurológica — sedação, RASS, BPS e Glasgow', id:'3'},
+  {label:'Drogas vasoativas e choque — DVA, noradrenalina, vasopressina, dose e vazão', id:'4'},
+  {label:'Dispositivos — CVC, SVD, TOT, TQT, drenos, datas e acessos', id:'5'},
+  {label:'Dieta e hidratação — dieta, água, hidratação venosa, restrição e balanço', id:'6'},
+  {label:'Controles e sinais vitais — FC, PA, FR, Sat, temperatura, diurese, glicemia, BH, taquicardia, bradicardia, hipertensão, hipotensão', id:'7'},
+  {label:'Laboratório e culturas — hemograma, creatinina, sódio, potássio, culturas e coleta', id:'8'},
+  {label:'Profilaxias e antibióticos — ATB, omeprazol, enoxaparina, heparina e profilaxia TEV', id:'9'},
+  {label:'Prescrição — medicamentos, horários, diluições, SOS e ACM', id:'10'},
+  {label:'Parecer de especialista — nefro, cardio, neuro, cirurgia, vascular e outras especialidades', id:'11'},
+  {label:'Exames de imagem — RX, TC, ultrassom e laudos', id:'17'},
+  {label:'Problemas ativos — diagnóstico, instabilidade e problemas manejados', id:'12'},
+  {label:'Pendências — exames, culturas, laudos, avaliações e procedimentos', id:'13'},
+  {label:'Condutas — texto livre', id:'14'},
+  {label:'Plano de cuidado — metas e objetivos', id:'15'},
+  {label:'Desfecho — transferência, alta, óbito e encerramento', id:'16'},
+] as const
+
+const normalizaBusca=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+
 // Dados importados de versões anteriores podem conter apenas a identificação.
 // Completar a estrutura antes de renderizar evita erro em .map/.filter nos tópicos.
+function leitoTemPendencias(dados:LeitoState){
+ const alerts=alertasTopicosP6(dados)
+ return Object.keys(alerts).length>0 || !dados.nomeCompleto?.trim() || !dados.prontuario?.trim() || !dados.dataNascimento?.trim() || !dados.diag?.trim()
+}
+
 function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  const base=createLeito()
  if(!dados || typeof dados!=='object')return base
  const merged={...base,...dados}
- for(const key of ['atbs','atbsPrev','prescManual','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas'] as const){
+ for(const key of ['atbs','atbsPrev','prescManual','prescOcultos','labHistory','fcAfericoes','paAfericoes','outrasCulturas','condutas','vmHistoricoP6','p6ControlesHistorico','metasHistoricoP6'] as const){
   if(!Array.isArray((merged as any)[key]))(merged as any)[key]=(base as any)[key]||[]
+ }
+ merged.vmParametrosP6={
+  fio2:'',peep:'',volumeCorrente:'',frequencia:'',pressaoSuporte:'',pressaoInspiratoria:'',pressaoPico:'',pressaoPlato:'',relacaoIE:'',volumeMinuto:'',
+  ...(base.vmParametrosP6||{}),...(dados.vmParametrosP6||{}),
  }
  for(const key of ['dva','sedo','culturas','pendencias','problemas','gaso','tc'] as const){
   const value=(merged as any)[key]
@@ -44,15 +78,165 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  return merged
 }
 
-export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void }) {
-  const [s, setState] = useState<LeitoState>(createLeito)
+export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium, initialData }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
+  const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
-  const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
+  const rootRef = useRef<HTMLElement | null>(null)
+  const touchStartRef = useRef<{x:number;y:number}|null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
-  useEffect(()=>{if(!seletorTopicos)return;const fechar=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setSeletorTopicos(false)}};window.addEventListener('keydown',fechar,true);return()=>window.removeEventListener('keydown',fechar,true)},[seletorTopicos])
+  const [buscaTopico,setBuscaTopico]=useState('')
+  const [buscaIndex,setBuscaIndex]=useState(0)
+  const [topicosColunas,setTopicosColunas]=useState<1|2|3|4>(2)
+  const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
+  const closeCascade = useCallback(() => {
+    if (!open) return
+    if (seletorTopicos) { setSeletorTopicos(false); return }
+    const root=rootRef.current
+    if (!root) return
+    const abertos=Array.from(root.querySelectorAll<HTMLDetailsElement>('details[open]'))
+    if (abertos.length) {
+      const profundidade=(element:HTMLElement)=>{let level=0,parent=element.parentElement;while(parent&&parent!==root){if(parent instanceof HTMLDetailsElement)level++;parent=parent.parentElement}return level}
+      const maisInterno=abertos.reduce((maisProfundo,item)=>profundidade(item)>=profundidade(maisProfundo)?item:maisProfundo)
+      maisInterno.open=false
+      root.querySelectorAll('[data-p6-fechar-origem]').forEach(el=>el.remove())
+      return
+    }
+    toggle()
+  },[open,seletorTopicos,toggle])
+  const touchStart=(event:ReactTouchEvent)=>{if(!open)return;const touch=event.changedTouches[0];touchStartRef.current={x:touch.clientX,y:touch.clientY}}
+  const touchEnd=(event:ReactTouchEvent)=>{const start=touchStartRef.current;touchStartRef.current=null;if(!start||!open)return;const touch=event.changedTouches[0];const dx=touch.clientX-start.x;const dy=touch.clientY-start.y;if(dx>72&&Math.abs(dx)>Math.abs(dy)*1.25)closeCascade()}
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const alertas=alertasTopicosP6(s)
+    root.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{
+      const summary=details.querySelector<HTMLElement>(':scope > summary')
+      if(!summary)return
+      const id=details.id
+      const pending = (
+        (id.endsWith('-topico-1') && (!s.nomeCompleto?.trim() || !s.prontuario?.trim() || !s.dataNascimento?.trim() || !s.diag?.trim())) ||
+        (id.endsWith('-topico-saps3') && !s.saps3) ||
+        (id.endsWith('-topico-2') && (!s.confirmacoes?.o2 || !s.confirmacoes?.cabeceira)) ||
+        (id.endsWith('-topico-4') && !s.confirmacoes?.dva) ||
+        (id.endsWith('-topico-7') && (!s.fc?.trim() || !s.pa?.trim() || !s.temp?.trim() || !s.confirmacoes?.hd || !s.confirmacoes?.evac || !s.confirmacoes?.glicemia)) ||
+        (id.endsWith('-topico-9') && (!s.confirmacoes?.atb && !s.confirmacoes?.atbPrev)) ||
+        (id.endsWith('-topico-8') && Object.keys(alertas).length>0) ||
+        Object.keys(alertas).length>0 && (id.includes('-topico-13') || id.includes('-topico-14') || id.includes('-topico-15'))
+      )
+      const old=summary.querySelector<HTMLElement>('[data-p6-topic-star]')
+      if(old)old.remove()
+      if(pending){
+        const star=document.createElement('span')
+        star.dataset.p6TopicStar='true'
+        star.className='ml-1 font-bold text-red-600'
+        star.title='Preenchimento pendente neste tópico'
+        star.textContent='*'
+        summary.appendChild(star)
+      }
+    })
+  },[s])
+  useEffect(()=>{
+    const fecharEmCascata=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||!open)return
+      const root=rootRef.current
+      if(!root||(!root.contains(e.target as Node)&&!root.contains(document.activeElement)))return
+      e.preventDefault()
+      e.stopPropagation()
+      if(seletorTopicos){setSeletorTopicos(false);return}
+      const abertos=Array.from(root.querySelectorAll<HTMLDetailsElement>('details[open]'))
+      const profundidade=(element:HTMLElement)=>{let level=0,parent=element.parentElement;while(parent&&parent!==root){if(parent instanceof HTMLDetailsElement)level++;parent=parent.parentElement}return level}
+      if(abertos.length){
+        const maisInterno=abertos.reduce((maisProfundo,item)=>profundidade(item)>=profundidade(maisProfundo)?item:maisProfundo)
+        maisInterno.open=false
+        maisInterno.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+        return
+      }
+      toggle()
+      window.requestAnimationFrame(()=>root.querySelector<HTMLButtonElement>('h2 button')?.focus({preventScroll:true}))
+    }
+    window.addEventListener('keydown',fecharEmCascata,true)
+    return()=>window.removeEventListener('keydown',fecharEmCascata,true)
+  },[open,seletorTopicos,active,onToggle,numero])
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const navegarTopicos=(e:KeyboardEvent)=>{
+      if(!open||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+      const alvo=e.target as HTMLElement|null
+      const summary=alvo?.closest('summary') as HTMLElement|null
+      const topic=summary?.parentElement as HTMLDetailsElement|null
+      if(!summary||!topic?.id.startsWith('leito-'+numero+'-topico-'))return
+      const grid=topic.parentElement
+      if(!grid)return
+      const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
+      const index=topics.indexOf(topic)
+      if(index<0)return
+      const cols=topicosColunas
+      const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='ArrowDown'?cols:-cols
+      const next=Math.max(0,Math.min(topics.length-1,index+delta))
+      if(next===index)return
+      e.preventDefault()
+      topics.forEach((item,i)=>{item.open=i===next})
+      topics[next].querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+      topics[next].scrollIntoView({behavior:'smooth',block:'nearest'})
+    }
+    root.addEventListener('keydown',navegarTopicos,true)
+    return()=>root.removeEventListener('keydown',navegarTopicos,true)
+  },[open,numero,topicosColunas])
+  // Abrir um leito não deve reabrir automaticamente o último tópico usado.
+  // A abertura de tópicos fica explícita pelo clique, Ir para ou navegação.
+  useEffect(()=>{
+    if(!open)return
+    const root=rootRef.current
+    root?.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{details.open=false})
+  },[open])
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const campos=(topic:HTMLDetailsElement)=>{
+      const summary=topic.querySelector<HTMLElement>(':scope > summary')
+      return Array.from(topic.querySelectorAll<HTMLElement>(':scope > summary,button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el===summary||el.getClientRects().length>0)
+    }
+    const navegarCampos=(e:KeyboardEvent)=>{
+      if(!open||e.key!=='Tab')return
+      const alvo=e.target as HTMLElement|null
+      const topic=alvo?.closest(`details[id^="leito-${numero}-topico-"]`) as HTMLDetailsElement|null
+      if(!topic||!root.contains(topic))return
+      const topics=Array.from(root.querySelectorAll<HTMLDetailsElement>(`details[id^="leito-${numero}-topico-"]`))
+      const index=topics.indexOf(topic)
+      if(index<0)return
+      if(!topic.open){
+        topic.open=true
+        if(!e.shiftKey){
+          e.preventDefault()
+          window.requestAnimationFrame(()=>{const primeiro=campos(topic)[1]||campos(topic)[0];primeiro?.focus({preventScroll:true})})
+        }
+        return
+      }
+      const lista=campos(topic)
+      const pos=alvo?lista.indexOf(alvo):-1
+      if(pos<0)return
+      const saindoFrente=!e.shiftKey&&pos===lista.length-1
+      const saindoTras=e.shiftKey&&pos===0
+      if(!saindoFrente&&!saindoTras)return
+      const next=index+(e.shiftKey?-1:1)
+      if(next<0||next>=topics.length)return
+      e.preventDefault()
+      topics.forEach((item,i)=>{item.open=i===next})
+      const destino=topics[next]
+      destino.scrollIntoView({behavior:'smooth',block:'nearest'})
+      window.requestAnimationFrame(()=>{
+        const destinoCampos=campos(destino)
+        const primeiro=e.shiftKey?destinoCampos[destinoCampos.length-1]:destinoCampos[1]||destinoCampos[0]
+        primeiro?.focus({preventScroll:true})
+      })
+    }
+    root.addEventListener('keydown',navegarCampos,true)
+    return()=>root.removeEventListener('keydown',navegarCampos,true)
+  },[open,numero])
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
@@ -69,9 +253,18 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const stateRef = useRef(s)
   stateRef.current = s
 
+  useEffect(()=>{
+    if(!initialData||dirtyRef.current||sendingRef.current)return
+    const remoto=normalizarLeito(initialData)
+    setState(remoto)
+    stateRef.current=remoto
+  },[initialData])
+
   useEffect(() => {
     let cancelled = false
-    const stored = loadLeito(numero)
+    // Quando o painel já entregou o snapshot do Supabase, ele é a fonte
+    // inicial. Não deixe um cache local antigo apagar o paciente na tela.
+    const stored = initialData ? null : loadLeito(numero)
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
     if(stored){setState(normalizarLeito(stored.data));stateRef.current=normalizarLeito(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
@@ -97,36 +290,42 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         generationRef.current=Number(remote.geracao)
         if(cancelled || dirtyRef.current || sendingRef.current)return
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
-        const currentModified=Number(localStorage.getItem('uti-painel:modified-'+numero)||0)
         const currentStored=loadLeito(numero)
         const remoteVersion=Number(remote?.versao)||0
         // A versão do servidor é a fonte de verdade. Nunca republique automaticamente
         // um cache antigo de outro dispositivo sobre uma versão mais recente.
         if(readyRef.current && remoteVersion===versionRef.current)return
         readyRef.current=true
-        if(remote?.dados && (!currentStored || remoteVersion>versionRef.current || remoteModified>=currentModified)){
+        // Quando não há edição local pendente, o servidor é a fonte de verdade.
+        // O cache pode conter uma cópia antiga (inclusive vazia) e não deve
+        // impedir que os tópicos do leito sejam preenchidos com o banco.
+        if(remote?.dados && !dirtyRef.current && !sendingRef.current){
           versionRef.current=Number(remote.versao)||0
-          setState(normalizarLeito(remote.dados))
-          stateRef.current=normalizarLeito(remote.dados)
+          const remoto=normalizarLeito(remote.dados)
+          setState(remoto)
+          stateRef.current=remoto
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
-          saveLeito(numero,normalizarLeito(remote.dados),Number(remote.saved_at))
+          saveLeito(numero,remoto,Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
           setSyncStatus('salvo')
-        }else if(currentStored && remote?.dados && currentModified>remoteModified && !readyRef.current){
-          versionRef.current=Number(remote?.versao)||0
-          dirtyRef.current=true
-          setSyncStatus('pendente')
-          setModifiedAt(Date.now())
         }else{
           versionRef.current=remoteVersion
-          if(!remote?.dados && !dirtyRef.current){
+          // Se o servidor responder vazio, preserve um paciente que ainda está no
+          // cache local. Isso evita que uma consulta transitória apague a tela;
+          // a limpeza explícita continua sendo controlada por geração/DELETE.
+          if(!remote?.dados && !dirtyRef.current && !currentStored){
             removeLeito(numero)
             localStorage.removeItem('uti-painel:modified-'+numero)
             setState(createLeito())
             stateRef.current=createLeito()
             setSavedAt(null)
             setModifiedAt(0)
+          } else if (!remote?.dados && currentStored && !dirtyRef.current) {
+            setState(normalizarLeito(currentStored.data))
+            stateRef.current=normalizarLeito(currentStored.data)
+            setSavedAt(currentStored.savedAt)
+            setModifiedAt(Number(localStorage.getItem('uti-painel:modified-'+numero)||currentStored.savedAt))
           }
           setSyncStatus('salvo')
         }
@@ -197,7 +396,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
-  useEffect(()=>{window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
+  useEffect(()=>{if(!readyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
   const clear = useCallback(async () => {
     if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
@@ -243,6 +442,23 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     setSyncStatus('pendente')
   }, [])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
+  const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
+    const leitos=Array.from({length:10},(_,i)=>({label:'Leito '+(i+1),id:'__leito-'+(i+1)})).filter(item=>normalizaBusca(item.label).includes(q))
+    const paciente=s.nomeCompleto?.trim()&&normalizaBusca('Paciente '+s.nomeCompleto).includes(q)?[{label:'Paciente '+s.nomeCompleto,id:'__leito-'+numero}]:[]
+    const topicos=BUSCA_TOPICOS_P6.filter(item=>normalizaBusca(item.label).includes(q))
+    return [...leitos,...paciente,...topicos].slice(0,8)
+  })()
+  const abrirResultadoBusca=(item:{label:string;id:string})=>{
+    setBuscaTopico(item.label)
+    setBuscaIndex(0)
+    if(item.id.startsWith('__leito-')){const alvo=Number(item.id.slice(9));setSeletorTopicos(false);if(alvo!==numero&&onJump)onJump(alvo);else document.getElementById('leito-'+alvo)?.scrollIntoView({behavior:'smooth',block:'start'});return}
+    const el=document.getElementById('leito-'+numero+'-topico-'+item.id) as HTMLDetailsElement|null
+    if(!el)return
+    setSeletorTopicos(false)
+    el.open=true
+    window.setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('ring-2','ring-primary','bg-primary/10');window.setTimeout(()=>el.classList.remove('ring-2','ring-primary','bg-primary/10'),1800)},40)
+  }
+
 
   useEffect(() => {
     const receberCondutas = (event: Event) => {
@@ -253,6 +469,16 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     window.addEventListener('uti:condutas-popup', receberCondutas)
     return () => window.removeEventListener('uti:condutas-popup', receberCondutas)
   }, [numero, update])
+
+  useEffect(()=>{
+    const editarCampo=(event:Event)=>{
+      const detalhe=(event as CustomEvent<{numero:number;chave:keyof LeitoState;valor:unknown}>).detail
+      if(detalhe?.numero!==numero||!detalhe.chave)return
+      update(anterior=>({...anterior,[detalhe.chave]:detalhe.valor}))
+    }
+    window.addEventListener('uti:guia-editar-leito',editarCampo)
+    return()=>window.removeEventListener('uti:guia-editar-leito',editarCampo)
+  },[numero,update])
 
   useEffect(()=>{const manejar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;chave:string;valor:boolean;id?:string}>).detail;if(!d||d.numero!==numero)return;update(st=>d.id?({...st,p6Problemas:(st.p6Problemas||[]).map(p=>p.id===d.id?{...p,status:d.valor?'manejado':'ativo'}:p)}):({...st,probResolvido:{...st.probResolvido,[d.chave]:d.valor}}))};window.addEventListener('uti:problema-manejado',manejar);return()=>window.removeEventListener('uti:problema-manejado',manejar)},[numero,update])
   useEffect(()=>{const confirmar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;nome:string;data:string}>).detail;if(!d||d.numero!==numero||!d.data)return;update(st=>({...st,culturas:{...st.culturas,[d.nome]:{...(st.culturas[d.nome]||{on:true,detalhe:'',data:''}),on:true,data:d.data,coletaConfirmada:true}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='cultura:'+d.nome?{...p,nome:('AGUARDA RESULTADO DE '+d.nome).toLocaleUpperCase('pt-BR')}:p)}))};window.addEventListener('uti:confirmar-coleta',confirmar);return()=>window.removeEventListener('uti:confirmar-coleta',confirmar)},[numero,update])
@@ -286,67 +512,65 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
   const auto = computeAutoProblems(s)
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
+  const primeiroNome=s.nomeCompleto?.trim().split(/\s+/)[0]||''
   const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const saps3Pontos=pontuacaoSaps3(s)
   const bodyId = `leito-body-${numero}`
-  const sectionProps = { s, set, update, hoje }
+  const sectionProps = { s, set, update, hoje, numero }
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article id={`leito-${numero}`} className="scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <h2>
+    <article ref={rootRef} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
+      <h2 className="p6-leito-heading">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
-          onClick={toggle}
+          onClick={(event)=>{
+            if((event.target as HTMLElement).closest('[data-leito-numero]')){
+              if(onJump) onJump(numero)
+              else toggle()
+              return
+            }
+            toggle()
+          }}
           className={cn(
-            'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors',
+            'flex h-[72px] min-h-[72px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-2 text-left transition-colors sm:gap-3 sm:px-3',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
           )}
+          aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
         >
           <span
             className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-md text-sm font-bold tabular-nums',
-              open ? 'bg-primary-foreground/15' : 'bg-primary/10 text-primary',
+              'flex shrink-0 items-center justify-center text-2xl font-black tabular-nums sm:text-3xl',
+              open ? 'text-primary-foreground' : 'text-primary',
             )}
             aria-hidden="true"
+            data-leito-numero="true"
           >
             {String(numero).padStart(2, '0')}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold tracking-wide">{label}{Object.keys(alertasTopicosP6(s)).length>0&&<span className="ml-1 font-bold text-red-600" title="Informações pendentes neste leito">*</span>}</span>
-            <span className={cn('truncate text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+' pontos':''}
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+            <span className="truncate text-lg font-extrabold tracking-wide sm:text-xl">{primeiroNome||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
+            <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+              HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos:''}
             </span>
-            {syncStatus==='erro'&&<span role="alert" className="text-[10px] text-destructive">Falha ao salvar — confira a conexão</span>}
           </span>
-          <span className="flex flex-col items-end gap-1">
-            {sangramento && (
-              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
-                Sangramento
-              </span>
-            )}
-            {procAmanha && (
-              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
-                Proc. amanhã
-              </span>
-            )}
-            {trocaAtb && (
-              <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-white">
-                Troca ATB
-              </span>
-            )}
+          <span className="flex shrink-0 items-center gap-0.5">
+            {syncStatus==='erro'&&<span role="alert" title="Falha ao salvar — confira a conexão" aria-label="Falha ao salvar" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white">!</span>}
+            {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
+            {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}
+            {trocaAtb&&<span title="Troca de antibiótico" aria-label="Troca de antibiótico" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">A</span>}
           </span>
           {ativos > 0 && (
             <span
               className={cn(
-                'rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+                'rounded-full px-1.5 py-0.5 text-[9px] font-semibold tabular-nums sm:px-2 sm:text-[11px]',
                 open ? 'bg-primary-foreground/20' : 'bg-warning/20 text-warning-foreground',
               )}
             >
-              {ativos} {ativos === 1 ? 'problema' : 'problemas'}
+              <span title={`${ativos} ${ativos===1?'problema':'problemas'} ativos`} aria-label={`${ativos} ${ativos===1?'problema':'problemas'} ativos`}>{ativos}</span>
             </span>
           )}
           <ChevronDown
@@ -356,67 +580,59 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
         </button>
       </h2>
 
-      <div id={bodyId} hidden={!open} className="p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs">
-          <button type="button" className="rounded-md border border-emerald-600/50 bg-emerald-600/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar paciente no histórico (60 dias)</button>
-          <a href={"/historico/"+numero} className="rounded-md border px-3 py-2 font-semibold">Histórico do leito / Administrar</a>
-          <button type="button" className="rounded-md border border-sky-500/50 bg-sky-500/10 px-3 py-2 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
-          <select aria-label="Paciente anterior" className="min-w-0 flex-1 rounded-md border bg-background p-2" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
-          <button type="button" className="rounded-md border border-emerald-500/50 bg-emerald-500/10 px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar dados</button>
-          {historicoErro&&<span role="alert" className="w-full text-destructive">{historicoErro}</span>}
+      <div id={bodyId} hidden={!open} className="p-2 text-sm font-normal uppercase [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal [&_input]:!italic [&_textarea]:!text-sm [&_textarea]:!font-normal [&_textarea]:!italic [&_select]:!text-sm [&_select]:!font-normal [&_select]:!italic [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
+        <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
+          <button type="button" className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar prontuário no histórico · 60 dias</button>
+          <details className="mt-1">
+            <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Histórico / recuperar paciente</summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              <a href={"/historico/"+numero} className="inline-flex h-7 items-center rounded-md border px-2 py-1 font-semibold">Administrar</a>
+              <button type="button" className="h-7 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar</button>
+            </div>
+            <div className="mt-1 flex min-w-0 items-center gap-1">
+              <select aria-label="Paciente anterior" className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 py-1" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
+              <button type="button" className="h-7 shrink-0 rounded-md border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 disabled:opacity-45 dark:text-emerald-300" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar</button>
+            </div>
+            {historicoErro&&<span role="alert" className="mt-1 block text-destructive">{historicoErro}</span>}
+          </details>
         </div>
-        <div className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border bg-muted/40 p-2">
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground">Ir para leito:</span>
+        <div className="p6-leito-jumpbar mb-2 flex items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1.5">
+          <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">Ir para leito:</span>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button key={n} type="button" className="h-9 min-w-9 shrink-0 rounded-md border bg-card text-xs font-bold" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
+            <button key={n} type="button" className="p6-leito-jump h-8 min-w-8 shrink-0 rounded-md border border-primary/40 bg-card px-1.5 text-xs font-extrabold tracking-wider" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
           ))}
         </div>
-        <button type="button" onClick={()=>setSeletorTopicos(true)} className="fixed bottom-20 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full border border-primary bg-card px-5 text-sm font-bold text-primary shadow-xl">Ir para tópico deste leito</button>
-        {seletorTopicos && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={()=>setSeletorTopicos(false)}>
-          <div className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-card p-4 shadow-2xl sm:h-auto sm:max-h-[95dvh] sm:max-w-3xl sm:rounded-xl" onClick={e=>e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between"><strong>LEITO {String(numero).padStart(2,'0')} — Escolher tópico</strong><button type="button" onClick={()=>setSeletorTopicos(false)} className="rounded-lg border px-3 py-2">Fechar</button></div>
-            <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-              <button type="button" className="min-h-12 rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-11` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Avaliação prévia de especialistas</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-16` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Desfecho</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-14` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Condutas</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-7` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Controles e sinais vitais</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-1` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Identificação</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-8` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Laboratório e culturas</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-15` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Metas</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-13` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Pendências</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-10` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Prescrição</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-12` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Problemas ativos</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-9` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Profilaxias e ATB</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-5` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Dispositivos</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-6` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Dieta e hidratação</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-4` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>DVA e choque</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-3` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Sedação e avaliação neurológica</button>
-              <button type="button" className="min-h-9 rounded-md border bg-background px-3 py-1.5 text-left text-xs font-semibold uppercase" onClick={()=>{setSeletorTopicos(false);window.setTimeout(()=>{const el=document.getElementById(`leito-${numero}-topico-2` ) as HTMLDetailsElement | null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},40)}}>Suporte de O2 e ventilatório</button>
-            </div>
-          </div>
-        </div>}
-        <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-2 gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-2 [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]">
-          <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />1. IDENTIFICAÇÃO</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-saps3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><ChartNoAxesColumn aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" />2. SAPS 3 — ADMISSÃO</summary><div className="px-3 pb-3"><Saps3 s={s} set={set}/></div></details>
-          <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />3. EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje} premium={!!premium}/></details>
-          <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mr-2 inline-block align-text-bottom shrink-0"><path d="M12 3v9M12 7l-2 3M12 7l2 3"/><path d="M10 10c-2-3-4-3-5-1-2 3-3 7-2 10 1 3 6 3 8 0l1-7M14 10c2-3 4-3 5-1 2 3 3 7 2 10-1 3-6 3-8 0l-1-7"/></svg>4. SUPORTE DE O2 E VENTILATÓRIO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="oxigenio" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-2') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Brain aria-hidden="true" size={18} color="#9333ea" className="mr-2 inline-block align-text-bottom shrink-0" />5. SEDAÇÃO E AVALIAÇÃO NEUROLÓGICA</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="sedacao" /><CamIcu {...sectionProps}/><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-3') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><HeartPulse aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" />6. DROGAS VASOATIVAS E CHOQUE</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dva" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-4') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-5`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Cable aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />7. DISPOSITIVOS</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dispositivos" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-5') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Droplets aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" />8. DIETA E HIDRATAÇÃO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dieta" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-6') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-7`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Activity aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" />9. CONTROLES E SINAIS VITAIS</summary><div className="px-1 pb-2"><Controles {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-7') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-8`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><FlaskConical aria-hidden="true" size={18} color="#0d9488" className="mr-2 inline-block align-text-bottom shrink-0" />10. LABORATÓRIO E CULTURAS{alertasTopicosP6(s)['8']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['8'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><Laboratorio {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-8') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-9`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><ShieldPlus aria-hidden="true" size={18} color="#7c3aed" className="mr-2 inline-block align-text-bottom shrink-0" />11. PROFILAXIAS E ATB{alertasTopicosP6(s)['9']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['9'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><ProfilaxiasAtb {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-9') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-10`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Pill aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />12. PRESCRIÇÃO</summary><div className="px-1 pb-2"><Prescricao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-10') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-11`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Stethoscope aria-hidden="true" size={18} color="#7c3aed" className="mr-2 inline-block align-text-bottom shrink-0" />13. PARECER DE ESPECIALISTA{alertasTopicosP6(s)['11']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['11'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><AvaliacaoPreviaEspecialistas {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-11') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-17`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Scan aria-hidden="true" size={18} color="#111111" className="mr-2 inline-block align-text-bottom shrink-0" />14. EXAMES DE IMAGEM{alertasTopicosP6(s)['17']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['17'].join(' • ')}>*</span>}</summary><div className="px-2 pb-2"><ExamesImagem {...sectionProps}/></div></details>
-          <details id={`leito-${numero}-topico-12`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><ListChecks aria-hidden="true" size={18} color="#ea580c" className="mr-2 inline-block align-text-bottom shrink-0" />15. PROBLEMAS ATIVOS</summary><div className="px-1 pb-2"><Problemas {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-12') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-13`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><ClockAlert aria-hidden="true" size={18} color="#d97706" className="mr-2 inline-block align-text-bottom shrink-0" />16. PENDÊNCIAS{alertasTopicosP6(s)['13']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['13'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><Pendencias {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-13') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-14`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><ClipboardCheck aria-hidden="true" size={18} color="#16a34a" className="mr-2 inline-block align-text-bottom shrink-0" />17. CONDUTAS</summary><div className="px-1 pb-2"><Condutas {...sectionProps} setor={setor} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-14') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
-          <details id={`leito-${numero}-topico-15`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Target aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom" />18. METAS</summary><div className="px-2 pb-2"><Metas {...sectionProps} /></div></details>
-          <details id={`leito-${numero}-topico-16`} className="col-span-2 min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-slate-400/60 bg-slate-500/[0.04] dark:bg-slate-300/[0.04]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold"><Flag aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />19. DESFECHO</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-16') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+        <div className="p6-topic-layout mb-1.5 flex flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1.5"><strong className="text-[10px] font-extrabold">TÓPICOS:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-2 py-1 text-[11px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COLUNAS"}</button>)}</div>
+        <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details').forEach(other=>other.classList.remove('p6-last-open'));topic.classList.add('p6-last-open');grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className={cn("mx-auto grid w-full min-w-0 max-w-5xl gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]",topicosColunas===1?"grid-cols-1":topicosColunas===3?"grid-cols-3":topicosColunas===4?"grid-cols-4":"grid-cols-2")}>
+          <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{String(numero).padStart(2,'0')}</span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />IDENTIFICAÇÃO</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-saps3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ChartNoAxesColumn aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" />SAPS 3 — ADMISSÃO</summary><div className="px-3 pb-3"><Saps3 s={s} set={set}/></div></details>
+          <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje} premium={!!premium}/></details>
+          <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mr-2 inline-block align-text-bottom shrink-0"><path d="M12 3v9M12 7l-2 3M12 7l2 3"/><path d="M10 10c-2-3-4-3-5-1-2 3-3 7-2 10 1 3 6 3 8 0l1-7M14 10c2-3 4-3 5-1 2 3 3 7 2 10-1 3-6 3-8 0l-1-7"/></svg>SUPORTE DE O2 E VENTILATÓRIO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="oxigenio" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-2') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Brain aria-hidden="true" size={18} color="#9333ea" className="mr-2 inline-block align-text-bottom shrink-0" />SEDAÇÃO E AVALIAÇÃO NEUROLÓGICA</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="sedacao" /><CamIcu {...sectionProps}/><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-3') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><HeartPulse aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" />DROGAS VASOATIVAS E CHOQUE</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dva" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-4') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-5`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><GitFork aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />CATETERES E DISPOSITIVOS</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dispositivos" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-5') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Droplets aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" />DIETA E HIDRATAÇÃO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dieta" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-6') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-7`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Activity aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" />CONTROLES E SINAIS VITAIS</summary><div className="px-1 pb-2"><Controles {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-7') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-8`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><FlaskConical aria-hidden="true" size={18} color="#0d9488" className="mr-2 inline-block align-text-bottom shrink-0" />LABORATÓRIO E CULTURAS{alertasTopicosP6(s)['8']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['8'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><Laboratorio {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-8') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-9`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ShieldPlus aria-hidden="true" size={18} color="#7c3aed" className="mr-2 inline-block align-text-bottom shrink-0" />PROFILAXIAS E ANTIBIÓTICOS{alertasTopicosP6(s)['9']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['9'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><ProfilaxiasAtb {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-9') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-10`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Pill aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />PRESCRIÇÃO</summary><div className="px-1 pb-2"><Prescricao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-10') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-11`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Stethoscope aria-hidden="true" size={18} color="#7c3aed" className="mr-2 inline-block align-text-bottom shrink-0" />PARECER DE ESPECIALISTA{alertasTopicosP6(s)['11']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['11'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><AvaliacaoPreviaEspecialistas {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-11') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-17`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ScanLine aria-hidden="true" size={18} color="#0284c7" className="mr-2 inline-block align-text-bottom shrink-0" />EXAMES DE IMAGEM{alertasTopicosP6(s)['17']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['17'].join(' • ')}>*</span>}</summary><div className="px-2 pb-2"><ExamesImagem {...sectionProps}/></div></details>
+          <details id={`leito-${numero}-topico-12`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ListChecks aria-hidden="true" size={18} color="#ea580c" className="mr-2 inline-block align-text-bottom shrink-0" />PROBLEMAS ATIVOS</summary><div className="px-1 pb-2"><Problemas {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-12') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-13`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClockAlert aria-hidden="true" size={18} color="#d97706" className="mr-2 inline-block align-text-bottom shrink-0" />PENDÊNCIAS{alertasTopicosP6(s)['13']?.length>0&&<span className="ml-1 font-bold text-red-600" title={alertasTopicosP6(s)['13'].join(' • ')}>*</span>}</summary><div className="px-1 pb-2"><Pendencias {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-13') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-14`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClipboardCheck aria-hidden="true" size={18} color="#16a34a" className="mr-2 inline-block align-text-bottom shrink-0" />CONDUTAS</summary><div className="px-1 pb-2"><Condutas {...sectionProps} setor={setor} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-14') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
+          <details id={`leito-${numero}-topico-15`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Target aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom" />PLANO DE CUIDADO</summary><div className="px-2 pb-2"><Metas {...sectionProps} /></div></details>
+          <details id={`leito-${numero}-topico-16`} className="col-span-2 min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Flag aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />DESFECHO</summary><div className="px-1 pb-2"><Desfecho {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-16') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
         </div>
-        <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
+        <details id={`leito-${numero}-topico-20`} className="col-span-2 min-w-0 scroll-mt-24 rounded-lg border border-border bg-background">
+          <summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><FileText aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />DOCUMENTOS DO PRONTUÁRIO</summary>
+          <div className="px-1 pb-2">
+            <ImportadorExtratorP6 s={s} update={update}/>
+            <DocumentosProntuarioP6 s={s} update={update} numero={numero} hoje={hoje}/>
+            <DocumentosEvolucaoP6 s={s} hoje={hoje} numero={numero} premium={!!premium} setor={setor}/>
+            <button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-20') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button>
+          </div>
+        </details>
 
         <div className="mb-2 grid grid-cols-3 gap-1.5">
           <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
@@ -437,3 +653,4 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     </article>
   )
 }
+

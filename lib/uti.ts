@@ -107,17 +107,60 @@ export type ProbKey = (typeof PROBLEMAS)[number]['k']
 
 export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transferência interna' | 'Transferência à UTI' | 'Alta'
 export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
+export type MetaP6Status = 'Planejada' | 'Em andamento' | 'Alcançada' | 'Não alcançada' | 'Suspensa'
+export const MODOS_VM_P6 = ['PSV','VCV','PCV','PRVC','SIMV (VCV)','SIMV (PCV)','SIMV + PSV','CPAP/PS','CPAP','APRV','BIPAP'] as const
+export type ModoVMP6 = (typeof MODOS_VM_P6)[number]
+export type MetaP6 = {
+  id: string
+  descricao: string
+  data: string
+  alcancada: boolean
+  categoria?: string
+  indicador?: string
+  linhaBase?: string
+  alvo?: string
+  valorAtual?: string
+  unidade?: string
+  prazo?: string
+  status?: MetaP6Status
+  plano?: string
+  observacoes?: string
+}
+export type LeituraControleP6 = { valor:number; hora?:string }
+export type LeituraPressaoP6 = { pas:number; pad:number; hora?:string }
+export type ControleSnapshotP6 = {
+  id: string
+  data: string
+  hora: string
+  criadoEm?: number
+  fcAfericoes: LeituraControleP6[]
+  paAfericoes: LeituraPressaoP6[]
+  frAfericoes: LeituraControleP6[]
+  spo2Afericoes: LeituraControleP6[]
+  tempAfericoes: LeituraControleP6[]
+  glicemiaAfericoes: LeituraControleP6[]
+  diureseAfericoes: LeituraControleP6[]
+}
 
 export type LeitoState = {
+ labTexto?: string
+ outrosLabs?: string
+ leito?: number
+ vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoInspiratoria:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string; volumeMinuto:string }
+ vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto';modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoInspiratoria:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string;volumeMinuto:string};observacoes:string}>
+ p6ControlesHistorico?: ControleSnapshotP6[]
+ metasHistoricoP6?: MetaP6[]
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string;solicitado?:boolean}>;
  rassProfundoNecessario?:boolean;
  camIcu?:Array<{id:string;data:string;turno:string;rass:string;f1:boolean;f2:boolean;f3:boolean;f4?:boolean;resultado:string}>;
   p6Problemas?:Array<{id:string;nome:string;detalhe:string;status:string}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
-  p6Integracoes?: { acessoHd?:string; hdData?:string; hdStatus?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
+  p6Integracoes?: { acessoHd?:string; hdData?:string; hdStatus?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;viaAereaPosTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
   desfecho: Desfecho
   diag: string
+  cid?: string
+  procedimento?: string
   diagSecundaria?: string
   saps3?: Record<string,string>
   iniciais: string
@@ -226,6 +269,8 @@ export type LeitoState = {
   paAfericoes?: Array<{pas:number;pad:number}>
   fcManual?: boolean
   paManual?: boolean
+  fr: string
+  spo2: string
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
@@ -262,6 +307,8 @@ export type LeitoState = {
   tcOutros: OutroComData[]
 
   prescEscolhas?: Record<string, 'topico'|'prescricao'|'ambos'>
+  /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
+  prescOcultos?: string[]
   prescricaoHistorico?: {data:string; itens:string[]; antibioticos:Atb[]}[]
   prescManual: string[]
   pendencias: Record<string, boolean>
@@ -293,6 +340,7 @@ export type LeitoState = {
   acaoAntibiotico?: '' | 'Encerrar' | 'Trocar' | 'Escalonar'
   metas: string[]
   condutas: string[]
+  confirmacoes?: Record<string, boolean>
 }
 
 const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' })
@@ -357,6 +405,9 @@ export function createLeito(): LeitoState {
     viaAereaTroca: '',
     vmModo: 'PSV',
     vmParams: '',
+    vmParametrosP6: { fio2:'', peep:'', volumeCorrente:'', frequencia:'', pressaoSuporte:'', pressaoInspiratoria:'', pressaoPico:'', pressaoPlato:'', relacaoIE:'', volumeMinuto:'' },
+    vmHistoricoP6: [],
+    p6ControlesHistorico: [],
     vmAcoplado: false,
     vmSincronico: false,
     vmAssincronico: false,
@@ -383,6 +434,8 @@ export function createLeito(): LeitoState {
     hdTxt: '',
     fc: 'Normocárdico',
     pa: 'Normotenso',
+    fr: '',
+    spo2: '',
     febreSim: false,
     hipotermiaSim: false,
     temp: '',
@@ -420,6 +473,7 @@ export function createLeito(): LeitoState {
     tcLaudo: '',
     tcOutros: [{ texto: '', data: '' }],
     prescManual: [''],
+    prescOcultos: [],
     pendencias: {},
     pendTcRegiao: '',
     pendImagem: '',
@@ -446,7 +500,9 @@ export function createLeito(): LeitoState {
     outrosTxt: '',
     acaoAntibiotico: '',
     metas: [''],
+    metasHistoricoP6: [],
     condutas: [''],
+    confirmacoes: {},
   }
 }
 
@@ -526,7 +582,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
     if (p === 'Tomografia') detalhe = s.pendTcRegiao || undefined
     if (p === 'Exame de imagem') detalhe = s.pendImagem || undefined
     if (p === 'Resultado de laboratório') detalhe = s.pendLaboratorio || undefined
-    if (p === 'Relacionar especialidade') detalhe = s.pendEspecialidade || undefined
+    if (p === 'Reacionar especialidade') detalhe = s.pendEspecialidade || undefined
     if (p === 'Coleta/Solicitação de cultura') detalhe = [s.pendCultura, s.culturaColetaData && `Data da coleta: ${formatBR(s.culturaColetaData)}`].filter(Boolean).join(' — ') || undefined
     if (p === 'Resultado de cultura') detalhe = [s.resultadoCultura, s.resultadoCulturaData && `em ${formatBR(s.resultadoCulturaData)}`].filter(Boolean).join(' ') || undefined
     if (p === 'Encerrar/trocar/escalonar antibiótico') {
@@ -562,7 +618,8 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
 export function calcTfg(s: LeitoState): number | null {
   const peso = num(s.peso)
   const idade = num(s.idade)
-  const creat = num(currentLab(s).creat || s.creat)
+  const labsSalvos = [...(s.labHistory || [])].sort((a,b)=>b.date.localeCompare(a.date))
+  const creat = num(currentLab(s).creat || labsSalvos[0]?.values?.creat || s.creat)
   if (peso > 0 && idade > 0 && creat > 0) {
     const tfg = ((140 - idade) * peso) / (72 * creat)
     return s.sexo === 'Feminino' ? tfg * 0.85 : tfg
@@ -714,6 +771,11 @@ export function itemDeHorario(v:string):boolean {
  const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
  return /\b(BIC|INFUSAO CONTINUA|CONTINUO|VAZAO|APRAZAMENTO)\b|ML\s*\/\s*H|\b(?:[468]|12|24)\s*\/\s*(?:[468]|12|24)\s*H?\b|A CADA\s+\d+\s*H|\b\d{1,2}:\d{2}\b/.test(t)
 }
+const chavePrescricao=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR')
+export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):boolean {
+ const chave=chavePrescricao(item)
+ return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave)
+}
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
@@ -757,7 +819,37 @@ export function prescricaoAuto(s: LeitoState): string[] {
     }
   }
   if (s.hdSim) itens.push(`Hemodiálise${s.hdTxt ? `: ${s.hdTxt}` : ''}`)
-  return itens
+  // Itens automáticos removidos na prescrição ficam ocultos em todas as
+  // visualizações derivadas (tópico, Ir para e resumo interativo).
+  const ocultos = s.prescOcultos || []
+  return itens.filter(item => !prescricaoItemOculto(item, ocultos))
+}
+
+export type PrescricaoVisualItem = { texto: string; origem: 'topico' | 'adicionada'; index?: number }
+
+/**
+ * Fonte única da prescrição atual exibida no tópico, resumo e Ir para.
+ * O histórico salvo do dia não entra aqui: ele é somente uma cópia para
+ * consulta/replicação. Itens manuais removidos e itens automáticos ocultados
+ * ficam fora de todas as visualizações atuais.
+ */
+export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
+  const automaticos = prescricaoAuto(s).filter(Boolean)
+  const manuais = (s.prescManual || [])
+    .map((texto, index) => ({ texto, index }))
+    .filter(item => item.texto.trim())
+  const escolhas = s.prescEscolhas || {}
+  const pares = automaticos.flatMap((a, i) => manuais.map((m, j) => ({ a, m: m.texto, i, j })).filter(p => {
+    const nomeAuto = p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]
+    const nomeManual = p.m.toLowerCase().trim().split(' ')[0]
+    return Boolean(nomeAuto && nomeManual && nomeAuto === nomeManual && p.a !== p.m)
+  }))
+  const removidosAuto = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'prescricao').map(p => p.a))
+  const removidosManuais = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'topico').map(p => p.m))
+  return [
+    ...automaticos.filter(texto => !removidosAuto.has(texto)).map(texto => ({ texto, origem: 'topico' as const })),
+    ...manuais.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: item.texto, origem: 'adicionada' as const, index: item.index })),
+  ]
 }
 
 /** Keeps exactly one trailing empty slot so the list grows as the user types. */
@@ -860,7 +952,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  for(const item of itens){
   const n=normal(item)
   const drogaDva=DVAS.find(d=>n.includes(normal(d.n).replace(/ \(.*/,''))||(d.k==='nipride'&&/nitroprussiato|nipride/.test(n)))
-  const drogaSedo=SEDATIVOS.find(d=>n.includes(normal(d.n))||(d.k==='precedex'&&/dexmedetomidina/.test(n))||(d.k==='ketamina'&&/cetamina|ketamina/.test(n)))
+  const drogaSedo=SEDATIVOS.find(d=>n.includes(normal(d.n))||(d.k==='midazolam'&&/midazolan|midazolam/.test(n))||(d.k==='precedex'&&/dexmedetomidina/.test(n))||(d.k==='ketamina'&&/cetamina|ketamina/.test(n)))
   if(!drogaDva&&!drogaSedo)continue
   const fluxo=item.match(/(\d+(?:[,.]\d+)?)\s*(?:ml\s*\/\s*h|ml\s*\/\s*hora|ml\s*h-?1)/i)?.[1]?.replace(',','.')||''
   // Concentração explícita (mg/mL, mcg/mL, UI/mL) ou quantidade total + volume final explícito.
@@ -888,3 +980,5 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
+
