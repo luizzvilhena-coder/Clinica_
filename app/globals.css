@@ -375,6 +375,47 @@
   .p6-resumo-popup .grid > div { padding: .45rem !important; }
 }
 
+/* No celular o Ir Para fica proporcionalmente compacto; tablet e desktop permanecem iguais. */
+@media (max-width: 640px) {
+  .p6-ir-para > section > div > .grid > button {
+    min-height: 1.8rem !important;
+    padding: .22rem .3rem !important;
+    font-size: .62rem !important;
+    line-height: 1.05 !important;
+  }
+  .p6-ir-para [data-guia-leito] { padding: .3rem !important; }
+  .p6-ir-para [data-guia-leito] h4 {
+    margin-bottom: .25rem !important;
+    padding-bottom: .25rem !important;
+    font-size: .68rem !important;
+    line-height: 1.05 !important;
+  }
+  .p6-ir-para [data-guia-leito] label,
+  .p6-ir-para [data-guia-leito] input,
+  .p6-ir-para [data-guia-leito] select,
+  .p6-ir-para [data-guia-leito] textarea { font-size: .62rem !important; }
+  .p6-ir-para [data-guia-leito] input,
+  .p6-ir-para [data-guia-leito] select {
+    min-height: 1.55rem !important;
+    height: 1.55rem !important;
+    padding: .15rem .25rem !important;
+  }
+  .p6-ir-para [data-guia-leito] textarea {
+    min-height: 2.25rem !important;
+    padding: .2rem .25rem !important;
+    line-height: 1.1 !important;
+  }
+  .p6-ir-para [data-guia-topico="identificacao"] article { padding: .2rem !important; }
+  .p6-ir-para [data-guia-topico="identificacao"] article h4 { font-size: .62rem !important; }
+  .p6-ir-para .p6-ir-dispositivos > div.grid { gap: .25rem !important; }
+  .p6-ir-para .p6-ir-dispositivos > div.grid > * {
+    min-height: 2rem !important;
+    padding: .25rem !important;
+    border: 1px solid rgb(8 127 148 / .2);
+    background: #fff !important;
+  }
+}
+
 /* O cabeçalho do leito aberto permanece logo abaixo do cabeçalho da UTI enquanto o conteúdo rola. */
 .p6-nextpep-shell .p6-leito-heading-active {
   position: sticky;

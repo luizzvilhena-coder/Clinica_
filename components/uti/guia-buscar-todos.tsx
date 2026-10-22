@@ -567,7 +567,7 @@ export function GuiaBuscarTodos({
     return (
       <details
         key={String(f.chave)}
-        className="col-span-2 border border-border/80 bg-muted/20 p-1"
+        className="p6-ir-dispositivos col-span-2 border border-border/80 bg-muted/20 p-1"
       >
         <summary className="cursor-pointer text-[9px] font-bold">
           Ventilação: {s.vmModo || "modo não informado"}
@@ -965,7 +965,7 @@ export function GuiaBuscarTodos({
                   ao sair do campo
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/90">
+              <div data-guia-topico={topico.id} className="grid grid-cols-2 gap-0 border-l-2 border-t-2 border-border/90 sm:grid-cols-3">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
