@@ -79,7 +79,7 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
 }
 
 export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onToggle, onJump, premium, initialData }: { premium?:boolean; numero: number; hoje: string; hospital: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
-  const [s, setState] = useState<LeitoState>(createLeito)
+  const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
   const rootRef = useRef<HTMLElement | null>(null)
@@ -267,7 +267,9 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
 
   useEffect(() => {
     let cancelled = false
-    const stored = loadLeito(numero)
+    // Quando o painel já entregou o snapshot do Supabase, ele é a fonte
+    // inicial. Não deixe um cache local antigo apagar o paciente na tela.
+    const stored = initialData ? null : loadLeito(numero)
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
     if(stored){setState(normalizarLeito(stored.data));stateRef.current=normalizarLeito(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
