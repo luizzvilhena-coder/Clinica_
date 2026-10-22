@@ -25,14 +25,16 @@ export function Identificacao({ s, set, update, hoje }: SectionProps) {
   }
   return (
     <div className="p6-identificacao flex flex-col gap-3"><details className="rounded border p-2"><summary className="cursor-pointer text-xs font-semibold">Importar identificação de evolução/prontuário (texto)</summary><div className="mt-2 space-y-2"><textarea aria-label="Colar evolução anterior ou prontuário" rows={5} value={textoImportado} onChange={e=>{setTextoImportado(e.target.value);setSugestao(null)}} placeholder="Cole o texto do prontuário..." className="w-full rounded border bg-background p-2 text-xs"/><button type="button" disabled={!textoImportado.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-40" onClick={extrair}>Interpretar identificação</button>{sugestao&&<div className="space-y-2">{Object.entries(sugestao).filter(([,v])=>v).map(([campo,valor])=><label key={campo} className="block text-xs">{campo}<input className="mt-1 w-full rounded border bg-background p-1.5" value={valor} onChange={e=>setSugestao(prev=>({...prev,[campo]:e.target.value}))}/></label>)}<button type="button" className="rounded border border-primary px-3 py-2 text-xs" onClick={()=>{const novo=Object.fromEntries(Object.entries(sugestao).filter(([,v])=>v.trim()));if(novo.dataNascimento)novo.idade=idadePelaData(novo.dataNascimento);update(st=>({...st,...novo}));setSugestao(null)}}>Confirmar preenchimento dos campos identificados</button></div>}</div></details><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
-      <div className="grid grid-cols-2 gap-2"><Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
-      <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número do prontuário" /></Field></div>
-      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)] gap-1.5 items-end">
+      <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>
+        <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
+        <Field label="Peso (kg)"><TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="kg" /></Field>
+        <Field label="Idade (anos)"><TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="anos" /></Field>
+      </div>
       <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
-      <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
-      </div>
       <Field label="Hipótese diagnóstica secundária (opcional)"><TextInput value={s.diagSecundaria||''} onChange={(diagSecundaria)=>set({diagSecundaria})} placeholder="Segundo diagnóstico" /></Field>
       {isIctus(s.diag) && (
         <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
@@ -41,16 +43,11 @@ export function Identificacao({ s, set, update, hoje }: SectionProps) {
           </Field>
         </div>
       )}
-      <div className="grid grid-cols-4 gap-2">
-        <Field label="Data de nascimento" className="col-span-2"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
-        <Field label="Peso (kg)">
-          <TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="Ex: 70" />
-        </Field>
-        <Field label="Idade (anos)">
-          <TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="Ex: 55" />
-        </Field>
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+        <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
+        <Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field>
+        <Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field>
       </div>
-      <div className="grid grid-cols-2 gap-2"><Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field><Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field></div>
       <div className="grid grid-cols-2 gap-1.5 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
         <Field label="Antecedentes pessoais"><TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
         <Field label="Alergias"><TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
