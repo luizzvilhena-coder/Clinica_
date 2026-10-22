@@ -582,12 +582,14 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
 
       <div id={bodyId} hidden={!open} className="p-2 text-sm font-normal uppercase [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal [&_input]:!italic [&_textarea]:!text-sm [&_textarea]:!font-normal [&_textarea]:!italic [&_select]:!text-sm [&_select]:!font-normal [&_select]:!italic [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
-          <button type="button" className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar prontuário no histórico · 60 dias</button>
+          <div className="flex flex-wrap items-center gap-1">
+            <button type="button" className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar prontuário · 60 dias</button>
+            <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar histórico</button>
+          </div>
           <details className="mt-1">
-            <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Histórico / recuperar paciente</summary>
+            <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Selecionar prontuário salvo / recuperar paciente</summary>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               <a href={"/historico/"+numero} className="inline-flex h-7 items-center rounded-md border px-2 py-1 font-semibold">Administrar</a>
-              <button type="button" className="h-7 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}>Consultar</button>
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-1">
               <select aria-label="Paciente anterior" className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 py-1" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>

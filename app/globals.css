@@ -254,7 +254,7 @@
 .p6-nextpep-shell .p6-pastel-red{border-color:#f2b8bd!important;background:#fff1f2!important}.p6-nextpep-shell .p6-pastel-blue{border-color:#acd1ef!important;background:#eef7ff!important}
 
 /* AJUSTES FINAIS DE NAVEGAÇÃO P6 */
-.p6-active-leito{animation:p6-active-leito-pulse 2.2s ease-out 1;box-shadow:0 0 0 1px rgb(8 127 148 / .08),0 0 5px rgb(8 127 148 / .08)!important}
+.p6-active-leito{position:fixed!important;top:clamp(3.75rem,9vh,6.25rem)!important;z-index:90!important;animation:none!important;box-shadow:0 0 0 1px rgb(8 127 148 / .12),0 3px 12px rgb(8 127 148 / .18)!important}
 @keyframes p6-active-leito-pulse{0%,100%{transform:translateX(-50%) scale(1);filter:saturate(1)}50%{transform:translateX(-50%) scale(1.005);filter:saturate(1.02)}}
 .p6-leito-jump{letter-spacing:.08em}
 .p6-nextpep-shell button[aria-label*="Salvar"],.p6-nextpep-shell button[title*="Salvar"]{background:var(--p6-petroleo-escuro,#056579)!important;color:#fff!important;font-weight:900!important;box-shadow:0 2px 8px rgb(5 101 121 / .3)}
@@ -378,9 +378,115 @@
 /* Abertura do leito: a identificação permanece visível enquanto os tópicos são percorridos. */
 .p6-nextpep-shell .p6-leito-heading {
   position: sticky;
-  top: clamp(3.75rem, 12vh, 8rem);
-  z-index: 15;
+  top: clamp(3.5rem, 9vh, 6.25rem);
+  z-index: 45;
   background: var(--card);
+  box-shadow: 0 2px 8px rgb(15 70 80 / .12);
+}
+
+/* O histórico continua disponível, mas a barra inicial fica curta e legível. */
+.p6-nextpep-shell [id^="leito-body-"] .p6-history-panel {
+  display: block;
+  min-height: 0 !important;
+  margin-bottom: .35rem !important;
+  padding: .3rem !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] .p6-history-panel > div:first-child {
+  gap: .3rem !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] .p6-history-panel > div:first-child button {
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: .2rem .5rem !important;
+  font-size: .7rem !important;
+  line-height: 1 !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] .p6-history-panel details {
+  margin-top: .2rem !important;
+}
+
+/* DVA no Ir Para: lactato/TEC compactos e drogas ativas imediatamente visíveis. */
+.p6-ir-para .p6-ir-choque-field {
+  min-height: 0 !important;
+  padding: .15rem .25rem !important;
+  border: 1px solid rgb(220 38 38 / .25);
+  border-radius: .3rem;
+  background: rgb(254 242 242 / .7);
+}
+.p6-ir-para article:has(.p6-ir-dva-infusoes) > div > label:nth-of-type(2),
+.p6-ir-para article:has(.p6-ir-dva-infusoes) > div > label:nth-of-type(3) {
+  min-height: 0 !important;
+  padding: .15rem .25rem !important;
+  border: 1px solid rgb(220 38 38 / .25);
+  border-radius: .3rem;
+  background: rgb(254 242 242 / .7);
+}
+.p6-ir-para article:has(.p6-ir-dva-infusoes) > div > label:nth-of-type(2) input,
+.p6-ir-para article:has(.p6-ir-dva-infusoes) > div > label:nth-of-type(3) textarea {
+  height: 1.65rem !important;
+  min-height: 1.65rem !important;
+}
+.p6-ir-para .p6-ir-choque-field > span {
+  color: #991b1b;
+  font-weight: 800;
+}
+.p6-ir-para .p6-ir-choque-field :is(input, textarea) {
+  height: 1.65rem !important;
+  min-height: 1.65rem !important;
+}
+.p6-ir-para .p6-ir-dva-infusoes {
+  border-color: rgb(220 38 38 / .45) !important;
+  background: rgb(254 242 242 / .65) !important;
+}
+.p6-ir-para .p6-ir-dva-infusoes > summary {
+  color: #991b1b;
+  font-weight: 900 !important;
+}
+.p6-ir-para .p6-ir-drug-chip {
+  display: inline-flex;
+  margin-left: .25rem;
+  border-radius: 999px;
+  padding: .1rem .35rem;
+  background: #dc2626;
+  color: #fff;
+  font-size: .55rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.p6-ir-para .p6-ir-drug-row {
+  border: 1px solid rgb(220 38 38 / .42);
+  border-radius: .25rem;
+  padding: .15rem;
+  background: rgb(254 226 226 / .72);
+}
+.p6-ir-para .p6-ir-drug-row > span {
+  color: #991b1b;
+  font-weight: 900;
+}
+
+/* DVA no tópico clínico: uma droga preenchida nunca fica visualmente perdida. */
+.p6-nextpep-shell .p6-dva-drug-card--active {
+  border-color: #dc2626 !important;
+  background: #fee2e2 !important;
+  box-shadow: 0 0 0 2px rgb(220 38 38 / .18), 0 3px 10px rgb(153 27 27 / .14) !important;
+}
+.p6-nextpep-shell .p6-dva-drug-card--open {
+  border-color: #991b1b !important;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / .2), 0 5px 14px rgb(153 27 27 / .16) !important;
+}
+.p6-nextpep-shell .p6-dva-drug-card--active .p6-dva-drug-icon {
+  background: #991b1b !important;
+  box-shadow: 0 0 0 3px rgb(220 38 38 / .18);
+}
+.p6-nextpep-shell .p6-dva-drug-badge {
+  background: #b91c1c;
+  color: #fff;
+}
+.p6-nextpep-shell .p6-dva-perfusion-field {
+  padding: .35rem !important;
+  border: 1px solid rgb(220 38 38 / .25);
+  border-radius: .35rem;
+  background: rgb(254 242 242 / .6);
 }
 
 /* Barra inicial compacta: histórico e seletor de tópicos não podem ocupar a área do leito. */

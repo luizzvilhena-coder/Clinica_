@@ -838,8 +838,20 @@ export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
   const manuais = (s.prescManual || [])
     .map((texto, index) => ({ texto, index }))
     .filter(item => item.texto.trim())
+  // A mesma linha pode existir no tópico (automática) e também no campo
+  // manual depois de colar/digitar uma prescrição. Ela continua editável no
+  // campo manual, mas não deve aparecer duas vezes na lista visual, no resumo
+  // e no Ir Para.
+  const normalizarLinha = (valor: string) => valor
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase('pt-BR')
+  const chavesAutomaticas = new Set(automaticos.map(normalizarLinha))
+  const manuaisSemDuplicatas = manuais.filter(item => !chavesAutomaticas.has(normalizarLinha(item.texto)))
   const escolhas = s.prescEscolhas || {}
-  const pares = automaticos.flatMap((a, i) => manuais.map((m, j) => ({ a, m: m.texto, i, j })).filter(p => {
+  const pares = automaticos.flatMap((a, i) => manuaisSemDuplicatas.map(m => ({ a, m: m.texto, i, j: m.index })).filter(p => {
     const nomeAuto = p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]
     const nomeManual = p.m.toLowerCase().trim().split(' ')[0]
     return Boolean(nomeAuto && nomeManual && nomeAuto === nomeManual && p.a !== p.m)
@@ -848,7 +860,7 @@ export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
   const removidosManuais = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'topico').map(p => p.m))
   return [
     ...automaticos.filter(texto => !removidosAuto.has(texto)).map(texto => ({ texto, origem: 'topico' as const })),
-    ...manuais.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: item.texto, origem: 'adicionada' as const, index: item.index })),
+    ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: item.texto, origem: 'adicionada' as const, index: item.index })),
   ]
 }
 
