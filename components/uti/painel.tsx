@@ -97,8 +97,12 @@ export function Painel() {
         if (altGr || alt) {
           e.preventDefault()
           e.stopImmediatePropagation()
-          if (altGr) abrirNavegador()
-          else setBuscarTodosAberta(true)
+          if (altGr) {
+            if (navegador) setNavegador(false)
+            else abrirNavegador()
+          } else {
+            setBuscarTodosAberta(!buscarTodosAberta)
+          }
           return
         }
       }
