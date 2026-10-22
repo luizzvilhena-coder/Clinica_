@@ -160,6 +160,41 @@ export function LeitoCard({ numero, hoje, hospital, turno, setor, active, onTogg
     window.addEventListener('keydown',fecharEmCascata,true)
     return()=>window.removeEventListener('keydown',fecharEmCascata,true)
   },[open,seletorTopicos,active,onToggle,numero])
+  useEffect(()=>{
+    const root=rootRef.current
+    if(!root)return
+    const navegarTopicos=(e:KeyboardEvent)=>{
+      if(!open||!['Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+      const alvo=e.target as HTMLElement|null
+      const summary=alvo?.closest('summary') as HTMLElement|null
+      const topic=summary?.parentElement as HTMLDetailsElement|null
+      if(!summary||!topic?.id.startsWith('leito-'+numero+'-topico-'))return
+      const grid=topic.parentElement
+      if(!grid)return
+      const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
+      const index=topics.indexOf(topic)
+      if(index<0)return
+      if(e.key==='Tab'){
+        e.preventDefault()
+        const next=index+(e.shiftKey?-1:1)
+        if(next<0||next>=topics.length)return
+        topics.forEach((item,i)=>{item.open=i===next})
+        topics[next].querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+        topics[next].scrollIntoView({behavior:'smooth',block:'nearest'})
+        return
+      }
+      const cols=topicosColunas
+      const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='ArrowDown'?cols:-cols
+      const next=Math.max(0,Math.min(topics.length-1,index+delta))
+      if(next===index)return
+      e.preventDefault()
+      topics.forEach((item,i)=>{item.open=i===next})
+      topics[next].querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+      topics[next].scrollIntoView({behavior:'smooth',block:'nearest'})
+    }
+    root.addEventListener('keydown',navegarTopicos,true)
+    return()=>root.removeEventListener('keydown',navegarTopicos,true)
+  },[open,numero,topicosColunas])
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')

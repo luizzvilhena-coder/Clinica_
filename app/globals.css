@@ -388,6 +388,25 @@
 .p6-classic-blue .p6-header {
   background: linear-gradient(135deg, #073b73, #0b5cab 55%, #2a79bd) !important;
 }
+.p6-header {
+  background: linear-gradient(135deg, var(--p6-petroleo-escuro, #056579), var(--p6-petroleo, #087f94) 55%, #0f9aa8) !important;
+}
+.p6-classic-blue [data-leito-coluna] > article,
+.p6-classic-blue [data-leito-coluna] > article details {
+  border-color: rgba(37, 99, 235, .42) !important;
+}
+.p6-classic-blue [data-leito-coluna] > article details:nth-of-type(odd) {
+  background-color: rgba(239, 246, 255, .9) !important;
+}
+.p6-classic-blue [data-leito-coluna] > article details:nth-of-type(even) {
+  background-color: rgba(219, 234, 254, .72) !important;
+}
+.dark .p6-classic-blue [data-leito-coluna] > article details:nth-of-type(odd) {
+  background-color: rgba(15, 40, 80, .52) !important;
+}
+.dark .p6-classic-blue [data-leito-coluna] > article details:nth-of-type(even) {
+  background-color: rgba(23, 60, 110, .52) !important;
+}
 .dark .p6-classic-blue {
   --primary: #6aa8e8;
   --primary-foreground: #08223f;
