@@ -996,12 +996,12 @@ export function GuiaBuscarTodos({
            Os componentes e os campos do leito original permanecem intactos. */
         @media (max-width: 767px) {
           .p6-ir-para .p6-ir-espelho {
-            /* 50% do tamanho anterior: 0.74 × 0.5 = 0.37.
-               A largura inversa mantém o conteúdo dentro da coluna. */
-            zoom: 0.37;
-            /* O WebKit pode calcular a largura inversa do zoom duas vezes.
-               Reservar uma área interna menor evita cortes à direita. */
-            width: 225%;
+            /* Ampliar fontes e espacamentos internos em 15%, sem alterar
+               as larguras naturais (em caracteres) dos campos compactos. */
+            zoom: 0.4255;
+            /* Largura inversamente proporcional ao zoom, mantendo
+               o encaixe horizontal aprovado no celular. */
+            width: 195.652%;
             max-width: none;
           }
           .p6-ir-para .p6-ir-espelho :is(input, select, textarea, label, span, p, button) {
@@ -1180,54 +1180,39 @@ export function GuiaBuscarTodos({
             padding: 2px;
             margin-bottom: 2px;
           }
+          /* Identificadores separados nas extremidades do cabecalho,
+             com altura cerca de 30% menor que o antigo badge de 46px. */
           .p6-ir-para .p6-ir-leito-cabecalho {
             display: flex;
-            align-items: stretch;
-            gap: 4px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 5px;
             min-width: 0;
             margin-bottom: 3px;
           }
           .p6-ir-para .p6-ir-leito-cabecalho > h4 {
-            flex: 1;
+            flex: 1 1 auto;
             min-width: 0;
-            margin-bottom: 0 !important;
+            margin: 0 !important;
+            text-align: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
-          .p6-ir-para .p6-ir-leito-numero-esquerda {
+          .p6-ir-para .p6-ir-leito-numero-esquerda,
+          .p6-ir-para .p6-ir-leito-numero-direita {
             display: inline-flex;
             flex: 0 0 auto;
             align-items: center;
             justify-content: center;
-            min-width: 54px;
+            width: 46px;
+            height: 33px;
             border-radius: 4px;
             background: var(--primary);
             color: var(--primary-foreground);
-            font-size: 32px;
+            font-size: 26px !important;
             font-weight: 900;
-            line-height: 1;
-            padding: 6px 8px;
-          }
-          .p6-ir-para .p6-ir-leito-cabecalho > h4 > span:first-child {
-            font-size: 32px !important;
             line-height: 1 !important;
-            font-weight: 900 !important;
-            min-width: 56px !important;
-            min-height: 46px !important;
-            padding: 6px 8px !important;
-            margin-right: 10px !important;
-          }
-          /* Número do leito deve ter leitura imediata no celular.
-             Não escalar os campos clínicos: alterar somente o identificador. */
-          .p6-ir-para [data-guia-leito] > h4 > span:first-child {
-            font-size: 32px !important;
-            line-height: 1 !important;
-            font-weight: 900 !important;
-            min-width: 56px !important;
-            min-height: 46px !important;
-            padding: 6px 8px !important;
-            margin-right: 10px !important;
-            border-radius: 4px;
-            flex-shrink: 0;
-            vertical-align: middle;
+            padding: 2px 4px;
           }
         }
       `}</style>
@@ -1351,11 +1336,11 @@ export function GuiaBuscarTodos({
                           {String(n).padStart(2, "0")}
                         </span>
                         <h4 className="mb-1 truncate rounded-sm border-b-2 border-current/30 bg-background/75 px-1 py-1 text-xs font-extrabold sm:text-sm">
-                          <span className="mr-1 inline-flex min-w-6 items-center justify-center bg-primary px-1 py-0.5 text-[10px] text-primary-foreground">
-                            {String(n).padStart(2, "0")}
-                          </span>
                           {s?.nomeCompleto || s?.iniciais || "Leito livre"}
                         </h4>
+                        <span className="p6-ir-leito-numero-direita" aria-hidden="true">
+                          {String(n).padStart(2, "0")}
+                        </span>
                       </div>
                       {s ? (
                         <div className="p6-ir-espelho min-w-0 w-full [&_.p6-clinical-section]:w-full">
