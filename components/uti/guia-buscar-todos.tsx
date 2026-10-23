@@ -1183,13 +1183,13 @@ export function GuiaBuscarTodos({
           /* Número do leito deve ter leitura imediata no celular.
              Não escalar os campos clínicos: alterar somente o identificador. */
           .p6-ir-para [data-guia-leito] > h4 > span:first-child {
-            font-size: 19px !important;
+            font-size: 32px !important;
             line-height: 1 !important;
             font-weight: 900 !important;
-            min-width: 37px !important;
-            min-height: 30px !important;
-            padding: 4px 6px !important;
-            margin-right: 8px !important;
+            min-width: 56px !important;
+            min-height: 46px !important;
+            padding: 6px 8px !important;
+            margin-right: 10px !important;
             border-radius: 4px;
             flex-shrink: 0;
             vertical-align: middle;
