@@ -56,7 +56,7 @@ function textoEvolucaoDoDocumento(texto:string){
  if(/^EVOLUÇÃO MÉDICA\s*[-—]/im.test(texto))return ''
  return texto.trim()
 }
-export function EvolucaoClinicaP6({s,update,hoje,hospital,profissional,numero}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;hoje:string;hospital:string;profissional:string;numero:number;premium?:boolean}){
+export function EvolucaoClinicaP6({s,update,hoje,hospital,profissional,turno,numero}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;hoje:string;hospital:string;profissional:string;turno:string;numero:number;premium?:boolean}){
  const st=s as Estado,historico=st.evolucoesEstruturadasP6||[],admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
  const [aba,setAba]=useState<'hda'|'admissao'|'evolucao'|'exame'|null>(null)
@@ -100,7 +100,7 @@ export function EvolucaoClinicaP6({s,update,hoje,hospital,profissional,numero}:{
  const gerarPdfEvolucao=()=>{
   if(!pdfDraft.trim()){setAviso('O PDF PRECISA TER O TEXTO DA EVOLUÇÃO');return}
   try{
-   downloadEvolucaoModeloPdf('evolucao-clinica-'+(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,admissaoHospital:s.admissaoHospital,hospital,profissional},numero,hoje,'UTI',[{heading:'',lines:pdfDraft.replace(/\r\n/g,'\n').split('\n')}])
+   downloadEvolucaoModeloPdf('evolucao-clinica-'+(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,admissaoHospital:s.admissaoHospital,hospital:hospital.trim(),profissional},numero,hoje,'UTI · PLANTÃO '+(turno||'NÃO INFORMADO').toLocaleUpperCase('pt-BR'),[{heading:'',lines:pdfDraft.replace(/\r\n/g,'\n').split('\n')}])
    setPdfEditorAberto(false)
    setAviso('PDF DA EVOLUÇÃO GERADO')
   }catch(error){console.error('Falha ao gerar PDF da evolução',error);setAviso('NÃO FOI POSSÍVEL GERAR O PDF DA EVOLUÇÃO')}

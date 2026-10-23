@@ -16,7 +16,7 @@ import {
 import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6, ImportadorExtratorP6 } from './documentos-prontuario-p6'
-import { TTL_MS, formatRemaining, loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
+import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
@@ -85,7 +85,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const rootRef = useRef<HTMLElement | null>(null)
   const touchStartRef = useRef<{x:number;y:number}|null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
-  const [now, setNow] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
   const [buscaTopico,setBuscaTopico]=useState('')
   const [buscaIndex,setBuscaIndex]=useState(0)
@@ -341,7 +340,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             setSavedAt(currentStored.savedAt)
             setModifiedAt(Number(localStorage.getItem('uti-painel:modified-'+numero)||currentStored.savedAt))
           }
-          setSyncStatus('salvo')
+          setSyncStatus(!remote?.dados && currentStored ? 'erro' : 'salvo')
         }
       }catch{if(!cancelled)setSyncStatus('erro')}
     }
@@ -350,9 +349,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const onFocus=()=>{void pull()}
     window.addEventListener('focus',onFocus)
     document.addEventListener('visibilitychange',onFocus)
-    const clock=window.setInterval(()=>setNow(Date.now()),60000)
-    setNow(Date.now())
-    return ()=>{cancelled=true;window.clearInterval(poll);window.clearInterval(clock);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}
+    return ()=>{cancelled=true;window.clearInterval(poll);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}
   },[numero])
 
   useEffect(()=>{
@@ -441,11 +438,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       await listarHistorico()
     }catch(e){setSyncStatus('erro');setHistoricoErro(e instanceof Error?e.message:'Falha ao limpar leito')}
   }, [numero,hospital,hoje,turno,savedAt])
-
-  const remaining = savedAt !== null && now !== null ? savedAt + TTL_MS - now : null
-  useEffect(() => {
-    if (remaining !== null && remaining <= 0) void clear()
-  }, [remaining, clear])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
     setState((prev) => reconcileProblems(prev, fn(prev)))
@@ -576,6 +568,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
+            <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?'Dados sem confirmação no banco. Verifique a conexão.':syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
             {syncStatus==='erro'&&<span role="alert" title="Falha ao salvar — confira a conexão" aria-label="Falha ao salvar" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white">!</span>}
             {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
             {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}
@@ -626,7 +619,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details').forEach(other=>other.classList.remove('p6-last-open'));topic.classList.add('p6-last-open');grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className={cn("mx-auto grid w-full min-w-0 max-w-5xl gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]",topicosColunas===1?"grid-cols-1":topicosColunas===3?"grid-cols-3":topicosColunas===4?"grid-cols-4":"grid-cols-2")}>
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{String(numero).padStart(2,'0')}</span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />IDENTIFICAÇÃO</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-saps3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ChartNoAxesColumn aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" />SAPS 3 — ADMISSÃO</summary><div className="px-3 pb-3"><Saps3 s={s} set={set}/></div></details>
-          <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje} hospital={hospital} profissional={profissional} numero={numero} premium={!!premium}/></details>
+          <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium}/></details>
           <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mr-2 inline-block align-text-bottom shrink-0"><path d="M12 3v9M12 7l-2 3M12 7l2 3"/><path d="M10 10c-2-3-4-3-5-1-2 3-3 7-2 10 1 3 6 3 8 0l1-7M14 10c2-3 4-3 5-1 2 3 3 7 2 10-1 3-6 3-8 0l-1-7"/></svg>SUPORTE DE O2 E VENTILATÓRIO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="oxigenio" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-2') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Brain aria-hidden="true" size={18} color="#9333ea" className="mr-2 inline-block align-text-bottom shrink-0" />SEDAÇÃO E AVALIAÇÃO NEUROLÓGICA</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="sedacao" /><CamIcu {...sectionProps}/><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-3') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><HeartPulse aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" />DROGAS VASOATIVAS E CHOQUE</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dva" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-4') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>

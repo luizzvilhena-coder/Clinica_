@@ -1,7 +1,5 @@
 import { createLeito, type LeitoState } from '@/lib/uti'
 
-export const TTL_MS = 24 * 60 * 60 * 1000
-
 type Stored = { data: LeitoState; savedAt: number }
 
 const keyFor = (numero: number) => `uti-painel:leito-${numero}`
@@ -11,10 +9,7 @@ export function loadLeito(numero: number): Stored | null {
     const raw = localStorage.getItem(keyFor(numero))
     if (!raw) return null
     const parsed = JSON.parse(raw) as Stored
-    if (typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt >= TTL_MS) {
-      localStorage.removeItem(keyFor(numero))
-      return null
-    }
+    if (typeof parsed.savedAt !== 'number' || !parsed.data || typeof parsed.data !== 'object') return null
     const legacy = parsed.data as LeitoState & { dietaSim?: boolean }
     if (legacy.dietaSim === false) legacy.dietaVia = ''
     delete legacy.dietaSim
