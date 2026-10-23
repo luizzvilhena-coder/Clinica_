@@ -81,6 +81,24 @@ export function Painel() {
     if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador])
   useEffect(() => {
+    // Em alguns tablets, Esc vira o comando Voltar antes de chegar ao JavaScript.
+    // Uma entrada interna com a mesma URL evita que esse Voltar feche a aba do P6.
+    const marcador = '__p6_proteger_aba'
+    const armar = () => {
+      if (window.history.state?.[marcador]) return
+      window.history.pushState({ ...window.history.state, [marcador]: true }, '', window.location.href)
+    }
+    armar()
+    const aoVoltar = () => {
+      if (window.location.pathname !== '/' || window.history.state?.[marcador]) return
+      armar()
+      // Mantém o comportamento de fechar o tópico ou painel aberto.
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    }
+    window.addEventListener('popstate', aoVoltar)
+    return () => window.removeEventListener('popstate', aoVoltar)
+  }, [])
+  useEffect(() => {
     const atalhos = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null
       if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
@@ -448,6 +466,7 @@ export function Painel() {
     </div>
   )
 }
+
 
 
 
