@@ -461,7 +461,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       return false
     }finally{
       sendingRef.current=false
-      if(dirtyRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
+      // Reagendar imediatamente só se houve uma nova edição durante a requisição.
+      // Falhas comuns aguardam o intervalo de 4 s, evitando um loop de PUTs.
+      if(dirtyRef.current && seq!==editSeqRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
     }
   },[numero,hospital,hoje,turno])
 
