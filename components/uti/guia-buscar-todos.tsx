@@ -1180,10 +1180,19 @@ export function GuiaBuscarTodos({
             padding: 2px;
             margin-bottom: 2px;
           }
-          .p6-ir-para [data-guia-leito] > h4 span {
-            font-size: 5px;
-            min-width: 9px;
-            padding: 1px 2px;
+          /* Número do leito deve ter leitura imediata no celular.
+             Não escalar os campos clínicos: alterar somente o identificador. */
+          .p6-ir-para [data-guia-leito] > h4 > span:first-child {
+            font-size: 19px !important;
+            line-height: 1 !important;
+            font-weight: 900 !important;
+            min-width: 37px !important;
+            min-height: 30px !important;
+            padding: 4px 6px !important;
+            margin-right: 8px !important;
+            border-radius: 4px;
+            flex-shrink: 0;
+            vertical-align: middle;
           }
         }
       `}</style>
