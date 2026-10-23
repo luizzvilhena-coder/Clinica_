@@ -633,6 +633,16 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     return()=>window.removeEventListener('uti:guia-editar-leito',editarCampo)
   },[numero,update])
 
+  useEffect(()=>{
+    const editarComponenteOriginal=(ev:Event)=>{
+      const detalhe=(ev as CustomEvent<{numero:number;transformar:(s:LeitoState)=>LeitoState}>).detail;
+      if(detalhe?.numero!==numero||typeof detalhe.transformar!=='function')return;
+      update(detalhe.transformar);
+    };
+    window.addEventListener('uti:guia-atualizar-leito',editarComponenteOriginal);
+    return()=>window.removeEventListener('uti:guia-atualizar-leito',editarComponenteOriginal);
+  },[numero,update])
+
   useEffect(()=>{const manejar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;chave:string;valor:boolean;id?:string}>).detail;if(!d||d.numero!==numero)return;update(st=>d.id?({...st,p6Problemas:(st.p6Problemas||[]).map(p=>p.id===d.id?{...p,status:d.valor?'manejado':'ativo'}:p)}):({...st,probResolvido:{...st.probResolvido,[d.chave]:d.valor}}))};window.addEventListener('uti:problema-manejado',manejar);return()=>window.removeEventListener('uti:problema-manejado',manejar)},[numero,update])
   useEffect(()=>{const confirmar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;nome:string;data:string}>).detail;if(!d||d.numero!==numero||!d.data)return;update(st=>({...st,culturas:{...st.culturas,[d.nome]:{...(st.culturas[d.nome]||{on:true,detalhe:'',data:''}),on:true,data:d.data,coletaConfirmada:true}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='cultura:'+d.nome?{...p,nome:('AGUARDA RESULTADO DE '+d.nome).toLocaleUpperCase('pt-BR')}:p)}))};window.addEventListener('uti:confirmar-coleta',confirmar);return()=>window.removeEventListener('uti:confirmar-coleta',confirmar)},[numero,update])
   useEffect(()=>{const resolver=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;id:string;texto:string;tipo:string;data:string;especialidade:string}>).detail;if(!d||d.numero!==numero)return;update(st=>{const next={...st,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id===d.id?{...p,status:'Concluída',detalhe:d.texto}:p),pendencias:d.id.startsWith('legado:')?{...st.pendencias,[d.id.slice(7)]:false}:st.pendencias};if(d.tipo==='imagem')next.examesImagem=(st.examesImagem||[]).map(ex=>('imagem:'+ex.id===d.id)?{...ex,laudo:d.texto}:ex);if(d.tipo==='especialista'&&d.especialidade){next.avaliacaoPreviaEspecialistas={...st.avaliacaoPreviaEspecialistas,[d.especialidade]:true};next.avaliacaoPreviaDetalhes={...st.avaliacaoPreviaDetalhes,[d.especialidade]:{data:d.data,conduta:d.texto}}}if(d.tipo==='cultura'&&d.especialidade&&st.culturas?.[d.especialidade])next.culturas={...st.culturas,[d.especialidade]:{...st.culturas[d.especialidade],on:true,data:d.data,detalhe:d.texto}};return next})};window.addEventListener('uti:resolver-pendencia',resolver);return()=>window.removeEventListener('uti:resolver-pendencia',resolver)},[numero,update])

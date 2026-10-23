@@ -15,6 +15,12 @@ import {
   type LeitoState,
 } from "@/lib/uti";
 import { currentLab, LAB_FIELDS } from "@/lib/lab-history";
+import type { SectionProps } from "./types";
+import { Identificacao } from "./sections/identificacao";
+import { Terapias, ProfilaxiasAtb } from "./sections/terapias";
+import { Controles } from "./sections/controles";
+import { Laboratorio } from "./sections/laboratorio";
+import { Prescricao } from "./sections/prescricao";
 
 type Kind =
   | "atb"
@@ -304,11 +310,17 @@ export function GuiaBuscarTodos({
   onFechar,
   estados,
   paleta = "turquesa",
+  hoje,
+  hospital = "",
+  profissional = "",
 }: {
   aberta: boolean;
   onFechar: () => void;
   estados: Record<number, LeitoState>;
   paleta?: "turquesa" | "azul";
+  hoje: string;
+  hospital?: string;
+  profissional?: string;
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
     [topico, setTopico] = useState<Topic>(TOPICS[0]),
@@ -318,6 +330,8 @@ export function GuiaBuscarTodos({
     [carregando, setCarregando] = useState(false),
     [erro, setErro] = useState(""),
     [montado, setMontado] = useState(false);
+  const dadosRef = useRef(dados);
+  dadosRef.current = dados;
   const revisaoLocalRef = useRef(0);
   const revisaoLeitoRef = useRef<Record<number, number>>({});
   const dialogRef = useRef<HTMLElement>(null);
@@ -464,6 +478,45 @@ export function GuiaBuscarTodos({
         detail: { numero: n, chave: key, valor: value },
       }),
     );
+  };
+  // Não criar formulários paralelos: renderizar diretamente o mesmo componente
+  // do leito P6 e propagar a edição para o único estado clínico desse leito.
+  const editarEspelho = (n:number, transformar:(atual:LeitoState)=>LeitoState) => {
+    const atual=dadosRef.current[n];
+    if(!atual)return;
+    const proximo=transformar(atual);
+    dadosRef.current={...dadosRef.current,[n]:proximo};
+    revisaoLeitoRef.current[n]=++revisaoLocalRef.current;
+    setDados(prev=>({...prev,[n]:proximo}));
+    window.dispatchEvent(new CustomEvent("uti:guia-atualizar-leito",{
+      detail:{numero:n,transformar}
+    }));
+  };
+  const renderEspelho = (n:number, s:LeitoState):ReactNode => {
+    const props:SectionProps={
+      s,
+      hoje,
+      numero:n,
+      hospital,
+      profissional,
+      set:patch=>editarEspelho(n,atual=>({...atual,...patch})),
+      update:fn=>editarEspelho(n,fn)
+    };
+    switch(topico.id){
+      case "identificacao":return <Identificacao {...props}/>;
+      case "suporte":return <Terapias {...props} part="oxigenio"/>;
+      case "sedacao":return <Terapias {...props} part="sedacao"/>;
+      case "dva":return <Terapias {...props} part="dva"/>;
+      case "dispositivos":return <Terapias {...props} part="dispositivos"/>;
+      case "dieta":return <Terapias {...props} part="dieta"/>;
+      case "controles":return <Controles {...props}/>;
+      case "laboratorio":return <Laboratorio {...props}/>;
+      case "atb-atual":return <ProfilaxiasAtb {...props} part="atb-atual"/>;
+      case "atb-previo":return <ProfilaxiasAtb {...props} part="atb-previo"/>;
+      case "profilaxias":return <ProfilaxiasAtb {...props} part="profilaxias"/>;
+      case "prescricao":return <Prescricao {...props}/>;
+      default:return null;
+    }
   };
   const setNested = (
     n: number,
@@ -919,7 +972,7 @@ export function GuiaBuscarTodos({
             Fechar
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto p-1 sm:p-1.5">
           <div className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/80">
             {topics.map((t, i) => (
               <button
@@ -967,10 +1020,10 @@ export function GuiaBuscarTodos({
                   </span>
                 </h3>
                 <span className="text-[9px] text-muted-foreground">
-                  {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · {topico.id === "prescricao" ? "Prescrição enviada enquanto digita" : "Demais campos enviados ao sair"}
+                  {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-2 gap-0 border-l-2 border-t-2 border-border/90 sm:grid-cols-3">
+              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-2 2xl:grid-cols-3">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
@@ -986,7 +1039,7 @@ export function GuiaBuscarTodos({
                       data-guia-leito={n}
                       key={n}
                       className={
-                        "min-w-0 border-b-2 border-r-2 p-1.5 sm:p-2 " +
+                        "min-w-0 border-b-2 border-r-2 p-1 sm:p-1.5 " +
                         tone +
                         " " +
                         edge +
@@ -1003,8 +1056,8 @@ export function GuiaBuscarTodos({
                         {s?.nomeCompleto || s?.iniciais || "Leito livre"}
                       </h4>
                       {s ? (
-                        <div className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-1">
-                          {topico.fields.map((f) => renderField(n, s, f))}
+                        <div className="min-w-0 w-full [&_.p6-clinical-section]:w-full">
+                          {renderEspelho(n, s)}
                         </div>
                       ) : (
                         <p className="text-[10px] text-muted-foreground">
