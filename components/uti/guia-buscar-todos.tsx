@@ -1023,7 +1023,7 @@ export function GuiaBuscarTodos({
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-2 2xl:grid-cols-3">
+              <div data-guia-topico={topico.id} className="grid grid-cols-2 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-3 2xl:grid-cols-4">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
