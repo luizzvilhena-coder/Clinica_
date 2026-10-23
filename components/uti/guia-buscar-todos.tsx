@@ -939,6 +939,29 @@ export function GuiaBuscarTodos({
       }
       onClick={onFechar}
     >
+      <style>{`
+        /* A escala é aplicada somente à visualização espelhada do IR PARA.
+           Os componentes e os campos do leito original permanecem intactos. */
+        @media (max-width: 767px) {
+          .p6-ir-para .p6-ir-espelho {
+            zoom: 0.35;
+            width: 285.7142857%;
+            max-width: none;
+          }
+          .p6-ir-para [data-guia-leito] {
+            padding: 2px;
+          }
+          .p6-ir-para [data-guia-leito] > h4 {
+            font-size: 7px;
+            line-height: 1.1;
+            padding-bottom: 2px;
+          }
+          .p6-ir-para [data-guia-leito] > h4 span {
+            font-size: 7px;
+            min-width: 13px;
+          }
+        }
+      `}</style>
       <section
         ref={dialogRef}
         tabIndex={-1}
@@ -1023,7 +1046,7 @@ export function GuiaBuscarTodos({
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-2 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-3 2xl:grid-cols-4">
+              <div data-guia-topico={topico.id} className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-4 2xl:grid-cols-5">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
@@ -1056,7 +1079,7 @@ export function GuiaBuscarTodos({
                         {s?.nomeCompleto || s?.iniciais || "Leito livre"}
                       </h4>
                       {s ? (
-                        <div className="min-w-0 w-full [&_.p6-clinical-section]:w-full">
+                        <div className="p6-ir-espelho min-w-0 w-full [&_.p6-clinical-section]:w-full">
                           {renderEspelho(n, s)}
                         </div>
                       ) : (
