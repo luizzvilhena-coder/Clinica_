@@ -449,11 +449,12 @@ function EscorePadua() {
   </details>
 }
 
-export function ProfilaxiasAtb({ s, set, update, hoje }: SectionProps) {
+export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'}) {
   const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
   return (
     <Section index={4} title="Profilaxias e Antibióticos">
+      {(part==='tudo'||part==='profilaxias')&&<>
       <AvaliacaoProfilaxiasP6 s={s} update={update}/>
       <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
       <div className="min-w-0 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950/25 dark:text-rose-100"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
@@ -467,22 +468,23 @@ export function ProfilaxiasAtb({ s, set, update, hoje }: SectionProps) {
       {s.lamgSim&&<div><Field label="LAMG: dose, via e intervalo editáveis"><TextInput value={s.lamgTxt} onChange={lamgTxt=>set({lamgTxt})}/></Field>{/famotidina/i.test(s.lamgTxt)&&<Alert tone="warning">Famotidina: avaliar ajuste conforme função renal.</Alert>}</div>}</div>
 
       </div>
-      <div className="space-y-1">
-        <details className="rounded-md border border-border p-2">
+      </>}
+      {(part!=='profilaxias')&&<div className="space-y-1">
+        {(part==='tudo'||part==='atb-atual')&&<details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="mb-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{if(!window.confirm("Transferir TODOS os antibióticos atuais para prévios e liberar o esquema atual?"))return;update(st=>{const atuais=st.atbs.filter(a=>a.nome.trim());if(!atuais.length)return st;return {...st,atbsPrev:[...st.atbsPrev.filter(a=>a.nome.trim()),...atuais.map(a=>({...a,fim:a.fim||hoje}))],atbPrevSim:true,atbs:[emptyAtb()],atbSim:true}})}}>Transferir atuais para prévios</button><YesNo label="Antibióticos atuais" pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
         </details>
-        <IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />
-        <details className="rounded-md border border-border p-2">
+        {(part==='tudo'||part==='atb-atual')&&<IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />}
+        {(part==='tudo'||part==='atb-previo')&&<details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
           </YesNo></div>
         </details>
-      </div>
+      </div>}
     </Section>
   )
 }
