@@ -2,7 +2,7 @@ import { FotoClinica } from '../foto-clinica'
 import { downloadPrescricaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
 import { useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
-import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, prescricaoItemOculto, prescricaoVisualAtual, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao } from '@/lib/uti'
+import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, prescricaoItemOculto, prescricaoVisualAtual, chaveMedicamentoPrescricao, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
@@ -49,13 +49,6 @@ const resumoExibicaoPrescricao=(valor:string)=>{
  return texto.replace(/\s*[—-]\s*[—-]\s*/g,' — ').replace(/\s{2,}/g,' ').replace(/[\s—-]+$/,'').trim()
 }
 const normalizarChecagem=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
-const chaveMedicamentoPrescricao=(raw:string)=>{
- const texto=normalizarChecagem(raw.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''))
- if(!texto)return ''
- if(/\bTAZOCIN\b/.test(texto))return 'PIPERACILINA TAZOBACTAM'
- const nomes=[...MEDICAMENTOS].map(nome=>normalizarChecagem(nome)).sort((a,b)=>b.length-a.length)
- return nomes.find(nome=>texto===nome||texto.startsWith(nome+' '))||texto.split(' ')[0]
-}
 function organizarMedicamento(linha:string){
  let texto=limparCondicionais(linha.replace(/^\s*(?:[-•*]|\d+[.)-])\s*/,'').trim())
  if(!texto)return ''
@@ -159,41 +152,35 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
     else marcadores[chave]=flags
     return {...old,prescManualMarcadores:marcadores}
   })
-  const removerPrescManual=(index:number)=>update(old=>{
-    const mantidos=old.prescManual.map((texto,antigo)=>({texto,antigo})).filter(item=>item.antigo!==index&&item.texto.trim())
-    const marcadores:NonNullable<typeof old.prescManualMarcadores>={}
-    mantidos.forEach((item,novo)=>{const flags=old.prescManualMarcadores?.[String(item.antigo)];if(flags)marcadores[String(novo)]=flags})
-    return {...old,prescManual:[...mantidos.map(item=>item.texto),''],prescManualMarcadores:marcadores}
-  })
   const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number; sourceText?:string }) => update(old => {
-    const chaveAlvo=chaveMedicamentoPrescricao(item.sourceText||item.texto)
-    const retirarManualRelacionado=(lista:string[],indice:number)=>{
-      const mantidos=lista.filter((_,i)=>i!==indice)
-      if(!mantidos.length||mantidos[mantidos.length-1]!=='')mantidos.push('')
-      return mantidos
-    }
-    const reindexarMarcadores=(marcadores:NonNullable<typeof old.prescManualMarcadores>,indice:number)=>{
-      const proximo:NonNullable<typeof old.prescManualMarcadores>={}
-      Object.entries(marcadores).forEach(([chave,flags])=>{const antigo=Number(chave);if(!Number.isInteger(antigo)||antigo===indice)return;proximo[String(antigo>indice?antigo-1:antigo)]=flags})
-      return proximo
-    }
-    if(item.origem==='adicionada' && item.index!==undefined){
-      const removido=item.index
-      const manual=old.prescManual[removido]||''
-      const chaveManual=chaveMedicamentoPrescricao(manual)
-      const autoCorrespondente=chaveManual?prescricaoAuto(old).find(value=>chaveMedicamentoPrescricao(value)===chaveManual):undefined
-      const marcadores=reindexarMarcadores(old.prescManualMarcadores||{},removido)
-      return { ...old, prescManual:retirarManualRelacionado(old.prescManual,removido),prescManualMarcadores:marcadores,prescOcultos:autoCorrespondente?[...new Set([...(old.prescOcultos||[]),autoCorrespondente])]:(old.prescOcultos||[]) }
-    }
-    const normalizarLinha=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
+    const normalizarLinha=(value:string)=>normalizarChecagem(value).replace(/\s+/g,' ').trim()
     const source=item.sourceText||item.texto
-    const autoAlvo=prescricaoAuto(old).find(value=>normalizarLinha(value)===normalizarLinha(source)||normalizarLinha(resumirPrescricao(value))===normalizarLinha(item.texto))
-    const registroOculto=autoAlvo||source
-    const manualCorrespondente=chaveAlvo?old.prescManual.findIndex(value=>value.trim()&&chaveMedicamentoPrescricao(value)===chaveAlvo):-1
-    const prescManual=manualCorrespondente>=0?retirarManualRelacionado(old.prescManual,manualCorrespondente):old.prescManual
-    const marcadores=manualCorrespondente>=0?reindexarMarcadores(old.prescManualMarcadores||{},manualCorrespondente):(old.prescManualMarcadores||{})
-    return { ...old,prescOcultos:[...new Set([...(old.prescOcultos||[]),registroOculto])],prescManual,prescManualMarcadores:marcadores }
+    const chave=chaveMedicamentoPrescricao(source)||chaveMedicamentoPrescricao(item.texto)
+    const mesmoItem=(value:string)=>chave
+      ? chaveMedicamentoPrescricao(value)===chave
+      : normalizarLinha(value)===normalizarLinha(source)||normalizarLinha(value)===normalizarLinha(item.texto)
+    const indicesRemovidos=new Set<number>()
+    old.prescManual.forEach((value,index)=>{if(value.trim()&&mesmoItem(value))indicesRemovidos.add(index)})
+    if(item.origem==='adicionada'&&item.index!==undefined)indicesRemovidos.add(item.index)
+    const prescManual=old.prescManual.filter((_,index)=>!indicesRemovidos.has(index))
+    if(!prescManual.length||prescManual[prescManual.length-1]!=='')prescManual.push('')
+    const marcadores:NonNullable<typeof old.prescManualMarcadores>={}
+    let novoIndice=0
+    old.prescManual.forEach((value,index)=>{
+      if(indicesRemovidos.has(index)||!value.trim())return
+      const flags=old.prescManualMarcadores?.[String(index)]
+      if(flags)marcadores[String(novoIndice)]=flags
+      novoIndice++
+    })
+    const autoRelacionados=prescricaoAuto(old).filter(value=>mesmoItem(value))
+    const ocultos=new Set(old.prescOcultos||[])
+    ocultos.add(source)
+    ocultos.add(item.texto)
+    autoRelacionados.forEach(value=>ocultos.add(value))
+    return {...old,prescManual,prescManualMarcadores:marcadores,prescOcultos:[...ocultos]}
   })
+  const removerPrescManual=(index:number)=>{const texto=s.prescManual[index]||'';if(texto.trim())removerItemDaPrescricao({texto,origem:'adicionada',index})}
+
   const alergias=s.alergias.split(/[\n,;]+/).map(x=>normalizarChecagem(x.replace(/^\s*(?:ALERGIA(?:S)?\s*(?:A|:)?|ALERGICO(?:S)?\s*A|ALERGICA(?:S)?\s*A|ANAFILAXIA\s*A)\s*/,''))).filter(x=>x.length>=3)
   const alergiasComCorrespondencia=alergias.flatMap(alergia=>medicamentosAtivos.filter(item=>{
     const med=normalizarChecagem(item)
@@ -238,7 +225,7 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
 
         <div className="mt-2 border-t border-primary/20 pt-2">
           <ol className="flex flex-col gap-2">
-            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>({...p,prescManual:setGrowingList(p.prescManual,i,v)}))} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}</li>)}
+            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>{const chave=chaveMedicamentoPrescricao(v);const prescOcultos=chave?(p.prescOcultos||[]).filter(item=>chaveMedicamentoPrescricao(item)!==chave):(p.prescOcultos||[]);return {...p,prescManual:setGrowingList(p.prescManual,i,v),prescOcultos}})} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}</li>)}
           </ol>
         </div>
       </div>

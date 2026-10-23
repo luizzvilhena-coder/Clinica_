@@ -777,10 +777,23 @@ export function itemDeHorario(v:string):boolean {
  const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
  return /\b(BIC|INFUSAO CONTINUA|CONTINUO|VAZAO|APRAZAMENTO)\b|ML\s*\/\s*H|\b(?:[468]|12|24)\s*\/\s*(?:[468]|12|24)\s*H?\b|A CADA\s+\d+\s*H|\b\d{1,2}:\d{2}\b/.test(t)
 }
-const chavePrescricao=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR')
+const normalizarChavePrescricao=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
+const chavePrescricao=(v:string)=>normalizarChavePrescricao(v)
+export const chaveMedicamentoPrescricao=(v:string)=>{
+ const bruto=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/^\s*(?:\d+[.)-]\s*)?ANTIBIOTICO\s*:?\s*/,'').trim()
+ if(!bruto)return ''
+ const texto=normalizarChavePrescricao(bruto)
+ if(/\bTAZOCIN\b/.test(texto))return 'PIPERACILINA TAZOBACTAM'
+ const nomes=[...MEDICAMENTOS].map(nome=>normalizarChavePrescricao(nome)).sort((a,b)=>b.length-a.length)
+ const conhecido=nomes.find(nome=>texto===nome||texto.startsWith(nome+' '))
+ if(conhecido)return conhecido
+ const detalhe=bruto.search(/\s+[—–-]\s+(?=(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE|APRAZAMENTO|HORARIO|INICIO)\b)|\s+\d+(?:[.,]\d+)?\s*(?:MG|MCG|UG|G|UI|MEQ|MMOL|ML|AMP|FR|CP|COMP|COMPRIMIDOS?|GOTAS?)\b|\s+\b(?:EV|IV|VO|ORAL|SUBCUTANEA|SC|IM|INTRAMUSCULAR|INTRAVENOSA|INTRAVENOSO|INTRATECAL)\b|\s+\b(?:A CADA|INICIO:|D1|SOS|ACM)\b/i)
+ const nome=normalizarChavePrescricao(detalhe>0?bruto.slice(0,detalhe):bruto)
+ return nome.replace(/\s+(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE)$/,'').trim()
+}
 export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):boolean {
- const chave=chavePrescricao(item)
- return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave)
+ const chave=chavePrescricao(item),medicamento=chaveMedicamentoPrescricao(item)
+ return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave||Boolean(medicamento&&chaveMedicamentoPrescricao(valor)===medicamento))
 }
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
