@@ -1,0 +1,14 @@
+/** Compara o conteúdo após a gravação em jsonb, que pode reordenar as chaves. */
+export function mesmoConteudo(a:unknown,b:unknown):boolean {
+  const ordenar=(valor:unknown):unknown=>{
+    if(Array.isArray(valor))return valor.map(ordenar)
+    if(valor&&typeof valor==='object')return Object.fromEntries(
+      Object.entries(valor as Record<string,unknown>)
+        .filter(([,item])=>item!==undefined)
+        .sort(([esquerda],[direita])=>esquerda.localeCompare(direita))
+        .map(([chave,item])=>[chave,ordenar(item)])
+    )
+    return valor
+  }
+  return JSON.stringify(ordenar(a))===JSON.stringify(ordenar(b))
+}

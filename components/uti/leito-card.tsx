@@ -240,6 +240,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoErro,setHistoricoErro]=useState('')
+  const [historicoAviso,setHistoricoAviso]=useState('')
+  const [arquivando,setArquivando]=useState(false)
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -386,7 +388,13 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           setSyncStatus('pendente')
         }
       }catch{setSyncStatus('erro');retryRef.current++}
-      finally{sendingRef.current=false}
+      finally{
+        sendingRef.current=false
+        // Uma edição feita enquanto o PUT anterior estava em andamento precisa
+        // iniciar outra gravação, mesmo se o timer dela já tiver disparado.
+        if(dirtyRef.current && editSeqRef.current!==sentSeq)
+          setModifiedAt(prev=>Math.max(Date.now(),prev+1))
+      }
     },250)
     return ()=>window.clearTimeout(t)
   },[numero,s,savedAt,modifiedAt])
@@ -440,6 +448,22 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     editSeqRef.current++
     setSyncStatus('pendente')
   }, [])
+  const confirmarSalvamento = useCallback(async (confere:(dados:LeitoState)=>boolean):Promise<boolean>=>{
+    // A mensagem de sucesso pertence ao dado que chegou ao banco, não ao
+    // clique no botão ou à cópia temporária guardada no navegador.
+    const deadline=Date.now()+18000
+    while(Date.now()<deadline){
+      try{
+        const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
+        if(response.ok){
+          const remoto=await response.json()
+          if(remoto?.dados && confere(remoto.dados as LeitoState))return true
+        }
+      }catch{/* mantenha a edição na tela e deixe o salvamento automático tentar novamente */}
+      await new Promise<void>(resolve=>window.setTimeout(resolve,300))
+    }
+    return false
+  },[numero])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
   const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
     const leitos=Array.from({length:10},(_,i)=>({label:'Leito '+(i+1),id:'__leito-'+(i+1)})).filter(item=>normalizaBusca(item.label).includes(q))
@@ -492,13 +516,16 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     setHistorico(await r.json())
   }
   const arquivar=async()=>{
-    setHistoricoErro('')
+    setHistoricoErro('');setHistoricoAviso('')
     if(!s.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de salvar.');return}
+    setArquivando(true)
     try{
       const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
       if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body?.error||'Não foi possível salvar no histórico')}
       await listarHistorico()
+      setHistoricoAviso('PRONTUÁRIO SALVO NO HISTÓRICO DO BANCO')
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao arquivar')}
+    finally{setArquivando(false)}
   }
   const recuperar=async()=>{
     if(!historicoId)return
@@ -519,7 +546,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const saps3Pontos=pontuacaoSaps3(s)
   const bodyId = `leito-body-${numero}`
-  const sectionProps = { s, set, update, hoje, numero, hospital, profissional }
+  const sectionProps = { s, set, update, confirmarSalvamento, hoje, numero, hospital, profissional }
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
@@ -587,9 +614,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       <div id={bodyId} hidden={!open} className="p-2 text-sm font-normal uppercase [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal [&_input]:!italic [&_textarea]:!text-sm [&_textarea]:!font-normal [&_textarea]:!italic [&_select]:!text-sm [&_select]:!font-normal [&_select]:!italic [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1">
-            <button type="button" className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300" onClick={()=>void arquivar()}>Salvar prontuário · 60 dias</button>
+            <button type="button" disabled={arquivando} className="h-8 rounded-md border-2 border-[#056579] bg-[#056579] px-3 py-1 font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>void arquivar()}>{arquivando?'SALVANDO...':'💾 SALVAR PRONTUÁRIO · 60 DIAS'}</button>
             <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>{const detalhes=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel details');if(detalhes)detalhes.open=true;void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}}>Consultar histórico</button>
           </div>
+          {historicoAviso&&<p role="status" className="mt-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
           <details className="mt-1">
             <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Selecionar prontuário salvo / recuperar paciente</summary>
             <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -612,7 +640,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details').forEach(other=>other.classList.remove('p6-last-open'));topic.classList.add('p6-last-open');grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className={cn("mx-auto grid w-full min-w-0 max-w-5xl gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]",topicosColunas===1?"grid-cols-1":topicosColunas===3?"grid-cols-3":topicosColunas===4?"grid-cols-4":"grid-cols-2")}>
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{String(numero).padStart(2,'0')}</span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />IDENTIFICAÇÃO</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-saps3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ChartNoAxesColumn aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" />SAPS 3 — ADMISSÃO</summary><div className="px-3 pb-3"><Saps3 s={s} set={set}/></div></details>
-          <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium}/></details>
+          <details id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />EVOLUÇÃO CLÍNICA</summary><EvolucaoClinicaP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium}/></details>
           <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mr-2 inline-block align-text-bottom shrink-0"><path d="M12 3v9M12 7l-2 3M12 7l2 3"/><path d="M10 10c-2-3-4-3-5-1-2 3-3 7-2 10 1 3 6 3 8 0l1-7M14 10c2-3 4-3 5-1 2 3 3 7 2 10-1 3-6 3-8 0l-1-7"/></svg>SUPORTE DE O2 E VENTILATÓRIO</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="oxigenio" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-2') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-3`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><Brain aria-hidden="true" size={18} color="#9333ea" className="mr-2 inline-block align-text-bottom shrink-0" />SEDAÇÃO E AVALIAÇÃO NEUROLÓGICA</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="sedacao" /><CamIcu {...sectionProps}/><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-3') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
           <details id={`leito-${numero}-topico-4`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><HeartPulse aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" />DROGAS VASOATIVAS E CHOQUE</summary><div className="px-1 pb-2"><Terapias {...sectionProps} part="dva" /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-4') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
@@ -633,7 +661,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           <summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{String(numero).padStart(2,'0')}</span><FileText aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" />DOCUMENTOS DO PRONTUÁRIO</summary>
           <div className="px-1 pb-2">
             <ImportadorExtratorP6 s={s} update={update}/>
-            <DocumentosProntuarioP6 s={s} update={update} numero={numero} hoje={hoje} hospital={hospital} profissional={profissional}/>
+            <DocumentosProntuarioP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numero} hoje={hoje} hospital={hospital} profissional={profissional}/>
             <button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-20') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button>
           </div>
         </details>

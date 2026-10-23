@@ -93,7 +93,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const atual=[
    s.labTexto,s.outrosLabs,s.outrosLaboratorios,
    [s.hb&&'HB '+s.hb,s.ht&&'HT '+s.ht,s.leuco&&'LEUCO '+s.leuco,s.plaquetas&&'PLAQUETAS '+s.plaquetas,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio,s.magnesio&&'MG '+s.magnesio,s.tp&&'TP '+s.tp,s.ttpa&&'TTPA '+s.ttpa,s.inr&&'INR '+s.inr,s.tgo&&'TGO '+s.tgo,s.tgp&&'TGP '+s.tgp].filter(Boolean).join(' | ')
-  ].filter(Boolean)
+  ].filter((item):item is string=>Boolean(item))
   labs.push(...atual)
  }
  add('LABORATÓRIO:',...labs)

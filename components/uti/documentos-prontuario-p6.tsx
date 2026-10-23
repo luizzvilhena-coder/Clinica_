@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { ANTIBIOTICOS, SEDATIVOS, chaveMedicamentoPrescricao, prescricaoVisualAtual, type LeitoState } from '@/lib/uti'
 import { APAC_EXAMES_SUS, type ApacExameSus } from '@/lib/apac-exames'
+import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import type { ModeloHospitalar } from './formularios-hospitalares-p6'
 
 const FormularioHospitalarP6 = dynamic(() => import('./formularios-hospitalares-p6').then(modulo=>modulo.FormularioHospitalarP6), {ssr:false})
 
-type Props = { s: LeitoState; update: (fn: (s: LeitoState) => LeitoState) => void; numero: number; hoje: string; hospital?: string; profissional?: string }
+type Props = { s: LeitoState; update: (fn: (s: LeitoState) => LeitoState) => void; confirmarSalvamento: (confere:(dados:LeitoState)=>boolean)=>Promise<boolean>; numero: number; hoje: string; hospital?: string; profissional?: string }
 const value = (s: LeitoState, key: string) => String((s as unknown as Record<string, unknown>)[key] ?? '')
 type PersistedProcedure = { codigo: string; nome: string }
 type SubcidRelacionado = { codigo:string; nome:string; procedimentos:PersistedProcedure[] }
@@ -25,6 +26,7 @@ type DocumentosP6State = {
   apacExameSelecionado?: PersistedProcedure & { grupo?: string }
   competencia?: string
   formulariosHospitalares?: { pacienteChave: string; rascunhos: Partial<Record<ModeloHospitalar, Record<string, string>>> }
+  formulariosImagem?: { pacienteChave: string; rascunhos: Partial<Record<'AIH'|'APAC', { campos:Record<string,string>; marcas:FormMark[] }>> }
 }
 function documentosState(s: LeitoState): DocumentosP6State {
   return ((s as unknown as Record<string, unknown>).documentosP6 || {}) as DocumentosP6State
@@ -139,11 +141,15 @@ function ModeloOficialEditavel({
   type,
   values,
   onChange,
+  marcasSalvas,
+  onSave,
   numero,
 }: {
   type: 'AIH' | 'APAC'
   values: Record<string, string>
   onChange: (key: string, value: string) => void
+  marcasSalvas?: FormMark[]
+  onSave: (marcas:FormMark[]) => Promise<boolean>
   numero: number
 }) {
   const fields = type === 'AIH' ? AIH_FIELDS : APAC_FIELDS
@@ -164,10 +170,12 @@ function ModeloOficialEditavel({
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(false)
+  const [salvando,setSalvando]=useState(false)
   const frame = useRef<HTMLDivElement>(null)
   const dragging = useRef<{ id: string; dx: number; dy: number } | null>(null)
   const marksRef = useRef<FormMark[]>([])
   const valuesRef = useRef(values)
+  const marcasSalvasSignature=JSON.stringify(marcasSalvas||null)
   const persist = (next: FormMark[]) => {
     marksRef.current = next
     setMarks(next)
@@ -176,7 +184,8 @@ function ModeloOficialEditavel({
 
   useEffect(() => {
     let saved: FormMark[] | null = null
-    try { const raw = localStorage.getItem(storage); if (raw) saved = JSON.parse(raw) } catch { /* usa os valores do leito */ }
+    if(Array.isArray(marcasSalvas))saved=marcasSalvas
+    else try { const raw = localStorage.getItem(storage); if (raw) saved = JSON.parse(raw) } catch { /* usa os valores do leito */ }
     const defaults = initialMarks()
     const defaultById = new Map(defaults.map((mark) => [mark.id, mark]))
     const defaultIds = new Set(defaultById.keys())
@@ -209,7 +218,7 @@ function ModeloOficialEditavel({
     setReady(true)
   // The storage key changes only when document type or patient changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storage])
+  }, [storage,marcasSalvasSignature])
 
   const valuesSignature = JSON.stringify(values)
   useEffect(() => {
@@ -292,10 +301,16 @@ function ModeloOficialEditavel({
       setMessage('PNG gerado na resolução original. Confira os dados antes de utilizar.')
     } catch (error) { setMessage('Imagem não gerada: ' + String(error)) } finally { setBusy(false) }
   }
+  const salvarImagem=async()=>{
+    setSalvando(true);setMessage('SALVANDO NO BANCO...')
+    const confirmou=await onSave(marksRef.current.map(mark=>({...mark})))
+    setSalvando(false)
+    setMessage(confirmou?type+' SALVA NO BANCO':type+' AINDA NÃO SALVA NO BANCO. MANTENHA ESTA ABA ABERTA E TENTE NOVAMENTE.')
+  }
 
   return <section className="mt-3 space-y-2">
-    <div className="flex flex-wrap items-center gap-2"><strong>{type} — formulário original preenchível</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => addAt(.12, .30)}>+ Texto livre</button><button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50" disabled={!ready || busy} onClick={() => void exportPng()}>{busy ? 'Gerando...' : 'Baixar PNG preenchido'}</button></div>
-    <p className="text-xs text-muted-foreground">Toque no campo para editar e arraste pela alça azul para ajustar a posição. O fundo é fixo; o rascunho fica salvo neste dispositivo por prontuário.</p>
+    <div className="flex flex-wrap items-center gap-2"><strong>{type} — formulário original preenchível</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => addAt(.12, .30)}>+ Texto livre</button><button type="button" disabled={!ready||salvando} className="rounded border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>void salvarImagem()}>{salvando?'SALVANDO...':'💾 SALVAR '+type+' NO BANCO'}</button><button type="button" className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50" disabled={!ready || busy} onClick={() => void exportPng()}>{busy ? 'Gerando...' : 'Baixar PNG preenchido'}</button></div>
+    <p className="text-xs text-muted-foreground">Toque no campo para editar e arraste pela alça azul para ajustar a posição. O rascunho neste dispositivo é temporário; use Salvar no banco para vê-lo em outras URLs e dispositivos.</p>
     <div ref={frame} className="relative mx-auto w-full max-w-[760px] overflow-hidden border bg-white" style={{ aspectRatio: `${FORM_WIDTH}/${FORM_HEIGHT}`, containerType: 'inline-size', touchAction: dragging.current ? 'none' : 'auto' }} onPointerMove={onMove} onPointerUp={() => { dragging.current = null }} onPointerCancel={() => { dragging.current = null }}>
       <img src={image} alt={'Formulário oficial ' + type} className="absolute inset-0 h-full w-full select-none" draggable={false} />
       <div className="absolute inset-0" onClick={event => { if (event.target !== event.currentTarget) return; const rect = event.currentTarget.getBoundingClientRect(); addAt((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height) }}>
@@ -306,7 +321,7 @@ function ModeloOficialEditavel({
       </div>
     </div>
     {selected && <div className="flex flex-wrap items-center gap-2 text-xs"><label>Tamanho da fonte <input type="number" min="12" max="38" className="w-16 rounded border px-1 py-2" value={marks.find(mark => mark.id === selected)?.fontSize || 22} onChange={event => persist(marksRef.current.map(mark => mark.id === selected ? { ...mark, fontSize: clamp(Number(event.target.value), 12, 38) } : mark))} /></label><button type="button" className="rounded border px-2 py-1" onClick={() => { persist(marksRef.current.filter(mark => mark.id !== selected)); setSelected(null) }}>Remover campo</button></div>}
-    <p role="status" className="text-xs">{message || 'Confira o alinhamento e os dados antes de usar o formulário.'}</p>
+    <p role={message.includes('AINDA NÃO')?'alert':'status'} className={'rounded p-2 text-sm font-bold '+(message.includes('AINDA NÃO')?'border border-red-600 text-red-700':message.includes('SALVA NO BANCO')?'border border-emerald-600 text-emerald-800':'')}>{message || 'Confira o alinhamento e os dados antes de usar o formulário.'}</p>
   </section>
 }
 
@@ -315,11 +330,14 @@ export function ImportadorExtratorP6({ s, update }: { s: LeitoState; update: Pro
   const extrair = () => { const patch = parseClinicalText(texto); const encontrados = Object.keys(patch).filter(key => String((patch as Record<string, unknown>)[key] || '').trim()); if (!encontrados.length) { setMensagem('Nenhum campo reconhecido. Use rótulos como Nome, DN, PEP, HD, alergias.'); return } update(prev => ({ ...prev, ...patch }) as LeitoState); setMensagem(encontrados.length + ' campo(s) extraído(s). Confira no tópico Identificação.') }
   return <section className="mb-3 rounded-lg border border-primary/35 bg-primary/5 p-3"><div className="mb-1 text-sm font-bold">EXTRATOR DE DADOS DO LEITO</div><p className="mb-2 text-xs text-muted-foreground">Cole admissão, evolução, prescrição ou parecer. Os campos reconhecidos são aplicados ao leito sem apagar os anteriores.</p><textarea aria-label="Texto clínico para extração" value={texto} onChange={e => { setTexto(e.target.value); setMensagem('') }} rows={5} className="w-full rounded-md border bg-background p-2 text-sm" placeholder="Cole aqui qualquer documento ou texto clínico..." /><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!texto.trim()} onClick={extrair}>Extrair e preencher leito</button><button type="button" className="rounded-md border px-3 py-2 text-sm font-semibold" onClick={() => { setTexto(''); setMensagem('') }}>Limpar caixa</button>{mensagem && <span role="status" className="text-xs text-muted-foreground">{mensagem}</span>}</div></section>
 }
-export function DocumentosProntuarioP6({ s, update, numero, hoje, hospital='', profissional='' }: Props) {
+export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero, hoje, hospital='', profissional='' }: Props) {
   const [type,setType]=useState<'AIH'|'APAC'|ModeloHospitalar>('AIH')
+  const [salvandoFormulario,setSalvandoFormulario]=useState(false)
+  const [avisoFormulario,setAvisoFormulario]=useState('')
   const [overrides,setOverrides]=useState<Record<'AIH'|'APAC',Record<string,string>>>({AIH:{},APAC:{}})
   const persisted=documentosState(s)
   const pacienteChave = [value(s,'prontuario'), value(s,'nomeCompleto')].join('|')
+  const imagensSalvas=persisted.formulariosImagem?.pacienteChave===pacienteChave?persisted.formulariosImagem.rascunhos:{}
   const [rascunhos,setRascunhos]=useState<Partial<Record<ModeloHospitalar,Record<string,string>>>>(
     persisted.formulariosHospitalares?.pacienteChave===pacienteChave ? persisted.formulariosHospitalares.rascunhos : {}
   )
@@ -331,13 +349,31 @@ export function DocumentosProntuarioP6({ s, update, numero, hoje, hospital='', p
   },[pacienteChave])
   const ehModeloHospitalar=(item:typeof type):item is ModeloHospitalar=>item!=='AIH'&&item!=='APAC'
   const alterarFormulario=(modelo:ModeloHospitalar,nome:string,valorNovo:string)=>setRascunhos(anteriores=>({...anteriores,[modelo]:{...anteriores[modelo],[nome]:valorNovo}}))
-  const salvarFormulario=()=>{
+  const salvarFormulario=async()=>{
+    if(!ehModeloHospitalar(type))return
+    const modelo=type, snapshot={...rascunhos[modelo]}
+    setSalvandoFormulario(true);setAvisoFormulario('SALVANDO NO BANCO...')
     persistDocument({formulariosHospitalares:{pacienteChave,rascunhos}})
+    const confirmou=await confirmarSalvamento(dados=>{
+      const gravado=documentosState(dados).formulariosHospitalares
+      return gravado?.pacienteChave===pacienteChave&&mesmoConteudo(gravado.rascunhos[modelo]||{},snapshot)
+    })
+    setSalvandoFormulario(false)
+    setAvisoFormulario(confirmou?'RASCUNHO SALVO NO BANCO':'RASCUNHO AINDA NÃO CONFIRMADO NO BANCO. MANTENHA ESTA ABA ABERTA E TENTE NOVAMENTE.')
+  }
+  const salvarImagem=async(tipo:'AIH'|'APAC',marcas:FormMark[])=>{
+    const campos={...imagensSalvas[tipo]?.campos,...overrides[tipo],...Object.fromEntries(marcas.filter(mark=>(tipo==='AIH'?AIH_FIELDS:APAC_FIELDS).some(field=>field.key===mark.id)).map(mark=>[mark.id,mark.text]))}
+    const snapshot={campos,marcas}
+    update(old=>{const docs=documentosState(old),anteriores=docs.formulariosImagem?.pacienteChave===pacienteChave?docs.formulariosImagem.rascunhos:{};return {...old,documentosP6:{...docs,formulariosImagem:{pacienteChave,rascunhos:{...anteriores,[tipo]:snapshot}}}} as LeitoState})
+    return confirmarSalvamento(dados=>{
+      const gravado=documentosState(dados).formulariosImagem
+      return gravado?.pacienteChave===pacienteChave&&mesmoConteudo(gravado.rascunhos[tipo],snapshot)
+    })
   }
   const base=defaultsFor(s,numero,hoje,hospital,profissional)
   const aihDefaults={...base,cidPrincipal:persisted.aihCidSelecionado||persisted.cidSelecionado||value(s,'cid'),procedimento:persisted.aihProcedimentoNome||persisted.procedimentoNome||'',codigoProcedimento:persisted.aihProcedimentoCodigo||persisted.procedimentoCodigo||''}
   const apacDefaults={...base,cidPrincipal:'',procedimento:persisted.apacExameSelecionado?.nome||'',codigoProcedimento:persisted.apacExameSelecionado?.codigo||''}
-  const values={...(type==='AIH'?aihDefaults:apacDefaults),...(ehModeloHospitalar(type)?{}:overrides[type])}
+  const values={...(type==='AIH'?aihDefaults:apacDefaults),...(!ehModeloHospitalar(type)?imagensSalvas[type]?.campos||{}:{}),...(ehModeloHospitalar(type)?{}:overrides[type])}
   const [cidQuery,setCidQuery]=useState(aihDefaults.cidPrincipal)
   const [cidSuggestions,setCidSuggestions]=useState<{codigo:string;nome:string}[]>([])
   const [cidInfo,setCidInfo]=useState<{descricao?:string;procedimentos:PersistedProcedure[];subcids?:SubcidRelacionado[];mensagem?:string}>({descricao:persisted.aihCidDescricao||persisted.cidDescricao,procedimentos:persisted.cidProcedimentos||[]})
@@ -376,7 +412,7 @@ export function DocumentosProntuarioP6({ s, update, numero, hoje, hospital='', p
   const apacFiltrados=apacCatalogo.filter(item=>{const termo=apacBusca.trim().toLocaleUpperCase('pt-BR');return !termo||item.codigo.includes(termo)||item.nome.includes(termo)})
   const area='mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm'
   return <section className="mb-3 rounded-lg border border-border bg-card p-3"><div className="text-sm font-bold">DOCUMENTOS DO PRONTUÁRIO</div><p className="mt-1 text-xs text-muted-foreground">AIH e APAC mantêm seus próprios campos. Nos três formulários hospitalares, apenas o nome completo do paciente vem da Identificação; o restante é editável.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='AIH'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('AIH')}>AIH</button><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='APAC'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('APAC')}>APAC</button>{([['antimicrobiano','Antimicrobiano'],['controlados','Controlados'],['sumarioAlta','Sumário de alta']] as const).map(([modelo,rotulo])=><button key={modelo} type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type===modelo?'bg-primary text-primary-foreground':'')} onClick={()=>setType(modelo)}>{rotulo}</button>)}</div>
-    {ehModeloHospitalar(type) ? <FormularioHospitalarP6 key={type+':'+pacienteChave} modelo={type} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataHoje={formatDateBR(hoje)} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} setor={`UTI ADULTO — LEITO ${String(numero).padStart(2,'0')}`} sugestoes={type==='antimicrobiano'?nomesAtuais(s,ANTIBIOTICOS):type==='controlados'?nomesAtuais(s,SEDATIVOS.slice(0,6).map(item=>item.n)):[]} catalogo={type==='antimicrobiano'?ANTIBIOTICOS:type==='controlados'?SEDATIVOS.slice(0,6).map(item=>item.n):[]} valores={rascunhos[type]||{}} onChange={(nome,valorNovo)=>alterarFormulario(type,nome,valorNovo)} onSave={salvarFormulario}/> : <>
+    {ehModeloHospitalar(type) ? <FormularioHospitalarP6 key={type+':'+pacienteChave} modelo={type} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataHoje={formatDateBR(hoje)} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} setor={`UTI ADULTO — LEITO ${String(numero).padStart(2,'0')}`} sugestoes={type==='antimicrobiano'?nomesAtuais(s,ANTIBIOTICOS):type==='controlados'?nomesAtuais(s,SEDATIVOS.slice(0,6).map(item=>item.n)):[]} catalogo={type==='antimicrobiano'?ANTIBIOTICOS:type==='controlados'?SEDATIVOS.slice(0,6).map(item=>item.n):[]} valores={rascunhos[type]||{}} onChange={(nome,valorNovo)=>alterarFormulario(type,nome,valorNovo)} onSave={()=>void salvarFormulario()} salvando={salvandoFormulario} avisoSalvamento={avisoFormulario}/> : <>
     {type==='AIH'?<><div className="relative mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">CID-10<input className={area} value={cidQuery} onChange={e=>{cidRequestRef.current++;setCidQuery(e.target.value);setCidInfo({procedimentos:[],mensagem:'Selecione um CID para carregar os procedimentos relacionados.'});setOverrides(prev=>({...prev,AIH:{...prev.AIH,cidPrincipal:e.target.value,codigoProcedimento:'',procedimento:''}}))}} placeholder="Digite código ou descrição do CID" autoComplete="off"/>{cidSuggestions.length>0&&<div className="absolute z-30 mt-1 max-h-60 w-[calc(50%-0.25rem)] overflow-auto rounded-md border bg-popover shadow-lg" role="listbox" aria-label="Sugestões de CID-10">{cidSuggestions.map(item=><button key={item.codigo} type="button" role="option" aria-selected={false} className="block w-full border-b px-3 py-2 text-left text-sm hover:bg-accent" onClick={()=>selecionarCid(item)}><strong>{item.codigo}</strong> — {item.nome}</button>)}</div>}</label><label className="text-xs font-semibold">Código do procedimento<input className={area} value={values.codigoProcedimento||''} onChange={e=>{setField('codigoProcedimento',e.target.value);setField('procedimento',e.target.value);persistDocument({aihProcedimentoCodigo:e.target.value,aihProcedimentoNome:e.target.value})}} placeholder="Selecione na lista relacionada ou digite"/></label></div><div className="mt-2 rounded-md border border-teal-700/30 bg-teal-50/60 p-3 text-sm dark:bg-teal-950/20"><div className="font-bold">PROCEDIMENTOS COMPATÍVEIS COM O CID PRINCIPAL {cidInfo.descricao?'— '+(values.cidPrincipal||'') :''}</div>{cidInfo.descricao&&<p className="mt-1 font-semibold">{cidInfo.descricao}</p>}{(cidInfo.subcids||[]).length>0&&<div className="mt-3 border-t border-teal-700/30 pt-2"><strong className="text-sm">CIDs MAIS ESPECÍFICOS DA MESMA CATEGORIA</strong><p className="mt-1 text-xs">Os procedimentos abaixo pertencem a cada subcódigo. Selecione o CID específico para conferir e preencher a AIH.</p><div className="mt-2 max-h-72 space-y-1.5 overflow-auto">{cidInfo.subcids!.map(sub=><button key={sub.codigo} type="button" className="block w-full rounded border bg-background px-2 py-2 text-left text-xs hover:bg-accent" onClick={()=>selecionarCid(sub)}><strong>{sub.codigo} — {sub.nome}</strong><span className="mt-0.5 block">{sub.procedimentos.slice(0,2).map(proc=>proc.codigo+' — '+proc.nome).join(' | ')}</span></button>)}</div></div>}{cidInfo.procedimentos.length>0&&<p className="mt-3 text-xs font-semibold">PROCEDIMENTOS VINCULADOS DIRETAMENTE AO CID SELECIONADO</p>}{cidInfo.procedimentos.length>0?<div className="mt-2 max-h-64 space-y-1 overflow-auto">{cidInfo.procedimentos.map(item=><button key={item.codigo} type="button" className="block w-full rounded border bg-background px-2 py-1.5 text-left text-sm font-semibold" onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}</button>)}</div>:<p className="mt-1 text-sm">{cidInfo.mensagem||'Digite e selecione um CID para ver os procedimentos relacionados.'}</p>}<p className="mt-2 text-xs text-muted-foreground">Vínculos do CID como principal no SIGTAP, competência {competencia||'incluída no catálogo'}. Vínculos secundários não aparecem nesta seleção da AIH.</p></div></>:<div className="mt-2 rounded-md border border-indigo-700/30 bg-indigo-50/60 p-3 text-sm dark:bg-indigo-950/20"><div className="font-bold">EXAMES APAC / SIGTAP — CATÁLOGO SUS</div><p className="mt-1 text-xs text-muted-foreground">Pesquise por nome ou código; a seleção preenche somente o formulário APAC.</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px]"><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={apacBusca} onChange={e=>setApacBusca(e.target.value)} placeholder="Ex.: TOMOGRAFIA DE ABDÔMEN"/><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={competencia} onChange={e=>{setCompetencia(e.target.value);persistDocument({competencia:e.target.value})}} placeholder="Competência AAAAMM"/></div><div className="mt-2 max-h-64 space-y-1 overflow-auto">{apacFiltrados.slice(0,80).map((item:ApacExameSus)=><button key={item.codigo} type="button" className={'block w-full rounded border px-2 py-1.5 text-left text-sm '+(persisted.apacExameSelecionado?.codigo===item.codigo?'border-primary bg-primary/10 font-bold':'bg-background')} onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}<span className="ml-2 text-xs text-muted-foreground">[{item.grupo}]</span></button>)}</div><p className="mt-2 text-[11px] text-muted-foreground">Confirme a competência e o instrumento APAC antes de transmitir.</p></div>}
-    <ModeloOficialEditavel type={type} values={values} onChange={setField} numero={numero}/><div className="mt-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs"><strong>Como funciona:</strong> os dados do paciente vêm da Identificação; os campos podem ser corrigidos, reposicionados e incluídos antes de baixar o PNG.</div></>}</section>
+    <ModeloOficialEditavel type={type} values={values} onChange={setField} marcasSalvas={imagensSalvas[type]?.marcas} onSave={marcas=>salvarImagem(type,marcas)} numero={numero}/><div className="mt-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs"><strong>Como funciona:</strong> os dados do paciente vêm da Identificação; os campos podem ser corrigidos, reposicionados e incluídos antes de baixar o PNG.</div></>}</section>
 }

@@ -18,6 +18,8 @@ type Props = {
   valores: Record<string, string>
   onChange: (nome: string, valor: string) => void
   onSave: () => void
+  salvando: boolean
+  avisoSalvamento: string
 }
 
 const MODELOS: Record<ModeloHospitalar, { titulo: string; arquivo: string; nomes: string[] }> = {
@@ -137,7 +139,7 @@ function distribuirSecao(secao: SecaoSumario, texto: string, campos: PDFTextFiel
   return Object.fromEntries(secao.campos.map((nome,i)=>[nome,linhas[i]||''])) as Record<string,string>
 }
 
-export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, dataHoje, dataAdmissao, setor, sugestoes, catalogo, valores, onChange, onSave }: Props) {
+export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, dataHoje, dataAdmissao, setor, sugestoes, catalogo, valores, onChange, onSave, salvando, avisoSalvamento }: Props) {
   const config = MODELOS[modelo]
   const [campos, setCampos] = useState<Campo[]>([])
   const [mensagem, setMensagem] = useState('')
@@ -254,9 +256,10 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     </details>)}
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogo.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className="rounded-md border px-3 py-2 text-sm font-semibold" onClick={onSave} disabled={!campos.length}>Salvar rascunho no leito</button>
+      <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={onSave} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
       <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
     </div>
+    {avisoSalvamento&&<p role={avisoSalvamento.includes('AINDA NÃO')?'alert':'status'} className={'mt-2 rounded border p-2 text-sm font-bold '+(avisoSalvamento.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{avisoSalvamento}</p>}
     {mensagem && <p role="status" className="mt-2 text-xs">{mensagem}</p>}
   </div>
 }

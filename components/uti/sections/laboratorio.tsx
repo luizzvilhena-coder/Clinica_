@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
+import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { calcTfg, hbBaixa, CULTURAS, PATOGENOS, resize, type LeitoState } from '@/lib/uti'
 import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
@@ -34,10 +35,12 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
   { k: 'abdomen', label: 'Abdômen' },
 ]
 
-export function Laboratorio({ s, set, update }: SectionProps) {
+export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProps) {
   const tfg = calcTfg(s)
   const [dataColeta,setDataColeta] = useState(()=>new Date().toISOString().slice(0,10))
   const [mostrarHistorico,setMostrarHistorico] = useState(false)
+  const [salvando,setSalvando]=useState(false)
+  const [aviso,setAviso]=useState('')
   const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
   const [culturaAberta,setCulturaAberta] = useState(false)
   const [dataSolicitacaoCultura,setDataSolicitacaoCultura] = useState(()=>new Date().toISOString().slice(0,10))
@@ -45,6 +48,13 @@ export function Laboratorio({ s, set, update }: SectionProps) {
   const [dataResultadoCultura,setDataResultadoCultura] = useState(()=>new Date().toISOString().slice(0,10))
   const valores=currentLab(s)
   const historico=s.labHistory||[]
+  const confirmar=async(confere:(dados:LeitoState)=>boolean,mensagem:string)=>{
+    setSalvando(true);setAviso('SALVANDO NO BANCO...')
+    const salvo=await confirmarSalvamento?.(confere)
+    setSalvando(false)
+    setAviso(salvo?mensagem:'AINDA NÃO SALVO NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
+    return salvo
+  }
 
   return (
     <Section index={3} title="Laboratório e Culturas">
@@ -70,7 +80,7 @@ export function Laboratorio({ s, set, update }: SectionProps) {
             <Field label="Data do resultado"><TextInput type="date" value={cultura.resultadoData||dataResultadoCultura} onChange={data=>{setDataResultadoCultura(data);if(resultado)patch({resultadoData:data})}}/></Field>
             <Field label="Patógeno / resultado"><AutoCompleteInput value={cultura.detalhe} onChange={detalhe=>patch({detalhe,resultadoData:detalhe.trim()?(cultura.resultadoData||dataResultadoCultura):''})} options={PATOGENOS} placeholder="Registrar somente quando o resultado estiver disponível"/></Field>
             <Field label="Sensibilidade"><TextInput value={cultura.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma / sensibilidade"/></Field>
-            <button type="button" className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground" onClick={()=>{patch({solicitacao:cultura.solicitacao||dataSolicitacaoCultura});setCulturaAberta(false)}}>SALVAR CULTURA</button>
+            <button type="button" disabled={salvando} className="rounded border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>{const tipo=culturaSelecionada,solicitacao=cultura.solicitacao||dataSolicitacaoCultura,detalhe=cultura.detalhe,data=cultura.data,sensibilidade=cultura.sensibilidade;patch({solicitacao});void confirmar(dados=>{const salvo=dados.culturas?.[tipo];return Boolean(salvo?.on&&salvo.solicitacao===solicitacao&&salvo.detalhe===detalhe&&salvo.data===data&&salvo.sensibilidade===sensibilidade)},'CULTURA SALVA NO BANCO').then(ok=>{if(ok)setCulturaAberta(false)})}}>{salvando?'SALVANDO...':'💾 SALVAR CULTURA'}</button>
           </div>
         })()}
         <div className="space-y-1">
@@ -93,13 +103,16 @@ export function Laboratorio({ s, set, update }: SectionProps) {
         <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2 text-xs font-semibold text-foreground" role="status">ClCr Cockcroft-Gault: {tfg===null?"Aguardando idade, peso e creatinina no laboratório corrido":`${tfg.toFixed(1)} mL/min (estimativa)`}</div>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Data da coleta"><TextInput type="date" value={dataColeta} onChange={setDataColeta}/></Field>
-          <button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>{
+          <button type="button" disabled={salvando} className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>{
             if(!dataColeta||!Object.keys(valores).length)return
             if(!window.confirm('Confirmar os exames reconhecidos para '+dataColeta+'?'))return
             update(p=>({...p,labHistory:[...(p.labHistory||[]).filter(x=>x.date!==dataColeta),{date:dataColeta,values:currentLab(p),text:p.outrosLaboratorios||''}].sort((a,b)=>a.date.localeCompare(b.date))}))
-          }}>Salvar laboratório desta data</button>
+            const coleta=dataColeta, texto=s.outrosLaboratorios||'', valoresSalvos=currentLab(s)
+            void confirmar(dados=>Boolean(dados.labHistory?.some(item=>item.date===coleta&&item.text===texto&&mesmoConteudo(item.values,valoresSalvos))),'LABORATÓRIO SALVO NO BANCO')
+          }}>{salvando?'SALVANDO...':'💾 SALVAR LABORATÓRIO DESTA DATA'}</button>
           <button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'Fechar histórico':'Últimos laboratórios'}</button>
         </div>
+        {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
         <div className="flex flex-wrap gap-2 text-xs">{LAB_FIELDS.filter(([key])=>valores[key]).map(([key,label])=>{
           const datas=historico.slice().sort((a,b)=>b.date.localeCompare(a.date));const referencia=datas.find(x=>x.date<dataColeta);const trend=labTrend(valores[key]!,referencia?.values[key])
           return <span key={key} className="rounded border px-2 py-1">{label} {valores[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>
@@ -114,3 +127,4 @@ export function Laboratorio({ s, set, update }: SectionProps) {
     </Section>
   )
 }
+

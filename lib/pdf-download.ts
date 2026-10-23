@@ -188,7 +188,7 @@ function downloadCanvasPagesPdf(filename:string,canvases:HTMLCanvasElement[],pag
 export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;hospital?:string;profissional?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
  const W=595,H=842,scale=3,margin=38,contentBottom=744
  const canvases:HTMLCanvasElement[]=[]
- let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=156
+ let canvas:HTMLCanvasElement,ctx!:CanvasRenderingContext2D,y=156
  const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
  const wrap=(value:string,width:number,size:number,bold=false)=>{
   ctx.font=font(bold,size)
