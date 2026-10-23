@@ -523,12 +523,16 @@ export function GuiaBuscarTodos({
           // Preservar texto e observações não reconhecidos, sem sobrescrever outros exames.
           const campo=LAB_FIELDS.find(([key])=>key===chave);
           if(!campo)return;
-          const regex=new RegExp('(?:^|[;\\\\n,])\\\\s*('+campo[2].source.replace(/^\\\\b|\\\\b$/g,'')+')\\\\s*[:=\\\\-]?\\\\s*[+-]?\\\\d+(?:[.,]\\\\d+)?','i');
+          // Atualizar apenas o valor do analito no texto corrido: os demais
+          // exames e observações permanecem intocados.
+          const regex=new RegExp('('+campo[2].source+')\\s*[:=\\-]?\\s*[+-]?\\d+(?:[.,]\\d+)?','i');
           editarEspelho(n,atual=>{
             const texto=atual.outrosLaboratorios||'';
-            const entrada=rotulo+' '+novo.trim();
-            const novoTexto=regex.test(texto)?texto.replace(regex,(achado)=>achado.match(/^[;\\\\n,]/)?achado[0]+' '+entrada:entrada):[texto.trim(),entrada].filter(Boolean).join('; ');
-            return {...atual,outrosLaboratorios:novo.trim()?novoTexto:texto,[chave]:novo};
+            const entrada=novo.trim()?rotulo+' '+novo.trim():'';
+            const novoTexto=regex.test(texto)
+              ?texto.replace(regex,entrada)
+              :[texto.trim(),entrada].filter(Boolean).join('; ');
+            return {...atual,outrosLaboratorios:novoTexto,[chave]:novo};
           });
         };
         return <div className="p6-ir-lab space-y-1">
