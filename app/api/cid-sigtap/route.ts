@@ -18,7 +18,8 @@ export async function GET(request: Request) {
   if (cid) {
     const row = db.c[cid.replace('.', '')]
     if (!row) return NextResponse.json({ descricao: '', procedimentos: [], mensagem: 'CID não encontrado no catálogo SIGTAP.' }, { status: 404 })
-    const procedimentos = (db.r[cid.replace('.', '')] || []).map(([codigo, principal]) => ({ codigo, nome: db.p[codigo] || '', principal })).filter(item => item.nome).sort((a, b) => Number(b.principal) - Number(a.principal) || a.codigo.localeCompare(b.codigo))
+    // Para o CID principal da AIH, sugerir somente procedimentos em que este CID consta como principal no SIGTAP. Vínculos secundários são válidos em outros campos, mas não servem para esta seleção.
+    const procedimentos = (db.r[cid.replace('.', '')] || []).map(([codigo, principal]) => ({ codigo, nome: db.p[codigo] || '', principal })).filter(item => item.nome && item.principal).sort((a, b) => a.codigo.localeCompare(b.codigo))
     return NextResponse.json({ codigo: row[0], descricao: row[1], procedimentos, competencia: db.competencia, fonte: 'SIGTAP/DATASUS' })
   }
   const q = normalize(params.get('q') || '')
