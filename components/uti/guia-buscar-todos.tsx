@@ -311,19 +311,26 @@ export function GuiaBuscarTodos({
   paleta?: "turquesa" | "azul";
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
-    [topico, setTopico] = useState<Topic | null>(null),
-    [topicoFoco, setTopicoFoco] = useState(-1),
+    [topico, setTopico] = useState<Topic>(TOPICS[0]),
+    [topicoFoco, setTopicoFoco] = useState(0),
     [leitoFoco, setLeitoFoco] = useState(1),
+    [modoNavegacao, setModoNavegacao] = useState<"topicos" | "leitos">("topicos"),
     [carregando, setCarregando] = useState(false),
     [erro, setErro] = useState(""),
     [montado, setMontado] = useState(false);
   const revisaoLocalRef = useRef(0);
   const revisaoLeitoRef = useRef<Record<number, number>>({});
+  const dialogRef = useRef<HTMLElement>(null);
   useEffect(() => {
     setMontado(true);
   }, []);
   useEffect(() => {
     if (!aberta) return;
+    setTopico(TOPICS[0]);
+    setTopicoFoco(0);
+    setLeitoFoco(1);
+    setModoNavegacao("topicos");
+    window.requestAnimationFrame(() => dialogRef.current?.focus({ preventScroll: true }));
     const anterior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -348,15 +355,28 @@ export function GuiaBuscarTodos({
   useEffect(() => {
     if (!aberta) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key))
-        return;
       const alvo = e.target as HTMLElement | null;
-      if (alvo?.closest('textarea,select,[contenteditable="true"]')) return;
+      if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (alvo?.closest('button:not([data-guia-topico-botao])')) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setModoNavegacao(atual => atual === "topicos" ? "leitos" : "topicos");
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (modoNavegacao === "leitos") setModoNavegacao("topicos");
+        else onFechar();
+        return;
+      }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
       e.preventDefault();
-      e.stopPropagation();
-      if (!topico) {
+      e.stopImmediatePropagation();
+      if (modoNavegacao === "topicos") {
         const cols = 3;
-        const atual = topicoFoco < 0 ? 0 : topicoFoco;
+        const atual = topicoFoco;
         const delta =
           e.key === "ArrowRight"
             ? 1
@@ -367,21 +387,12 @@ export function GuiaBuscarTodos({
                 : -cols;
         const next = Math.min(topics.length - 1, Math.max(0, atual + delta));
         setTopicoFoco(next);
-        setTopico(topics[next] || null);
-        setLeitoFoco(1);
+        setTopico(topics[next]);
+        document.querySelector<HTMLElement>(`[data-guia-topico-botao="${topics[next].id}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         return;
       }
       const cols = 3;
-      if ((e.key === "ArrowLeft" || e.key === "ArrowUp") && leitoFoco === 1) {
-        setTopico(null);
-        setTopicoFoco(
-          Math.max(
-            0,
-            topics.findIndex((t) => t.id === topico.id),
-          ),
-        );
-        return;
-      }
       const atual = leitoFoco - 1;
       const delta =
         e.key === "ArrowRight"
@@ -399,7 +410,7 @@ export function GuiaBuscarTodos({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [aberta, topico, topicoFoco, leitoFoco, topics]);
+  }, [aberta, topicoFoco, leitoFoco, modoNavegacao, topics, onFechar]);
   useEffect(() => {
     if (!aberta) return;
     let ativa = true;
@@ -846,8 +857,9 @@ export function GuiaBuscarTodos({
     if (f.tipo === "dieta") return renderDieta(n, s, f);
     if (f.tipo === "profilaxia") return renderProfilaxia(n, s, f);
     if (f.tipo === "prescricao") {
-      const itens = prescricaoVisualAtual(s).map(item => ({ texto: item.texto.toLocaleUpperCase('pt-BR'), automatico: item.origem === 'topico', index: item.index ?? -1 }));
-      return <div key={String(f.chave)} className="col-span-2 border-2 border-primary/20 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p>{itens.length ? <div className="grid gap-1.5">{itens.map((item, i) => <div key={`${item.automatico ? 'auto' : 'manual'}-${item.index}-${item.texto}-${i}`} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{i + 1}.</span>{item.automatico ? <span className="min-w-0 flex-1 font-semibold uppercase">{item.texto}</span> : <input defaultValue={item.texto} aria-label={`Item de prescrição ${i + 1}`} className="h-8 min-w-0 flex-1 border bg-background px-2 text-xs uppercase" onBlur={e => { const lista = [...(s.prescManual || [])]; gravar(n, 'prescManual', lista.map((v, j) => j === item.index ? e.target.value.toLocaleUpperCase('pt-BR') : v)); }}/>}</div>)}</div> : <p className="text-xs text-muted-foreground">Nenhum item de prescrição preenchido.</p>}<button type="button" className="mt-2 border-2 border-primary/30 px-2 py-1 text-xs font-bold text-primary" onClick={() => gravar(n, 'prescManual', [...(s.prescManual || []).filter(Boolean), ''])}>+ Adicionar item</button></div>;
+      const automaticos = prescricaoVisualAtual(s).filter(item => item.origem === 'topico');
+      const manuais = s.prescManual?.length ? s.prescManual : [''];
+      return <div key={String(f.chave)} className="col-span-2 border-2 border-primary/20 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p><div className="grid gap-1.5">{automaticos.map((item, i) => <div key={`auto-${item.sourceText || i}`} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{i + 1}.</span><span className="min-w-0 flex-1 font-semibold uppercase">{item.texto}</span></div>)}{manuais.map((texto, i) => <div key={`manual-${i}`} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{automaticos.length + i + 1}.</span><input data-guia-prescricao-manual={i} value={texto} aria-label={`Item manual de prescrição ${i + 1}`} placeholder="Digite a medicação" className="h-8 min-w-0 flex-1 border bg-background px-2 text-xs uppercase" onChange={e => gravar(n, 'prescManual', manuais.map((valor, j) => j === i ? e.target.value.toLocaleUpperCase('pt-BR') : valor))}/></div>)}</div><button type="button" className="mt-2 border-2 border-primary/30 px-2 py-1 text-xs font-bold text-primary" onClick={() => {const indice=manuais[manuais.length-1]?.trim()?manuais.length:manuais.length-1;if(indice===manuais.length)gravar(n, 'prescManual', [...manuais, '']);window.requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(`[data-guia-leito="${n}"] [data-guia-prescricao-manual="${indice}"]`)?.focus())}}>+ Adicionar item</button></div>;
     }
     if (f.tipo === "select") {
       const opts = OPTIONS[f.chave] || [];
@@ -875,6 +887,8 @@ export function GuiaBuscarTodos({
       onClick={onFechar}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="IR PARA tópicos em todos os leitos"
@@ -894,7 +908,7 @@ export function GuiaBuscarTodos({
               IR PARA
             </h2>
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
-              Use ↑ ↓ ← → para navegar pelos tópicos e leitos.
+              Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
             </p>
           </div>
           <button
@@ -911,11 +925,12 @@ export function GuiaBuscarTodos({
               <button
                 key={t.id}
                 type="button"
+                data-guia-topico-botao={t.id}
                 aria-current={topico?.id === t.id ? "true" : undefined}
                 onClick={() => {
                   setTopico(t);
                   setTopicoFoco(i);
-                  setLeitoFoco(1);
+                  setModoNavegacao("topicos");
                 }}
                 className={
                   "min-h-10 border-b-2 border-r-2 border-border/80 px-2 py-2 text-left text-[12px] font-extrabold leading-tight transition hover:border-primary sm:min-h-12 sm:px-3 sm:text-[13px] " +
@@ -923,7 +938,7 @@ export function GuiaBuscarTodos({
                   (topico?.id === t.id
                     ? "bg-primary text-primary-foreground "
                     : "") +
-                  (topicoFoco === i && !topico
+                  (topicoFoco === i && modoNavegacao === "topicos"
                     ? "ring-2 ring-inset ring-primary "
                     : "")
                 }
@@ -952,8 +967,7 @@ export function GuiaBuscarTodos({
                   </span>
                 </h3>
                 <span className="text-[9px] text-muted-foreground">
-                  Leito em foco: {String(leitoFoco).padStart(2, "0")} · Salvar
-                  ao sair do campo
+                  {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · {topico.id === "prescricao" ? "Prescrição enviada enquanto digita" : "Demais campos enviados ao sair"}
                 </span>
               </div>
               <div data-guia-topico={topico.id} className="grid grid-cols-2 gap-0 border-l-2 border-t-2 border-border/90 sm:grid-cols-3">
@@ -977,7 +991,7 @@ export function GuiaBuscarTodos({
                         " " +
                         edge +
                         " " +
-                        (leitoFoco === n
+                        (modoNavegacao === "leitos" && leitoFoco === n
                           ? "ring-2 ring-inset ring-primary"
                           : "")
                       }

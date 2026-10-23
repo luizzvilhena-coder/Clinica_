@@ -17,6 +17,7 @@ import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6, ImportadorExtratorP6 } from './documentos-prontuario-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
+import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { cn } from '@/lib/utils'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
@@ -246,6 +247,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
   const versionRef = useRef(0)
+  const serverSnapshotRef = useRef<LeitoState|null>(null)
   const generationRef = useRef<number|null>(null)
   const sendingRef = useRef(false)
   const readyRef = useRef(false)
@@ -278,6 +280,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
+          serverSnapshotRef.current=normalizarLeito(remote?.dados)
           setState(normalizarLeito(remote?.dados))
           setSavedAt(remote?.dados?Number(remote.saved_at):null)
           setModifiedAt(remote?.dados?Date.now():0)
@@ -289,6 +292,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         if(dirtyRef.current || sendingRef.current){
           if(!readyRef.current){
             versionRef.current=Number(remote?.versao)||0
+            serverSnapshotRef.current=normalizarLeito(remote?.dados)
             readyRef.current=true
             // A edição feita durante o carregamento pode agora ser gravada.
             setModifiedAt(prev=>Math.max(Date.now(),prev+1))
@@ -310,6 +314,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         if(remote?.dados && !dirtyRef.current && !sendingRef.current){
           versionRef.current=Number(remote.versao)||0
           const remoto=normalizarLeito(remote.dados)
+          serverSnapshotRef.current=remoto
           setState(remoto)
           stateRef.current=remoto
           setSavedAt(Number(remote.saved_at))
@@ -319,6 +324,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           setSyncStatus('salvo')
         }else{
           versionRef.current=remoteVersion
+          serverSnapshotRef.current=normalizarLeito(remote?.dados)
           // Se o servidor responder vazio, preserve um paciente que ainda está no
           // cache local. Isso evita que uma consulta transitória apague a tela;
           // a limpeza explícita continua sendo controlada por geração/DELETE.
@@ -372,12 +378,26 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           }
           if(r.status===409){
             const latest=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
-            if(latest.ok){const remote=await latest.json();if(remote?.versao!=null)versionRef.current=Number(remote.versao)}
+            if(latest.ok){
+              const remote=await latest.json()
+              if(remote?.versao!=null){
+                const remoto=normalizarLeito(remote.dados)
+                const merged=mesclarAlteracoesLocais(serverSnapshotRef.current||remoto,stateRef.current,remoto)
+                serverSnapshotRef.current=remoto
+                versionRef.current=Number(remote.versao)
+                stateRef.current=merged
+                editSeqRef.current++
+                setState(merged)
+                setSyncStatus('pendente')
+                return
+              }
+            }
           }
           throw Error('Falha ao salvar: '+r.status)
         }
         const result=await r.json()
         versionRef.current=Number(result.versao)
+        serverSnapshotRef.current=snapshot
         retryRef.current=0
         if(editSeqRef.current===sentSeq){
           dirtyRef.current=false
@@ -433,6 +453,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       setSavedAt(null)
       setModifiedAt(0)
       versionRef.current=0
+      serverSnapshotRef.current=null
       dirtyRef.current=false
       editSeqRef.current++
       setSyncStatus('salvo')
