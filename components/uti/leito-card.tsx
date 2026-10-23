@@ -73,7 +73,7 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
   fio2:'',peep:'',volumeCorrente:'',frequencia:'',pressaoSuporte:'',pressaoInspiratoria:'',pressaoPico:'',pressaoPlato:'',relacaoIE:'',volumeMinuto:'',
   ...(base.vmParametrosP6||{}),...(dados.vmParametrosP6||{}),
  }
- for(const key of ['dva','sedo','culturas','pendencias','problemas','gaso','tc'] as const){
+ for(const key of ['dva','sedo','culturas','pendencias','problemas','gaso','tc','probOverride','probResolvido','confirmacoes','desfecho','checkout'] as const){
   const value=(merged as any)[key]
   if(value===null||typeof value!=='object'||Array.isArray(value))(merged as any)[key]=(base as any)[key]
  }
@@ -632,17 +632,26 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   }
   const recuperar=async()=>{
     if(!historicoId)return
-    if(dirtyRef.current && !(await confirmarLeitoNoBanco())){
-      setHistoricoErro('Salve o conteúdo atual antes de recuperar outro registro.')
-      return
-    }
-    if((s.nomeCompleto?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
+    setHistoricoErro('')
     try{
+      // A leitura do histórico não depende do salvamento do paciente atual.
       const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
-      if(!r.ok)throw Error('Não foi possível recuperar paciente')
+      if(!r.ok){
+        const body=await r.json().catch(()=>({}))
+        throw Error(body?.error||'Não foi possível recuperar paciente ('+r.status+')')
+      }
       const data=await r.json()
-      update(()=>({...createLeito(),...data.dados,desfecho:{...createLeito().desfecho,...data.dados?.desfecho}} as LeitoState))
-      setHistoricoErro('')
+      if(!data?.dados || typeof data.dados!=='object' || Array.isArray(data.dados))
+        throw Error('Prontuário recuperado sem dados válidos. Nenhuma alteração realizada.')
+      const recuperado=normalizarLeito(data.dados as Partial<LeitoState>)
+      const paciente=recuperado.nomeCompleto?.trim()||'o prontuário selecionado'
+      // Dupla confirmação explícita. Cancelar qualquer etapa preserva o leito.
+      if(!window.confirm('CONFIRMAR RECUPERAÇÃO\\n\\nDeseja recuperar '+paciente+' no leito '+String(numero).padStart(2,'0')+'?'))return
+      if(!window.confirm('ATENÇÃO: DESCARTAR MUDANÇAS ATUAIS?\\n\\nAo continuar, o conteúdo exibido neste leito será substituído pelo prontuário recuperado. As alterações atuais não salvas serão descartadas.\\n\\nConfirmar substituição?'))return
+      // Uma única atualização; o autosave normal confirmará o novo estado no banco.
+      // Não alterar nem apagar o registro original da tabela de histórico.
+      update(()=>recuperado)
+      setHistoricoAviso('RECUPERAÇÃO CONFIRMADA — AGUARDANDO SALVAMENTO NO BANCO')
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao recuperar')}
   }
 
