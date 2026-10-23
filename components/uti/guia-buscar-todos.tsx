@@ -996,8 +996,10 @@ export function GuiaBuscarTodos({
            Os componentes e os campos do leito original permanecem intactos. */
         @media (max-width: 767px) {
           .p6-ir-para .p6-ir-espelho {
-            zoom: 0.74;
-            width: 135.135135%;
+            /* 50% do tamanho anterior: 0.74 × 0.5 = 0.37.
+               A largura inversa mantém o conteúdo dentro da coluna. */
+            zoom: 0.37;
+            width: 270.27027%;
             max-width: none;
           }
           .p6-ir-para .p6-ir-espelho :is(input, select, textarea, label, span, p, button) {
@@ -1037,19 +1039,21 @@ export function GuiaBuscarTodos({
           .p6-ir-para .p6-ir-espelho input,
           .p6-ir-para .p6-ir-espelho select,
           .p6-ir-para .p6-ir-espelho button {
-            min-height: 22px;
+            min-height: 11px;
           }
           .p6-ir-para [data-guia-leito] {
-            padding: 2px;
+            padding: 1px;
           }
           .p6-ir-para [data-guia-leito] > h4 {
-            font-size: 11px;
-            line-height: 1.2;
-            padding-bottom: 3px;
+            font-size: 6px;
+            line-height: 1.1;
+            padding: 2px;
+            margin-bottom: 2px;
           }
           .p6-ir-para [data-guia-leito] > h4 span {
-            font-size: 10px;
-            min-width: 18px;
+            font-size: 5px;
+            min-width: 9px;
+            padding: 1px 2px;
           }
         }
       `}</style>
