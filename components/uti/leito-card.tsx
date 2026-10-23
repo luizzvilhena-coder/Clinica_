@@ -10,6 +10,7 @@ import {
   isProblemaAtivo,
   procedimentoAmanha,
   reconcileProblems,
+  atualizarPrescricaoManual,
   type LeitoState,
 } from '@/lib/uti'
 import { Desfecho } from './sections/desfecho'
@@ -474,6 +475,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const editarCampo=(event:Event)=>{
       const detalhe=(event as CustomEvent<{numero:number;chave:keyof LeitoState;valor:unknown}>).detail
       if(detalhe?.numero!==numero||!detalhe.chave)return
+      if(detalhe.chave==='prescManual'&&Array.isArray(detalhe.valor)){
+        update(anterior=>atualizarPrescricaoManual(anterior,detalhe.valor as string[]))
+        return
+      }
       update(anterior=>({...anterior,[detalhe.chave]:detalhe.valor}))
     }
     window.addEventListener('uti:guia-editar-leito',editarCampo)
@@ -654,5 +659,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     </article>
   )
 }
+
 
 

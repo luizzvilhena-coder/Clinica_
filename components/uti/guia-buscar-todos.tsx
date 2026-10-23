@@ -10,6 +10,7 @@ import {
   SEDATIVOS,
   glasgowTotal,
   prescricaoVisualAtual,
+  atualizarPrescricaoManual,
   type Atb,
   type LeitoState,
 } from "@/lib/uti";
@@ -433,10 +434,14 @@ export function GuiaBuscarTodos({
     };
   }, [aberta, estados]);
   const gravar = (n: number, key: keyof LeitoState, value: unknown) => {
-    setDados((prev) => ({
-      ...prev,
-      [n]: { ...prev[n], [key]: value } as LeitoState,
-    }));
+    setDados((prev) => {
+      const atual = prev[n];
+      const proximo =
+        key === "prescManual" && Array.isArray(value)
+          ? atualizarPrescricaoManual(atual, value as string[])
+          : ({ ...atual, [key]: value } as LeitoState);
+      return { ...prev, [n]: proximo };
+    });
     window.dispatchEvent(
       new CustomEvent("uti:guia-editar-leito", {
         detail: { numero: n, chave: key, valor: value },
@@ -998,4 +1003,5 @@ export function GuiaBuscarTodos({
     document.body,
   );
 }
+
 

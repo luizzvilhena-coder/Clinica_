@@ -795,6 +795,27 @@ export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):bo
  const chave=chavePrescricao(item),medicamento=chaveMedicamentoPrescricao(item)
  return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave||Boolean(medicamento&&chaveMedicamentoPrescricao(valor)===medicamento))
 }
+/** Updates manual prescription rows and hides matching automatic rows when a medicine is removed. */
+export function atualizarPrescricaoManual(s:LeitoState, linhas:string[]):LeitoState {
+ const anteriores=s.prescManual||[]
+ const proximas=linhas||[]
+ const chave=(value:string)=>chaveMedicamentoPrescricao(value)
+ const chavesNovas=new Set(proximas.map(chave).filter(Boolean))
+ const ocultos=new Set(s.prescOcultos||[])
+ const automaticos=prescricaoAuto({...s,prescOcultos:[]})
+ for(const anterior of anteriores.filter(value=>value.trim())){
+  const id=chave(anterior)
+  if(!id||chavesNovas.has(id))continue
+  const relacionados=automaticos.filter(item=>chave(item)===id)
+  if(!relacionados.length)continue
+  ocultos.add(anterior)
+  relacionados.forEach(item=>ocultos.add(item))
+ }
+ for(const id of chavesNovas){
+  for(const oculto of [...ocultos])if(chave(oculto)===id)ocultos.delete(oculto)
+ }
+ return {...s,prescManual:proximas,prescOcultos:[...ocultos]}
+}
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
@@ -1012,6 +1033,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 
