@@ -944,21 +944,36 @@ export function GuiaBuscarTodos({
            Os componentes e os campos do leito original permanecem intactos. */
         @media (max-width: 767px) {
           .p6-ir-para .p6-ir-espelho {
-            zoom: 0.35;
-            width: 285.7142857%;
+            zoom: 0.75;
+            width: 133.3333333%;
             max-width: none;
+          }
+          .p6-ir-para [data-guia-topico-botao] {
+            min-height: 27px;
+            padding: 3px 5px;
+            font-size: 10px;
+            line-height: 1.1;
+          }
+          .p6-ir-para .p6-ir-espelho .space-y-3 > * + *,
+          .p6-ir-para .p6-ir-espelho .space-y-2 > * + * {
+            margin-top: 3px;
+          }
+          .p6-ir-para .p6-ir-espelho input,
+          .p6-ir-para .p6-ir-espelho select,
+          .p6-ir-para .p6-ir-espelho button {
+            min-height: 24px;
           }
           .p6-ir-para [data-guia-leito] {
             padding: 2px;
           }
           .p6-ir-para [data-guia-leito] > h4 {
-            font-size: 7px;
-            line-height: 1.1;
-            padding-bottom: 2px;
+            font-size: 11px;
+            line-height: 1.2;
+            padding-bottom: 3px;
           }
           .p6-ir-para [data-guia-leito] > h4 span {
-            font-size: 7px;
-            min-width: 13px;
+            font-size: 10px;
+            min-width: 18px;
           }
         }
       `}</style>
@@ -1046,7 +1061,7 @@ export function GuiaBuscarTodos({
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-4 2xl:grid-cols-5">
+              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-4 2xl:grid-cols-5">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
