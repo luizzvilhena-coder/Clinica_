@@ -1082,23 +1082,23 @@ export function GuiaBuscarTodos({
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-0 border-l-2 border-t-2 border-border/90 md:grid-cols-4 2xl:grid-cols-5">
+              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-2 md:grid-cols-4 2xl:grid-cols-5">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
                     n % 2 === 0
-                      ? "bg-sky-50/80 dark:bg-sky-950/20"
-                      : "bg-teal-50/80 dark:bg-teal-950/20";
+                      ? "bg-sky-50 dark:bg-sky-950/30"
+                      : "bg-teal-50 dark:bg-teal-950/30";
                   const edge =
                     n % 2 === 0
-                      ? "border-sky-400/80 dark:border-sky-700/80"
-                      : "border-teal-400/80 dark:border-teal-700/80";
+                      ? "border-sky-500 dark:border-sky-500"
+                      : "border-teal-500 dark:border-teal-500";
                   return (
                     <article
                       data-guia-leito={n}
                       key={n}
                       className={
-                        "min-w-0 border-b-2 border-r-2 p-1 sm:p-1.5 " +
+                        "min-w-0 rounded-md border-[3px] p-1 shadow-sm sm:p-1.5 " +
                         tone +
                         " " +
                         edge +
@@ -1108,7 +1108,7 @@ export function GuiaBuscarTodos({
                           : "")
                       }
                     >
-                      <h4 className="mb-1 truncate border-b-2 border-current/20 pb-1 text-xs font-extrabold sm:text-sm">
+                      <h4 className="mb-1 truncate rounded-sm border-b-2 border-current/30 bg-background/75 px-1 py-1 text-xs font-extrabold sm:text-sm">
                         <span className="mr-1 inline-flex min-w-6 items-center justify-center bg-primary px-1 py-0.5 text-[10px] text-primary-foreground">
                           {String(n).padStart(2, "0")}
                         </span>
