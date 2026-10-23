@@ -425,7 +425,7 @@ export function Painel() {
             <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Leitos / conexão</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{LEITOS.length} leitos · {dbStatus==='conectado'?'Conectado':dbStatus==='erro'?'Indisponível':'Verificando'}</p></div>
           </div>
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
-          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>
+          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-[1720px] flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
