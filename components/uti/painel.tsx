@@ -146,15 +146,8 @@ export function Painel() {
       }catch{}
     }
     void carregarLeitos()
-    const timer=window.setInterval(()=>{void carregarLeitos()},2000)
-    const atualizarAoVoltar=()=>{void carregarLeitos()}
-    window.addEventListener('focus',atualizarAoVoltar)
-    document.addEventListener('visibilitychange',atualizarAoVoltar)
     return()=>{
       ativo=false
-      window.clearInterval(timer)
-      window.removeEventListener('focus',atualizarAoVoltar)
-      document.removeEventListener('visibilitychange',atualizarAoVoltar)
     }
   },[geracao])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')

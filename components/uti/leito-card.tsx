@@ -253,13 +253,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const stateRef = useRef(s)
   stateRef.current = s
 
-  useEffect(()=>{
-    if(!initialData||dirtyRef.current||sendingRef.current)return
-    const remoto=normalizarLeito(initialData)
-    setState(remoto)
-    stateRef.current=remoto
-  },[initialData])
-
   useEffect(() => {
     let cancelled = false
     // Quando o painel já entregou o snapshot do Supabase, ele é a fonte
