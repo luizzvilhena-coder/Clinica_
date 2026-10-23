@@ -324,6 +324,7 @@ export function GuiaBuscarTodos({
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
     [topico, setTopico] = useState<Topic>(TOPICS[0]),
+    [topicoSelecionado, setTopicoSelecionado] = useState(false),
     [topicoFoco, setTopicoFoco] = useState(0),
     [leitoFoco, setLeitoFoco] = useState(1),
     [modoNavegacao, setModoNavegacao] = useState<"topicos" | "leitos">("topicos"),
@@ -341,6 +342,7 @@ export function GuiaBuscarTodos({
   useEffect(() => {
     if (!aberta) return;
     setTopico(TOPICS[0]);
+    setTopicoSelecionado(false);
     setTopicoFoco(0);
     setLeitoFoco(1);
     setModoNavegacao("topicos");
@@ -381,8 +383,10 @@ export function GuiaBuscarTodos({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (modoNavegacao === "leitos") setModoNavegacao("topicos");
-        else onFechar();
+        if (topicoSelecionado) {
+          setTopicoSelecionado(false);
+          setModoNavegacao("topicos");
+        } else onFechar();
         return;
       }
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
@@ -424,7 +428,7 @@ export function GuiaBuscarTodos({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [aberta, topicoFoco, leitoFoco, modoNavegacao, topics, onFechar]);
+  }, [aberta, topicoFoco, leitoFoco, modoNavegacao, topicoSelecionado, topics, onFechar]);
   useEffect(() => {
     if (!aberta) return;
     let ativa = true;
@@ -944,9 +948,21 @@ export function GuiaBuscarTodos({
            Os componentes e os campos do leito original permanecem intactos. */
         @media (max-width: 767px) {
           .p6-ir-para .p6-ir-espelho {
-            zoom: 0.75;
-            width: 133.3333333%;
+            zoom: 0.56;
+            width: 178.5714286%;
             max-width: none;
+          }
+          .p6-ir-para .p6-ir-espelho :is(input, select, textarea, label, span, p, button) {
+            line-height: 1.1;
+          }
+          .p6-ir-para .p6-ir-espelho :is(.space-y-1, .space-y-2, .space-y-3, .space-y-4) > * + * {
+            margin-top: 2px;
+          }
+          .p6-ir-para .p6-ir-espelho :is(.gap-2, .gap-3, .gap-4) {
+            gap: 3px;
+          }
+          .p6-ir-para .p6-ir-espelho :is(.p-2, .p-3, .p-4) {
+            padding: 4px;
           }
           .p6-ir-para [data-guia-topico-botao] {
             min-height: 27px;
@@ -961,7 +977,7 @@ export function GuiaBuscarTodos({
           .p6-ir-para .p6-ir-espelho input,
           .p6-ir-para .p6-ir-espelho select,
           .p6-ir-para .p6-ir-espelho button {
-            min-height: 24px;
+            min-height: 22px;
           }
           .p6-ir-para [data-guia-leito] {
             padding: 2px;
@@ -1011,7 +1027,7 @@ export function GuiaBuscarTodos({
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-1 sm:p-1.5">
-          <div className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/80">
+          {!topicoSelecionado && <div className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/80">
             {topics.map((t, i) => (
               <button
                 key={t.id}
@@ -1020,8 +1036,9 @@ export function GuiaBuscarTodos({
                 aria-current={topico?.id === t.id ? "true" : undefined}
                 onClick={() => {
                   setTopico(t);
+                  setTopicoSelecionado(true);
                   setTopicoFoco(i);
-                  setModoNavegacao("topicos");
+                  setModoNavegacao("leitos");
                 }}
                 className={
                   "min-h-10 border-b-2 border-r-2 border-border/80 px-2 py-2 text-left text-[12px] font-extrabold leading-tight transition hover:border-primary sm:min-h-12 sm:px-3 sm:text-[13px] " +
@@ -1037,7 +1054,11 @@ export function GuiaBuscarTodos({
                 {t.label}
               </button>
             ))}
-          </div>
+          </div>}
+          {topicoSelecionado && <div className="sticky top-0 z-20 mb-1 flex min-h-9 items-center gap-2 border-b border-border bg-card/95 py-1">
+            <button type="button" onClick={()=>{setTopicoSelecionado(false);setModoNavegacao("topicos")}} className="shrink-0 rounded border border-primary px-3 py-1 text-xs font-bold text-primary">← Voltar aos tópicos</button>
+            <strong className="min-w-0 truncate text-xs">{topico.label}</strong>
+          </div>}
           {carregando && (
             <p className="mt-1 text-[10px] text-muted-foreground">
               Carregando todos os pacientes…
@@ -1048,8 +1069,8 @@ export function GuiaBuscarTodos({
               {erro}
             </p>
           )}
-          {topico && (
-            <div className="mt-3">
+          {topicoSelecionado && topico && (
+            <div className="mt-1">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold sm:text-sm">
                   {topico.label}{" "}
