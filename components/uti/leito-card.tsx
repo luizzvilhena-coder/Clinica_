@@ -269,7 +269,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
     if(stored){setState(normalizarLeito(stored.data));stateRef.current=normalizarLeito(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
     const pull = async () => {
-      if(dirtyRef.current || sendingRef.current)return
+      // A primeira consulta ainda precisa obter versão e geração quando o
+      // usuário edita um leito que já apareceu pelo snapshot inicial/cache.
+      if(readyRef.current && (dirtyRef.current || sendingRef.current))return
       try {
         const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao consultar Supabase')
@@ -289,13 +291,24 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           return
         }
         generationRef.current=Number(remote.geracao)
-        if(cancelled || dirtyRef.current || sendingRef.current)return
+        if(cancelled)return
+        if(dirtyRef.current || sendingRef.current){
+          if(!readyRef.current){
+            versionRef.current=Number(remote?.versao)||0
+            readyRef.current=true
+            // A edição feita durante o carregamento pode agora ser gravada.
+            setModifiedAt(prev=>Math.max(Date.now(),prev+1))
+          }
+          return
+        }
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
         const currentStored=loadLeito(numero)
         const remoteVersion=Number(remote?.versao)||0
         // A versão do servidor é a fonte de verdade. Nunca republique automaticamente
         // um cache antigo de outro dispositivo sobre uma versão mais recente.
-        if(readyRef.current && remoteVersion===versionRef.current)return
+        // Consultas de polling podem terminar fora de ordem. Uma resposta
+        // antiga não pode desfazer uma prescrição já gravada em versão maior.
+        if(readyRef.current && remoteVersion<=versionRef.current)return
         readyRef.current=true
         // Quando não há edição local pendente, o servidor é a fonte de verdade.
         // O cache pode conter uma cópia antiga (inclusive vazia) e não deve
@@ -397,7 +410,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
-  useEffect(()=>{if(!readyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
+  useEffect(()=>{if(!readyRef.current&&!dirtyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
   const clear = useCallback(async () => {
     if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}

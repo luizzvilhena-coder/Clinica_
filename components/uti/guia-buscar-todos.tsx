@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CVC_LOCAIS,
   DIETAS,
@@ -317,6 +317,8 @@ export function GuiaBuscarTodos({
     [carregando, setCarregando] = useState(false),
     [erro, setErro] = useState(""),
     [montado, setMontado] = useState(false);
+  const revisaoLocalRef = useRef(0);
+  const revisaoLeitoRef = useRef<Record<number, number>>({});
   useEffect(() => {
     setMontado(true);
   }, []);
@@ -336,6 +338,7 @@ export function GuiaBuscarTodos({
         event as CustomEvent<{ numero: number; dados: LeitoState }>
       ).detail;
       if (!detail?.numero || !detail.dados) return;
+      revisaoLeitoRef.current[detail.numero] = ++revisaoLocalRef.current;
       setDados((prev) => ({ ...prev, [detail.numero]: detail.dados }));
     };
     window.addEventListener("uti:leito-state-updated", onState);
@@ -400,6 +403,7 @@ export function GuiaBuscarTodos({
   useEffect(() => {
     if (!aberta) return;
     let ativa = true;
+    const revisaoAoIniciar = revisaoLocalRef.current;
     setCarregando(true);
     setErro("");
     fetch("/api/leito?todos=1", { cache: "no-store" })
@@ -415,6 +419,7 @@ export function GuiaBuscarTodos({
             numero: number;
             dados?: LeitoState;
           }>) {
+            if (revisaoLeitoRef.current[row.numero] > revisaoAoIniciar) continue;
             if (estados[row.numero]) next[row.numero] = estados[row.numero];
             else if (row.dados) next[row.numero] = row.dados;
           }
@@ -434,6 +439,7 @@ export function GuiaBuscarTodos({
     };
   }, [aberta, estados]);
   const gravar = (n: number, key: keyof LeitoState, value: unknown) => {
+    revisaoLeitoRef.current[n] = ++revisaoLocalRef.current;
     setDados((prev) => {
       const atual = prev[n];
       const proximo =
@@ -841,7 +847,7 @@ export function GuiaBuscarTodos({
     if (f.tipo === "profilaxia") return renderProfilaxia(n, s, f);
     if (f.tipo === "prescricao") {
       const itens = prescricaoVisualAtual(s).map(item => ({ texto: item.texto.toLocaleUpperCase('pt-BR'), automatico: item.origem === 'topico', index: item.index ?? -1 }));
-      return <div key={String(f.chave)} className="col-span-2 border-2 border-primary/20 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p>{itens.length ? <div className="grid gap-1.5">{itens.map((item, i) => <div key={i} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{i + 1}.</span>{item.automatico ? <span className="min-w-0 flex-1 font-semibold uppercase">{item.texto}</span> : <input defaultValue={item.texto} aria-label={`Item de prescrição ${i + 1}`} className="h-8 min-w-0 flex-1 border bg-background px-2 text-xs uppercase" onBlur={e => { const lista = [...(s.prescManual || [])]; gravar(n, 'prescManual', lista.map((v, j) => j === item.index ? e.target.value.toLocaleUpperCase('pt-BR') : v)); }}/>}</div>)}</div> : <p className="text-xs text-muted-foreground">Nenhum item de prescrição preenchido.</p>}<button type="button" className="mt-2 border-2 border-primary/30 px-2 py-1 text-xs font-bold text-primary" onClick={() => gravar(n, 'prescManual', [...(s.prescManual || []).filter(Boolean), ''])}>+ Adicionar item</button></div>;
+      return <div key={String(f.chave)} className="col-span-2 border-2 border-primary/20 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p>{itens.length ? <div className="grid gap-1.5">{itens.map((item, i) => <div key={`${item.automatico ? 'auto' : 'manual'}-${item.index}-${item.texto}-${i}`} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{i + 1}.</span>{item.automatico ? <span className="min-w-0 flex-1 font-semibold uppercase">{item.texto}</span> : <input defaultValue={item.texto} aria-label={`Item de prescrição ${i + 1}`} className="h-8 min-w-0 flex-1 border bg-background px-2 text-xs uppercase" onBlur={e => { const lista = [...(s.prescManual || [])]; gravar(n, 'prescManual', lista.map((v, j) => j === item.index ? e.target.value.toLocaleUpperCase('pt-BR') : v)); }}/>}</div>)}</div> : <p className="text-xs text-muted-foreground">Nenhum item de prescrição preenchido.</p>}<button type="button" className="mt-2 border-2 border-primary/30 px-2 py-1 text-xs font-bold text-primary" onClick={() => gravar(n, 'prescManual', [...(s.prescManual || []).filter(Boolean), ''])}>+ Adicionar item</button></div>;
     }
     if (f.tipo === "select") {
       const opts = OPTIONS[f.chave] || [];
