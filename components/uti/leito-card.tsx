@@ -18,6 +18,7 @@ import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6, ImportadorExtratorP6 } from './documentos-prontuario-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
+import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
@@ -263,7 +264,15 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     // inicial. Não deixe um cache local antigo apagar o paciente na tela.
     const stored = initialData ? null : loadLeito(numero)
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
-    if(stored){setState(normalizarLeito(stored.data));stateRef.current=normalizarLeito(stored.data);setSavedAt(stored.savedAt);setModifiedAt(localModified)}
+    // A cópia local é somente recuperação offline. Se foi editada sem
+    // sincronizar, deve ser reconciliada antes de qualquer gravação.
+    const pendenteAnterior=localStorage.getItem('uti-painel:pending-'+numero)==='1'
+    if(stored){
+      const local=normalizarLeito(stored.data)
+      setState(local);stateRef.current=local
+      setSavedAt(stored.savedAt);setModifiedAt(localModified)
+      if(pendenteAnterior){dirtyRef.current=true;setSyncStatus('pendente')}
+    }
     const pull = async () => {
       // A primeira consulta ainda precisa obter versão e geração quando o
       // usuário edita um leito que já apareceu pelo snapshot inicial/cache.
@@ -274,9 +283,13 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         const remote=await response.json()
         if(cancelled)return
         if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
+          // Não descartar os dados do médico enquanto ainda há alterações pendentes.
+          if(dirtyRef.current){setSyncStatus('erro');return}
           generationRef.current=Number(remote.geracao)
           removeLeito(numero)
           localStorage.removeItem('uti-painel:modified-'+numero)
+          localStorage.removeItem('uti-painel:pending-'+numero)
+          localStorage.removeItem('uti-painel:server-base-'+numero)
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
@@ -292,7 +305,25 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         if(dirtyRef.current || sendingRef.current){
           if(!readyRef.current){
             versionRef.current=Number(remote?.versao)||0
-            serverSnapshotRef.current=normalizarLeito(remote?.dados)
+            const remoto=normalizarLeito(remote?.dados)
+            let base:LeitoState|null=initialData?normalizarLeito(initialData):null
+            try {
+              const raw=localStorage.getItem('uti-painel:server-base-'+numero)
+              if(raw)base=normalizarLeito(JSON.parse(raw))
+            }catch{}
+            if(base){
+              // Só republicar campos modificados localmente desde a última
+              // versão confirmada, preservando mudanças de outros dispositivos.
+              const merged=mesclarAlteracoesLocais(base,stateRef.current,remoto)
+              stateRef.current=merged
+              setState(merged)
+            }else if(remote?.dados){
+              // Se não existe base para reconciliar, não sobrescrever o banco.
+              setSyncStatus('erro')
+              return
+            }
+            serverSnapshotRef.current=remoto
+            localStorage.setItem('uti-painel:server-base-'+numero,JSON.stringify(remoto))
             readyRef.current=true
             // A edição feita durante o carregamento pode agora ser gravada.
             setModifiedAt(prev=>Math.max(Date.now(),prev+1))
@@ -321,27 +352,23 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           setModifiedAt(remoteModified)
           saveLeito(numero,remoto,Number(remote.saved_at))
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteModified))
+          localStorage.setItem('uti-painel:server-base-'+numero,JSON.stringify(remoto))
+          localStorage.removeItem('uti-painel:pending-'+numero)
           setSyncStatus('salvo')
         }else{
           versionRef.current=remoteVersion
           serverSnapshotRef.current=normalizarLeito(remote?.dados)
-          // Se o servidor responder vazio, preserve um paciente que ainda está no
-          // cache local. Isso evita que uma consulta transitória apague a tela;
-          // a limpeza explícita continua sendo controlada por geração/DELETE.
-          if(!remote?.dados && !dirtyRef.current && !currentStored){
+          // Servidor vazio não autoriza ressuscitar um registro do cache.
+          if(!remote?.dados && !dirtyRef.current){
             removeLeito(numero)
             localStorage.removeItem('uti-painel:modified-'+numero)
-            setState(createLeito())
-            stateRef.current=createLeito()
-            setSavedAt(null)
-            setModifiedAt(0)
-          } else if (!remote?.dados && currentStored && !dirtyRef.current) {
-            setState(normalizarLeito(currentStored.data))
-            stateRef.current=normalizarLeito(currentStored.data)
-            setSavedAt(currentStored.savedAt)
-            setModifiedAt(Number(localStorage.getItem('uti-painel:modified-'+numero)||currentStored.savedAt))
+            localStorage.removeItem('uti-painel:pending-'+numero)
+            localStorage.removeItem('uti-painel:server-base-'+numero)
+            const vazio=createLeito()
+            setState(vazio);stateRef.current=vazio
+            setSavedAt(null);setModifiedAt(0)
           }
-          setSyncStatus(!remote?.dados && currentStored ? 'erro' : 'salvo')
+          setSyncStatus('salvo')
         }
       }catch{if(!cancelled)setSyncStatus('erro')}
     }
@@ -367,14 +394,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:snapshot,savedAt,versao:versionRef.current,geracao:generationRef.current})})
         if(!r.ok){
           if(r.status===410){
-            dirtyRef.current=false
-            removeLeito(numero)
-            localStorage.removeItem('uti-painel:modified-'+numero)
-            setState(createLeito())
-            setSavedAt(null)
-            setModifiedAt(0)
-            setSyncStatus('carregando')
-            return
+            // Geração mudou; preservar localmente as edições não sincronizadas.
+            setSyncStatus('erro')
+            throw Error('O painel mudou; a cópia local não foi apagada.')
           }
           if(r.status===409){
             const latest=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
@@ -384,6 +406,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
                 const remoto=normalizarLeito(remote.dados)
                 const merged=mesclarAlteracoesLocais(serverSnapshotRef.current||remoto,stateRef.current,remoto)
                 serverSnapshotRef.current=remoto
+                localStorage.setItem('uti-painel:server-base-'+numero,JSON.stringify(remoto))
                 versionRef.current=Number(remote.versao)
                 stateRef.current=merged
                 editSeqRef.current++
@@ -398,9 +421,11 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         const result=await r.json()
         versionRef.current=Number(result.versao)
         serverSnapshotRef.current=snapshot
+        localStorage.setItem('uti-painel:server-base-'+numero,JSON.stringify(snapshot))
         retryRef.current=0
         if(editSeqRef.current===sentSeq){
           dirtyRef.current=false
+          localStorage.removeItem('uti-painel:pending-'+numero)
           const remoteTime=result.updated_at?new Date(result.updated_at).getTime():Date.now()
           localStorage.setItem('uti-painel:modified-'+numero,String(remoteTime))
           setSyncStatus('salvo')
@@ -428,6 +453,49 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     return ()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt])
 
+
+  // Leitura de volta do banco: o botão geral nunca confunde cache com salvamento.
+  const confirmarLeitoNoBanco=useCallback(async ():Promise<boolean>=>{
+    const limite=Date.now()+21000
+    while(Date.now()<limite){
+      if(dirtyRef.current && readyRef.current && !sendingRef.current)
+        setModifiedAt(prev=>Math.max(Date.now(),prev+1))
+      if(readyRef.current && !dirtyRef.current && !sendingRef.current){
+        try{
+          const response=await fetch('/api/leito?numero='+numero,{cache:'no-store'})
+          if(response.ok){
+            const remoto=await response.json()
+            const corresponde=remoto?.dados
+              ? mesmoConteudo(normalizarLeito(remoto.dados),stateRef.current)
+              : savedAt===null && !stateRef.current.nomeCompleto?.trim()
+            if(corresponde && Number(remoto.versao||0)>=versionRef.current){
+              if(remoto?.dados?.nomeCompleto?.trim()){
+                const arquivo=await fetch('/api/historico',{
+                  method:'POST',headers:{'content-type':'application/json'},
+                  body:JSON.stringify({numero,dados:remoto.dados,hospital,data_plantao:hoje,turno})
+                })
+                if(!arquivo.ok)return false
+              }
+              return true
+            }
+          }
+        }catch{}
+      }
+      await new Promise<void>(resolve=>window.setTimeout(resolve,650))
+    }
+    return false
+  },[numero,savedAt,hospital,hoje,turno])
+
+  useEffect(()=>{
+    const listener=(event:Event)=>{
+      const detalhe=(event as CustomEvent<{numero:number;concluir:(ok:boolean)=>void}>).detail
+      if(!detalhe||detalhe.numero!==numero||typeof detalhe.concluir!=='function')return
+      void confirmarLeitoNoBanco().then(detalhe.concluir).catch(()=>detalhe.concluir(false))
+    }
+    window.addEventListener('uti:salvar-tudo',listener)
+    return()=>window.removeEventListener('uti:salvar-tudo',listener)
+  },[numero,confirmarLeitoNoBanco])
+
   useEffect(()=>{if(!readyRef.current&&!dirtyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s}}))},[numero,s])
   const clear = useCallback(async () => {
     if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
@@ -448,6 +516,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       if(!response.ok){const body=await response.json().catch(()=>({}));throw Error((body?.error||'Não foi possível arquivar o paciente.')+' O leito não foi apagado.')}
       removeLeito(numero)
       localStorage.removeItem('uti-painel:modified-'+numero)
+      localStorage.removeItem('uti-painel:pending-'+numero)
+      localStorage.removeItem('uti-painel:server-base-'+numero)
       setState(createLeito())
       stateRef.current=createLeito()
       setSavedAt(null)
@@ -462,13 +532,15 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   }, [numero,hospital,hoje,turno,savedAt])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
+    // A alteração permanece recuperável mesmo ao trocar de preview.
+    try{localStorage.setItem('uti-painel:pending-'+numero,'1')}catch{}
     setState((prev) => reconcileProblems(prev, fn(prev)))
     setSavedAt((prev) => prev ?? Date.now())
     setModifiedAt(Date.now())
     dirtyRef.current=true
     editSeqRef.current++
     setSyncStatus('pendente')
-  }, [])
+  }, [numero])
   const confirmarSalvamento = useCallback(async (confere:(dados:LeitoState)=>boolean):Promise<boolean>=>{
     // A mensagem de sucesso pertence ao dado que chegou ao banco, não ao
     // clique no botão ou à cópia temporária guardada no navegador.
@@ -532,6 +604,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   useEffect(()=>{const confirmar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;nome:string;data:string}>).detail;if(!d||d.numero!==numero||!d.data)return;update(st=>({...st,culturas:{...st.culturas,[d.nome]:{...(st.culturas[d.nome]||{on:true,detalhe:'',data:''}),on:true,data:d.data,coletaConfirmada:true}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='cultura:'+d.nome?{...p,nome:('AGUARDA RESULTADO DE '+d.nome).toLocaleUpperCase('pt-BR')}:p)}))};window.addEventListener('uti:confirmar-coleta',confirmar);return()=>window.removeEventListener('uti:confirmar-coleta',confirmar)},[numero,update])
   useEffect(()=>{const resolver=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;id:string;texto:string;tipo:string;data:string;especialidade:string}>).detail;if(!d||d.numero!==numero)return;update(st=>{const next={...st,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id===d.id?{...p,status:'Concluída',detalhe:d.texto}:p),pendencias:d.id.startsWith('legado:')?{...st.pendencias,[d.id.slice(7)]:false}:st.pendencias};if(d.tipo==='imagem')next.examesImagem=(st.examesImagem||[]).map(ex=>('imagem:'+ex.id===d.id)?{...ex,laudo:d.texto}:ex);if(d.tipo==='especialista'&&d.especialidade){next.avaliacaoPreviaEspecialistas={...st.avaliacaoPreviaEspecialistas,[d.especialidade]:true};next.avaliacaoPreviaDetalhes={...st.avaliacaoPreviaDetalhes,[d.especialidade]:{data:d.data,conduta:d.texto}}}if(d.tipo==='cultura'&&d.especialidade&&st.culturas?.[d.especialidade])next.culturas={...st.culturas,[d.especialidade]:{...st.culturas[d.especialidade],on:true,data:d.data,detalhe:d.texto}};return next})};window.addEventListener('uti:resolver-pendencia',resolver);return()=>window.removeEventListener('uti:resolver-pendencia',resolver)},[numero,update])
   const listarHistorico=async()=>{
+    if(dirtyRef.current && !(await confirmarLeitoNoBanco()))
+      throw Error('Existem alterações não confirmadas no banco')
     const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
     if(!r.ok)throw Error('Histórico indisponível')
     setHistorico(await r.json())
@@ -541,6 +615,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     if(!s.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de salvar.');return}
     setArquivando(true)
     try{
+      if(!(await confirmarLeitoNoBanco()))
+        throw Error('A alteração mais recente ainda não foi confirmada no Supabase')
       const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
       if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body?.error||'Não foi possível salvar no histórico')}
       await listarHistorico()
@@ -550,6 +626,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   }
   const recuperar=async()=>{
     if(!historicoId)return
+    if(dirtyRef.current && !(await confirmarLeitoNoBanco())){
+      setHistoricoErro('Salve o conteúdo atual antes de recuperar outro registro.')
+      return
+    }
     if((s.nomeCompleto?.trim()||s.diag?.trim())&&!window.confirm('Substituir todos os dados atuais deste leito pelo paciente salvo?'))return
     try{
       const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})

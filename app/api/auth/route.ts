@@ -13,3 +13,13 @@ export async function POST(req:NextRequest){
  const res=NextResponse.json({ok:true});res.cookies.set('clinica_auth','ok',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});return res
 }
 
+
+// Encerrar a sessão no mesmo domínio da preview, sem apagar dados clínicos.
+export async function DELETE(){
+ const res=NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
+ res.cookies.set('clinica_auth','',{
+  httpOnly:true,secure:process.env.NODE_ENV==='production',
+  sameSite:'lax',maxAge:0,path:'/'
+ })
+ return res
+}

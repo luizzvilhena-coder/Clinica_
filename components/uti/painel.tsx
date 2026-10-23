@@ -34,6 +34,8 @@ export function Painel() {
   const [profissional,setProfissional] = useState('')
   const [paleta,setPaleta] = useState<'turquesa'|'azul'>('turquesa')
   const [metaErro,setMetaErro]=useState(false)
+  const [salvandoTudo,setSalvandoTudo]=useState(false)
+  const [avisoSalvamento,setAvisoSalvamento]=useState('')
   const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
 
@@ -230,6 +232,45 @@ export function Painel() {
   const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
   const alterarPaleta = (valor:'turquesa'|'azul') => { setPaleta(valor); localStorage.setItem('uti-painel:palette', valor) }
 
+
+  const salvarTudo=async():Promise<boolean>=>{
+    if(salvandoTudo)return false
+    setSalvandoTudo(true)
+    setAvisoSalvamento('Confirmando todos os leitos no banco...')
+    try{
+      const resultados=await Promise.all(LEITOS.map(numero=>new Promise<boolean>(resolve=>{
+        let completo=false
+        const timer=window.setTimeout(()=>{if(!completo){completo=true;resolve(false)}},27000)
+        window.dispatchEvent(new CustomEvent('uti:salvar-tudo',{detail:{
+          numero,
+          concluir:(ok:boolean)=>{
+            if(completo)return
+            completo=true;window.clearTimeout(timer);resolve(ok)
+          }
+        }}))
+      })))
+      const falhas=resultados.map((ok,i)=>ok?null:i+1).filter((n):n is number=>n!==null)
+      if(falhas.length){
+        setAvisoSalvamento('NÃO CONFIRMADO: leitos '+falhas.join(', ')+'. Dados locais preservados.')
+        return false
+      }
+      setAvisoSalvamento('TODOS OS LEITOS CONFIRMADOS NO SUPABASE E NO HISTÓRICO')
+      return true
+    }catch{
+      setAvisoSalvamento('Não foi possível confirmar todos os leitos.')
+      return false
+    }finally{setSalvandoTudo(false)}
+  }
+  const sair=async()=>{
+    // Não encerre a sessão enquanto houver alguma alteração pendente.
+    if(!(await salvarTudo()))return
+    try{
+      const r=await fetch('/api/auth',{method:'DELETE',cache:'no-store'})
+      if(!r.ok)throw Error('Falha ao encerrar sessão')
+      window.location.replace('/login')
+    }catch{setAvisoSalvamento('Falha ao encerrar a sessão; tente novamente.')}
+  }
+
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const alterarSetor = (valor: string) => {
     if (valor === 'Enfermaria') { window.location.href = '/enfermaria'; return }
@@ -350,6 +391,8 @@ export function Painel() {
               <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul')} className="h-8 w-[76px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul</option></select></label>
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
+              <button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-8 shrink-0 rounded-md border border-white/30 bg-white/15 px-2 text-[10px] font-bold text-white disabled:opacity-60 sm:h-10 sm:px-3 sm:text-xs" title="Confirmar todos os leitos no banco">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>
+              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-8 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-2 text-[10px] font-bold text-white disabled:opacity-60 sm:h-10 sm:px-3 sm:text-xs">SAIR</button>
               <div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
                 onConfirm={async () => {
                   const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
@@ -381,7 +424,8 @@ export function Painel() {
             <label className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><span className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Setor</span><select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="mt-0.5 block h-7 w-full rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-xs font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Laranja">Sala Laranja</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select></label>
             <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Leitos / conexão</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{LEITOS.length} leitos · {dbStatus==='conectado'?'Conectado':dbStatus==='erro'?'Indisponível':'Verificando'}</p></div>
           </div>
-          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
+          {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
+          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-[1720px] flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
