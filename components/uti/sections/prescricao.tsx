@@ -225,7 +225,18 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
 
         <div className="mt-2 border-t border-primary/20 pt-2">
           <ol className="flex flex-col gap-2">
-            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>{const chave=chaveMedicamentoPrescricao(v);const prescOcultos=chave?(p.prescOcultos||[]).filter(item=>chaveMedicamentoPrescricao(item)!==chave):(p.prescOcultos||[]);return {...p,prescManual:setGrowingList(p.prescManual,i,v),prescOcultos}})} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}</li>)}
+            {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>{
+ const anterior=p.prescManual[i]||''
+ const chaveAnterior=chaveMedicamentoPrescricao(anterior)
+ const chaveNova=chaveMedicamentoPrescricao(v)
+ const ocultos=new Set(p.prescOcultos||[])
+ if(chaveAnterior&&chaveAnterior!==chaveNova){
+  ocultos.add(anterior)
+  prescricaoAuto(p).filter(item=>chaveMedicamentoPrescricao(item)===chaveAnterior).forEach(item=>ocultos.add(item))
+ }
+ if(chaveNova)for(const item of [...ocultos])if(chaveMedicamentoPrescricao(item)===chaveNova)ocultos.delete(item)
+ return {...p,prescManual:setGrowingList(p.prescManual,i,v),prescOcultos:[...ocultos]}
+})} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}</li>)}
           </ol>
         </div>
       </div>

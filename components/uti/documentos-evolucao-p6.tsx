@@ -6,10 +6,10 @@ type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:strin
 type Sec={heading:string;lines:string[]}
 const val=(x:unknown)=>String(x??'').trim()
 const fmt=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
-export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string,evolucaoAtual=''):Sec[]{
+export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string,evolucaoAtual?:string):Sec[]{
  const x=s as Extra,ultima=x.evolucoesEstruturadasP6?.at(-1),exame=x.examesFisicosP6?.at(-1),secoes:Sec[]=[]
  const titulo='EVOLUÇÃO MÉDICA - '+(setor||'SALA VERMELHA').toLocaleUpperCase('pt-BR')+' - '+((s as unknown as {turno?:string}).turno||'DIURNO').toLocaleUpperCase('pt-BR')+' - '+fmt(hoje)
- const add=(heading:string,...lines:unknown[])=>{const validas=lines.map(val).filter(Boolean);if(validas.length)secoes.push({heading,lines:validas})}
+ const add=(heading:string,...lines:unknown[])=>{secoes.push({heading,lines:lines.map(val).filter(Boolean)})}
  const item=(label:string,value:unknown)=>value===null||value===undefined||String(value).trim()===''?'':label+': '+String(value).trim()
  const joined=(...values:unknown[])=>values.map(val).filter(Boolean)
  const presc=prescricaoVisualAtual(s).map(i=>i.texto).filter(Boolean)
@@ -37,7 +37,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,setor:string,evolucaoA
  add('PROFILAXIAS',s.tevSim?'TEV: '+(s.tevTxt||'CONFORME PRESCRIÇÃO'):'',s.lamgSim?'LAMG: '+(s.lamgTxt||'CONFORME PRESCRIÇÃO'):'')
  add('HDA'+(x.hdaDataP6?' — '+fmt(x.hdaDataP6):''),x.hdaP6||ultima?.hda||'')
  add('ADMISSÕES',...(x.admissoesP6||[]).map(a=>[a.local,fmt(a.data),a.texto].filter(Boolean).join(' | ')))
- const evolucao=evolucaoAtual.trim()||ultima?.evolucao||x.evolucoesClinicasP6?.at(-1)?.texto||''
+ const evolucao=evolucaoAtual===undefined?(ultima?.evolucao||x.evolucoesClinicasP6?.at(-1)?.texto||''):evolucaoAtual.trim()
  secoes.push({heading:'EVOLUÇÃO',lines:evolucao?[evolucao]:[]})
  const sinais=joined(item('FC',s.fc),item('PA',s.pa),item('FR',s.fr?s.fr+' IRPM':''),item('SPO2',s.spo2?s.spo2+'%':''),item('TEMPERATURA',s.temp?s.temp+' °C':''),s.febreSim?'FEBRE':'',s.hipotermiaSim?'HIPOTERMIA':'',item('GLICEMIA',s.glicemiaValor),s.glicemia&&s.glicemia!=='Euglicêmico'?s.glicemia:'')
  const neuro=joined(s.neuroDescricao,item('PUPILAS',s.pupilas),item('RASS',s.rass),item('BPS',s.bps),item('GLASGOW AO',s.glasgowOcular),item('GLASGOW RV',s.glasgowVerbal),item('GLASGOW RM',s.glasgowMotora),...(s.camIcu||[]).map(c=>[fmt(c.data),c.turno,c.resultado].filter(Boolean).join(' — ')))

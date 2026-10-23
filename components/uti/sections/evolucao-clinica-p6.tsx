@@ -2,6 +2,7 @@
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {downloadTextPdf} from '@/lib/pdf-download'
+import {montarEvolucaoP6} from '../documentos-evolucao-p6'
 
 export type AdmissaoP6={id:string;local:string;data:string;texto:string}
 export type EvolucaoP6={data:string;hda:string;evolucao:string;exameFisico:string}
@@ -51,6 +52,17 @@ function extrair(texto:string){
  }
  return out
 }
+function textoEvolucaoDoDocumento(texto:string){
+ const linhas=texto.replace(/\r\n/g,'\n').split('\n')
+ const normal=(linha:string)=>linha.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleUpperCase('pt-BR')
+ const inicio=linhas.findIndex(linha=>/^EVOLUCAO(?: CLINICA| DIARIA)?(?:\s*[—-]\s*\d{2}\/\d{2}\/\d{4})?$/.test(normal(linha)))
+ if(inicio>=0){
+  const fim=linhas.findIndex((linha,i)=>i>inicio&&/^(?:EXAME FISICO|LABORATORIO|EXAMES DE IMAGEM|PENDENCIAS|CONDUTA)(?:\s*[—-].*)?$/.test(normal(linha)))
+  return linhas.slice(inicio+1,fim<0?linhas.length:fim).join('\n').trim()
+ }
+ if(/^EVOLUÇÃO MÉDICA\s*[-—]/im.test(texto))return ''
+ return texto.trim()
+}
 export function EvolucaoClinicaP6({s,update,hoje,hospital,profissional}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;hoje:string;hospital:string;profissional:string;premium?:boolean}){
  const st=s as Estado,historico=st.evolucoesEstruturadasP6||[],admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
@@ -69,8 +81,9 @@ export function EvolucaoClinicaP6({s,update,hoje,hospital,profissional}:{s:Leito
  const salvarExame=()=>{if(!SEGMENTOS.some(seg=>exameDraft[seg.key].trim())){setAviso('PREENCHA AO MENOS UM SEGMENTO DO EXAME FÍSICO');return}update(prev=>{const lista=(prev as Estado).examesFisicosP6||[],registro={id:Date.now().toString(),data:hoje,...exameDraft};const existentes=lista.filter(x=>x.data!==hoje);return {...prev,examesFisicosP6:[...existentes,registro]} as LeitoState});setEditandoExame(false);setAviso('EXAME FÍSICO DE '+fmt(hoje)+' SALVO')}
  const separar=()=>{const x=extrair(colado);if(!x){setAviso('NÃO ENCONTREI OS TÍTULOS HDA, ADMISSÃO, EVOLUÇÃO OU EXAME FÍSICO');return}if(x.hda){setHda(x.hda);setAba('hda')}if(x.evolucao){setEvolucao(x.evolucao);setAba('evolucao')}if(x.exameFisico){setExameDraft(lerExame(x.exameFisico));setEditandoExame(true);setAba('exame')}if(x.admissoes.length){setLocal(x.admissoes[0].local);setAdmissao(x.admissoes.map(a=>a.texto).join('\n\n'));setAba('admissao')}setAviso('TEXTO SEPARADO PARA REVISÃO; SALVE CADA REGISTRO')}
  const documentoInicial=()=>montarDocumentoEvolucao(st.hdaP6||'',st.hdaDataP6||'',admissoes,hoje)
+ const documentoCompleto=()=>montarEvolucaoP6(st,hoje,'UTI',textoEvolucaoDoDocumento(evolucao)).map(sec=>[sec.heading,...sec.lines].filter(Boolean).join('\n')).join('\n\n')
  const abrirEvolucao=()=>{if(aba==='evolucao'){setAba(null);return}setEvolucao(atual=>atual.trim()?atual:documentoInicial());setAba('evolucao')}
- const copiar=async()=>{try{await navigator.clipboard.writeText(evolucao.trim()||documentoInicial());setAviso('DOCUMENTO DA EVOLUÇÃO COPIADO')}catch{setAviso('NÃO FOI POSSÍVEL COPIAR AUTOMATICAMENTE')}}
+ const copiar=async()=>{const completo=documentoCompleto();setEvolucao(completo);try{await navigator.clipboard.writeText(completo);setAviso('EVOLUÇÃO COMPLETA GERADA E COPIADA')}catch{setAviso('EVOLUÇÃO COMPLETA GERADA; COPIE O TEXTO DA CAIXA')}}
  const abrirEditorPdf=()=>{setPdfDraft(evolucao.trim()||documentoInicial());setPdfEditorAberto(true)}
  const gerarPdfEvolucao=()=>{const blocos=pdfDraft.split(/\n{2,}/).map(bloco=>bloco.trim()).filter(Boolean);const secoes=blocos.map(bloco=>{const linhas=bloco.split(/\r?\n/),heading=linhas.shift()||'EVOLUÇÃO CLÍNICA';return {heading:heading.toLocaleUpperCase('pt-BR'),lines:linhas.map(l=>l.trim()).filter(Boolean)}});const identidade=[s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',[s.idade?String(s.idade)+' ANOS':'',s.prontuario?'PRONTUÁRIO '+s.prontuario:'',st.leito?'LEITO '+String(st.leito):'',fmt(hoje)].filter(Boolean).join(' | '),'HOSPITAL: '+(hospital||'NÃO INFORMADO')];downloadTextPdf('evolucao-clinica-'+(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),'EVOLUÇÃO CLÍNICA — '+(hospital||'HOSPITAL'),[{heading:'IDENTIFICAÇÃO DO PACIENTE',lines:identidade},...secoes,{heading:'MÉDICO RESPONSÁVEL / CARIMBO',lines:[profissional||'MÉDICO RESPONSÁVEL','____________________________________________________________'] }]);setPdfEditorAberto(false);setAviso('PDF DA EVOLUÇÃO GERADO')}
  const area='mt-1 block w-full rounded-md border bg-background p-2 text-sm'
