@@ -1032,50 +1032,117 @@ export function GuiaBuscarTodos({
             max-width: 100% !important;
             box-sizing: border-box;
           }
-          /* No espelho, as colunas param de crescer quando o campo já
-             tem largura suficiente. Sobra espaço à direita, não informação
-             escondida: os próximos controles continuam visíveis à esquerda.
-             O CSS do leito original, fora do IR PARA, não é afetado. */
-          .p6-ir-para .p6-ir-espelho .grid-cols-2 {
-            grid-template-columns: repeat(2, minmax(0, min(50%, 19rem))) !important;
-            justify-content: start !important;
+          /* IR PARA: medida natural do conteúdo, não colunas em percentuais.
+             Nos formulários, cada campo usa somente os caracteres necessários.
+             Grupos maiores podem quebrar de linha sem esconder informação. */
+          .p6-ir-para .p6-ir-espelho .grid:has(> label) {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start;
+            justify-content: flex-start !important;
+            gap: 3px !important;
           }
-          .p6-ir-para .p6-ir-espelho .grid-cols-3 {
-            grid-template-columns: repeat(3, minmax(0, min(33.333%, 13rem))) !important;
-            justify-content: start !important;
+          .p6-ir-para .p6-ir-espelho .grid:has(> label) > label {
+            flex: 0 1 auto !important;
+            width: fit-content !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
           }
-          .p6-ir-para .p6-ir-espelho .grid-cols-4 {
-            grid-template-columns: repeat(4, minmax(0, min(25%, 10rem))) !important;
-            justify-content: start !important;
-          }
-          .p6-ir-para .p6-ir-espelho .grid-cols-5 {
-            grid-template-columns: repeat(5, minmax(0, min(20%, 8rem))) !important;
-            justify-content: start !important;
-          }
-          /* Sinais vitais: FC, PAM e temperatura dividem a mesma linha;
-             FR e saturação passam à seguinte, sem esticar os campos. */
-          .p6-ir-para .p6-ir-espelho .p6-vitals-form {
-            grid-template-columns: repeat(3, minmax(0, min(33.333%, 13rem))) !important;
-            justify-content: start !important;
-          }
-          .p6-ir-para .p6-ir-espelho .p6-lower-controls {
-            grid-template-columns: repeat(2, minmax(0, min(50%, 19rem))) !important;
-            justify-content: start !important;
-          }
-          /* Linhas com um único dado numérico não precisam ir até o limite
-             da tela. Os textos, áreas livres e informações longas continuam
-             podendo usar a largura total disponível. */
-          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label,
-          .p6-ir-para .p6-ir-espelho .p6-lower-controls > label {
+          .p6-ir-para .p6-ir-espelho .grid:has(> label) > div {
+            flex: 0 1 auto;
             max-width: 100%;
-            overflow-wrap: anywhere;
+            min-width: 0;
           }
-          .p6-ir-para .p6-ir-espelho :is(input[type="number"], input[inputmode="decimal"]) {
-            min-inline-size: 0 !important;
+          /* Campos numéricos: 6 a 9 caracteres legíveis, com folga para
+             valores como 100%, 36,5, 120/80 e doses; não 20-30 espaços. */
+          .p6-ir-para .p6-ir-espelho input[type="number"],
+          .p6-ir-para .p6-ir-espelho input[inputmode="decimal"] {
+            width: 8ch !important;
+            min-width: 5ch !important;
+            max-width: 100% !important;
             padding-inline: 2px !important;
           }
-          .p6-ir-para .p6-ir-espelho .grid > :is(label, div, fieldset) {
+          .p6-ir-para .p6-ir-espelho input[type="date"] {
+            width: 16ch !important;
+            max-width: 100% !important;
+            padding-inline: 1px !important;
+          }
+          /* Caixas de seleção usam seu comprimento natural, limitado ao
+             espaço de um campo clínico; nunca uma coluna inteira vazia. */
+          .p6-ir-para .p6-ir-espelho select {
+            width: max-content !important;
+            max-width: min(100%, 23ch) !important;
+            min-width: 7ch !important;
+            padding-left: 3px !important;
+            padding-right: 16px !important;
+            background-position: right 2px center !important;
+          }
+          .p6-ir-para .p6-ir-espelho input[type="text"] {
+            width: min(24ch, 100%) !important;
+            max-width: 100% !important;
+          }
+          /* Campos narrativos precisam caber por inteiro e usam a linha,
+             ao contrário dos campos curtos de número ou escolha. */
+          .p6-ir-para .p6-ir-espelho textarea {
+            width: 100% !important;
+            max-width: 100% !important;
+          }
+          .p6-ir-para .p6-ir-espelho label:has(> textarea),
+          .p6-ir-para .p6-ir-espelho label:has(> div > textarea) {
+            flex: 1 1 26ch !important;
+          }
+          /* Sinais vitais: FC, PAM, temperatura, FR e SpO2 podem ficar
+             juntos na mesma linha, seguindo a largura real de cada campo. */
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form,
+          .p6-ir-para .p6-ir-espelho .p6-lower-controls {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start !important;
+            justify-content: flex-start !important;
+            gap: 4px !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label,
+          .p6-ir-para .p6-ir-espelho .p6-lower-controls > label,
+          .p6-ir-para .p6-ir-espelho .p6-lower-controls > div {
+            flex: 0 1 auto !important;
+            width: fit-content !important;
+            max-width: 100% !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label:nth-child(1),
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label:nth-child(2) {
+            width: 19ch !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label:nth-child(3) {
+            width: 18ch !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label:nth-child(4) {
+            width: 14ch !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label:nth-child(5) {
+            width: 9ch !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label > .grid,
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label > div.grid,
+          .p6-ir-para .p6-ir-espelho .p6-lower-controls label > .grid {
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            justify-content: flex-start !important;
+            gap: 2px !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label > div.grid > *,
+          .p6-ir-para .p6-ir-espelho .p6-lower-controls label > div.grid > * {
             min-width: 0 !important;
+            flex: 1 1 0 !important;
+          }
+          .p6-ir-para .p6-ir-espelho .p6-vitals-form > label input[type="number"],
+          .p6-ir-para .p6-ir-espelho .p6-lower-controls > label input[type="number"] {
+            width: 100% !important;
+            min-width: 0 !important;
+          }
+          /* Alguns componentes aplicam w-full a divs internas: o texto
+             longo mantém toda a largura; controles curtos não herdam isso. */
+          .p6-ir-para .p6-ir-espelho .grid:has(> label) > label input:not([type="number"]):not([type="date"]):not([type="checkbox"]):not([type="radio"]) {
+            max-width: 100% !important;
           }
           .p6-ir-para .p6-ir-espelho :is(.overflow-x-auto, .overflow-auto) {
             max-width: 100%;
