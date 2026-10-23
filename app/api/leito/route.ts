@@ -4,7 +4,7 @@ async function generation(){const {data,error}=await supabaseServer().from('uti_
 export async function GET(req:NextRequest){try{const db=supabaseServer();const todos=req.nextUrl.searchParams.get('todos')==='1';if(todos){const [{data,error},g]=await Promise.all([db.from('uti_leitos').select('numero,dados,saved_at,versao,updated_at').order('numero',{ascending:true}),generation()]);if(error)throw error;return NextResponse.json({leitos:data||[],geracao:g},{headers:{'Cache-Control':'no-store'}})}const numero=Number(req.nextUrl.searchParams.get('numero'));if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400});const [{data,error},g]=await Promise.all([db.from('uti_leitos').select('numero,dados,saved_at,versao,updated_at').eq('numero',numero).maybeSingle(),generation()]);if(error)throw error;return NextResponse.json({...data,geracao:g},{headers:{'Cache-Control':'no-store'}})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}}
 export async function PUT(req:Request){
  try{
-  const {numero,dados,savedAt,versao,geracao}=await req.json()
+  const {numero,dados,savedAt,versao,geracao,hospital,data:plantaoData,turno}=await req.json()
   if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object'||!Number.isInteger(versao)||versao<0||!Number.isInteger(geracao)||geracao<1)
     return NextResponse.json({error:'Dados, versão ou geração inválidos'},{status:400})
   const db=supabaseServer()
@@ -21,12 +21,12 @@ export async function PUT(req:Request){
     if(erroLeitura){historicoSincronizado=false}
     else if(atual?.dados && Number(atual.versao)===Number(data.versao)){
       const {error:erroHistorico}=await db.rpc('p6_guardar_historico',{
-        p_numero:numero,p_dados:atual.dados,p_hospital:'',p_data:'',p_turno:''
+        p_numero:numero,p_dados:atual.dados,p_hospital:String(hospital||''),p_data:String(plantaoData||''),p_turno:String(turno||'')
       })
       if(erroHistorico)historicoSincronizado=false
     }
   }
-  return NextResponse.json({...data,historicoSincronizado},{headers:{'Cache-Control':'no-store'}})
+  return NextResponse.json({...(data && typeof data==='object' ? data : {}),historicoSincronizado},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}
 }
 export async function DELETE(req:NextRequest){try{

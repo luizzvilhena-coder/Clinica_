@@ -233,44 +233,47 @@ export function Painel() {
   const alterarPaleta = (valor:'turquesa'|'azul') => { setPaleta(valor); localStorage.setItem('uti-painel:palette', valor) }
 
 
+  // Envia um único pedido para cada leito, esperando confirmação real.
   const salvarTudo=async():Promise<boolean>=>{
     if(salvandoTudo)return false
     setSalvandoTudo(true)
     setAvisoSalvamento('Confirmando todos os leitos no banco...')
     try{
       const resultados=await Promise.all(LEITOS.map(numero=>new Promise<boolean>(resolve=>{
-        let completo=false
-        const timer=window.setTimeout(()=>{if(!completo){completo=true;resolve(false)}},27000)
+        let finalizado=false
+        const timeout=window.setTimeout(()=>{
+          if(!finalizado){finalizado=true;resolve(false)}
+        },26000)
         window.dispatchEvent(new CustomEvent('uti:salvar-tudo',{detail:{
           numero,
           concluir:(ok:boolean)=>{
-            if(completo)return
-            completo=true;window.clearTimeout(timer);resolve(ok)
+            if(finalizado)return
+            finalizado=true
+            window.clearTimeout(timeout)
+            resolve(ok)
           }
         }}))
       })))
-      const falhas=resultados.map((ok,i)=>ok?null:i+1).filter((n):n is number=>n!==null)
-      if(falhas.length){
-        setAvisoSalvamento('NÃO CONFIRMADO: leitos '+falhas.join(', ')+'. Dados locais preservados.')
+      const erros=resultados.map((ok,i)=>ok?null:i+1).filter((n):n is number=>n!==null)
+      if(erros.length){
+        setAvisoSalvamento('NÃO CONFIRMADO: leitos '+erros.join(', ')+'. Dados locais preservados.')
         return false
       }
       setAvisoSalvamento('TODOS OS LEITOS CONFIRMADOS NO SUPABASE E NO HISTÓRICO')
       return true
     }catch{
-      setAvisoSalvamento('Não foi possível confirmar todos os leitos.')
+      setAvisoSalvamento('Falha ao confirmar. Confira sua conexão antes de sair.')
       return false
     }finally{setSalvandoTudo(false)}
   }
   const sair=async()=>{
-    // Não encerre a sessão enquanto houver alguma alteração pendente.
     if(!(await salvarTudo()))return
     try{
       const r=await fetch('/api/auth',{method:'DELETE',cache:'no-store'})
-      if(!r.ok)throw Error('Falha ao encerrar sessão')
+      if(!r.ok)throw Error('Não foi possível encerrar a sessão')
       window.location.replace('/login')
-    }catch{setAvisoSalvamento('Falha ao encerrar a sessão; tente novamente.')}
+    }catch{setAvisoSalvamento('Não foi possível sair. Tente novamente.')}
   }
-
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const alterarSetor = (valor: string) => {
     if (valor === 'Enfermaria') { window.location.href = '/enfermaria'; return }
@@ -391,8 +394,8 @@ export function Painel() {
               <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul')} className="h-8 w-[76px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul</option></select></label>
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
-              <button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-8 shrink-0 rounded-md border border-white/30 bg-white/15 px-2 text-[10px] font-bold text-white disabled:opacity-60 sm:h-10 sm:px-3 sm:text-xs" title="Confirmar todos os leitos no banco">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>
-              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-8 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-2 text-[10px] font-bold text-white disabled:opacity-60 sm:h-10 sm:px-3 sm:text-xs">SAIR</button>
+              <button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-white/15 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>
+              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
               <div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
                 onConfirm={async () => {
                   const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
@@ -412,6 +415,10 @@ export function Painel() {
             </div>
           </div>
           <div className="mt-1.5 sm:hidden">
+            <div className="mb-1 flex justify-end gap-1.5">
+              <button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 rounded-md border border-white/30 bg-white/15 px-3 text-[10px] font-bold text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>
+              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 rounded-md border border-white/30 bg-rose-700/70 px-3 text-[10px] font-bold text-white disabled:opacity-60">SAIR</button>
+            </div>
             <p className="truncate text-[9px] font-semibold leading-tight text-emerald-50/90">{profissional.trim()||'Profissional não informado'}</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <p className="min-w-0 truncate text-[10px] font-medium text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>

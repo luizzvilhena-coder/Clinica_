@@ -262,11 +262,12 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     let cancelled = false
     // Quando o painel já entregou o snapshot do Supabase, ele é a fonte
     // inicial. Não deixe um cache local antigo apagar o paciente na tela.
-    const stored = initialData ? null : loadLeito(numero)
+    const pendingFromPreviousPage=localStorage.getItem('uti-painel:pending-'+numero)==='1'
+    const stored = !initialData || pendingFromPreviousPage ? loadLeito(numero) : null
     const localModified = Number(localStorage.getItem('uti-painel:modified-'+numero)||stored?.savedAt||0)
     // A cópia local é somente recuperação offline. Se foi editada sem
     // sincronizar, deve ser reconciliada antes de qualquer gravação.
-    const pendenteAnterior=localStorage.getItem('uti-painel:pending-'+numero)==='1'
+    const pendenteAnterior=pendingFromPreviousPage
     if(stored){
       const local=normalizarLeito(stored.data)
       setState(local);stateRef.current=local
@@ -331,7 +332,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           return
         }
         const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
-        const currentStored=loadLeito(numero)
         const remoteVersion=Number(remote?.versao)||0
         // A versão do servidor é a fonte de verdade. Nunca republique automaticamente
         // um cache antigo de outro dispositivo sobre uma versão mais recente.
@@ -391,7 +391,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       const sentSeq=editSeqRef.current
       const snapshot=stateRef.current
       try{
-        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:snapshot,savedAt,versao:versionRef.current,geracao:generationRef.current})})
+        const r=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:snapshot,savedAt,versao:versionRef.current,geracao:generationRef.current,hospital,data:hoje,turno})})
         if(!r.ok){
           if(r.status===410){
             // Geração mudou; preservar localmente as edições não sincronizadas.
@@ -505,7 +505,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     try{
       // Grava qualquer edição pendente antes de arquivar.
       if(dirtyRef.current){
-        const save=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current})})
+        const save=await fetch('/api/leito',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current,hospital,data:hoje,turno})})
         if(!save.ok)throw Error('Não foi possível salvar os dados atuais. O leito não foi apagado.')
         const result=await save.json()
         versionRef.current=Number(result.versao)
@@ -604,8 +604,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   useEffect(()=>{const confirmar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;nome:string;data:string}>).detail;if(!d||d.numero!==numero||!d.data)return;update(st=>({...st,culturas:{...st.culturas,[d.nome]:{...(st.culturas[d.nome]||{on:true,detalhe:'',data:''}),on:true,data:d.data,coletaConfirmada:true}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='cultura:'+d.nome?{...p,nome:('AGUARDA RESULTADO DE '+d.nome).toLocaleUpperCase('pt-BR')}:p)}))};window.addEventListener('uti:confirmar-coleta',confirmar);return()=>window.removeEventListener('uti:confirmar-coleta',confirmar)},[numero,update])
   useEffect(()=>{const resolver=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;id:string;texto:string;tipo:string;data:string;especialidade:string}>).detail;if(!d||d.numero!==numero)return;update(st=>{const next={...st,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id===d.id?{...p,status:'Concluída',detalhe:d.texto}:p),pendencias:d.id.startsWith('legado:')?{...st.pendencias,[d.id.slice(7)]:false}:st.pendencias};if(d.tipo==='imagem')next.examesImagem=(st.examesImagem||[]).map(ex=>('imagem:'+ex.id===d.id)?{...ex,laudo:d.texto}:ex);if(d.tipo==='especialista'&&d.especialidade){next.avaliacaoPreviaEspecialistas={...st.avaliacaoPreviaEspecialistas,[d.especialidade]:true};next.avaliacaoPreviaDetalhes={...st.avaliacaoPreviaDetalhes,[d.especialidade]:{data:d.data,conduta:d.texto}}}if(d.tipo==='cultura'&&d.especialidade&&st.culturas?.[d.especialidade])next.culturas={...st.culturas,[d.especialidade]:{...st.culturas[d.especialidade],on:true,data:d.data,detalhe:d.texto}};return next})};window.addEventListener('uti:resolver-pendencia',resolver);return()=>window.removeEventListener('uti:resolver-pendencia',resolver)},[numero,update])
   const listarHistorico=async()=>{
-    if(dirtyRef.current && !(await confirmarLeitoNoBanco()))
-      throw Error('Existem alterações não confirmadas no banco')
+    if(!(await confirmarLeitoNoBanco()))
+      throw Error('Não foi possível confirmar a versão atual do paciente no banco')
     const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
     if(!r.ok)throw Error('Histórico indisponível')
     setHistorico(await r.json())
