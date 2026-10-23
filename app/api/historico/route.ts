@@ -52,7 +52,7 @@ export async function GET(req:NextRequest){
    }
    return NextResponse.json({dados:maisNovo.dados,origem:maisNovo.origem},{headers:{'Cache-Control':'no-store'}})
   }
-  await db.from('uti_historico').delete().lte('expira_em',new Date().toISOString())
+  // A consulta não apaga prontuários; a expiração é apenas filtro de leitura.
   const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em,dados').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
   if(error)throw error
   return NextResponse.json((data||[]).filter(({dados})=>admin||!dados?.ocultoHistorico).map(({dados,...item})=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})

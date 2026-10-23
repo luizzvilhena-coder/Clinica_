@@ -604,11 +604,17 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   useEffect(()=>{const confirmar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;nome:string;data:string}>).detail;if(!d||d.numero!==numero||!d.data)return;update(st=>({...st,culturas:{...st.culturas,[d.nome]:{...(st.culturas[d.nome]||{on:true,detalhe:'',data:''}),on:true,data:d.data,coletaConfirmada:true}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='cultura:'+d.nome?{...p,nome:('AGUARDA RESULTADO DE '+d.nome).toLocaleUpperCase('pt-BR')}:p)}))};window.addEventListener('uti:confirmar-coleta',confirmar);return()=>window.removeEventListener('uti:confirmar-coleta',confirmar)},[numero,update])
   useEffect(()=>{const resolver=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;id:string;texto:string;tipo:string;data:string;especialidade:string}>).detail;if(!d||d.numero!==numero)return;update(st=>{const next={...st,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id===d.id?{...p,status:'Concluída',detalhe:d.texto}:p),pendencias:d.id.startsWith('legado:')?{...st.pendencias,[d.id.slice(7)]:false}:st.pendencias};if(d.tipo==='imagem')next.examesImagem=(st.examesImagem||[]).map(ex=>('imagem:'+ex.id===d.id)?{...ex,laudo:d.texto}:ex);if(d.tipo==='especialista'&&d.especialidade){next.avaliacaoPreviaEspecialistas={...st.avaliacaoPreviaEspecialistas,[d.especialidade]:true};next.avaliacaoPreviaDetalhes={...st.avaliacaoPreviaDetalhes,[d.especialidade]:{data:d.data,conduta:d.texto}}}if(d.tipo==='cultura'&&d.especialidade&&st.culturas?.[d.especialidade])next.culturas={...st.culturas,[d.especialidade]:{...st.culturas[d.especialidade],on:true,data:d.data,detalhe:d.texto}};return next})};window.addEventListener('uti:resolver-pendencia',resolver);return()=>window.removeEventListener('uti:resolver-pendencia',resolver)},[numero,update])
   const listarHistorico=async()=>{
-    if(!(await confirmarLeitoNoBanco()))
-      throw Error('Não foi possível confirmar a versão atual do paciente no banco')
+    // Consultar prontuários arquivados é somente leitura: jamais bloquear
+    // por uma edição pendente no leito nem tentar salvar antes da consulta.
     const r=await fetch('/api/historico?numero='+numero,{cache:'no-store'})
-    if(!r.ok)throw Error('Histórico indisponível')
-    setHistorico(await r.json())
+    if(!r.ok){
+      const corpo=await r.json().catch(()=>({}))
+      throw Error(corpo?.error||'Histórico indisponível ('+r.status+')')
+    }
+    const registros=await r.json()
+    if(!Array.isArray(registros))throw Error('Resposta inválida ao consultar histórico')
+    setHistorico(registros)
+    setHistoricoErro('')
   }
   const arquivar=async()=>{
     setHistoricoErro('');setHistoricoAviso('')
@@ -716,7 +722,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" disabled={arquivando} className="h-8 rounded-md border-2 border-[#056579] bg-[#056579] px-3 py-1 font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>void arquivar()}>{arquivando?'SALVANDO...':'💾 SALVAR PRONTUÁRIO · 60 DIAS'}</button>
-            <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>{const detalhes=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel details');if(detalhes)detalhes.open=true;void listarHistorico().catch(()=>setHistoricoErro('Histórico indisponível'))}}>Consultar histórico</button>
+            <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>{const detalhes=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel details');if(detalhes)detalhes.open=true;void listarHistorico().catch(e=>setHistoricoErro(e instanceof Error?e.message:'Histórico indisponível'))}}>Consultar histórico</button>
           </div>
           {historicoAviso&&<p role="status" className="mt-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
           <details className="mt-1">
