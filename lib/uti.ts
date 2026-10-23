@@ -792,29 +792,12 @@ export const chaveMedicamentoPrescricao=(v:string)=>{
  return nome.replace(/\s+(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE)$/,'').trim()
 }
 export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):boolean {
- const chave=chavePrescricao(item),medicamento=chaveMedicamentoPrescricao(item)
- return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave||Boolean(medicamento&&chaveMedicamentoPrescricao(valor)===medicamento))
+ const chave=chavePrescricao(item)
+ return (ocultos||[]).some(valor=>chavePrescricao(valor)===chave)
 }
-/** Updates manual prescription rows and hides matching automatic rows when a medicine is removed. */
+/** Updates manual rows without modifying an automatic row of the same medicine. */
 export function atualizarPrescricaoManual(s:LeitoState, linhas:string[]):LeitoState {
- const anteriores=s.prescManual||[]
- const proximas=linhas||[]
- const chave=(value:string)=>chaveMedicamentoPrescricao(value)
- const chavesNovas=new Set(proximas.map(chave).filter(Boolean))
- const ocultos=new Set(s.prescOcultos||[])
- const automaticos=prescricaoAuto({...s,prescOcultos:[]})
- for(const anterior of anteriores.filter(value=>value.trim())){
-  const id=chave(anterior)
-  if(!id||chavesNovas.has(id))continue
-  const relacionados=automaticos.filter(item=>chave(item)===id)
-  if(!relacionados.length)continue
-  ocultos.add(anterior)
-  relacionados.forEach(item=>ocultos.add(item))
- }
- for(const id of chavesNovas){
-  for(const oculto of [...ocultos])if(chave(oculto)===id)ocultos.delete(oculto)
- }
- return {...s,prescManual:proximas,prescOcultos:[...ocultos]}
+ return {...s,prescManual:linhas||[]}
 }
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
@@ -901,8 +884,34 @@ export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
   const exibirPrescricao = (texto: string) => texto.toLocaleUpperCase('pt-BR')
   return [
     ...automaticos.filter(texto => !removidosAuto.has(texto) && !prescricaoItemOculto(texto, s.prescOcultos)).map(texto => ({ texto: s.prescEditados?.[texto] ?? exibirPrescricao(texto), origem: 'topico' as const, sourceText: texto })),
-    ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto) && !prescricaoItemOculto(item.texto, s.prescOcultos)).map(item => ({ texto: exibirPrescricao(item.texto), origem: 'adicionada' as const, index: item.index })),
+    ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: exibirPrescricao(item.texto), origem: 'adicionada' as const, index: item.index })),
   ]
+}
+
+export function removerItemPrescricao(s:LeitoState,item:PrescricaoVisualItem):LeitoState {
+ const indiceManual=item.origem==='adicionada'?item.index:undefined
+ const prescManual=(s.prescManual||[]).filter((_,index)=>index!==indiceManual)
+ if(!prescManual.length||prescManual[prescManual.length-1]!=='')prescManual.push('')
+ const prescManualMarcadores:NonNullable<LeitoState['prescManualMarcadores']>={}
+ for(const [key,flags] of Object.entries(s.prescManualMarcadores||{})){
+  const index=Number(key)
+  if(index===indiceManual)continue
+  prescManualMarcadores[String(indiceManual!==undefined&&index>indiceManual?index-1:index)]=flags
+ }
+ const prescOcultos=[...(s.prescOcultos||[])]
+ if(item.origem==='topico'&&item.sourceText&&!prescricaoItemOculto(item.sourceText,prescOcultos))prescOcultos.push(item.sourceText)
+ const indiceAuto=item.origem==='topico'&&item.sourceText?prescricaoAuto(s).findIndex(texto=>texto===item.sourceText):-1
+ const prescEscolhas:NonNullable<LeitoState['prescEscolhas']>={}
+ for(const [par,escolha] of Object.entries(s.prescEscolhas||{})){
+  const match=/^(\d+)-(\d+)$/.exec(par)
+  if(!match)continue
+  let i=Number(match[1]),j=Number(match[2])
+  if(i===indiceAuto||j===indiceManual)continue
+  if(indiceAuto>=0&&i>indiceAuto)i--
+  if(indiceManual!==undefined&&j>indiceManual)j--
+  prescEscolhas[`${i}-${j}`]=escolha
+ }
+ return {...s,prescManual,prescManualMarcadores,prescOcultos,prescEscolhas}
 }
 
 /** Keeps exactly one trailing empty slot so the list grows as the user types. */

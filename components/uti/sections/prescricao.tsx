@@ -2,7 +2,7 @@ import { FotoClinica } from '../foto-clinica'
 import { downloadPrescricaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
 import { useState } from 'react'
 import { doseAutocompleteOptions } from '@/lib/medication-options'
-import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, prescricaoItemOculto, prescricaoVisualAtual, chaveMedicamentoPrescricao, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao, atualizarPrescricaoManual } from '@/lib/uti'
+import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, prescricaoItemOculto, prescricaoVisualAtual, removerItemPrescricao, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, extrairInfusoesPrescricao, atualizarPrescricaoManual } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 
@@ -152,33 +152,7 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
     else marcadores[chave]=flags
     return {...old,prescManualMarcadores:marcadores}
   })
-  const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number; sourceText?:string }) => update(old => {
-    const normalizarLinha=(value:string)=>normalizarChecagem(value).replace(/\s+/g,' ').trim()
-    const source=item.sourceText||item.texto
-    const chave=chaveMedicamentoPrescricao(source)||chaveMedicamentoPrescricao(item.texto)
-    const mesmoItem=(value:string)=>chave
-      ? chaveMedicamentoPrescricao(value)===chave
-      : normalizarLinha(value)===normalizarLinha(source)||normalizarLinha(value)===normalizarLinha(item.texto)
-    const indicesRemovidos=new Set<number>()
-    old.prescManual.forEach((value,index)=>{if(value.trim()&&mesmoItem(value))indicesRemovidos.add(index)})
-    if(item.origem==='adicionada'&&item.index!==undefined)indicesRemovidos.add(item.index)
-    const prescManual=old.prescManual.filter((_,index)=>!indicesRemovidos.has(index))
-    if(!prescManual.length||prescManual[prescManual.length-1]!=='')prescManual.push('')
-    const marcadores:NonNullable<typeof old.prescManualMarcadores>={}
-    let novoIndice=0
-    old.prescManual.forEach((value,index)=>{
-      if(indicesRemovidos.has(index)||!value.trim())return
-      const flags=old.prescManualMarcadores?.[String(index)]
-      if(flags)marcadores[String(novoIndice)]=flags
-      novoIndice++
-    })
-    const autoRelacionados=prescricaoAuto(old).filter(value=>mesmoItem(value))
-    const ocultos=new Set(old.prescOcultos||[])
-    ocultos.add(source)
-    ocultos.add(item.texto)
-    autoRelacionados.forEach(value=>ocultos.add(value))
-    return {...old,prescManual,prescManualMarcadores:marcadores,prescOcultos:[...ocultos]}
-  })
+  const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number; sourceText?:string }) => update(old => removerItemPrescricao(old,{...item,origem:item.origem==='tópico'?'topico':'adicionada'}))
   const removerPrescManual=(index:number)=>{const texto=s.prescManual[index]||'';if(texto.trim())removerItemDaPrescricao({texto,origem:'adicionada',index})}
 
   const alergias=s.alergias.split(/[\n,;]+/).map(x=>normalizarChecagem(x.replace(/^\s*(?:ALERGIA(?:S)?\s*(?:A|:)?|ALERGICO(?:S)?\s*A|ALERGICA(?:S)?\s*A|ANAFILAXIA\s*A)\s*/,''))).filter(x=>x.length>=3)
@@ -228,8 +202,8 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
             {s.prescManual.map((value,i)=><li key={i} className="flex items-center gap-2"><span className="w-7 shrink-0 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span><div className="min-w-0 flex-1"><AutoCompleteInput value={value} onChange={(v)=>update(p=>atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,v)))} options={OPCOES_MEDICAMENTOS} placeholder="Selecione medicamento e dose; complete intervalo e via" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>{value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}</li>)}
           </ol>
         </div>
+        <div className="mt-3 flex justify-end border-t-2 border-primary/30 pt-3"><button type="button" aria-label="Gerar PDF da prescrição" className="rounded-md bg-[#056579] px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#034b5a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={abrirEditorPdf}>Gerar PDF</button></div>
       </div>
-      <div className="mt-2 flex justify-end"><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={abrirEditorPdf}>Gerar PDF</button></div>
       {pdfEditorAberto&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-prescricao-pdf-titulo"><div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-lg bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between gap-2"><h3 id="p6-prescricao-pdf-titulo" className="text-base font-bold">REVISAR PRESCRIÇÃO — PDF</h3><button type="button" aria-label="Fechar editor" className="rounded border px-3 py-1" onClick={()=>setPdfEditorAberto(false)}>×</button></div><p className="mb-2 text-xs text-muted-foreground">Edite o conteúdo antes de salvar. Uma medicação por linha.</p><textarea aria-label="Conteúdo editável do PDF da prescrição" rows={Math.min(18,Math.max(8,itensPdfDraft.length+2))} value={itensPdfDraft.join('\n')} onChange={e=>setItensPdfDraft(e.target.value.split(/\r?\n/))} className="min-h-52 w-full flex-1 resize-y rounded-md border bg-background p-3 text-sm"/><div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>{if(gerarModeloPrescricao(itensPdfDraft.map(x=>x.trim()).filter(Boolean)))setPdfEditorAberto(false)}}>Salvar e gerar PDF</button></div></div></div>}
       <div className="mt-3 space-y-2 rounded-lg border border-amber-500/40 bg-amber-50/70 p-3 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
         <h3 className="font-bold">Checagem de alergias e interações</h3>
