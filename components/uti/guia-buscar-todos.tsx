@@ -999,7 +999,9 @@ export function GuiaBuscarTodos({
             /* 50% do tamanho anterior: 0.74 × 0.5 = 0.37.
                A largura inversa mantém o conteúdo dentro da coluna. */
             zoom: 0.37;
-            width: 270.27027%;
+            /* O WebKit pode calcular a largura inversa do zoom duas vezes.
+               Reservar uma área interna menor evita cortes à direita. */
+            width: 225%;
             max-width: none;
           }
           .p6-ir-para .p6-ir-espelho :is(input, select, textarea, label, span, p, button) {
@@ -1017,6 +1019,28 @@ export function GuiaBuscarTodos({
           .p6-ir-para .p6-ir-espelho .min-w-max {min-width: 0;}
           .p6-ir-para .p6-ir-espelho .w-max {width: 100%;}
           .p6-ir-para .p6-ir-espelho .whitespace-nowrap {white-space: normal; overflow-wrap: anywhere;}
+          /* Nenhuma linha/coluna interna pode impor largura maior que seu leito. */
+          .p6-ir-para .p6-ir-espelho :is(.grid, .flex, .flex-1, .flex-auto, .w-full, .min-w-full, section, fieldset, label) {
+            min-width: 0 !important;
+            max-width: 100%;
+          }
+          .p6-ir-para .p6-ir-espelho .grid {
+            grid-auto-columns: minmax(0, 1fr);
+          }
+          .p6-ir-para .p6-ir-espelho :is(input, select, textarea) {
+            min-width: 0 !important;
+            max-width: 100% !important;
+            box-sizing: border-box;
+          }
+          .p6-ir-para .p6-ir-espelho .grid-cols-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .p6-ir-para .p6-ir-espelho .grid-cols-3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+          .p6-ir-para .p6-ir-espelho :is(.overflow-x-auto, .overflow-auto) {
+            max-width: 100%;
+          }
           .p6-ir-para .p6-ir-espelho :is(.space-y-1, .space-y-2, .space-y-3, .space-y-4) > * + * {
             margin-top: 2px;
           }
