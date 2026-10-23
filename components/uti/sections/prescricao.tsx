@@ -49,6 +49,13 @@ const resumoExibicaoPrescricao=(valor:string)=>{
  return texto.replace(/\s*[—-]\s*[—-]\s*/g,' — ').replace(/\s{2,}/g,' ').replace(/[\s—-]+$/,'').trim()
 }
 const normalizarChecagem=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
+const chaveMedicamentoPrescricao=(raw:string)=>{
+ const texto=normalizarChecagem(raw.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''))
+ if(!texto)return ''
+ if(/\bTAZOCIN\b/.test(texto))return 'PIPERACILINA TAZOBACTAM'
+ const nomes=[...MEDICAMENTOS].map(nome=>normalizarChecagem(nome)).sort((a,b)=>b.length-a.length)
+ return nomes.find(nome=>texto===nome||texto.startsWith(nome+' '))||texto.split(' ')[0]
+}
 function organizarMedicamento(linha:string){
  let texto=limparCondicionais(linha.replace(/^\s*(?:[-•*]|\d+[.)-])\s*/,'').trim())
  if(!texto)return ''
@@ -159,21 +166,33 @@ export function Prescricao({ s, set, update, hoje, hospital, profissional }: Sec
     return {...old,prescManual:[...mantidos.map(item=>item.texto),''],prescManualMarcadores:marcadores}
   })
   const removerItemDaPrescricao = (item: { texto:string; origem:string; index?:number; sourceText?:string }) => update(old => {
-    // A linha verde é uma prescrição adicionada/colada: remova somente aquela
-    // posição, mesmo que exista um item automático com o mesmo nome.
+    const chaveAlvo=chaveMedicamentoPrescricao(item.sourceText||item.texto)
+    const retirarManualRelacionado=(lista:string[],indice:number)=>{
+      const mantidos=lista.filter((_,i)=>i!==indice)
+      if(!mantidos.length||mantidos[mantidos.length-1]!=='')mantidos.push('')
+      return mantidos
+    }
+    const reindexarMarcadores=(marcadores:NonNullable<typeof old.prescManualMarcadores>,indice:number)=>{
+      const proximo:NonNullable<typeof old.prescManualMarcadores>={}
+      Object.entries(marcadores).forEach(([chave,flags])=>{const antigo=Number(chave);if(!Number.isInteger(antigo)||antigo===indice)return;proximo[String(antigo>indice?antigo-1:antigo)]=flags})
+      return proximo
+    }
     if(item.origem==='adicionada' && item.index!==undefined){
       const removido=item.index
-      const prescManual=old.prescManual.filter((_,index)=>index!==removido),marcadores:typeof old.prescManualMarcadores={}
-      Object.entries(old.prescManualMarcadores||{}).forEach(([chave,flags])=>{const antigo=Number(chave);if(!Number.isInteger(antigo)||antigo===removido)return;marcadores[String(antigo>removido?antigo-1:antigo)]=flags})
-      return { ...old, prescManual,prescManualMarcadores:marcadores }
+      const manual=old.prescManual[removido]||''
+      const chaveManual=chaveMedicamentoPrescricao(manual)
+      const autoCorrespondente=chaveManual?prescricaoAuto(old).find(value=>chaveMedicamentoPrescricao(value)===chaveManual):undefined
+      const marcadores=reindexarMarcadores(old.prescManualMarcadores||{},removido)
+      return { ...old, prescManual:retirarManualRelacionado(old.prescManual,removido),prescManualMarcadores:marcadores,prescOcultos:autoCorrespondente?[...new Set([...(old.prescOcultos||[]),autoCorrespondente])]:(old.prescOcultos||[]) }
     }
-    // A linha azul vem de um tópico: mantenha o tópico e registre a ocultação
-    // no estado persistido para não reaparecer após salvar ou recarregar.
-    const normalizarLinha = (value:string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
-    const alvoNormalizado = normalizarLinha(item.sourceText || item.texto)
-    const autoAlvo = autoComHidratacao.find(value => normalizarLinha(resumirPrescricao(value)) === alvoNormalizado || normalizarLinha(value) === alvoNormalizado)
-    if(autoAlvo) return { ...old, prescOcultos: [...new Set([...(old.prescOcultos || []), autoAlvo])] }
-    return old
+    const normalizarLinha=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleUpperCase('pt-BR')
+    const source=item.sourceText||item.texto
+    const autoAlvo=prescricaoAuto(old).find(value=>normalizarLinha(value)===normalizarLinha(source)||normalizarLinha(resumirPrescricao(value))===normalizarLinha(item.texto))
+    const registroOculto=autoAlvo||source
+    const manualCorrespondente=chaveAlvo?old.prescManual.findIndex(value=>value.trim()&&chaveMedicamentoPrescricao(value)===chaveAlvo):-1
+    const prescManual=manualCorrespondente>=0?retirarManualRelacionado(old.prescManual,manualCorrespondente):old.prescManual
+    const marcadores=manualCorrespondente>=0?reindexarMarcadores(old.prescManualMarcadores||{},manualCorrespondente):(old.prescManualMarcadores||{})
+    return { ...old,prescOcultos:[...new Set([...(old.prescOcultos||[]),registroOculto])],prescManual,prescManualMarcadores:marcadores }
   })
   const alergias=s.alergias.split(/[\n,;]+/).map(x=>normalizarChecagem(x.replace(/^\s*(?:ALERGIA(?:S)?\s*(?:A|:)?|ALERGICO(?:S)?\s*A|ALERGICA(?:S)?\s*A|ANAFILAXIA\s*A)\s*/,''))).filter(x=>x.length>=3)
   const alergiasComCorrespondencia=alergias.flatMap(alergia=>medicamentosAtivos.filter(item=>{
