@@ -1180,6 +1180,41 @@ export function GuiaBuscarTodos({
             padding: 2px;
             margin-bottom: 2px;
           }
+          .p6-ir-para .p6-ir-leito-cabecalho {
+            display: flex;
+            align-items: stretch;
+            gap: 4px;
+            min-width: 0;
+            margin-bottom: 3px;
+          }
+          .p6-ir-para .p6-ir-leito-cabecalho > h4 {
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 0 !important;
+          }
+          .p6-ir-para .p6-ir-leito-numero-esquerda {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: center;
+            min-width: 54px;
+            border-radius: 4px;
+            background: var(--primary);
+            color: var(--primary-foreground);
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 1;
+            padding: 6px 8px;
+          }
+          .p6-ir-para .p6-ir-leito-cabecalho > h4 > span:first-child {
+            font-size: 32px !important;
+            line-height: 1 !important;
+            font-weight: 900 !important;
+            min-width: 56px !important;
+            min-height: 46px !important;
+            padding: 6px 8px !important;
+            margin-right: 10px !important;
+          }
           /* Número do leito deve ter leitura imediata no celular.
              Não escalar os campos clínicos: alterar somente o identificador. */
           .p6-ir-para [data-guia-leito] > h4 > span:first-child {
@@ -1311,12 +1346,17 @@ export function GuiaBuscarTodos({
                           : "")
                       }
                     >
-                      <h4 className="mb-1 truncate rounded-sm border-b-2 border-current/30 bg-background/75 px-1 py-1 text-xs font-extrabold sm:text-sm">
-                        <span className="mr-1 inline-flex min-w-6 items-center justify-center bg-primary px-1 py-0.5 text-[10px] text-primary-foreground">
+                      <div className="p6-ir-leito-cabecalho">
+                        <span className="p6-ir-leito-numero-esquerda" aria-label={`Leito ${String(n).padStart(2, "0")}`}>
                           {String(n).padStart(2, "0")}
                         </span>
-                        {s?.nomeCompleto || s?.iniciais || "Leito livre"}
-                      </h4>
+                        <h4 className="mb-1 truncate rounded-sm border-b-2 border-current/30 bg-background/75 px-1 py-1 text-xs font-extrabold sm:text-sm">
+                          <span className="mr-1 inline-flex min-w-6 items-center justify-center bg-primary px-1 py-0.5 text-[10px] text-primary-foreground">
+                            {String(n).padStart(2, "0")}
+                          </span>
+                          {s?.nomeCompleto || s?.iniciais || "Leito livre"}
+                        </h4>
+                      </div>
                       {s ? (
                         <div className="p6-ir-espelho min-w-0 w-full [&_.p6-clinical-section]:w-full">
                           {renderEspelho(n, s)}
