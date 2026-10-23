@@ -224,7 +224,7 @@ function AtbList({
   )
 }
 
-export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos'}) {
+export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
@@ -325,7 +325,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta' }: SectionProps 
         </div>}
       </div>}
       {part==="sedacao"&&<div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
+        <div className={espelho?"grid grid-cols-1 gap-1.5 items-start [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"}>
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
             <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>set({sedoStop,sedoStopData:sedoStop?s.sedoStopData:''})}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field>}</div>

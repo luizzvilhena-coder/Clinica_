@@ -507,18 +507,62 @@ export function GuiaBuscarTodos({
       update:fn=>editarEspelho(n,fn)
     };
     switch(topico.id){
-      case "identificacao":return <Identificacao {...props}/>;
+      case "identificacao":return <Identificacao {...props} espelho/>;
       case "suporte":return <Terapias {...props} part="oxigenio"/>;
-      case "sedacao":return <Terapias {...props} part="sedacao"/>;
+      case "sedacao":return <Terapias {...props} part="sedacao" espelho/>;
       case "dva":return <Terapias {...props} part="dva"/>;
       case "dispositivos":return <Terapias {...props} part="dispositivos"/>;
       case "dieta":return <Terapias {...props} part="dieta"/>;
       case "controles":return <Controles {...props}/>;
-      case "laboratorio":return <Laboratorio {...props}/>;
+      case "laboratorio":{
+        const labs=currentLab(s);
+        const ativas=Object.entries(s.culturas||{}).filter(([,c])=>c?.on);
+        const extras=(s.outrasCulturas||[]).filter(c=>c.texto?.trim());
+        const editarLab=(chave:string,rotulo:string,novo:string)=>{
+          // Valores estruturados permanecem compatíveis com o leitor original.
+          // Preservar texto e observações não reconhecidos, sem sobrescrever outros exames.
+          const campo=LAB_FIELDS.find(([key])=>key===chave);
+          if(!campo)return;
+          const regex=new RegExp('(?:^|[;\\\\n,])\\\\s*('+campo[2].source.replace(/^\\\\b|\\\\b$/g,'')+')\\\\s*[:=\\\\-]?\\\\s*[+-]?\\\\d+(?:[.,]\\\\d+)?','i');
+          editarEspelho(n,atual=>{
+            const texto=atual.outrosLaboratorios||'';
+            const entrada=rotulo+' '+novo.trim();
+            const novoTexto=regex.test(texto)?texto.replace(regex,(achado)=>achado.match(/^[;\\\\n,]/)?achado[0]+' '+entrada:entrada):[texto.trim(),entrada].filter(Boolean).join('; ');
+            return {...atual,outrosLaboratorios:novo.trim()?novoTexto:texto,[chave]:novo};
+          });
+        };
+        return <div className="p6-ir-lab space-y-1">
+          <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
+            {LAB_FIELDS.map(([chave,rotulo])=><label key={chave} className="min-w-0 rounded border bg-background p-1 text-[11px] font-semibold">
+              <span className="block text-[10px] text-muted-foreground">{rotulo}</span>
+              <input aria-label={'Laboratório '+rotulo} className="h-7 w-full min-w-0 rounded border bg-background px-1 text-xs" value={labs[chave]||''} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/>
+            </label>)}
+          </div>
+          <details className="rounded border p-1 text-xs"><summary className="cursor-pointer font-semibold">Texto completo do laboratório / observações</summary>
+            <textarea rows={2} className="mt-1 w-full min-w-0 rounded border bg-background p-1 text-xs" value={s.outrosLaboratorios||''} onChange={e=>props.set({outrosLaboratorios:e.target.value})}/>
+          </details>
+          {(ativas.length>0||extras.length>0)&&<div className="space-y-1 rounded border border-teal-500/40 p-1">
+            <strong className="text-xs">Culturas registradas</strong>
+            {ativas.map(([tipo,c])=><div key={tipo} className="grid grid-cols-[minmax(0,.9fr)_minmax(0,1.5fr)] items-center gap-1 text-xs">
+              <b className="min-w-0 break-words">{tipo}</b>
+              <input aria-label={'Resultado da cultura '+tipo} className="h-7 min-w-0 rounded border bg-background px-1 text-xs" value={c.detalhe||''} onChange={e=>props.update(atual=>({...atual,culturas:{...atual.culturas,[tipo]:{...atual.culturas[tipo],detalhe:e.target.value}}}))} placeholder="Resultado / aguardando"/>
+            </div>)}
+            {extras.map((c,i)=><p key={i} className="break-words text-xs">{c.texto}{c.data?' · '+c.data:''}</p>)}
+          </div>}
+        </div>;
+      }
       case "atb-atual":return <ProfilaxiasAtb {...props} part="atb-atual"/>;
       case "atb-previo":return <ProfilaxiasAtb {...props} part="atb-previo"/>;
       case "profilaxias":return <ProfilaxiasAtb {...props} part="profilaxias"/>;
-      case "prescricao":return <Prescricao {...props}/>;
+      case "prescricao":{
+        const registrados=prescricaoVisualAtual(s).filter(item=>item.texto?.trim());
+        return <div className="space-y-1">
+          {registrados.length===0?<p className="rounded border p-2 text-xs text-muted-foreground">Nenhum medicamento registrado neste leito.</p>:
+          <ol className="space-y-1">{registrados.map((item,i)=><li key={item.sourceText||String(i)} className={"flex min-w-0 items-start gap-1 rounded border px-2 py-1 text-xs leading-snug "+(item.origem==='topico'?"border-sky-400/70 bg-sky-50 text-slate-900 dark:bg-sky-950/50 dark:text-sky-100":"border-emerald-400/70 bg-emerald-50 text-slate-900 dark:bg-emerald-950/50 dark:text-emerald-100")}>
+            <span className="shrink-0 font-bold">{i+1}.</span><span className="min-w-0 flex-1 break-words">{item.texto}</span>
+          </li>)}</ol>}
+        </div>;
+      }
       default:return null;
     }
   };
@@ -948,13 +992,25 @@ export function GuiaBuscarTodos({
            Os componentes e os campos do leito original permanecem intactos. */
         @media (max-width: 767px) {
           .p6-ir-para .p6-ir-espelho {
-            zoom: 0.56;
-            width: 178.5714286%;
+            zoom: 0.74;
+            width: 135.135135%;
             max-width: none;
           }
           .p6-ir-para .p6-ir-espelho :is(input, select, textarea, label, span, p, button) {
             line-height: 1.1;
           }
+          .p6-ir-para [data-guia-leito] {overflow: hidden;}
+          .p6-ir-para .p6-ir-espelho {overflow-x: clip;}
+          .p6-ir-para .p6-ir-espelho * {min-width: 0; box-sizing: border-box;}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="number"] {padding-inline: 2px; font-size: 11px;}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="date"] {padding-inline: 1px; font-size: 10px;}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho label {overflow-wrap: anywhere;}
+          .p6-ir-para [data-guia-topico="sedacao"] .p6-ir-espelho .grid-cols-1 > * {max-width: 100%;}
+          .p6-ir-para .p6-ir-espelho textarea {max-width: 100%; resize: vertical;}
+          .p6-ir-para .p6-ir-espelho select {max-width: 100%;}
+          .p6-ir-para .p6-ir-espelho .min-w-max {min-width: 0;}
+          .p6-ir-para .p6-ir-espelho .w-max {width: 100%;}
+          .p6-ir-para .p6-ir-espelho .whitespace-nowrap {white-space: normal; overflow-wrap: anywhere;}
           .p6-ir-para .p6-ir-espelho :is(.space-y-1, .space-y-2, .space-y-3, .space-y-4) > * + * {
             margin-top: 2px;
           }
