@@ -154,130 +154,188 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
 
 
 
-/** Gera a evolução clínica no modelo corrido de uma página, com dados do leito atual. */
-export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;hospital?:string;profissional?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
- const W=595,H=842,scale=2,margin=38
- const canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale
- const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
- ctx.scale(scale,scale)
- const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
- const clean=(v:unknown)=>String(v??'').trim()
- const wrap=(v:string,width:number,size:number)=>{ctx.font=font(false,size);const out:string[]=[];let line='';for(const word of clean(v).split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width<=width){line=next;continue}if(line)out.push(line);line=word}if(line)out.push(line);return out}
- ctx.fillStyle='#f7f4ec';ctx.fillRect(0,0,W,H)
- ctx.fillStyle='#0f766e';ctx.fillRect(margin,20,W-margin*2,36)
- ctx.fillStyle='#fff';ctx.font=font(true,9);ctx.fillText(clean(patient.hospital)||'Painel de UTI',margin+9,36)
- ctx.textAlign='right';ctx.font=font(true,11);ctx.fillText('EVOLUÇÃO MÉDICA',W-margin-9,35);ctx.font=font(false,6.5);ctx.fillText(formatPdfDate(data)+' | PLANTÃO '+(clean(setor)||'UTI'),W-margin-9,47);ctx.textAlign='left'
- ctx.fillStyle='#1f2937';ctx.font=font(true,11);ctx.fillText((clean(patient.nomeCompleto)||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR'),margin,72)
- ctx.font=font(false,6.8);ctx.fillText([patient.idade?clean(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+clean(patient.prontuario):'',patient.sexo?clean(patient.sexo):'',patient.peso?clean(patient.peso)+' KG':'',patient.admissaoHospital?'DIH '+clean(patient.admissaoHospital):''].filter(Boolean).join(' | '),margin,84)
- ctx.textAlign='right';ctx.font=font(true,8);ctx.fillText('LEITO '+String(numero).padStart(2,'0'),W-margin,72);ctx.textAlign='left'
- ctx.strokeStyle='#1f2937';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(margin,94);ctx.lineTo(W-margin,94);ctx.stroke()
- let y=110
- const available=W-margin*2
- const content=sections.filter(s=>s.heading||s.lines.length)
- const totalChars=content.reduce((n,s)=>n+s.heading.length+s.lines.join(' ').length,0)
- // Start with larger type, then reduce only when the full evolution needs it.
- let size=totalChars>4200?7.2:totalChars>3200?7.8:8.6
- const availableHeight=H-78-y
- const measureHeight=(fontSize:number)=>{
-   const lineH=fontSize+2.8
-   let height=0
-   for(const sec of content){
-     height+=lineH+1
-     for(const raw of (sec.lines.length?sec.lines:['-'])) height+=Math.max(1,wrap(raw,available,fontSize).length)*lineH+0.8
-     height+=1.1
-   }
-   return height
- }
- while(size>6.2&&measureHeight(size)>availableHeight)size=Math.max(6.2,size-0.2)
- const lineH=size+2.8
- for(const sec of content){
-   ctx.fillStyle='#102a2a';ctx.font=font(true,size+1.2);ctx.fillText(clean(sec.heading).toLocaleUpperCase('pt-BR'),margin,y);y+=lineH+1
-   ctx.fillStyle='#1f2937';ctx.font=font(false,size)
-   for(const raw of (sec.lines.length?sec.lines:['-'])){
-     for(const line of wrap(raw,available,size)){ctx.fillText(line,margin+4,y);y+=lineH}
-     y+=.8
-   }
-   y+=1.1
- }
- ctx.strokeStyle='#9aa9a8';ctx.beginPath();ctx.moveTo(margin,H-53);ctx.lineTo(W-margin,H-53);ctx.stroke()
- ctx.fillStyle='#1f2937';ctx.font=font(true,8);const medico=cleanDoctorName(patient.profissional);if(medico)ctx.fillText(medico,margin,H-25)
- const b64=canvas.toDataURL('image/jpeg',.98).split(',')[1],binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+function downloadCanvasPagesPdf(filename:string,canvases:HTMLCanvasElement[],pageWidth:number,pageHeight:number){
  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let length=0,obj=0;const offsets:number[]=[0]
- const add=(v:string|Uint8Array)=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length}
- const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\n');return obj};const end=()=>add('endobj\n');add('%PDF-1.4\n')
- const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream\n');end()
- const stream='q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n';const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
- const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\n');end()
- const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
- const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
- const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
- const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ const add=(value:string|Uint8Array)=>{const bytes=typeof value==='string'?enc.encode(value):value;chunks.push(bytes);length+=bytes.length}
+ const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\n');return obj}
+ const end=()=>add('endobj\n')
+ add('%PDF-1.4\n')
+ const images=canvases.map(canvas=>{
+  const binary=atob(canvas.toDataURL('image/jpeg',.98).split(',')[1])
+  const bytes=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+  const id=begin();add(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`);add(bytes);add('\nendstream\n');end()
+  return id
+ })
+ const pagesId=images.length*3+1,pageIds:number[]=[]
+ images.forEach((imageId,index)=>{
+  const stream=`q\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\n/Im${index} Do\nQ\n`
+  const contentId=begin();add(`<< /Length ${enc.encode(stream).length} >>\nstream\n${stream}endstream\n`);end()
+  const pageId=begin();pageIds.push(pageId)
+  add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im${index} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>\n`);end()
+ })
+ const actualPages=begin();if(actualPages!==pagesId)throw Error('Referência das páginas do PDF')
+ add(`<< /Type /Pages /Kids [${pageIds.map(id=>id+' 0 R').join(' ')}] /Count ${pageIds.length} >>\n`);end()
+ const root=begin();add(`<< /Type /Catalog /Pages ${actualPages} 0 R >>\n`);end()
+ const xref=length;add(`xref\n0 ${obj+1}\n0000000000 65535 f \n`)
+ for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
+ add(`trailer\n<< /Size ${obj+1} /Root ${root} 0 R >>\nstartxref\n${xref}\n%%EOF`)
+ const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}))
+ const link=document.createElement('a');link.href=url;link.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+
+/** Evolução em páginas A4 com fonte legível e texto salvo preservado. */
+export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;hospital?:string;profissional?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
+ const W=595,H=842,scale=3,margin=38,contentBottom=744
+ const canvases:HTMLCanvasElement[]=[]
+ let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=156
+ const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
+ const wrap=(value:string,width:number,size:number,bold=false)=>{
+  ctx.font=font(bold,size)
+  const lines:string[]=[];let line=''
+  for(const word of value.split(/\s+/).filter(Boolean)){
+   if(ctx.measureText(word).width>width){
+    if(line){lines.push(line);line=''}
+    let part=''
+    for(const char of word){
+     if(part&&ctx.measureText(part+char).width>width){lines.push(part);part=char}else part+=char
+    }
+    line=part
+   }else{
+    const next=line?line+' '+word:word
+    if(line&&ctx.measureText(next).width>width){lines.push(line);line=word}else line=next
+   }
+  }
+  if(line)lines.push(line)
+  return lines
+ }
+ const fit=(value:string,width:number,initial:number)=>{
+  let size=initial
+  while(size>9&&ctx.measureText(value).width>width){size-=.3;ctx.font=font(true,size)}
+  return size
+ }
+ const startPage=()=>{
+  canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale
+  const context=canvas.getContext('2d');if(!context)throw Error('Canvas indisponível')
+  ctx=context;ctx.scale(scale,scale)
+  ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
+  ctx.fillStyle='#08645d';ctx.fillRect(margin,25,W-margin*2,55)
+  const hospital=(String(patient.hospital||'HOSPITAL').trim()||'HOSPITAL').toLocaleUpperCase('pt-BR')
+  ctx.fillStyle='#fff';ctx.font=font(true,11);const size=fit(hospital,285,11);ctx.font=font(true,size);ctx.fillText(hospital,margin+12,48)
+  ctx.textAlign='right';ctx.font=font(true,13);ctx.fillText('EVOLUÇÃO MÉDICA',W-margin-12,47)
+  ctx.font=font(false,8);ctx.fillText(formatPdfDate(data)+'  |  '+(setor||'UTI').toLocaleUpperCase('pt-BR'),W-margin-12,64);ctx.textAlign='left'
+  ctx.fillStyle='#17312e';ctx.font=font(true,13)
+  const nome=(String(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO')).toLocaleUpperCase('pt-BR')
+  ctx.font=font(true,fit(nome,W-margin*2-110,13));ctx.fillText(nome,margin,103)
+  ctx.textAlign='right';ctx.font=font(true,10);ctx.fillText('LEITO '+String(numero).padStart(2,'0'),W-margin,103);ctx.textAlign='left'
+  const identificacao=[patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.sexo?'SEXO '+patient.sexo:'',patient.admissaoHospital?'DIH '+formatPdfDate(patient.admissaoHospital):''].filter(Boolean).join('   |   ')
+  ctx.fillStyle='#526965';ctx.font=font(false,8.6);ctx.fillText(identificacao,margin,121)
+  ctx.strokeStyle='#91aaa5';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(margin,136);ctx.lineTo(W-margin,136);ctx.stroke()
+  y=157
+ }
+ const finishPage=()=>{
+  ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,760);ctx.lineTo(W-margin,760);ctx.stroke()
+  const medico=cleanDoctorName(patient.profissional)
+  ctx.fillStyle='#17312e';ctx.font=font(true,8.5);ctx.fillText('CARIMBO / ASSINATURA MÉDICA',margin,779)
+  ctx.font=font(true,10.5);ctx.fillText(medico||'MÉDICO RESPONSÁVEL',margin,801)
+  ctx.strokeStyle='#738d88';ctx.strokeRect(W-220,773,181,37)
+  ctx.fillStyle='#526965';ctx.font=font(false,7.5);ctx.fillText('ÁREA PARA CARIMBO',W-213,825)
+  ctx.textAlign='right';ctx.fillText('PÁGINA '+String(canvases.length+1),W-margin,825);ctx.textAlign='left'
+  canvases.push(canvas)
+ }
+ const ensure=(height:number)=>{if(y+height>contentBottom){finishPage();startPage()}}
+ startPage()
+ for(const section of sections){
+  const heading=String(section.heading||'').trim()
+  if(heading){
+   ensure(30);ctx.fillStyle='#08645d';ctx.font=font(true,10.5)
+   ctx.fillText(heading.toLocaleUpperCase('pt-BR'),margin,y);y+=21
+  }
+  for(const raw of section.lines){
+   const value=String(raw||'').trim()
+   if(!value){ensure(8);y+=8;continue}
+   const isHeading=value.length<=64&&!/^[-•]/.test(value)&&value===value.toLocaleUpperCase('pt-BR')&&/^[\p{L}0-9\s:/—-]+$/u.test(value)&&!/[.;]$/.test(value)
+   const size=isHeading?10.2:9.7,lineHeight=isHeading?16:13.7
+   const lines=wrap(value,W-margin*2-(isHeading?0:7),size,isHeading)
+   if(isHeading)ensure(28)
+   for(const line of lines){
+    ensure(lineHeight);ctx.fillStyle=isHeading?'#173c38':'#223330';ctx.font=font(isHeading,size)
+    ctx.fillText(line,margin+(isHeading?0:7),y);y+=lineHeight
+   }
+   if(isHeading)y+=2
+  }
+ }
+ finishPage()
+ downloadCanvasPagesPdf(filename,canvases,W,H)
 }
 
 /** Gera o receituário preenchido no modelo visual do P6 (A4 paisagem). */
 export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;setor?:string;data?:string;hospital?:string;profissional?:string}, items:string[]){
- const W=1191,H=842,margin=42
- const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
- const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
- ctx.scale(2,2)
- const font=(bold:boolean,size:number)=> (bold?'bold ':'')+size+'px Arial, sans-serif'
- const wrap=(value:string,width:number,bold=false,size=10)=>{
-  ctx.font=font(bold,size);const out:string[]=[];let line=''
+ const W=1191,H=842,scale=3,margin=42,cols=[42,87,702,902,1149]
+ const canvases:HTMLCanvasElement[]=[]
+ let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=222
+ const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
+ const wrap=(value:string,width:number,size:number)=>{
+  ctx.font=font(false,size);const lines:string[]=[];let line=''
   for(const word of String(value||'—').split(/\s+/)){
    const next=line?line+' '+word:word
    if(ctx.measureText(next).width<=width){line=next;continue}
-   if(line)out.push(line)
-   line=word
+   if(line){lines.push(line);line=''}
+   if(ctx.measureText(word).width<=width){line=word;continue}
+   let part=''
+   for(const char of word){if(part&&ctx.measureText(part+char).width>width){lines.push(part);part=char}else part+=char}
+   line=part
   }
-  if(line)out.push(line)
-  return out.length?out:['—']
+  if(line)lines.push(line)
+  return lines.length?lines:['—']
  }
- ctx.fillStyle='#f7f4ec';ctx.fillRect(0,0,W,H)
- ctx.fillStyle='#0f766e';ctx.fillRect(margin,28,W-margin*2,76)
- ctx.fillStyle='#ffffff';const hospitalName=String(patient.hospital||'Painel de UTI').trim().toLocaleUpperCase('pt-BR');let hospitalFont=22;while(hospitalFont>14){ctx.font=font(true,hospitalFont);if(ctx.measureText(hospitalName).width<=W*.55)break;hospitalFont--}ctx.fillText(hospitalName,margin+22,60)
- ctx.font=font(true,20);ctx.textAlign='right';ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin-22,60)
- ctx.textAlign='left'
- ctx.fillStyle='#1f2937';ctx.font=font(true,16);ctx.fillText(String(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR'),margin,142)
- const data=String(patient.data||'').trim().replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/,(match,ano,mes,dia)=>`${dia.padStart(2,'0')}/${mes.padStart(2,'0')}/${ano}`)
- ctx.font=font(false,12);ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',data].filter(Boolean).join('  |  '),margin,162)
- const top=184,head=38,tableW=W-margin*2
- const cols=[margin,margin+45,margin+660,margin+860,W-margin]
- ctx.fillStyle='#0f766e';ctx.fillRect(margin,top,tableW,head)
- ctx.fillStyle='#fff';ctx.font=font(true,13)
- ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10],['OBSERVAÇÕES / CHECAGEM',cols[3]+10]].forEach(([t,x])=>ctx.fillText(String(t),Number(x),top+22))
- const rows=items.filter(item=>item.trim()).slice(0,14)
- const rowH=Math.min(72,Math.max(36,Math.floor((H-90-(top+head))/Math.max(rows.length,1))))
+ const startPage=()=>{
+  canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale
+  const context=canvas.getContext('2d');if(!context)throw Error('Canvas indisponível')
+  ctx=context;ctx.scale(scale,scale)
+  ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
+  ctx.fillStyle='#08645d';ctx.fillRect(margin,28,W-margin*2,76)
+  const hospital=(patient.hospital||'HOSPITAL').trim().toLocaleUpperCase('pt-BR')
+  let size=22;ctx.font=font(true,size)
+  while(size>13&&ctx.measureText(hospital).width>W*.53){size--;ctx.font=font(true,size)}
+  ctx.fillStyle='#fff';ctx.fillText(hospital,margin+22,60)
+  ctx.textAlign='right';ctx.font=font(true,20);ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin-22,60);ctx.textAlign='left'
+  ctx.fillStyle='#17312e'
+  const nome=(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')
+  size=16;ctx.font=font(true,size)
+  while(size>12&&ctx.measureText(nome).width>W-margin*2){size--;ctx.font=font(true,size)}
+  ctx.fillText(nome,margin,142)
+  ctx.font=font(false,12)
+  ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,162)
+  ctx.fillStyle='#08645d';ctx.fillRect(margin,184,W-margin*2,38)
+  ctx.fillStyle='#fff';ctx.font=font(true,13)
+  ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10],['OBSERVAÇÕES / CHECAGEM',cols[3]+10]].forEach(([label,x])=>ctx.fillText(String(label),Number(x),207))
+  y=222
+ }
+ const finishPage=()=>{
+  ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,768);ctx.lineTo(W-margin,768);ctx.stroke()
+  ctx.fillStyle='#17312e';ctx.font=font(true,14)
+  const medico=cleanDoctorName(patient.profissional);if(medico)ctx.fillText(medico,margin,802)
+  ctx.textAlign='right';ctx.font=font(false,10);ctx.fillText('PÁGINA '+String(canvases.length+1),W-margin,803);ctx.textAlign='left'
+  canvases.push(canvas)
+ }
+ startPage()
+ const rows=items.map(item=>item.trim()).filter(Boolean)
  if(!rows.length)rows.push('Nenhum item informado.')
- rows.forEach((item,i)=>{
-  const y=top+head+i*rowH
-  ctx.fillStyle=i%2?'#e4efed':'#ffffff';ctx.fillRect(margin,y,tableW,rowH)
-  ctx.strokeStyle='#b8cbc8';ctx.lineWidth=1
-  ctx.strokeRect(margin,y,tableW,rowH)
+ rows.forEach((item,index)=>{
+  const lines=wrap(item,cols[2]-cols[1]-20,16)
+  const rowH=Math.max(43,lines.length*21+13)
+  if(y+rowH>750&&y>222){finishPage();startPage()}
+  ctx.fillStyle=index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
+  ctx.strokeStyle='#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
   cols.slice(1,-1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+rowH);ctx.stroke()})
-  ctx.fillStyle='#1f2937';ctx.font=font(false,13);ctx.fillText(String(i+1).padStart(2,'0'),cols[0]+12,y+Math.round(rowH/2)+4)
-  const lines=wrap(item,cols[2]-cols[1]-20,false,16)
-  ctx.font=font(false,16)
-  lines.slice(0,rowH>=52?2:1).forEach((line,j)=>ctx.fillText(line,cols[1]+10,y+22+j*20))
-  ctx.font=font(false,13);ctx.fillText('________________________',cols[3]+10,y+Math.round(rowH/2)+4)
+  ctx.fillStyle='#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+26)
+  ctx.font=font(false,16);lines.forEach((line,j)=>ctx.fillText(line,cols[1]+10,y+25+j*21))
+  ctx.font=font(false,13);ctx.fillText('________________________',cols[3]+10,y+26)
+  y+=rowH
  })
- ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(margin,H-78);ctx.lineTo(W-margin,H-78);ctx.stroke()
- ctx.fillStyle='#1f2937';ctx.font=font(true,16);const medico=cleanDoctorName(patient.profissional);if(medico){let tamanho=16;while(tamanho>11){ctx.font=font(true,tamanho);if(ctx.measureText(medico).width<=tableW)break;tamanho--}ctx.fillText(medico,margin,H-45)}
- const base64=canvas.toDataURL('image/jpeg',0.98).split(',')[1],binary=atob(base64),imageBytes=new Uint8Array(binary.length)
- for(let i=0;i<binary.length;i++)imageBytes[i]=binary.charCodeAt(i)
- const enc=new TextEncoder(),chunks:Uint8Array[]=[];let length=0,obj=0;const offsets:number[]=[0]
- const add=(v:string|Uint8Array)=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length}
- const begin=()=>{obj++;offsets[obj]=length;add(obj+' 0 obj\n');return obj}
- const end=()=>add('endobj\n')
- add('%PDF-1.4\n')
- const imageId=begin();add('<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+imageBytes.length+' >>\nstream\n');add(imageBytes);add('\nendstream\n');end()
- const stream='q\n842 0 0 595 0 0 cm\n/Im0 Do\nQ\n'
- const contentId=begin();add('<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'endstream\n');end()
- const pageId=begin();add('<< /Type /Page /Parent 4 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\n');end()
- const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
- const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
- const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
- add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
- const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ finishPage()
+ downloadCanvasPagesPdf(filename,canvases,842,595)
 }
 
 /** Modelo compacto de AIH/APAC preenchido com os dados do leito. */
@@ -460,4 +518,3 @@ export async function downloadModeloOficialPng(
   const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.png')?filename:filename+'.png'
   document.body.appendChild(a);a.click();a.remove()
 }
-

@@ -772,6 +772,10 @@ export function itemPontualOuCondicional(v:string):boolean {
  const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
  return /\b(SOS|SN|ACM|AGORA|STAT|IMEDIATO)\b|S\/N|DOSE UNICA|BOLUS UNICO|UMA VEZ|SE NECESSARIO|A CRITERIO MEDICO|\bSE\s+(?:DOR|DEXTRO|GLICEMIA|FEBRE|NAUSEA|VOMITO|AGITACAO|CONVULSAO)\b|\bSE\s+(?:HOUVER|APRESENTAR)\b/.test(t)
 }
+export function ordenarItensPrescricaoPdf(itens:string[]):string[] {
+ const sos=(valor:string)=>/\bSOS\b|\bSN\b|S\s*\/\s*N\b|SE NECESSARIO|A CRITERIO MEDICO/.test(valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase())
+ return [...itens.filter(item=>!sos(item)),...itens.filter(sos)]
+}
 export function itemDeHorario(v:string):boolean {
  if(itemPontualOuCondicional(v))return false
  const t=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()

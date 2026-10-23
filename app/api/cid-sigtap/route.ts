@@ -1,12 +1,12 @@
 import { gunzipSync } from 'node:zlib'
 import { NextResponse } from 'next/server'
 import { SIGTAP_CID_DATA_GZIP_BASE64 } from '@/lib/sigtap-cid-data'
+import { procedimentosDoCid, subcidsRelacionados, type CatalogoCidSigtap } from '@/lib/sigtap-cid-query'
 
 export const runtime = 'nodejs'
-type Catalog = { competencia: string; c: Record<string, [string, string]>; p: Record<string, string>; r: Record<string, [string, boolean][]> }
-let catalog: Catalog | undefined
-function getCatalog(): Catalog {
-  if (!catalog) catalog = JSON.parse(gunzipSync(Buffer.from(SIGTAP_CID_DATA_GZIP_BASE64, 'base64')).toString('utf8')) as Catalog
+let catalog: CatalogoCidSigtap | undefined
+function getCatalog(): CatalogoCidSigtap {
+  if (!catalog) catalog = JSON.parse(gunzipSync(Buffer.from(SIGTAP_CID_DATA_GZIP_BASE64, 'base64')).toString('utf8')) as CatalogoCidSigtap
   return catalog
 }
 function normalize(text: string) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('pt-BR').trim() }
@@ -18,13 +18,16 @@ export async function GET(request: Request) {
   if (cid) {
     const row = db.c[cid.replace('.', '')]
     if (!row) return NextResponse.json({ descricao: '', procedimentos: [], mensagem: 'CID não encontrado no catálogo SIGTAP.' }, { status: 404 })
-    // Para o CID principal da AIH, sugerir somente procedimentos em que este CID consta como principal no SIGTAP. Vínculos secundários são válidos em outros campos, mas não servem para esta seleção.
-    const procedimentos = (db.r[cid.replace('.', '')] || []).map(([codigo, principal]) => ({ codigo, nome: db.p[codigo] || '', principal })).filter(item => item.nome && item.principal).sort((a, b) => a.codigo.localeCompare(b.codigo))
-    return NextResponse.json({ codigo: row[0], descricao: row[1], procedimentos, competencia: db.competencia, fonte: 'SIGTAP/DATASUS' })
+    const procedimentos = procedimentosDoCid(db,row[0])
+    const subcids = subcidsRelacionados(db,row[0])
+    return NextResponse.json({ codigo: row[0], descricao: row[1], procedimentos, subcids, competencia: db.competencia, fonte: 'SIGTAP/DATASUS' })
   }
   const q = normalize(params.get('q') || '')
   if (!q) return NextResponse.json({ cids: [], competencia: db.competencia })
   const codeQuery = q.replace('.', '')
-  const cids = Object.values(db.c).filter(([codigo, nome]) => normalize(codigo).replace('.', '').includes(codeQuery) || normalize(nome).includes(q)).slice(0, 20).map(([codigo, nome]) => ({ codigo, nome }))
+  const aliasAvc=q==='AVC'?['I64','I63','I61','I60'].map(codigo=>db.c[codigo]).filter((row):row is [string,string]=>Boolean(row)):[]
+  const cids=[...aliasAvc,...Object.values(db.c).filter(([codigo, nome]) => normalize(codigo).replace('.', '').includes(codeQuery) || normalize(nome).includes(q))]
+    .filter((row,index,lista)=>lista.findIndex(x=>x[0]===row[0])===index)
+    .slice(0,20).map(([codigo,nome])=>({codigo,nome}))
   return NextResponse.json({ cids, competencia: db.competencia })
 }
