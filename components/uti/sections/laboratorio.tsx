@@ -80,12 +80,36 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
             <Field label="Data do resultado"><TextInput type="date" value={cultura.resultadoData||dataResultadoCultura} onChange={data=>{setDataResultadoCultura(data);if(resultado)patch({resultadoData:data})}}/></Field>
             <Field label="Patógeno / resultado"><AutoCompleteInput value={cultura.detalhe} onChange={detalhe=>patch({detalhe,resultadoData:detalhe.trim()?(cultura.resultadoData||dataResultadoCultura):''})} options={PATOGENOS} placeholder="Registrar somente quando o resultado estiver disponível"/></Field>
             <Field label="Sensibilidade"><TextInput value={cultura.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma / sensibilidade"/></Field>
+            {Boolean(cultura.detalhe?.trim())&&<button type="button" disabled={salvando} className="rounded-md border border-emerald-600 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-800 disabled:opacity-50 dark:text-emerald-200" onClick={()=>{
+              const tipo=culturaSelecionada;
+              const anterior=s.culturas[tipo];
+              if(!anterior?.detalhe?.trim())return;
+              if(!window.confirm('Adicionar outro resultado de '+tipo+'?\\n\\nO resultado atual será preservado no histórico desta cultura. Uma nova caixa ficará disponível para registrar outro resultado, inclusive na mesma data.'))return;
+              const id=crypto.randomUUID();
+              update(st=>{
+                const c=st.culturas[tipo];
+                if(!c?.detalhe?.trim())return st;
+                return {...st,culturas:{...st.culturas,[tipo]:{...c,
+                  resultados:[...(c.resultados||[]),{id,detalhe:c.detalhe,resultadoData:c.resultadoData||'',sensibilidade:c.sensibilidade||'',coletaData:c.data||''}],
+                  detalhe:'',resultadoData:'',sensibilidade:''
+                }}};
+              });
+              setDataResultadoCultura(new Date().toISOString().slice(0,10));
+              setAviso('RESULTADO ANTERIOR PRESERVADO. PREENCHA E SALVE O NOVO RESULTADO.');
+            }}>+ NOVO RESULTADO DA MESMA CULTURA</button>}
+            {(cultura.resultados||[]).length>0&&<div className="space-y-1 rounded border border-emerald-500/30 p-2 text-xs">
+              <strong>Resultados anteriores desta cultura ({cultura.resultados?.length||0})</strong>
+              {(cultura.resultados||[]).map(item=><div key={item.id} className="rounded border bg-card p-1.5">
+                <span className="font-bold">{item.resultadoData||'Sem data registrada'}</span> · {item.detalhe}
+                {item.sensibilidade&&<p>Sensibilidade: {item.sensibilidade}</p>}
+              </div>)}
+            </div>}
             <button type="button" disabled={salvando} className="rounded border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>{const tipo=culturaSelecionada,solicitacao=cultura.solicitacao||dataSolicitacaoCultura,detalhe=cultura.detalhe,data=cultura.data,sensibilidade=cultura.sensibilidade;patch({solicitacao});void confirmar(dados=>{const salvo=dados.culturas?.[tipo];return Boolean(salvo?.on&&salvo.solicitacao===solicitacao&&salvo.detalhe===detalhe&&salvo.data===data&&salvo.sensibilidade===sensibilidade)},'CULTURA SALVA NO BANCO').then(ok=>{if(ok)setCulturaAberta(false)})}}>{salvando?'SALVANDO...':'💾 SALVAR CULTURA'}</button>
           </div>
         })()}
         <div className="space-y-1">
           {CULTURAS.filter(tipo=>s.culturas[tipo]?.on).map(tipo=>{const c=s.culturas[tipo];const coletada=c.coletaConfirmada===true||(c.coletaConfirmada===undefined&&Boolean(c.data));return <div key={tipo} className="flex items-start justify-between gap-2 rounded border border-border/60 bg-background p-1.5 text-xs">
-            <div className="min-w-0 break-words"><b>{tipo}</b> · {c.detalhe?.trim()?'RESULTADO DISPONÍVEL: '+c.detalhe:coletada?'COLETA REALIZADA '+c.data+' · AGUARDA RESULTADO':'AGUARDA COLETA'}{c.sensibilidade?' · Sensibilidade: '+c.sensibilidade:''}</div>
+            <div className="min-w-0 break-words"><b>{tipo}</b> · {c.detalhe?.trim()?'RESULTADO DISPONÍVEL: '+c.detalhe:coletada?'COLETA REALIZADA '+c.data+' · AGUARDA RESULTADO':'AGUARDA COLETA'}{c.sensibilidade?' · Sensibilidade: '+c.sensibilidade:''}{(c.resultados||[]).length>0&&<div className="mt-1 space-y-1"><b>{c.resultados?.length} resultado(s) anterior(es):</b>{(c.resultados||[]).map(item=><p key={item.id} className="break-words">• {item.resultadoData||'Sem data'} — {item.detalhe}{item.sensibilidade?' · Sensibilidade: '+item.sensibilidade:''}</p>)}</div>}</div>
             <div className="flex shrink-0 gap-1"><button type="button" className="rounded border px-1.5" onClick={()=>{setCulturaSelecionada(tipo);setCulturaAberta(true)}}>Editar</button><button type="button" className="rounded border px-1.5" onClick={()=>update(st=>({...st,culturas:{...st.culturas,[tipo]:{...st.culturas[tipo],on:false}},p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='cultura:'+tipo)}))}>Excluir</button></div>
           </div>})}
         </div>
