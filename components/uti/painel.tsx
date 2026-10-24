@@ -68,6 +68,9 @@ export function Painel() {
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
+  const [leitosCarregados,setLeitosCarregados]=useState(false)
+  const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
+  const [tentativaCarregamento,setTentativaCarregamento]=useState(0)
   const [guiaAberta,setGuiaAberta]=useState(false)
   const [buscarTodosAberta,setBuscarTodosAberta]=useState(false)
   const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
@@ -151,7 +154,8 @@ export function Painel() {
         const response=await fetch('/api/leito?todos=1',{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao carregar os leitos')
         const json=await response.json()
-        if(!ativo||!Array.isArray(json.leitos))return
+        if(!ativo)return
+        if(!Array.isArray(json.leitos))throw Error('O servidor não retornou a lista dos leitos')
         const remoteGeracao=Number(json.geracao)||null
         const painelMudou=dbGeracaoRef.current!==null&&remoteGeracao!==null&&remoteGeracao!==dbGeracaoRef.current
         dbGeracaoRef.current=remoteGeracao
@@ -163,13 +167,14 @@ export function Painel() {
           }
           return next
         })
-      }catch{}
+        if(ativo){setErroCarregamentoLeitos('');setLeitosCarregados(true)}
+      }catch(e){if(ativo){setErroCarregamentoLeitos(e instanceof Error?e.message:'Erro de conexão');setLeitosCarregados(false)}}
     }
     void carregarLeitos()
     return()=>{
       ativo=false
     }
-  },[geracao])
+  },[geracao,tentativaCarregamento])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
@@ -453,7 +458,7 @@ export function Painel() {
         </section>
         <div className="col-span-2 flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5"><span className="text-[11px] font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : modoLeitos==='grade' ? 'GRADE 3×3 + LEITO 10' : modoLeitos==='duasColunas' ? 'GRADE 2×5' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-1"><button type="button" aria-label="Leito anterior" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
         <div className="col-span-2 mb-2 flex flex-wrap gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('duasColunas');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','duasColunas')}}>Grade 2×5 (padrão)</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos-v2','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos-v2','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','grade')}}>Leitos em grade</button></div><section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} aria-label="Leitos" className={modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
-        {LEITOS.map((n) => (
+        {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard premium={premium} key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?estadosLeitos[next]?.iniciais??loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
