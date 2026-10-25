@@ -21,6 +21,7 @@ import { Terapias, ProfilaxiasAtb } from "./sections/terapias";
 import { Controles } from "./sections/controles";
 import { Laboratorio } from "./sections/laboratorio";
 import { Prescricao } from "./sections/prescricao";
+import { AvaliacaoPreviaEspecialistas } from "./sections/problemas";
 
 type Kind =
   | "atb"
@@ -131,6 +132,7 @@ const TOPICS: Topic[] = [
     { label: "TEV e proteção gástrica", chave: "tevTxt", tipo: "profilaxia" },
     { label: "Profilaxia mecânica", chave: "lamgTxt", tipo: "select" },
   ]),
+  T("especialistas", "Avaliações de especialistas", []),
   T("prescricao", "Prescrição", [
     { label: "Prescrição completa", chave: "prescManual", tipo: "prescricao" },
   ]),
@@ -514,6 +516,7 @@ export function GuiaBuscarTodos({
       case "dispositivos":return <Terapias {...props} part="dispositivos"/>;
       case "dieta":return <Terapias {...props} part="dieta"/>;
       case "controles":return <Controles {...props}/>;
+      case "especialistas":return <AvaliacaoPreviaEspecialistas {...props}/>;
       case "laboratorio":{
         const labs=currentLab(s);
         const ativas=Object.entries(s.culturas||{}).filter(([,c])=>c?.on);
