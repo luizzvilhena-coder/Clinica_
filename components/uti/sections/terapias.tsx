@@ -1,7 +1,7 @@
 import { AvaliacaoProfilaxiasP6 } from './avaliacao-profilaxias-p6'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
-import { VentiladorP6 } from './ventilador-p6'
+import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
@@ -325,6 +325,9 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
       </div>}
       {part==="sedacao"&&<div className="space-y-2">
+        <label className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/30 bg-teal-500/5 p-2 text-xs font-semibold">Estado geral
+          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:e.target.value as 'regular'|'grave'|'gravissimo'|''})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
+        </label>
         <div className={espelho?"grid grid-cols-1 gap-1.5 items-start [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"}>
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
@@ -426,7 +429,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
       </details>}
       </div></>}
-      {part==="sedacao"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
+      {part==="sedacao"&&<><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/><details className="rounded-lg border p-2"><summary className="cursor-pointer text-xs font-semibold">Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
     </Section>

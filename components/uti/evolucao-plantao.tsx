@@ -58,8 +58,18 @@ function respiratoryText(s: LeitoState) {
   parts.push(interfaceName === 'iot' ? 'EM IOT + VM' : 'EM TQT + VM')
   if (s.vmAcoplado) parts.push('ACOPLADO(A)')
   if (s.vmSincronico) parts.push('SINCRÔNICO(A)')
-  if (s.vmModo) parts.push('MODO ' + s.vmModo.toUpperCase() + (s.vmModo.toUpperCase().includes('PSV') && s.vmParams?.trim() ? ' (' + s.vmParams.trim().toUpperCase() + ')' : ''))
-  if (s.vmParams && !s.vmModo.toUpperCase().includes('PSV')) parts.push(s.vmParams.toUpperCase())
+  const vm=s.vmParametrosP6
+  const parametro=(nome:string,valor?:string,unidade?:string)=>valor?.trim()?nome+' '+valor.trim()+(unidade?' '+unidade:''):''
+  const lista=[
+    parametro('FIO2',vm?.fio2,'%'),parametro('PS',vm?.pressaoSuporte,'CMH2O'),
+    parametro('PEEP',vm?.peep,'CMH2O'),parametro('PINSP',vm?.pressaoInspiratoria,'CMH2O'),
+    parametro('PIP',vm?.pressaoPico,'CMH2O'),parametro('PPLAT',vm?.pressaoPlato,'CMH2O'),
+    parametro('VC',vm?.volumeCorrente,'ML'),parametro('FR',vm?.frequencia,'IRPM'),
+    parametro('VM',vm?.volumeMinuto,'L/MIN'),parametro('I:E',vm?.relacaoIE)
+  ].filter(Boolean)
+  if (s.vmModo) parts.push('MODO '+s.vmModo.toUpperCase()+(lista.length?' ('+lista.join(', ')+')':''))
+  else if(lista.length)parts.push('PARÂMETROS VM ('+lista.join(', ')+')')
+  if (s.vmParams?.trim())parts.push(s.vmParams.trim().toUpperCase())
   return parts.join(', ')
 }
 
@@ -95,10 +105,12 @@ function gasometryText(s: LeitoState) {
   return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
 }
 
-function evolutionText(s: LeitoState, dataPlantao: string) {
+export function evolutionText(s: LeitoState, dataPlantao: string) {
   const sections: string[] = []
 
-  sections.push(respiratoryText(s))
+  const estados:Record<string,string>={regular:'REGULAR ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
+  const estado=estados[s.estadoGeralP6||'']
+  sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s))
   sections.push(sedationText(s))
   if (s.dvaSim) {
     const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!x||( !x.conc&&!x.vazao))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):' (DOSE NÃO CALCULÁVEL: CONFERIR CONCENTRAÇÃO, VAZÃO E PESO)')+(x.vazao?' · '+x.vazao+' ML/H':'')]})

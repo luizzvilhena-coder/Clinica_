@@ -145,6 +145,7 @@ export type ControleSnapshotP6 = {
 }
 
 export type LeitoState = {
+ estadoGeralP6?: 'regular'|'grave'|'gravissimo'
  labTexto?: string
  outrosLabs?: string
  leito?: number
