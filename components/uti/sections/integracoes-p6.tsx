@@ -47,6 +47,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2 [&>*]:min-w-0">
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
  <Campo nome="Local / lado" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>
+ {r.nome==='SVD'&&<><label className="col-span-2"><span className={lbl}>Aspecto da urina</span><select className={inp} value={r.aspecto||''} onChange={e=>atualizar(r.id,{aspecto:e.target.value})}><option value="">Selecione o aspecto</option>{['Clara','Amarelo-clara','Amarelo-escura','Escura','Turva','Com grumos','Sem grumos','Hematúrica','Com sedimentos','Outro'].map(x=><option key={x} value={x}>{x}</option>)}</select></label><Campo nome="Descrição complementar (livre)" valor={r.local||''} onChange={v=>atualizar(r.id,{local:v})}/></>}
  {(/dreno|penrose|portovac|jackson|blake|ostomia|DVE/i.test(r.nome))&&<><Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/><Campo nome="Aspecto / altura DVE" valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
  <Escolha nome="Checklist diário" valor={r.revisao} opcoes={['Manter','Reavaliar','Planejar retirada']} onChange={v=>atualizar(r.id,{revisao:v})}/>
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
