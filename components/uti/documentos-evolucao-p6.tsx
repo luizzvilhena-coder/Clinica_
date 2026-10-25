@@ -99,13 +99,16 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('LABORATÓRIO:',...labs)
 
  const imagens=[
-  ...(s.examesImagem||[]).filter(item=>item.laudo||item.solicitado).map(item=>[item.tipo,item.data?fmtDate(item.data):'',item.solicitado?'SOLICITADO':'',item.laudo].filter(Boolean).join(' | ')),
+  ...(s.examesImagem||[]).filter(item=>!!item.laudo?.trim()).map(item=>[item.tipo,item.data?fmtDate(item.data):'',item.laudo].filter(Boolean).join(' | ')),
   s.rxSim?['RX',s.rxData?fmtDate(s.rxData):'',s.rxAchados].filter(Boolean).join(' | '):'',
   ...Object.entries(s.tc||{}).filter(([,value])=>value?.on).map(([nome,value])=>['TC '+nome.toUpperCase(),value.data?fmtDate(value.data):''].filter(Boolean).join(' | ')),
   s.tcLaudo,
   ...(s.tcOutros||[]).filter(value=>value.texto.trim()).map(value=>[value.texto,value.data?fmtDate(value.data):''].filter(Boolean).join(' | '))
  ]
  add('EXAMES DE IMAGEM:',...imagens)
+ const pareceres=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,item])=>s.avaliacaoPreviaEspecialistas?.[nome]&&item.conduta?.trim()).map(([nome,item])=>[nome,item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
+ const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>[item.data?fmtDate(item.data):'',item.texto].filter(Boolean).join(' | '))
+ add('AVALIAÇÕES DE ESPECIALISTAS:',...pareceres,...outrosPareceres)
 
  const pendencias=pendenciasVisiveisP6(s)
  const vistos=new Set<string>()

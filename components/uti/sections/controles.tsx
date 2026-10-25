@@ -20,7 +20,7 @@ function GraficoComparativoP6({snapshots}:{snapshots:ControleSnapshotP6[]}){
  const [aberto,setAberto]=useState(false),[metric,setMetric]=useState<VitalKey>('fc'),[dias,setDias]=useState(3)
  const ordenados=snapshots.slice().sort((a,b)=>(a.criadoEm||0)-(b.criadoEm||0))
  const datas=[...new Set(ordenados.map(s=>s.data).filter(Boolean))].slice(-dias)
- const pontos=ordenados.filter(s=>datas.includes(s.data)).flatMap(s=>leituras(s,metric).map((r:any,i)=>({valor:metric==='pa'?((Number(r.pas)||0)+(Number(r.pad)||0))/2:Number(r.valor)||0,label:`${s.data?.slice(5).split('-').reverse().join('/')||'—'} ${r.hora||''}`.trim(),id:`${s.data}-${r.hora||i}`})))
+ const pontos=ordenados.filter(s=>datas.includes(s.data)).flatMap(s=>leituras(s,metric).map((r:any,i)=>({valor:metric==='pa'?((Number(r.pas)||0)+2*(Number(r.pad)||0))/3:Number(r.valor)||0,label:`${s.data?.slice(5).split('-').reverse().join('/')||'—'} ${r.hora||''}`.trim(),id:`${s.data}-${r.hora||i}`})))
  const vals=pontos.map(p=>p.valor),lo=vals.length?Math.min(...vals):0,hi=vals.length?Math.max(...vals):1,span=hi-lo||1
  const W=720,H=210,L=42,R=18,T=18,B=38
  const x=(i:number)=>L+(pontos.length<2?(W-L-R)/2:i*(W-L-R)/(pontos.length-1))
@@ -29,7 +29,7 @@ function GraficoComparativoP6({snapshots}:{snapshots:ControleSnapshotP6[]}){
   <button type="button" onClick={()=>setAberto(v=>!v)} className="flex w-full items-center justify-between text-left text-sm font-bold"><span>Gráfico comparativo de aferições</span><span aria-hidden="true">{aberto?'▴':'▾'}</span></button>
   {aberto&&<div className="mt-2 space-y-2 border-t border-emerald-700/20 pt-2">
    <div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-[10px] font-semibold">Parâmetro<select value={metric} onChange={e=>setMetric(e.target.value as VitalKey)} className="h-8 rounded border bg-card px-2 text-xs">{VITAIS.map(v=><option key={v.key} value={v.key}>{v.label}</option>)}</select></label><label className="grid gap-1 text-[10px] font-semibold">Período<select value={dias} onChange={e=>setDias(Number(e.target.value))} className="h-8 rounded border bg-card px-2 text-xs">{[2,3,4,5,6].map(n=><option key={n} value={n}>{n} dias</option>)}</select></label></div>
-   {pontos.length?<><div className="overflow-x-auto rounded border bg-background p-1"><svg viewBox={`0 0 ${W} ${H}`} className="min-w-[560px]"><line x1={L} x2={W-R} y1={H-B} y2={H-B} stroke="currentColor" opacity=".2"/><line x1={L} x2={L} y1={T} y2={H-B} stroke="currentColor" opacity=".2"/><polyline fill="none" stroke="#0e8278" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={pontos.map((p,i)=>`${x(i)},${y(p.valor)}`).join(' ')}/>{pontos.map((p,i)=><g key={p.id}><circle cx={x(i)} cy={y(p.valor)} r="4" fill="white" stroke="#0e8278" strokeWidth="2"/>{(i===0||i===pontos.length-1||i%Math.max(1,Math.ceil(pontos.length/6))===0)&&<text x={x(i)} y={H-10} textAnchor="middle" fontSize="9" fill="currentColor" opacity=".7">{p.label}</text>}</g>)}</svg></div><p className="text-[10px] text-muted-foreground">{pontos.length} aferições · {VITAIS.find(v=>v.key===metric)?.label} ({VITAIS.find(v=>v.key===metric)?.unit}) · PAM calculada pela média de PAS/PAD quando o parâmetro PAM é selecionado.</p></>:<p className="py-6 text-center text-xs text-muted-foreground">Nenhuma aferição encontrada nos últimos {dias} dias.</p>}
+   {pontos.length?<><div className="overflow-x-auto rounded border bg-background p-1"><svg viewBox={`0 0 ${W} ${H}`} className="min-w-[560px]"><line x1={L} x2={W-R} y1={H-B} y2={H-B} stroke="currentColor" opacity=".2"/><line x1={L} x2={L} y1={T} y2={H-B} stroke="currentColor" opacity=".2"/><polyline fill="none" stroke="#0e8278" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={pontos.map((p,i)=>`${x(i)},${y(p.valor)}`).join(' ')}/>{pontos.map((p,i)=><g key={p.id}><circle cx={x(i)} cy={y(p.valor)} r="4" fill="white" stroke="#0e8278" strokeWidth="2"/>{(i===0||i===pontos.length-1||i%Math.max(1,Math.ceil(pontos.length/6))===0)&&<text x={x(i)} y={H-10} textAnchor="middle" fontSize="9" fill="currentColor" opacity=".7">{p.label}</text>}</g>)}</svg></div><p className="text-[10px] text-muted-foreground">{pontos.length} aferições · {VITAIS.find(v=>v.key===metric)?.label} ({VITAIS.find(v=>v.key===metric)?.unit}) · PAM calculada por (PAS + 2 × PAD) / 3 quando o parâmetro PAM é selecionado.</p></>:<p className="py-6 text-center text-xs text-muted-foreground">Nenhuma aferição encontrada nos últimos {dias} dias.</p>}
   </div>}
  </div>
 }
@@ -47,7 +47,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
   const fem=s.sexo==='Feminino'
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
-  const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;glicemiaMin?:string;glicemiaMax?:string}
+  const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string;glicemiaMin?:string;glicemiaMax?:string}
   return (
     <Section index={2} title="Controles Clínicos"><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {(premium||previewBuild)&&<div className="mt-3 flex flex-wrap items-center gap-2"><label className="text-xs font-semibold" htmlFor={`origem-controles-${numero}`}>Comparar controles:</label><select id={`origem-controles-${numero}`} value={origem} onChange={e=>setOrigem(e.target.value as 'fotos'|'plantoes')} className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 text-xs font-semibold"><option value="fotos">Fotos dos controles</option><option value="plantoes">Outros plantões salvos</option></select></div>}
@@ -70,16 +70,19 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
           <SelectInput
             value={gendered(s.pa)}
             onChange={(pa) => set({ pa,paManual:true })}
-            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Picos hipotensivos', 'Picos hipertensivos', 'Oscilante'].map(gendered)}
+            options={['Normotenso', 'Hipotenso', 'Hipertenso', 'Picos hipotensivos', 'Picos hipertensivos', 'PA oscilante'].map(gendered)}
           />
           <div className="mt-1 grid grid-cols-2 gap-1">
-            <TextInput type="number" value={vitaisNumericos.pamMin||''} onChange={pamMin=>set({pamMin} as any)} placeholder="PAM mín." aria-label="PAM mínima" />
-            <TextInput type="number" value={vitaisNumericos.pamMax||''} onChange={pamMax=>set({pamMax} as any)} placeholder="PAM máx." aria-label="PAM máxima" />
+            <TextInput type="number" value={vitaisNumericos.pasMin||''} onChange={pasMin=>set({pasMin} as any)} placeholder="PAS menor" aria-label="PAS menor" />
+            <TextInput type="number" value={vitaisNumericos.padMin||''} onChange={padMin=>set({padMin} as any)} placeholder="PAD menor" aria-label="PAD menor" />
+            <TextInput type="number" value={vitaisNumericos.pasMax||''} onChange={pasMax=>set({pasMax} as any)} placeholder="PAS maior" aria-label="PAS maior" />
+            <TextInput type="number" value={vitaisNumericos.padMax||''} onChange={padMax=>set({padMax} as any)} placeholder="PAD maior" aria-label="PAD maior" />
           </div>
+          <div className="mt-1 text-[10px] text-muted-foreground">{vitaisNumericos.pasMin&&vitaisNumericos.padMin?'PAM menor: '+Math.round((Number(vitaisNumericos.pasMin)+2*Number(vitaisNumericos.padMin))/3)+' mmHg':''}{vitaisNumericos.pasMax&&vitaisNumericos.padMax?' · PAM maior: '+Math.round((Number(vitaisNumericos.pasMax)+2*Number(vitaisNumericos.padMax))/3)+' mmHg':''}</div>
         </Field>
         <Field label="Temperatura"><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></Field>
         <Field label="Frequência respiratória"><TextInput type="number" value={s.fr} onChange={fr=>set({fr})} placeholder="irpm" /></Field>
-        <Field label="SpO₂"><TextInput type="number" value={s.spo2} onChange={spo2=>set({spo2})} placeholder="%" /></Field>
+        <Field label="SpO₂"><div className="grid grid-cols-2 gap-1"><TextInput type="number" min={0} max={100} value={vitaisNumericos.spo2Min||''} onChange={spo2Min=>set({spo2Min} as any)} placeholder="Mín. %" aria-label="Saturação mínima" /><TextInput type="number" min={0} max={100} value={vitaisNumericos.spo2Max||''} onChange={spo2Max=>set({spo2Max,spo2:spo2Max} as any)} placeholder="Máx. %" aria-label="Saturação máxima" /></div></Field>
       </div>
 
       {(s.fcManual||s.paManual)&&<button type="button" className="text-xs underline" onClick={()=>set({fcManual:false,paManual:false})}>Permitir atualização automática na próxima foto</button>}

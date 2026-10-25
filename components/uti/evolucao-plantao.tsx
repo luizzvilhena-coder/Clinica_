@@ -25,7 +25,7 @@ function informed(value?: string, fallback = 'NÃO INFORMADO') {
 
 function concordancia(value: string, sexo: LeitoState['sexo']) {
   const fem=sexo==='Feminino'
-  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA']]
+  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA'],['SEDADO','SEDADA'],['INTUBADO','INTUBADA'],['EXTUBADO','EXTUBADA'],['ORIENTADO','ORIENTADA'],['DESORIENTADO','DESORIENTADA'],['AGITADO','AGITADA'],['SONOLENTO','SONOLENTA'],['NORMOTÉRMICO','NORMOTÉRMICA'],['AFEBRIL','AFEBRIL']]
   let result=value.toUpperCase()
   for(const [masc,mulher] of pares) result=result.replaceAll(masc,fem?mulher:masc).replaceAll(mulher,fem?mulher:masc)
   return result.replaceAll('(A)','').replaceAll('[A]','')
@@ -70,7 +70,7 @@ function respiratoryText(s: LeitoState) {
   if (s.vmModo) parts.push('MODO '+s.vmModo.toUpperCase()+(lista.length?' ('+lista.join(', ')+')':''))
   else if(lista.length)parts.push('PARÂMETROS VM ('+lista.join(', ')+')')
   if (s.vmParams?.trim())parts.push(s.vmParams.trim().toUpperCase())
-  return parts.join(', ')
+  return parts.join(', ').replace(/, (MODO |PARÂMETROS VM)/,' EM $1')
 }
 
 function sedationText(s: LeitoState) {
@@ -113,7 +113,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s))
   sections.push(sedationText(s))
   if (s.dvaSim) {
-    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!x||( !x.conc&&!x.vazao))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):' (DOSE NÃO CALCULÁVEL: CONFERIR CONCENTRAÇÃO, VAZÃO E PESO)')+(x.vazao?' · '+x.vazao+' ML/H':'')]})
+    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!x||(!x.conc&&!x.vazao))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
     sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
@@ -122,6 +122,13 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   else controls.push('T AX MÁX NÃO INFORMADA')
   if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
   if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')
+  const v=s as LeitoState & {pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string}
+  const pam=(pas?:string,pad?:string)=>pas&&pad&&Number(pas)>0&&Number(pad)>0?Math.round((Number(pas)+2*Number(pad))/3):null
+  const pamMenor=pam(v.pasMin,v.padMin),pamMaior=pam(v.pasMax,v.padMax)
+  if(v.pasMin&&v.padMin)controls.push('PA MENOR '+v.pasMin+'/'+v.padMin+' MMHG'+(pamMenor!==null?' (PAM '+pamMenor+' MMHG)':''))
+  if(v.pasMax&&v.padMax)controls.push('PA MAIOR '+v.pasMax+'/'+v.padMax+' MMHG'+(pamMaior!==null?' (PAM '+pamMaior+' MMHG)':''))
+  if(v.spo2Min||v.spo2Max)controls.push('SPO2 '+[v.spo2Min,v.spo2Max].filter(Boolean).join('–')+'%')
+  if(!s.febreSim&&!s.hipotermiaSim&&s.temp)controls.splice(2,0,'AFEBRIL')
   sections.push('AOS CONTROLES: ' + controls.join(', '))
   const alertasHidricos=alertaRestricaoHidrica(s)
   if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
@@ -140,7 +147,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
   const periodo=s.p6Integracoes?.diureseHoras
   if(s.svdDebito&&via==='SVD'&&periodo)urine+=' EM '+periodo+'H'
-  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo?' EM '+periodo+'H':'')
+  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo&&!s.svdDebito?' EM '+periodo+'H':'')
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
   sections.push(urine)
   if(s.hdSim){
@@ -157,7 +164,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   const nutrition: string[] = []
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
   nutrition.push(glucoseText(s))
-  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim() ? ', ASPECTO: ' + s.evacAspecto.trim().toUpperCase() : ''))
+  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim()&&!/^(NORMAIS?|NORMAL)$/i.test(s.evacAspecto.trim()) ? ' ' + s.evacAspecto.trim().toUpperCase() : ''))
   else if (s.evac === 'nao') nutrition.push('SEM REGISTRO DE EVACUAÇÕES NO PERÍODO')
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
@@ -218,7 +225,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+unrecognized.join('; ').toUpperCase())
   // Normal measurements are intentionally omitted from the narrative.
 
-  return concordancia(sections.join('. ') + '.',s.sexo)
+  return concordancia(sections.join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:') + '.',s.sexo)
 }
 
 export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number) {

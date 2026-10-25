@@ -274,6 +274,12 @@ export type LeitoState = {
   paManual?: boolean
   fr: string
   spo2: string
+  spo2Min?: string
+  spo2Max?: string
+  pasMin?: string
+  padMin?: string
+  pasMax?: string
+  padMax?: string
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
