@@ -12,7 +12,7 @@ const ul=(a:string[],vazio='—')=>a.length?'<ul>'+a.map(x=>'<li>'+e(preserveCod
 const dataCurta=(iso:string)=>iso?dataExt(iso):''
 const linhaLab=(s:LeitoState,_hoje:string)=>{
  const historico=[...(s.labHistory||[])].filter(x=>x.date).sort((a,b)=>b.date.localeCompare(a.date))
- if(historico.length)return historico.map(x=>dataExt(x.date)+' — '+(x.text||Object.entries(x.values||{}).map(([k,v])=>k+': '+v).join(', '))).join(' / ')
+ if(historico.length){const x=historico[0];return dataExt(x.date)+' — '+(x.text||Object.entries(x.values||{}).map(([k,v])=>k+': '+v).join(', '))}
  return (s.outrosLaboratorios||'').trim()
 }
 const linhaImagem=(s:LeitoState)=>{
