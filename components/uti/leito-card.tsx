@@ -314,7 +314,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
               const raw=localStorage.getItem('uti-painel:server-base-'+numero)
               if(raw)base=normalizarLeito(JSON.parse(raw))
             }catch{}
-            if(base){
+            if(base && remote?.dados){
               // Só republicar campos modificados localmente desde a última
               // versão confirmada, preservando mudanças de outros dispositivos.
               const merged=mesclarAlteracoesLocais(base,stateRef.current,remoto)
@@ -372,7 +372,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           }
           setSyncStatus('salvo')
         }
-      }catch{if(!cancelled)setSyncStatus('erro')}
+      }catch(e){if(!cancelled){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
     }
     void pull()
     const poll=window.setInterval(()=>{void pull()},1500)
@@ -401,7 +401,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       if(seq!==editSeqRef.current)return false
       const versao=Number(remote.versao)
       const remoto=normalizarLeito(remote.dados)
-      if(!recuperarSubstituindoRef.current && versao!==versionRef.current){
+      // Um leito removido do banco é uma criação nova: nunca mesclar seu paciente pendente com um registro remoto vazio.
+      if(!recuperarSubstituindoRef.current && versao!==versionRef.current && remote?.dados){
         let base=serverSnapshotRef.current
         if(!base){
           try{
@@ -760,7 +761,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
             <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
-            {syncStatus==='erro'&&<span role="alert" title="Falha ao salvar — confira a conexão" aria-label="Falha ao salvar" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white">!</span>}
+            {syncStatus==='erro'&&<button type="button" title={syncErro||'Falha ao salvar'} aria-label="Ver motivo da falha e tentar novamente" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white" onClick={()=>{window.alert('LEITO '+String(numero).padStart(2,'0')+' — NÃO SALVO\\n\\n'+(syncErro||'Falha de comunicação com o banco. Dados locais preservados.')+'\\n\\nO aplicativo tentará salvar novamente. Não feche esta aba.');void sincronizarLeito()}}>!</button>}
             {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
             {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}
             {trocaAtb&&<span title="Troca de antibiótico" aria-label="Troca de antibiótico" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">A</span>}
