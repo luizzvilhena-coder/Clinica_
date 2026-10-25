@@ -58,8 +58,8 @@ function respiratoryText(s: LeitoState) {
   parts.push(interfaceName === 'iot' ? 'EM IOT + VM' : 'EM TQT + VM')
   if (s.vmAcoplado) parts.push('ACOPLADO(A)')
   if (s.vmSincronico) parts.push('SINCRÔNICO(A)')
-  if (s.vmModo) parts.push('MODO ' + s.vmModo.toUpperCase())
-  if (s.vmParams) parts.push(s.vmParams.toUpperCase())
+  if (s.vmModo) parts.push('MODO ' + s.vmModo.toUpperCase() + (s.vmModo.toUpperCase().includes('PSV') && s.vmParams?.trim() ? ' (' + s.vmParams.trim().toUpperCase() + ')' : ''))
+  if (s.vmParams && !s.vmModo.toUpperCase().includes('PSV')) parts.push(s.vmParams.toUpperCase())
   return parts.join(', ')
 }
 
@@ -145,7 +145,7 @@ function evolutionText(s: LeitoState, dataPlantao: string) {
   const nutrition: string[] = []
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
   nutrition.push(glucoseText(s))
-  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES')
+  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim() ? ', ASPECTO: ' + s.evacAspecto.trim().toUpperCase() : ''))
   else if (s.evac === 'nao') nutrition.push('SEM REGISTRO DE EVACUAÇÕES NO PERÍODO')
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
