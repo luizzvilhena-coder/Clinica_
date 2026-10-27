@@ -289,6 +289,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           // Não descartar os dados do médico enquanto ainda há alterações pendentes.
           if(dirtyRef.current){setSyncStatus('erro');return}
           generationRef.current=Number(remote.geracao)
+          // Guardar a última cópia local antes de aceitar a troca de geração.
+          try{const atual=stateRef.current;if(atual?.nomeCompleto?.trim())localStorage.setItem('uti-painel:resgate-'+numero,JSON.stringify({dados:atual,em:Date.now(),motivo:'geracao'}))}catch{}
           removeLeito(numero)
           localStorage.removeItem('uti-painel:modified-'+numero)
           localStorage.removeItem('uti-painel:pending-'+numero)
@@ -348,6 +350,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           versionRef.current=Number(remote.versao)||0
           const remoto=normalizarLeito(remote.dados)
           serverSnapshotRef.current=remoto
+          try{const anterior=stateRef.current;if(anterior?.nomeCompleto?.trim()&&JSON.stringify(anterior)!==JSON.stringify(remoto))localStorage.setItem('uti-painel:resgate-'+numero,JSON.stringify({dados:anterior,em:Date.now(),motivo:'atualizacao_remota'}))}catch{}
           setState(remoto)
           stateRef.current=remoto
           setSavedAt(Number(remote.saved_at))
@@ -362,6 +365,11 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           serverSnapshotRef.current=normalizarLeito(remote?.dados)
           // Servidor vazio não autoriza ressuscitar um registro do cache.
           if(!remote?.dados && !dirtyRef.current){
+            // Uma resposta vazia não deve destruir a última cópia de um paciente.
+            if(stateRef.current?.nomeCompleto?.trim()){
+              try{localStorage.setItem('uti-painel:resgate-'+numero,JSON.stringify({dados:stateRef.current,em:Date.now(),motivo:'servidor_vazio'}))}catch{}
+              setSyncErro('O banco retornou um leito vazio. Dados locais preservados para resgate; verifique o histórico antes de limpar.');setSyncStatus('erro');return
+            }
             removeLeito(numero)
             localStorage.removeItem('uti-painel:modified-'+numero)
             localStorage.removeItem('uti-painel:pending-'+numero)
