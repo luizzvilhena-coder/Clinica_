@@ -456,7 +456,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
   const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
   return (
-    <Section index={4} title="Profilaxias e Antibióticos">
+    <Section index={4} title={part==='profilaxias'?'Profilaxias':part==='atb-atual'?'Antibióticos atuais':'Profilaxias e Antibióticos'}>
       {(part==='tudo'||part==='profilaxias')&&<>
       <AvaliacaoProfilaxiasP6 s={s} update={update}/>
       <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">

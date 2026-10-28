@@ -20,12 +20,12 @@ function evolucaoDesdeProfilaxias(v?:string){
  const linhas=v.split(/\r?\n/)
  const inicio=linhas.findIndex(l=>/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?PROFILAXIAS?\b/i.test(l))
  if(inicio<0)return 'Não encontrei a seção “Profilaxias” nesta evolução salva.'
- let omitindo=false
+ let omitindo=true
  const saida:string[]=[]
  for(const linha of linhas.slice(inicio)){
   const secao=cabecalhoSecao(linha)
   if(secao){
-   if(/^(LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(secao.norm)){omitindo=true;continue}
+   if(/^(PROFILAXIAS?|LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(secao.norm)){omitindo=true;continue}
    omitindo=false
   }
   if(!omitindo)saida.push(linha)
@@ -78,7 +78,7 @@ export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirC
   ['Glicemia',s?.glicemiaValor||s?.glicemia]
  ]
  const evolucaoResumo=evolucaoDesdeProfilaxias(evolucao?.evolucao)
- return <aside aria-label="Resumo clínico do leito" style={{top:topo,maxHeight:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-w-0 self-start space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:block">
+ return <aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-w-0 self-start space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:block">
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataBr(evolucao?.data)} conteudo={evolucaoResumo}/>
