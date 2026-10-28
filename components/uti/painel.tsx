@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, pontuacaoSaps3, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
@@ -34,7 +34,7 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
 ] as const
 
-type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'profilaxiaSim'|'profilaxiaNao'}
+type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'saps'|'profilaxiaSim'|'profilaxiaNao'}
 const CORES_BADGES_P6={
  sedacao:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',
  dva:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
@@ -42,6 +42,7 @@ const CORES_BADGES_P6={
  dieta:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',
  atb:'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
  oxigenio:'border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100',
+ saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',
  profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',
  profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
 }
@@ -55,6 +56,12 @@ function dataAtbP6(v?:string){
 }
 function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  if(!s||!s.nomeCompleto?.trim()&&!s.iniciais?.trim()&&!s.diag?.trim())return []
+ if(id==='saps3'){
+  const pontos=pontuacaoSaps3(s)
+  if(pontos===null)return []
+  const mortalidade=(100/(1+Math.exp(-(-20.9447434+Math.log(pontos+1)*4.894223)))).toFixed(1).replace('.',',')
+  return [{label:`${pontos} pts · ${mortalidade}% mortalidade`,kind:'saps' as const}]
+ }
  if(id==='3'){
   const ativas=SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const}))
   if(ativas.length)return ativas
@@ -90,6 +97,26 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  return []
 }
 
+function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|undefined{
+ if(!dados)return dados
+ const registros=(dados as LeitoState&{evolucoesEstruturadasP6?:{data?:string;evolucao?:string}[]}).evolucoesEstruturadasP6
+ if(!Array.isArray(registros))return dados
+ const perfil=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?PROFILAXIAS?\b/i
+ const secaoSeguinte=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS?\s+PREVIOS?|ANTIBIOTICOS\s+PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i
+ const evolucoesEstruturadasP6=registros.map(registro=>{
+  if(!registro?.evolucao)return registro
+  let removendoPerfil=false
+  const linhas=registro.evolucao.split(/\r?\n/)
+  const filtradas:string[]=[]
+  for(const linha of linhas){
+   if(perfil.test(linha)){removendoPerfil=true;continue}
+   if(removendoPerfil&&secaoSeguinte.test(linha.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))removendoPerfil=false
+   if(!removendoPerfil)filtradas.push(linha)
+  }
+  return {...registro,evolucao:filtradas.join('\n')}
+ })
+ return {...dados,evolucoesEstruturadasP6} as LeitoState
+}
 export function Painel() {
   const premium=usePremium()
   const carrosselRef = useRef<HTMLElement | null>(null)
@@ -459,10 +486,17 @@ export function Painel() {
       }
     }, 180)
   }
+  const marcarTopicoVisual=(id:string,numero=leitoAtivo??1)=>{
+    setTopicoAtivo(id)
+    const raiz=document.querySelector('.p6-nextpep-shell')
+    raiz?.querySelectorAll('.p6-last-selected').forEach(el=>el.classList.remove('p6-last-selected'))
+    raiz?.querySelector(`[data-p6-nav-topic="${id}"]`)?.classList.add('p6-last-selected')
+    raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
+  }
   const abrirTopicoLateral=(id:string)=>{
     const numero=leitoAtivo??1
     if(leitoAtivo!==numero)setLeitoAtivo(numero)
-    setTopicoAtivo(id)
+    marcarTopicoVisual(id,numero)
     window.setTimeout(()=>{
       const alvo=document.getElementById('leito-'+numero+'-topico-'+id) as HTMLDetailsElement|null
       if(!alvo)return
@@ -508,8 +542,17 @@ export function Painel() {
     }, mesmoLeito ? 0 : 90)
   }
 
+  const dadosResumoLateral=evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo??1])
+  const estiloShell={zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
-    <div className={`p6-nextpep-shell min-h-dvh bg-background ${paleta==='azul'?'p6-classic-blue':''}`} style={{ zoom: `${escala}%` }}>
+    <div className={`p6-nextpep-shell min-h-dvh bg-background ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
+      <style>{`        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .13),0 0 6px 1px rgb(8 127 148 / .07)}}
+        .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 3.8s ease-in-out infinite!important}
+        @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
+        .p6-nextpep-shell aside[aria-label="Navegação dos tópicos"],.p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]{top:var(--p6-aside-top)!important;height:calc(var(--p6-effective-height) - var(--p6-aside-top) - 8px)!important;max-height:none!important}
+        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section{flex:0 0 auto!important;min-height:max-content!important}
+        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section .grid{flex:0 0 auto!important;min-height:auto!important;grid-auto-rows:auto!important}
+        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section p{flex:0 0 auto!important;min-height:auto!important;overflow:visible!important}`}</style>
       <header ref={cabecalhoRef} className="p6-header sticky top-0 z-40 w-full overflow-hidden text-white shadow-lg">
         <div className="mx-auto w-full max-w-none px-2 py-1.5 sm:px-3 sm:py-2.5 lg:px-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
@@ -595,15 +638,15 @@ export function Painel() {
 
         </div>}
         <div className={modoLeitos==='navegacao'?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(280px,22fr)_minmax(0,78fr)] xl:grid-cols-[minmax(300px,22fr)_minmax(0,48fr)_minmax(300px,30fr)]':'contents'}>
-          {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-3 shrink-0 text-sm font-extrabold tracking-wide">TÓPICOS DO LEITO {String(leitoAtivo??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.map(t=>{const badges=badgesTopicoP6(estadosLeitos[leitoAtivo??1],t.id);return <button type="button" key={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`mb-2 flex min-h-10 w-full flex-1 items-center rounded-md border px-3 py-3 text-left text-[14px] leading-snug font-bold ${topicoAtivo===t.id?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><span>{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex rounded border px-2 py-1 text-[12px] font-bold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
-        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??1)+'-topico-'))setTopicoAtivo(details.id.split('-topico-')[1])}} aria-label="Leitos" className={modoLeitos==='navegacao'?"w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm":modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
+          {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-3 shrink-0 text-sm font-extrabold tracking-wide">TÓPICOS DO LEITO {String(leitoAtivo??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.map(t=>{const badges=badgesTopicoP6(estadosLeitos[leitoAtivo??1],t.id);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`mb-2 flex min-h-10 w-full flex-1 items-center rounded-md border px-3 py-3 text-left text-[14px] leading-snug font-bold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><span>{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex rounded border px-2 py-1 text-[12px] font-bold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
+        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??1)+'-topico-'))marcarTopicoVisual(details.id.split('-topico-')[1].split('-')[0],leitoAtivo??1)}} aria-label="Leitos" className={modoLeitos==='navegacao'?"w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm":modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.filter(n=>modoLeitos!=='navegacao'||n===(leitoAtivo??1)).map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?'w-full min-w-0':modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard premium={premium} key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?estadosLeitos[next]?.iniciais??loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
           </div>
         ))}
         </section>
-        {modoLeitos==='navegacao'&&<ResumoClinicoLateral numero={leitoAtivo??1} dados={estadosLeitos[leitoAtivo??1]} topo={alturaCabecalho+alturaBarraLeitos+8} onAbrirEvolucao={()=>abrirTopicoLateral('18')} onAbrirControles={()=>abrirTopicoLateral('7')}/>}
+        {modoLeitos==='navegacao'&&<ResumoClinicoLateral numero={leitoAtivo??1} dados={dadosResumoLateral} topo={alturaCabecalho+alturaBarraLeitos+8} onAbrirEvolucao={()=>abrirTopicoLateral('18')} onAbrirControles={()=>abrirTopicoLateral('7')}/>}
         </div>
         </div>
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
