@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, todayISO, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
@@ -43,10 +43,23 @@ const CORES_BADGES_P6={
  atb:'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
  oxigenio:'border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100',
 }
+function dataAtbP6(v?:string){
+ if(!v?.trim())return ''
+ const iso=v.match(/^(\d{4})-(\d{2})-(\d{2})/)
+ if(iso)return iso[3]+'/'+iso[2]
+ const br=v.match(/^(\d{1,2})\/(\d{1,2})/)
+ if(br)return br[1].padStart(2,'0')+'/'+br[2].padStart(2,'0')
+ return v.replace(/[^\d/]/g,'')
+}
 function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  if(!s||!s.nomeCompleto?.trim()&&!s.iniciais?.trim()&&!s.diag?.trim())return []
- if(id==='3')return SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao'}))
- if(id==='4')return DVAS.filter(x=>!!(s.dva?.[x.k]?.conc||s.dva?.[x.k]?.vazao)).map(x=>({label:x.n,kind:'dva'}))
+ if(id==='3'){
+  const ativas=SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const}))
+  if(ativas.length)return ativas
+  const glasgow=glasgowTotal(s)
+  return [{label:glasgow===null?'Glasgow —':`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]
+ }
+ if(id==='4')return DVAS.filter(x=>!!(s.dva?.[x.k]?.conc||s.dva?.[x.k]?.vazao)).map(x=>({label:x.n,kind:'dva' as const}))
  if(id==='5'){
   const itens=[
    s.cvcSim?'CVC':'',s.sngSim?'SNG':'',s.svdSim?'SVD':'',
@@ -54,17 +67,23 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
    ...(s.drenoSim&&s.drenos?.length?['Dreno']:[]),
    ...(s.outrosDispositivosSim?(s.outrosDispositivos||[]).filter(Boolean):[])
   ].filter(Boolean)
-  return itens.map(label=>({label,kind:'dispositivos'}))
+  return itens.map(label=>({label,kind:'dispositivos' as const}))
  }
  if(id==='2'){
-  if(!s.o2Sim)return [{label:'Ar ambiente',kind:'oxigenio'}]
+  if(!s.o2Sim)return [{label:'Ar ambiente',kind:'oxigenio' as const}]
   const via=s.o2Interface==='iot'?'TOT':s.o2Interface==='tqt'?'TQT':s.o2Interface||'O₂ suplementar'
   const vm=(s.o2Interface==='iot'||s.o2Interface==='tqt')&&(s.vmAcoplado||!!s.vmModo?.trim())
   const label=vm?`${via} + VM${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Litros?.trim()&&(s.o2Interface==='MNR'||s.o2Interface==='Cateter Nasal')?`${via} · ${s.o2Litros} L/min`:via
-  return [{label,kind:'oxigenio'}]
+  return [{label,kind:'oxigenio' as const}]
  }
- if(id==='6')return s.dietaVia?.trim()?[{label:s.dietaVia.trim(),kind:'dieta'}]:[]
- if(id==='9')return (s.atbs||[]).map(x=>x.nome?.trim()).filter((x):x is string=>!!x).map(label=>({label,kind:'atb'}))
+ if(id==='6'){
+  const itens:BadgeClinicaP6[]=[]
+  if(s.dietaVia?.trim())itens.push({label:s.dietaVia.trim(),kind:'dieta'})
+  const hidratacao=s.hidroVia==='oral_gavagem'?'Hidratação oral':s.hidroVia==='venosa'?'Hidratação venosa':s.hidroVia==='ambas'?'Hidratação mista':''
+  if(hidratacao)itens.push({label:hidratacao,kind:'dieta'})
+  return itens
+ }
+ if(id==='9')return (s.atbs||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:[x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
  return []
 }
 

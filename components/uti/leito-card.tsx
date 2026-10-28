@@ -725,6 +725,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const primeiroNome=s.nomeCompleto?.trim().split(/\s+/)[0]||''
   const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const saps3Pontos=pontuacaoSaps3(s)
+  const mortalidadeSaps3=saps3Pontos===null?null:(100/(1+Math.exp(-(-20.9447434+Math.log(saps3Pontos+1)*4.894223)))).toFixed(1).replace('.',',')
   const bodyId = `leito-body-${numero}`
   const sectionProps = { s, set, update, confirmarSalvamento, hoje, numero, hospital, profissional }
   const procAmanha = procedimentoAmanha(s, hoje)
@@ -764,7 +765,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
             <span className="truncate text-lg font-extrabold tracking-wide sm:text-xl">{primeiroNome||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
             <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos:''}
+              HD: {s.diag || 'Sem diagnóstico'}{saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
