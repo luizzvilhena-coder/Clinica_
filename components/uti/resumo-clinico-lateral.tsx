@@ -33,18 +33,18 @@ function evolucaoDesdeProfilaxias(v?:string){
  return saida.join('\n').replace(/\n{3,}/g,'\n\n').trim()
 }
 function CartaoResumo({titulo,conteudo,complemento}:{titulo:string;conteudo?:string;complemento?:string}){
- return <section className="rounded-md border bg-background p-2">
-  <div className="mb-1 flex items-center justify-between gap-1"><h3 className="text-[11px] font-bold">{titulo}</h3>{complemento&&<span className="text-[9px] text-muted-foreground">{complemento}</span>}</div>
-  <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed">{texto(conteudo)}</p>
+ return <section className="rounded-md border bg-background p-3">
+  <div className="mb-1 flex items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
+  <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">{texto(conteudo)}</p>
  </section>
 }
 function CartaoLaboratorio({s}:{s:LeitoState}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date))
  const atual=historico[0]?.values||currentLab(s)
  const campos=LAB_FIELDS.filter(([key])=>atual[key])
- return <section className="rounded-md border bg-background p-2">
-  <div className="mb-1 flex items-center justify-between gap-1"><h3 className="text-[11px] font-bold">Laboratório · último</h3><span className="text-[9px] text-muted-foreground">{dataBr(historico[0]?.date)||'Atual'}</span></div>
-  {campos.length?<div className="flex flex-wrap gap-x-2 gap-y-1 text-[10px] leading-tight">{campos.map(([key,label])=><span key={key}><b>{label}</b> {atual[key]}</span>)}</div>:<p className="text-[10px] text-muted-foreground">Nenhum laboratório registrado.</p>}
+ return <section className="rounded-md border bg-background p-3">
+  <div className="mb-2 flex items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · último</h3><span className="text-xs font-medium text-muted-foreground">{dataBr(historico[0]?.date)||'Atual'}</span></div>
+  {campos.length?<div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] leading-snug">{campos.map(([key,label])=><span key={key}><b>{label}</b> {atual[key]}</span>)}</div>:<p className="text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
  </section>
 }
 function culturasComResultado(s:LeitoState){
@@ -64,8 +64,8 @@ function culturasComResultado(s:LeitoState){
 function CartaoCulturas({s}:{s:LeitoState}){
  const culturas=culturasComResultado(s)
  return <section className="rounded-md border bg-background p-2">
-  <h3 className="mb-1 text-[11px] font-bold">Culturas com resultado</h3>
-  {culturas.length?<div className="space-y-1 text-[10px] leading-tight">{culturas.map((item,i)=><p key={item+'-'+i} className="break-words">{item}</p>)}</div>:<p className="text-[10px] text-muted-foreground">Nenhuma cultura com resultado.</p>}
+  <h3 className="mb-2 text-sm font-extrabold">Culturas com resultado</h3>
+  {culturas.length?<div className="space-y-1.5 text-[13px] leading-snug">{culturas.map((item,i)=><p key={item+'-'+i} className="break-words">{item}</p>)}</div>:<p className="text-xs text-muted-foreground">Nenhuma cultura com resultado.</p>}
  </section>
 }
 export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirControles}:{numero:number;dados?:LeitoState|null;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void}){
@@ -78,13 +78,13 @@ export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirC
   ['Glicemia',s?.glicemiaValor||s?.glicemia]
  ]
  const evolucaoResumo=evolucaoDesdeProfilaxias(evolucao?.evolucao)
- return <aside aria-label="Resumo clínico do leito" style={{top:topo,maxHeight:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-w-0 self-start space-y-2 overflow-y-auto rounded-lg border bg-card p-2 xl:block">
-  <div className="flex items-center justify-between gap-2"><div><p className="text-xs font-extrabold">RESUMO CLÍNICO</p><p className="text-[10px] text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-2 py-1 text-[10px] font-semibold" onClick={onAbrirEvolucao}>Abrir</button></div>
+ return <aside aria-label="Resumo clínico do leito" style={{top:topo,maxHeight:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-w-0 self-start space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:block">
+  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataBr(evolucao?.data)} conteudo={evolucaoResumo}/>
-   <section className="rounded-md border bg-background p-2"><div className="mb-2 flex items-center justify-between gap-1"><h3 className="text-[11px] font-bold">Sinais vitais</h3><button type="button" className="rounded border px-2 py-1 text-[10px]" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="grid grid-cols-2 gap-1">{sinais.map(([nome,valor])=><div key={nome} className="rounded border p-1.5"><p className="text-[9px] text-muted-foreground">{nome}</p><p className="break-words text-xs font-semibold">{valor?.trim()||'—'}</p></div>)}</div>
-    <p className="mt-1 text-[9px] text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
+   <section className="rounded-md border bg-background p-3"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+    <div className="grid grid-cols-2 gap-2">{sinais.map(([nome,valor])=><div key={nome} className="rounded border p-2"><p className="text-xs font-medium text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold">{valor?.trim()||'—'}</p></div>)}</div>
+    <p className="mt-2 text-[11px] text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
    <CartaoLaboratorio s={s}/>
    <CartaoCulturas s={s}/>
