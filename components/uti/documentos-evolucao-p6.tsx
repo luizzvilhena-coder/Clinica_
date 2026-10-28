@@ -22,8 +22,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  add('NOME COMPLETO:',s.nomeCompleto||s.iniciais||'')
  add('IDADE:',s.idade?String(s.idade)+' ANOS':'')
- const diagnosticos=[s.diag,s.diagSecundaria].filter(Boolean)
- add('HIPÓTESE DIAGNÓSTICA:',...diagnosticos)
+ add('HIPÓTESE DIAGNÓSTICA:',s.diag)
+ add('DIAGNÓSTICO SECUNDÁRIO:',s.diagSecundaria)
  add('ANTECEDENTES PESSOAIS:',s.antecedentes)
  add('ALERGIAS:',s.alergias)
 
