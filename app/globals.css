@@ -226,12 +226,18 @@
   color: #dc2626 !important;
   font-weight: 900 !important;
 }
-.p6-nextpep-shell .p6-last-open {
-  animation: p6-last-open-pulse 1.2s ease-out 1;
+.p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) {
+  animation: p6-last-open-pulse 3.8s ease-in-out infinite;
+}
+.p6-nextpep-shell details[id*="-topico-"].p6-last-open[open] {
+  animation: none;
 }
 @keyframes p6-last-open-pulse {
   0%,100% { box-shadow: 0 0 0 0 rgb(8 127 148 / 0); }
-  50% { box-shadow: 0 0 0 2px rgb(8 127 148 / 0.12); }
+  50% { box-shadow: 0 0 0 3px rgb(8 127 148 / 0.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) { animation: none; }
 }
 .p6-nextpep-shell .p6-pastel-red {
   border-color: #f2b8bd !important;
