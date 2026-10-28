@@ -3,7 +3,7 @@
 import type { LeitoState } from '@/lib/uti'
 import { currentLab, LAB_FIELDS } from '@/lib/lab-history'
 
-type RegistroEvolucao={data?:string;evolucao?:string;hda?:string}
+type RegistroEvolucao={data?:string;evolucao?:string;hda?:string;profissional?:string;turno?:string;salvoEm?:string}
 type RegistroAdmissao={data?:string;local?:string;texto?:string}
 type DadosResumo=LeitoState&{hdaP6?:string;admissoesP6?:RegistroAdmissao[];evolucoesEstruturadasP6?:RegistroEvolucao[];evolucoesClinicasP6?:{data?:string;texto?:string}[]}
 const dataBr=(v?:string)=>/^\d{4}-\d{2}-\d{2}/.test(v||'')?(v as string).slice(0,10).split('-').reverse().join('/'):v||''
@@ -60,7 +60,7 @@ function extrairBlocosResumo(v?:string):Record<BlocoResumo,string>{
 }
 function montarResumoNarrativo(s?:DadosResumo|null){
  if(!s)return undefined
- const registro=s.evolucoesEstruturadasP6?.at(-1)
+ const registro=s.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0]
  const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
  const textoFiltrado=evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao
  const blocos=extrairBlocosResumo(textoFiltrado)
@@ -119,7 +119,7 @@ function CartaoCulturas({s}:{s:LeitoState}){
 }
 export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirControles}:{numero:number;dados?:LeitoState|null;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void}){
  const s=dados as DadosResumo|undefined|null
- const evolucao=s?.evolucoesEstruturadasP6?.at(-1)
+ const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0]
  const sinais:[string,string|undefined][]=[
   ['PA',s?.pa],['FC',s?.fc],
   ['Diurese',s?.svdDebito?s.svdDebito+' ml':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined],

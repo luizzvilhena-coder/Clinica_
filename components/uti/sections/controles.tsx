@@ -54,7 +54,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       {!(premium||previewBuild)&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
       {(premium||previewBuild)&&origem==='fotos'&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
       {(premium||previewBuild)&&origem==='plantoes'&&(carregandoPlantoes?<p className="mt-2 text-xs text-muted-foreground">Carregando controles dos outros plantões…</p>:erroPlantoes?<p role="alert" className="mt-2 text-xs text-destructive">{erroPlantoes}</p>:<GraficoComparativoP6 snapshots={controlesPlantoes} />)}
-      <div className="p6-vitals-form grid gap-2 items-start [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))"}}>
+      <div className="p6-vitals-form grid gap-2 items-start [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))"}}>
         <details className="min-w-0 rounded-md border bg-background p-2">
           <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Frequência cardíaca <span className="font-normal text-muted-foreground">{s.fc||'·'}</span></span>{(!s.fc||(!vitaisNumericos.fcMin&&!vitaisNumericos.fcMax))&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
@@ -114,7 +114,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
       <div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div>
 
-      <div className="p6-lower-controls grid items-start gap-2 [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))"}}>
+      <div className="p6-lower-controls grid items-start gap-2 [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))"}}>
         <details className="min-w-0 rounded-md border bg-background p-2">
           <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Glicemia <span className="font-normal text-muted-foreground">{vitaisNumericos.glicemiaMax||vitaisNumericos.glicemiaMin||'·'}</span></span>{(!(vitaisNumericos.glicemiaMin||vitaisNumericos.glicemiaMax||s.glicemiaValor)||!s.glicemia||s.glicemia==='Sem registro de glicemias')&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
