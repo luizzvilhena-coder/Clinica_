@@ -27,7 +27,7 @@ export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirC
   ['PA',s?.pa],['FC',s?.fc],['FR',s?.fr],['SpO₂',s?.spo2],['Temperatura',s?.temp],
   ['Glicemia',s?.glicemiaValor||s?.glicemia]
  ]
- return <aside aria-label="Resumo clínico do leito" style={{top,maxHeight:`calc(100dvh - ${top+8}px)`}} className="sticky hidden min-w-0 self-start space-y-2 overflow-y-auto rounded-lg border bg-card p-2 xl:block">
+ return <aside aria-label="Resumo clínico do leito" style={{top:topo,maxHeight:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-w-0 self-start space-y-2 overflow-y-auto rounded-lg border bg-card p-2 xl:block">
   <div className="flex items-center justify-between gap-2"><div><p className="text-xs font-extrabold">RESUMO CLÍNICO</p><p className="text-[10px] text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-2 py-1 text-[10px] font-semibold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="HDA" complemento={dataBr(s.hdaDataP6)} conteudo={s.hdaP6}/>
