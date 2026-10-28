@@ -28,7 +28,7 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Dispositivos'}, {id:'6',nome:'Dieta e hidratação'},
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e culturas'},
-  {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos atuais'}, {id:'10',nome:'Prescrição'},
+  {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'}, {id:'10',nome:'Prescrição'},
   {id:'17',nome:'Exames de imagem'}, {id:'12',nome:'Problemas ativos'},
   {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de especialistas'},
   {id:'14',nome:'Condutas'}, {id:'15',nome:'Metas / plano de cuidado'},
@@ -94,7 +94,11 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   return itens
  }
  if(id==='9')return [{label:s.tevSim?'TEV ☑️':'TEV ✖',kind:s.tevSim?'profilaxiaSim' as const:'profilaxiaNao' as const},{label:s.lamgSim?'LAMG ☑️':'LAMG ✖',kind:s.lamgSim?'profilaxiaSim' as const:'profilaxiaNao' as const}]
- if(id==='21')return (s.atbs||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:[x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
+ if(id==='21'){
+  const atuais=(s.atbs||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:[x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
+  const previos=(s.atbsPrev||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:['Prévio: '+x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
+  return [...atuais,...previos]
+ }
  return []
 }
 

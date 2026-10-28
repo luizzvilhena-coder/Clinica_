@@ -54,9 +54,9 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       {!(premium||previewBuild)&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
       {(premium||previewBuild)&&origem==='fotos'&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
       {(premium||previewBuild)&&origem==='plantoes'&&(carregandoPlantoes?<p className="mt-2 text-xs text-muted-foreground">Carregando controles dos outros plantões…</p>:erroPlantoes?<p role="alert" className="mt-2 text-xs text-destructive">{erroPlantoes}</p>:<GraficoComparativoP6 snapshots={controlesPlantoes} />)}
-      <div className="p6-vitals-form grid grid-cols-2 gap-1.5 items-start sm:grid-cols-3 lg:grid-cols-5 [&>*]:min-w-0">
+      <div className="p6-vitals-form grid gap-2 items-start [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))"}}>
         <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Frequência cardíaca <span className="font-normal text-muted-foreground">{s.fc||'·'}</span></summary>
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Frequência cardíaca <span className="font-normal text-muted-foreground">{s.fc||'·'}</span></span>{(!s.fc||(!vitaisNumericos.fcMin&&!vitaisNumericos.fcMax))&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={['Normocárdico','Taquicárdico','Bradicárdico','Picos taquicárdicos','Picos bradicárdicos'].map(gendered)} />
@@ -67,10 +67,9 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             </div>
           </div>
         </details>
-        {(!s.fc||(!vitaisNumericos.fcMin&&!vitaisNumericos.fcMax))&&<p role="alert" className="col-span-full -mt-1 text-[11px] font-semibold text-red-600">Faltam dados de frequência cardíaca.</p>}
 
         <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Pressão arterial <span className="font-normal text-muted-foreground">{s.pa||'·'}</span></summary>
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Pressão arterial <span className="font-normal text-muted-foreground">{s.pa||'·'}</span></span>{(!s.pa||(!vitaisNumericos.pasMin&&!vitaisNumericos.padMin&&!vitaisNumericos.pasMax&&!vitaisNumericos.padMax))&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={gendered(s.pa)} onChange={pa=>set({pa,paManual:true})} placeholder="Selecione..." options={['Normotenso','Hipotenso','Hipertenso','Picos hipotensivos','Picos hipertensivos','PA oscilante'].map(gendered)} />
@@ -84,12 +83,11 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             <p className="text-[10px] text-muted-foreground">{vitaisNumericos.pasMin&&vitaisNumericos.padMin?'PAM menor: '+Math.round((Number(vitaisNumericos.pasMin)+2*Number(vitaisNumericos.padMin))/3)+' mmHg':''}{vitaisNumericos.pasMax&&vitaisNumericos.padMax?' · PAM maior: '+Math.round((Number(vitaisNumericos.pasMax)+2*Number(vitaisNumericos.padMax))/3)+' mmHg':''}</p>
           </div>
         </details>
-        {(!s.pa||(!vitaisNumericos.pasMin&&!vitaisNumericos.padMin&&!vitaisNumericos.pasMax&&!vitaisNumericos.padMax))&&<p role="alert" className="col-span-full -mt-1 text-[11px] font-semibold text-red-600">Faltam dados de pressão arterial.</p>}
 
         <Field label="Temperatura"><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></Field>
 
         <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Frequência respiratória <span className="font-normal text-muted-foreground">{s.fr||'·'}</span></summary>
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Frequência respiratória <span className="font-normal text-muted-foreground">{s.fr||'·'}</span></span>{(!s.fr||!(s as any).frStatus)&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).frStatus||''} onChange={frStatus=>set({frStatus} as any)} placeholder="Selecione..." options={['Eupneico','Taquipneico','Bradipneico','Respiração irregular']} />
@@ -97,10 +95,9 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             <TextInput type="number" value={s.fr} onChange={fr=>set({fr})} placeholder="Frequência (irpm)" aria-label="Frequência respiratória" />
           </div>
         </details>
-        {(!s.fr||!(s as any).frStatus)&&<p role="alert" className="col-span-full -mt-1 text-[11px] font-semibold text-red-600">Faltam dados de frequência respiratória.</p>}
 
         <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Saturação de O₂ <span className="font-normal text-muted-foreground">{vitaisNumericos.spo2Max||vitaisNumericos.spo2Min||'·'}</span></summary>
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Saturação de O₂ <span className="font-normal text-muted-foreground">{vitaisNumericos.spo2Max||vitaisNumericos.spo2Min||'·'}</span></span>{(!(vitaisNumericos.spo2Min||vitaisNumericos.spo2Max)||!(s as any).spo2Status)&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).spo2Status||''} onChange={spo2Status=>set({spo2Status} as any)} placeholder="Selecione..." options={['Adequada','Hipoxemia leve','Hipoxemia moderada','Hipoxemia grave']} />
@@ -111,16 +108,15 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             </div>
           </div>
         </details>
-        {(!(vitaisNumericos.spo2Min||vitaisNumericos.spo2Max)||!(s as any).spo2Status)&&<p role="alert" className="col-span-full -mt-1 text-[11px] font-semibold text-red-600">Faltam dados de saturação de O₂.</p>}
       </div>
 
       {(s.fcManual||s.paManual)&&<button type="button" className="text-xs underline" onClick={()=>set({fcManual:false,paManual:false})}>Permitir atualização automática na próxima foto</button>}
       <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
       <div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div>
 
-      <div className="p6-lower-controls grid grid-cols-2 sm:grid-cols-3 items-start gap-2 [&>*]:min-w-0">
+      <div className="p6-lower-controls grid items-start gap-2 [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))"}}>
         <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="cursor-pointer text-xs font-semibold">Glicemia <span className="font-normal text-muted-foreground">{vitaisNumericos.glicemiaMax||vitaisNumericos.glicemiaMin||'·'}</span></summary>
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Glicemia <span className="font-normal text-muted-foreground">{vitaisNumericos.glicemiaMax||vitaisNumericos.glicemiaMin||'·'}</span></span>{(!(vitaisNumericos.glicemiaMin||vitaisNumericos.glicemiaMax||s.glicemiaValor)||!s.glicemia||s.glicemia==='Sem registro de glicemias')&&<span role="alert" className="shrink-0 text-[10px] font-bold text-red-600">Faltam dados</span>}</summary>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput
@@ -136,7 +132,6 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             </div>
           </div>
         </details>
-        {(!(vitaisNumericos.glicemiaMin||vitaisNumericos.glicemiaMax||s.glicemiaValor)||!s.glicemia||s.glicemia==='Sem registro de glicemias')&&<p role="alert" className="col-span-full -mt-1 text-[11px] font-semibold text-red-600">Faltam dados de glicemia.</p>}
         <div className="min-w-0">
         <Segmented
           label="Evacuações"
