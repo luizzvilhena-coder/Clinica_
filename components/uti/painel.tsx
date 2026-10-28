@@ -190,8 +190,14 @@ export function Painel() {
     const turnoAutomatico=horaAtual>=7&&horaAtual<19?'Diurno':'Noturno'
     setHojeReal(hoje)
     const plantaoSalvo=loadPlantao()
-    setPlantao(plantaoSalvo?.data?{...plantaoSalvo,turno:plantaoSalvo.turno||turnoAutomatico}:{data:hoje,turno:turnoAutomatico})
-    const atualizarRelogio=()=>setRelogioLocal(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))
+    setPlantao(plantaoSalvo?.data?{...plantaoSalvo,data:hoje,turno:plantaoSalvo.turno||turnoAutomatico}:{data:hoje,turno:turnoAutomatico})
+    const atualizarRelogio=()=>{
+      const agora=new Date()
+      setRelogioLocal(agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))
+      const dataLocal=todayISO()
+      setHojeReal(anterior=>anterior===dataLocal?anterior:dataLocal)
+      setPlantao(anterior=>anterior.data===dataLocal?anterior:{...anterior,data:dataLocal})
+    }
     atualizarRelogio()
     const clockTimer=window.setInterval(atualizarRelogio,30000)
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
@@ -223,7 +229,12 @@ export function Painel() {
           const d=json.dados
           setHospital(localStorage.getItem('uti-painel:hospital')||d.hospital||'')
           setSetor(d.setor==='Enfermaria'?'UTI':d.setor||'UTI')
-          if(d.plantao){setPlantao(d.plantao);savePlantao(d.plantao)}
+          if(d.plantao){
+             // A data do banco pode ser de um plantão anterior; o PC determina o dia civil.
+             const plantaoLocal={...d.plantao,data:todayISO()}
+             setPlantao(anterior=>anterior.data===plantaoLocal.data&&anterior.turno===plantaoLocal.turno?anterior:plantaoLocal)
+             savePlantao(plantaoLocal)
+           }
           localStorage.setItem('uti-painel:hospital',localStorage.getItem('uti-painel:hospital')||d.hospital||'')
           localStorage.setItem('uti-painel:setor',d.setor||'UTI')
         }
@@ -287,7 +298,7 @@ export function Painel() {
     salvarMeta({ hospital, setor: valor, plantao })
   }
 
-  const hoje = plantao.data || hojeReal
+  const hoje = hojeReal || plantao.data
 
   const transferir = async () => {
     const origem=Number(transferenciaOrigem), destino=Number(transferenciaDestino)
