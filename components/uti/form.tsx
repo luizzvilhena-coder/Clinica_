@@ -6,10 +6,8 @@ import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const upperCompletedWords=(value:string)=>value.replace(/\S+(?=\s)/gu,word=>word.toLocaleUpperCase('pt-BR'))
-
 const controlBase =
-  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal italic uppercase text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal italic text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -28,7 +26,7 @@ export function Field({
   const showRequired=currentValue===undefined?visitedEmpty:String(currentValue??'').trim()===''
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
-      <span className="!text-lg font-bold uppercase text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
+      <span className="!text-lg font-bold text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
@@ -67,8 +65,6 @@ export function TextInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
-      onBlur={(e)=>{if(type==='text')onChange(e.target.value.toLocaleUpperCase('pt-BR'))}}
-      onKeyDown={(e)=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, 'h-10', className)}
     />
     {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value}>Limpar</button>}
@@ -96,8 +92,6 @@ export function TextArea({
       aria-label={ariaLabel}
       rows={compact ? 2 : 3}
       onChange={(e) => onChange(e.target.value)}
-      onBlur={(e)=>onChange(e.target.value.toLocaleUpperCase('pt-BR'))}
-      onKeyDown={(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}}
       className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
@@ -170,7 +164,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-base font-normal italic uppercase transition-colors',
+                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-base font-normal italic transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -252,7 +246,7 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-w-0 min-h-10 cursor-pointer items-start gap-2 text-base font-normal italic uppercase">
+    <label className="flex min-w-0 min-h-10 cursor-pointer items-start gap-2 text-base font-normal italic">
       <input
         type="checkbox"
         checked={checked}
@@ -277,7 +271,7 @@ export function Result({ tone = 'danger', children }: { tone?: 'danger' | 'succe
   return (
     <p
       className={cn(
-        'text-base font-normal italic uppercase tabular-nums',
+        'text-base font-normal italic tabular-nums',
         tone === 'danger' ? 'text-destructive' : 'text-success',
       )}
       aria-live="polite"
@@ -321,8 +315,8 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
   const exact=options.some(x=>x.toLowerCase()===q)
   const filtered=focused && q && !exact && value!==selected ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,8) : []
   const choose=(option:string)=>{
-    onChange(option.toUpperCase())
-    setSelected(option.toUpperCase())
+    onChange(option)
+    setSelected(option)
     setFocused(false)
     setActiveIndex(0)
   }
@@ -333,12 +327,6 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
       aria-activedescendant={filtered.length>0?listId+'-option-'+activeIndex:undefined}
       onFocus={()=>setFocused(true)}
       onBlur={e=>{
-        // Keep the controlled value identical to what was typed while the
-        // field is focused. Uppercasing on every keydown caused Chrome/tablet
-        // input composition to replay characters and appear duplicated.
-        const typed=e.currentTarget.value
-        const normalized=typed.toLocaleUpperCase('pt-BR')
-        if(typed!==normalized)onChange(normalized)
         setTimeout(()=>setFocused(false),120)
       }}
       onChange={e=>{setSelected('');setActiveIndex(0);onChange(e.target.value)}}
@@ -352,7 +340,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     {filtered.length>0 && <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
       {filtered.map((x,i)=><button id={listId+'-option-'+i} key={x} type="button" role="option" aria-selected={i===activeIndex}
         onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setActiveIndex(i)} onClick={()=>choose(x)}
-        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-base font-normal italic uppercase last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
+        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-base font-normal italic last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
     </div>}
   </div>
 }
