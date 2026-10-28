@@ -117,7 +117,12 @@ function CartaoCulturas({s}:{s:LeitoState}){
   {culturas.length?<div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto text-[13px] leading-snug">{culturas.map((item,i)=><p key={item+'-'+i} className="break-words">{item}</p>)}</div>:<p className="flex-1 text-xs text-muted-foreground">Nenhuma cultura com resultado.</p>}
  </section>
 }
-export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirControles}:{numero:number;dados?:LeitoState|null;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void}){
+function dataSalvamentoBr(v?:number|string){
+ if(v===undefined||v===null||v==='')return ''
+ const d=new Date(typeof v==='number'||/^\d+$/.test(String(v))?Number(v):String(v))
+ return Number.isNaN(d.getTime())?'':d.toLocaleDateString('pt-BR')
+}
+export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEvolucao,onAbrirControles}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void}){
  const s=dados as DadosResumo|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||''))[0]
  const sinais:[string,string|undefined][]=[
@@ -130,7 +135,7 @@ export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirC
  return <aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:flex">
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
-   <CartaoResumo titulo="Resumo clínico" complemento={dataBr(evolucao?.data)} conteudo={evolucaoResumo}/>
+   <CartaoResumo titulo="Resumo clínico" complemento={dataSalvamentoBr(dataSalvamento)||dataSalvamentoBr(evolucao?.salvoEm)||'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-3"><div className="mb-3 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-2">{sinais.map(([nome,valor])=><div key={nome} className="rounded border p-2"><p className="text-xs font-medium text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold">{valor?.trim()||'—'}</p></div>)}</div>
     <p className="mt-2 shrink-0 text-[11px] text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>

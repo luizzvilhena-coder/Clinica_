@@ -174,6 +174,7 @@ export function Painel() {
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
+  const [datasSalvamentoLeitos,setDatasSalvamentoLeitos]=useState<Record<number,number>>({})
   const [leitosCarregados,setLeitosCarregados]=useState(false)
   const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
   const [tentativaCarregamento,setTentativaCarregamento]=useState(0)
@@ -251,7 +252,7 @@ export function Painel() {
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
   }, [navegador, leitoSelecionado, leitoAtivo])
-  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
+  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   useEffect(()=>{
     let ativo=true
     const carregarLeitos=async()=>{
@@ -265,11 +266,21 @@ export function Painel() {
         const remoteGeracao=Number(json.geracao)||null
         const painelMudou=dbGeracaoRef.current!==null&&remoteGeracao!==null&&remoteGeracao!==dbGeracaoRef.current
         dbGeracaoRef.current=remoteGeracao
+        const linhasLeitos=json.leitos as Array<{numero:number;dados?:LeitoState;saved_at?:number|string|null}>
         setEstadosLeitos(prev=>{
           const next= painelMudou ? {} : {...prev}
-          for(const row of json.leitos as Array<{numero:number;dados?:LeitoState}>){
+          for(const row of linhasLeitos){
             if(!painelMudou&&revisaoLeitoRef.current[row.numero]>revisaoAoIniciar)continue
             if(Number.isInteger(row.numero)&&row.dados&&typeof row.dados==='object'&&Object.keys(row.dados).length>0)next[row.numero]=row.dados
+          }
+          return next
+        })
+        setDatasSalvamentoLeitos(prev=>{
+          const next=painelMudou?{}:{...prev}
+          for(const row of linhasLeitos){
+            if(!painelMudou&&revisaoLeitoRef.current[row.numero]>revisaoAoIniciar)continue
+            const salvoEm=Number(row.saved_at)
+            if(Number.isInteger(row.numero)&&Number.isFinite(salvoEm)&&salvoEm>0)next[row.numero]=salvoEm
           }
           return next
         })
@@ -651,7 +662,7 @@ export function Painel() {
           </div>
         ))}
         </section>
-        {modoLeitos==='navegacao'&&<ResumoClinicoLateral numero={leitoAtivo??1} dados={dadosResumoLateral} topo={alturaCabecalho+alturaBarraLeitos+8} onAbrirEvolucao={()=>abrirTopicoLateral('18')} onAbrirControles={()=>abrirTopicoLateral('7')}/>}
+        {modoLeitos==='navegacao'&&<ResumoClinicoLateral numero={leitoAtivo??1} dados={dadosResumoLateral} dataSalvamento={datasSalvamentoLeitos[leitoAtivo??1]} topo={alturaCabecalho+alturaBarraLeitos+8} onAbrirEvolucao={()=>abrirTopicoLateral('18')} onAbrirControles={()=>abrirTopicoLateral('7')}/>}
         </div>
         </div>
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
