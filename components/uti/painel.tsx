@@ -27,8 +27,8 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Dispositivos'}, {id:'6',nome:'Dieta e hidratação'},
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e culturas'},
   {id:'9',nome:'Profilaxias e ATB'}, {id:'10',nome:'Prescrição'},
-  {id:'11',nome:'Exames de imagem'}, {id:'12',nome:'Problemas ativos'},
-  {id:'13',nome:'Pendências'}, {id:'17',nome:'Avaliações de especialistas'},
+  {id:'17',nome:'Exames de imagem'}, {id:'12',nome:'Problemas ativos'},
+  {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de especialistas'},
   {id:'14',nome:'Condutas'}, {id:'15',nome:'Metas / plano de cuidado'},
   {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
 ] as const
@@ -508,7 +508,7 @@ export function Painel() {
         </nav>}
         {modoLeitos==='navegacao'&&<div className="col-span-2 flex flex-wrap gap-1.5 lg:hidden">
           <select aria-label="Navegar pelos tópicos do leito" className="min-w-0 flex-1 rounded border bg-background px-2 py-2 text-xs" value={topicoAtivo} onChange={e=>abrirTopicoLateral(e.target.value)}><option value="">Selecionar tópico</option>{TOPICOS_NAVEGACAO_P6.map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}</select>
-          {([{id:'13',nome:'Pendências'},{id:'17',nome:'Especialistas'},{id:'15',nome:'Metas'}] as const).map(t=><button type="button" key={t.id} onClick={()=>abrirTopicoLateral(t.id)} className="rounded border px-2 py-2 text-[10px] font-semibold">{t.nome}</button>)}
+          {([{id:'13',nome:'Pendências'},{id:'11',nome:'Especialistas'},{id:'15',nome:'Metas'}] as const).map(t=><button type="button" key={t.id} onClick={()=>abrirTopicoLateral(t.id)} className="rounded border px-2 py-2 text-[10px] font-semibold">{t.nome}</button>)}
         </div>}
         <div className={modoLeitos==='navegacao'?'col-span-2 grid w-full min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(135px,15%)_minmax(0,1fr)_minmax(145px,17%)]':'contents'}>
           {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" className="sticky top-[132px] hidden max-h-[calc(100dvh-150px)] self-start overflow-y-auto rounded-lg border bg-card p-2 lg:block"><p className="mb-2 text-xs font-extrabold">TÓPICOS DO LEITO {String(leitoAtivo??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.map(t=><button type="button" key={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`mb-1 block w-full rounded-md border px-2 py-2 text-left text-[11px] font-semibold ${topicoAtivo===t.id?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>{t.nome}</button>)}</aside>}
@@ -522,7 +522,7 @@ export function Painel() {
           {modoLeitos==='navegacao'&&<aside aria-label="Acompanhamento do leito" className="sticky top-[132px] hidden max-h-[calc(100dvh-150px)] self-start overflow-y-auto rounded-lg border bg-card p-2 lg:block">
             <p className="mb-2 text-xs font-extrabold">ACOMPANHAMENTO</p>
             <p className="mb-2 text-[10px] text-muted-foreground">LEITO {String(leitoAtivo??1).padStart(2,'0')} · {estadosLeitos[leitoAtivo??1]?.iniciais||'Paciente'}</p>
-            {([{id:'13',nome:'Pendências'},{id:'17',nome:'Avaliações de especialistas'},{id:'15',nome:'Metas / plano de cuidado'}] as const).map(t=><button type="button" key={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`mb-2 block w-full rounded-lg border px-2 py-3 text-left text-xs font-bold ${topicoAtivo===t.id?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>{t.nome}</button>)}
+            {([{id:'13',nome:'Pendências'},{id:'11',nome:'Avaliações de especialistas'},{id:'15',nome:'Metas / plano de cuidado'}] as const).map(t=><button type="button" key={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`mb-2 block w-full rounded-lg border px-2 py-3 text-left text-xs font-bold ${topicoAtivo===t.id?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>{t.nome}</button>)}
           </aside>}
         </div>
         </div>
