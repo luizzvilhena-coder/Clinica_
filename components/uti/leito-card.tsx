@@ -796,6 +796,14 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" disabled={arquivando} className="h-8 rounded-md border-2 border-[#056579] bg-[#056579] px-3 py-1 font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>void arquivar()}>{arquivando?'SALVANDO...':'💾 SALVAR PRONTUÁRIO · 60 DIAS'}</button>
             <button type="button" className="h-8 rounded-md border border-sky-500/50 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300" onClick={()=>{const detalhes=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel details');if(detalhes)detalhes.open=true;void listarHistorico().catch(e=>setHistoricoErro(e instanceof Error?e.message:'Histórico indisponível'))}}>Consultar histórico</button>
+            <button type="button" className="h-8 rounded-md border border-indigo-500/50 bg-indigo-500/10 px-2 py-1 font-semibold text-indigo-700 dark:text-indigo-300" onClick={()=>{
+              const identificacao=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null
+              if(!identificacao)return
+              identificacao.open=true
+              const importar=identificacao.querySelector<HTMLDetailsElement>('[data-p6-importar-admissao]')
+              if(importar)importar.open=true
+              window.setTimeout(()=>importar?.scrollIntoView({behavior:'smooth',block:'center'}),60)
+            }}>Importar admissão</button>
           </div>
           {historicoAviso&&<p role="status" className="mt-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
           <details className="mt-1">
