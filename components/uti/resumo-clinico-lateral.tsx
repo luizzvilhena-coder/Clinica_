@@ -3,7 +3,9 @@
 import type { LeitoState } from '@/lib/uti'
 import { currentLab, LAB_FIELDS } from '@/lib/lab-history'
 
-type RegistroEvolucao={data?:string;evolucao?:string}
+type RegistroEvolucao={data?:string;evolucao?:string;hda?:string}
+type RegistroAdmissao={data?:string;local?:string;texto?:string}
+type DadosResumo=LeitoState&{hdaP6?:string;admissoesP6?:RegistroAdmissao[];evolucoesEstruturadasP6?:RegistroEvolucao[];evolucoesClinicasP6?:{data?:string;texto?:string}[]}
 const dataBr=(v?:string)=>/^\d{4}-\d{2}-\d{2}/.test(v||'')?(v as string).slice(0,10).split('-').reverse().join('/'):v||''
 const texto=(v?:string)=>v?.trim()||'Nenhum registro salvo.'
 const normalizar=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
@@ -11,9 +13,9 @@ function cabecalhoSecao(linha:string){
  const m=linha.match(/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?([^:]{2,60}):(?:\s*(.*))?$/)
  if(!m)return null
  const label=m[1].trim(), norm=normalizar(label)
- const conhecido=/^(PROFILAXIAS?|ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA|LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(norm)
- const maiusculo=label===label.toLocaleUpperCase('pt-BR')
- return conhecido||maiusculo?{norm,tail:m[2]||''}:null
+ const conhecido=/^(PROFILAXIAS?|ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?|HDA|ADMISSAO|ADMISSOES|EVOLUCAO|EVOLUCOES|CONDUTA|CONDUTAS|LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(norm)
+
+ return conhecido?{norm,tail:m[2]||''}:null
 }
 function evolucaoDesdeProfilaxias(v?:string){
  if(!v?.trim())return undefined
@@ -33,6 +35,51 @@ function evolucaoDesdeProfilaxias(v?:string){
   if(!omitindo)saida.push(linha)
  }
  return saida.join('\n').replace(/\n{3,}/g,'\n\n').trim()||undefined
+}
+type BlocoResumo='atbPrev'|'hda'|'admissao'|'evolucao'|'conduta'|'ignorar'|'texto'
+function extrairBlocosResumo(v?:string):Record<BlocoResumo,string>{
+ const saida:Record<BlocoResumo,string[]>={atbPrev:[],hda:[],admissao:[],evolucao:[],conduta:[],ignorar:[],texto:[]}
+ let atual:BlocoResumo='texto'
+ if(!v?.trim())return Object.fromEntries(Object.entries(saida).map(([k,linhas])=>[k,''])) as Record<BlocoResumo,string>
+ for(const linha of v.split(/\r?\n/)){
+  const secao=cabecalhoSecao(linha)
+  if(secao){
+   if(/^PROFILAXIAS?\b/.test(secao.norm)||/^(LABORATORIO|PERFIL INFLAMATORIO|EXAME FISICO|EXAMES? DE IMAGEM|PENDENCIAS?)\b/.test(secao.norm))atual='ignorar'
+   else if(/^(ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?)\b/.test(secao.norm))atual='atbPrev'
+   else if(secao.norm==='HDA')atual='hda'
+   else if(/^ADMISSAO|^ADMISSOES/.test(secao.norm))atual='admissao'
+   else if(/^EVOLUCAO|^EVOLUCOES/.test(secao.norm))atual='evolucao'
+   else if(/^CONDUTA/.test(secao.norm))atual='conduta'
+   else atual='texto'
+   if(atual!=='ignorar'&&secao.tail)saida[atual].push(secao.tail)
+   continue
+  }
+  saida[atual].push(linha)
+ }
+ return Object.fromEntries(Object.entries(saida).map(([k,linhas])=>[k,linhas.join('\n').trim()])) as Record<BlocoResumo,string>
+}
+function montarResumoNarrativo(s?:DadosResumo|null){
+ if(!s)return undefined
+ const registro=s.evolucoesEstruturadasP6?.at(-1)
+ const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
+ const textoFiltrado=evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao
+ const blocos=extrairBlocosResumo(textoFiltrado)
+ const hda=s.hdaP6?.trim()||registro?.hda?.trim()||blocos.hda
+ const admissoesSalvas=(s.admissoesP6||[]).filter(item=>item.texto?.trim())
+ const admissoes=admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),item.local?.trim(),item.texto?.trim()].filter(Boolean).join(' · ')).join('\n'):blocos.admissao
+ const atbsSalvos=(s.atbsPrev||[]).filter(item=>item.nome?.trim()).map(item=>[item.nome.trim(),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
+ const atbsPrev=atbsSalvos||blocos.atbPrev
+ const evolucao=blocos.evolucao||blocos.texto
+ const condutasSalvas=(s.condutas||[]).map(item=>item.trim()).filter(Boolean).join('\n')
+ const conduta=condutasSalvas||blocos.conduta
+ const partes=[
+  atbsPrev?'ATBS PRÉVIOS:\n'+atbsPrev:'',
+  hda?'HDA:\n'+hda:'',
+  admissoes?'ADMISSÃO:\n'+admissoes:'',
+  evolucao?'EVOLUÇÃO:\n'+evolucao:'',
+  conduta?'CONDUTA:\n'+conduta:''
+ ].filter(Boolean)
+ return partes.join('\n\n')||undefined
 }
 function CartaoResumo({titulo,conteudo,complemento}:{titulo:string;conteudo?:string;complemento?:string}){
  return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-3">
@@ -71,7 +118,7 @@ function CartaoCulturas({s}:{s:LeitoState}){
  </section>
 }
 export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirControles}:{numero:number;dados?:LeitoState|null;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void}){
- const s=dados as (LeitoState&{evolucoesEstruturadasP6?:RegistroEvolucao[]})|undefined|null
+ const s=dados as DadosResumo|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.at(-1)
  const sinais:[string,string|undefined][]=[
   ['PA',s?.pa],['FC',s?.fc],
@@ -79,7 +126,7 @@ export function ResumoClinicoLateral({numero,dados,topo,onAbrirEvolucao,onAbrirC
   ['Balanço hídrico',s?.balanco],['Temperatura',s?.temp],
   ['Glicemia',s?.glicemiaValor||s?.glicemia]
  ]
- const evolucaoResumo=evolucaoDesdeProfilaxias(evolucao?.evolucao)
+ const evolucaoResumo=montarResumoNarrativo(s)
  return <aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:flex">
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
