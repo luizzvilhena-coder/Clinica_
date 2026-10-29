@@ -191,7 +191,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   if(!evolucao.trim() && salvaHoje)editarEvolucao(salvaHoje)
   setAba('evolucao')
  }
- const copiar=async()=>{const origem=avisarOrigem(ultima),completo=documentoCompleto();editarEvolucao('');try{await navigator.clipboard.writeText(completo);setAviso('EVOLUÇÃO COMPLETA COPIADA. O CAMPO DA EVOLUÇÃO DO DIA FOI MANTIDO EM BRANCO. '+origem)}catch{setAviso('EVOLUÇÃO COMPLETA GERADA PARA CÓPIA. O CAMPO DA EVOLUÇÃO DO DIA FOI MANTIDO EM BRANCO. '+origem)}}
+ const copiar=async()=>{const origem=avisarOrigem(ultima),completo=documentoCompleto();editarEvolucao(completo);try{await navigator.clipboard.writeText(completo);setAviso('EVOLUÇÃO COMPLETA GERADA E COPIADA PARA REVISÃO. '+origem)}catch{setAviso('EVOLUÇÃO COMPLETA GERADA PARA REVISÃO; COPIE O TEXTO DA CAIXA. '+origem)}}
  const abrirEditorPdf=()=>{
   const salvaHoje=historico.find(item=>item.data===hoje)?.evolucao||''
   const texto=salvaHoje.trim()||evolucao.trim()||evolutionText(st,hoje)

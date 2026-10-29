@@ -321,11 +321,11 @@ export type LeitoState = {
   /** Marcações SOS/ACM escolhidas para linhas editadas da prescrição. */
   prescEditadosMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Via, aprazamento e modo de administração para itens automáticos, indexados pelo texto original do tópico. */
-  prescEditadosDetalhes?: Record<string, { via?: string; aprazamento?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
+  prescEditadosDetalhes?: Record<string, { via?: string; aprazamento?: string; dose?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
   /** Marcações SOS/ACM para itens manuais, indexadas pela posição da linha. */
   prescManualMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Via, aprazamento e instrução de administração para cada medicamento manual. */
-  prescManualDetalhes?: Record<string, { via?: string; aprazamento?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
+  prescManualDetalhes?: Record<string, { via?: string; aprazamento?: string; dose?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
   /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
   prescOcultos?: string[]
   /** Acréscimos de medicamentos separados por data. */
@@ -819,6 +819,13 @@ export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):bo
 export function atualizarPrescricaoManual(s:LeitoState, linhas:string[]):LeitoState {
  return {...s,prescManual:linhas||[]}
 }
+const NOMES_PROFILAXIA_P6={tev:['Enoxaparina','Heparina não fracionada'],lamg:['Omeprazol','Pantoprazol','Famotidina']} as const
+export function nomeProfilaxiaAtual(valor:string,tipo:'tev'|'lamg'){
+ const limpo=String(valor||'').replace(/^\s*PROFILAXIA\s+(?:TEV|LAMG)\s*:\s*/i,'').trim()
+ const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+ return NOMES_PROFILAXIA_P6[tipo].find(nome=>normal(limpo).startsWith(normal(nome)))||limpo.split(/\s+[—–-]\s+/)[0].replace(/\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ui|g)\b.*$/i,'').trim()
+}
+
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
@@ -836,8 +843,8 @@ export function prescricaoAuto(s: LeitoState): string[] {
   }
   // O nome da categoria TEV/LAMG já está no tópico clínico; na prescrição,
   // manter somente o medicamento selecionado e seus ajustes.
-  if (s.tevSim && s.tevTxt.trim()) itens.push(s.tevTxt.trim())
-  if (s.lamgSim && s.lamgTxt.trim()) itens.push(s.lamgTxt.trim())
+  if (s.tevSim && s.tevTxt.trim()) itens.push(nomeProfilaxiaAtual(s.tevTxt,'tev'))
+  if (s.lamgSim && s.lamgTxt.trim()) itens.push(nomeProfilaxiaAtual(s.lamgTxt,'lamg'))
   if (s.atbSim) {
     for (const atb of s.atbs) {
       if (atb.nome) {
