@@ -327,10 +327,10 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   const rowH=Math.max(43,lines.length*21+13)
   if(y+rowH>750&&y>222){finishPage();startPage()}
   const itemSOS=/\b(?:SOS|SN|S\s*\/\s*N|SE NECESS[ÁA]RIO)\b/i.test(item)
-  ctx.fillStyle=itemSOS?'#334155':index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
-  ctx.strokeStyle=itemSOS?'#475569':'#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
+  ctx.fillStyle=itemSOS?'#e3eae8':index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
+  ctx.strokeStyle=itemSOS?'#a8b9b5':'#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
   cols.slice(1,-1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+rowH);ctx.stroke()})
-  ctx.fillStyle=itemSOS?'#fff':'#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+26)
+  ctx.fillStyle='#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+26)
   ctx.font=font(false,16);lines.forEach((line,j)=>ctx.fillText(line,cols[1]+10,y+25+j*21))
   ctx.font=font(false,13);ctx.fillText('________________________',cols[3]+10,y+26)
   y+=rowH
