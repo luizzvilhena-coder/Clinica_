@@ -1,5 +1,5 @@
-import {useState} from 'react'
 import { FotoClinica } from '../foto-clinica'
+import { ImportarProntuarioP6 } from '../importar-prontuario-p6'
 import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
@@ -16,15 +16,8 @@ function idadePelaData(data: string): string {
 }
 
 export function Identificacao({ s, set, update, hoje, espelho = false }: SectionProps & {espelho?:boolean}) {
-  const [textoImportado,setTextoImportado]=useState('')
-  const [sugestao,setSugestao]=useState<Record<string,string>|null>(null)
-  const extrair=()=>{
-    const obter=(padrao:RegExp)=>textoImportado.match(padrao)?.[1]?.trim()||''
-    const data=(valor:string)=>{const m=valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+'-'+m[2]+'-'+m[1]:/^\d{4}-\d{2}-\d{2}$/.test(valor)?valor:''}
-    setSugestao({nomeCompleto:obter(/(?:PACIENTE|NOME(?: COMPLETO)?)\s*:\s*([^\n]+)/i),prontuario:obter(/(?:PRONTU[AÁ]RIO|REGISTRO)\s*:\s*([^\n]+)/i),diag:obter(/(?:HD|HIP[OÓ]TESE DIAGN[OÓ]STICA|DIAGN[OÓ]STICO)\s*:\s*([^\n]+)/i),dataNascimento:data(obter(/(?:DN|DATA DE NASCIMENTO|NASCIMENTO)\s*:\s*([^\n]+)/i)),admissaoHospital:data(obter(/(?:DIH|ADMISS[AÃ]O HOSPITALAR)\s*:\s*([^\n]+)/i)),admissaoSetor:data(obter(/(?:ADMISS[AÃ]O NO SETOR)\s*:\s*([^\n]+)/i)),diagSecundaria:obter(/(?:DIAGN[OÓ]STICO SECUND[AÁ]RIO|HD SECUND[AÁ]RIA|HIP[OÓ]TESE SECUND[AÁ]RIA)\s*:\s*([^\n]+)/i),cid:obter(/\bCID(?:[- ]?10)?(?: PRINCIPAL)?\s*:\s*([A-Z]\d{2}(?:\.\d{1,2})?)/i),idade:obter(/\bIDADE\s*:\s*(\d{1,3})/i),alergias:obter(/\bALERGIAS?\s*:\s*([^\n]+)/i),antecedentes:obter(/\b(?:ANTECEDENTES(?: PESSOAIS)?|COMORBIDADES|APP)\s*:\s*([^\n]+)/i)})
-  }
   return (
-    <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><details data-p6-importar-admissao className="rounded border p-2"><summary className="cursor-pointer text-xs font-semibold">Importar admissão / identificação de evolução/prontuário (texto)</summary><div className="mt-2 space-y-2"><textarea aria-label="Colar evolução anterior ou prontuário" rows={5} value={textoImportado} onChange={e=>{setTextoImportado(e.target.value);setSugestao(null)}} placeholder="Cole o texto do prontuário..." className="w-full rounded border bg-background p-2 text-xs"/><button type="button" disabled={!textoImportado.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-40" onClick={extrair}>Interpretar identificação</button>{sugestao&&<div className="space-y-2">{Object.entries(sugestao).filter(([,v])=>v).map(([campo,valor])=><label key={campo} className="block text-xs">{campo}<input className="mt-1 w-full rounded border bg-background p-1.5" value={valor} onChange={e=>setSugestao(prev=>({...prev,[campo]:e.target.value}))}/></label>)}<button type="button" className="rounded border border-primary px-3 py-2 text-xs" onClick={()=>{const novo=Object.fromEntries(Object.entries(sugestao).filter(([,v])=>v.trim()));if(novo.dataNascimento)novo.idade=idadePelaData(novo.dataNascimento);update(st=>({...st,...novo}));setSugestao(null)}}>Confirmar preenchimento dos campos identificados</button></div>}</div></details><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
+    <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><ImportarProntuarioP6 s={s} update={update}/><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
       <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-2 gap-1.5 sm:grid-cols-4"}>
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>
