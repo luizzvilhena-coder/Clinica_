@@ -336,8 +336,10 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
           // pula para o próximo campo enquanto o usuário escolhe o remédio.
           e.preventDefault()
           e.stopPropagation()
-          if(!q)return
-          const match=filtered[activeIndex]||filtered[0]||options.find(option=>option.toLocaleLowerCase('pt-BR')===q)||options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(q))||options.find(option=>option.toLocaleLowerCase('pt-BR').includes(q))
+          const query=e.currentTarget.value.trim().toLocaleLowerCase('pt-BR')
+          if(!query)return
+          const sugestoes=options.filter(option=>option.toLocaleLowerCase('pt-BR').includes(query)).slice(0,8)
+          const match=sugestoes[activeIndex]||sugestoes[0]||options.find(option=>option.toLocaleLowerCase('pt-BR')===query)||options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(query))||options.find(option=>option.toLocaleLowerCase('pt-BR').includes(query))
           if(match)choose(match)
           return
         }
@@ -349,7 +351,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     {filtered.length>0 && <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
       {filtered.map((x,i)=><button id={listId+'-option-'+i} key={x} type="button" role="option" aria-selected={i===activeIndex}
         onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setActiveIndex(i)} onClick={()=>choose(x)}
-        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-base font-normal italic last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
+        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-sm font-normal italic last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
     </div>}
   </div>
 }

@@ -927,3 +927,11 @@
 .p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation: p6-last-open-pulse 3.8s ease-in-out infinite !important; }
 @media (prefers-reduced-motion: reduce) { .p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation:none !important; } }
 .p6-nextpep-shell [data-p6-viewer="true"] [id^="leito-body-"] a { pointer-events:none; }
+
+/* Resumo no celular: deixa os cartões crescerem com o conteúdo e mantém laboratório/culturas legíveis. */
+@media (max-width: 1279px) {
+  .p6-nextpep-shell aside[aria-label="Resumo clínico do leito no celular"] { height:auto!important; max-height:none!important; min-height:0!important; overflow:visible!important; align-self:start!important; }
+  .p6-nextpep-shell aside[aria-label="Resumo clínico do leito no celular"] > section { flex:0 0 auto!important; height:auto!important; max-height:none!important; min-height:max-content!important; overflow:visible!important; }
+  .p6-nextpep-shell aside[aria-label="Resumo clínico do leito no celular"] p,
+  .p6-nextpep-shell aside[aria-label="Resumo clínico do leito no celular"] span { max-height:none!important; overflow:visible!important; overflow-wrap:anywhere!important; }
+}
