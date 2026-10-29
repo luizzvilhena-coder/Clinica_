@@ -67,14 +67,11 @@ function montarResumoNarrativo(s?:DadosResumo|null){
  const hda=(s.hdaP6?.trim()||registro?.hda?.trim()||blocos.hda||'').trim()
  const admissoesSalvas=(s.admissoesP6||[]).filter(item=>item.texto?.trim())
  const admissoes=(admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),item.local?.trim(),item.texto?.trim()].filter(Boolean).join(' · ')).join('\n'):blocos.admissao||'').trim()
- const evolucao=(blocos.evolucao||blocos.texto||'').trim()
- const condutasSalvas=(s.condutas||[]).map(item=>item.trim()).filter(Boolean).join('\n')
- const conduta=(condutasSalvas||blocos.conduta||'').trim()
+ const evolucao=(blocos.evolucao||'').trim()
  const partes=[
   hda?'HDA:\n'+hda:'',
   admissoes?'ADMISSÃO:\n'+admissoes:'',
-  evolucao?'EVOLUÇÃO:\n'+evolucao:'',
-  conduta?'CONDUTA:\n'+conduta:''
+  evolucao?'EVOLUÇÃO:\n'+evolucao:''
  ].filter(Boolean)
  return partes.join('\n\n')||undefined
 }
