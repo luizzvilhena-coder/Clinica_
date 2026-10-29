@@ -47,14 +47,40 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  ]
  add('CULTURAS:',...culturas)
 
- const dispositivos=[
-  s.cvcSim?['CVC',s.cvcTxt,s.cvcImplante?fmtDate(s.cvcImplante):''].filter(Boolean).join(' — '):'',
-  s.svdSim?['SVD',s.svdImplante?fmtDate(s.svdImplante):''].filter(Boolean).join(' — '):'',
-  s.sngSim?['SNG',s.sngImplante?fmtDate(s.sngImplante):''].filter(Boolean).join(' — '):'',
-  ...(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado).map(d=>[d.nome,d.local,d.data?fmtDate(d.data):''].filter(Boolean).join(' | ')),
-  (s.o2Interface==='iot'||s.o2Interface==='tqt')?[s.o2Interface==='iot'?'IOT':'TQT',s.viaAereaImplante?fmtDate(s.viaAereaImplante):''].filter(Boolean).join(' — '):''
- ]
- add('DISPOSITIVOS:',...dispositivos)
+ const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
+ const normalizarDispositivo=(nome:string)=>norm(nome).replace(/\bSONDA NASOGASTRICA\b/g,'SNG').replace(/\bSONDA NASOENTERAL\b/g,'SNE').replace(/\bTUBO OROTRAQUEAL\b/g,'TOT').replace(/\bIOT\b/g,'TOT')
+ const ladoDispositivo=(valor:string)=>{const v=norm(valor);return ['E','ESQ','ESQUERDO','ESQUERDA'].includes(v)?'ESQUERDO':['D','DIR','DIREITO','DIREITA'].includes(v)?'DIREITO':valor}
+ const ativosTopicos=registrosDispositivos.filter(d=>!d.retirado)
+ const ativosDispositivos=ativosTopicos.map(d=>{
+  const nome=normalizarDispositivo(d.nome)
+  const eDreno=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)
+  return {chave:nome+' '+(eDreno?ladoDispositivo(d.local||'SEM LADO'):'').toLocaleUpperCase('pt-BR'),texto:[d.nome,eDreno?ladoDispositivo(d.local||''):d.local,d.data?fmtDate(d.data):''].filter(Boolean).join(' — '),dreno:eDreno}
+ })
+ // Campos legados só são fallback quando o tópico ainda não tem registro.
+ // Registro retirado impede que o dispositivo reapareça como ativo.
+ const tipoJaRegistrado=(alvo:string)=>registrosDispositivos.some(d=>normalizarDispositivo(d.nome)===normalizarDispositivo(alvo))
+ const legadoAtivo:string[]=[]
+ if(s.cvcSim&&!tipoJaRegistrado('CVC'))legadoAtivo.push(['CVC',s.cvcTxt,s.cvcImplante?fmtDate(s.cvcImplante):''].filter(Boolean).join(' — '))
+ if(s.svdSim&&!tipoJaRegistrado('SVD'))legadoAtivo.push(['SVD',s.svdImplante?fmtDate(s.svdImplante):''].filter(Boolean).join(' — '))
+ if(s.sngSim&&!tipoJaRegistrado('SNG'))legadoAtivo.push(['SNG',s.sngImplante?fmtDate(s.sngImplante):''].filter(Boolean).join(' — '))
+ if((s.o2Interface==='iot'||s.o2Interface==='tqt')&&!tipoJaRegistrado(s.o2Interface==='iot'?'TOT':'TQT'))legadoAtivo.push([s.o2Interface==='iot'?'TOT':'TQT',s.viaAereaImplante?fmtDate(s.viaAereaImplante):''].filter(Boolean).join(' — '))
+ const contagemDrenos=new Map<string,number>()
+ for(const item of ativosDispositivos)if(item.dreno)contagemDrenos.set(item.chave,(contagemDrenos.get(item.chave)||0)+1)
+ const vistosDrenos=new Map<string,number>()
+ const linhasDispositivosAtivos=ativosDispositivos.map(item=>{
+  if(!item.dreno||contagemDrenos.get(item.chave)===1)return item.texto
+  const n=(vistosDrenos.get(item.chave)||0)+1;vistosDrenos.set(item.chave,n)
+  return item.texto+' ('+n+'/'+contagemDrenos.get(item.chave)+')'
+ })
+ const linhasDispositivosAtivosFinal=[...linhasDispositivosAtivos,...legadoAtivo]
+ if(linhasDispositivosAtivosFinal.length)add('DISPOSITIVOS:',...linhasDispositivosAtivosFinal)
+ const dispositivosPrevios=registrosDispositivos.filter(d=>Boolean(d.retirado)).map(d=>{
+  const nome=normalizarDispositivo(d.nome)
+  const local=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)?ladoDispositivo(d.local||''):d.local
+  const status=nome==='TOT'?'EXTUBADO EM '+fmtDate(d.retirado!):'RETIRADO EM '+fmtDate(d.retirado!)
+  return [d.nome,local,status].filter(Boolean).join(' — ')
+ })
+ if(dispositivosPrevios.length)add('DISPOSITIVOS PRÉVIOS:',...dispositivosPrevios)
 
  const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on).map(d=>{
   const v=s.sedo[d.k]

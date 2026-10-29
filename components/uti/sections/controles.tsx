@@ -131,7 +131,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       {(s.fcManual||s.paManual)&&<button type="button" className="text-xs underline" onClick={()=>set({fcManual:false,paManual:false})}>Permitir atualização automática na próxima foto</button>}
       <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
 
-      <div className="p6-lower-controls grid items-start gap-2 [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,360px),1fr))"}}>
+      <div className="p6-lower-controls grid grid-cols-2 items-start gap-2 [&>*]:min-w-0">
       <div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div>
         <div className="min-w-0">
         <Segmented

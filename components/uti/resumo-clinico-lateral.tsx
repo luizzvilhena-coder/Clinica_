@@ -64,12 +64,12 @@ function montarResumoNarrativo(s?:DadosResumo|null){
  const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
  const textoFiltrado=evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao
  const blocos=extrairBlocosResumo(textoFiltrado)
- const hda=s.hdaP6?.trim()||registro?.hda?.trim()||blocos.hda
+ const hda=(s.hdaP6?.trim()||registro?.hda?.trim()||blocos.hda||'').trim()
  const admissoesSalvas=(s.admissoesP6||[]).filter(item=>item.texto?.trim())
- const admissoes=admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),item.local?.trim(),item.texto?.trim()].filter(Boolean).join(' · ')).join('\n'):blocos.admissao
- const evolucao=blocos.evolucao||blocos.texto
+ const admissoes=(admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),item.local?.trim(),item.texto?.trim()].filter(Boolean).join(' · ')).join('\n'):blocos.admissao||'').trim()
+ const evolucao=(blocos.evolucao||blocos.texto||'').trim()
  const condutasSalvas=(s.condutas||[]).map(item=>item.trim()).filter(Boolean).join('\n')
- const conduta=condutasSalvas||blocos.conduta
+ const conduta=(condutasSalvas||blocos.conduta||'').trim()
  const partes=[
   hda?'HDA:\n'+hda:'',
   admissoes?'ADMISSÃO:\n'+admissoes:'',
@@ -86,22 +86,22 @@ function montarAtbPrevios(s?:DadosResumo|null){
  const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
  return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
 }
-function CartaoAtbPrevios({conteudo,onAbrir}:{conteudo?:string;onAbrir:()=>void}){
- return <section className="flex min-h-0 flex-col rounded-md border bg-background p-2"><div className="mb-1.5 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-xs font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className="min-h-0 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-snug">{texto(conteudo)}</div></section>
+function CartaoAtbPrevios({conteudo,onAbrir,mobile=false}:{conteudo?:string;onAbrir:()=>void;mobile?:boolean}){
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-xs font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
 }
-function CartaoResumo({titulo,conteudo,complemento}:{titulo:string;conteudo?:string;complemento?:string}){
- return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2">
+function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;conteudo?:string;complemento?:string;mobile?:boolean}){
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
   <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
-  <p className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-[1.45] tracking-[-0.01em]">{texto(conteudo)}</p>
+  <p className={`whitespace-pre-wrap break-words text-[13px] leading-[1.45] tracking-[-0.01em] ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)}</p>
  </section>
 }
-function CartaoLaboratorio({s}:{s:LeitoState}){
+function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date))
  const atual=historico[0]?.values||currentLab(s)
  const campos=LAB_FIELDS.filter(([key])=>atual[key])
- return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-3">
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-3`}>
   <div className="mb-2 flex shrink-0 items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · último</h3><span className="text-xs font-medium text-muted-foreground">{dataBr(historico[0]?.date)||'Atual'}</span></div>
-  {campos.length?<div className="min-h-0 flex-1 content-start flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] leading-snug">{campos.map(([key,label])=><span key={key}><b>{label}</b> {atual[key]}</span>)}</div>:<p className="flex-1 text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
+  {campos.length?<div className={`content-start flex text-[13px] leading-snug ${mobile?'min-h-0 flex-none flex-col gap-1.5 overflow-visible':'min-h-0 flex-1 flex-wrap gap-x-3 gap-y-1.5'}`}>{campos.map(([key,label])=><span key={key} className="min-w-0 break-words whitespace-normal"><b>{label}</b> {atual[key]}</span>)}</div>:<p className="flex-1 text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
  </section>
 }
 function culturasComResultado(s:LeitoState){
@@ -118,11 +118,11 @@ function culturasComResultado(s:LeitoState){
  })
  return [...new Set(itens)]
 }
-function CartaoCulturas({s}:{s:LeitoState}){
+function CartaoCulturas({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const culturas=culturasComResultado(s)
- return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2">
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
   <h3 className="mb-2 shrink-0 text-sm font-extrabold">Culturas com resultado</h3>
-  {culturas.length?<div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto text-[13px] leading-snug">{culturas.map((item,i)=><p key={item+'-'+i} className="break-words">{item}</p>)}</div>:<p className="flex-1 text-xs text-muted-foreground">Nenhuma cultura com resultado.</p>}
+  {culturas.length?<div className={`space-y-1.5 text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{culturas.map((item,i)=><p key={item+'-'+i} className="break-words whitespace-normal">{item}</p>)}</div>:<p className="flex-1 text-xs text-muted-foreground">Nenhuma cultura com resultado.</p>}
  </section>
 }
 function instanteSalvamento(v?:number|string){
@@ -161,13 +161,13 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
    <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside>
- <aside aria-label="Resumo clínico do leito no celular" className={`${mobileOpen?'flex':'hidden'} min-w-0 max-h-[70dvh] flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm xl:hidden`}>
+ <aside aria-label="Resumo clínico do leito no celular" className={`${mobileOpen?'flex':'hidden'} min-w-0 flex-col gap-2 overflow-visible rounded-lg border border-primary/30 bg-card p-2 shadow-sm xl:hidden`}>
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
-   <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <CartaoLaboratorio s={s}/>
-   <CartaoCulturas s={s}/>
-   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
+   <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <CartaoLaboratorio mobile s={s}/>
+   <CartaoCulturas mobile s={s}/>
+   <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside></>
 }
