@@ -52,6 +52,11 @@ function extrair(texto:string){
 function textoEvolucaoDoDocumento(texto:string){
  const linhas=texto.replace(/\r\n/g,'\n').split('\n')
  const normal=(linha:string)=>linha.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/:$/,'').toLocaleUpperCase('pt-BR')
+ const cabecalhoDocumento=linhas.findIndex(linha=>/^DOCUMENTO DA EVOLUCAO(?:\s*[—-]\s*\d{2}\/\d{2}\/\d{4})?$/.test(normal(linha)))
+ if(cabecalhoDocumento>=0){
+  const repeticao=linhas.findIndex((linha,i)=>i>cabecalhoDocumento&&/^EVOLUCAO(?:\s*[—-]\s*\d{2}\/\d{2}\/\d{4})?$/.test(normal(linha)))
+  if(repeticao>cabecalhoDocumento)return linhas.slice(cabecalhoDocumento+1,repeticao).join('\n').trim()
+ }
  const inicio=linhas.findIndex(linha=>/^EVOLUCAO(?: CLINICA| DIARIA)?(?:\s*[—-]\s*\d{2}\/\d{2}\/\d{4})?$/.test(normal(linha)))
  if(inicio>=0){
   const fim=linhas.findIndex((linha,i)=>i>inicio&&/^(?:EXAME FISICO|LABORATORIO|EXAMES DE IMAGEM|PENDENCIAS|CONDUTA)(?:\s*[—-].*)?$/.test(normal(linha)))
@@ -176,7 +181,10 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const editarExame=()=>{setExameDraft(ultimoExame?{geral:ultimoExame.geral,neurologico:ultimoExame.neurologico,cardiovascular:ultimoExame.cardiovascular,respiratorio:ultimoExame.respiratorio,abdominal:ultimoExame.abdominal,geniturinario:ultimoExame.geniturinario,extremidades:ultimoExame.extremidades}:lerExame(ultima?.exameFisico||''));setEditandoExame(true)}
  const salvarExame=async()=>{if(!SEGMENTOS.some(seg=>exameDraft[seg.key].trim())){setAviso('PREENCHA AO MENOS UM SEGMENTO DO EXAME FÍSICO');return}const registro={id:crypto.randomUUID(),data:hoje,...exameDraft};update(prev=>{const lista=(prev as Estado).examesFisicosP6||[];return {...prev,examesFisicosP6:[...lista,registro]} as LeitoState});if(await confirmar(dados=>Boolean((dados as Estado).examesFisicosP6?.some(item=>item.id===registro.id)),'EXAME FÍSICO DE '+fmt(hoje)+' SALVO NO BANCO'))setEditandoExame(false)}
  const separar=()=>{const x=extrair(colado);if(!x){setAviso('NÃO ENCONTREI OS TÍTULOS HDA, ADMISSÃO, EVOLUÇÃO OU EXAME FÍSICO');return}if(x.hda){setHda(x.hda);setAba('hda')}if(x.evolucao){setEvolucao(x.evolucao);setAba('evolucao')}if(x.exameFisico){setExameDraft(lerExame(x.exameFisico));setEditandoExame(true);setAba('exame')}if(x.admissoes.length){setLocal(x.admissoes[0].local);setAdmissao(x.admissoes.map(a=>a.texto).join('\n\n'));setAba('admissao')}setAviso('TEXTO SEPARADO PARA REVISÃO; SALVE CADA REGISTRO')}
- const documentoCompleto=()=>montarEvolucaoP6(st,hoje,'UTI',textoEvolucaoDoDocumento(evolucao)||evolutionText(st,hoje)).map(sec=>[sec.heading,...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+ const documentoCompleto=()=>{
+  const textoDia=textoEvolucaoDoDocumento(evolucao)||historico.find(item=>item.data===hoje)?.evolucao||''
+  return montarEvolucaoP6(st,hoje,'UTI',textoDia).map(sec=>[sec.heading,...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+ }
  const abrirEvolucao=()=>{
   if(aba==='evolucao'){setAba(null);return}
   const salvaHoje=historico.find(item=>item.data===hoje)?.evolucao||''

@@ -330,14 +330,17 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
         setTimeout(()=>setFocused(false),120)
       }}
       onChange={e=>{setSelected('');setActiveIndex(0);onChange(e.target.value)}}
+      onKeyDownCapture={e=>{
+        if(e.key!=='Enter')return
+        // Handle Enter before a wrapping form or parent hotkey can submit or
+        // move focus away from the highlighted medication suggestion.
+        e.preventDefault()
+        e.stopPropagation()
+        if(!q)return
+        const match=filtered[activeIndex]||filtered[0]||options.find(option=>option.toLocaleLowerCase('pt-BR')===q)||options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(q))||options.find(option=>option.toLocaleLowerCase('pt-BR').includes(q))
+        if(match)choose(match)
+      }}
       onKeyDown={e=>{
-        if(e.key==='Enter'){
-          e.preventDefault()
-          e.stopPropagation()
-          if(filtered.length)choose(filtered[activeIndex]||filtered[0])
-          else if(q){const sugestao=options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(q));if(sugestao)choose(sugestao)}
-          return
-        }
         if(!filtered.length){if(e.key==='ArrowDown'){setFocused(true);setActiveIndex(0)}return}
         if(e.key==='ArrowDown'){e.preventDefault();setActiveIndex(i=>(i+1)%filtered.length)}
         else if(e.key==='ArrowUp'){e.preventDefault();setActiveIndex(i=>(i-1+filtered.length)%filtered.length)}
