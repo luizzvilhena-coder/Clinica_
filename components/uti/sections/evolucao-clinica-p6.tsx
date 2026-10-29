@@ -183,7 +183,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const separar=()=>{const x=extrair(colado);if(!x){setAviso('NÃO ENCONTREI OS TÍTULOS HDA, ADMISSÃO, EVOLUÇÃO OU EXAME FÍSICO');return}if(x.hda){setHda(x.hda);setAba('hda')}if(x.evolucao){setEvolucao(x.evolucao);setAba('evolucao')}if(x.exameFisico){setExameDraft(lerExame(x.exameFisico));setEditandoExame(true);setAba('exame')}if(x.admissoes.length){setLocal(x.admissoes[0].local);setAdmissao(x.admissoes.map(a=>a.texto).join('\n\n'));setAba('admissao')}setAviso('TEXTO SEPARADO PARA REVISÃO; SALVE CADA REGISTRO')}
  const documentoCompleto=()=>{
   const textoDia=textoEvolucaoDoDocumento(evolucao)||historico.find(item=>item.data===hoje)?.evolucao||''
-  return montarEvolucaoP6(st,hoje,'UTI',textoDia).map(sec=>[sec.heading,...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+  return montarEvolucaoP6(st,hoje,'UTI',textoDia).map(sec=>[sec.heading?`# ${sec.heading}`:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
  }
  const abrirEvolucao=()=>{
   if(aba==='evolucao'){setAba(null);return}

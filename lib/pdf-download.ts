@@ -273,7 +273,7 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
 export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;setor?:string;data?:string;hospital?:string;profissional?:string}, items:string[]){
  const W=1191,H=842,scale=3,margin=42,cols=[42,87,702,902,1149]
  const canvases:HTMLCanvasElement[]=[]
- let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=222
+ let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=158
  const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
  const wrap=(value:string,width:number,size:number)=>{
   ctx.font=font(false,size);const lines:string[]=[];let line=''
@@ -294,23 +294,23 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   const context=canvas.getContext('2d');if(!context)throw Error('Canvas indisponível')
   ctx=context;ctx.scale(scale,scale)
   ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
-  ctx.fillStyle='#08645d';ctx.fillRect(margin,28,W-margin*2,76)
-  const hospital=(patient.hospital||'HOSPITAL').trim().toLocaleUpperCase('pt-BR')
-  let size=22;ctx.font=font(true,size)
-  while(size>13&&ctx.measureText(hospital).width>W*.53){size--;ctx.font=font(true,size)}
-  ctx.fillStyle='#fff';ctx.fillText(hospital,margin+22,60)
-  ctx.textAlign='right';ctx.font=font(true,20);ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin-22,60);ctx.textAlign='left'
+  ctx.fillStyle='#08645d';ctx.fillRect(margin,20,W-margin*2,48)
+  const hospital=(patient.hospital||'').trim().toLocaleUpperCase('pt-BR')
+  let size=20;ctx.font=font(true,size)
+  while(size>12&&ctx.measureText(hospital).width>W*.53){size--;ctx.font=font(true,size)}
+  ctx.fillStyle='#fff';if(hospital)ctx.fillText(hospital,margin+18,50)
+  ctx.textAlign='right';ctx.font=font(true,17);ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin-18,50);ctx.textAlign='left'
   ctx.fillStyle='#17312e'
   const nome=(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')
-  size=16;ctx.font=font(true,size)
+  size=15;ctx.font=font(true,size)
   while(size>12&&ctx.measureText(nome).width>W-margin*2){size--;ctx.font=font(true,size)}
-  ctx.fillText(nome,margin,142)
-  ctx.font=font(false,12)
-  ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,162)
-  ctx.fillStyle='#08645d';ctx.fillRect(margin,184,W-margin*2,38)
-  ctx.fillStyle='#fff';ctx.font=font(true,13)
-  ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10],['OBSERVAÇÕES / CHECAGEM',cols[3]+10]].forEach(([label,x])=>ctx.fillText(String(label),Number(x),207))
-  y=222
+  ctx.fillText(nome,margin,91)
+  ctx.font=font(false,11)
+  ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,108)
+  ctx.fillStyle='#08645d';ctx.fillRect(margin,124,W-margin*2,30)
+  ctx.fillStyle='#fff';ctx.font=font(true,12)
+  ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10],['OBSERVAÇÕES / CHECAGEM',cols[3]+10]].forEach(([label,x])=>ctx.fillText(String(label),Number(x),144))
+  y=158
  }
  const finishPage=()=>{
   ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,768);ctx.lineTo(W-margin,768);ctx.stroke()
@@ -326,10 +326,11 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   const lines=wrap(item,cols[2]-cols[1]-20,16)
   const rowH=Math.max(43,lines.length*21+13)
   if(y+rowH>750&&y>222){finishPage();startPage()}
-  ctx.fillStyle=index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
-  ctx.strokeStyle='#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
+  const itemSOS=/\b(?:SOS|SN|S\s*\/\s*N|SE NECESS[ÁA]RIO)\b/i.test(item)
+  ctx.fillStyle=itemSOS?'#334155':index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
+  ctx.strokeStyle=itemSOS?'#475569':'#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
   cols.slice(1,-1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+rowH);ctx.stroke()})
-  ctx.fillStyle='#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+26)
+  ctx.fillStyle=itemSOS?'#fff':'#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+26)
   ctx.font=font(false,16);lines.forEach((line,j)=>ctx.fillText(line,cols[1]+10,y+25+j*21))
   ctx.font=font(false,13);ctx.fillText('________________________',cols[3]+10,y+26)
   y+=rowH

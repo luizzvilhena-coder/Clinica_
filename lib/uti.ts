@@ -328,6 +328,8 @@ export type LeitoState = {
   prescManualDetalhes?: Record<string, { via?: string; aprazamento?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
   /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
   prescOcultos?: string[]
+  /** Acréscimos de medicamentos separados por data. */
+  prescricaoAcrescimos?: Array<{data:string;itens:string[]}>
   prescricaoHistorico?: {data:string; itens:string[]; antibioticos:Atb[]}[]
   prescManual: string[]
   pendencias: Record<string, boolean>
@@ -820,8 +822,7 @@ export function atualizarPrescricaoManual(s:LeitoState, linhas:string[]):LeitoSt
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
-  if (s.tevSim) itens.push(`Profilaxia TEV: ${s.tevTxt || 'Profilaxia de TEV conforme prescrição'}`)
-  if (s.lamgSim) itens.push(`Profilaxia LAMG: ${s.lamgTxt || 'Profilaxia de LAMG conforme prescrição'}`)
+  // Dieta e hidratação vêm antes das profilaxias na lista e no PDF.
   if (s.hidroVia === 'ambas') {
     if(s.hidroVenosaSol)itens.push(`Hidratação Venosa: ${s.hidroVenosaSol}${s.hidroVenosaVol?' — '+s.hidroVenosaVol+' ml/24h':''}${s.hidroVenosaMlH?' — '+s.hidroVenosaMlH+' ml/h':''}`)
     if(s.hidroOralSol)itens.push(`Hidratação Oral/Gavagem: ${s.hidroOralSol}${s.hidroOralDoseMl?' — '+s.hidroOralDoseMl+' mL por administração':''}${s.hidroOralIntervaloH?' a cada '+s.hidroOralIntervaloH+'h':''}`)
@@ -833,11 +834,17 @@ export function prescricaoAuto(s: LeitoState): string[] {
       itens.push(`Hidratação Oral/Gavagem: ${s.hidroSol||'solução não especificada'}${s.hidroDoseMl ? ' — '+s.hidroDoseMl+' mL por administração' : ''}${s.hidroIntervaloH ? ' a cada '+s.hidroIntervaloH+'h' : ''}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}`)
     }
   }
+  // O nome da categoria TEV/LAMG já está no tópico clínico; na prescrição,
+  // manter somente o medicamento selecionado e seus ajustes.
+  if (s.tevSim && s.tevTxt.trim()) itens.push(s.tevTxt.trim())
+  if (s.lamgSim && s.lamgTxt.trim()) itens.push(s.lamgTxt.trim())
   if (s.atbSim) {
     for (const atb of s.atbs) {
       if (atb.nome) {
         const data = atb.data ? ` (Início: ${atb.data.split('-').reverse().join('/')})` : ''
-        itens.push(`Antibiótico: ${atb.nome}${atb.conc ? ' — '+atb.conc : ''}${atb.aprazamento ? ' — '+atb.aprazamento : ''}${data}`)
+        // O tópico de ATB guarda nome e datas. Dose, via e intervalo são
+        // definidos na prescrição; não repetir o aprazamento do cadastro.
+        itens.push(`Antibiótico: ${atb.nome.split(' — ')[0].trim()}${data}`)
       }
     }
   }
