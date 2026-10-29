@@ -71,12 +71,22 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  }
  if(id==='4')return DVAS.filter(x=>!!(s.dva?.[x.k]?.conc||s.dva?.[x.k]?.vazao)).map(x=>({label:x.n,kind:'dva' as const}))
  if(id==='5'){
-  const itens=[
+  const integrados=(s.p6Integracoes?.dispositivos||[]).filter(item=>!item.retirado&&!!item.nome?.trim())
+  const contagem=new Map<string,number>()
+  integrados.forEach(item=>{const nome=item.nome.trim();contagem.set(nome,(contagem.get(nome)||0)+1)})
+  const novos=integrados.map(item=>{
+   const nome=item.nome.trim()
+   const local=contagem.get(nome)!>1?item.local?.trim():''
+   return [nome,local].filter(Boolean).join(' · ')
+  })
+  const legados=[
    s.cvcSim?'CVC':'',s.sngSim?'SNG':'',s.svdSim?'SVD':'',
    s.o2Sim&&s.o2Interface==='iot'?'TOT':'',s.o2Sim&&s.o2Interface==='tqt'?'TQT':'',
-   ...(s.drenoSim&&s.drenos?.length?['Dreno']:[]),
+   ...(s.drenoSim&&s.drenos?.length?s.drenos.filter(Boolean):[]),
    ...(s.outrosDispositivosSim?(s.outrosDispositivos||[]).filter(Boolean):[])
   ].filter(Boolean)
+  const vistos=new Set<string>()
+  const itens=[...novos,...legados].filter(label=>{const chave=label.trim().toLocaleLowerCase('pt-BR');if(!chave||vistos.has(chave))return false;vistos.add(chave);return true})
   return itens.map(label=>({label,kind:'dispositivos' as const}))
  }
  if(id==='2'){

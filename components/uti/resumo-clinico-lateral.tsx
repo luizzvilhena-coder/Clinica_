@@ -87,12 +87,12 @@ function montarAtbPrevios(s?:DadosResumo|null){
  return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
 }
 function CartaoAtbPrevios({conteudo,onAbrir}:{conteudo?:string;onAbrir:()=>void}){
- return <section className="flex min-h-0 flex-col rounded-md border bg-background p-3"><div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-xs font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className="min-h-0 overflow-y-auto whitespace-pre-wrap break-words text-sm">{texto(conteudo)}</div></section>
+ return <section className="flex min-h-0 flex-col rounded-md border bg-background p-2"><div className="mb-1.5 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-xs font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className="min-h-0 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-snug">{texto(conteudo)}</div></section>
 }
 function CartaoResumo({titulo,conteudo,complemento}:{titulo:string;conteudo?:string;complemento?:string}){
- return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-3">
+ return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2">
   <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
-  <p className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">{texto(conteudo)}</p>
+  <p className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-[1.45] tracking-[-0.01em]">{texto(conteudo)}</p>
  </section>
 }
 function CartaoLaboratorio({s}:{s:LeitoState}){
@@ -152,13 +152,13 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEv
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-3"><div className="mb-3 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sinais.map(([nome,valor])=><div key={nome} className="min-h-16 min-w-0 rounded border p-2"><p className="text-xs font-medium leading-snug text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold leading-snug">{valor?.trim()||'—'}</p></div>)}</div>
-    <p className="mt-2 shrink-0 text-[11px] text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
+   <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+    <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">{sinais.map(([nome,valor])=><div key={nome} className="min-h-0 min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium leading-snug text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold leading-snug">{valor?.trim()||'—'}</p></div>)}</div>
+    <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
-   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
    <CartaoLaboratorio s={s}/>
    <CartaoCulturas s={s}/>
+   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside>
 }
