@@ -181,8 +181,8 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const editarExame=()=>{setExameDraft(ultimoExame?{geral:ultimoExame.geral,neurologico:ultimoExame.neurologico,cardiovascular:ultimoExame.cardiovascular,respiratorio:ultimoExame.respiratorio,abdominal:ultimoExame.abdominal,geniturinario:ultimoExame.geniturinario,extremidades:ultimoExame.extremidades}:lerExame(ultima?.exameFisico||''));setEditandoExame(true)}
  const salvarExame=async()=>{if(!SEGMENTOS.some(seg=>exameDraft[seg.key].trim())){setAviso('PREENCHA AO MENOS UM SEGMENTO DO EXAME FÍSICO');return}const registro={id:crypto.randomUUID(),data:hoje,...exameDraft};update(prev=>{const lista=(prev as Estado).examesFisicosP6||[];return {...prev,examesFisicosP6:[...lista,registro]} as LeitoState});if(await confirmar(dados=>Boolean((dados as Estado).examesFisicosP6?.some(item=>item.id===registro.id)),'EXAME FÍSICO DE '+fmt(hoje)+' SALVO NO BANCO'))setEditandoExame(false)}
  const separar=()=>{const x=extrair(colado);if(!x){setAviso('NÃO ENCONTREI OS TÍTULOS HDA, ADMISSÃO, EVOLUÇÃO OU EXAME FÍSICO');return}if(x.hda){setHda(x.hda);setAba('hda')}if(x.evolucao){setEvolucao(x.evolucao);setAba('evolucao')}if(x.exameFisico){setExameDraft(lerExame(x.exameFisico));setEditandoExame(true);setAba('exame')}if(x.admissoes.length){setLocal(x.admissoes[0].local);setAdmissao(x.admissoes.map(a=>a.texto).join('\n\n'));setAba('admissao')}setAviso('TEXTO SEPARADO PARA REVISÃO; SALVE CADA REGISTRO')}
- const documentoCompleto=()=>{
-  const textoDia=textoEvolucaoDoDocumento(evolucao)||historico.find(item=>item.data===hoje)?.evolucao||''
+ const documentoCompleto=(incluirEvolucao=true)=>{
+  const textoDia=incluirEvolucao?(textoEvolucaoDoDocumento(evolucao)||historico.find(item=>item.data===hoje)?.evolucao||''):''
   return montarEvolucaoP6(st,hoje,'UTI',textoDia).map(sec=>[sec.heading?`# ${sec.heading}`:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
  }
  const abrirEvolucao=()=>{
@@ -191,7 +191,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   if(!evolucao.trim() && salvaHoje)editarEvolucao(salvaHoje)
   setAba('evolucao')
  }
- const copiar=async()=>{const origem=avisarOrigem(ultima),completo=documentoCompleto();editarEvolucao(completo);try{await navigator.clipboard.writeText(completo);setAviso('EVOLUÇÃO COMPLETA GERADA E COPIADA PARA REVISÃO. '+origem)}catch{setAviso('EVOLUÇÃO COMPLETA GERADA PARA REVISÃO; COPIE O TEXTO DA CAIXA. '+origem)}}
+ const copiar=async()=>{const origem=avisarOrigem(ultima),completo=documentoCompleto(false);editarEvolucao(completo);try{await navigator.clipboard.writeText(completo);setAviso('DOCUMENTO COMPLETO GERADO; CORPO DA SEÇÃO # EVOLUÇÃO EM BRANCO. '+origem)}catch{setAviso('DOCUMENTO COMPLETO GERADO PARA REVISÃO; CORPO DE # EVOLUÇÃO EM BRANCO. '+origem)}}
  const abrirEditorPdf=()=>{
   const salvaHoje=historico.find(item=>item.data===hoje)?.evolucao||''
   const texto=salvaHoje.trim()||evolucao.trim()||evolutionText(st,hoje)
