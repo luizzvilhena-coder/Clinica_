@@ -1,6 +1,4 @@
-import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { validPremiumCookie } from '@/lib/premium-auth'
 
 export const runtime = 'nodejs'
 const CAMPOS = new Set([
@@ -12,9 +10,6 @@ const CAMPOS = new Set([
   'prescManualP6','pendOutrasTexto','condutasP6','naoClassificado'
 ])
 export async function POST(request: Request) {
-  if (!validPremiumCookie((await cookies()).get('p6_premium')?.value)) {
-    return NextResponse.json({ error: 'A interpretação completa de prontuário exige acesso Premium no P6. Nada foi alterado.' }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
-  }
   try {
     const body = await request.json()
     const texto = typeof body.texto === 'string' ? body.texto.trim() : ''
