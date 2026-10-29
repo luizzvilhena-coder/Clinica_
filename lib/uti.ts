@@ -320,6 +320,8 @@ export type LeitoState = {
   prescEditados?: Record<string, string>
   /** Marcações SOS/ACM escolhidas para linhas editadas da prescrição. */
   prescEditadosMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
+  /** Via, aprazamento e modo de administração para itens automáticos, indexados pelo texto original do tópico. */
+  prescEditadosDetalhes?: Record<string, { via?: string; aprazamento?: string; modoAdministracao?: string }>
   /** Marcações SOS/ACM para itens manuais, indexadas pela posição da linha. */
   prescManualMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Via, aprazamento e instrução de administração para cada medicamento manual. */

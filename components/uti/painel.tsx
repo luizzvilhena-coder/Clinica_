@@ -337,7 +337,8 @@ export function Painel() {
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
     setSetor(localStorage.getItem('uti-painel:setor')||'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
-    const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    // Use light mode on first visit; respect an explicit dark choice afterwards.
+    const dark = savedTheme === 'dark'
     setDarkMode(dark)
     const savedScale = Number(localStorage.getItem('uti-painel:escala'))
     if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
