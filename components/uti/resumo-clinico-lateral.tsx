@@ -136,7 +136,7 @@ function dataSalvamentoBr(v?:number|string){
  const instante=instanteSalvamento(v)
  return instante?new Date(instante).toLocaleDateString('pt-BR'):''
 }
-export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
+export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpen=false,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;mobileOpen?:boolean;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
  const s=dados as DadosResumo|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
  const sinais:[string,string|undefined][]=[
@@ -148,7 +148,7 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEv
  const evolucaoResumo=montarResumoNarrativo(s)
  const carimboMaisRecente=instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
- return <aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:flex">
+ return <><aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:flex">
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
@@ -161,4 +161,13 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEv
    <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside>
+ <aside aria-label="Resumo clínico do leito no celular" className={`${mobileOpen?'flex':'hidden'} min-w-0 max-h-[70dvh] flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm xl:hidden`}>
+  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
+  {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
+   <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <CartaoLaboratorio s={s}/>
+   <CartaoCulturas s={s}/>
+   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
+  </>}
+ </aside></>
 }

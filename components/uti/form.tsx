@@ -331,10 +331,16 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
       }}
       onChange={e=>{setSelected('');setActiveIndex(0);onChange(e.target.value)}}
       onKeyDown={e=>{
+        if(e.key==='Enter'){
+          e.preventDefault()
+          e.stopPropagation()
+          if(filtered.length)choose(filtered[activeIndex]||filtered[0])
+          else if(q){const sugestao=options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(q));if(sugestao)choose(sugestao)}
+          return
+        }
         if(!filtered.length){if(e.key==='ArrowDown'){setFocused(true);setActiveIndex(0)}return}
         if(e.key==='ArrowDown'){e.preventDefault();setActiveIndex(i=>(i+1)%filtered.length)}
         else if(e.key==='ArrowUp'){e.preventDefault();setActiveIndex(i=>(i-1+filtered.length)%filtered.length)}
-        else if(e.key==='Enter'){e.preventDefault();choose(filtered[activeIndex]||filtered[0])}
         else if(e.key==='Escape'){e.preventDefault();setFocused(false);setActiveIndex(0)}
       }} />
     {filtered.length>0 && <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">

@@ -322,6 +322,8 @@ export type LeitoState = {
   prescEditadosMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Marcações SOS/ACM para itens manuais, indexadas pela posição da linha. */
   prescManualMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
+  /** Via, aprazamento e instrução de administração para cada medicamento manual. */
+  prescManualDetalhes?: Record<string, { via?: string; aprazamento?: string; modoAdministracao?: string }>
   /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
   prescOcultos?: string[]
   prescricaoHistorico?: {data:string; itens:string[]; antibioticos:Atb[]}[]
@@ -341,6 +343,7 @@ export type LeitoState = {
   especialistas: Record<string, boolean>
   avaliacaoPreviaEspecialistas: Record<string, boolean>
   avaliacaoPreviaDetalhes: Record<string, AvaliacaoEspecialista>
+  avaliacoesEspecialistasP6?: Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string}>
   avaliacaoPreviaOutros: OutroComData[]
   implantacaoDispositivosTxt: string
   procData: string
@@ -911,6 +914,12 @@ export function removerItemPrescricao(s:LeitoState,item:PrescricaoVisualItem):Le
   if(index===indiceManual)continue
   prescManualMarcadores[String(indiceManual!==undefined&&index>indiceManual?index-1:index)]=flags
  }
+ const prescManualDetalhes:NonNullable<LeitoState['prescManualDetalhes']>={}
+ for(const [key,detalhes] of Object.entries(s.prescManualDetalhes||{})){
+  const index=Number(key)
+  if(index===indiceManual)continue
+  prescManualDetalhes[String(indiceManual!==undefined&&index>indiceManual?index-1:index)]=detalhes
+ }
  const prescOcultos=[...(s.prescOcultos||[])]
  if(item.origem==='topico'&&item.sourceText&&!prescricaoItemOculto(item.sourceText,prescOcultos))prescOcultos.push(item.sourceText)
  const indiceAuto=item.origem==='topico'&&item.sourceText?prescricaoAuto(s).findIndex(texto=>texto===item.sourceText):-1
@@ -924,7 +933,7 @@ export function removerItemPrescricao(s:LeitoState,item:PrescricaoVisualItem):Le
   if(indiceManual!==undefined&&j>indiceManual)j--
   prescEscolhas[`${i}-${j}`]=escolha
  }
- return {...s,prescManual,prescManualMarcadores,prescOcultos,prescEscolhas}
+ return {...s,prescManual,prescManualMarcadores,prescManualDetalhes,prescOcultos,prescEscolhas}
 }
 
 /** Keeps exactly one trailing empty slot so the list grows as the user types. */
@@ -956,6 +965,9 @@ export function pendenciasAutomaticasP6(s:LeitoState):string[] {
  for(const [nome,d] of Object.entries(s.avaliacaoPreviaDetalhes||{})){
   if(d.solicitacao&&!d.conduta?.trim())itens.push('AGUARDA AVALIAÇÃO DA '+nome.toUpperCase()+' SOLICITADA EM '+fmt(d.solicitacao))
  }
+ for(const item of s.avaliacoesEspecialistasP6||[]){
+  if(item.solicitacao&&!item.conduta?.trim())itens.push('AGUARDA AVALIAÇÃO DA '+item.especialidade.toUpperCase()+' SOLICITADA EM '+fmt(item.solicitacao))
+ }
  for(const x of s.examesImagem||[]){
   if(x.solicitado&&!x.laudo?.trim())itens.push('AGUARDA '+x.tipo.toUpperCase()+' SOLICITADO EM '+fmt(x.data))
  }
@@ -968,6 +980,7 @@ export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const result = [suporte]
   const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp=>s.avaliacaoPreviaEspecialistas[esp] && !!s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim())
   for (const esp of especialistas) result.push('EM SEGUIMENTO COM '+esp.toUpperCase())
+  for (const item of s.avaliacoesEspecialistasP6||[]) if(item.conduta?.trim()) result.push('EM SEGUIMENTO COM '+item.especialidade.toUpperCase())
   for (const item of s.avaliacaoPreviaOutros || []) {
     if (item.texto?.trim() && item.data) result.push('EM SEGUIMENTO COM '+item.texto.trim().toUpperCase())
   }
