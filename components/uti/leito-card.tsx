@@ -81,7 +81,7 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  return merged
 }
 
-export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, initialData }: { premium?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
+export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData }: { premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
@@ -91,7 +91,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [seletorTopicos, setSeletorTopicos] = useState(false)
   const [buscaTopico,setBuscaTopico]=useState('')
   const [buscaIndex,setBuscaIndex]=useState(0)
-  const [topicosColunas,setTopicosColunas]=useState<1|2|3|4>(2)
+  const [topicosColunas,setTopicosColunas]=useState<1|2|3|4>(3)
   const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
   const closeCascade = useCallback(() => {
     if (!open) return
@@ -733,7 +733,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article ref={rootRef} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
+    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'h-[74px]')}>
       <h2 className={cn('p6-leito-heading', open && 'p6-leito-heading-active')}>
         <button
           type="button"
@@ -793,7 +793,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         </button>
       </h2>
 
-      <div id={bodyId} hidden={!open} className="p-2 text-sm font-normal uppercase [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal [&_input]:!italic [&_textarea]:!text-sm [&_textarea]:!font-normal [&_textarea]:!italic [&_select]:!text-sm [&_select]:!font-normal [&_select]:!italic [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
+      <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" disabled={arquivando} className="h-7 rounded-md border-2 border-[#056579] bg-[#056579] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm disabled:opacity-50" onClick={()=>void arquivar()}>{arquivando?'SALVANDO...':'💾 SALVAR PRONTUÁRIO · 60 DIAS'}</button>
@@ -875,7 +875,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           <RotateCcw className="size-4" aria-hidden="true" />
           Limpar leito
         </button>
-      </div>
+      </fieldset>
     </article>
   )
 }

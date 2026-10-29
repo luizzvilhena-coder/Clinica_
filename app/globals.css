@@ -229,9 +229,7 @@
 .p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) {
   animation: p6-last-open-pulse 3.8s ease-in-out infinite;
 }
-.p6-nextpep-shell details[id*="-topico-"].p6-last-open[open] {
-  animation: none;
-}
+
 @keyframes p6-last-open-pulse {
   0%,100% { box-shadow: 0 0 0 0 rgb(8 127 148 / 0); }
   50% { box-shadow: 0 0 0 3px rgb(8 127 148 / 0.18); }
@@ -305,9 +303,9 @@
 
 /* AJUSTES VISUAIS FINAIS SOLICITADOS */
 .p6-nextpep-shell .p6-topic-number{background:transparent!important;border:0!important;box-shadow:none!important}
-.p6-nextpep-shell .p6-last-open,.p6-nextpep-shell details[id*="-topico-"][open]{animation:none}
+
 @keyframes p6-last-open-strong{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / .04),0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .14),0 0 8px 2px rgb(8 127 148 / .08)}}
-.p6-nextpep-shell details[id*="-topico-9"] summary,.p6-nextpep-shell details[id*="-topico-13"] summary{font-size:1rem!important;font-weight:700!important}
+.p6-nextpep-shell details[id*="-topico-9"] summary,.p6-nextpep-shell details[id*="-topico-13"] summary{font-size:.875rem!important;font-weight:700!important}
 .p6-nextpep-shell details[id*="-topico-9"] summary~div,.p6-nextpep-shell details[id*="-topico-13"] summary~div{font-size:inherit}
 .p6-rx-skeleton{color:#087f94}
 @media (orientation:landscape) and (max-height:700px){
@@ -924,3 +922,8 @@
 .p6-nextpep-shell .p6-vitals-form, .p6-nextpep-shell .p6-lower-controls { align-items:start; gap:.75rem !important; }
 .p6-nextpep-shell .p6-vitals-form > *, .p6-nextpep-shell .p6-lower-controls > * { min-width:0; }
 .p6-nextpep-shell [role="alert"] { overflow-wrap:anywhere; }
+
+/* Foco discreto: acompanha o último tópico aberto ou fechado. */
+.p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation: p6-last-open-pulse 3.8s ease-in-out infinite !important; }
+@media (prefers-reduced-motion: reduce) { .p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation:none !important; } }
+.p6-nextpep-shell [data-p6-viewer="true"] [id^="leito-body-"] a { pointer-events:none; }

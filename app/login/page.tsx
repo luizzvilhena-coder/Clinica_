@@ -7,6 +7,7 @@ export default function LoginPage() {
   const localPreview = process.env.NODE_ENV !== 'production'
   const [hospital, setHospital] = useState('')
   const [profissional, setProfissional] = useState('')
+  const [modo, setModo] = useState<'plantao'|'visualizacao'>('plantao')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,9 +18,11 @@ export default function LoginPage() {
     setError('')
     const localHospital = hospital.trim()
     if (localPreview) localStorage.setItem('uti-painel:hospital', localHospital)
-    localStorage.setItem('uti-painel:profissional', profissional.trim())
+    localStorage.setItem('uti-painel:modo', modo)
+    if (modo === 'plantao') localStorage.setItem('uti-painel:profissional', profissional.trim())
+    else localStorage.removeItem('uti-painel:profissional')
     try {
-      const body = localPreview ? { hospital: localHospital, profissional: profissional.trim() } : { hospital: localHospital, profissional: profissional.trim(), password }
+      const body = localPreview ? { hospital: localHospital, profissional: profissional.trim(), modo } : { hospital: localHospital, profissional: profissional.trim(), password, modo }
       const r = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -56,10 +59,15 @@ export default function LoginPage() {
               <input id="hospital" autoFocus autoComplete="organization" required value={hospital} onChange={e => setHospital(e.target.value)} placeholder="Digite o nome do hospital" className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
             </span>
           </label>
-          <label className="block text-sm font-semibold" htmlFor="profissional">
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold">Como deseja acessar?</legend>
+            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="radio" name="modo" checked={modo==='plantao'} onChange={()=>setModo('plantao')} /> Profissional do plantão (pode editar)</label>
+            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="radio" name="modo" checked={modo==='visualizacao'} onChange={()=>setModo('visualizacao')} /> Apenas visualização (sem editar)</label>
+          </fieldset>
+          {modo==='plantao'&&<label className="block text-sm font-semibold" htmlFor="profissional">
             Profissional responsável
             <input id="profissional" autoComplete="name" required value={profissional} onChange={e => setProfissional(e.target.value)} placeholder="Digite seu nome" className="mt-2 h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
-          </label>
+          </label>}
           {!localPreview && <label className="block text-sm font-semibold" htmlFor="password">
             Senha de acesso
             <span className="relative mt-2 block">
@@ -68,10 +76,10 @@ export default function LoginPage() {
             </span>
           </label>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <button disabled={busy || !hospital.trim() || (!localPreview && !password)} className="h-12 w-full rounded-xl bg-cyan-700 font-bold text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50">
+          <button disabled={busy || !hospital.trim() || (modo==='plantao' && !profissional.trim()) || (!localPreview && !password)} className="h-12 w-full rounded-xl bg-cyan-700 font-bold text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? 'Entrando…' : 'Entrar no P6'}
           </button>
-          <p className="text-center text-xs text-muted-foreground">{localPreview ? 'Prévia · informe apenas o hospital para continuar.' : 'Informe os dados de acesso do plantão.'}</p>
+          <p className="text-center text-xs text-muted-foreground">{modo==='visualizacao'?'Acesso compartilhado para consulta; alterações ficam bloqueadas.':localPreview?'Prévia · informe o hospital e seu nome para editar.':'Informe os dados de acesso do plantão.'}</p>
         </div>
       </form>
     </main>

@@ -67,19 +67,27 @@ function montarResumoNarrativo(s?:DadosResumo|null){
  const hda=s.hdaP6?.trim()||registro?.hda?.trim()||blocos.hda
  const admissoesSalvas=(s.admissoesP6||[]).filter(item=>item.texto?.trim())
  const admissoes=admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),item.local?.trim(),item.texto?.trim()].filter(Boolean).join(' · ')).join('\n'):blocos.admissao
- const atbsSalvos=(s.atbsPrev||[]).filter(item=>item.nome?.trim()).map(item=>[item.nome.trim(),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
- const atbsPrev=atbsSalvos||blocos.atbPrev
  const evolucao=blocos.evolucao||blocos.texto
  const condutasSalvas=(s.condutas||[]).map(item=>item.trim()).filter(Boolean).join('\n')
  const conduta=condutasSalvas||blocos.conduta
  const partes=[
-  atbsPrev?'ATBS PRÉVIOS:\n'+atbsPrev:'',
   hda?'HDA:\n'+hda:'',
   admissoes?'ADMISSÃO:\n'+admissoes:'',
   evolucao?'EVOLUÇÃO:\n'+evolucao:'',
   conduta?'CONDUTA:\n'+conduta:''
  ].filter(Boolean)
  return partes.join('\n\n')||undefined
+}
+function montarAtbPrevios(s?:DadosResumo|null){
+ if(!s)return ''
+ const salvos=(s.atbsPrev||[]).filter(item=>item.nome?.trim()).map(item=>[item.nome.trim(),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
+ if(salvos)return salvos
+ const registro=s.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
+ const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
+ return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
+}
+function CartaoAtbPrevios({conteudo,onAbrir}:{conteudo?:string;onAbrir:()=>void}){
+ return <section className="flex min-h-0 flex-col rounded-md border bg-background p-3"><div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-xs font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className="min-h-0 overflow-y-auto whitespace-pre-wrap break-words text-sm">{texto(conteudo)}</div></section>
 }
 function CartaoResumo({titulo,conteudo,complemento}:{titulo:string;conteudo?:string;complemento?:string}){
  return <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-3">
@@ -120,14 +128,15 @@ function CartaoCulturas({s}:{s:LeitoState}){
 function instanteSalvamento(v?:number|string){
  if(v===undefined||v===null||v==='')return null
  const raw=String(v).trim()
- const ms=typeof v==='number'?v:(raw.length>=10&&raw.length<=13&&[...raw].every(c=>c>='0'&&c<='9')?(raw.length===10?Number(raw)*1000:Number(raw)):Date.parse(raw))
+ const dataSemHora=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+ const ms=typeof v==='number'?v:(dataSemHora?new Date(Number(dataSemHora[1]),Number(dataSemHora[2])-1,Number(dataSemHora[3])).getTime():(raw.length>=10&&raw.length<=13&&[...raw].every(c=>c>='0'&&c<='9')?(raw.length===10?Number(raw)*1000:Number(raw)):Date.parse(raw)))
  return Number.isFinite(ms)&&ms>0?ms:null
 }
 function dataSalvamentoBr(v?:number|string){
  const instante=instanteSalvamento(v)
  return instante?new Date(instante).toLocaleDateString('pt-BR'):''
 }
-export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEvolucao,onAbrirControles}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void}){
+export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
  const s=dados as DadosResumo|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
  const sinais:[string,string|undefined][]=[
@@ -137,8 +146,8 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEv
   ['Glicemia',s?.glicemiaValor||s?.glicemia]
  ]
  const evolucaoResumo=montarResumoNarrativo(s)
- const carimbosSalvamento=[instanteSalvamento(dataSalvamento),instanteSalvamento(evolucao?.salvoEm)].filter((v):v is number=>v!==null)
- const dataResumo=carimbosSalvamento.length?new Date(Math.max(...carimbosSalvamento)).toLocaleDateString('pt-BR'):''
+ const carimboMaisRecente=instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
+ const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
  return <aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm xl:flex">
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
@@ -147,6 +156,7 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,onAbrirEv
     <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sinais.map(([nome,valor])=><div key={nome} className="min-h-16 min-w-0 rounded border p-2"><p className="text-xs font-medium leading-snug text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold leading-snug">{valor?.trim()||'—'}</p></div>)}</div>
     <p className="mt-2 shrink-0 text-[11px] text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
+   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
    <CartaoLaboratorio s={s}/>
    <CartaoCulturas s={s}/>
   </>}

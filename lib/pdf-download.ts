@@ -1,6 +1,7 @@
 'use client'
 
 const latin=(s:string)=>String(s||'').replace(/[–—]/g,'-').replace(/[•·]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,' ').replace(/\s{2,}/g,' ').trim()
+const abrirPdfNovaAba=(url:string)=>{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';document.body.appendChild(link);link.click();link.remove()}
 const formatPdfDate=(raw:unknown)=>String(raw??'').trim().replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/,(match,year,month,day)=>`${day.padStart(2,'0')}/${month.padStart(2,'0')}/${year}`)
 const cleanDoctorName=(raw:unknown)=>String(raw??'').replace(/\s*(?:[|,–—-]\s*)?CRM(?:\s*[-/]?\s*[A-Z]{2})?\s*[:.]?\s*\d+(?:[-/]\d+)?/gi,'').replace(/[|,–—-]+\s*$/,'').replace(/\s{2,}/g,' ').trim()
 const esc=(s:string)=>latin(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')
@@ -19,7 +20,7 @@ export function downloadTextPdf(filename:string,title:string,sections:{heading:s
  finish()
  const pagesId=objects.length+1;objects.push(`<< /Type /Pages /Kids [${pageIds.map(id=>id+' 0 R').join(' ')}] /Count ${pageIds.length} >>`);for(const id of pageIds)objects[id-1]=objects[id-1].replace('PAGESREF',pagesId+' 0 R');const catalog=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`)
  let out='%PDF-1.4\n';const offsets=[0];objects.forEach((o,i)=>{offsets.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});const xref=out.length;out+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<=objects.length;i++)out+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';out+=`trailer\n<< /Size ${objects.length+1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`
- const blob=new Blob([out],{type:'application/pdf'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)
+ const blob=new Blob([out],{type:'application/pdf'});const url=URL.createObjectURL(blob);abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
 
@@ -148,8 +149,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
  for(let i=1;i<=n;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
  add('trailer\n<< /Size '+(n+1)+' /Root '+root+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}))
- const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf'
- document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
 
@@ -181,7 +181,7 @@ function downloadCanvasPagesPdf(filename:string,canvases:HTMLCanvasElement[],pag
  for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n')
  add(`trailer\n<< /Size ${obj+1} /Root ${root} 0 R >>\nstartxref\n${xref}\n%%EOF`)
  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}))
- const link=document.createElement('a');link.href=url;link.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
 /** Evolução em páginas A4 com fonte legível e texto salvo preservado. */
@@ -367,7 +367,7 @@ export function downloadFormularioProntuarioPdf(filename:string,type:'AIH'|'APAC
  const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
  const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
  const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
- const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
 
@@ -462,7 +462,7 @@ export async function downloadModeloOficialPdf(
   const pagesId=begin();if(pagesId!==4)throw Error('PDF page reference');add('<< /Type /Pages /Kids ['+pageId+' 0 R] /Count 1 >>\n');end()
   const rootId=begin();add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>\n');end()
   const xref=length;add('xref\n0 '+(obj+1)+'\n0000000000 65535 f \n');for(let i=1;i<=obj;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size '+(obj+1)+' /Root '+rootId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF')
-  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.pdf')?filename:filename+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+  const url=URL.createObjectURL(new Blob(chunks as BlobPart[],{type:'application/pdf'}));abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
 
