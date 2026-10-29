@@ -64,10 +64,10 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   return [{label:`${pontos} pts · ${mortalidade}% mortalidade`,kind:'saps' as const}]
  }
  if(id==='3'){
-  const ativas=SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const}))
+  const ativas=s.sedoSim?SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const})):[]
   if(ativas.length)return ativas
   const glasgow=glasgowTotal(s)
-  return [{label:glasgow===null?'Glasgow —':`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]
+  return [{label:glasgow===null?'Glasgow —':s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]
  }
  if(id==='4')return DVAS.filter(x=>!!(s.dva?.[x.k]?.conc||s.dva?.[x.k]?.vazao)).map(x=>({label:x.n,kind:'dva' as const}))
  if(id==='5'){
@@ -96,8 +96,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  if(id==='9')return [{label:s.tevSim?'TEV ☑️':'TEV ✖',kind:s.tevSim?'profilaxiaSim' as const:'profilaxiaNao' as const},{label:s.lamgSim?'LAMG ☑️':'LAMG ✖',kind:s.lamgSim?'profilaxiaSim' as const:'profilaxiaNao' as const}]
  if(id==='21'){
   const atuais=(s.atbs||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:[x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
-  const previos=(s.atbsPrev||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:['Prévio: '+x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
-  return [...atuais,...previos]
+  return atuais
  }
  return []
 }

@@ -723,7 +723,7 @@ export function reconcileProblems(prev: LeitoState, next: LeitoState): LeitoStat
 }
 
 export function glasgowTotal(s: LeitoState): number | null {
-  const vals=[s.glasgowOcular,s.glasgowVerbal,s.glasgowMotora].map(v=>parseInt(v,10))
+  const vals=[s.glasgowOcular,s.glasgowVerbal==='T'?'1':s.glasgowVerbal,s.glasgowMotora].map(v=>parseInt(v,10))
   return vals.every(Number.isFinite) ? vals.reduce((a,b)=>a+b,0) : null
 }
 
