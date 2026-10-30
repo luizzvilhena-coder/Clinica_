@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
 
@@ -312,10 +312,9 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const [erro,setErro]=useState('')
   const [aviso,setAviso]=useState('')
   const [aberto,setAberto]=useState(false)
-  const [aba,setAba]=useState<'texto'|'trechos'|'destino'>('texto')
+  const [aba,setAba]=useState<'texto'|'trechos'>('texto')
   const [selecao,setSelecao]=useState<{inicio:number;fim:number}|null>(null)
   const [selecaoAlterada,setSelecaoAlterada]=useState(false)
-  const [rolagemFonte,setRolagemFonte]=useState(0)
   const [arrastandoAlca,setArrastandoAlca]=useState(false)
   const [alcas,setAlcas]=useState<{inicio:{x:number;y:number};fim:{x:number;y:number}}|null>(null)
   const origemRef=useRef<HTMLTextAreaElement|null>(null)
@@ -326,6 +325,74 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const selecaoProgramaticaRef=useRef(false)
   const selecaoInicialRef=useRef<{inicio:number;fim:number}|null>(null)
   const [layoutFonte,setLayoutFonte]=useState(0)
+  const selecaoRef=useRef<{inicio:number;fim:number}|null>(null)
+  const timerEspelhoRef=useRef<ReturnType<typeof setTimeout>|null>(null)
+  const espelhoPendenteRef=useRef<string|null>(null)
+  const espelhoFinalRef=useRef<string|null>(null)
+  const frameRolagemRef=useRef<number|null>(null)
+  const frameMedidaRef=useRef<number|null>(null)
+  const coordenadasAlcaRef=useRef<{x:number;y:number}|null>(null)
+  const destinoRef=useRef<HTMLDivElement|null>(null)
+  useEffect(()=>()=> {
+    if(timerEspelhoRef.current)clearTimeout(timerEspelhoRef.current)
+    if(frameRolagemRef.current!==null)cancelAnimationFrame(frameRolagemRef.current)
+    if(frameMedidaRef.current!==null)cancelAnimationFrame(frameMedidaRef.current)
+  },[])
+  function pararEspelho() {
+    if(timerEspelhoRef.current)clearTimeout(timerEspelhoRef.current)
+    timerEspelhoRef.current=null
+  }
+  function aplicarEspelhoPendente() {
+    pararEspelho()
+    const valor=espelhoPendenteRef.current
+    espelhoPendenteRef.current=null
+    if(valor===null||!atual)return
+    espelhoFinalRef.current=valor
+    setRows(prev=>prev.map(row=>row.id===atual.id?{...row,valor}:row))
+  }
+  function agendarEspelho(valor:string) {
+    espelhoPendenteRef.current=valor
+    pararEspelho()
+    timerEspelhoRef.current=setTimeout(()=>aplicarEspelhoPendente(),280)
+  }
+  function sincronizarFonte() {
+    const origem=origemRef.current, espelho=espelhoFonteRef.current
+    if(!origem||!espelho)return
+    // A largura da caixa nativa exclui a barra de rolagem; usar a mesma largura
+    // no espelho impede que as linhas quebrem em posições diferentes.
+    espelho.style.width=origem.clientWidth+'px'
+    espelho.style.transform='translateY(-'+origem.scrollTop+'px)'
+    if(frameMedidaRef.current===null)frameMedidaRef.current=requestAnimationFrame(()=>{
+      frameMedidaRef.current=null
+      setLayoutFonte(n=>n+1)
+    })
+  }
+  function pararRolagemAlca() {
+    if(frameRolagemRef.current!==null)cancelAnimationFrame(frameRolagemRef.current)
+    frameRolagemRef.current=null
+    coordenadasAlcaRef.current=null
+  }
+  function rolarFonteLentamente() {
+    frameRolagemRef.current=null
+    const origem=origemRef.current, ponto=coordenadasAlcaRef.current
+    if(!alcaAtivaRef.current||!origem||!ponto)return
+    const area=origem.getBoundingClientRect()
+    const margem=42
+    const direcao=ponto.y<area.top+margem?-1:ponto.y>area.bottom-margem?1:0
+    if(direcao) {
+      const anterior=origem.scrollTop
+      origem.scrollTop+=direcao*2
+      if(origem.scrollTop!==anterior) {
+        sincronizarFonte()
+        moverAlca(ponto.x,Math.max(area.top+2,Math.min(area.bottom-2,ponto.y)))
+      }
+    }
+    frameRolagemRef.current=requestAnimationFrame(rolarFonteLentamente)
+  }
+  function iniciarRolagemAlca(x:number,y:number) {
+    coordenadasAlcaRef.current={x,y}
+    if(frameRolagemRef.current===null)frameRolagemRef.current=requestAnimationFrame(rolarFonteLentamente)
+  }
   const aplicacoesRef=useRef<Map<string,AppliedSnapshot>>(new Map())
   const atual=rows[indice]
   function atualizarTextoRevisado(value:string) {
@@ -344,25 +411,32 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     const localizado=salvoConfere?{inicio:salvoInicio,fim:salvoFim}:localizarTrecho(textoAtual,atual.valor,atual.evidencia)
     const inicio=localizado?.inicio??salvoInicio
     const fim=localizado?.fim??salvoFim
+    pararEspelho()
+    espelhoPendenteRef.current=null
+    espelhoFinalRef.current=null
     setSelecaoAlterada(false)
     if(fim>inicio){
       selecaoProgramaticaRef.current=true
       selecaoInicialRef.current={inicio,fim}
       origem.focus({preventScroll:true})
       origem.setSelectionRange(inicio,fim)
+      selecaoRef.current={inicio,fim}
       setSelecao({inicio,fim})
       requestAnimationFrame(()=>{selecaoProgramaticaRef.current=false})
-    }else setSelecao(null)
+    }else{selecaoRef.current=null;setSelecao(null)}
+    requestAnimationFrame(sincronizarFonte)
   },[aba,atual?.id,atual?.inicio,atual?.fim])
   useEffect(()=>{
     if(aba!=='trechos'||typeof ResizeObserver==='undefined')return
     const caixa=caixaFonteRef.current
     if(!caixa)return
-    const observer=new ResizeObserver(()=>setLayoutFonte(n=>n+1))
+    const observer=new ResizeObserver(sincronizarFonte)
     observer.observe(caixa)
+    if(origemRef.current)observer.observe(origemRef.current)
+    sincronizarFonte()
     return ()=>observer.disconnect()
   },[aba])
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(aba!=='trechos'||!selecao)return
     const caixa=caixaFonteRef.current
     const marcado=trechoMarcadoRef.current
@@ -375,8 +449,9 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       inicio:{x:primeiro.left-externo.left,y:primeiro.top-externo.top},
       fim:{x:ultimo.right-externo.left,y:ultimo.top-externo.top}
     })
-  },[aba,selecao?.inicio,selecao?.fim,textoRevisado,rolagemFonte,layoutFonte])
+  },[aba,selecao?.inicio,selecao?.fim,textoRevisado,layoutFonte])
   function patch(id:string,patchValue:Partial<Candidate>) {
+    if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
       const next={...row,...patchValue}
@@ -392,10 +467,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     const b=Math.max(a,Math.min(textoAtual.length,fim))
     if(a===b)return
     selecaoInicialRef.current=null
+    selecaoRef.current={inicio:a,fim:b}
     setSelecao({inicio:a,fim:b})
     setSelecaoAlterada(true)
-    const valor=textoAtual.slice(a,b).trim()
-    if(atual)setRows(prev=>prev.map(row=>row.id===atual.id?{...row,valor}:row))
+    agendarEspelho(textoAtual.slice(a,b).trim())
     setErro('')
   }
   function capturarSelecao(origem:HTMLTextAreaElement,manual=false) {
@@ -406,7 +481,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   }
   function editarTextoFonte(novoTexto:string) {
     const anterior=textoRevisadoRef.current
-    const range=selecao
+    const range=selecaoRef.current
     let inicio=0
     while(inicio<anterior.length&&inicio<novoTexto.length&&anterior[inicio]===novoTexto[inicio])inicio++
     let fimIgual=0
@@ -419,16 +494,17 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       const ajustar=(pos:number,final:boolean)=>pos<=inicio?pos:pos>=fimAntigo?pos+novoTexto.length-anterior.length:(final?fimNovo:inicio)
       const a=Math.max(0,Math.min(novoTexto.length,ajustar(range.inicio,false)))
       const b=Math.max(a,Math.min(novoTexto.length,ajustar(range.fim,true)))
+      selecaoRef.current={inicio:a,fim:b}
       setSelecao({inicio:a,fim:b})
       setSelecaoAlterada(true)
-      const valor=novoTexto.slice(a,b).trim()
-      if(atual)setRows(prev=>prev.map(row=>row.id===atual.id?{...row,valor}:row))
+      agendarEspelho(novoTexto.slice(a,b).trim())
     }
   }
   function moverAlca(x:number,y:number) {
     const lado=alcaAtivaRef.current
     const espelho=espelhoFonteRef.current
-    if(!lado||!espelho||!selecao)return
+    const range=selecaoRef.current
+    if(!lado||!espelho||!range)return
     const doc=document as Document & {
       caretPositionFromPoint?: (x:number,y:number)=>{offsetNode:Node;offset:number}|null
       caretRangeFromPoint?: (x:number,y:number)=>Range|null
@@ -442,16 +518,20 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     rangeDom.selectNodeContents(espelho)
     try{rangeDom.setEnd(node,deslocamento)}catch{return}
     const indiceTexto=rangeDom.toString().length
-    if(lado==='inicio')selecionarTrecho(Math.min(indiceTexto,selecao.fim-1),selecao.fim)
-    else selecionarTrecho(selecao.inicio,Math.max(indiceTexto,selecao.inicio+1))
+    if(lado==='inicio')selecionarTrecho(Math.min(indiceTexto,range.fim-1),range.fim)
+    else selecionarTrecho(range.inicio,Math.max(indiceTexto,range.inicio+1))
   }
   function confirmarTrecho() {
-    if(!atual?.valor.trim()){setErro('Selecione ou escreva o conteúdo antes de confirmar o trecho.');return}
-    if(selecaoAlterada&&selecao){
-      const valor=textoRevisadoRef.current.slice(selecao.inicio,selecao.fim).trim()
-      setRows(prev=>prev.map(row=>row.id===atual.id?{...row,inicio:selecao.inicio,fim:selecao.fim,evidencia:valor}:row))
+    aplicarEspelhoPendente()
+    const range=selecaoRef.current
+    if(!((espelhoFinalRef.current??atual?.valor)||'').trim()){
+      setErro('Selecione ou escreva o conteúdo antes de confirmar o trecho.');return
     }
-    setAba('destino')
+    if(selecaoAlterada&&range&&atual){
+      const valor=textoRevisadoRef.current.slice(range.inicio,range.fim).trim()
+      setRows(prev=>prev.map(row=>row.id===atual.id?{...row,inicio:range.inicio,fim:range.fim,evidencia:valor}:row))
+    }
+    destinoRef.current?.scrollIntoView({block:'nearest',behavior:'smooth'})
   }
   function textoSelecionado() {
     if(!selecao)return null
@@ -479,7 +559,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     }
     setRows(prev=>[...prev,nova])
     setIndice(rows.length)
-    setAba('destino')
+    setAba('trechos')
     setErro('')
     setAviso(destino==='semDestino'?'Trecho adicionado. Escolha o destino manualmente.':'Trecho adicionado e destino sugerido pelo cabeçalho. Confira antes de aplicar.')
   }
@@ -490,9 +570,13 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       if(atual)setRows(prev=>prev.map(row=>row.id===atual.id?{...row,descartada:true,aplicada:false}:row))
     }
     setErro('')
+    pararEspelho()
+    espelhoPendenteRef.current=null
+    espelhoFinalRef.current=null
+    selecaoRef.current=null
     setSelecao(null)
     setIndice(seguinte)
-    setAba(seguinte>=rows.length?'destino':'trechos')
+    setAba('trechos')
     if(seguinte>=rows.length){
       setAviso('Revisão concluída: '+(aplicadas+(descartou?0:1))+' sugestão(ões) aplicadas e '+(descartadas+(descartou?1:0))+' descartada(s). O texto original continua disponível para conferência.')
     }else{
@@ -527,12 +611,13 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setRows(prev=>prev.map(row=>row.id===anterior?.id?{...row,aplicada:false,descartada:false}:row))
     setIndice(alvo)
     setAba('trechos')
+    selecaoRef.current=null
     setSelecao(null)
     setErro('')
     setAviso(anterior?.aplicada?'Aplicação anterior desfeita. Corrija o trecho e aplique novamente.':anterior?.descartada?'Sugestão descartada reaberta para revisão.':'Voltando à sugestão anterior.')
   }
   async function interpretar() {
-    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);setRolagemFonte(0);aplicacoesRef.current.clear()
+    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
     setBusy(true)
@@ -574,13 +659,18 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   }
   function aplicarAtual() {
     if(!atual)return
-    if(atual.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
-    if(DATE_TARGETS.has(atual.destino)&&!isoDate(atual.valor)){
+    const range=selecaoRef.current
+    const valorAtual=espelhoPendenteRef.current??espelhoFinalRef.current??atual.valor
+    const item={...atual,valor:valorAtual,...(selecaoAlterada&&range?{inicio:range.inicio,fim:range.fim,evidencia:textoRevisadoRef.current.slice(range.inicio,range.fim).trim()}:{})}
+    aplicarEspelhoPendente()
+    if(!item.valor.trim()){setErro('Selecione ou escreva o conteúdo antes de aplicar.');return}
+    if(item.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
+    if(DATE_TARGETS.has(item.destino)&&!isoDate(item.valor)){
       setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
       return
     }
-    const especialidade=resolverEspecialidade(atual.especialidade,atual.evidencia,atual.valor)
-    if(atual.destino==='avaliacaoEspecialistaP6'&&!especialidade){
+    const especialidade=resolverEspecialidade(item.especialidade,item.evidencia,item.valor)
+    if(item.destino==='avaliacaoEspecialistaP6'&&!especialidade){
       setErro('Não consegui identificar a especialidade no texto. Informe-a ou descarte a sugestão.')
       return
     }
@@ -588,7 +678,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       let registro:AppliedSnapshot|null=null
       update(prev=>{
         const before=copyLeito(prev)
-        const next=applyRows(prev,[{...atual,especialidade,incluir:true}])
+        const next=applyRows(prev,[{...item,especialidade,incluir:true}])
         registro={before,after:copyLeito(reconcileProblems(prev,next))}
         return next
       })
@@ -604,7 +694,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     }
   }
   function descartarAtual() { if(atual)avancar(true) }
-  const botaoAba=(id:'texto'|'trechos'|'destino',titulo:string,numero:string)=>{
+  const botaoAba=(id:'texto'|'trechos',titulo:string,numero:string)=>{
     const selecionada=aba===id
     return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>setAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
       <span className="mr-1 opacity-75">{numero}</span>{titulo}
@@ -617,7 +707,6 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">
         {botaoAba('texto','Texto original','1')}
         {botaoAba('trechos','Revisar trechos','2')}
-        {botaoAba('destino','Destino e aplicação','3')}
       </div>
       {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
       {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
@@ -633,7 +722,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
           <div><b className="text-sm">{atual.campo}</b><p className="text-muted-foreground">Trecho {indice+1} de {rows.length} · confiança {atual.confianca}</p></div>
           <div className="flex flex-wrap gap-2">
             {indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}
-            <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Confirmar trecho e escolher destino →</button>
+            <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
           </div>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -641,12 +730,12 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
             <p className="block font-semibold">Texto completo — arraste as extremidades da marcação ou selecione outro trecho. Você também pode corrigir o texto aqui.</p>
             <div ref={caixaFonteRef} className="relative overflow-hidden rounded border bg-background">
               <div className="absolute inset-px overflow-hidden rounded" style={{pointerEvents:arrastandoAlca?'auto':'none',zIndex:arrastandoAlca?20:0}}>
-                <pre ref={espelhoFonteRef} aria-hidden="true" className="m-0 min-h-full whitespace-pre-wrap break-words p-3 font-mono text-sm leading-relaxed text-foreground" style={{transform:`translateY(-${rolagemFonte}px)`,overflowWrap:'anywhere'}}>
-                  {selecao?<>{textoRevisado.slice(0,selecao.inicio)}<span ref={trechoMarcadoRef} className="bg-sky-300/70 text-slate-950">{textoRevisado.slice(selecao.inicio,selecao.fim)}</span>{textoRevisado.slice(selecao.fim)}</>:textoRevisado}
+                <pre ref={espelhoFonteRef} aria-hidden="true" className="m-0 min-h-full box-border whitespace-pre-wrap break-words p-3 font-mono text-sm leading-relaxed text-transparent" style={{overflowWrap:'break-word',wordBreak:'normal',tabSize:8}}>
+                  {selecao?<>{textoRevisado.slice(0,selecao.inicio)}<span ref={trechoMarcadoRef} className="bg-sky-300/70 text-transparent">{textoRevisado.slice(selecao.inicio,selecao.fim)}</span>{textoRevisado.slice(selecao.fim)}</>:textoRevisado}
                 </pre>
               </div>
-              <textarea ref={origemRef} aria-label="Texto completo editável. Ajuste a marcação e confira o conteúdo à direita." rows={18} value={textoRevisado} onChange={e=>editarTextoFonte(e.currentTarget.value)} onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>capturarSelecao(e.currentTarget,true)} onKeyUp={e=>capturarSelecao(e.currentTarget,true)} onTouchEnd={e=>capturarSelecao(e.currentTarget,true)} onScroll={e=>setRolagemFonte(e.currentTarget.scrollTop)} style={{pointerEvents:arrastandoAlca?'none':'auto'}} className="relative z-10 min-h-64 w-full resize-y select-text rounded bg-transparent p-3 font-mono text-sm leading-relaxed text-transparent caret-slate-900 selection:bg-sky-300/30"/>
-              {alcas&&selecao&&(['inicio','fim'] as const).map(lado=><button key={lado} type="button" title={lado==='inicio'?'Arrastar o início da marcação':'Arrastar o fim da marcação'} aria-label={lado==='inicio'?'Arrastar início da marcação':'Arrastar fim da marcação'} className="absolute z-30 h-6 w-3 touch-none cursor-ns-resize rounded border-2 border-sky-800 bg-sky-300 shadow-sm" style={{left:Math.max(0,alcas[lado].x-6),top:alcas[lado].y}} onPointerDown={e=>{e.preventDefault();alcaAtivaRef.current=lado;setArrastandoAlca(true);e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>moverAlca(e.clientX,e.clientY)} onPointerUp={e=>{moverAlca(e.clientX,e.clientY);alcaAtivaRef.current=null;setArrastandoAlca(false);if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}} onPointerCancel={()=>{alcaAtivaRef.current=null;setArrastandoAlca(false)}}/>)}
+              <textarea ref={origemRef} aria-label="Texto completo editável. Ajuste a marcação e confira o conteúdo à direita." rows={18} value={textoRevisado} onChange={e=>editarTextoFonte(e.currentTarget.value)} onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>{capturarSelecao(e.currentTarget,true);aplicarEspelhoPendente()}} onKeyUp={e=>{capturarSelecao(e.currentTarget,true);aplicarEspelhoPendente()}} onTouchEnd={e=>{capturarSelecao(e.currentTarget,true);aplicarEspelhoPendente()}} onScroll={sincronizarFonte} onBlur={aplicarEspelhoPendente} style={{pointerEvents:arrastandoAlca?'none':'auto',whiteSpace:'pre-wrap',overflowWrap:'break-word',wordBreak:'normal',tabSize:8}} className="relative z-10 min-h-64 w-full resize-y select-text rounded bg-transparent p-3 font-mono text-sm leading-relaxed text-foreground caret-slate-900 selection:bg-transparent"/>
+              {alcas&&selecao&&(['inicio','fim'] as const).map(lado=><button key={lado} type="button" title={lado==='inicio'?'Arrastar o início da marcação':'Arrastar o fim da marcação'} aria-label={lado==='inicio'?'Arrastar início da marcação':'Arrastar fim da marcação'} className="absolute z-30 h-6 w-3 touch-none cursor-ns-resize rounded border-2 border-sky-800 bg-sky-300 shadow-sm" style={{left:Math.max(0,alcas[lado].x-6),top:alcas[lado].y}} onPointerDown={e=>{e.preventDefault();alcaAtivaRef.current=lado;setArrastandoAlca(true);e.currentTarget.setPointerCapture(e.pointerId);iniciarRolagemAlca(e.clientX,e.clientY)}} onPointerMove={e=>{if(alcaAtivaRef.current){coordenadasAlcaRef.current={x:e.clientX,y:e.clientY};moverAlca(e.clientX,e.clientY)}}} onPointerUp={e=>{moverAlca(e.clientX,e.clientY);pararRolagemAlca();alcaAtivaRef.current=null;setArrastandoAlca(false);aplicarEspelhoPendente();if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}} onPointerCancel={()=>{pararRolagemAlca();alcaAtivaRef.current=null;setArrastandoAlca(false);aplicarEspelhoPendente()}}/>)}
             </div>
             <p className="text-muted-foreground">A marcação permanece visível. O texto marcado aparece à direita automaticamente.</p>
             <button type="button" disabled={!selecao} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={criarSugestaoDaSelecao}>Criar sugestão com seleção</button>
@@ -654,15 +743,9 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
           <div className="min-w-0 space-y-2">
             <label className="block font-semibold">Conteúdo que será enviado<textarea rows={18} className="mt-1 min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
             <p className="text-muted-foreground">Começa com a leitura do sistema. Ao ajustar a marcação à esquerda, atualiza automaticamente; você também pode editar aqui.</p>
-            <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={confirmarTrecho}>Confirmar trecho e escolher destino</button>
-          </div>
-        </div>
-      </section>}
-
-      {aba==='destino'&&atual&&<section role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Confirme o destino</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
-        <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-sm">{atual.valor}</p>
-        <button type="button" className="rounded border px-3 py-2" onClick={()=>setAba('trechos')}>← Voltar e ajustar trecho</button>
+            <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
+      <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
         <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
@@ -673,10 +756,14 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         </div>}
         {atual.destino!=='semDestino'&&currentValue(s,atual.destino).trim()&&<p className="text-amber-700">Este destino já contém: {currentValue(s,atual.destino).slice(0,220)}{currentValue(s,atual.destino).length>220?'…':''}</p>}
         {CAMPOS_TEXTO.has(atual.destino)&&<label className="flex flex-wrap items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={atual.modo} onChange={e=>patch(atual.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
-        <p className="text-muted-foreground">Nada será gravado até você confirmar. Confira o conteúdo e o destino.</p>
+        <p className="text-muted-foreground">Confira o conteúdo acima e o destino antes de aplicar.</p>
         <div className="flex flex-wrap gap-2 border-t pt-2">
           <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
           <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar ao leito e próxima</button>
+        </div>
+      </div>
+
+          </div>
         </div>
       </section>}
 
@@ -691,3 +778,4 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     </div>
   </details>
 }
+
