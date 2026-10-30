@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   HEMODERIVADOS,
   ESPECIALIDADES,
@@ -38,10 +38,20 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
   const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
-  const avaliacoesRaw=(s as LeitoState&{avaliacoesEspecialistasP6?:Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string}>}).avaliacoesEspecialistasP6
+  const avaliacoesRaw=(s as LeitoState&{avaliacoesEspecialistasP6?:Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string;origem?:'importacao-prontuario';importacaoId?:string}>}).avaliacoesEspecialistasP6
   const avaliacoes=Array.isArray(avaliacoesRaw)?avaliacoesRaw:[]
+  const importacoesProcessadas=useRef(new Set<string>())
+  useEffect(()=>{
+    const novas=avaliacoes.filter(item=>item.origem==='importacao-prontuario'&&item.importacaoId&&!importacoesProcessadas.current.has(item.importacaoId))
+    if(!novas.length||edit)return
+    const item=novas[novas.length-1]
+    importacoesProcessadas.current.add(item.importacaoId!)
+    setEsp(item.especialidade)
+    setEdit({id:item.id,especialidade:item.especialidade})
+    setRascunho({data:item.data||'',conduta:item.conduta||'',solicitacao:item.solicitacao||''})
+  },[avaliacoes,edit])
   const abrirNova=()=>{if(!esp)return;setEdit({id:`p6-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,especialidade:esp});setRascunho({data:'',conduta:'',solicitacao:''})}
-  const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
+  const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEsp(registro.especialidade);setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
   return <Section index={6} title="Avaliações de especialistas">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -52,6 +62,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
 
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{avaliacoes.map(registro=><button type="button" key={registro.id} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(registro)}><strong className="block truncate">{registro.especialidade}</strong><span className="block truncate text-[10px] text-muted-foreground">{registro.data||'Sem data'} · {registro.conduta||'Parecer não preenchido'}</span></button>)}{confirmadas.map(nome=><button type="button" key={'legado-'+nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir({id:nome,especialidade:nome,legado:true,...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Parecer não preenchido'}</span></button>)}</div>
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
+        {avaliacoes.some(item=>item.id===edit.id&&item.origem==='importacao-prontuario')&&<p className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Importado do prontuário. Confira o texto e confirme a avaliação.</p>}
         <div className="flex min-w-0 items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong><label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label></div>
         <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Avaliação / recomendações<textarea aria-label="Avaliação e recomendações do especialista" value={rascunho.conduta} onChange={e=>setRascunho(v=>({...v,conduta:e.target.value}))} placeholder="Descreva a avaliação..." rows={8} className="min-h-48 w-full resize-y rounded-md border border-input bg-background px-2 py-2 text-sm font-normal leading-relaxed"/></label>
         <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={!rascunho.data||!rascunho.conduta.trim()} onClick={()=>{const atual=edit;const novo={id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao};update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});setEdit(null)}}>Confirmar</button>

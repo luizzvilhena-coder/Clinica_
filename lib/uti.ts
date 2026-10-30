@@ -347,7 +347,7 @@ export type LeitoState = {
   especialistas: Record<string, boolean>
   avaliacaoPreviaEspecialistas: Record<string, boolean>
   avaliacaoPreviaDetalhes: Record<string, AvaliacaoEspecialista>
-  avaliacoesEspecialistasP6?: Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string}>
+  avaliacoesEspecialistasP6?: Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string;origem?:'importacao-prontuario';importacaoId?:string}>
   avaliacaoPreviaOutros: OutroComData[]
   implantacaoDispositivosTxt: string
   procData: string

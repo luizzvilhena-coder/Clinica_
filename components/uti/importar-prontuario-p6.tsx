@@ -208,7 +208,13 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       const atuais=Array.isArray(next.avaliacoesEspecialistasP6)?next.avaliacoesEspecialistasP6:[]
       const especialidade=(row.especialidade||'Especialidade não informada').trim()
       const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?: GERAL| TORÁCICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
-      if(!atuais.some((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta)))next.avaliacoesEspecialistasP6=[...atuais,{id:crypto.randomUUID(),especialidade,data,conduta,solicitacao:''}]
+      const importacaoId=crypto.randomUUID()
+      const existente=atuais.findIndex((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta))
+      if(existente>=0){
+        const atualizadas=[...atuais]
+        atualizadas[existente]={...atuais[existente],origem:'importacao-prontuario',importacaoId}
+        next.avaliacoesEspecialistasP6=atualizadas
+      }else next.avaliacoesEspecialistasP6=[...atuais,{id:crypto.randomUUID(),especialidade,data,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
       continue
     }
     if (key==='prescManualP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
