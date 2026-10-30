@@ -1,11 +1,13 @@
 'use client'
 import {useEffect,useState} from 'react'
 import {useParams} from 'next/navigation'
-type Item={id:string;nomeCompleto:string;iniciais:string;dataNascimento:string;hospital:string;data_plantao:string;turno:string;ocultoHistorico:boolean}
+import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
+type Item={id:string;nomeCompleto:string;iniciais:string;dataNascimento:string;hospital:string;data_plantao:string;turno:string;ocultoHistorico:boolean;salvo_em?:string}
 export default function HistoricoLeito(){
  const params=useParams()
  const numero=Number(params.numero)
  const [items,setItems]=useState<Item[]>([])
+ const pacientes=agruparPacientesHistorico(items)
  const [selected,setSelected]=useState<string[]>([])
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
@@ -31,11 +33,14 @@ export default function HistoricoLeito(){
  return <main className="mx-auto max-w-3xl space-y-4 p-4 text-foreground">
   <a href="/" className="inline-block rounded border px-3 py-2 text-sm">← Voltar ao painel</a>
   <h1 className="text-xl font-bold">Histórico do Leito {String(numero).padStart(2,'0')}</h1>
-  <p className="text-sm text-muted-foreground">Cada linha é um registro. Retirar das opções mantém o paciente arquivado; apagar permanentemente elimina o registro.</p>
-  <div className="space-y-2">{items.map(h=><label key={h.id} className="flex items-start gap-3 rounded-lg border p-3 text-sm">
-   <input type="checkbox" className="mt-1" checked={selected.includes(h.id)} onChange={e=>setSelected(v=>e.target.checked?[...v,h.id]:v.filter(id=>id!==h.id))}/>
-   <span className="flex-1"><strong>{h.nomeCompleto||h.iniciais||'Paciente sem nome'}</strong><span className="block text-xs text-muted-foreground">Nascimento: {h.dataNascimento||'—'} | Registro: {h.data_plantao||'—'} {h.turno||''} | {h.hospital||'—'}</span>{h.ocultoHistorico&&<strong className="text-xs text-amber-600">Retirado das opções de recuperação</strong>}</span>
-  </label>)}</div>
+  <p className="text-sm text-muted-foreground">Cada paciente aparece uma vez quando nome completo e nascimento conferem. Abra o paciente para ver suas versões. As ações abaixo afetam somente os registros selecionados.</p>
+  <div className="space-y-2">{pacientes.map(grupo=><details key={grupo.chave} className="rounded-lg border p-3">
+   <summary className="cursor-pointer text-sm font-semibold">{grupo.paciente.nomeCompleto||grupo.paciente.iniciais||'Paciente sem nome'}<span className="block text-xs font-normal text-muted-foreground">Nascimento: {grupo.paciente.dataNascimento||'Não informado'} · {grupo.versoes.length} versão(ões)</span></summary>
+   <div className="mt-2 space-y-2">{grupo.versoes.map(h=><label key={h.id} className="flex items-start gap-3 rounded border p-2 text-sm">
+    <input type="checkbox" className="mt-1" checked={selected.includes(h.id)} onChange={e=>setSelected(v=>e.target.checked?[...v,h.id]:v.filter(id=>id!==h.id))}/>
+    <span className="flex-1">Registro: {h.data_plantao||'Sem data'} · {h.turno||'Turno não informado'}<span className="block text-xs text-muted-foreground">{h.hospital||'Hospital não informado'}{h.salvo_em?' · salvo em '+new Date(h.salvo_em).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</span>{h.ocultoHistorico&&<strong className="text-xs text-amber-600">Retirado das opções de recuperação</strong>}</span>
+   </label>)}</div>
+  </details>)}</div>
   {!items.length&&<p>Nenhum paciente no histórico deste leito.</p>}
   <div className="flex flex-wrap gap-2">
    <button disabled={busy||!selected.length} onClick={()=>void act('hide')} className="rounded-md border px-3 py-2 text-sm font-semibold disabled:opacity-40">Retirar das opções</button>

@@ -1,14 +1,15 @@
 import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
+import {normalizarNomePaciente,normalizarNascimento} from '@/lib/historico-pacientes'
 
 type PatientData=Record<string,unknown>
 const valor=(d:PatientData,k:string)=>String(d[k]??'').trim()
-const nome=(d:PatientData)=>valor(d,'nomeCompleto').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ')
+const nome=(d:PatientData)=>normalizarNomePaciente(valor(d,'nomeCompleto'))
 function pacienteIgual(a:PatientData,b:PatientData,mesmoLeito=false){
  if(!nome(a)||nome(a)!==nome(b))return false
  const dataA=valor(a,'dataNascimento'),dataB=valor(b,'dataNascimento')
- if(dataA&&dataB)return dataA===dataB
+ if(dataA&&dataB)return (normalizarNascimento(dataA)||dataA)===(normalizarNascimento(dataB)||dataB)
  const prontA=valor(a,'prontuario'),prontB=valor(b,'prontuario')
  if(prontA&&prontB)return prontA===prontB
  return mesmoLeito&&!dataA&&!dataB&&!prontA&&!prontB
@@ -29,6 +30,7 @@ export async function GET(req:NextRequest){
    if(!data||data.dados?.ocultoHistorico)
      return NextResponse.json({error:'Histórico não encontrado'},{status:404})
    const base=data.dados as PatientData
+   if(req.nextUrl.searchParams.get('versao')==='1')return NextResponse.json({dados:base,origem:'versao_arquivada',salvo_em:data.salvo_em},{headers:{'Cache-Control':'no-store'}})
    let maisNovo:{dados:PatientData;quando:number;origem:string}={
      dados:base,quando:new Date(data.salvo_em).getTime(),origem:'historico'
    }

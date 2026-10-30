@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
+import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
 import {alertasTopicosP6} from './pendencias-alertas-p6'
 import { Controles } from './sections/controles'
@@ -242,8 +243,12 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     root.addEventListener('keydown',navegarCampos,true)
     return()=>root.removeEventListener('keydown',navegarCampos,true)
   },[open,numero])
-  const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string}[]>([])
+  const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;idade:string;hospital:string;data_plantao:string;turno:string;salvo_em?:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
+  const [historicoCarregando,setHistoricoCarregando]=useState(false)
+  const [historicoVersaoFixa,setHistoricoVersaoFixa]=useState(false)
+  const pacientesHistorico=agruparPacientesHistorico(historico)
+  const pacienteHistorico=pacientesHistorico.find(grupo=>grupo.versoes.some(v=>v.id===historicoId))
   const [historicoErro,setHistoricoErro]=useState('')
   const [historicoAviso,setHistoricoAviso]=useState('')
   const [arquivando,setArquivando]=useState(false)
@@ -669,7 +674,16 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const registros=await r.json()
     if(!Array.isArray(registros))throw Error('Resposta inválida ao consultar histórico')
     setHistorico(registros)
+    setHistoricoId(anterior=>registros.some(item=>item.id===anterior)?anterior:'')
     setHistoricoErro('')
+  }
+  const consultarHistorico=async()=>{
+    const painel=document.getElementById(bodyId)?.querySelector<HTMLDetailsElement>('[data-p6-historico-pacientes]')
+    if(painel)painel.open=true
+    setHistoricoCarregando(true);setHistoricoErro('')
+    try{await listarHistorico();painel?.scrollIntoView({behavior:'smooth',block:'nearest'})}
+    catch(e){setHistoricoErro(e instanceof Error?e.message:'Histórico indisponível')}
+    finally{setHistoricoCarregando(false)}
   }
   const arquivar=async()=>{
     setHistoricoErro('');setHistoricoAviso('')
@@ -690,7 +704,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     setHistoricoErro('')
     try{
       // A leitura do histórico não depende do salvamento do paciente atual.
-      const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId),{cache:'no-store'})
+      const r=await fetch('/api/historico?numero='+numero+'&id='+encodeURIComponent(historicoId)+(historicoVersaoFixa?'&versao=1':''),{cache:'no-store'})
       if(!r.ok){
         const body=await r.json().catch(()=>({}))
         throw Error(body?.error||'Não foi possível recuperar paciente ('+r.status+')')
@@ -701,7 +715,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       const recuperado=normalizarLeito(data.dados as Partial<LeitoState>)
       const paciente=recuperado.nomeCompleto?.trim()||'o prontuário selecionado'
       // Dupla confirmação explícita. Cancelar qualquer etapa preserva o leito.
-      if(!window.confirm('CONFIRMAR RECUPERAÇÃO\\n\\nDeseja recuperar '+paciente+' no leito '+String(numero).padStart(2,'0')+'?'))return
+      if(!window.confirm('CONFIRMAR RECUPERAÇÃO\\n\\nDeseja recuperar '+paciente+(historicoVersaoFixa?' — versão arquivada selecionada':' — dados mais recentes disponíveis')+' no leito '+String(numero).padStart(2,'0')+'?'))return
       if(!window.confirm('ATENÇÃO: DESCARTAR MUDANÇAS ATUAIS?\\n\\nAo continuar, o conteúdo exibido neste leito será substituído pelo prontuário recuperado. As alterações atuais não salvas serão descartadas.\\n\\nConfirmar substituição?'))return
       // Uma única atualização; o autosave normal confirmará o novo estado no banco.
       // Não alterar nem apagar o registro original da tabela de histórico.
@@ -801,7 +815,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" disabled={arquivando} className="h-7 rounded-md border-2 border-[#056579] bg-[#056579] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm disabled:opacity-50" onClick={()=>void arquivar()}>{arquivando?'SALVANDO...':'💾 SALVAR PRONTUÁRIO · 60 DIAS'}</button>
-            <button type="button" className="h-7 rounded-md border border-sky-500/50 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300" onClick={()=>{const detalhes=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel details');if(detalhes)detalhes.open=true;void listarHistorico().catch(e=>setHistoricoErro(e instanceof Error?e.message:'Histórico indisponível'))}}>Consultar histórico</button>
+            <button type="button" className="h-7 rounded-md border border-sky-500/50 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300" disabled={historicoCarregando} onClick={()=>void consultarHistorico()}>{historicoCarregando?'Consultando…':'Consultar histórico'}</button>
             <button type="button" className="h-7 rounded-md border border-indigo-500/50 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300" onClick={()=>{
               const importar=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel [data-p6-importar-admissao]')
               if(!importar)return
@@ -812,17 +826,19 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           <div className="mt-2">
             <ImportarProntuarioP6 s={s} update={update}/>
           </div>
+          {historicoErro&&<p role="alert" className="mt-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}
           {historicoAviso&&<p role="status" className="mt-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
-          <details className="mt-1">
-            <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Selecionar prontuário salvo / recuperar paciente</summary>
+          <details data-p6-historico-pacientes className="mt-1">
+            <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Selecionar prontuário salvo / recuperar paciente ({pacientesHistorico.length} paciente(s))</summary>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               <a href={"/historico/"+numero} className="inline-flex h-7 items-center rounded-md border px-2 py-1 font-semibold">Administrar</a>
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-1">
-              <select aria-label="Paciente anterior" className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 py-1" value={historicoId} onChange={e=>setHistoricoId(e.target.value)}><option value="">Nenhum / paciente novo</option>{historico.map(h=><option key={h.id} value={h.id}>{h.nomeCompleto||h.iniciais||'Sem nome'} — {h.dataNascimento||'Nascimento não informado'} — {h.hospital||'Hospital não informado'} — {h.data_plantao||'Sem data'} {h.turno}</option>)}</select>
+              <select aria-label="Paciente anterior" className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 py-1" value={pacienteHistorico?.chave||''} onChange={e=>{const grupo=pacientesHistorico.find(x=>x.chave===e.target.value);setHistoricoId(grupo?.paciente.id||'');setHistoricoVersaoFixa(false)}}><option value="">Nenhum / paciente novo</option>{pacientesHistorico.map(grupo=><option key={grupo.chave} value={grupo.chave}>{grupo.paciente.nomeCompleto||grupo.paciente.iniciais||'Sem nome'} — {grupo.paciente.dataNascimento||'Nascimento não informado'} — {grupo.paciente.hospital||'Hospital não informado'} · {grupo.versoes.length} versão(ões)</option>)}</select>
               <button type="button" className="h-7 shrink-0 rounded-md border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 disabled:opacity-45 dark:text-emerald-300" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar</button>
             </div>
-            {historicoErro&&<span role="alert" className="mt-1 block text-destructive">{historicoErro}</span>}
+            {pacienteHistorico&&<label className="mt-2 block text-xs font-semibold">Versão a recuperar<select aria-label="Versão do prontuário" className="mt-1 w-full rounded border bg-background p-2" value={historicoVersaoFixa?historicoId:''} onChange={e=>{setHistoricoVersaoFixa(Boolean(e.target.value));setHistoricoId(e.target.value||pacienteHistorico.paciente.id)}}><option value="">Mais recente disponível</option>{pacienteHistorico.versoes.map(v=><option key={v.id} value={v.id}>{v.data_plantao||'Sem data'} · {v.turno||'Turno não informado'}{v.salvo_em?' · salvo em '+new Date(v.salvo_em).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select></label>}
+            {!historicoCarregando&&historico.length===0&&!historicoErro&&<p className="mt-2 text-xs text-muted-foreground">Nenhum paciente arquivado disponível neste leito.</p>}
           </details>
         </div>
         <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
