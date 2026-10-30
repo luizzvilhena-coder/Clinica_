@@ -41,10 +41,24 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('ANTIBIÓTICOS ATUAIS:',...linhasAtb)
  add('ANTIBIÓTICOS PRÉVIOS:',...(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | ')))
 
- const culturas=[
-  ...Object.entries(s.culturas||{}).filter(([,c])=>c.on).map(([nome,c])=>[nome,c.data?'COLETADA: '+fmtDate(c.data):'',c.detalhe?'RESULTADO: '+c.detalhe:'',c.sensibilidade?'SENSIBILIDADE: '+c.sensibilidade:''].filter(Boolean).join(' | ')),
-  ...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>[c.texto,c.data?fmtDate(c.data):''].filter(Boolean).join(' | '))
- ]
+ const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{
+  const registros=[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade)
+  const coletas=registros.map((c,i)=>[
+   nome,
+   registros.length>1?'COLETA '+String(i+1).padStart(2,'0'):'',
+   c.data?'COLETADA: '+fmtDate(c.data):c.solicitacao?'SOLICITADA: '+fmtDate(c.solicitacao):'',
+   c.resultadoData?'DATA DO RESULTADO: '+fmtDate(c.resultadoData):'',
+   c.detalhe?'RESULTADO: '+c.detalhe:'',
+   c.sensibilidade?'SENSIBILIDADE: '+c.sensibilidade:''
+  ].filter(Boolean).join(' | '))
+  const resultadosAntigos=(grupo.resultados||[]).filter(r=>r.detalhe?.trim()).map(r=>[
+   nome,r.coletaData?'COLETADA: '+fmtDate(r.coletaData):'',
+   r.resultadoData?'DATA DO RESULTADO: '+fmtDate(r.resultadoData):'',
+   'RESULTADO: '+r.detalhe,r.sensibilidade?'SENSIBILIDADE: '+r.sensibilidade:''
+  ].filter(Boolean).join(' | '))
+  return [...coletas,...resultadosAntigos]
+ })
+ culturas.push(...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>[c.texto,c.data?fmtDate(c.data):''].filter(Boolean).join(' | ')))
  add('CULTURAS:',...culturas)
 
  const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
@@ -133,8 +147,9 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  ]
  add('EXAMES DE IMAGEM:',...imagens)
  const pareceres=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,item])=>s.avaliacaoPreviaEspecialistas?.[nome]&&item.conduta?.trim()).map(([nome,item])=>[nome,item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
+ const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>[item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
  const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>[item.data?fmtDate(item.data):'',item.texto].filter(Boolean).join(' | '))
- add('AVALIAÇÕES DE ESPECIALISTAS:',...pareceres,...outrosPareceres)
+ add('AVALIAÇÕES DE ESPECIALISTAS:',...pareceres,...avaliacoesImportadas,...outrosPareceres)
 
  const pendencias=pendenciasVisiveisP6(s)
  const vistos=new Set<string>()
