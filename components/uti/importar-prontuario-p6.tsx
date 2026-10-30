@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { ANTIBIOTICOS, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
+import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
 
 type Candidate = {
@@ -21,6 +21,8 @@ type Candidate = {
   origem?: string
   inicio?: number
   fim?: number
+  aplicada?: boolean
+  descartada?: boolean
 }
 const DESTINOS = [
   ['semDestino','Sem destino — não aplicar'],
@@ -154,6 +156,15 @@ function destinoSugeridoTrecho(value:string) {
   if(/^exame\s+fisico\s*[:—–-]/.test(prefixo))return 'exameFisicoP6'
   if(/^parecer(?:\s+de\s+especialista)?|^avaliacao\s+de\s+especialista/.test(prefixo))return 'avaliacaoEspecialistaP6'
   return 'semDestino'
+}
+
+type AppliedSnapshot = { before: LeitoState; after: LeitoState }
+function copyLeito(value:LeitoState):LeitoState {
+  return JSON.parse(JSON.stringify(value)) as LeitoState
+}
+function sameJson(a:unknown,b:unknown) {
+  if(a===b)return true
+  try{return JSON.stringify(a)===JSON.stringify(b)}catch{return false}
 }
 
 function formatAtb(raw:string, data?:string):Atb {
@@ -302,6 +313,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const [aba,setAba]=useState<'texto'|'trechos'|'destino'>('texto')
   const [selecao,setSelecao]=useState<{inicio:number;fim:number}|null>(null)
   const origemRef=useRef<HTMLTextAreaElement|null>(null)
+  const aplicacoesRef=useRef<Map<string,AppliedSnapshot>>(new Map())
   const atual=rows[indice]
   useEffect(()=>{
     if(aba!=='trechos'||!atual)return
@@ -368,7 +380,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   }
   function avancar(descartou=false) {
     const seguinte=indice+1
-    if(descartou)setDescartadas(n=>n+1)
+    if(descartou){
+      setDescartadas(n=>n+1)
+      if(atual)setRows(prev=>prev.map(row=>row.id===atual.id?{...row,descartada:true,aplicada:false}:row))
+    }
     setErro('')
     setSelecao(null)
     setIndice(seguinte)
@@ -379,8 +394,40 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       setAviso(descartou?'Sugestão descartada. Exibindo a próxima.':'Sugestão aplicada ao leito. Exibindo a próxima.')
     }
   }
+  function voltarAnterior() {
+    const alvo=indice-1
+    if(alvo<0)return
+    const anterior=rows[alvo]
+    if(anterior?.aplicada){
+      const registro=aplicacoesRef.current.get(anterior.id)
+      if(!registro){setErro('Não consegui reabrir essa aplicação com segurança. O dado foi preservado no leito.');return}
+      let conflito=false
+      update(prev=>{
+        const before=registro.before as LeitoState&Record<string,unknown>
+        const after=registro.after as LeitoState&Record<string,unknown>
+        const current=prev as LeitoState&Record<string,unknown>
+        const keys=new Set([...Object.keys(before),...Object.keys(after)])
+        const alteradas=[...keys].filter(key=>!sameJson(before[key],after[key]))
+        conflito=alteradas.some(key=>!sameJson(current[key],after[key]))
+        if(conflito)return prev
+        const restaurado={...prev} as LeitoState&Record<string,unknown>
+        for(const key of alteradas)restaurado[key]=before[key]
+        return restaurado as LeitoState
+      })
+      if(conflito){setErro('Esse campo foi alterado depois da importação. Não desfaço automaticamente para preservar sua alteração.');return}
+      aplicacoesRef.current.delete(anterior.id)
+      setAplicadas(n=>Math.max(0,n-1))
+    }
+    if(anterior?.descartada)setDescartadas(n=>Math.max(0,n-1))
+    setRows(prev=>prev.map(row=>row.id===anterior?.id?{...row,aplicada:false,descartada:false}:row))
+    setIndice(alvo)
+    setAba('trechos')
+    setSelecao(null)
+    setErro('')
+    setAviso(anterior?.aplicada?'Aplicação anterior desfeita. Corrija o trecho e aplique novamente.':anterior?.descartada?'Sugestão descartada reaberta para revisão.':'Voltando à sugestão anterior.')
+  }
   async function interpretar() {
-    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null)
+    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     setBusy(true)
     try{
@@ -432,11 +479,20 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       return
     }
     try{
-      update(prev=>applyRows(prev,[{...atual,especialidade,incluir:true}]))
+      let registro:AppliedSnapshot|null=null
+      update(prev=>{
+        const before=copyLeito(prev)
+        const next=applyRows(prev,[{...atual,especialidade,incluir:true}])
+        registro={before,after:copyLeito(reconcileProblems(prev,next))}
+        return next
+      })
+      if(registro)aplicacoesRef.current.set(atual.id,registro)
+      setRows(prev=>prev.map(row=>row.id===atual.id?{...row,aplicada:true,descartada:false}:row))
       setAplicadas(n=>n+1)
       avancar(false)
     }catch(error){
       console.error('Falha ao aplicar sugestão do prontuário P6',error)
+      aplicacoesRef.current.delete(atual.id)
       const detalhe=error instanceof Error?error.message:String(error)
       setErro('Não foi possível aplicar esta sugestão ao leito. Detalhe: '+detalhe.slice(0,220))
     }
@@ -469,12 +525,15 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><b className="text-sm">{atual.campo}</b><p className="text-muted-foreground">Trecho {indice+1} de {rows.length} · confiança {atual.confianca}</p></div>
-          <button type="button" className="rounded border px-3 py-2" onClick={()=>setAba('destino')}>Continuar para o destino →</button>
+          <div className="flex flex-wrap gap-2">
+            {indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}
+            <button type="button" className="rounded border px-3 py-2" onClick={()=>setAba('destino')}>Continuar para o destino →</button>
+          </div>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="min-w-0 space-y-1">
-            <p className="block font-semibold">Texto original completo — selecione ou ajuste o trecho</p>
-            <textarea ref={origemRef} aria-label="Texto original para selecionar o recorte" rows={12} value={texto} readOnly onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>capturarSelecao(e.currentTarget)} onKeyUp={e=>capturarSelecao(e.currentTarget)} onTouchEnd={e=>capturarSelecao(e.currentTarget)} className="min-h-64 w-full resize-y select-text rounded border bg-muted/20 p-3 text-sm leading-relaxed"/>
+            <p className="block font-semibold">Texto lido pelo sistema — admissão completa. O trecho reconhecido aparece selecionado; arraste para ampliar ou reduzir.</p>
+            <textarea ref={origemRef} aria-label="Texto completo lido pelo sistema; selecione ou ajuste o recorte reconhecido" rows={18} value={texto} readOnly onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>capturarSelecao(e.currentTarget)} onKeyUp={e=>capturarSelecao(e.currentTarget)} onTouchEnd={e=>capturarSelecao(e.currentTarget)} className="min-h-64 w-full resize-y select-text selection:bg-sky-300 selection:text-slate-950 rounded border bg-muted/20 p-3 text-sm leading-relaxed"/>
             <p className="text-muted-foreground">{selecao?'Seleção: caracteres '+(selecao.inicio+1)+'–'+selecao.fim+' ('+(selecao.fim-selecao.inicio)+' caracteres). Arraste as alças ou selecione outro trecho para ajustar.':'Selecione no texto o trecho que deseja usar.'}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={!selecao} className="rounded border px-3 py-2 disabled:opacity-40" onClick={usarSelecaoNoAtual}>Usar seleção no trecho atual</button>
@@ -482,7 +541,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
             </div>
           </div>
           <div className="min-w-0 space-y-2">
-            <div className="rounded border bg-muted/30 p-2"><b>Trecho lido pelo sistema</b>{atual.evidencia&&<p className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{atual.evidencia}</p>}</div>
+            <div className="rounded border bg-muted/30 p-2"><b>Recorte reconhecido inicialmente</b>{atual.evidencia&&<p className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{atual.evidencia}</p>}</div>
             <label className="block font-semibold">Conteúdo que será enviado<textarea rows={12} className="mt-1 min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
             <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>setAba('destino')}>Confirmar trecho e escolher destino</button>
           </div>
@@ -490,7 +549,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       </section>}
 
       {aba==='destino'&&atual&&<section role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Confirme o destino</b><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Confirme o destino</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
         <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-sm">{atual.valor}</p>
         <button type="button" className="rounded border px-3 py-2" onClick={()=>setAba('trechos')}>← Voltar e ajustar trecho</button>
         <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
@@ -511,7 +570,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       </section>}
 
       {rows.length>0&&!atual&&<section role="tabpanel" aria-label="Importação concluída" className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
-        <b>Revisão concluída</b>
+        <div className="flex flex-wrap items-center justify-between gap-2"><b>Revisão concluída</b><button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à última sugestão para corrigir</button></div>
         <p>{aplicadas} aplicada(s) · {descartadas} descartada(s). O texto integral de origem continua salvo na primeira etapa.</p>
         <details className="rounded border bg-background p-2">
           <summary className="cursor-pointer font-semibold">Conferir texto integral</summary>
