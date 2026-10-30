@@ -71,7 +71,11 @@ const labels = Object.fromEntries(DESTINOS) as Record<string,string>
 const KEYS = new Set(DESTINOS.map(([key])=>key))
 const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
-function norm(v:string) { return v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
+function norm(v:unknown) { return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
+function novoId() {
+  if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID()
+  return 'p6-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)
+}
 
 const ESPECIALIDADES_P6: Array<[RegExp,string]> = [
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/,'Cirurgia Torácica'],
@@ -188,7 +192,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     }
     if (key==='exameImagemP6') {
       const atuais=next.examesImagem||[]
-      if(!atuais.some((x:any)=>x.data===date&&norm(x.laudo)===norm(value)))next.examesImagem=[...atuais,{id:crypto.randomUUID(),tipo:(value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'),data:date,laudo:value,solicitado:false}]
+      if(!atuais.some((x:any)=>x.data===date&&norm(x.laudo)===norm(value)))next.examesImagem=[...atuais,{id:novoId(),tipo:(value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'),data:date,laudo:value,solicitado:false}]
       continue
     }
     if (key==='culturasP6') {
@@ -200,28 +204,38 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       const old=next.p6Integracoes||{}, list=old.dispositivos||[]
       const retirada=key==='dispositivoRetiradoP6'?(isoDate(row.dataRetirada)||date||''):undefined
       const nomes=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
-      const novos=nomes.filter(nome=>!list.some((x:any)=>norm(x.nome)===norm(nome)&&x.data===date&&norm(x.local||'')===norm(row.local||'')&&(x.retirado||'')===(retirada||''))).map(nome=>({id:crypto.randomUUID(),nome,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}))
+      const novos=nomes.filter(nome=>!list.some((x:any)=>norm(x.nome)===norm(nome)&&x.data===date&&norm(x.local||'')===norm(row.local||'')&&(x.retirado||'')===(retirada||''))).map(nome=>({id:novoId(),nome,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}))
       if(novos.length)next.p6Integracoes={...old,dispositivos:[...list,...novos]}
       continue
     }
     if (key==='avaliacaoEspecialistaP6') {
-      const atuais=Array.isArray(next.avaliacoesEspecialistasP6)?next.avaliacoesEspecialistasP6:[]
-      const especialidade=(row.especialidade||'Especialidade não informada').trim()
+      const atuaisRaw=Array.isArray(next.avaliacoesEspecialistasP6)?next.avaliacoesEspecialistasP6:[]
+      const atuais=atuaisRaw
+        .filter((x:any)=>x&&typeof x==='object'&&!Array.isArray(x))
+        .map((x:any)=>({
+          ...x,
+          id:typeof x.id==='string'&&x.id?x.id:novoId(),
+          especialidade:typeof x.especialidade==='string'?x.especialidade:'',
+          data:typeof x.data==='string'?x.data:'',
+          conduta:typeof x.conduta==='string'?x.conduta:'',
+          solicitacao:typeof x.solicitacao==='string'?x.solicitacao:''
+        }))
+      const especialidade=resolverEspecialidade(row.especialidade,row.evidencia,row.valor)||String(row.especialidade||'Especialidade não informada').trim()
       const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?: GERAL| TORÁCICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
-      const importacaoId=crypto.randomUUID()
+      const importacaoId=novoId()
       const existente=atuais.findIndex((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta))
       if(existente>=0){
         const atualizadas=[...atuais]
-        atualizadas[existente]={...atuais[existente],origem:'importacao-prontuario',importacaoId}
+        atualizadas[existente]={...atuais[existente],especialidade:atuais[existente].especialidade||especialidade,data:atuais[existente].data||date,conduta:atuais[existente].conduta||conduta,solicitacao:atuais[existente].solicitacao||'',origem:'importacao-prontuario',importacaoId}
         next.avaliacoesEspecialistasP6=atualizadas
-      }else next.avaliacoesEspecialistasP6=[...atuais,{id:crypto.randomUUID(),especialidade,data,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
+      }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
       continue
     }
     if (key==='prescManualP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
     if (key==='condutasP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.condutas||[]).filter(Boolean); next.condutas=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
     if (key==='exameFisicoP6') {
       const old=next.examesFisicosP6||[]
-      next.examesFisicosP6=[...old,{id:crypto.randomUUID(),data:date,geral:value,neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''}]
+      next.examesFisicosP6=[...old,{id:novoId(),data:date,geral:value,neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''}]
       continue
     }
     if (!KEYS.has(key)) continue
@@ -327,7 +341,8 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       avancar(false)
     }catch(error){
       console.error('Falha ao aplicar sugestão do prontuário P6',error)
-      setErro('Não foi possível aplicar esta sugestão ao leito. Ela continua na tela para você tentar novamente.')
+      const detalhe=error instanceof Error?error.message:String(error)
+      setErro('Não foi possível aplicar esta sugestão ao leito. Detalhe: '+detalhe.slice(0,220))
     }
   }
   function descartarAtual() { if(atual)avancar(true) }
