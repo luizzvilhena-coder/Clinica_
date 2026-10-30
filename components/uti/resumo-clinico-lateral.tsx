@@ -1,7 +1,7 @@
 'use client'
 
 import type { LeitoState } from '@/lib/uti'
-import { currentLab, LAB_FIELDS } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, labTrend, parseLabText } from '@/lib/lab-history'
 
 type RegistroEvolucao={data?:string;evolucao?:string;hda?:string;profissional?:string;turno?:string;salvoEm?:string}
 type RegistroAdmissao={data?:string;local?:string;texto?:string}
@@ -93,12 +93,25 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;
  </section>
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
- const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date))
- const atual=historico[0]?.values||currentLab(s)
- const campos=LAB_FIELDS.filter(([key])=>atual[key])
- return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-3`}>
-  <div className="mb-2 flex shrink-0 items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · último</h3><span className="text-xs font-medium text-muted-foreground">{dataBr(historico[0]?.date)||'Atual'}</span></div>
-  {campos.length?<div className={`content-start flex text-[13px] leading-snug ${mobile?'min-h-0 flex-none flex-col gap-1.5 overflow-visible':'min-h-0 flex-1 flex-wrap gap-x-3 gap-y-1.5'}`}>{campos.map(([key,label])=><span key={key} className="min-w-0 break-words whitespace-normal"><b>{label}</b> {atual[key]}</span>)}</div>:<p className="flex-1 text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
+ const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
+ const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
+ const campos=LAB_FIELDS.filter(([key])=>registros.some(item=>item.values[key]))
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
+  <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · últimos 3</h3><span className="text-[11px] text-muted-foreground">Mais recente à esquerda</span></div>
+  {campos.length?<div className={`min-w-0 overflow-auto ${mobile?'flex-none':'min-h-0 flex-1'}`}>
+   <table className="w-full min-w-[280px] table-fixed border-collapse text-left text-[12px] leading-snug">
+    <caption className="sr-only">Comparação dos três últimos laboratórios do paciente</caption>
+    <colgroup><col className="w-14"/>{registros.map((_,i)=><col key={i}/>)}</colgroup>
+    <thead><tr className="border-b"><th scope="col" className="px-1 py-1.5">Exame</th>{registros.map((item,i)=><th key={item.date+'-'+i} scope="col" className={'px-1 py-1.5 text-[11px] font-semibold '+(i===0?'bg-primary/10':'')}>{dataBr(item.date)||'Atual'}</th>)}</tr></thead>
+    <tbody>{campos.map(([key,label])=><tr key={key} className="border-b last:border-0"><th scope="row" className="px-1 py-1 font-semibold">{label}</th>{registros.map((item,i)=>{
+      const valor=item.values[key]
+      const anterior=registros.slice(i+1).find(registro=>registro.values[key])
+      const tendencia=valor&&anterior?labTrend(valor,anterior.values[key]):null
+      const seta=tendencia==='up'?'↑':tendencia==='down'?'↓':tendencia==='same'?'→':''
+      return <td key={item.date+'-'+i} className={'break-words px-1 py-1 tabular-nums '+(i===0?'bg-primary/5 font-medium':'')}>{valor||'—'}{seta&&<span className="ml-1 text-muted-foreground" title={'Comparação com '+dataBr(anterior?.date)} aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{seta}</span>}</td>
+    })}</tr>)}</tbody>
+   </table>
+  </div>:<p className="text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
  </section>
 }
 function culturasComResultado(s:LeitoState){
