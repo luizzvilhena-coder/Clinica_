@@ -2,6 +2,7 @@
 
 import type { LeitoState } from '@/lib/uti'
 import { currentLab, LAB_FIELDS, labTrend, parseLabText } from '@/lib/lab-history'
+import { lerCulturaImportada, resultadoCulturaDisponivel } from '@/lib/culturas-importacao'
 
 type RegistroEvolucao={data?:string;evolucao?:string;hda?:string;profissional?:string;turno?:string;salvoEm?:string}
 type RegistroAdmissao={data?:string;local?:string;texto?:string}
@@ -119,14 +120,22 @@ function culturasComResultado(s:LeitoState){
   const registros:string[]=[]
   const adicionar=(detalhe?:string,sensibilidade?:string,data?:string)=>{
    const resultado=[detalhe?.trim(),sensibilidade?.trim()?`Sensibilidade: ${sensibilidade.trim()}`:''].filter(Boolean).join(' · ')
-   if(resultado)registros.push(`${nome}${data?` · ${dataBr(data)}`:''}: ${resultado}`)
+    if(resultadoCulturaDisponivel(detalhe)||resultadoCulturaDisponivel(sensibilidade))registros.push(`${nome}${data?` · ${dataBr(data)}`:''}: ${resultado}`)
   }
   adicionar(c.detalhe,c.sensibilidade,c.resultadoData)
   for(const coleta of c.coletas||[])adicionar(coleta.detalhe,coleta.sensibilidade,coleta.resultadoData)
   for(const resultado of c.resultados||[])adicionar(resultado.detalhe,resultado.sensibilidade,resultado.resultadoData||resultado.coletaData)
   return registros
  })
- return [...new Set(itens)]
+  for(const item of s.outrasCulturas||[]){
+   const texto=item.texto?.trim()
+   if(!texto)continue
+   const reconhecida=lerCulturaImportada(texto)
+   if(!resultadoCulturaDisponivel(reconhecida.detalhe))continue
+   const data=item.data||texto.match(/\b\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?\b/)?.[0]||''
+   itens.push(`${reconhecida.tipo||'Outra cultura'}${data?` · ${dataBr(data)}`:''}: ${reconhecida.detalhe}`)
+  }
+  return [...new Set(itens)]
 }
 function CartaoCulturas({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const culturas=culturasComResultado(s)

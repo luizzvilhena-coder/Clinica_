@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
+import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
 
 type Candidate = RevisaoInfusao & {
   id: string
@@ -192,7 +193,7 @@ function currentValue(s:LeitoState, key:string) {
   if (key==='atbPrevioP6') return (s.atbsPrev||[]).filter(x=>x.nome).map(x=>x.nome).join(' · ')
   if (key==='prescManualP6') return (s.prescManual||[]).filter(Boolean).join(' · ')
   if (key==='exameImagemP6') return (s.examesImagem||[]).map(x=>x.tipo+': '+x.laudo).join(' · ')
-  if (key==='culturasP6') return (s.outrasCulturas||[]).map(x=>x.texto).filter(Boolean).join(' · ')
+  if (key==='culturasP6') return [...Object.entries(s.culturas||{}).flatMap(([tipo,grupo])=>[grupo,...(grupo.coletas||[])].filter(x=>x.on&&x.detalhe).map(x=>tipo+': '+x.detalhe)),...(s.outrasCulturas||[]).map(x=>x.texto).filter(Boolean)].join(' · ')
   if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') return (s.p6Integracoes?.dispositivos||[]).filter(x=>key==='dispositivoRetiradoP6'?!!x.retirado:!x.retirado).map(x=>x.nome).join(' · ')
   if (key==='condutasP6') return (s.condutas||[]).filter(Boolean).join(' · ')
   if (key==='avaliacaoEspecialistaP6') return (Array.isArray(s.avaliacoesEspecialistasP6)?s.avaliacoesEspecialistasP6:[]).map(x=>x.especialidade+': '+x.conduta).join(' · ')
@@ -247,8 +248,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       continue
     }
     if (key==='culturasP6') {
-      const atuais=(next.outrasCulturas||[]).filter(x=>x.texto)
-      if(!atuais.some(x=>x.data===date&&norm(x.texto)===norm(value)))next.outrasCulturas=[...atuais,{texto:value,data:date}]
+      Object.assign(next,aplicarCulturaImportada(next,value,date))
       continue
     }
     if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') {
@@ -757,6 +757,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
+        {atual.destino==='culturasP6'&&<p className="rounded border bg-background p-2">Tipo reconhecido: <b>{lerCulturaImportada(atual.valor).tipo||'Outra cultura'}</b>. Confira o trecho e a data antes de aplicar.</p>}
         {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
