@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
+import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import { Activity, Building2, LockKeyhole } from 'lucide-react'
 
 export default function LoginPage() {
@@ -29,6 +30,7 @@ export default function LoginPage() {
         body: JSON.stringify(body),
       })
       if (r.ok) {
+        sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave)
         location.replace(new URLSearchParams(location.search).get('next') || '/')
         return
       }

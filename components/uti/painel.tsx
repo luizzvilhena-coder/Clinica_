@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
+import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
-import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
+import { loadLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
@@ -313,21 +315,18 @@ export function Painel() {
     const check = () => fetch('/api/leito?numero=1',{cache:'no-store'}).then(r=>{if(active)setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active)setDbStatus('erro')})
     check()
     const healthTimer = window.setInterval(check,30000)
-    const hoje = todayISO()
-    const horaAtual=new Date().getHours()
-    const turnoAutomatico=horaAtual>=7&&horaAtual<19?'Diurno':'Noturno'
-    setHojeReal(hoje)
-    const plantaoSalvo=loadPlantao()
-    setPlantao(plantaoSalvo?.data?{...plantaoSalvo,data:hoje,turno:plantaoSalvo.turno||turnoAutomatico}:{data:hoje,turno:turnoAutomatico})
     const atualizarRelogio=()=>{
-      const agora=new Date()
-      setRelogioLocal(agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))
-      const dataLocal=todayISO()
-      setHojeReal(anterior=>anterior===dataLocal?anterior:dataLocal)
-      setPlantao(anterior=>anterior.data===dataLocal?anterior:{...anterior,data:dataLocal})
+      const atual=plantaoAtual()
+      setRelogioLocal(new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}))
+      setHojeReal(anterior=>anterior===atual.data?anterior:atual.data)
+      setPlantao(anterior=>anterior.data===atual.data&&anterior.turno===atual.turno?anterior:{data:atual.data,turno:atual.turno})
+      savePlantao({data:atual.data,turno:atual.turno})
     }
     atualizarRelogio()
-    const clockTimer=window.setInterval(atualizarRelogio,30000)
+    const clockTimer=window.setInterval(atualizarRelogio,15000)
+    window.addEventListener('focus',atualizarRelogio)
+    document.addEventListener('visibilitychange',atualizarRelogio)
+    window.addEventListener('uti:relogio-plantao',atualizarRelogio)
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
     setProfissional(localStorage.getItem('uti-painel:profissional')||'')
     setSomenteLeitura(localStorage.getItem('uti-painel:modo')==='visualizacao')
@@ -345,7 +344,7 @@ export function Painel() {
     else setEscala(window.matchMedia('(max-width: 639px)').matches ? 70 : 100)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
-    return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer) }
+    return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
   }, [])
 
   useEffect(()=>{
@@ -362,7 +361,8 @@ export function Painel() {
           setSetor(d.setor==='Enfermaria'?'UTI':d.setor||'UTI')
           if(d.plantao){
              // A data do banco pode ser de um plantão anterior; o PC determina o dia civil.
-             const plantaoLocal={...d.plantao,data:todayISO()}
+             const atual=plantaoAtual()
+             const plantaoLocal={data:atual.data,turno:atual.turno}
              setPlantao(anterior=>anterior.data===plantaoLocal.data&&anterior.turno===plantaoLocal.turno?anterior:plantaoLocal)
              savePlantao(plantaoLocal)
            }
@@ -419,6 +419,7 @@ export function Painel() {
       if(!r.ok)throw Error('Não foi possível encerrar a sessão')
       localStorage.removeItem('uti-painel:profissional')
       localStorage.removeItem('uti-painel:modo')
+      sessionStorage.removeItem(CHAVE_CONFIRMACAO_PLANTAO)
       window.location.replace('/login')
     }catch{setAvisoSalvamento('Não foi possível sair. Tente novamente.')}
   }
@@ -577,6 +578,7 @@ export function Painel() {
   const estiloShell={zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
+      <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
         @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}

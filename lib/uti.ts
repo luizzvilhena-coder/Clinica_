@@ -330,7 +330,7 @@ export type LeitoState = {
   prescOcultos?: string[]
   /** Acréscimos de medicamentos separados por data. */
   prescricaoAcrescimos?: Array<{data:string;itens:string[]}>
-  prescricaoHistorico?: {data:string; itens:string[]; antibioticos:Atb[]; snapshot?: Partial<LeitoState>}[]
+  prescricaoHistorico?: {id?:string; data:string; profissional?:string; salvoEm?:string; turno?:string; itens:string[]; antibioticos:Atb[]; snapshot?: Partial<LeitoState>}[]
   prescManual: string[]
   pendencias: Record<string, boolean>
   pendTcRegiao: string
