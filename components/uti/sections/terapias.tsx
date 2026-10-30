@@ -246,7 +246,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Dispositivos"}[part]}>
+    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
       {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><TextInput value={s.dietaVia} onChange={(dietaVia)=>set({dietaVia})} placeholder="Ex.: Enteral, oral, líquido-pastosa, zero" /></Field>
         <Field label="Tipo de dieta"><TextInput value={s.dietaTipo??''} onChange={(dietaTipo)=>set({dietaTipo})} placeholder="Ex.: HAS, DM, nefropata" /></Field>

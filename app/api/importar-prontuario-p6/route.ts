@@ -85,7 +85,19 @@ const DISPOSITIVOS_IMPORTACAO=[
   {nome:'IOT',padrao:/\bIOT\b|\bintuba[cç][aã]o\s+orotraqueal\b/i},
   {nome:'TQT',padrao:/\bTQT\b|\btraqueostomia\b/i},
   {nome:'Dreno',padrao:/\bdreno\b/i},
-  {nome:'Acesso venoso',padrao:/\bAVP\b|\bacesso\s+venoso(?:\s+perif[eé]rico)?\b/i}
+  {nome:'Acesso venoso',padrao:/\bAVP\b|\bacesso\s+venoso(?:\s+perif[eé]rico)?\b/i},
+  {nome:'Cateter arterial',padrao:/\bcateter\s+arterial\b/i},
+  {nome:'Port-a-Cath',padrao:/\bport[ -]?a[ -]?cath\b/i},
+  {nome:'Shilley',padrao:/\bshilley\b/i},
+  {nome:'Permcath',padrao:/\bpermcath\b/i},
+  {nome:'DVE',padrao:/\bDVE\b|\bdrenagem\s+ventricular\s+externa\b/i},
+  {nome:'Colostomia',padrao:/\bcolostomia\b/i},
+  {nome:'Ileostomia',padrao:/\bileostomia\b/i},
+  {nome:'Gastrostomia',padrao:/\bgastrostomia\b/i},
+  {nome:'Jejunostomia',padrao:/\bjejunostomia\b/i},
+  {nome:'Urostomia',padrao:/\burostomia\b/i},
+  {nome:'Nefrostomia',padrao:/\bnefrostomia\b/i},
+  {nome:'Curativo por pressão negativa',padrao:/\bcurativo\s+(?:a|por)\s+press[aã]o\s+negativa\b/i}
 ] as const
 function contextoDaOcorrencia(texto:string,inicio:number,fim:number) {
   const delimitadores=['\n','\r','.',';','|']
@@ -154,7 +166,7 @@ const campos = Array.from(CAMPOS).join(', ')
       'Dentro do exame físico, mantenha juntos e sem resumir os subitens GERAL, NEURO, AC, AP, ABD, GU, EXT, pupilas, Glasgow e demais achados. Não classifique esses subitens como seções independentes.',
       'Extraia cada diagnóstico e CID explícitos; antecedentes e alergias; SAPS não deve ser inventado. Para laboratório, preserve todos os resultados no campo outrosLaboratorios. Para cada exame de imagem (TC, RX, USG, ultrassom, ressonância), gere uma sugestão separada em exameImagemP6, preservando modalidade, data, achados e conclusão. Para cada cultura, gere uma sugestão separada em culturasP6. Preserve o nome literal do tipo no início do valor: HEMOCULTURA, UROCULTURA, SECREÇÃO TRAQUEAL, LCR ou BACILOSCOPIA, a data e o resultado como escritos. Não agrupe culturas diferentes; resultado pendente não equivale a resultado liberado.',
       'Para cada parecer/avaliação de especialista, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade e nunca a deixe vazia quando ela estiver no cabeçalho ou no trecho (normalize NEFRO/NEFROLOGIA/NEFROLOGISTA para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia). A data explícita vai em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
-      'Procure dispositivos em todo o texto, inclusive dentro de admissões, evoluções e parágrafos corridos: SVD/sonda vesical de demora, SNG/sonda nasogástrica, SNE/sonda nasoenteral, CVC/cateter venoso central, IOT/TOT/tubo orotraqueal, TQT/traqueostomia, drenos, PICC, acessos e outros cateteres. Gere uma sugestão própria por dispositivo ou dreno, mesmo se vários aparecerem na mesma frase. Preserve o nome e o contexto literal em evidencia; separe status ativo de retirado apenas quando o texto disser isso, sem inferir. Informe lateralidade/local e datas explícitos. Para trechos de status ambíguo, use naoClassificado para revisão humana.',
+      'Procure cateteres, dispositivos e cuidados especiais em todo o texto, inclusive dentro de admissões, evoluções e parágrafos corridos: SVD/sonda vesical de demora, SNG/sonda nasogástrica, SNE/sonda nasoenteral, CVC/cateter venoso central, IOT/TOT/tubo orotraqueal, TQT/cânula de traqueostomia, drenos, PICC, acessos, DVE, cateteres de hemodiálise, ostomias como colostomia e ileostomia, curativo por pressão negativa e feridas/curativos descritos. Gere uma sugestão própria por item, mesmo se vários aparecerem na mesma frase. Estomia é cuidado anatômico, não cateter; preserve seu nome específico. Preserve o nome e o contexto literal em evidencia; separe status ativo de retirado apenas quando o texto disser isso, sem inferir. Informe lateralidade/local e datas explícitos. Para trechos de status ambíguo, use naoClassificado para revisão humana.',
       'Extraia sedoanalgesia e drogas vasoativas: cada medicamento em infusão contínua atual deve gerar sugestão própria em sedativoP6 ou vasoativoP6. Inclua nome, situação, concentração final com unidade, vazão em mL/h e preparo/dose exatamente como escritos no valor. Reconheça fentanil/fentanila, midazolam/dormonid, propofol, dexmedetomidina/precedex, cetamina/ketamina, morfina, noradrenalina/nora/norepinefrina, adrenalina, dobutamina, dopamina, vasopressina, nitroprussiato/nipride e nitroglicerina/tridil. Nunca junte medicamentos diferentes; não atribua a vazão de um medicamento a outro. Texto que só cita uma medicação administrada na admissão, para intubação ou em bolus NÃO confirma infusão atual: preserve em prescManualP6 ou naoClassificado.',
       'Extraia declarações explícitas SEM DVA/SEM SEDAÇÃO e STOP em dvaSituacaoP6/sedacaoSituacaoP6. Preserve datas e horas explícitas. Diferencie indicação futura, uso prévio, medicamento suspenso e uso atual. Não transforme referência histórica em uso atual. Cada sugestão permanece sujeita à revisão humana.',
       'Extraia suporte de oxigênio, interface, fluxo e parâmetros ventilatórios no campo suporteRespiratorioP6; RASS, BPS, Glasgow O/V/M e pupilas em neurologiaP6, preservando o texto inteiro. Não invente componentes de Glasgow a partir do total. Extraia diurese com volume, período e via em diureseP6; evacuação com presença, aspecto e última data em evacuacaoP6; estado geral em estadoGeralP6; hemodiálise explicitamente registrada em hemodialiseP6; TEC e lactato nos campos correspondentes.',
