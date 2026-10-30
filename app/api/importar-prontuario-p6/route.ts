@@ -42,6 +42,75 @@ function pareceParecerEspecialista(value: string) {
     /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(normalized)
 }
 
+function textoNormalizado(value:string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()
+}
+function textoCompacto(value:string) {
+  return textoNormalizado(value).replace(/[^a-z0-9]/g,'')
+}
+function semMarcadores(line:string) {
+  return line.replace(/^[\s>#*•-]+/,'').trim()
+}
+function extrairAdmissoesExplicitas(texto:string) {
+  const admission=/([\r\n>]|^)\s*ADMISS[AÃ]O(?:\s+(?:(?:NA|DA)\s+)?GRANDE\s+SALA|\s+(?:(?:NA|DA)\s+)?SALA\s+VERMELHA|\s+UTI|\s+CTI|\s+HOSPITALAR|\s+NO\s+SETOR|\s+M[EÉ]DICA)?\s*:\s*/gim
+  const boundary=/(?:^|[\r\n>])\s*(?:H\.?\s*D\.?\s*A\.?|EVOLU[CÇ][AÃ]O(?:\s+[^:\r\n>]{1,45})?|EXAME\s+F[IÍ]SICO|EXAMES?\s+COMPLEMENTARES|PROBLEMA\s+ATIVO|METAS?|CONDUTAS?|HD|AMP|APP|ANTECEDENTES|ALERGIAS|ATB(?:\s+(?:EM\s+USO|ATUAL|PR[EÉ]VIO))?|PROFILAXIAS?|RECONCILIA[CÇ][AÃ]O\s+MEDICAMENTOSA|PARECER(?:\s+DE\s+ESPECIALISTA)?|AVALIA[CÇ][AÃ]O\s+DE\s+ESPECIALISTAS?)\s*:/gim
+  const saida:Array<{valor:string;evidencia:string;inicio:number;fim:number}>=[]
+  let match:RegExpExecArray|null
+  while((match=admission.exec(texto))){
+    let inicio=admission.lastIndex
+    while(inicio<texto.length&&/\s/.test(texto[inicio]))inicio++
+    boundary.lastIndex=inicio
+    const proximo=boundary.exec(texto)
+    let fim=proximo?proximo.index:texto.length
+    while(fim>inicio&&/\s/.test(texto[fim-1]))fim--
+    const valor=texto.slice(inicio,fim)
+    if(valor.trim().length>=8)saida.push({valor:valor.trim(),evidencia:texto.slice(match.index,Math.min(fim,match.index+700)),inicio,fim})
+    if(fim>admission.lastIndex)admission.lastIndex=fim
+  }
+  return saida
+}
+const DISPOSITIVOS_IMPORTACAO=[
+  {nome:'SVD',padrao:/\bSVD\b|\bsonda\s+vesical(?:\s+de\s+demora)?\b/i},
+  {nome:'SNG',padrao:/\bSNG\b|\bsonda\s+nasog[aá]strica\b/i},
+  {nome:'SNE',padrao:/\bSNE\b|\bsonda\s+nasoenteral\b/i},
+  {nome:'CVC',padrao:/\bCVC\b|\bcateter\s+venoso\s+central\b/i},
+  {nome:'PICC',padrao:/\bPICC\b/i},
+  {nome:'TOT',padrao:/\bTOT\b|\btubo\s+(?:oro)?traqueal\b/i},
+  {nome:'IOT',padrao:/\bIOT\b|\bintuba[cç][aã]o\s+orotraqueal\b/i},
+  {nome:'TQT',padrao:/\bTQT\b|\btraqueostomia\b/i},
+  {nome:'Dreno',padrao:/\bdreno\b/i},
+  {nome:'Acesso venoso',padrao:/\bAVP\b|\bacesso\s+venoso(?:\s+perif[eé]rico)?\b/i}
+] as const
+function contextoDaOcorrencia(texto:string,inicio:number,fim:number) {
+  const delimitadores=['\n','\r','.',';','|']
+  let esquerda=0,direita=texto.length
+  for(const delimitador of delimitadores){
+    const pos=texto.lastIndexOf(delimitador,inicio-1)
+    if(pos>=0)esquerda=Math.max(esquerda,pos+1)
+    const prox=texto.indexOf(delimitador,fim)
+    if(prox>=0)direita=Math.min(direita,prox)
+  }
+  if(direita-esquerda>500){esquerda=Math.max(esquerda,inicio-180);direita=Math.min(direita,fim+220)}
+  return texto.slice(esquerda,direita).trim().replace(/\s+/g,' ')
+}
+function extrairDispositivosAusentes(texto:string,sugestoes:any[]) {
+  return DISPOSITIVOS_IMPORTACAO.flatMap((dispositivo,index)=>{
+    const expressaoExistente=new RegExp(dispositivo.padrao.source,'i')
+    const jaExtraido=sugestoes.some(item=>['dispositivoAtivoP6','dispositivoRetiradoP6'].includes(item.campo)&&expressaoExistente.test(String(item.valor||'')+' '+String(item.evidencia||'')))
+    if(jaExtraido)return []
+    const expressao=new RegExp(dispositivo.padrao.source,'ig')
+    const match=expressao.exec(texto)
+    if(!match)return []
+    const evidencia=contextoDaOcorrencia(texto,match.index,match.index+match[0].length)
+    const contexto=textoNormalizado(evidencia)
+    const retirado=/\b(?:retirad[oa]s?|removid[oa]s?|suspendid[oa]s?)\b/.test(contexto)
+    const planejado=/\b(?:solicitad[oa]s?|solicitar|passar|programad[oa]s?|indicad[oa]s?|planejad[oa]s?|avaliar|considerar)\b/.test(contexto)
+    const ativo=/\b(?:em\s+uso|mantid[oa]s?|instalad[oa]s?|inserid[oa]s?|implantad[oa]s?|posicionad[oa]s?|portando|permanece|presente)\b/.test(contexto)
+    const campo=retirado?'dispositivoRetiradoP6':ativo&&!planejado?'dispositivoAtivoP6':'naoClassificado'
+    return [{id:'detector-dispositivo-'+index,campo,valor:dispositivo.nome,evidencia:evidencia.slice(0,700),confianca:'baixa',origem:'detector-dispositivo'}]
+  })
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json()
@@ -75,11 +144,11 @@ const campos = Array.from(CAMPOS).join(', ')
       'Faça extração EXAUSTIVA do documento inteiro, do primeiro ao último caractere. Não selecione apenas os primeiros tópicos nem priorize dispositivos e antibióticos. Gere uma sugestão separada para cada seção, dado, procedimento, medicamento, dispositivo, exame e parecer explicitamente registrado. Não agrupe itens diferentes em uma só sugestão. Preserve a ordem em que aparecem no texto.',
       'Cada sugestão deve ter campo, valor, evidencia, confianca e, quando aplicável, data, hora, tipoDesfecho, dataRetirada, local e especialidade. campo deve ser um destes: ' + campos + '. evidencia deve ser um trecho literal que permita conferir a origem. Em caso de incerteza, use campo naoClassificado e inclua o trecho em trechosNaoClassificados; nunca omita um trecho só porque não sabe onde colocá-lo.',
       'Leia títulos mesmo quando as letras estiverem separadas por espaços, pontos, acentos ou sinais: H D A, H.D.A., A D M I S S Ã O, E X A M E F Í S I C O, EVOLUÇÃO, EF, AMP, APP, HD, ATB, CD, NEFRO. Normalize mentalmente o cabeçalho, mas preserve no valor o conteúdo clínico original. Um título e seu conteúdo podem estar na mesma linha.',
-      'Mapeie HDA, HPMA e história da doença atual para hdaP6; ADMISSÃO, ADMISSÃO CTI/UTI e cada ADMISSÃO para admissaoRascunhoP6; cada EVOLUÇÃO para evolucaoRascunhoP6; EXAME FÍSICO/EF para exameFisicoP6; AMP/APP/antecedentes mórbidos pessoais para antecedentes; ALERGIAS para alergias. Se um mesmo título aparecer em mais de uma data, crie uma sugestão para cada bloco, sem apagar nem fundir blocos.',
+      'Mapeie HDA, HPMA e história da doença atual para hdaP6; qualquer cabeçalho ADMISSÃO, incluindo ADMISSÃO GRANDE SALA, ADMISSÃO NA GRANDE SALA, ADMISSÃO SALA VERMELHA, ADMISSÃO CTI/UTI e ADMISSÃO MÉDICA, para admissaoRascunhoP6. Preserve o bloco inteiro desde o texto após o cabeçalho até o próximo cabeçalho explícito, mesmo quando estiver em parágrafo único ou junto de siglas de dispositivos. Cada EVOLUÇÃO vai para evolucaoRascunhoP6; EXAME FÍSICO/EF para exameFisicoP6; AMP/APP/antecedentes mórbidos pessoais para antecedentes; ALERGIAS para alergias. Se um título aparecer mais de uma vez, gere uma sugestão por bloco, sem fundir nem perder conteúdo.',
       'Dentro do exame físico, mantenha juntos e sem resumir os subitens GERAL, NEURO, AC, AP, ABD, GU, EXT, pupilas, Glasgow e demais achados. Não classifique esses subitens como seções independentes.',
       'Extraia cada diagnóstico e CID explícitos; antecedentes e alergias; SAPS não deve ser inventado. Para laboratório, preserve todos os resultados no campo outrosLaboratorios. Para cada exame de imagem (TC, RX, USG, ultrassom, ressonância), gere uma sugestão separada em exameImagemP6, preservando modalidade, data, achados e conclusão. Para cada cultura, gere uma sugestão separada em culturasP6.',
       'Para cada parecer/avaliação de especialista, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade e nunca a deixe vazia quando ela estiver no cabeçalho ou no trecho (normalize NEFRO/NEFROLOGIA/NEFROLOGISTA para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia). A data explícita vai em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
-      'Para cada dispositivo ou cateter, gere uma sugestão separada: CVC, SVD, SNG/SNE, IOT/TOT, traqueostomia, dreno, acesso, cateter e outros. Informe lateralidade/local em local e data de inserção/uso em data quando estiverem explícitos. Registre retiradas como dispositivoRetiradoP6 e use dataRetirada; não transforme um dispositivo em vários e não funda drenos distintos. Preserve D/E, direito/esquerdo e número se estiverem no texto.',
+      'Procure dispositivos em todo o texto, inclusive dentro de admissões, evoluções e parágrafos corridos: SVD/sonda vesical de demora, SNG/sonda nasogástrica, SNE/sonda nasoenteral, CVC/cateter venoso central, IOT/TOT/tubo orotraqueal, TQT/traqueostomia, drenos, PICC, acessos e outros cateteres. Gere uma sugestão própria por dispositivo ou dreno, mesmo se vários aparecerem na mesma frase. Preserve o nome e o contexto literal em evidencia; separe status ativo de retirado apenas quando o texto disser isso, sem inferir. Informe lateralidade/local e datas explícitos. Para trechos de status ambíguo, use naoClassificado para revisão humana.',
       'Separe antibióticos atuais de prévios somente quando o documento indicar o status. Cada antibiótico deve ser uma sugestão própria, com dose, intervalo e datas como escritos. Separe profilaxias TEV e LAMG; dieta, hidratação, vazão, sinais vitais, glicemia, balanço hídrico, prescrição, procedimentos, condutas, metas em metasP6, pendências em pendOutrasTexto e desfecho em desfechoP6 (tipoDesfecho, data, hora e observações) quando houver informação. Se não houver destino adequado, mantenha o trecho integral em naoClassificado.',
       'Preserve literalmente HDA, admissões, evoluções, exame físico, pareceres, laboratório, imagem, culturas, prescrição e condutas. Não resuma, corrija, complete nem invente. Não deduza diagnóstico a partir de medicação nem o status atual/prévio/retirado. Não calcule dose, via, data, escore, Glasgow, SAPS ou conduta.',
       'Normalize uma data para AAAA-MM-DD apenas quando dia, mês e ano forem inequívocos; ano de dois dígitos deve permanecer no texto de valor e só deve virar data se o contexto tornar o século inequívoco. Não confunda data de evolução com data do ictus.',
@@ -128,14 +197,35 @@ const campos = Array.from(CAMPOS).join(', ')
         ...(typeof item.local === 'string' ? { local: item.local.slice(0, 180) } : {}),
         ...(especialidade ? { especialidade: especialidade.slice(0, 100) } : {}),
         ...(typeof item.hora === 'string' && /^\d{2}:\d{2}$/.test(item.hora) ? { hora: item.hora } : {}),
-        ...(typeof item.tipoDesfecho === 'string' ? { tipoDesfecho: item.tipoDesfecho.slice(0, 60) } : {})
+        ...(typeof item.tipoDesfecho === 'string' ? { tipoDesfecho: item.tipoDesfecho.slice(0, 60) } : {}),
+        ...(typeof item.origem === 'string' ? { origem: item.origem.slice(0, 60) } : {})
       }]
     }) : []
+    const admissoesExplicitas=extrairAdmissoesExplicitas(texto)
+    for(let index=0;index<admissoesExplicitas.length;index++){
+      const secao=admissoesExplicitas[index]
+      const marker=textoCompacto(texto.slice(secao.inicio,Math.min(secao.fim,secao.inicio+140)))
+      const titulo=textoCompacto(semMarcadores(secao.evidencia.split(':')[0]))
+      const existing=sugestoes.findIndex(item=>{
+        const fonte=textoCompacto(String(item.evidencia||'')+' '+String(item.valor||''))
+        return fonte.includes(titulo)||(marker.length>32&&fonte.includes(marker))
+      })
+      const sugestao={id:'admissao-explicita-'+index,campo:'admissaoRascunhoP6',valor:secao.valor.slice(0,10000),evidencia:secao.evidencia.slice(0,700),confianca:'alta',origem:'detector-cabecalho-explicito'}
+      if(existing>=0)sugestoes[existing]={...sugestoes[existing],...sugestao}
+      else if(sugestoes.length<200)sugestoes.push(sugestao)
+    }
+    for(const item of extrairDispositivosAusentes(texto,sugestoes)){
+      if(sugestoes.length<200)sugestoes.push(item)
+    }
     const trechosNaoClassificados = Array.isArray(raw.trechosNaoClassificados)
       ? raw.trechosNaoClassificados.slice(0, 100).flatMap((item: unknown) => {
           const value = typeof item === 'string' ? item : item && typeof item === 'object' && typeof (item as any).texto === 'string' ? (item as any).texto : ''
           return value.trim() ? [{ texto: value.slice(0, 6000), evidencia: value.slice(0, 700) }] : []
-        })
+        }).filter(item=>!admissoesExplicitas.some(secao=>{
+          const secaoCompacta=textoCompacto(secao.valor.slice(0,120))
+          const itemCompacto=textoCompacto(item.texto)
+          return secaoCompacta.length>40&&(itemCompacto.includes(secaoCompacta)||(itemCompacto.length>50&&secaoCompacta.includes(itemCompacto.slice(0,80))))
+        }))
       : []
     return NextResponse.json({ sugestoes, trechosNaoClassificados }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {

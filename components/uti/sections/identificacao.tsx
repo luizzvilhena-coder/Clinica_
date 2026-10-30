@@ -1,5 +1,4 @@
 import { FotoClinica } from '../foto-clinica'
-import { ImportarProntuarioP6 } from '../importar-prontuario-p6'
 import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
@@ -17,7 +16,7 @@ function idadePelaData(data: string): string {
 
 export function Identificacao({ s, set, update, hoje, espelho = false }: SectionProps & {espelho?:boolean}) {
   return (
-    <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><ImportarProntuarioP6 s={s} update={update}/><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
+    <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
       <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-2 gap-1.5 sm:grid-cols-4"}>
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>

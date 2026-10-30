@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ANTIBIOTICOS, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
 
@@ -18,6 +18,9 @@ type Candidate = {
   especialidade?: string
   hora?: string
   tipoDesfecho?: string
+  origem?: string
+  inicio?: number
+  fim?: number
 }
 const DESTINOS = [
   ['semDestino','Sem destino — não aplicar'],
@@ -123,6 +126,36 @@ function textDate(raw:string) {
   const m=raw.match(/(?:in[ií]cio|admiss[aã]o|coleta|implante|retirada|parecer|data)?[^\n]{0,48}\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\b/i)
   return isoDate(m?.[1])
 }
+function localizarTrecho(texto:string,...candidatos:string[]) {
+  for(const candidato of candidatos.map(x=>x.trim()).filter(x=>x.length>=4)){
+    const exato=texto.indexOf(candidato)
+    if(exato>=0)return {inicio:exato,fim:exato+candidato.length}
+    let normalizado='', inicios:number[]=[], fins:number[]=[]
+    for(let i=0;i<texto.length;i++){
+      const caractere=texto[i]
+      if(/\s/.test(caractere)){
+        if(normalizado.endsWith(' '))fins[fins.length-1]=i+1
+        else{normalizado+=' ';inicios.push(i);fins.push(i+1)}
+        continue
+      }
+      const partes=caractere.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+      for(const parte of partes){normalizado+=parte;inicios.push(i);fins.push(i+1)}
+    }
+    const alvo=candidato.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()
+    const pos=normalizado.indexOf(alvo)
+    if(pos>=0&&alvo.length)return {inicio:inicios[pos],fim:fins[pos+alvo.length-1]}
+  }
+  return null
+}
+function destinoSugeridoTrecho(value:string) {
+  const prefixo=norm(value.slice(0,240)).replace(/^[#>*•\s-]+/,'')
+  if(/^admissao(?:\s+(?:grande\s+sala|sala\s+vermelha|uti|cti|hospitalar|no\s+setor))?\s*[:—–-]/.test(prefixo))return 'admissaoRascunhoP6'
+  if(/^evolucao(?:\s+[^:]{0,60})?\s*[:—–-]/.test(prefixo))return 'evolucaoRascunhoP6'
+  if(/^exame\s+fisico\s*[:—–-]/.test(prefixo))return 'exameFisicoP6'
+  if(/^parecer(?:\s+de\s+especialista)?|^avaliacao\s+de\s+especialista/.test(prefixo))return 'avaliacaoEspecialistaP6'
+  return 'semDestino'
+}
+
 function formatAtb(raw:string, data?:string):Atb {
   const text=raw.trim()
   const found=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).find(name=>norm(text).includes(norm(name)))
@@ -266,7 +299,22 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const [erro,setErro]=useState('')
   const [aviso,setAviso]=useState('')
   const [aberto,setAberto]=useState(false)
+  const [aba,setAba]=useState<'texto'|'trechos'|'destino'>('texto')
+  const [selecao,setSelecao]=useState<{inicio:number;fim:number}|null>(null)
+  const origemRef=useRef<HTMLTextAreaElement|null>(null)
   const atual=rows[indice]
+  useEffect(()=>{
+    if(aba!=='trechos'||!atual)return
+    const origem=origemRef.current
+    if(!origem)return
+    const inicio=Math.max(0,Math.min(texto.length,atual.inicio??0))
+    const fim=Math.max(inicio,Math.min(texto.length,atual.fim??inicio))
+    if(fim>inicio){
+      origem.focus({preventScroll:true})
+      origem.setSelectionRange(inicio,fim)
+      setSelecao({inicio,fim})
+    }else setSelecao(null)
+  },[aba,atual?.id,atual?.inicio,atual?.fim,texto])
   function patch(id:string,patchValue:Partial<Candidate>) {
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
@@ -277,11 +325,54 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setErro('')
     setAviso('')
   }
+  function capturarSelecao(origem:HTMLTextAreaElement) {
+    if(origem.selectionEnd>origem.selectionStart)setSelecao({inicio:origem.selectionStart,fim:origem.selectionEnd})
+    else setSelecao(null)
+  }
+  function textoSelecionado() {
+    if(!selecao)return null
+    const cru=texto.slice(selecao.inicio,selecao.fim)
+    const valor=cru.trim()
+    if(!valor)return null
+    const inicio=selecao.inicio+cru.length-cru.trimStart().length
+    return {valor,inicio,fim:inicio+valor.length}
+  }
+  function usarSelecaoNoAtual() {
+    if(!atual)return
+    const trecho=textoSelecionado()
+    if(!trecho){setErro('Selecione um trecho do texto original primeiro.');return}
+    patch(atual.id,{valor:trecho.valor,evidencia:trecho.valor,inicio:trecho.inicio,fim:trecho.fim})
+    setAviso('Trecho atualizado. Confira o conteúdo e avance para escolher o destino.')
+  }
+  function criarSugestaoDaSelecao() {
+    const trecho=textoSelecionado()
+    if(!trecho){setErro('Selecione um trecho do texto original primeiro.');return}
+    const destino=destinoSugeridoTrecho(trecho.valor)
+    const nova:Candidate={
+      id:novoId(),
+      campo:destino==='semDestino'?'Trecho selecionado manualmente':labels[destino]||'Trecho selecionado manualmente',
+      destino,
+      valor:trecho.valor,
+      evidencia:trecho.valor,
+      confianca:destino==='semDestino'?'baixa':'media',
+      incluir:destino!=='semDestino',
+      modo:'acrescentar',
+      inicio:trecho.inicio,
+      fim:trecho.fim
+    }
+    setRows(prev=>[...prev,nova])
+    setIndice(rows.length)
+    setAba('destino')
+    setErro('')
+    setAviso(destino==='semDestino'?'Trecho adicionado. Escolha o destino manualmente.':'Trecho adicionado e destino sugerido pelo cabeçalho. Confira antes de aplicar.')
+  }
   function avancar(descartou=false) {
     const seguinte=indice+1
     if(descartou)setDescartadas(n=>n+1)
     setErro('')
+    setSelecao(null)
     setIndice(seguinte)
+    setAba(seguinte>=rows.length?'destino':'trechos')
     if(seguinte>=rows.length){
       setAviso('Revisão concluída: '+(aplicadas+(descartou?0:1))+' sugestão(ões) aplicadas e '+(descartadas+(descartou?1:0))+' descartada(s). O texto original continua disponível para conferência.')
     }else{
@@ -289,7 +380,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     }
   }
   async function interpretar() {
-    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0)
+    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null)
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     setBusy(true)
     try{
@@ -303,23 +394,28 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         const especialidade=resolverEspecialidade(String(item.especialidade||''),evidencia,valor)
         const target=KEYS.has(campo)?campo:'semDestino'
         const destino=target==='semDestino'&&especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':target
-        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||'')} as Candidate
+        const range=localizarTrecho(texto,valor,evidencia)
+        return {id:String(item.id||('sugestao-'+index)),campo:item.origem==='detector-dispositivo'?'Dispositivo detectado — confirme a situação':labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||''),origem:String(item.origem||''),inicio:range?.inicio,fim:range?.fim} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
       const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>{
         const valor=String(typeof item==='string'?item:item.texto||'')
         const evidencia=String(typeof item==='string'?item:item.evidencia||'')
         const especialidade=inferirEspecialidade(evidencia,valor)
         const destino=especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':'semDestino'
-        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar'} as Candidate
+        const range=localizarTrecho(texto,valor,evidencia)
+        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar',inicio:range?.inicio,fim:range?.fim} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
-      const all=[...parsed,...unknown]
+      const all=[...parsed,...unknown].sort((a,b)=>(a.inicio??Number.MAX_SAFE_INTEGER)-(b.inicio??Number.MAX_SAFE_INTEGER))
       if(!all.length){
-        setRows([{id:'texto-integral',campo:'Não consegui identificar campos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,500),confianca:'baixa',incluir:false,modo:'acrescentar'}])
-        setAviso('Não consegui identificar campos com segurança. O texto completo ficou como uma sugestão sem destino: escolha onde colocar ou descarte para passar à próxima. Nada foi aplicado.')
+        const range=localizarTrecho(texto,texto)
+        all.push({id:'texto-integral',campo:'Não consegui identificar campos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,500),confianca:'baixa',incluir:false,modo:'acrescentar',inicio:range?.inicio,fim:range?.fim})
+        setAviso('Não consegui identificar campos com segurança. O texto completo ficou como sugestão sem destino. Selecione um trecho ou escolha um destino antes de aplicar.')
       }else{
-        setRows(all)
-        setAviso('A revisão começa com uma sugestão. Confira o trecho, ajuste o destino se necessário e escolha “Aplicar e próxima” ou “Descartar e próxima”. Nada é aplicado sem você confirmar cada item.')
+        setAviso('Confira cada recorte. Se faltar um bloco, selecione-o no texto original e crie uma nova sugestão.')
       }
+      setRows(all)
+      setIndice(0)
+      setAba('trechos')
     }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar o prontuário. Nada foi aplicado.')}
     finally{setBusy(false)}
   }
@@ -346,24 +442,60 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     }
   }
   function descartarAtual() { if(atual)avancar(true) }
-  return <details open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded border p-2">
-    <summary className="cursor-pointer text-xs font-semibold">Importar prontuário completo — texto corrido</summary>
+  const botaoAba=(id:'texto'|'trechos'|'destino',titulo:string,numero:string)=>{
+    const selecionada=aba===id
+    return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>setAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
+      <span className="mr-1 opacity-75">{numero}</span>{titulo}
+    </button>
+  }
+  return <details data-p6-importar-admissao open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded border p-2">
+    <summary className="cursor-pointer text-xs font-semibold">Importar admissão / prontuário — texto corrido</summary>
     <div className="mt-2 space-y-2">
-      <p className="text-xs text-muted-foreground">Cole o prontuário inteiro. A extração procura identificação, HDA, admissões, evoluções, exame físico, antecedentes, exames, culturas, pareceres, dispositivos, medicamentos e outros dados registrados. Você revisa uma sugestão por vez; nada entra no leito sem confirmar. O texto original fica preservado para conferência.</p>
-      <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
-      <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-40" onClick={interpretar}>{busy?'Interpretando prontuário completo…':'Interpretar prontuário completo'}</button>
+      <p className="text-xs text-muted-foreground">Cole o texto inteiro, confira os trechos reconhecidos, ajuste o recorte original se necessário e só então escolha onde aplicar. Nenhum dado entra no leito sem confirmação.</p>
+      <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">
+        {botaoAba('texto','Texto original','1')}
+        {botaoAba('trechos','Revisar trechos','2')}
+        {botaoAba('destino','Destino e aplicação','3')}
+      </div>
       {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
       {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
-      {atual&&<div className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
+
+      {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
+        <p className="text-xs font-semibold">Texto corrido completo</p>
+        <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
+        <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={interpretar}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+      </section>}
+
+      {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <b className="text-sm">{atual.campo}</b>
-          <span className="rounded bg-muted px-2 py-1">Sugestão {indice+1} de {rows.length}</span>
+          <div><b className="text-sm">{atual.campo}</b><p className="text-muted-foreground">Trecho {indice+1} de {rows.length} · confiança {atual.confianca}</p></div>
+          <button type="button" className="rounded border px-3 py-2" onClick={()=>setAba('destino')}>Continuar para o destino →</button>
         </div>
-        {atual.evidencia&&<p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-sm leading-relaxed text-muted-foreground"><b>Trecho de origem:</b> {atual.evidencia}</p>}
-        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'substituir',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="min-w-0 space-y-1">
+            <p className="block font-semibold">Texto original completo — selecione ou ajuste o trecho</p>
+            <textarea ref={origemRef} aria-label="Texto original para selecionar o recorte" rows={12} value={texto} readOnly onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>capturarSelecao(e.currentTarget)} onKeyUp={e=>capturarSelecao(e.currentTarget)} onTouchEnd={e=>capturarSelecao(e.currentTarget)} className="min-h-64 w-full resize-y select-text rounded border bg-muted/20 p-3 text-sm leading-relaxed"/>
+            <p className="text-muted-foreground">{selecao?'Seleção: caracteres '+(selecao.inicio+1)+'–'+selecao.fim+' ('+(selecao.fim-selecao.inicio)+' caracteres). Arraste as alças ou selecione outro trecho para ajustar.':'Selecione no texto o trecho que deseja usar.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!selecao} className="rounded border px-3 py-2 disabled:opacity-40" onClick={usarSelecaoNoAtual}>Usar seleção no trecho atual</button>
+              <button type="button" disabled={!selecao} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={criarSugestaoDaSelecao}>Criar sugestão com seleção</button>
+            </div>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <div className="rounded border bg-muted/30 p-2"><b>Trecho lido pelo sistema</b>{atual.evidencia&&<p className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{atual.evidencia}</p>}</div>
+            <label className="block font-semibold">Conteúdo que será enviado<textarea rows={12} className="mt-1 min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
+            <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>setAba('destino')}>Confirmar trecho e escolher destino</button>
+          </div>
+        </div>
+      </section>}
+
+      {aba==='destino'&&atual&&<section role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Confirme o destino</b><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span></div>
+        <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-sm">{atual.valor}</p>
+        <button type="button" className="rounded border px-3 py-2" onClick={()=>setAba('trechos')}>← Voltar e ajustar trecho</button>
+        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
-        <label className="block">Valor que será preenchido<textarea rows={Math.min(14,Math.max(7,Math.ceil(atual.valor.length/100)))} className="mt-1 min-h-40 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
         {(atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
@@ -371,20 +503,21 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         </div>}
         {atual.destino!=='semDestino'&&currentValue(s,atual.destino).trim()&&<p className="text-amber-700">Este destino já contém: {currentValue(s,atual.destino).slice(0,220)}{currentValue(s,atual.destino).length>220?'…':''}</p>}
         {CAMPOS_TEXTO.has(atual.destino)&&<label className="flex flex-wrap items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={atual.modo} onChange={e=>patch(atual.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
-        <p className="text-muted-foreground">Confiança estimada: {atual.confianca}. Confira o trecho e o destino antes de aplicar.</p>
+        <p className="text-muted-foreground">Nada será gravado até você confirmar. Confira o conteúdo e o destino.</p>
         <div className="flex flex-wrap gap-2 border-t pt-2">
           <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
           <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar ao leito e próxima</button>
         </div>
-      </div>}
-      {rows.length>0&&!atual&&<div className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
+      </section>}
+
+      {rows.length>0&&!atual&&<section role="tabpanel" aria-label="Importação concluída" className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
         <b>Revisão concluída</b>
-        <p>{aplicadas} aplicada(s) · {descartadas} descartada(s). O texto integral de origem continua no campo acima; confira-o para notar qualquer trecho que a interpretação não tenha separado.</p>
+        <p>{aplicadas} aplicada(s) · {descartadas} descartada(s). O texto integral de origem continua salvo na primeira etapa.</p>
         <details className="rounded border bg-background p-2">
-          <summary className="cursor-pointer font-semibold">Conferir texto integral de origem</summary>
+          <summary className="cursor-pointer font-semibold">Conferir texto integral</summary>
           <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs">{texto}</pre>
         </details>
-      </div>}
+      </section>}
     </div>
   </details>
 }
