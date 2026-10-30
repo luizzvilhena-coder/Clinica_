@@ -7,7 +7,7 @@ import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
 import { loadLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
@@ -71,7 +71,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   const glasgow=glasgowTotal(s)
   return [{label:glasgow===null?'Glasgow —':s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]
  }
- if(id==='4')return DVAS.filter(x=>!!(s.dva?.[x.k]?.conc||s.dva?.[x.k]?.vazao)).map(x=>({label:x.n,kind:'dva' as const}))
+ if(id==='4')return DVAS.filter(x=>infusaoAtiva(s.dva?.[x.k])).map(x=>({label:x.n,kind:'dva' as const}))
  if(id==='5'){
   const integrados=(s.p6Integracoes?.dispositivos||[]).filter(item=>!item.retirado&&!!item.nome?.trim())
   const contagem=new Map<string,number>()
@@ -747,6 +747,7 @@ export function Painel() {
     </div>
   )
 }
+
 
 
 

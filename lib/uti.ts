@@ -1,7 +1,8 @@
 import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
-export type Infusao = { conc: string; vazao: string }
-export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: string }
+export type Infusao = { conc: string; vazao: string; on?: boolean; textoImportado?: string }
+export function infusaoAtiva(x?:Infusao){return !!x&&x.on!==false&&!!(x.on||x.conc||x.vazao)}
+export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: string; textoImportado?: string }
 export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
@@ -864,7 +865,7 @@ export function prescricaoAuto(s: LeitoState): string[] {
   if (s.dvaSim) {
     for (const d of DVAS) {
       const inf = s.dva?.[d.k]
-      if (inf?.conc || inf?.vazao) {
+      if (infusaoAtiva(inf)) {
         const detalhes = [
           inf.conc && `Concentração: ${inf.conc} ${d.unidade}`,
           inf.vazao && `Vazão: ${inf.vazao} ml/h`,
@@ -1084,6 +1085,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 

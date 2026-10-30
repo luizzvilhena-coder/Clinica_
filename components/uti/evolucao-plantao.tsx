@@ -1,7 +1,7 @@
 'use client'
 
 import { FileDown } from 'lucide-react'
-import { DVAS, SEDATIVOS, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, infusaoAtiva, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
 
@@ -113,7 +113,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s))
   sections.push(sedationText(s))
   if (s.dvaSim) {
-    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!x||(!x.conc&&!x.vazao))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
+    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!infusaoAtiva(x))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
     sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
@@ -259,3 +259,4 @@ export function EvolucaoPlantaoButton({ plantao, states, premium }: { plantao: P
     </button>
   )
 }
+

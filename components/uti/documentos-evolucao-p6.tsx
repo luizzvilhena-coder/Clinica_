@@ -1,6 +1,6 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,prescricaoVisualAtual} from '@/lib/uti'
+import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual} from '@/lib/uti'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
@@ -103,7 +103,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('SEDAÇÃO:',...sedativos)
  const dvas=DVAS.flatMap(d=>{
   const v=s.dva?.[d.k]
-  if(!s.dvaSim||!v||(!v.conc&&!v.vazao))return []
+  if(!s.dvaSim||!infusaoAtiva(v))return []
   return [[d.n,v.conc?'CONCENTRAÇÃO: '+v.conc+' '+d.unidade:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')]
  })
  add('DROGAS VASOATIVAS:',...dvas)
@@ -164,4 +164,5 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  return secoes
 }
+
 

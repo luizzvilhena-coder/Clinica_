@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
+import { DESTINOS_CLINICOS } from '@/lib/importacao-clinica'
 
 export const runtime = 'nodejs'
-const CAMPOS = new Set([
+const CAMPOS = new Set<string>([
+  ...DESTINOS_CLINICOS.map(([key])=>key),
   'nomeCompleto','prontuario','sexo','idade','peso','dataNascimento','admissaoHospital','admissaoSetor',
   'diag','diagSecundaria','cid','dataIctus','antecedentes','alergias','hdaP6','admissaoRascunhoP6',
   'evolucaoRascunhoP6','exameFisicoP6','outrosLaboratorios','exameImagemP6','culturasP6','tevTxt','lamgTxt',
@@ -62,6 +64,10 @@ function extrairAdmissoesExplicitas(texto:string) {
     boundary.lastIndex=inicio
     const proximo=boundary.exec(texto)
     let fim=proximo?proximo.index:texto.length
+    const especialista=/(?:^|[\r\n>])\s*(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?:\s+GERAL|\s+TOR[AÁ]CICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?)\b\s*(?:\(\s*\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}\s*\)|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})?\s*:/gim
+    especialista.lastIndex=inicio
+    const parecer=especialista.exec(texto)
+    if(parecer)fim=Math.min(fim,parecer.index)
     while(fim>inicio&&/\s/.test(texto[fim-1]))fim--
     const valor=texto.slice(inicio,fim)
     if(valor.trim().length>=8)saida.push({valor:valor.trim(),evidencia:texto.slice(match.index,Math.min(fim,match.index+700)),inicio,fim})
@@ -149,6 +155,10 @@ const campos = Array.from(CAMPOS).join(', ')
       'Extraia cada diagnóstico e CID explícitos; antecedentes e alergias; SAPS não deve ser inventado. Para laboratório, preserve todos os resultados no campo outrosLaboratorios. Para cada exame de imagem (TC, RX, USG, ultrassom, ressonância), gere uma sugestão separada em exameImagemP6, preservando modalidade, data, achados e conclusão. Para cada cultura, gere uma sugestão separada em culturasP6.',
       'Para cada parecer/avaliação de especialista, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade e nunca a deixe vazia quando ela estiver no cabeçalho ou no trecho (normalize NEFRO/NEFROLOGIA/NEFROLOGISTA para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia). A data explícita vai em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
       'Procure dispositivos em todo o texto, inclusive dentro de admissões, evoluções e parágrafos corridos: SVD/sonda vesical de demora, SNG/sonda nasogástrica, SNE/sonda nasoenteral, CVC/cateter venoso central, IOT/TOT/tubo orotraqueal, TQT/traqueostomia, drenos, PICC, acessos e outros cateteres. Gere uma sugestão própria por dispositivo ou dreno, mesmo se vários aparecerem na mesma frase. Preserve o nome e o contexto literal em evidencia; separe status ativo de retirado apenas quando o texto disser isso, sem inferir. Informe lateralidade/local e datas explícitos. Para trechos de status ambíguo, use naoClassificado para revisão humana.',
+      'Extraia sedoanalgesia e drogas vasoativas: cada medicamento em infusão contínua atual deve gerar sugestão própria em sedativoP6 ou vasoativoP6. Inclua nome, situação, concentração final com unidade, vazão em mL/h e preparo/dose exatamente como escritos no valor. Reconheça fentanil/fentanila, midazolam/dormonid, propofol, dexmedetomidina/precedex, cetamina/ketamina, morfina, noradrenalina/nora/norepinefrina, adrenalina, dobutamina, dopamina, vasopressina, nitroprussiato/nipride e nitroglicerina/tridil. Nunca junte medicamentos diferentes; não atribua a vazão de um medicamento a outro. Texto que só cita uma medicação administrada na admissão, para intubação ou em bolus NÃO confirma infusão atual: preserve em prescManualP6 ou naoClassificado.',
+      'Extraia declarações explícitas SEM DVA/SEM SEDAÇÃO e STOP em dvaSituacaoP6/sedacaoSituacaoP6. Preserve datas e horas explícitas. Diferencie indicação futura, uso prévio, medicamento suspenso e uso atual. Não transforme referência histórica em uso atual. Cada sugestão permanece sujeita à revisão humana.',
+      'Extraia suporte de oxigênio, interface, fluxo e parâmetros ventilatórios no campo suporteRespiratorioP6; RASS, BPS, Glasgow O/V/M e pupilas em neurologiaP6, preservando o texto inteiro. Não invente componentes de Glasgow a partir do total. Extraia diurese com volume, período e via em diureseP6; evacuação com presença, aspecto e última data em evacuacaoP6; estado geral em estadoGeralP6; hemodiálise explicitamente registrada em hemodialiseP6; TEC e lactato nos campos correspondentes.',
+      'Use os campos numéricos específicos fcMin/fcMax, pasMin/padMin/pasMax/padMax, spo2Min/spo2Max e glicemiaMin/glicemiaMax quando houver mínimos e máximos explícitos. Preserve números de FC e PA mesmo sem classificação. Para hidratação, extraia solução e via, hidroVol (volume em 24h), hidroMlH, hidroDoseMl e hidroIntervaloH. Se houver via oral e venosa, use os campos hidroVenosaSol/hidroVenosaVol/hidroVenosaMlH e hidroOralSol/hidroOralDoseMl/hidroOralIntervaloH, sem misturar as vias. Não calcule volumes, concentrações, vazões, doses ou conversões de unidades.',
       'Separe antibióticos atuais de prévios somente quando o documento indicar o status. Cada antibiótico deve ser uma sugestão própria, com dose, intervalo e datas como escritos. Separe profilaxias TEV e LAMG; dieta, hidratação, vazão, sinais vitais, glicemia, balanço hídrico, prescrição, procedimentos, condutas, metas em metasP6, pendências em pendOutrasTexto e desfecho em desfechoP6 (tipoDesfecho, data, hora e observações) quando houver informação. Se não houver destino adequado, mantenha o trecho integral em naoClassificado.',
       'Preserve literalmente HDA, admissões, evoluções, exame físico, pareceres, laboratório, imagem, culturas, prescrição e condutas. Não resuma, corrija, complete nem invente. Não deduza diagnóstico a partir de medicação nem o status atual/prévio/retirado. Não calcule dose, via, data, escore, Glasgow, SAPS ou conduta.',
       'Normalize uma data para AAAA-MM-DD apenas quando dia, mês e ano forem inequívocos; ano de dois dígitos deve permanecer no texto de valor e só deve virar data se o contexto tornar o século inequívoco. Não confunda data de evolução com data do ictus.',
@@ -233,3 +243,4 @@ const campos = Array.from(CAMPOS).join(', ')
     return NextResponse.json({ error: 'Não foi possível interpretar o prontuário. O texto continua no campo e nada foi alterado.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } })
   }
 }
+

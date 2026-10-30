@@ -2,8 +2,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
+import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 
-type Candidate = {
+type Candidate = RevisaoInfusao & {
   id: string
   campo: string
   destino: string
@@ -26,6 +27,7 @@ type Candidate = {
 }
 const DESTINOS = [
   ['semDestino','Sem destino — não aplicar'],
+  ...DESTINOS_CLINICOS,
   ['nomeCompleto','Nome completo'],
   ['prontuario','Prontuário'],
   ['sexo','Sexo'],
@@ -184,6 +186,8 @@ function appendText(current:string, value:string, modo:string) {
 }
 function currentValue(s:LeitoState, key:string) {
   const st=s as LeitoState&Record<string,any>
+  if (key==='sedativoP6') return Object.entries(s.sedo||{}).filter(([,x])=>x.on).map(([k,x])=>k+': '+(x.conc||'—')+' / '+(x.vazao||'—')+' mL/h').join(' · ')
+  if (key==='vasoativoP6') return Object.entries(s.dva||{}).filter(([,x])=>x.on!==false&&(x.on||x.conc||x.vazao)).map(([k,x])=>k+': '+(x.conc||'—')+' / '+(x.vazao||'—')+' mL/h').join(' · ')
   if (key==='atbAtualP6') return (s.atbs||[]).filter(x=>x.nome).map(x=>x.nome).join(' · ')
   if (key==='atbPrevioP6') return (s.atbsPrev||[]).filter(x=>x.nome).map(x=>x.nome).join(' · ')
   if (key==='prescManualP6') return (s.prescManual||[]).filter(Boolean).join(' · ')
@@ -212,17 +216,20 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
     const key=row.destino, value=row.valor.trim(), date=isoDate(row.data)||textDate(value)
+    const complemento=aplicarComplementoClinico(next,key,value,{...row,data:date})
+    if(complemento){Object.assign(next,complemento);continue}
     if (DATE_TARGETS.has(key)) { next[key]=isoDate(value)||date; continue }
     if (key==='sexo') { const sx=norm(value); next.sexo=/^(m|masculino|homem)$/.test(sx)?'Masculino':/^(f|feminino|mulher)$/.test(sx)?'Feminino':value; continue }
     if (key==='hidroVia') { const via=norm(value); next.hidroVia=/mista|ambas|oral.*venosa|venosa.*oral/.test(via)?'ambas':/venosa|endovenosa|intravenosa|ev|iv/.test(via)?'venosa':/oral|gavagem|sonda|sng|sne/.test(via)?'oral_gavagem':value; continue }
     if (key==='atbAtualP6'||key==='atbPrevioP6') {
+      if(/^(?:[-—–]|nenhum|nenhuma|nao|sem(?: antibioticos?)?)$/i.test(norm(value))){if(key==='atbAtualP6')next.atbSim=false;else next.atbPrevSim=false;continue}
       if(key==='atbAtualP6') next.atbs=mergeAtbs(next.atbs||[],value,date)
       else next.atbsPrev=mergeAtbs(next.atbsPrev||[],value,date)
       if(key==='atbAtualP6')next.atbSim=true;else next.atbPrevSim=true
       continue
     }
-    if (key==='tevTxt') { next.tevTxt=value; next.tevSim=true; continue }
-    if (key==='lamgTxt') { next.lamgTxt=value; next.lamgSim=true; continue }
+    if (key==='tevTxt') { next.tevTxt=value; next.tevSim=!/\b(?:nao indicad[oa]|contraindicad[oa]|sem profilaxia|suspens[ao])\b/.test(norm(value)); continue }
+    if (key==='lamgTxt') { next.lamgTxt=value; next.lamgSim=!/\b(?:nao indicad[oa]|contraindicad[oa]|sem profilaxia|suspens[ao])\b/.test(norm(value)); continue }
     if (key==='metasP6') {
       const atuais=(next.metas||[]).filter(Boolean), itens=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
       next.metas=[...atuais,...itens.filter(x=>!atuais.some(y=>norm(x)===norm(y)))]
@@ -454,7 +461,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
-      const next={...row,...patchValue}
+      const next={...row,...('valor' in patchValue||'destino' in patchValue?{medicamento:undefined,concentracao:undefined,vazao:undefined,situacao:undefined}:{}),...patchValue}
       if(next.destino==='avaliacaoEspecialistaP6'&&!next.especialidade?.trim())next.especialidade=inferirEspecialidade(next.evidencia,next.valor)
       return next
     }))
@@ -714,7 +721,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
         <p className="text-xs font-semibold">Texto corrido completo</p>
         <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
-        <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={interpretar}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+        <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
       </section>}
 
       {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
@@ -747,9 +754,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
         <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
-        {(atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
+        {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
           {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}
@@ -778,4 +786,5 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     </div>
   </details>
 }
+
 

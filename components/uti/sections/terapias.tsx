@@ -9,6 +9,7 @@ import {
   PROFILAXIAS,
   CVC_LOCAIS,
   DVAS,
+  infusaoAtiva,
   SEDATIVOS,
   atbsFinalizando,
   diffDays,
@@ -230,7 +231,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
   const [sedAberto,setSedAberto]=useState<string>('')
-  const dvaAtivas = DVAS.filter(d=>!!(s.dva?.[d.k]?.conc||s.dva?.[d.k]?.vazao))
+  const dvaAtivas = DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
   const sedativosAtivos = SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on)
   const pendenciasDva = s.dvaSim ? [
     ...(dvaAtivas.length===0?['selecionar DVA']:[]),
@@ -304,21 +305,21 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             <select aria-label="Selecionar DVA" className="min-w-0 rounded border bg-background p-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select>
             <button type="button" disabled={!dvaSelecionada} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>setDvaAberta(dvaSelecionada)}>+ Adicionar</button>
           </div>
-          <div className="p6-dva-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>!!(s.dva?.[d.k]?.conc||s.dva?.[d.k]?.vazao)||dvaAberta===d.k).map(d=>{
+          <div className="p6-dva-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k])||dvaAberta===d.k).map(d=>{
             const inf=s.dva?.[d.k]??{conc:'',vazao:''}
-            const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...(p.dva?.[d.k]??{conc:'',vazao:''}),...patch}}}))
+            const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...(p.dva?.[d.k]??{conc:'',vazao:''}),on:true,...patch}}}))
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
             const vaso=d.k==='vasopressina'
-            const preenchida=Boolean(inf.conc||inf.vazao)
+            const preenchida=infusaoAtiva(inf)
             const aberta=dvaAberta===d.k
             return <div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'col-span-2 p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
               <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-700 dark:text-red-300" title="Concentração ou vazão pendente">*</span>}{d.n}{preenchida&&<span className="p6-dva-drug-badge ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide">Selecionada</span>}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+(vaso?'UI/min':'mcg/kg/min'):(inf.vazao||'—')+' mL/h'}</span></span></button>
-              {aberta&&<div className="mt-2 space-y-2">
+              {inf.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {inf.textoImportado}</p>}{aberta&&<div className="mt-2 space-y-2">
                 <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
                 {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança. Conferir preparo e protocolo institucional.</Alert>}
                 <span className="block text-[10px] text-muted-foreground">Conferir concentração final, unidades e protocolo institucional.</span>
-                <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({conc:'',vazao:''});setDvaAberta('')}}>Remover</button></div>
+                <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
               </div>}
             </div>
           })}</div>
@@ -372,7 +373,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
             return <div key={f.k} className={(sedAberto===f.k?'col-span-2 ':'')+'min-w-0 rounded-lg border-2 border-violet-300 bg-violet-50 p-2.5 shadow-sm dark:border-violet-800 dark:bg-violet-950/40'}>
               <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
-              {sedAberto===f.k&&<div className="mt-2 space-y-2">
+              {sed.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {sed.textoImportado}</p>}{sedAberto===f.k&&<div className="mt-2 space-y-2">
                 <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                   <Field label="Vazão (mL/h)"><TextInput type="number" value={sed.vazao} onChange={vazao=>setSed({vazao})}/></Field>
                   <Field label={f.k==='midazolam'?'Concentração final (mg/mL)':'Concentração final (mcg/mL)'}><TextInput type="number" value={sed.conc||''} onChange={conc=>setSed({conc})}/></Field>
@@ -492,5 +493,6 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
     </Section>
   )
 }
+
 
 
