@@ -65,7 +65,7 @@ const DESTINOS = [
   ['condutasP6','Conduta / procedimento'],
   ['metasP6','Meta / objetivo'],
   ['desfechoP6','Desfecho'],
-  ['avaliacaoEspecialistaP6','Parecer de especialista'],
+  ['avaliacaoEspecialistaP6','Avaliações de especialistas'],
 ] as const
 const labels = Object.fromEntries(DESTINOS) as Record<string,string>
 const KEYS = new Set(DESTINOS.map(([key])=>key))
@@ -143,7 +143,7 @@ function currentValue(s:LeitoState, key:string) {
   if (key==='culturasP6') return (s.outrasCulturas||[]).map(x=>x.texto).filter(Boolean).join(' · ')
   if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') return (s.p6Integracoes?.dispositivos||[]).filter(x=>key==='dispositivoRetiradoP6'?!!x.retirado:!x.retirado).map(x=>x.nome).join(' · ')
   if (key==='condutasP6') return (s.condutas||[]).filter(Boolean).join(' · ')
-  if (key==='avaliacaoEspecialistaP6') return (s.avaliacoesEspecialistasP6||[]).map(x=>x.especialidade+': '+x.conduta).join(' · ')
+  if (key==='avaliacaoEspecialistaP6') return (Array.isArray(s.avaliacoesEspecialistasP6)?s.avaliacoesEspecialistasP6:[]).map(x=>x.especialidade+': '+x.conduta).join(' · ')
   if (key==='metasP6') return (s.metas||[]).filter(Boolean).join(' · ')
   if (key==='desfechoP6') return [s.desfecho?.tipo,s.desfecho?.data,s.desfecho?.observacoes].filter(Boolean).join(' · ')
   return String(st[key]??'')
@@ -205,7 +205,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       continue
     }
     if (key==='avaliacaoEspecialistaP6') {
-      const atuais=next.avaliacoesEspecialistasP6||[]
+      const atuais=Array.isArray(next.avaliacoesEspecialistasP6)?next.avaliacoesEspecialistasP6:[]
       const especialidade=(row.especialidade||'Especialidade não informada').trim()
       const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?: GERAL| TORÁCICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
       if(!atuais.some((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta)))next.avaliacoesEspecialistasP6=[...atuais,{id:crypto.randomUUID(),especialidade,data,conduta,solicitacao:''}]
@@ -255,6 +255,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       return next
     }))
     setErro('')
+    setAviso('')
   }
   function avancar(descartou=false) {
     const seguinte=indice+1
@@ -263,6 +264,8 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setIndice(seguinte)
     if(seguinte>=rows.length){
       setAviso('Revisão concluída: '+(aplicadas+(descartou?0:1))+' sugestão(ões) aplicadas e '+(descartadas+(descartou?1:0))+' descartada(s). O texto original continua disponível para conferência.')
+    }else{
+      setAviso(descartou?'Sugestão descartada. Exibindo a próxima.':'Sugestão aplicada ao leito. Exibindo a próxima.')
     }
   }
   async function interpretar() {
@@ -280,14 +283,14 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         const especialidade=resolverEspecialidade(String(item.especialidade||''),evidencia,valor)
         const target=KEYS.has(campo)?campo:'semDestino'
         const destino=target==='semDestino'&&especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':target
-        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Parecer de especialista':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||'')} as Candidate
+        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||'')} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
       const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>{
         const valor=String(typeof item==='string'?item:item.texto||'')
         const evidencia=String(typeof item==='string'?item:item.evidencia||'')
         const especialidade=inferirEspecialidade(evidencia,valor)
         const destino=especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':'semDestino'
-        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Parecer de especialista':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar'} as Candidate
+        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar'} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
       const all=[...parsed,...unknown]
       if(!all.length){
@@ -312,9 +315,14 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       setErro('Não consegui identificar a especialidade no texto. Informe-a ou descarte a sugestão.')
       return
     }
-    update(prev=>applyRows(prev,[{...atual,especialidade,incluir:true}]))
-    setAplicadas(n=>n+1)
-    avancar(false)
+    try{
+      update(prev=>applyRows(prev,[{...atual,especialidade,incluir:true}]))
+      setAplicadas(n=>n+1)
+      avancar(false)
+    }catch(error){
+      console.error('Falha ao aplicar sugestão do prontuário P6',error)
+      setErro('Não foi possível aplicar esta sugestão ao leito. Ela continua na tela para você tentar novamente.')
+    }
   }
   function descartarAtual() { if(atual)avancar(true) }
   return <details open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded border p-2">
@@ -345,7 +353,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         <p className="text-muted-foreground">Confiança estimada: {atual.confianca}. Confira o trecho e o destino antes de aplicar.</p>
         <div className="flex flex-wrap gap-2 border-t pt-2">
           <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
-          <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar e próxima</button>
+          <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar ao leito e próxima</button>
         </div>
       </div>}
       {rows.length>0&&!atual&&<div className="space-y-2 rounded border bg-muted/30 p-3 text-xs">

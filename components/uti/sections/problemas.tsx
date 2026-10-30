@@ -38,10 +38,11 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const adicionais=['Pneumologia','Neurocirurgia','Cirurgia Vascular','Cirurgia Cardíaca','Gastroenterologia','Hepatologia','Endocrinologia','Oncologia','Ortopedia','Psiquiatria','Geriatria','Nutrologia','Fonoaudiologia','Fisioterapia','Nutrição','Estomaterapia','Outra especialidade']
   const lista=Array.from(new Set([...ESPECIALIDADES,...adicionais]))
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
-  const avaliacoes=(s as LeitoState&{avaliacoesEspecialistasP6?:Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string}>}).avaliacoesEspecialistasP6||[]
+  const avaliacoesRaw=(s as LeitoState&{avaliacoesEspecialistasP6?:Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string}>}).avaliacoesEspecialistasP6
+  const avaliacoes=Array.isArray(avaliacoesRaw)?avaliacoesRaw:[]
   const abrirNova=()=>{if(!esp)return;setEdit({id:`p6-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,especialidade:esp});setRascunho({data:'',conduta:'',solicitacao:''})}
   const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
-  return <Section index={6} title="Parecer de especialista">
+  return <Section index={6} title="Avaliações de especialistas">
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
