@@ -1,6 +1,6 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { ANTIBIOTICOS, type Atb, type LeitoState } from '@/lib/uti'
+import { useState } from 'react'
+import { ANTIBIOTICOS, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
 
 type Candidate = {
@@ -15,9 +15,12 @@ type Candidate = {
   data?: string
   dataRetirada?: string
   local?: string
+  especialidade?: string
+  hora?: string
+  tipoDesfecho?: string
 }
 const DESTINOS = [
-  ['semDestino','Sem destino — deixar sem aplicar'],
+  ['semDestino','Sem destino — não aplicar'],
   ['nomeCompleto','Nome completo'],
   ['prontuario','Prontuário'],
   ['sexo','Sexo'],
@@ -59,11 +62,14 @@ const DESTINOS = [
   ['balanco','Balanço hídrico'],
   ['prescManualP6','Prescrição — item em texto'],
   ['pendOutrasTexto','Pendência — texto'],
-  ['condutasP6','Conduta'],
+  ['condutasP6','Conduta / procedimento'],
+  ['metasP6','Meta / objetivo'],
+  ['desfechoP6','Desfecho'],
+  ['avaliacaoEspecialistaP6','Parecer de especialista'],
 ] as const
 const labels = Object.fromEntries(DESTINOS) as Record<string,string>
 const KEYS = new Set(DESTINOS.map(([key])=>key))
-const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto'])
+const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
 function norm(v:string) { return v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
 function isoDate(raw?:string) {
@@ -78,17 +84,18 @@ function isoDate(raw?:string) {
   return d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):''
 }
 function textDate(raw:string) {
-  const m=raw.match(/(?:in[ií]cio|admiss[aã]o|coleta|implante|retirada|data)?[^\n]{0,36}\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\b/i)
+  const m=raw.match(/(?:in[ií]cio|admiss[aã]o|coleta|implante|retirada|parecer|data)?[^\n]{0,48}\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\b/i)
   return isoDate(m?.[1])
 }
 function formatAtb(raw:string, data?:string):Atb {
   const text=raw.trim()
   const found=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).find(name=>norm(text).includes(norm(name)))
   const nomeBase=found||text
-  const dose=found?text.slice(text.toLocaleLowerCase('pt-BR').indexOf(found.toLocaleLowerCase('pt-BR'))+found.length).trim().replace(/^[\s:—–-]+/,''):''
+  const pos=found?norm(text).indexOf(norm(found)):-1
+  const dose=found&&pos>=0?text.slice(pos+found.length).trim().replace(/^[\s:—–-]+/,''):''
   const intervalo=dose.match(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/i)?.[0]?.toUpperCase()||''
   const inicio=data||textDate(text)
-  const sufixo=dose.replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(?:4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
+  const sufixo=dose.replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
   return {nome:sufixo?nomeBase+' — '+sufixo:nomeBase,data:inicio,conc:'',vazao:'',aprazamento:intervalo}
 }
 function appendText(current:string, value:string, modo:string) {
@@ -104,6 +111,9 @@ function currentValue(s:LeitoState, key:string) {
   if (key==='culturasP6') return (s.outrasCulturas||[]).map(x=>x.texto).filter(Boolean).join(' · ')
   if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') return (s.p6Integracoes?.dispositivos||[]).filter(x=>key==='dispositivoRetiradoP6'?!!x.retirado:!x.retirado).map(x=>x.nome).join(' · ')
   if (key==='condutasP6') return (s.condutas||[]).filter(Boolean).join(' · ')
+  if (key==='avaliacaoEspecialistaP6') return (s.avaliacoesEspecialistasP6||[]).map(x=>x.especialidade+': '+x.conduta).join(' · ')
+  if (key==='metasP6') return (s.metas||[]).filter(Boolean).join(' · ')
+  if (key==='desfechoP6') return [s.desfecho?.tipo,s.desfecho?.data,s.desfecho?.observacoes].filter(Boolean).join(' · ')
   return String(st[key]??'')
 }
 function mergeAtbs(list:Atb[], raw:string, data?:string) {
@@ -133,15 +143,40 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     }
     if (key==='tevTxt') { next.tevTxt=value; next.tevSim=true; continue }
     if (key==='lamgTxt') { next.lamgTxt=value; next.lamgSim=true; continue }
-    if (key==='exameImagemP6') {
-      const atuais=next.examesImagem||[]; if(!atuais.some((x:any)=>x.data===date&&norm(x.laudo)===norm(value)))next.examesImagem=[...atuais,{id:crypto.randomUUID(),tipo:(value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'),data:date,laudo:value,solicitado:false}]
+    if (key==='metasP6') {
+      const atuais=(next.metas||[]).filter(Boolean), itens=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+      next.metas=[...atuais,...itens.filter(x=>!atuais.some(y=>norm(x)===norm(y)))]
       continue
     }
-    if (key==='culturasP6') { const atuais=(next.outrasCulturas||[]).filter(x=>x.texto); if(!atuais.some(x=>x.data===date&&norm(x.texto)===norm(value)))next.outrasCulturas=[...atuais,{texto:value,data:date}]; continue }
+    if (key==='desfechoP6') {
+      const atual=next.desfecho||{tipo:'',data:'',hora:'',observacoes:''}
+      const tipos=['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta']
+      next.desfecho={...atual,tipo:tipos.includes(row.tipoDesfecho||'')?row.tipoDesfecho as DesfechoTipo:atual.tipo,data:date||atual.data,hora:row.hora||atual.hora,observacoes:appendText(atual.observacoes||'',value,'acrescentar')}
+      continue
+    }
+    if (key==='exameImagemP6') {
+      const atuais=next.examesImagem||[]
+      if(!atuais.some((x:any)=>x.data===date&&norm(x.laudo)===norm(value)))next.examesImagem=[...atuais,{id:crypto.randomUUID(),tipo:(value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'),data:date,laudo:value,solicitado:false}]
+      continue
+    }
+    if (key==='culturasP6') {
+      const atuais=(next.outrasCulturas||[]).filter(x=>x.texto)
+      if(!atuais.some(x=>x.data===date&&norm(x.texto)===norm(value)))next.outrasCulturas=[...atuais,{texto:value,data:date}]
+      continue
+    }
     if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') {
       const old=next.p6Integracoes||{}, list=old.dispositivos||[]
       const retirada=key==='dispositivoRetiradoP6'?(isoDate(row.dataRetirada)||date||''):undefined
-      if(!list.some((x:any)=>norm(x.nome)===norm(value)&&x.data===date&&(x.retirado||'')===(retirada||'')))next.p6Integracoes={...old,dispositivos:[...list,{id:crypto.randomUUID(),nome:value,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}] }
+      const nomes=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+      const novos=nomes.filter(nome=>!list.some((x:any)=>norm(x.nome)===norm(nome)&&x.data===date&&norm(x.local||'')===norm(row.local||'')&&(x.retirado||'')===(retirada||''))).map(nome=>({id:crypto.randomUUID(),nome,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}))
+      if(novos.length)next.p6Integracoes={...old,dispositivos:[...list,...novos]}
+      continue
+    }
+    if (key==='avaliacaoEspecialistaP6') {
+      const atuais=next.avaliacoesEspecialistasP6||[]
+      const especialidade=(row.especialidade||'Especialidade não informada').trim()
+      const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?: GERAL| TORÁCICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
+      if(!atuais.some((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta)))next.avaliacoesEspecialistasP6=[...atuais,{id:crypto.randomUUID(),especialidade,data,conduta,solicitacao:''}]
       continue
     }
     if (key==='prescManualP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
@@ -172,15 +207,26 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
 export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
   const [texto,setTexto]=useState('')
   const [rows,setRows]=useState<Candidate[]>([])
+  const [indice,setIndice]=useState(0)
+  const [aplicadas,setAplicadas]=useState(0)
+  const [descartadas,setDescartadas]=useState(0)
   const [busy,setBusy]=useState(false)
   const [erro,setErro]=useState('')
   const [aviso,setAviso]=useState('')
   const [aberto,setAberto]=useState(false)
-  const pendentes=useMemo(()=>rows.filter(x=>x.incluir&&x.destino==='semDestino').length,[rows])
-  const selected=useMemo(()=>rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim()).length,[rows])
-  function patch(id:string,patch:Partial<Candidate>) { setRows(prev=>prev.map(row=>row.id===id?{...row,...patch}:row)) }
+  const atual=rows[indice]
+  function patch(id:string,patchValue:Partial<Candidate>) { setRows(prev=>prev.map(row=>row.id===id?{...row,...patchValue}:row)) }
+  function avancar(descartou=false) {
+    const seguinte=indice+1
+    if(descartou)setDescartadas(n=>n+1)
+    setErro('')
+    setIndice(seguinte)
+    if(seguinte>=rows.length){
+      setAviso('Revisão concluída: '+(aplicadas+(descartou?0:1))+' sugestão(ões) aplicadas e '+(descartadas+(descartou?1:0))+' descartada(s). O texto original continua disponível para conferência.')
+    }
+  }
   async function interpretar() {
-    setErro('');setAviso('');setRows([])
+    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0)
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     setBusy(true)
     try{
@@ -190,55 +236,74 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       const parsed=(Array.isArray(json.sugestoes)?json.sugestoes:[]).map((item:any,index:number)=>{
         const campo=String(item.campo||'naoClassificado')
         const target=KEYS.has(campo)?campo:'semDestino'
-        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||'Trecho para revisar',destino:target,valor:String(item.valor||''),evidencia:String(item.evidencia||''),confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:target!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||'')} as Candidate
+        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||'Trecho não classificado',destino:target,valor:String(item.valor||''),evidencia:String(item.evidencia||''),confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:target!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade:String(item.especialidade||''),hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||'')} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
-      const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,15).map((item:any,index:number)=>({id:'trecho-'+index,campo:'Trecho não classificado',destino:'semDestino',valor:String(typeof item==='string'?item:item.texto||''),evidencia:String(typeof item==='string'?item:item.evidencia||''),confianca:'baixa',incluir:false,modo:'acrescentar'} as Candidate)).filter((item:Candidate)=>item.valor.trim())
+      const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>({id:'trecho-'+index,campo:'Trecho não classificado',destino:'semDestino',valor:String(typeof item==='string'?item:item.texto||''),evidencia:String(typeof item==='string'?item:item.evidencia||''),confianca:'baixa',incluir:false,modo:'acrescentar'} as Candidate)).filter((item:Candidate)=>item.valor.trim())
       const all=[...parsed,...unknown]
       if(!all.length){
-        setRows([{id:'texto-integral',campo:'Texto integral sem trechos reconhecidos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,320),confianca:'baixa',incluir:false,modo:'acrescentar'}])
-        setAviso('A interpretação não identificou campos com segurança. O texto continua disponível abaixo para você escolher um destino manualmente; nada foi aplicado.')
+        setRows([{id:'texto-integral',campo:'Não consegui identificar campos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,500),confianca:'baixa',incluir:false,modo:'acrescentar'}])
+        setAviso('Não consegui identificar campos com segurança. O texto completo ficou como uma sugestão sem destino: escolha onde colocar ou descarte para passar à próxima. Nada foi aplicado.')
       }else{
         setRows(all)
-        setAviso(parsed.length?'Revise cada sugestão, corrija o destino e confirme para preencher o leito.':'Não encontrei campos para preencher automaticamente; os trechos abaixo podem ser atribuídos manualmente.')
+        setAviso('A revisão começa com uma sugestão. Confira o trecho, ajuste o destino se necessário e escolha “Aplicar e próxima” ou “Descartar e próxima”. Nada é aplicado sem você confirmar cada item.')
       }
     }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar o prontuário. Nada foi aplicado.')}
     finally{setBusy(false)}
   }
-  function confirmar() {
-    const valid=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
-    const invalidDate=valid.find(x=>DATE_TARGETS.has(x.destino)&&!isoDate(x.valor))
-    if(invalidDate){setErro('Revise a data de '+(labels[invalidDate.destino]||invalidDate.destino)+'. Use AAAA-MM-DD ou mude o destino; nada foi aplicado.');return}
-    if(!valid.length){setErro('Selecione ao menos uma sugestão com destino definido.');return}
-    update(prev=>applyRows(prev,rows))
-    setAviso(valid.length+' sugestão(ões) aplicada(s) ao leito. A sincronização automática foi iniciada.')
-    setErro('')
-    setRows([])
+  function aplicarAtual() {
+    if(!atual)return
+    if(atual.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
+    if(DATE_TARGETS.has(atual.destino)&&!isoDate(atual.valor)){
+      setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
+      return
+    }
+    if(atual.destino==='avaliacaoEspecialistaP6'&&!atual.especialidade?.trim()){
+      setErro('Informe a especialidade deste parecer ou descarte a sugestão.')
+      return
+    }
+    update(prev=>applyRows(prev,[{...atual,incluir:true}]))
+    setAplicadas(n=>n+1)
+    avancar(false)
   }
+  function descartarAtual() { if(atual)avancar(true) }
   return <details open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded border p-2">
     <summary className="cursor-pointer text-xs font-semibold">Importar prontuário completo — texto corrido</summary>
     <div className="mt-2 space-y-2">
-      <p className="text-xs text-muted-foreground">Cole a história completa. O serviço de IA configurado no P6 vai sugerir identificação e informações clínicas; nada entra no leito até você revisar e confirmar. O texto é enviado para esse serviço para interpretação.</p>
-      <textarea aria-label="Texto completo do prontuário" rows={6} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="w-full rounded border bg-background p-2 text-xs"/>
-      <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-40" onClick={interpretar}>{busy?'Interpretando prontuário…':'Interpretar prontuário completo'}</button>
+      <p className="text-xs text-muted-foreground">Cole o prontuário inteiro. A extração procura identificação, HDA, admissões, evoluções, exame físico, antecedentes, exames, culturas, pareceres, dispositivos, medicamentos e outros dados registrados. Você revisa uma sugestão por vez; nada entra no leito sem confirmar. O texto original fica preservado para conferência.</p>
+      <textarea aria-label="Texto completo do prontuário" rows={6} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="w-full rounded border bg-background p-2 text-xs"/>
+      <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-40" onClick={interpretar}>{busy?'Interpretando prontuário completo…':'Interpretar prontuário completo'}</button>
       {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
       {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
-      {rows.length>0&&<div className="space-y-2">
-        <div className="rounded border bg-muted/40 p-2 text-xs"><b>{rows.length} sugestão(ões)</b> · {selected} pronta(s) para aplicar{pendentes ? ' · '+pendentes+' sem destino' : ''}. Para cada uma, confira o trecho de origem, o valor e o campo.</div>
-        {rows.map(row=><div key={row.id} className="space-y-1.5 rounded border bg-card p-2 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2"><b>{row.campo}</b><label className="flex items-center gap-1"><input type="checkbox" checked={row.incluir} onChange={e=>patch(row.id,{incluir:e.target.checked})}/> Incluir</label></div>
-          {row.evidencia&&<p className="rounded bg-muted p-1.5 text-muted-foreground"><b>Trecho encontrado:</b> {row.evidencia}</p>}
-          <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,modo:'substituir',incluir:e.target.value==='semDestino'?row.incluir:true})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-          <label className="block">Valor para preencher<textarea rows={row.valor.length>180?4:2} className="mt-1 w-full rounded border bg-background p-2" value={row.valor} onChange={e=>patch(row.id,{valor:e.target.value})}/></label>
-          {(row.destino==='exameImagemP6'||row.destino==='culturasP6'||row.destino==='dispositivoAtivoP6'||row.destino==='dispositivoRetiradoP6'||row.destino==='atbAtualP6'||row.destino==='atbPrevioP6')&&<div className="grid grid-cols-2 gap-2">
-            <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(row.data)||''} onChange={e=>patch(row.id,{data:e.target.value})}/></label>
-            {(row.destino==='dispositivoAtivoP6'||row.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={row.local||''} onChange={e=>patch(row.id,{local:e.target.value})}/></label>}
-            {row.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(row.dataRetirada)||''} onChange={e=>patch(row.id,{dataRetirada:e.target.value})}/></label>}
-          </div>}
-          {row.destino!=='semDestino'&&currentValue(s,row.destino).trim()&&<p className="text-amber-700">O destino já contém: {currentValue(s,row.destino).slice(0,180)}{currentValue(s,row.destino).length>180?'…':''}</p>}
-          {CAMPOS_TEXTO.has(row.destino)&&<label className="flex items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={row.modo} onChange={e=>patch(row.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
-          <span className="text-muted-foreground">Confiança estimada: {row.confianca}. Confira os dados antes de confirmar.</span>
-        </div>)}
-        <button type="button" disabled={!selected||pendentes>0} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={confirmar}>Confirmar e preencher leito</button>
+      {atual&&<div className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <b className="text-sm">{atual.campo}</b>
+          <span className="rounded bg-muted px-2 py-1">Sugestão {indice+1} de {rows.length}</span>
+        </div>
+        {atual.evidencia&&<p className="rounded bg-muted p-2 text-muted-foreground"><b>Trecho de origem:</b> {atual.evidencia}</p>}
+        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'substituir',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
+        {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
+        <label className="block">Valor que será preenchido<textarea rows={atual.valor.length>350?7:3} className="mt-1 w-full rounded border bg-background p-2" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
+        {(atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
+          <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
+          {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
+          {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}
+        </div>}
+        {atual.destino!=='semDestino'&&currentValue(s,atual.destino).trim()&&<p className="text-amber-700">Este destino já contém: {currentValue(s,atual.destino).slice(0,220)}{currentValue(s,atual.destino).length>220?'…':''}</p>}
+        {CAMPOS_TEXTO.has(atual.destino)&&<label className="flex flex-wrap items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={atual.modo} onChange={e=>patch(atual.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
+        <p className="text-muted-foreground">Confiança estimada: {atual.confianca}. Confira o trecho e o destino antes de aplicar.</p>
+        <div className="flex flex-wrap gap-2 border-t pt-2">
+          <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
+          <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar e próxima</button>
+        </div>
+      </div>}
+      {rows.length>0&&!atual&&<div className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
+        <b>Revisão concluída</b>
+        <p>{aplicadas} aplicada(s) · {descartadas} descartada(s). O texto integral de origem continua no campo acima; confira-o para notar qualquer trecho que a interpretação não tenha separado.</p>
+        <details className="rounded border bg-background p-2">
+          <summary className="cursor-pointer font-semibold">Conferir texto integral de origem</summary>
+          <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs">{texto}</pre>
+        </details>
       </div>}
     </div>
   </details>

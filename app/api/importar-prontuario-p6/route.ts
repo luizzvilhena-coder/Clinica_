@@ -7,7 +7,7 @@ const CAMPOS = new Set([
   'evolucaoRascunhoP6','exameFisicoP6','outrosLaboratorios','exameImagemP6','culturasP6','tevTxt','lamgTxt',
   'atbAtualP6','atbPrevioP6','dispositivoAtivoP6','dispositivoRetiradoP6','dietaVia','dietaTipo',
   'dietaVazao','hidroVia','hidroSol','fc','pa','fr','spo2','temp','glicemiaValor','balanco',
-  'prescManualP6','pendOutrasTexto','condutasP6','naoClassificado'
+  'prescManualP6','pendOutrasTexto','condutasP6','metasP6','desfechoP6','avaliacaoEspecialistaP6','naoClassificado'
 ])
 export async function POST(request: Request) {
   try {
@@ -17,16 +17,39 @@ export async function POST(request: Request) {
     if (texto.length > 100000) return NextResponse.json({ error: 'O texto excede 100.000 caracteres. Divida o prontuário em partes e revise cada uma.' }, { status: 413 })
     const key = process.env.OPENAI_API_KEY
     if (!key) return NextResponse.json({ error: 'Interpretação indisponível: falta configurar OPENAI_API_KEY no servidor. Nada foi alterado.' }, { status: 503 })
-    const campos = Array.from(CAMPOS).join(', ')
+    const FIELD_ALIASES: Record<string,string> = {
+  hda:'hdaP6', hpma:'hdaP6', historiadoencaatual:'hdaP6',
+  admissao:'admissaoRascunhoP6', admissoes:'admissaoRascunhoP6', admissaocti:'admissaoRascunhoP6', admissaouti:'admissaoRascunhoP6',
+  evolucao:'evolucaoRascunhoP6', evolucoes:'evolucaoRascunhoP6', evolucaoclinica:'evolucaoRascunhoP6',
+  examefisico:'exameFisicoP6', ef:'exameFisicoP6', antecedentespessoais:'antecedentes', amp:'antecedentes', app:'antecedentes',
+  parecerespecialista:'avaliacaoEspecialistaP6', avaliacaoespecialista:'avaliacaoEspecialistaP6', consultadeespecialista:'avaliacaoEspecialistaP6',
+  imagem:'exameImagemP6', examesdeimagem:'exameImagemP6', tomografia:'exameImagemP6',
+  laboratorio:'outrosLaboratorios', exameslaboratoriais:'outrosLaboratorios', culturas:'culturasP6',
+  antibioticoprevio:'atbPrevioP6', antibioticosprevios:'atbPrevioP6', antibioticoatual:'atbAtualP6', antibioticosatuais:'atbAtualP6',
+  prescricao:'prescManualP6', metas:'metasP6', objetivo:'metasP6', objetivos:'metasP6',
+  desfecho:'desfechoP6', alta:'desfechoP6'
+}
+function resolveCampo(value: unknown) {
+  if (typeof value !== 'string') return 'naoClassificado'
+  if (CAMPOS.has(value)) return value
+  const key = value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g,'')
+  return FIELD_ALIASES[key] || 'naoClassificado'
+}
+const campos = Array.from(CAMPOS).join(', ')
     const system = [
-      'Você extrai dados de prontuários clínicos em português para uma tela de revisão humana. Retorne somente JSON com as chaves sugestoes e trechosNaoClassificados.',
-      'Cada sugestão tem campo, valor, evidencia, confianca, e opcionalmente data, dataRetirada e local. campo deve ser um dos seguintes: ' + campos + '.',
-      'Reconheça cabeçalhos mesmo com letras separadas por espaços ou pontos, como H D A, H.D.A., A D M I S S Ã O e E X A M E F Í S I C O. Normalize mentalmente esses rótulos antes de classificar. Mapeie HDA/HPMA/história da doença atual para hdaP6; ADMISSÃO/ADMISSÃO CTI/UTI e ADMISSÕES para admissaoRascunhoP6; EXAME FÍSICO/EF para exameFisicoP6; AMP/APP/antecedentes mórbidos pessoais para antecedentes; ALERGIAS para alergias. As abreviações dentro do exame físico (GERAL, NEURO, AC, AP, ABD, GU, EXT) pertencem ao bloco exameFisicoP6; mantenha o bloco completo, sem espalhar ou resumir as partes.',
-      'Quando um cabeçalho explícito identificar HDA, admissão ou exame físico, gere uma sugestão para esse campo mesmo se o conteúdo estiver em texto corrido, em maiúsculas, abreviado ou junto da data. Inclua o conteúdo daquela seção até o próximo cabeçalho clínico explícito. Não deixe esses blocos como naoClassificado só por conterem siglas. Uma data escrita após HDA não é data do ictus; só use dataIctus se o texto nomear explicitamente ictus.',
-      'Crie uma sugestão separada para cada dado que tenha destino identificável. Preserve literalmente o texto clínico original em HDA, admissões, evolução, exame físico, laboratório, imagem, culturas, prescrição e condutas; não resuma, não corrija e não descarte trechos. Extraia identificação, diagnósticos, datas, alergias, antecedentes, profilaxias, antibióticos, dispositivos, dieta, hidratação, sinais vitais e laboratório corrido no campo outrosLaboratorios quando explicitamente presentes.',
-      'Não deduza diagnóstico a partir de medicação, nem status atual/prévio/retirado se o documento não disser isso. Não calcule dose, via, data, escore, Glasgow, SAPS ou conduta. Datas só devem ser normalizadas para AAAA-MM-DD quando o dia, mês e ano forem inequívocos.',
-      'Para evidência, copie um trecho curto literal do documento que sustente o valor. Se não conseguir determinar o destino, use campo naoClassificado, valor com o trecho literal e confiança baixa. Preserve contradições como sugestões distintas e sinalize em evidencia. Não invente nem complete informações.',
-      'Use confiança alta somente quando valor e destino estiverem explícitos; média quando o destino estiver claro mas o formato exigir interpretação; baixa em qualquer ambiguidade.'
+      'Você extrai informações de prontuários em português para uma tela de revisão humana. Retorne somente JSON válido com as chaves sugestoes e trechosNaoClassificados.',
+      'Faça extração EXAUSTIVA do documento inteiro, do primeiro ao último caractere. Não selecione apenas os primeiros tópicos nem priorize dispositivos e antibióticos. Gere uma sugestão separada para cada seção, dado, procedimento, medicamento, dispositivo, exame e parecer explicitamente registrado. Não agrupe itens diferentes em uma só sugestão. Preserve a ordem em que aparecem no texto.',
+      'Cada sugestão deve ter campo, valor, evidencia, confianca e, quando aplicável, data, hora, tipoDesfecho, dataRetirada, local e especialidade. campo deve ser um destes: ' + campos + '. evidencia deve ser um trecho literal que permita conferir a origem. Em caso de incerteza, use campo naoClassificado e inclua o trecho em trechosNaoClassificados; nunca omita um trecho só porque não sabe onde colocá-lo.',
+      'Leia títulos mesmo quando as letras estiverem separadas por espaços, pontos, acentos ou sinais: H D A, H.D.A., A D M I S S Ã O, E X A M E F Í S I C O, EVOLUÇÃO, EF, AMP, APP, HD, ATB, CD, NEFRO. Normalize mentalmente o cabeçalho, mas preserve no valor o conteúdo clínico original. Um título e seu conteúdo podem estar na mesma linha.',
+      'Mapeie HDA, HPMA e história da doença atual para hdaP6; ADMISSÃO, ADMISSÃO CTI/UTI e cada ADMISSÃO para admissaoRascunhoP6; cada EVOLUÇÃO para evolucaoRascunhoP6; EXAME FÍSICO/EF para exameFisicoP6; AMP/APP/antecedentes mórbidos pessoais para antecedentes; ALERGIAS para alergias. Se um mesmo título aparecer em mais de uma data, crie uma sugestão para cada bloco, sem apagar nem fundir blocos.',
+      'Dentro do exame físico, mantenha juntos e sem resumir os subitens GERAL, NEURO, AC, AP, ABD, GU, EXT, pupilas, Glasgow e demais achados. Não classifique esses subitens como seções independentes.',
+      'Extraia cada diagnóstico e CID explícitos; antecedentes e alergias; SAPS não deve ser inventado. Para laboratório, preserve todos os resultados no campo outrosLaboratorios. Para cada exame de imagem (TC, RX, USG, ultrassom, ressonância), gere uma sugestão separada em exameImagemP6, preservando modalidade, data, achados e conclusão. Para cada cultura, gere uma sugestão separada em culturasP6.',
+      'Para cada parecer/avaliação de especialista, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade (expanda abreviações óbvias como NEFRO para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia), a data explícita em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
+      'Para cada dispositivo ou cateter, gere uma sugestão separada: CVC, SVD, SNG/SNE, IOT/TOT, traqueostomia, dreno, acesso, cateter e outros. Informe lateralidade/local em local e data de inserção/uso em data quando estiverem explícitos. Registre retiradas como dispositivoRetiradoP6 e use dataRetirada; não transforme um dispositivo em vários e não funda drenos distintos. Preserve D/E, direito/esquerdo e número se estiverem no texto.',
+      'Separe antibióticos atuais de prévios somente quando o documento indicar o status. Cada antibiótico deve ser uma sugestão própria, com dose, intervalo e datas como escritos. Separe profilaxias TEV e LAMG; dieta, hidratação, vazão, sinais vitais, glicemia, balanço hídrico, prescrição, procedimentos, condutas, metas em metasP6, pendências em pendOutrasTexto e desfecho em desfechoP6 (tipoDesfecho, data, hora e observações) quando houver informação. Se não houver destino adequado, mantenha o trecho integral em naoClassificado.',
+      'Preserve literalmente HDA, admissões, evoluções, exame físico, pareceres, laboratório, imagem, culturas, prescrição e condutas. Não resuma, corrija, complete nem invente. Não deduza diagnóstico a partir de medicação nem o status atual/prévio/retirado. Não calcule dose, via, data, escore, Glasgow, SAPS ou conduta.',
+      'Normalize uma data para AAAA-MM-DD apenas quando dia, mês e ano forem inequívocos; ano de dois dígitos deve permanecer no texto de valor e só deve virar data se o contexto tornar o século inequívoco. Não confunda data de evolução com data do ictus.',
+      'Antes de responder, confira o documento de novo: todos os blocos com cabeçalho e todos os itens nomeados precisam estar em sugestoes; todo trecho clínico restante precisa constar em trechosNaoClassificados. Não devolva só uma amostra. Use confiança alta apenas quando valor e destino estiverem explícitos; média se a interpretação do formato for necessária; baixa quando houver ambiguidade.'
     ].join(' ')
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -38,9 +61,9 @@ export async function POST(request: Request) {
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: system },
-          { role: 'user', content: 'Interprete este prontuário inteiro. Atribua somente trechos sustentados pelo texto a campos específicos; tudo que ficar ambíguo deve ficar em trechosNaoClassificados.\\n\\n' + texto }
+          { role: 'user', content: 'Interprete o prontuário inteiro e retorne todas as sugestões, na ordem do texto. Não aplique nem resuma: a pessoa vai revisar cada sugestão antes de preencher. Inclua em trechosNaoClassificados qualquer trecho clínico que não tenha destino claro.\n\nINÍCIO DO PRONTUÁRIO\n' + texto + '\nFIM DO PRONTUÁRIO' }
         ],
-        max_tokens: 10000
+        max_tokens: 16000
       })
     })
     if (!response.ok) {
@@ -49,10 +72,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'O serviço de interpretação respondeu com erro (' + response.status + '). Nada foi alterado.' }, { status: 502 })
     }
     const payload = await response.json()
+    if (payload.choices?.[0]?.finish_reason === 'length') return NextResponse.json({ error: 'A resposta ficou longa demais para interpretar o prontuário inteiro de uma vez. Divida o texto em partes menores; o texto continua no campo e nada foi alterado.' }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
     const raw = JSON.parse(payload.choices?.[0]?.message?.content || '{}')
-    const sugestoes = Array.isArray(raw.sugestoes) ? raw.sugestoes.slice(0, 100).flatMap((item: any, index: number) => {
+    const sugestoes = Array.isArray(raw.sugestoes) ? raw.sugestoes.slice(0, 200).flatMap((item: any, index: number) => {
       if (!item || typeof item !== 'object' || typeof item.valor !== 'string' || !item.valor.trim()) return []
-      const campo = CAMPOS.has(item.campo) ? item.campo : 'naoClassificado'
+      const campo = resolveCampo(item.campo)
       const data = typeof item.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.data) ? item.data : ''
       const dataRetirada = typeof item.dataRetirada === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dataRetirada) ? item.dataRetirada : ''
       return [{
@@ -63,13 +87,16 @@ export async function POST(request: Request) {
         confianca: ['alta','media','baixa'].includes(item.confianca) ? item.confianca : 'baixa',
         ...(data ? { data } : {}),
         ...(dataRetirada ? { dataRetirada } : {}),
-        ...(typeof item.local === 'string' ? { local: item.local.slice(0, 180) } : {})
+        ...(typeof item.local === 'string' ? { local: item.local.slice(0, 180) } : {}),
+        ...(typeof item.especialidade === 'string' ? { especialidade: item.especialidade.slice(0, 100) } : {}),
+        ...(typeof item.hora === 'string' && /^\d{2}:\d{2}$/.test(item.hora) ? { hora: item.hora } : {}),
+        ...(typeof item.tipoDesfecho === 'string' ? { tipoDesfecho: item.tipoDesfecho.slice(0, 60) } : {})
       }]
     }) : []
     const trechosNaoClassificados = Array.isArray(raw.trechosNaoClassificados)
-      ? raw.trechosNaoClassificados.slice(0, 20).flatMap((item: unknown) => {
+      ? raw.trechosNaoClassificados.slice(0, 100).flatMap((item: unknown) => {
           const value = typeof item === 'string' ? item : item && typeof item === 'object' && typeof (item as any).texto === 'string' ? (item as any).texto : ''
-          return value.trim() ? [{ texto: value.slice(0, 4000), evidencia: value.slice(0, 700) }] : []
+          return value.trim() ? [{ texto: value.slice(0, 6000), evidencia: value.slice(0, 700) }] : []
         })
       : []
     return NextResponse.json({ sugestoes, trechosNaoClassificados }, { headers: { 'Cache-Control': 'no-store' } })
