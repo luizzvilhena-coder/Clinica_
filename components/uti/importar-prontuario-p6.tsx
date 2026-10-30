@@ -302,6 +302,8 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
 }
 export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
   const [texto,setTexto]=useState('')
+  const [textoRevisado,setTextoRevisado]=useState('')
+  const textoRevisadoRef=useRef('')
   const [rows,setRows]=useState<Candidate[]>([])
   const [indice,setIndice]=useState(0)
   const [aplicadas,setAplicadas]=useState(0)
@@ -315,18 +317,28 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const origemRef=useRef<HTMLTextAreaElement|null>(null)
   const aplicacoesRef=useRef<Map<string,AppliedSnapshot>>(new Map())
   const atual=rows[indice]
+  function atualizarTextoRevisado(value:string) {
+    textoRevisadoRef.current=value
+    setTextoRevisado(value)
+  }
   useEffect(()=>{
     if(aba!=='trechos'||!atual)return
     const origem=origemRef.current
     if(!origem)return
-    const inicio=Math.max(0,Math.min(texto.length,atual.inicio??0))
-    const fim=Math.max(inicio,Math.min(texto.length,atual.fim??inicio))
+    const textoAtual=textoRevisadoRef.current
+    const salvoInicio=Math.max(0,Math.min(textoAtual.length,atual.inicio??0))
+    const salvoFim=Math.max(salvoInicio,Math.min(textoAtual.length,atual.fim??salvoInicio))
+    const salvo=textoAtual.slice(salvoInicio,salvoFim).trim()
+    const salvoConfere=salvo&&[atual.valor,atual.evidencia].some(item=>item&&norm(salvo)===norm(item.trim()))
+    const localizado=salvoConfere?{inicio:salvoInicio,fim:salvoFim}:localizarTrecho(textoAtual,atual.valor,atual.evidencia)
+    const inicio=localizado?.inicio??salvoInicio
+    const fim=localizado?.fim??salvoFim
     if(fim>inicio){
       origem.focus({preventScroll:true})
       origem.setSelectionRange(inicio,fim)
       setSelecao({inicio,fim})
     }else setSelecao(null)
-  },[aba,atual?.id,atual?.inicio,atual?.fim,texto])
+  },[aba,atual?.id,atual?.inicio,atual?.fim])
   function patch(id:string,patchValue:Partial<Candidate>) {
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
@@ -343,7 +355,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   }
   function textoSelecionado() {
     if(!selecao)return null
-    const cru=texto.slice(selecao.inicio,selecao.fim)
+    const cru=textoRevisado.slice(selecao.inicio,selecao.fim)
     const valor=cru.trim()
     if(!valor)return null
     const inicio=selecao.inicio+cru.length-cru.trimStart().length
@@ -429,6 +441,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   async function interpretar() {
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
+    atualizarTextoRevisado(texto)
     setBusy(true)
     try{
       const response=await fetch('/api/importar-prontuario-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto})})
@@ -532,9 +545,9 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="min-w-0 space-y-1">
-            <p className="block font-semibold">Texto lido pelo sistema — admissão completa. O trecho reconhecido aparece selecionado; arraste para ampliar ou reduzir.</p>
-            <textarea ref={origemRef} aria-label="Texto completo lido pelo sistema; selecione ou ajuste o recorte reconhecido" rows={18} value={texto} readOnly onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>capturarSelecao(e.currentTarget)} onKeyUp={e=>capturarSelecao(e.currentTarget)} onTouchEnd={e=>capturarSelecao(e.currentTarget)} className="min-h-64 w-full resize-y select-text selection:bg-sky-300 selection:text-slate-950 rounded border bg-muted/20 p-3 text-sm leading-relaxed"/>
-            <p className="text-muted-foreground">{selecao?'Seleção: caracteres '+(selecao.inicio+1)+'–'+selecao.fim+' ('+(selecao.fim-selecao.inicio)+' caracteres). Arraste as alças ou selecione outro trecho para ajustar.':'Selecione no texto o trecho que deseja usar.'}</p>
+            <p className="block font-semibold">Texto lido pelo sistema — admissão completa e editável. O trecho reconhecido aparece selecionado; arraste para ajustar ou digite/cole correções.</p>
+            <textarea ref={origemRef} aria-label="Texto completo editável lido pelo sistema; selecione, ajuste ou corrija o recorte" rows={18} value={textoRevisado} onChange={e=>{atualizarTextoRevisado(e.currentTarget.value);capturarSelecao(e.currentTarget)}} onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>capturarSelecao(e.currentTarget)} onKeyUp={e=>capturarSelecao(e.currentTarget)} onTouchEnd={e=>capturarSelecao(e.currentTarget)} className="min-h-64 w-full resize-y select-text selection:bg-sky-300 selection:text-slate-950 rounded border bg-muted/20 p-3 text-sm leading-relaxed"/>
+            <p className="text-muted-foreground">{selecao?'Seleção: caracteres '+(selecao.inicio+1)+'–'+selecao.fim+' ('+(selecao.fim-selecao.inicio)+' caracteres). Arraste as alças ou selecione outro trecho para ajustar.':'Selecione, arraste ou edite o trecho desejado no texto completo.'}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={!selecao} className="rounded border px-3 py-2 disabled:opacity-40" onClick={usarSelecaoNoAtual}>Usar seleção no trecho atual</button>
               <button type="button" disabled={!selecao} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={criarSugestaoDaSelecao}>Criar sugestão com seleção</button>
