@@ -72,6 +72,38 @@ const KEYS = new Set(DESTINOS.map(([key])=>key))
 const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
 function norm(v:string) { return v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
+
+const ESPECIALIDADES_P6: Array<[RegExp,string]> = [
+  [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/,'Cirurgia Torácica'],
+  [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/,'Cirurgia Geral'],
+  [/\bnefro(?:logia|logista|logo)?\b/,'Nefrologia'],
+  [/\bcardio(?:logia|logista|logo)?\b/,'Cardiologia'],
+  [/\bneuro(?:logia|logista|logo)?\b/,'Neurologia'],
+  [/\bcirurg(?:ia|ica|ico|iao|a)\b/,'Cirurgia Geral'],
+  [/\binfecto(?:logia|logista|logo)?\b/,'Infectologia'],
+  [/\bpneumo(?:logia|logista|logo)?\b/,'Pneumologia'],
+  [/\buro(?:logia|logista|logo)?\b/,'Urologia'],
+  [/\bnutri(?:cao|cionista)?\b/,'Nutrição'],
+  [/\bfisio(?:terapia|terapeuta)?\b/,'Fisioterapia'],
+  [/\bgastro(?:enterologia|enterologista)?\b/,'Gastroenterologia'],
+  [/\bhemato(?:logia|logista)?\b/,'Hematologia'],
+  [/\bonco(?:logia|logista)?\b/,'Oncologia'],
+  [/\bpaliativ(?:ista|a|o|idade)?\b/,'Medicina Paliativa'],
+  [/\bendocrino(?:logia|logista)?\b/,'Endocrinologia']
+]
+function inferirEspecialidade(...textos:(string|undefined)[]) {
+  const texto=norm(textos.filter(Boolean).join(' '))
+  return ESPECIALIDADES_P6.find(([pattern])=>pattern.test(texto))?.[1]||''
+}
+function resolverEspecialidade(explicita:string|undefined,...fontes:(string|undefined)[]) {
+  const raw=explicita?.trim()||''
+  return inferirEspecialidade(raw)||raw||inferirEspecialidade(...fontes)
+}
+function pareceParecerEspecialista(...fontes:string[]) {
+  const texto=norm(fontes.join(' '))
+  return /\b(?:parecer|avaliacao|interconsulta|consultoria|acompanhamento|seguimento)\b/.test(texto)||
+    /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(texto)
+}
 function isoDate(raw?:string) {
   if (!raw) return ''
   const value=raw.trim()
@@ -215,7 +247,15 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const [aviso,setAviso]=useState('')
   const [aberto,setAberto]=useState(false)
   const atual=rows[indice]
-  function patch(id:string,patchValue:Partial<Candidate>) { setRows(prev=>prev.map(row=>row.id===id?{...row,...patchValue}:row)) }
+  function patch(id:string,patchValue:Partial<Candidate>) {
+    setRows(prev=>prev.map(row=>{
+      if(row.id!==id)return row
+      const next={...row,...patchValue}
+      if(next.destino==='avaliacaoEspecialistaP6'&&!next.especialidade?.trim())next.especialidade=inferirEspecialidade(next.evidencia,next.valor)
+      return next
+    }))
+    setErro('')
+  }
   function avancar(descartou=false) {
     const seguinte=indice+1
     if(descartou)setDescartadas(n=>n+1)
@@ -235,10 +275,20 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       if(!response.ok)throw new Error(json.error||'Não foi possível interpretar o prontuário.')
       const parsed=(Array.isArray(json.sugestoes)?json.sugestoes:[]).map((item:any,index:number)=>{
         const campo=String(item.campo||'naoClassificado')
+        const valor=String(item.valor||'')
+        const evidencia=String(item.evidencia||'')
+        const especialidade=resolverEspecialidade(String(item.especialidade||''),evidencia,valor)
         const target=KEYS.has(campo)?campo:'semDestino'
-        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||'Trecho não classificado',destino:target,valor:String(item.valor||''),evidencia:String(item.evidencia||''),confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:target!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade:String(item.especialidade||''),hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||'')} as Candidate
+        const destino=target==='semDestino'&&especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':target
+        return {id:String(item.id||('sugestao-'+index)),campo:labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Parecer de especialista':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||'')} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
-      const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>({id:'trecho-'+index,campo:'Trecho não classificado',destino:'semDestino',valor:String(typeof item==='string'?item:item.texto||''),evidencia:String(typeof item==='string'?item:item.evidencia||''),confianca:'baixa',incluir:false,modo:'acrescentar'} as Candidate)).filter((item:Candidate)=>item.valor.trim())
+      const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>{
+        const valor=String(typeof item==='string'?item:item.texto||'')
+        const evidencia=String(typeof item==='string'?item:item.evidencia||'')
+        const especialidade=inferirEspecialidade(evidencia,valor)
+        const destino=especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':'semDestino'
+        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Parecer de especialista':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar'} as Candidate
+      }).filter((item:Candidate)=>item.valor.trim())
       const all=[...parsed,...unknown]
       if(!all.length){
         setRows([{id:'texto-integral',campo:'Não consegui identificar campos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,500),confianca:'baixa',incluir:false,modo:'acrescentar'}])
@@ -257,11 +307,12 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
       return
     }
-    if(atual.destino==='avaliacaoEspecialistaP6'&&!atual.especialidade?.trim()){
-      setErro('Informe a especialidade deste parecer ou descarte a sugestão.')
+    const especialidade=resolverEspecialidade(atual.especialidade,atual.evidencia,atual.valor)
+    if(atual.destino==='avaliacaoEspecialistaP6'&&!especialidade){
+      setErro('Não consegui identificar a especialidade no texto. Informe-a ou descarte a sugestão.')
       return
     }
-    update(prev=>applyRows(prev,[{...atual,incluir:true}]))
+    update(prev=>applyRows(prev,[{...atual,especialidade,incluir:true}]))
     setAplicadas(n=>n+1)
     avancar(false)
   }
@@ -270,7 +321,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     <summary className="cursor-pointer text-xs font-semibold">Importar prontuário completo — texto corrido</summary>
     <div className="mt-2 space-y-2">
       <p className="text-xs text-muted-foreground">Cole o prontuário inteiro. A extração procura identificação, HDA, admissões, evoluções, exame físico, antecedentes, exames, culturas, pareceres, dispositivos, medicamentos e outros dados registrados. Você revisa uma sugestão por vez; nada entra no leito sem confirmar. O texto original fica preservado para conferência.</p>
-      <textarea aria-label="Texto completo do prontuário" rows={6} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="w-full rounded border bg-background p-2 text-xs"/>
+      <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
       <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-40" onClick={interpretar}>{busy?'Interpretando prontuário completo…':'Interpretar prontuário completo'}</button>
       {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
       {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
@@ -279,11 +330,11 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
           <b className="text-sm">{atual.campo}</b>
           <span className="rounded bg-muted px-2 py-1">Sugestão {indice+1} de {rows.length}</span>
         </div>
-        {atual.evidencia&&<p className="rounded bg-muted p-2 text-muted-foreground"><b>Trecho de origem:</b> {atual.evidencia}</p>}
+        {atual.evidencia&&<p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-sm leading-relaxed text-muted-foreground"><b>Trecho de origem:</b> {atual.evidencia}</p>}
         <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'substituir',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
-        <label className="block">Valor que será preenchido<textarea rows={atual.valor.length>350?7:3} className="mt-1 w-full rounded border bg-background p-2" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
+        <label className="block">Valor que será preenchido<textarea rows={Math.min(14,Math.max(7,Math.ceil(atual.valor.length/100)))} className="mt-1 min-h-40 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
         {(atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}

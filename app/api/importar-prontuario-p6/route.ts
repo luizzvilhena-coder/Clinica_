@@ -9,6 +9,39 @@ const CAMPOS = new Set([
   'dietaVazao','hidroVia','hidroSol','fc','pa','fr','spo2','temp','glicemiaValor','balanco',
   'prescManualP6','pendOutrasTexto','condutasP6','metasP6','desfechoP6','avaliacaoEspecialistaP6','naoClassificado'
 ])
+
+const ESPECIALIDADES = [
+  [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/, 'Cirurgia Torácica'],
+  [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/, 'Cirurgia Geral'],
+  [/\bnefro(?:logia|logista|logo)?\b/, 'Nefrologia'],
+  [/\bcardio(?:logia|logista|logo)?\b/, 'Cardiologia'],
+  [/\bneuro(?:logia|logista|logo)?\b/, 'Neurologia'],
+  [/\bcirurg(?:ia|ica|ico|iao|a)\b/, 'Cirurgia Geral'],
+  [/\binfecto(?:logia|logista|logo)?\b/, 'Infectologia'],
+  [/\bpneumo(?:logia|logista|logo)?\b/, 'Pneumologia'],
+  [/\buro(?:logia|logista|logo)?\b/, 'Urologia'],
+  [/\bnutri(?:cao|cionista)?\b/, 'Nutrição'],
+  [/\bfisio(?:terapia|terapeuta)?\b/, 'Fisioterapia'],
+  [/\bgastro(?:enterologia|enterologista)?\b/, 'Gastroenterologia'],
+  [/\bhemato(?:logia|logista)?\b/, 'Hematologia'],
+  [/\bonco(?:logia|logista)?\b/, 'Oncologia'],
+  [/\bpaliativ(?:ista|a|o|idade)?\b/, 'Medicina Paliativa'],
+  [/\bendocrino(?:logia|logista)?\b/, 'Endocrinologia']
+] as const
+function resolveEspecialidade(...values: unknown[]) {
+  const explicit = typeof values[0] === 'string' ? values[0].trim() : ''
+  const detect = (text: string) => {
+    const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+    return ESPECIALIDADES.find(([pattern]) => pattern.test(normalized))?.[1] || ''
+  }
+  return detect(explicit) || detect(values.slice(1).filter((value): value is string => typeof value === 'string').join(' ')) || explicit
+}
+function pareceParecerEspecialista(value: string) {
+  const normalized = value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+  return /\b(?:parecer|avaliacao|interconsulta|consultoria|acompanhamento|seguimento)\b/.test(normalized) ||
+    /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(normalized)
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json()
@@ -22,7 +55,8 @@ export async function POST(request: Request) {
   admissao:'admissaoRascunhoP6', admissoes:'admissaoRascunhoP6', admissaocti:'admissaoRascunhoP6', admissaouti:'admissaoRascunhoP6',
   evolucao:'evolucaoRascunhoP6', evolucoes:'evolucaoRascunhoP6', evolucaoclinica:'evolucaoRascunhoP6',
   examefisico:'exameFisicoP6', ef:'exameFisicoP6', antecedentespessoais:'antecedentes', amp:'antecedentes', app:'antecedentes',
-  parecerespecialista:'avaliacaoEspecialistaP6', avaliacaoespecialista:'avaliacaoEspecialistaP6', consultadeespecialista:'avaliacaoEspecialistaP6',
+  parecer:'avaliacaoEspecialistaP6', parecerespecialista:'avaliacaoEspecialistaP6', avaliacao:'avaliacaoEspecialistaP6', avaliacaoespecialista:'avaliacaoEspecialistaP6', consultadeespecialista:'avaliacaoEspecialistaP6', interconsulta:'avaliacaoEspecialistaP6',
+  nefro:'avaliacaoEspecialistaP6', nefrologia:'avaliacaoEspecialistaP6', nefrologista:'avaliacaoEspecialistaP6', cardio:'avaliacaoEspecialistaP6', cardiologia:'avaliacaoEspecialistaP6', neuro:'avaliacaoEspecialistaP6', neurologia:'avaliacaoEspecialistaP6',
   imagem:'exameImagemP6', examesdeimagem:'exameImagemP6', tomografia:'exameImagemP6',
   laboratorio:'outrosLaboratorios', exameslaboratoriais:'outrosLaboratorios', culturas:'culturasP6',
   antibioticoprevio:'atbPrevioP6', antibioticosprevios:'atbPrevioP6', antibioticoatual:'atbAtualP6', antibioticosatuais:'atbAtualP6',
@@ -44,7 +78,7 @@ const campos = Array.from(CAMPOS).join(', ')
       'Mapeie HDA, HPMA e história da doença atual para hdaP6; ADMISSÃO, ADMISSÃO CTI/UTI e cada ADMISSÃO para admissaoRascunhoP6; cada EVOLUÇÃO para evolucaoRascunhoP6; EXAME FÍSICO/EF para exameFisicoP6; AMP/APP/antecedentes mórbidos pessoais para antecedentes; ALERGIAS para alergias. Se um mesmo título aparecer em mais de uma data, crie uma sugestão para cada bloco, sem apagar nem fundir blocos.',
       'Dentro do exame físico, mantenha juntos e sem resumir os subitens GERAL, NEURO, AC, AP, ABD, GU, EXT, pupilas, Glasgow e demais achados. Não classifique esses subitens como seções independentes.',
       'Extraia cada diagnóstico e CID explícitos; antecedentes e alergias; SAPS não deve ser inventado. Para laboratório, preserve todos os resultados no campo outrosLaboratorios. Para cada exame de imagem (TC, RX, USG, ultrassom, ressonância), gere uma sugestão separada em exameImagemP6, preservando modalidade, data, achados e conclusão. Para cada cultura, gere uma sugestão separada em culturasP6.',
-      'Para cada parecer/avaliação de especialista, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade (expanda abreviações óbvias como NEFRO para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia), a data explícita em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
+      'Para cada parecer/avaliação de especialista, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade e nunca a deixe vazia quando ela estiver no cabeçalho ou no trecho (normalize NEFRO/NEFROLOGIA/NEFROLOGISTA para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia). A data explícita vai em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
       'Para cada dispositivo ou cateter, gere uma sugestão separada: CVC, SVD, SNG/SNE, IOT/TOT, traqueostomia, dreno, acesso, cateter e outros. Informe lateralidade/local em local e data de inserção/uso em data quando estiverem explícitos. Registre retiradas como dispositivoRetiradoP6 e use dataRetirada; não transforme um dispositivo em vários e não funda drenos distintos. Preserve D/E, direito/esquerdo e número se estiverem no texto.',
       'Separe antibióticos atuais de prévios somente quando o documento indicar o status. Cada antibiótico deve ser uma sugestão própria, com dose, intervalo e datas como escritos. Separe profilaxias TEV e LAMG; dieta, hidratação, vazão, sinais vitais, glicemia, balanço hídrico, prescrição, procedimentos, condutas, metas em metasP6, pendências em pendOutrasTexto e desfecho em desfechoP6 (tipoDesfecho, data, hora e observações) quando houver informação. Se não houver destino adequado, mantenha o trecho integral em naoClassificado.',
       'Preserve literalmente HDA, admissões, evoluções, exame físico, pareceres, laboratório, imagem, culturas, prescrição e condutas. Não resuma, corrija, complete nem invente. Não deduza diagnóstico a partir de medicação nem o status atual/prévio/retirado. Não calcule dose, via, data, escore, Glasgow, SAPS ou conduta.',
@@ -76,19 +110,23 @@ const campos = Array.from(CAMPOS).join(', ')
     const raw = JSON.parse(payload.choices?.[0]?.message?.content || '{}')
     const sugestoes = Array.isArray(raw.sugestoes) ? raw.sugestoes.slice(0, 200).flatMap((item: any, index: number) => {
       if (!item || typeof item !== 'object' || typeof item.valor !== 'string' || !item.valor.trim()) return []
-      const campo = resolveCampo(item.campo)
+      const campoOriginal = resolveCampo(item.campo)
+      const especialidade = resolveEspecialidade(item.especialidade, item.evidencia, item.valor)
+      const evidencia = typeof item.evidencia === 'string' ? item.evidencia : ''
+      const parecerText = evidencia + ' ' + item.valor
+      const campo = campoOriginal === 'naoClassificado' && especialidade && pareceParecerEspecialista(parecerText) ? 'avaliacaoEspecialistaP6' : campoOriginal
       const data = typeof item.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.data) ? item.data : ''
       const dataRetirada = typeof item.dataRetirada === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dataRetirada) ? item.dataRetirada : ''
       return [{
         id: 'p6-' + index,
         campo,
         valor: item.valor.slice(0, 10000),
-        evidencia: typeof item.evidencia === 'string' ? item.evidencia.slice(0, 700) : '',
+        evidencia: evidencia.slice(0, 700),
         confianca: ['alta','media','baixa'].includes(item.confianca) ? item.confianca : 'baixa',
         ...(data ? { data } : {}),
         ...(dataRetirada ? { dataRetirada } : {}),
         ...(typeof item.local === 'string' ? { local: item.local.slice(0, 180) } : {}),
-        ...(typeof item.especialidade === 'string' ? { especialidade: item.especialidade.slice(0, 100) } : {}),
+        ...(especialidade ? { especialidade: especialidade.slice(0, 100) } : {}),
         ...(typeof item.hora === 'string' && /^\d{2}:\d{2}$/.test(item.hora) ? { hora: item.hora } : {}),
         ...(typeof item.tipoDesfecho === 'string' ? { tipoDesfecho: item.tipoDesfecho.slice(0, 60) } : {})
       }]
