@@ -228,7 +228,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
         const atualizadas=[...atuais]
         atualizadas[existente]={...atuais[existente],especialidade:atuais[existente].especialidade||especialidade,data:atuais[existente].data||date,conduta:atuais[existente].conduta||conduta,solicitacao:atuais[existente].solicitacao||'',origem:'importacao-prontuario',importacaoId}
         next.avaliacoesEspecialistasP6=atualizadas
-      }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
+      }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data:date,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
       continue
     }
     if (key==='prescManualP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
