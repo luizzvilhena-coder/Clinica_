@@ -57,7 +57,7 @@ export async function GET(req:NextRequest){
   // A consulta não apaga prontuários; a expiração é apenas filtro de leitura.
   const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em,dados').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
   if(error)throw error
-  return NextResponse.json((data||[]).filter(({dados})=>admin||!dados?.ocultoHistorico).map(({dados,...item})=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
+  return NextResponse.json((data||[]).filter(({dados})=>admin||!dados?.ocultoHistorico).map(({dados,...item})=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),prontuario:String(dados?.prontuario||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
 }
 export async function POST(req:Request){

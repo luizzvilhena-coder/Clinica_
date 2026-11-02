@@ -6,7 +6,7 @@ import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
-import { loadLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
+import { loadLeito, removeLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
@@ -20,6 +20,7 @@ import { LaboratorioRapido } from './laboratorio-rapido'
 import { PendenciasPopup } from './pendencias-popup'
 import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
 import { NovoPainelButton } from './novo-painel-button'
+import { ResgatarPaciente } from './resgatar-paciente'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
@@ -656,6 +657,16 @@ export function Painel() {
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>}
+        {!somenteLeitura&&<ResgatarPaciente onResgatado={(destino,dados)=>{
+          removeLeito(destino)
+          localStorage.removeItem('uti-painel:modified-'+destino)
+          localStorage.removeItem('uti-painel:pending-'+destino)
+          localStorage.removeItem('uti-painel:server-base-'+destino)
+          setEstadosLeitos(prev=>({...prev,[destino]:dados}))
+          setLeitoAtivo(destino)
+          setLeitoSelecionado(destino)
+          setGeracao(v=>v+1)
+        }}/>}
         <section className="min-w-0 rounded-lg border bg-card px-2 py-2"><h2 className="mb-1 text-xs font-bold">Navegação clínica</h2><button type="button" className="h-8 rounded-md border border-primary bg-primary/10 px-3 text-xs font-bold" onClick={ativarNavegacao}>Abrir navegação lateral</button></section>
         {premium&&!somenteLeitura&&<div className="min-w-0 sm:col-span-2 xl:col-span-3"><LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/><ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/></div>}
         <div className="col-span-full flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5"><span className="text-[11px] font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : modoLeitos==='grade' ? 'GRADE 3×3 + LEITO 10' : modoLeitos==='duasColunas' ? 'GRADE 2×5' : modoLeitos==='navegacao' ? 'NAVEGAÇÃO CLÍNICA' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-1"><button type="button" aria-label="Leito anterior" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
