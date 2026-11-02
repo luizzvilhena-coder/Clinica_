@@ -1,4 +1,5 @@
 import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
+import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
 export type Infusao = { conc: string; vazao: string; on?: boolean; textoImportado?: string }
 export function infusaoAtiva(x?:Infusao){return !!x&&x.on!==false&&!!(x.on||x.conc||x.vazao)}
@@ -364,6 +365,7 @@ export type LeitoState = {
   metas: string[]
   condutas: string[]
   confirmacoes?: Record<string, boolean>
+  protocolosMacedo?: ProtocoloPaciente[]
 }
 
 const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' })
@@ -526,6 +528,7 @@ export function createLeito(): LeitoState {
     metasHistoricoP6: [],
     condutas: [''],
     confirmacoes: {},
+    protocolosMacedo: [],
   }
 }
 
@@ -995,6 +998,7 @@ export function pendenciasAutomaticasP6(s:LeitoState):string[] {
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
   const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
+  result.push(...condutasProtocolos(s.protocolosMacedo))
   const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp=>s.avaliacaoPreviaEspecialistas[esp] && !!s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim())
   for (const esp of especialistas) result.push('EM SEGUIMENTO COM '+esp.toUpperCase())
   for (const item of s.avaliacoesEspecialistasP6||[]) if(item.conduta?.trim()) result.push('EM SEGUIMENTO COM '+item.especialidade.toUpperCase())
