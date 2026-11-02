@@ -457,6 +457,20 @@ function EscorePadua() {
 export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'|'atb'}) {
   const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
+  const [selecionandoTransferencia,setSelecionandoTransferencia]=useState(false)
+  const [indicesTransferencia,setIndicesTransferencia]=useState<number[]>([])
+  const transferirSelecionados=()=>{
+    if(!indicesTransferencia.length)return
+    const nomes=indicesTransferencia.map(i=>s.atbs[i]?.nome).filter(Boolean)
+    if(!window.confirm('Transferir para prévios: '+nomes.join(', ')+'?'))return
+    update(st=>{
+      const escolhidos=st.atbs.filter((a,i)=>indicesTransferencia.includes(i)&&a.nome.trim())
+      if(!escolhidos.length)return st
+      const restantes=st.atbs.filter((_,i)=>!indicesTransferencia.includes(i))
+      return {...st,atbsPrev:[...st.atbsPrev.filter(a=>a.nome.trim()),...escolhidos.map(a=>({...a,fim:a.fim||hoje}))],atbPrevSim:true,atbs:restantes.length?restantes:[emptyAtb()],atbSim:true}
+    })
+    setSelecionandoTransferencia(false);setIndicesTransferencia([])
+  }
   return (
     <Section index={4} title={part==='profilaxias'?'Profilaxias':part==='atb'?'Antibióticos':part==='atb-atual'?'Antibióticos atuais':'Profilaxias e Antibióticos'}>
       {(part==='tudo'||part==='profilaxias')&&<>
@@ -477,7 +491,9 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       {(part!=='profilaxias')&&<div className="space-y-1">
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details className="rounded-md border border-border p-2">
           <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
-          <div className="mt-2"><button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="mb-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{if(!window.confirm("Transferir TODOS os antibióticos atuais para prévios e liberar o esquema atual?"))return;update(st=>{const atuais=st.atbs.filter(a=>a.nome.trim());if(!atuais.length)return st;return {...st,atbsPrev:[...st.atbsPrev.filter(a=>a.nome.trim()),...atuais.map(a=>({...a,fim:a.fim||hoje}))],atbPrevSim:true,atbs:[emptyAtb()],atbSim:true}})}}>Transferir atuais para prévios</button><YesNo label="Antibióticos atuais" pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)}>
+          <div className="mt-2"><button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="mb-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setIndicesTransferencia(s.atbs.flatMap((a,i)=>a.nome.trim()?[i]:[]));setSelecionandoTransferencia(true)}}>Transferir atuais para prévios</button>
+            {selecionandoTransferencia&&<div className="mb-2 space-y-2 rounded-md border border-primary/40 bg-background p-3 text-xs"><strong>Escolha os antibióticos que serão encerrados</strong><div className="space-y-1">{s.atbs.map((a,i)=>a.nome.trim()&&<label key={i} className="flex items-center gap-2 rounded border p-2"><input type="checkbox" checked={indicesTransferencia.includes(i)} onChange={ev=>setIndicesTransferencia(v=>ev.target.checked?[...v,i]:v.filter(x=>x!==i))}/><span>{a.nome}{a.data?' · D1 '+a.data:''}</span></label>)}</div><p className="text-muted-foreground">Os não selecionados permanecem em antibióticos atuais.</p><div className="flex gap-2"><button type="button" disabled={!indicesTransferencia.length} onClick={transferirSelecionados} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-40">Transferir selecionados</button><button type="button" onClick={()=>{setSelecionandoTransferencia(false);setIndicesTransferencia([])}} className="rounded border px-3 py-2">Cancelar</button></div></div>}
+            <YesNo label="Antibióticos atuais" pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>

@@ -1,7 +1,7 @@
 'use client'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, calcTfg, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -108,6 +108,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const c=Number((x.conc||'').replace(',','.')),v=Number((x.vazao||'').replace(',','.')),p=Number((s.peso||'').replace(',','.'));let dose='';if(c>0&&v>0&&p>0){const mgKgH=c*v/p;const mcgKgMin=c*v*1000/60/p;if(f.k==='ketamina'||f.k==='midazolam'||f.k==='propofol'||f.k==='morfina')dose=Number(mgKgH.toFixed(3)).toLocaleString('pt-BR')+' mg/kg/h';else if(f.k==='fentanil'||f.k==='precedex')dose=Number(mcgKgMin.toFixed(3)).toLocaleString('pt-BR')+' mcg/kg/min'}return [f.n+': '+(dose|| (x.vazao?x.vazao+' mL/h':'vazão pendente'))]}):[]
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):''))
  const lab=linhaLab(s,hoje)
+ const clcr=calcTfg(s)
  const imagem=linhaImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
  const disp:string[]=[]
@@ -120,7 +121,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
- <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
+ <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>CLCR COCKCROFT-GAULT</b><p class="linha">${clcr===null?'IDADE, PESO OU CREATININA PENDENTES':e(clcr.toFixed(1).replace('.',',')+' mL/min (estimativa)')}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
  <div class="col"><h3>Pendências / Metas</h3><b>Especialidades</b>${ul(especialistas)}<b>Pendências</b>${ul(pend)}<b>Plano de cuidado</b>${ul(metas)}<b>Sinais vitais</b>${ul(sinaisResumo(s).map(([k,v])=>k+" — "+v))}</div>
  <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`

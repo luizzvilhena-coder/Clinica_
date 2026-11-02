@@ -1,6 +1,6 @@
 'use client'
 
-import type { LeitoState } from '@/lib/uti'
+import { calcTfg, type LeitoState } from '@/lib/uti'
 import { currentLab, LAB_FIELDS, labTrend, parseLabText } from '@/lib/lab-history'
 import { lerCulturaImportada, resultadoCulturaDisponivel } from '@/lib/culturas-importacao'
 
@@ -94,6 +94,7 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;
  </section>
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
+ const clearance=calcTfg(s)
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
  const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
  const campos=LAB_FIELDS.filter(([key])=>registros.some(item=>item.values[key]))
@@ -113,6 +114,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
     })}</tr>)}</tbody>
    </table>
   </div>:<p className="text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
+  <p className="mt-2 rounded border border-emerald-500/30 bg-emerald-500/10 p-2 text-xs font-semibold">ClCr Cockcroft-Gault: {clearance===null?'aguardando idade, peso e creatinina':clearance.toFixed(1).replace('.',',')+' mL/min (estimativa)'}</p>
  </section>
 }
 function culturasComResultado(s:LeitoState){

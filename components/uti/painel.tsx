@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
+import {condutasProtocolos} from '@/lib/protocolos-macedo'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X } from 'lucide-react'
@@ -27,7 +28,7 @@ import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 const TOPICOS_NAVEGACAO_P6=[
-  {id:'1',nome:'Identificação'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Evolução clínica'},
+  {id:'1',nome:'Identificação'}, {id:'protocolos',nome:'Protocolos clínicos'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Evolução clínica'},
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, dispositivos e cuidados especiais'}, {id:'6',nome:'Dieta e hidratação'},
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e culturas'},
@@ -744,6 +745,7 @@ export function Painel() {
 
                <div className="p6-resumo-condutas rounded-md border border-primary/30 bg-primary/5 p-2 lg:p-4">
                 <div className="p6-resumo-condutas-header mb-2 flex items-center justify-between gap-2"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] lg:text-sm text-muted-foreground">Salva no leito automaticamente</span></div>
+                {condutasProtocolos(resumo.protocolosMacedo).map(x=><p key={x} className="mb-1 rounded border border-primary/30 bg-background px-2 py-1 text-xs font-semibold">{x}</p>)}
                 <CondutasEditor compact value={resumo.condutas||[]} onSave={texto=>{if(!leitoAtivo)return;const lista=texto===''?[]:texto.split('\n');setResumo(atual=>atual?{...atual,condutas:lista}:atual);window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}} />
               </div>
               <button type="button" onClick={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado)}} className="p6-resumo-go h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
