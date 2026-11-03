@@ -176,6 +176,26 @@ function DiuresePorPeso({s}:{s:LeitoState}){
  if(!d)return null
  return <p className="mt-1 text-xs font-semibold">Diurese: {d.taxa.toLocaleString('pt-BR',{maximumFractionDigits:2})} mL/kg/h ({d.volume.toLocaleString('pt-BR')} mL em {d.horas} h; {d.peso} kg){d.abaixoLimiar&&<span className="ml-1 text-amber-700 dark:text-amber-300">· abaixo de 0,5 mL/kg/h</span>}</p>
 }
+export function SinaisVitaisPopup({s}:{s:LeitoState}){
+ const dados=s as LeitoState&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string;spo2Status?:string;tempStatus?:string}
+ const diurese=(dados.svdDebito||dados.p6Integracoes?.diureseMl)?`${dados.svdDebito||dados.p6Integracoes?.diureseMl} mL`:dados.diureseSemSvd==='anurico'?'Anúrico':dados.diureseSemSvd==='fralda'?'Em fralda':'—'
+ const temperatura=dados.tempStatus||(dados.febreSim?'Febre':dados.hipotermiaSim?'Hipotermia':dados.temp)||'—'
+ const item=(rotulo:string,valor:string,faixa?:string,selecionado=false)=><span className="min-w-0 rounded border bg-background/60 px-1 py-0.5 leading-tight" key={rotulo}><span className="font-semibold text-primary">{rotulo}</span> <span className={selecionado?'border-b border-primary font-semibold':'font-medium'}>{valor||'—'}</span>{faixa&&<span className="block text-[10px] text-muted-foreground">{faixa}</span>}</span>
+ const faixa=(min?:string,max?:string,unidade='')=>min||max?`↓ ${min||'—'}${unidade}  ↑ ${max||'—'}${unidade}`:undefined
+ return <div className="mt-1 text-[11px] lg:text-xs">
+  <div className="grid grid-cols-2 gap-1">
+   {item('PA',dados.pa,faixa(dados.pasMin&&dados.padMin?`${dados.pasMin}/${dados.padMin}`:undefined,dados.pasMax&&dados.padMax?`${dados.pasMax}/${dados.padMax}`:undefined),!!dados.pa?.trim())}
+   {item('FC',dados.fc,faixa(dados.fcMin,dados.fcMax),!!dados.fc?.trim())}
+   {item('Glicemia',dados.glicemia,faixa(dados.glicemiaMin,dados.glicemiaMax),!!dados.glicemia?.trim())}
+   {item('SpO₂',dados.spo2Status||dados.spo2||'—',faixa(dados.spo2Min,dados.spo2Max,'%'))}
+  </div>
+  <div className="mt-1 grid grid-cols-3 gap-1">
+   {item('Diurese',diurese)}
+   {item('BH',dados.balanco||'—')}
+   {item('T ax',temperatura)}
+  </div>
+ </div>
+}
 export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpen=false,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;mobileOpen?:boolean;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
  const s=dados as (DadosResumo&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;spo2Status?:string})|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
