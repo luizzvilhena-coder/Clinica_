@@ -221,9 +221,11 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
   ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#08645d';ctx.fillRect(margin,25,W-margin*2,55)
   const hospital=(String(patient.hospital||'HOSPITAL').trim()||'HOSPITAL').toLocaleUpperCase('pt-BR')
-  ctx.fillStyle='#fff';ctx.font=font(true,11);const size=fit(hospital,285,11);ctx.font=font(true,size);ctx.fillText(hospital,margin+12,48)
-  ctx.textAlign='right';ctx.font=font(true,13);ctx.fillText('EVOLUÇÃO MÉDICA',W-margin-12,47)
-  ctx.font=font(false,8);ctx.fillText(formatPdfDate(data)+'  |  '+(setor||'UTI').toLocaleUpperCase('pt-BR'),W-margin-12,64);ctx.textAlign='left'
+  const setorPdf=(setor.split('·')[0].trim()||'UTI').toLocaleUpperCase('pt-BR')
+  ctx.fillStyle='#fff';ctx.font=font(true,11);const size=fit(hospital,W*.62,11);ctx.font=font(true,size);ctx.fillText(hospital,margin+12,48)
+  ctx.textAlign='right';ctx.font=font(true,11);ctx.fillText(setorPdf,W-margin-12,48)
+  ctx.textAlign='left';ctx.font=font(false,8);ctx.fillText('EVOLUÇÃO MÉDICA',margin+12,65)
+  ctx.textAlign='right';ctx.fillText(formatPdfDate(data),W-margin-12,65);ctx.textAlign='left'
   ctx.fillStyle='#17312e';ctx.font=font(true,13)
   const nome=(String(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO')).toLocaleUpperCase('pt-BR')
   ctx.font=font(true,fit(nome,W-margin*2-110,13));ctx.fillText(nome,margin,103)
@@ -296,10 +298,11 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
   ctx.fillStyle='#08645d';ctx.fillRect(margin,20,W-margin*2,48)
   const hospital=(patient.hospital||'').trim().toLocaleUpperCase('pt-BR')
-  let size=20;ctx.font=font(true,size)
-  while(size>12&&ctx.measureText(hospital).width>W*.53){size--;ctx.font=font(true,size)}
-  ctx.fillStyle='#fff';if(hospital)ctx.fillText(hospital,margin+18,50)
-  ctx.textAlign='right';ctx.font=font(true,17);ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin-18,50);ctx.textAlign='left'
+  const setor=(patient.setor||'UTI').trim().toLocaleUpperCase('pt-BR')
+  let size=18;ctx.font=font(true,size)
+  while(size>12&&ctx.measureText(hospital).width>W*.62){size--;ctx.font=font(true,size)}
+  ctx.fillStyle='#fff';if(hospital)ctx.fillText(hospital,margin+18,43)
+  ctx.textAlign='right';ctx.font=font(true,size);ctx.fillText(setor,W-margin-18,43);ctx.textAlign='center';ctx.font=font(false,10);ctx.fillText('PRESCRIÇÃO MÉDICA',W/2,61);ctx.textAlign='left'
   ctx.fillStyle='#17312e'
   const nome=(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')
   size=15;ctx.font=font(true,size)

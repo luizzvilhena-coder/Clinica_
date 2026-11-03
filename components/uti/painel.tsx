@@ -564,6 +564,19 @@ export function Painel() {
     setTopicoAtivo('')
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
   }
+  const selecionarLeitoDaFaixa = (n: number) => {
+    const leito = Math.max(1, Math.min(LEITOS.length, n))
+    setLeitoSelecionado(leito)
+    setLeitoAtivo(leito)
+    setTopicoAtivo('')
+    setMobileLeitoView('topicos')
+    setIniciaisAtivas(estadosLeitos[leito]?.iniciais??'')
+    window.requestAnimationFrame(() => {
+      const barra = barraLeitosRef.current
+      const botao = barra?.querySelector<HTMLElement>(`[data-leito-aba="${leito}"]`)
+      if(barra && botao) barra.scrollTo({left:botao.offsetLeft-barra.offsetLeft-(barra.clientWidth-botao.clientWidth)/2,behavior:'smooth'})
+    })
+  }
   const irParaLeito = (n: number) => {
     const mesmoLeito = leitoAtivo === n
     setLeitoAtivo(n)
@@ -673,11 +686,15 @@ export function Painel() {
         <div className="col-span-full flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5"><span className="text-[11px] font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : modoLeitos==='grade' ? 'GRADE 3×3 + ISOLAMENTO' : modoLeitos==='duasColunas' ? 'GRADE 2×5' : modoLeitos==='navegacao' ? 'NAVEGAÇÃO CLÍNICA' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-1"><button type="button" aria-label="Leito anterior" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
         <div className="col-span-full mb-2 flex flex-wrap gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('duasColunas');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','duasColunas')}}>Grade 2×5 (padrão)</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos-v2','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos-v2','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','grade')}}>Leitos em grade</button><button type="button" className={modoLeitos==='navegacao'?'rounded border border-primary bg-primary px-3 py-2 text-xs font-bold text-primary-foreground':'rounded border border-primary px-3 py-2 text-xs font-bold text-primary'} onClick={ativarNavegacao}>Navegação lateral</button></div>
         </div></div>}
-        {modoLeitos==='navegacao'&&<nav ref={barraLeitosRef} aria-label="Selecionar paciente" style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm">
-          {LEITOS.map(n=><button type="button" key={n} onClick={()=>{setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setMobileLeitoView('topicos');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'')}} className={`min-w-24 max-w-44 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${(leitoAtivo??leitoSelecionado??1)===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
+        {modoLeitos==='navegacao'&&<div style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full min-w-0 items-stretch gap-1 rounded-lg border border-primary/30 bg-card p-1.5 shadow-sm">
+          <button type="button" aria-label="Leito anterior na faixa" className="shrink-0 rounded border px-2 text-base font-bold" onClick={()=>selecionarLeitoDaFaixa((leitoAtivo??leitoSelecionado??1)-1)}>←</button>
+          <nav ref={barraLeitosRef} aria-label="Selecionar paciente" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scroll-smooth">
+          {LEITOS.map(n=><button type="button" key={n} data-leito-aba={n} onClick={()=>selecionarLeitoDaFaixa(n)} className={`min-w-[8.5rem] flex-1 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${(leitoAtivo??leitoSelecionado??1)===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
             <span className="block text-sm">{n===10?'ISOLAMENTO':'LEITO '+String(n).padStart(2,'0')}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
           </button>)}
-        </nav>}
+          </nav>
+          <button type="button" aria-label="Próximo leito na faixa" className="shrink-0 rounded border px-2 text-base font-bold" onClick={()=>selecionarLeitoDaFaixa((leitoAtivo??leitoSelecionado??1)+1)}>→</button>
+        </div>}
         {modoLeitos==='navegacao'&&<div className="col-span-full flex flex-col gap-1.5 xl:hidden">
           {mobileLeitoView==='topicos'&&<select aria-label="Navegar pelos tópicos do leito" className="min-w-0 rounded border bg-background px-2 py-2 text-xs" value={topicoAtivo} onChange={e=>abrirTopicoLateral(e.target.value)}><option value="">Selecionar tópico</option>{TOPICOS_NAVEGACAO_P6.map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}</select>}
           <div className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 bg-card p-1" role="tablist" aria-label="Visualização do leito">

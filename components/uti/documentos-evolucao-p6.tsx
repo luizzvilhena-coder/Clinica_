@@ -21,6 +21,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const norm=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').trim().toLocaleUpperCase('pt-BR')
 
  add('NOME COMPLETO:',s.nomeCompleto||s.iniciais||'')
+ add('DATA DE NASCIMENTO:',s.dataNascimento?fmtDate(s.dataNascimento):'')
  add('IDADE:',s.idade?String(s.idade)+' ANOS':'')
  add('HIPÓTESE DIAGNÓSTICA:',s.diag)
  add('DIAGNÓSTICO SECUNDÁRIO:',s.diagSecundaria)

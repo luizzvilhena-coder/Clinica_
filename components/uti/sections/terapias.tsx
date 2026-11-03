@@ -328,7 +328,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
       </div>}
       {part==="sedacao"&&<div className="space-y-2">
         <label className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/30 bg-teal-500/5 p-2 text-xs font-semibold">Estado geral
-          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:e.target.value as 'regular'|'grave'|'gravissimo'|''})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
+          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:e.target.value?e.target.value as NonNullable<LeitoState['estadoGeralP6']>:undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
         <div className={espelho?"grid grid-cols-1 gap-1.5 items-start [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"}>
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">

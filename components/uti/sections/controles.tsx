@@ -84,7 +84,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
           </div>
         </details>
 
-        <div className="min-w-0 rounded-md border bg-background p-2"><div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>Temperatura</span>{!s.temp?.trim()&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: temperatura</span>}</div><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'Normotermia'} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></div>
+        <div className="min-w-0 rounded-md border bg-background p-2"><div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>Temperatura</span>{!s.temp?.trim()&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: temperatura</span>}</div><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.tempStatus||(s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':'')} onChange={v=>set({tempStatus:v,febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia'})} placeholder="Selecione..." options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></div>
 
         <details className="min-w-0 rounded-md border bg-background p-2">
           <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Frequência respiratória <span className="font-normal text-muted-foreground">{s.fr||'·'}</span></span>{(!s.fr||!(s as any).frStatus)&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: FR</span>}</summary>
@@ -114,7 +114,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput
-                value={s.glicemia && (s.glicemia !== 'Euglicêmico' && s.glicemia !== 'Euglicêmica' || !!s.glicemiaValor) ? gendered(s.glicemia) : ''}
+                value={gendered(s.glicemia)}
                 onChange={(glicemia) => set({ glicemia,confirmacoes:{...s.confirmacoes,glicemia:true} } as any)}
                 placeholder="Selecione..."
                 options={glicOptions.filter(x=>x!=='Sem registro de glicemias')}

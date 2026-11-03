@@ -282,6 +282,7 @@ export type LeitoState = {
   padMin?: string
   pasMax?: string
   padMax?: string
+  tempStatus?: string
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
@@ -458,14 +459,14 @@ export function createLeito(): LeitoState {
     drenos: [''],
     hdSim: false,
     hdTxt: '',
-    fc: 'Normocárdico',
-    pa: 'Normotenso',
+    fc: '',
+    pa: '',
     fr: '',
     spo2: '',
     febreSim: false,
     hipotermiaSim: false,
     temp: '',
-    glicemia: 'Euglicêmico',
+    glicemia: '',
     glicemiaValor: '',
     evac: '',
     evacAspecto: 'Normais',
@@ -1094,3 +1095,18 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
 
 
 
+
+/** Diurese medida no leito em mL dividida pelo peso e pelo período aferido. */
+export function calcularDiuresePorPeso(s: LeitoState) {
+  const ler=(valor?:string)=>{
+    if(!valor?.trim())return null
+    const bruto=valor.trim()
+    const normalizado=/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(bruto)?bruto.replace(/\./g,'').replace(',','.'):bruto.replace(',','.')
+    const n=Number(normalizado)
+    return Number.isFinite(n)?n:null
+  }
+  const volume=ler(s.svdDebito||s.p6Integracoes?.diureseMl),peso=ler(s.peso),horas=ler(s.p6Integracoes?.diureseHoras)
+  if(volume===null||peso===null||horas===null||volume<0||peso<=0||horas<=0)return null
+  const taxa=volume/peso/horas
+  return {volume,peso,horas,taxa,abaixoLimiar:horas>=6&&taxa<0.5}
+}

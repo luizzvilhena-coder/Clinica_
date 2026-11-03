@@ -184,14 +184,17 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const abrirEditorPdf=()=>{setItensPdfDraft(ordenarItensPrescricaoPdf(todosComMarcadores.map(item=>formatarLinhaPrescricaoPdf(item.texto))));setPdfEditorAberto(true)}
   const gerarModeloPrescricao=(lista:string[],data=dataPrescricao)=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
-    const hospitalDoGuia=((typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||hospital):hospital)||'').trim()||'LOCAL NÃO INFORMADO'
+    const hospitalAtual=(hospital||'').trim()
+    const hospitalSalvo=typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||'').trim():''
+    const hospitalDoGuia=hospitalAtual||hospitalSalvo||'LOCAL NÃO INFORMADO'
+    const setorDoGuia='UTI'
     try{
-      downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,dataNascimento:s.dataNascimento,prontuario:s.prontuario,setor:'UTI',data,hospital:hospitalDoGuia,profissional},lista)
+      downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,dataNascimento:s.dataNascimento,prontuario:s.prontuario,setor:setorDoGuia,data,hospital:hospitalDoGuia,profissional},lista)
       return true
     }catch(error){
       console.error('Falha no modelo gráfico da prescrição; gerando versão simplificada.',error)
       try{
-        downloadTextPdf(filename,'PRESCRIÇÃO MÉDICA',[{heading:'IDENTIFICAÇÃO',lines:[hospitalDoGuia,s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',[s.dataNascimento?'NASCIMENTO '+s.dataNascimento.split('-').reverse().join('/'):'',s.idade?String(s.idade)+' ANOS':'',s.prontuario?'PRONTUÁRIO '+s.prontuario:'','UTI',data].filter(Boolean).join(' | ')]},{heading:'MEDICAÇÕES / PRESCRIÇÃO',lines:lista.length?lista:['Nenhum item informado.']}])
+        downloadTextPdf(filename,'PRESCRIÇÃO MÉDICA',[{heading:'IDENTIFICAÇÃO',lines:[hospitalDoGuia+' | '+setorDoGuia,s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',[s.dataNascimento?'NASCIMENTO '+s.dataNascimento.split('-').reverse().join('/'):'',s.idade?String(s.idade)+' ANOS':'',s.prontuario?'PRONTUÁRIO '+s.prontuario:'',data].filter(Boolean).join(' | ')]},{heading:'MEDICAÇÕES / PRESCRIÇÃO',lines:lista.length?lista:['Nenhum item informado.']}])
         window.alert('O modelo gráfico não pôde ser criado neste aparelho. Baixei a versão simplificada da prescrição.')
         return true
       }catch(fallbackError){

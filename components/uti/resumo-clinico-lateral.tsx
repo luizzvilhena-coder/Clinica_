@@ -1,6 +1,6 @@
 'use client'
 
-import { calcTfg, type LeitoState } from '@/lib/uti'
+import { calcTfg, calcularDiuresePorPeso, type LeitoState } from '@/lib/uti'
 import { currentLab, LAB_FIELDS, labTrend, parseLabText } from '@/lib/lab-history'
 import { lerCulturaImportada, resultadoCulturaDisponivel } from '@/lib/culturas-importacao'
 
@@ -157,14 +157,31 @@ function dataSalvamentoBr(v?:number|string){
  const instante=instanteSalvamento(v)
  return instante?new Date(instante).toLocaleDateString('pt-BR'):''
 }
+function numeroVital(v?:string){const n=Number((v||'').replace(',','.'));return v?.trim()&&Number.isFinite(n)?n:null}
+function avisosExtremos(tipo:'fc'|'glicemia'|'temperatura',min?:string,max?:string){
+ const menor=numeroVital(min),maior=numeroVital(max),avisos:string[]=[]
+ if(tipo==='fc'){if(menor!==null&&menor<60)avisos.push('mín.: bradicardia');if(maior!==null&&maior>100)avisos.push('máx.: taquicardia')}
+ if(tipo==='glicemia'){if(menor!==null&&menor<70)avisos.push('mín.: hipoglicemia');if(maior!==null&&maior>180)avisos.push('máx.: hiperglicemia')}
+ if(tipo==='temperatura'&&maior!==null&&maior>37.8)avisos.push('febril se medida axilar')
+ return avisos
+}
+function ValorSinal({rotulo,estado,min,max,unidade='',minPa,maxPa,avisos=[],exigeSelecao=false}:{rotulo:string;estado?:string;min?:string;max?:string;unidade?:string;minPa?:string;maxPa?:string;avisos?:string[];exigeSelecao?:boolean}){
+ const menor=minPa&&min?`${min}/${minPa}`:min
+ const maior=maxPa&&max?`${max}/${maxPa}`:max
+ const selecionado=Boolean(estado?.trim())
+ return <div className="min-h-0 min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium leading-snug text-muted-foreground">{rotulo}</p>{exigeSelecao&&<div aria-label={selecionado?'Classificação selecionada':'Selecione a classificação'} className={`my-1 h-1 rounded-full ${selecionado?'bg-primary':'bg-amber-500'}`} /> }<p className="break-words text-[15px] font-bold leading-snug">{estado?.trim()||(exigeSelecao?'Selecione':'—')}</p>{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
+}
+function DiuresePorPeso({s}:{s:LeitoState}){
+ const d=calcularDiuresePorPeso(s)
+ if(!d)return null
+ return <p className="mt-1 text-xs font-semibold">Diurese: {d.taxa.toLocaleString('pt-BR',{maximumFractionDigits:2})} mL/kg/h ({d.volume.toLocaleString('pt-BR')} mL em {d.horas} h; {d.peso} kg){d.abaixoLimiar&&<span className="ml-1 text-amber-700 dark:text-amber-300">· abaixo de 0,5 mL/kg/h</span>}</p>
+}
 export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpen=false,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;mobileOpen?:boolean;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
- const s=dados as DadosResumo|undefined|null
+ const s=dados as (DadosResumo&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;spo2Status?:string})|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
  const sinais:[string,string|undefined][]=[
-  ['PA',s?.pa],['FC',s?.fc],
-  ['Diurese',s?.svdDebito?s.svdDebito+' ml':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined],
-  ['Balanço hídrico',s?.balanco],['Temperatura',s?.temp],
-  ['Glicemia',s?.glicemiaValor||s?.glicemia]
+  ['Diurese',(s?.svdDebito||s?.p6Integracoes?.diureseMl)?(s?.svdDebito||s?.p6Integracoes?.diureseMl)+' ml':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined],
+  ['Balanço hídrico',s?.balanco],['Temperatura',s?.temp]
  ]
  const evolucaoResumo=montarResumoNarrativo(s)
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
@@ -174,7 +191,14 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">{sinais.map(([nome,valor])=><div key={nome} className="min-h-0 min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium leading-snug text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold leading-snug">{valor?.trim()||'—'}</p></div>)}</div>
+    <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+     <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
+     <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
+     <ValorSinal rotulo="Glicemia" estado={s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax} unidade=" mg/dL" exigeSelecao avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
+     <ValorSinal rotulo="SpO₂" estado={s.spo2Status} min={s.spo2Min} max={s.spo2Max||s.spo2} unidade="%"/>
+     {sinais.map(([nome,valor])=><ValorSinal key={nome} rotulo={nome} estado={nome==='Temperatura'?(s.tempStatus||(s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':valor)):valor} avisos={nome==='Temperatura'?avisosExtremos('temperatura',undefined,valor):[]}/>)}
+    </div>
+    <DiuresePorPeso s={s}/>
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
    <CartaoLaboratorio s={s}/>
@@ -186,9 +210,18 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <section className="rounded-md border bg-background p-2"><div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-2 py-1 text-xs" onClick={onAbrirControles}>Abrir</button></div><div className="grid grid-cols-2 gap-1.5">
+    <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
+    <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
+    <ValorSinal rotulo="Glicemia" estado={s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax} unidade=" mg/dL" exigeSelecao avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
+    <ValorSinal rotulo="SpO₂" estado={s.spo2Status} min={s.spo2Min} max={s.spo2Max||s.spo2} unidade="%"/>
+    <ValorSinal rotulo="Temperatura" estado={s.tempStatus||(s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':s.temp)} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
+    <ValorSinal rotulo="Diurese" estado={(s.svdDebito||s.p6Integracoes?.diureseMl)?(s.svdDebito||s.p6Integracoes?.diureseMl)+' mL':undefined}/>
+   </div><DiuresePorPeso s={s}/></section>
    <CartaoLaboratorio mobile s={s}/>
    <CartaoCulturas mobile s={s}/>
    <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside></>
 }
+

@@ -10,6 +10,7 @@ import {
   computeAutoProblems,
   detalheLaboratorialProblema,
   alertaRestricaoHidrica,
+  calcularDiuresePorPeso,
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
@@ -274,6 +275,8 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   const auto = computeAutoProblems(s)
   const alertasHidricos=alertaRestricaoHidrica(s)
+  const diurese=calcularDiuresePorPeso(s)
+  const diureseJaConfirmada=(s.p6Problemas||[]).some(p=>p.status==='Ativo'&&/diurese reduzida/i.test(p.nome))
   const n = (v: string) => {
     const x = Number(v.replace(',', '.'))
     return Number.isFinite(x) ? x : null
@@ -286,6 +289,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
 
   return (
     <Section index={7} title="Problemas Ativos">
+      {diurese?.abaixoLimiar&&!diureseJaConfirmada&&<div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-amber-500 bg-amber-50 p-2 text-xs dark:bg-amber-950/20"><span className="flex-1"><strong>Possível diurese reduzida:</strong> {diurese.taxa.toLocaleString('pt-BR',{maximumFractionDigits:2})} mL/kg/h ({diurese.volume.toLocaleString('pt-BR')} mL em {diurese.horas} h; peso {diurese.peso} kg). Confirme o período e o volume antes de registrar como problema.</span><button type="button" className="rounded border border-amber-600 px-2 py-1 font-semibold" onClick={()=>set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:'Diurese reduzida',detalhe:`${diurese.taxa.toLocaleString('pt-BR',{maximumFractionDigits:2})} mL/kg/h · ${diurese.volume} mL/${diurese.horas} h · ${diurese.peso} kg`,status:'Ativo'}]})}>Confirmar problema</button></div>}
       {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
       <div className="rounded border p-2 space-y-2 text-sm">
         <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>

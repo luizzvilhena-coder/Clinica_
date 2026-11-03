@@ -305,7 +305,6 @@
 .p6-nextpep-shell .p6-topic-number{background:transparent!important;border:0!important;box-shadow:none!important}
 
 @keyframes p6-last-open-strong{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / .04),0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .14),0 0 8px 2px rgb(8 127 148 / .08)}}
-.p6-nextpep-shell details[id*="-topico-9"] summary,.p6-nextpep-shell details[id*="-topico-13"] summary{font-size:.875rem!important;font-weight:700!important}
 .p6-nextpep-shell details[id*="-topico-9"] summary~div,.p6-nextpep-shell details[id*="-topico-13"] summary~div{font-size:inherit}
 .p6-rx-skeleton{color:#087f94}
 @media (orientation:landscape) and (max-height:700px){
@@ -968,4 +967,23 @@
   .p6-resumo-popup .p6-resumo-condutas-header { margin-bottom: .375rem; flex-wrap: wrap; gap: .25rem; }
   .p6-resumo-popup .p6-resumo-condutas textarea { min-height: 5.25rem; height: 5.25rem; padding: .375rem; }
   .p6-resumo-popup .p6-resumo-go { height: 2.125rem; font-size: .75rem; }
+}
+
+/* Tópicos e faixa de leitos com tamanhos estáveis em qualquer zoom. */
+.p6-nextpep-shell [id^="leito-body-"] > div:has(> details[id*="-topico-"]) { align-items:start; }
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"] > summary {
+  box-sizing:border-box; height:4.25rem; min-height:4.25rem !important;
+  align-content:center; gap:.25rem !important; padding:.35rem .5rem !important;
+  overflow-y:auto; overflow-x:hidden;
+}
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"] > summary svg {
+  width:1.15rem !important; height:1.15rem !important; margin-right:.1rem !important;
+}
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"] > summary > span:first-child {
+  min-width:1.5rem !important; margin-right:.1rem !important;
+}
+.p6-nextpep-shell aside[aria-label="Navegação dos tópicos"] [data-p6-nav-topic] {
+  box-sizing:border-box; height:4rem; min-height:4rem !important;
+  align-items:center !important; padding:.35rem .55rem !important;
+  overflow-x:hidden; overflow-y:auto;
 }
