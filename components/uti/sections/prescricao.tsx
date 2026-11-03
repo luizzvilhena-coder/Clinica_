@@ -184,9 +184,9 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const abrirEditorPdf=()=>{setItensPdfDraft(ordenarItensPrescricaoPdf(todosComMarcadores.map(item=>formatarLinhaPrescricaoPdf(item.texto))));setPdfEditorAberto(true)}
   const gerarModeloPrescricao=(lista:string[],data=dataPrescricao)=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
-    const hospitalAtual=(hospital||'').trim()
     const hospitalSalvo=typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||'').trim():''
-    const hospitalDoGuia=hospitalAtual||hospitalSalvo||'LOCAL NÃO INFORMADO'
+    const hospitalAtual=(hospital||'').trim()
+    const hospitalDoGuia=hospitalSalvo||hospitalAtual||'LOCAL NÃO INFORMADO'
     const setorDoGuia='UTI'
     try{
       downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,dataNascimento:s.dataNascimento,prontuario:s.prontuario,setor:setorDoGuia,data,hospital:hospitalDoGuia,profissional},lista)
