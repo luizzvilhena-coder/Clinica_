@@ -15,6 +15,7 @@ import {
   type LeitoState,
 } from "@/lib/uti";
 import { currentLab, LAB_FIELDS } from "@/lib/lab-history";
+import { mesclarAlteracoesLocais } from "@/lib/mesclar-alteracoes-leito";
 import type { SectionProps } from "./types";
 import { Identificacao } from "./sections/identificacao";
 import { Terapias, ProfilaxiasAtb } from "./sections/terapias";
@@ -315,6 +316,9 @@ export function GuiaBuscarTodos({
   hoje,
   hospital = "",
   profissional = "",
+  turno = "",
+  leitosMontados = [],
+  totalLeitos = 10,
 }: {
   aberta: boolean;
   onFechar: () => void;
@@ -323,6 +327,9 @@ export function GuiaBuscarTodos({
   hoje: string;
   hospital?: string;
   profissional?: string;
+  turno?: string;
+  leitosMontados?: number[];
+  totalLeitos?: number;
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
     [topico, setTopico] = useState<Topic>(TOPICS[0]),
@@ -332,9 +339,15 @@ export function GuiaBuscarTodos({
     [modoNavegacao, setModoNavegacao] = useState<"topicos" | "leitos">("topicos"),
     [carregando, setCarregando] = useState(false),
     [erro, setErro] = useState(""),
-    [montado, setMontado] = useState(false);
+    [montado, setMontado] = useState(false),
+    [salvamento, setSalvamento] = useState("");
   const dadosRef = useRef(dados);
   dadosRef.current = dados;
+  const pendentesRef = useRef<Record<number, LeitoState>>({});
+  const timersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const salvandoRef = useRef<Record<number, boolean>>({});
+  const montadosRef = useRef(leitosMontados);
+  montadosRef.current = leitosMontados;
   const revisaoLocalRef = useRef(0);
   const revisaoLeitoRef = useRef<Record<number, number>>({});
   const dialogRef = useRef<HTMLElement>(null);
@@ -355,7 +368,13 @@ export function GuiaBuscarTodos({
       document.body.style.overflow = anterior;
     };
   }, [aberta]);
-  useEffect(() => setDados((prev) => ({ ...prev, ...estados })), [estados]);
+  useEffect(() => setDados((prev) => {
+    const next = { ...prev };
+    for (const [numero, estado] of Object.entries(estados)) {
+      if (!pendentesRef.current[Number(numero)]) next[Number(numero)] = estado;
+    }
+    return next;
+  }), [estados]);
   useEffect(() => {
     if (!aberta) return;
     const onState = (event: Event) => {
@@ -422,7 +441,7 @@ export function GuiaBuscarTodos({
             : e.key === "ArrowDown"
               ? cols
               : -cols;
-      const next = Math.min(9, Math.max(0, atual + delta)) + 1;
+      const next = Math.min(totalLeitos - 1, Math.max(0, atual + delta)) + 1;
       setLeitoFoco(next);
       document
         .querySelector<HTMLElement>(`[data-guia-leito="${next}"]`)
@@ -430,7 +449,7 @@ export function GuiaBuscarTodos({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [aberta, topicoFoco, leitoFoco, modoNavegacao, topicoSelecionado, topics, onFechar]);
+  }, [aberta, topicoFoco, leitoFoco, modoNavegacao, topicoSelecionado, topics, onFechar, totalLeitos]);
   useEffect(() => {
     if (!aberta) return;
     let ativa = true;
@@ -450,7 +469,7 @@ export function GuiaBuscarTodos({
             numero: number;
             dados?: LeitoState;
           }>) {
-            if (revisaoLeitoRef.current[row.numero] > revisaoAoIniciar) continue;
+            if (pendentesRef.current[row.numero] || revisaoLeitoRef.current[row.numero] > revisaoAoIniciar) continue;
             if (estados[row.numero]) next[row.numero] = estados[row.numero];
             else if (row.dados) next[row.numero] = row.dados;
           }
@@ -469,16 +488,74 @@ export function GuiaBuscarTodos({
       ativa = false;
     };
   }, [aberta, estados]);
+  const salvarDireto = async (n: number) => {
+    if (salvandoRef.current[n] || !pendentesRef.current[n]) return;
+    salvandoRef.current[n] = true;
+    let falhou = false;
+    setSalvamento(`Salvando leito ${n}...`);
+    try {
+      for (let tentativa = 0; tentativa < 3; tentativa++) {
+        const base = pendentesRef.current[n];
+        const local = dadosRef.current[n];
+        if (!base || !local) return;
+        const revisao = revisaoLeitoRef.current[n];
+        const leitura = await fetch(`/api/leito?numero=${n}`, { cache: "no-store" });
+        if (!leitura.ok) throw Error(`Não foi possível consultar o leito ${n}.`);
+        const remoto = await leitura.json();
+        const mesclado = mesclarAlteracoesLocais(base, local, (remoto.dados || base) as LeitoState);
+        const resposta = await fetch("/api/leito", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ numero: n, dados: mesclado, savedAt: Date.now(),
+            versao: Number(remoto.versao) || 0, geracao: Number(remoto.geracao),
+            hospital, data: hoje, turno }),
+        });
+        const resultado = await resposta.json();
+        if (resposta.status === 409) continue;
+        if (!resposta.ok || resultado.error) throw Error(resultado.error || `Falha ao salvar o leito ${n}.`);
+        pendentesRef.current[n] = mesclado;
+        if (revisaoLeitoRef.current[n] === revisao) {
+          delete pendentesRef.current[n];
+          dadosRef.current = { ...dadosRef.current, [n]: mesclado };
+          setDados(prev => ({ ...prev, [n]: mesclado }));
+          window.dispatchEvent(new CustomEvent("uti:leito-state-updated", {
+            detail: { numero: n, dados: mesclado, salvoEm: Date.now() },
+          }));
+          setSalvamento(`Leito ${n} salvo.`);
+        } else {
+          setSalvamento(`Salvando novas alterações do leito ${n}...`);
+        }
+        return;
+      }
+      throw Error(`O leito ${n} mudou durante o salvamento. Tente novamente.`);
+    } catch (e) {
+      falhou = true;
+      setSalvamento(e instanceof Error ? e.message : `Falha ao salvar o leito ${n}.`);
+    } finally {
+      salvandoRef.current[n] = false;
+      if (!falhou && pendentesRef.current[n] && !timersRef.current[n]) {
+        timersRef.current[n] = setTimeout(() => { delete timersRef.current[n]; void salvarDireto(n); }, 500);
+      }
+    }
+  };
+  const agendarSalvamento = (n: number, anterior: LeitoState, proximo: LeitoState) => {
+    if (montadosRef.current.includes(n)) return;
+    if (!pendentesRef.current[n]) pendentesRef.current[n] = anterior;
+    dadosRef.current = { ...dadosRef.current, [n]: proximo };
+    setSalvamento(`Alterações do leito ${n} pendentes...`);
+    clearTimeout(timersRef.current[n]);
+    timersRef.current[n] = setTimeout(() => { delete timersRef.current[n]; void salvarDireto(n); }, 500);
+  };
   const gravar = (n: number, key: keyof LeitoState, value: unknown) => {
     revisaoLeitoRef.current[n] = ++revisaoLocalRef.current;
-    setDados((prev) => {
-      const atual = prev[n];
-      const proximo =
-        key === "prescManual" && Array.isArray(value)
-          ? atualizarPrescricaoManual(atual, value as string[])
-          : ({ ...atual, [key]: value } as LeitoState);
-      return { ...prev, [n]: proximo };
-    });
+    const atual = dadosRef.current[n];
+    if (!atual) return;
+    const proximo = key === "prescManual" && Array.isArray(value)
+      ? atualizarPrescricaoManual(atual, value as string[])
+      : ({ ...atual, [key]: value } as LeitoState);
+    dadosRef.current = { ...dadosRef.current, [n]: proximo };
+    setDados(prev => ({ ...prev, [n]: proximo }));
+    agendarSalvamento(n, atual, proximo);
     window.dispatchEvent(
       new CustomEvent("uti:guia-editar-leito", {
         detail: { numero: n, chave: key, valor: value },
@@ -494,6 +571,7 @@ export function GuiaBuscarTodos({
     dadosRef.current={...dadosRef.current,[n]:proximo};
     revisaoLeitoRef.current[n]=++revisaoLocalRef.current;
     setDados(prev=>({...prev,[n]:proximo}));
+    agendarSalvamento(n, atual, proximo);
     window.dispatchEvent(new CustomEvent("uti:guia-atualizar-leito",{
       detail:{numero:n,transformar}
     }));
@@ -1243,6 +1321,7 @@ export function GuiaBuscarTodos({
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
               Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
             </p>
+            {salvamento && <p role="status" className="text-[10px] font-semibold text-primary">{salvamento}</p>}
           </div>
           <button
             type="button"
@@ -1309,7 +1388,7 @@ export function GuiaBuscarTodos({
                 </span>
               </div>
               <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-2 md:grid-cols-4 2xl:grid-cols-5">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+                {Array.from({ length: totalLeitos }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
                     n % 2 === 0
