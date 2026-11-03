@@ -28,7 +28,7 @@ import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 const TOPICOS_NAVEGACAO_P6=[
-  {id:'1',nome:'Identificação'}, {id:'protocolos',nome:'Protocolos clínicos'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Evolução clínica'},
+  {id:'1',nome:'Identificação'}, {id:'protocolos',nome:'Protocolos clínicos'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Evolução médica'},
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, dispositivos e cuidados especiais'}, {id:'6',nome:'Dieta e hidratação'},
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e culturas'},

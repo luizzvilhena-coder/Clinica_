@@ -185,7 +185,7 @@ function downloadCanvasPagesPdf(filename:string,canvases:HTMLCanvasElement[],pag
 }
 
 /** Evolução em páginas A4 com fonte legível e texto salvo preservado. */
-export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;hospital?:string;profissional?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
+export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;dataNascimento?:string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;hospital?:string;profissional?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
  const W=595,H=842,scale=3,margin=38,contentBottom=744
  const canvases:HTMLCanvasElement[]=[]
  let canvas:HTMLCanvasElement,ctx!:CanvasRenderingContext2D,y=156
@@ -228,7 +228,7 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
   const nome=(String(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO')).toLocaleUpperCase('pt-BR')
   ctx.font=font(true,fit(nome,W-margin*2-110,13));ctx.fillText(nome,margin,103)
   ctx.textAlign='right';ctx.font=font(true,10);ctx.fillText('LEITO '+String(numero).padStart(2,'0'),W-margin,103);ctx.textAlign='left'
-  const identificacao=[patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.sexo?'SEXO '+patient.sexo:'',patient.admissaoHospital?'DIH '+formatPdfDate(patient.admissaoHospital):''].filter(Boolean).join('   |   ')
+  const identificacao=[patient.dataNascimento?'NASCIMENTO '+formatPdfDate(patient.dataNascimento):'',patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.sexo?'SEXO '+patient.sexo:'',patient.admissaoHospital?'DIH '+formatPdfDate(patient.admissaoHospital):''].filter(Boolean).join('   |   ')
   ctx.fillStyle='#526965';ctx.font=font(false,8.6);ctx.fillText(identificacao,margin,121)
   ctx.strokeStyle='#91aaa5';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(margin,136);ctx.lineTo(W-margin,136);ctx.stroke()
   y=157
@@ -270,7 +270,7 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
 }
 
 /** Gera o receituário preenchido no modelo visual do P6 (A4 paisagem). */
-export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;setor?:string;data?:string;hospital?:string;profissional?:string}, items:string[]){
+export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;dataNascimento?:string;prontuario?:string;setor?:string;data?:string;hospital?:string;profissional?:string}, items:string[]){
  const W=1191,H=842,scale=3,margin=42,cols=[42,87,702,902,1149]
  const canvases:HTMLCanvasElement[]=[]
  let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=158
@@ -306,7 +306,7 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   while(size>12&&ctx.measureText(nome).width>W-margin*2){size--;ctx.font=font(true,size)}
   ctx.fillText(nome,margin,91)
   ctx.font=font(false,11)
-  ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,108)
+  ctx.fillText([patient.dataNascimento?'NASCIMENTO '+formatPdfDate(patient.dataNascimento):'',patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,108)
   ctx.fillStyle='#08645d';ctx.fillRect(margin,124,W-margin*2,30)
   ctx.fillStyle='#fff';ctx.font=font(true,12)
   ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10],['OBSERVAÇÕES / CHECAGEM',cols[3]+10]].forEach(([label,x])=>ctx.fillText(String(label),Number(x),144))

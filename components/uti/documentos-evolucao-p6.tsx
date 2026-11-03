@@ -12,8 +12,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const upper=(value:unknown)=>String(value??'').trim().toLocaleUpperCase('pt-BR')
  const linhas=(...values:unknown[])=>values.flatMap(value=>{
   if(value===null||value===undefined)return []
-  const text=String(value)
-  return text.split(/\r?\n/).map(line=>line.trim().replace(/^[-•*]\s*/, '')).filter(Boolean)
+  const text=String(value).split(/\r?\n/).map(line=>line.trim().replace(/^[-•*]\s*/, '')).filter(Boolean).join(' ')
+  return text?[text]:[]
  }).map(upper).filter(Boolean)
  const add=(heading:string,...values:unknown[])=>secoes.push({heading:upper(heading),lines:linhas(...values).map(line=>'- '+line)})
  const fmtDate=(date:string)=>/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date
@@ -138,11 +138,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  }
  add('LABORATÓRIO:',...labs)
 
+ const tcsLegadas=Object.entries(s.tc||{}).filter(([,value])=>value?.on)
  const imagens=[
   ...(s.examesImagem||[]).filter(item=>!!item.laudo?.trim()).map(item=>[item.tipo,item.data?fmtDate(item.data):'',item.laudo].filter(Boolean).join(' | ')),
   s.rxSim?['RX',s.rxData?fmtDate(s.rxData):'',s.rxAchados].filter(Boolean).join(' | '):'',
-  ...Object.entries(s.tc||{}).filter(([,value])=>value?.on).map(([nome,value])=>['TC '+nome.toUpperCase(),value.data?fmtDate(value.data):''].filter(Boolean).join(' | ')),
-  s.tcLaudo,
+  ...tcsLegadas.map(([nome,value])=>['TC '+nome.toUpperCase(),value.data?fmtDate(value.data):'',tcsLegadas.length===1?s.tcLaudo:''].filter(Boolean).join(' | ')),
+  tcsLegadas.length===1?'':s.tcLaudo,
   ...(s.tcOutros||[]).filter(value=>value.texto.trim()).map(value=>[value.texto,value.data?fmtDate(value.data):''].filter(Boolean).join(' | '))
  ]
  add('EXAMES DE IMAGEM:',...imagens)

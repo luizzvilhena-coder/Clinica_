@@ -1,7 +1,7 @@
 'use client'
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib'
 
-type Dados={nome:string;leito:number;data:string;hospital:string;profissional:string;prontuario:string;texto:string}
+type Dados={nome:string;leito:number;data:string;hospital:string;setor:string;dataNascimento?:string;profissional:string;prontuario:string;texto:string}
 const seguro=(value:string)=>String(value||'').replace(/[\u2013\u2014]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g,' ').replace(/\r\n?/g,'\n')
 const quebrar=(texto:string,limite=86)=>texto.split('\n').flatMap(linha=>{if(!linha.trim())return [''];const out:string[]=[];let atual='';for(const palavra of linha.split(/\s+/)){if((atual+' '+palavra).trim().length>limite){if(atual)out.push(atual);atual=palavra}else atual=(atual+' '+palavra).trim()}if(atual)out.push(atual);return out})
 export async function downloadEvolucaoEditavelPdf(filename:string,dados:Dados){
@@ -15,10 +15,10 @@ export async function downloadEvolucaoEditavelPdf(filename:string,dados:Dados){
  const data=dados.data.split('-').reverse().join('/')
  for(let i=0;i<paginas;i++){
   const page=pdf.addPage([595,842])
-  const header=seguro((dados.hospital||'HOSPITAL')+' - EVOLUCAO CLINICA')
+  const header=seguro((dados.hospital||'LOCAL NAO INFORMADO')+' - EVOLUCAO MEDICA - '+dados.setor)
   page.drawText(header.slice(0,75),{x:36,y:800,size:12,font:bold,color:rgb(0.02,0.34,0.38)})
   page.drawText(seguro('PACIENTE: '+dados.nome+' | LEITO '+String(dados.leito).padStart(2,'0')).slice(0,95),{x:36,y:778,size:9,font:bold})
-  page.drawText(seguro('DATA: '+data+' | PRONTUARIO: '+(dados.prontuario||'-')+' | PAGINA '+(i+1)+'/'+paginas).slice(0,100),{x:36,y:763,size:9,font})
+  page.drawText(seguro('DATA: '+data+' | NASCIMENTO: '+(dados.dataNascimento?dados.dataNascimento.split('-').reverse().join('/'):'-')+' | PRONTUARIO: '+(dados.prontuario||'-')+' | PAGINA '+(i+1)+'/'+paginas).slice(0,100),{x:36,y:763,size:9,font})
   const campo=form.createTextField('evolucao_pagina_'+(i+1))
   campo.enableMultiline()
   campo.setText(linhas.slice(i*porPagina,(i+1)*porPagina).join('\n'))
