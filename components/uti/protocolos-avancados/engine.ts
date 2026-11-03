@@ -1,0 +1,117 @@
+/* Macedo clinical decision support — local working draft, no automatic orders.
+ * Empty fields are unknown, never assumed negative. Clinical rules require review. */
+export type Inputs = Record<string,string>;
+export type Finding = {type:'result'|'warning'|'suggestion'; label:string; detail:string};
+export type Field = {id:string;label:string;type?:'number'|'choice';options?:string[];unit?:string};
+export type Phase = {name:string;fields:Field[]};
+export type Protocol = {name:string;phases:Phase[];source:string};
+const num=(d:Inputs,k:string):number|null=>{const v=d[k];if(v===undefined||v.trim()==='')return null;const n=Number(v.replace(',','.'));return Number.isFinite(n)?n:null};
+const has=(d:Inputs,k:string,v:string)=>d[k]===v;
+const f=(id:string,label:string,unit=''):Field=>({id,label,type:'number',unit});
+const c=(id:string,label:string,options:string[]):Field=>({id,label,type:'choice',options});
+const p=(name:string,...fields:Field[]):Phase=>({name,fields});
+const yes=['Sim','Não','Não avaliado'];
+export const PROTOCOLS:Record<string,Protocol>={
+sca:{name:'Síndrome coronariana aguda',source:'ACC/AHA ACS 2025; ESC ACS 2023',phases:[p('Reconhecimento',c('pain','Dor/equivalente',['Típica','Atípica','Dispneia','Síncope','Outra']),f('onset','Início há','h'),f('sbp','PAS','mmHg'),f('hr','FC','bpm'),f('spo','SpO₂','%')),p('ECG e biomarcadores',c('ecg','ECG',['Supra/equivalente','Infradesnivelamento','Alterações inespecíficas','Sem alterações','Inconclusivo']),f('troponin','Troponina','unid. do ensaio'),f('troponin_repeat','Troponina repetida','mesma unidade'),c('pci','ICP primária no tempo recomendado',['Sim','Não','Indefinido'])),p('Estratégia e segurança',f('weight','Peso','kg'),f('age','Idade','anos'),c('stroke','AVC/AIT prévio',yes),c('bleeding','Contraindicações à fibrinólise conferidas?',['Sem contraindicações','Contraindicação presente','Não conferidas']),c('dissection','Suspeita de dissecção aórtica',yes),c('pde5','Uso recente de inibidor PDE-5',yes),c('activeBleed','Sangramento ativo',yes),c('inferior','IAM inferior/comprometimento de VD',yes),c('posterior','Suspeita de IAM posterior',yes))]},
+tep:{name:'Tromboembolismo pulmonar',source:'AHA/ACC PE 2026; ESC PE 2019',phases:[p('Estabilidade',f('sbp','PAS','mmHg'),f('hr','FC','bpm'),f('spo','SpO₂','%'),c('shock','Choque/hipotensão sustentada',yes),c('bleeding','Sangramento ativo/contraindicação à anticoagulação',yes)),p('Probabilidade de Wells',c('dvt','Sinais de TVP',yes),c('likely','TEP mais provável que alternativa',yes),c('immob','Imobilização ou cirurgia recente',yes),c('prior','TEP/TVP prévio',yes),c('hemo','Hemoptise',yes),c('cancer','Câncer ativo',yes)),p('Imagem, risco e terapia',c('ct','Diagnóstico por imagem',['Confirmado','Afastado','Pendente']),c('rv','Disfunção de VD',yes),c('trop','Troponina',['Elevada','Não elevada','Não avaliada']),f('weight','Peso','kg'),f('clcr','ClCr','mL/min'))]},
+sepse:{name:'Sepse e choque séptico',source:'Surviving Sepsis Campaign 2026; ILAS',phases:[p('Suspeita infecciosa',c('focus','Foco',['Pulmonar','Urinário','Abdominal','Cateter','Outros','Desconhecido']),c('origin','Origem',['Comunitária','Hospitalar','Incerta']),c('resistance','Histórico de resistência',yes),c('allergy','Alergia grave a betalactâmico',yes)),p('Perfusão e órgãos',f('sbp','PAS','mmHg'),f('dbp','PAD','mmHg'),f('weight','Peso','kg'),f('lactate','Lactato','mmol/L'),f('urine','Diurese','mL/h'),f('creat','Creatinina','mg/dL'),c('baseline','Creatinina basal',['Conhecida normal','DRC','Desconhecida']),c('shock','Choque/hipoperfusão',['Sim','Não','Indefinido'])),p('Terapia e resposta',c('congestion','Congestão',yes),f('fluid','Cristaloide recebido','mL'),c('pressor','Suporte vasopressor',['Nenhum','Noradrenalina','Vasopressina','Adrenalina','Outro']),f('lactate_repeat','Lactato repetido','mmol/L'))]},
+avc:{name:'AVC isquêmico / hemorrágico',source:'AHA/ASA AIS 2026; ICH 2022; SAH 2023',phases:[p('Reconhecimento',f('onset','Última vez visto bem há','h'),f('glucose','Glicemia','mg/dL'),f('sbp','PAS','mmHg'),f('dbp','PAD','mmHg')),p('Imagem e mecanismo',c('ct','Imagem',['Isquêmico','Hemorragia intraparenquimatosa','HSA aneurismática','Hemorragia tumoral','Indefinido']),c('occlusion','Grande vaso ocluído',yes),c('disabling','Déficit incapacitante',yes),c('seizure','Crise clínica/eletrográfica',yes),c('hydro','Hidrocefalia sintomática',yes)),p('Tratamento específico',f('weight','Peso','kg'),c('anticoag','Anticoagulante',['Nenhum conhecido','Varfarina','Dabigatrana','Inibidor Xa','Desconhecido']),c('contra','Contraindicações à trombólise',['Sem contraindicações','Presentes','Não verificadas']),c('edema','Edema vasogênico tumoral sintomático',yes))]},
+me:{name:'Morte encefálica',source:'CFM Resolução 2.173/2017',phases:[p('Pré-requisitos',c('irreversible','Causa conhecida irreversível',yes),c('confounders','Confundidores excluídos',yes),f('temp','Temperatura','°C'),f('sbp','PAS','mmHg'),f('dbp','PAD','mmHg'),f('spo','SpO₂','%')),p('Procedimento legal',c('exams','Dois exames clínicos válidos',yes),c('apnea','Teste apneia',['Compatível','Inconclusivo','Não realizado']),c('complement','Complementar',['Compatível','Inconclusivo','Não realizado']))]},
+paliativos:{name:'Cuidados paliativos',source:'Política Nacional de Cuidados Paliativos; PPS/ESAS-r',phases:[p('Funcionalidade e sintomas',f('pps','PPS','%'),f('pain','Dor ESAS','0–10'),f('dyspnea','Dispneia ESAS','0–10'),f('nausea','Náusea ESAS','0–10'),f('anxiety','Ansiedade ESAS','0–10')),p('Objetivos e segurança',c('capacity','Capacidade decisória',['Preservada','Comprometida','Incerta']),c('goal','Objetivo compartilhado',['Tratamento da doença e sintomas','Prioridade controle de sintomas','Ainda em discussão']),c('renal','Disfunção renal importante',yes),c('opioids','Opioide em uso',yes))]},
+choque:{name:'Choque — mecanismos hemodinâmicos',source:'SCAI Shock Consensus; princípios de ressuscitação hemodinâmica',phases:[p('Perfusão',f('sbp','PAS','mmHg'),f('dbp','PAD','mmHg'),f('hr','FC','bpm'),f('lactate','Lactato','mmol/L'),f('weight','Peso','kg'),f('urine','Diurese','mL/h'),f('crt','TEC','s'),c('ext','Extremidades',['Frias','Quentes','Não avaliadas']),c('mental','Consciência',['Normal','Alterada','Não avaliada'])),p('Mecanismo e POCUS',c('congestion','Congestão pulmonar',yes),c('ve','VE com disfunção sistólica',yes),c('rv','VD dilatado/disfuncionante',yes),c('pericardium','Tamponamento provável',yes),c('pneumo','Pneumotórax hipertensivo provável',yes),c('bleeding','Sangramento/perda significativa',yes),c('infection','Infecção suspeita',yes),c('anaphylaxis','Anafilaxia provável',yes)),p('Hemodinâmica e reavaliação',f('cvp','PVC','mmHg'),f('co','Débito cardíaco','L/min'),f('pcwp','PCP','mmHg'),f('ci','Índice cardíaco','L/min/m²'),f('lactate_repeat','Novo lactato','mmol/L'),c('pressor','DVA',['Nenhuma','Noradrenalina','Dobutamina','Vasopressina','Adrenalina','Múltiplas']))]},
+eme:{name:'Estado de mal epiléptico',source:'NCS ENLS Status Epilepticus; ESETT',phases:[p('Crise e estabilização',f('elapsed','Tempo de crise','min'),f('weight','Peso','kg'),f('glucose','Glicemia','mg/dL'),c('seizure','Crise atual',['Persistente','Cessou','Suspeita não convulsiva']),c('airway','Proteção de via aérea',['Preservada','Comprometida','Não avaliada'])),p('Primeira e segunda linha',c('benzo','Benzodiazepínico',['Não documentado','Dose adequada','Dose insuficiente']),c('second','Segunda linha',['Não documentada','Levetiracetam','Fosfenitoína','Fenitoína','Valproato','Fenobarbital']),c('secondresponse','Resposta após segunda linha',['Cessou','Persiste','Não avaliada']),c('hepatic','Hepatopatia significativa',yes),c('heartblock','Bloqueio/arritmia importante',yes)),p('Refratário e acompanhamento',c('eeg','EEG contínuo',['Disponível','Indisponível','Não avaliado']),c('third','Terceira linha',['Midazolam em infusão','Propofol em infusão','Outra','Não indicada']),c('thirdresponse','Resposta à terceira linha',['Crise controlada','Persiste','Não avaliada']),c('intubation','Via aérea avançada',yes))]},
+cad:{name:'Cetoacidose diabética / EHH',source:'ADA/EASD/JBDS/AACE/DTS Hyperglycemic Crises 2024',phases:[p('Diagnóstico e eletrólitos',f('weight','Peso','kg'),f('glucose','Glicemia','mg/dL'),f('na','Sódio','mmol/L'),f('k','Potássio','mmol/L'),f('cl','Cloro','mmol/L'),f('bicarb','Bicarbonato','mmol/L'),f('ph','pH'),f('ketones','β-hidroxibutirato','mmol/L'),f('urea','Ureia','mg/dL')),p('Fluido e bomba IV',c('type','Quadro',['CAD','EHH','Sobreposição','Indefinido']),c('renal','Função renal',['Preservada','Comprometida','Não avaliada']),c('urine','Diurese',['Presente','Ausente','Não avaliada']),f('glucose_repeat','Glicemia recente','mg/dL'),f('k_repeat','K recente','mmol/L')),p('Resolução e transição',f('ketones_repeat','Cetonemia atual','mmol/L'),f('ph_repeat','pH atual'),f('bicarb_repeat','Bicarbonato atual','mmol/L'),c('feeding','Alimentação',['Disponível','Não disponível','Desconhecida']),c('priorinsulin','Esquema SC habitual conhecido',yes),c('hyporisk','Risco aumentado hipoglicemia',yes))]},
+pcr:{name:'PCR — painel de ressuscitação',source:'AHA Adult ACLS 2025',phases:[p('Painel de ressuscitação',c('rhythm','Ritmo',['FV','TV sem pulso','AESP','Assistolia']),c('airway','Via aérea avançada',yes),c('rosc','RCE',yes))]},
+ira:{name:'Insuficiência respiratória aguda',source:'ATS/ERS NIV; ATS High Flow 2026',phases:[p('Gasometria e exame',f('rr','FR','/min'),f('spo','SpO₂','%'),f('fio2','FiO₂','fração 0–1'),f('pao2','PaO₂','mmHg'),f('paco2','PaCO₂','mmHg'),f('ph','pH'),c('effort','Esforço',['Leve','Moderado','Intenso','Não avaliado']),c('airway','Protege via aérea',yes)),p('Causa e suporte',c('cause','Causa provável',['Pneumonia','DPOC','Asma','Edema cardiogênico','TEP','Outras','Indefinida']),c('support','Suporte',['O₂ convencional','CNAF','VNI','Ventilação invasiva']),f('rr_repeat','FR de reavaliação','/min'),f('spo_repeat','SpO₂ de reavaliação','%'))]},
+anafilaxia:{name:'Anafilaxia',source:'WAO 2020; Resuscitation Council UK 2021',phases:[p('Critérios clínicos',c('exposure','Exposição provável',yes),c('skin','Pele/mucosas',['Urticária/angioedema','Sem manifestações','Não avaliado']),c('breathing','Respiração',['Broncoespasmo','Estridor','Sem manifestação','Não avaliada']),c('circulation','Circulação',['Hipotensão/síncope','Preservada','Não avaliada']),c('gi','Sintomas GI intensos',yes),f('weight','Peso','kg')),p('Tratamento e resposta',c('adrenaline','Adrenalina IM registrada',yes),c('response','Resposta',['Melhora','Persistência','Não avaliada']),c('beta','Betabloqueador em uso',yes),c('airway','Via aérea ameaçada',yes))]},
+trauma:{name:'Trauma / politraumatismo',source:'European guideline bleeding trauma 2023; ATLS principles',phases:[p('XABCDE — ameaças',c('bleed','X: hemorragia maciça',yes),c('airway','A: via aérea',['Pérvia','Ameaçada','Não avaliada']),c('breath','B: tórax',['Simétrico','Hipoventilação unilateral','Pneumotórax hipertensivo suspeito','Não avaliado']),f('sbp','C: PAS','mmHg'),f('hr','C: FC','bpm'),f('gcs','D: Glasgow','3–15'),f('temp','E: Temperatura','°C')),p('Hemorragia e etiologia',f('onset','Tempo desde trauma','h'),c('bleedingrisk','Hemorragia significativa',yes),c('anticoag','Anticoagulante em uso',yes),c('fast','FAST',['Positivo','Negativo','Não realizado']))]},
+};
+export function interpret(id:string,d:Inputs):Finding[]{
+ const out:Finding[]=[]; const add=(type:Finding['type'],label:string,detail:string)=>out.push({type,label,detail});const n=(key:string)=>num(d,key), x=(key:string,v:string)=>has(d,key,v);
+ const weight=n('weight'),sbp=n('sbp'),dbp=n('dbp'),hr=n('hr');
+ if(sbp!==null&&dbp!==null)add('result','PAM estimada',((sbp+2*dbp)/3).toFixed(0)+' mmHg');
+ if(sbp!==null&&sbp>0&&hr!==null)add('result','Índice de choque',(hr/sbp).toFixed(2));
+ switch(id){
+ case 'sca':{
+  if(x('ecg','Supra/equivalente')){
+   add('warning','Via de reperfusão','ECG compatível com IAM com supra/equivalente: avaliar reperfusão imediatamente; não aguardar troponina.');
+   if(x('dissection','Sim'))add('warning','Diagnóstico alternativo crítico','Suspeita de dissecção: esclarecer antes de antitrombóticos/fibrinólise.');
+   if(x('inferior','Sim'))add('warning','Possível VD','Conferir derivações direitas e estabilidade antes de nitratos.');
+   if(x('posterior','Sim'))add('warning','Possível IAM posterior','Conferir derivações posteriores e estratégia de reperfusão.');
+   const onset=n('onset'),age=n('age');
+   if(x('pci','Não')&&x('bleeding','Sem contraindicações')&&x('dissection','Não')&&x('activeBleed','Não')&&onset!==null&&onset>=0&&onset<=12&&age!==null&&age<=75&&weight!==null&&weight>0){
+    const dose=weight<60?30:weight<70?35:weight<80?40:weight<90?45:50;
+    add('suggestion','Tenecteplase — dose de referência',dose+' mg IV em bolus pela faixa de peso; somente após confirmar todos os critérios, janela e estratégia farmacoinvasiva.');
+   }else if(x('pci','Não'))add('warning','Elegibilidade para fibrinólise incompleta','Conferir janela, idade, peso, hemorragia, dissecção e lista completa de contraindicações; nenhuma dose automática é liberada.');
+  }
+  if(x('ecg','Infradesnivelamento'))add('warning','SCA sem supra de maior risco','Avaliar ECG seriado, troponina, instabilidade e estratégia invasiva.');
+  if(x('activeBleed','Sim'))add('warning','Sangramento ativo','Reavaliar antitrombóticos e estratégia com equipe responsável.');
+  if(n('spo')!==null&&n('spo')!<90)add('suggestion','Oxigênio','Hipoxemia documentada: avaliar suplementação.');
+  break;}
+ case 'tep':{
+  const keys=['dvt','likely','immob','prior','hemo','cancer'];
+  const all=keys.every(k=>['Sim','Não'].includes(d[k]||''))&&hr!==null;
+  const w=(x('dvt','Sim')?3:0)+(x('likely','Sim')?3:0)+(hr!==null&&hr>100?1.5:0)+(x('immob','Sim')?1.5:0)+(x('prior','Sim')?1.5:0)+(x('hemo','Sim')?1:0)+(x('cancer','Sim')?1:0);
+  if(all)add('result','Wells (2 níveis)',w+' pontos; '+(w>4?'TEP provável':'TEP improvável; dímero D/PERC apenas se aplicáveis'));
+  else add('result','Wells incompleto','Faltam componentes antes de classificar a probabilidade.');
+  if(x('shock','Sim'))add('warning','Instabilidade','Priorizar suporte, confirmação viável, equipe e avaliação de reperfusão.');
+  if(x('ct','Confirmado')&&x('bleeding','Não')&&weight!==null&&weight>0&&n('clcr')!==null&&n('clcr')!>=30)
+   add('suggestion','Enoxaparina — referência',weight.toFixed(1)+' mg SC a cada 12h em paciente elegível; conferir sangramento, função renal e estratégia.');
+  if(x('ct','Confirmado')&&x('shock','Sim'))add('warning','TEP de alto risco','Avaliar reperfusão e contraindicações; não inferir indicação por extensão do trombo isoladamente.');
+  break;}
+ case 'sepse':{
+  const lact=n('lactate');
+  if(lact!==null&&lact>2)add('warning','Lactato elevado','Avaliar perfusão e tendência; lactato isolado não indica expansão indiscriminada.');
+  if(x('shock','Sim')&&weight!==null&&weight>0&&!x('congestion','Sim'))add('result','Cristaloide — referência inicial',(30*weight).toFixed(0)+' mL no cenário elegível; fracionar e reavaliar resposta/risco de congestão.');
+  if(x('shock','Sim')&&x('congestion','Sim'))add('warning','Congestão presente','Individualizar fluidos e suporte hemodinâmico; evitar volume automático.');
+  if(d.focus)add('suggestion','Controle do foco','Rever culturas, antibióticos prévios, alergias e necessidade de intervenção conforme foco '+d.focus.toLowerCase()+'.');
+  break;}
+ case 'avc':{
+  if(x('ct','Isquêmico')){
+   const onset=n('onset');
+   if(x('disabling','Sim')&&x('contra','Sem contraindicações')&&onset!==null&&onset<=4.5&&onset>=0&&weight!==null&&weight>0&&sbp!==null&&sbp<=185&&n('dbp')!==null&&n('dbp')!<=110)
+    add('suggestion','Trombólise — referência','Tenecteplase '+Math.min(weight*.25,25).toFixed(2)+' mg IV (0,25 mg/kg, máximo 25 mg) ou alteplase 0,9 mg/kg IV em paciente elegível após conferência integral; avaliar trombectomia quando apropriada.');
+   else add('warning','Elegibilidade incompleta','Conferir última vez visto bem, déficit, PA, peso e contraindicações; não presumir elegibilidade.');
+  }
+  if(x('ct','HSA aneurismática'))add('suggestion','Via HSA','Nimodipino por via enteral quando indicado; avaliação urgente do aneurisma, hidrocefalia e neurocirurgia. Nunca infundir formulação oral.');
+  if(x('ct','Hemorragia intraparenquimatosa'))add('suggestion','Via hemorrágica','Avaliar PA, anticoagulação/reversão, hidrocefalia e neurocirurgia; sem fenitoína profilática ou dexametasona de rotina.');
+  if(x('ct','Hemorragia tumoral')&&x('edema','Sim'))add('suggestion','Edema tumoral sintomático','Avaliar dexametasona somente nesta situação selecionada com equipe responsável.');
+  if(x('seizure','Sim'))add('warning','Crise associada','Tratar crise conforme contexto; não inferir profilaxia universal.');
+  break;}
+ case 'me':if(n('temp')!==null&&n('temp')!<=35)add('warning','Pré-requisito de temperatura não cumprido','Norma CFM exige temperatura superior a 35 °C.');add('suggestion','Determinação legal','Somente por profissionais habilitados: dois exames clínicos, teste de apneia, exame complementar e demais requisitos documentados.');break;
+ case 'paliativos':add('suggestion','Controle individualizado','PPS e ESAS orientam dor, dispneia, náuseas e sofrimento; medicações dependem de uso prévio, função renal, objetivos e resposta.');break;
+ case 'choque':{const lact=n('lactate'),crt=n('crt'),urine=n('urine'),cvp=n('cvp'),co=n('co');const map=sbp!==null&&dbp!==null?(sbp+2*dbp)/3:null;const perf=(map!==null&&map<65)||(lact!==null&&lact>2)||(crt!==null&&crt>3)||x('ext','Frias')||x('mental','Alterada')||(urine!==null&&weight!==null&&weight>0&&urine/weight<.5);if(cvp!==null&&co!==null&&co>0&&map!==null)add('result','RVS calculada',(80*(map-cvp)/co).toFixed(0)+' dyn·s·cm⁻⁵; interpretar com DVA e contexto.');if(perf)add('warning','Hipoperfusão possível','Dados positivos de perfusão; reconhecer mesmo se PA inicialmente preservada.');const types=[];if(x('bleeding','Sim'))types.push('hipovolêmico/hemorrágico');if(x('infection','Sim'))types.push('distributivo séptico');if(x('anaphylaxis','Sim'))types.push('distributivo anafilático');if(x('ve','Sim'))types.push('cardiogênico');if(x('rv','Sim')||x('pericardium','Sim')||x('pneumo','Sim'))types.push('obstrutivo possível');if(types.length)add('result','Mecanismo sugerido',types.join(' + ')+(types.length>1?' (considerar choque misto)':''));else add('result','Mecanismo ainda indeterminado','Nenhum conjunto etiológico suficiente foi identificado.');if(x('pneumo','Sim'))add('warning','Pneumotórax hipertensivo provável','Avaliação/intervenção imediata, não aguardar imagem quando clinicamente indicado.');if(x('pericardium','Sim'))add('warning','Tamponamento provável','Avaliar drenagem pericárdica emergencial conforme contexto.');add('suggestion','Terapia por mecanismo','Hipovolêmico: reposição e controle de perdas; cardiogênico: tratamento da bomba/causa e DVA selecionadas; séptico: antibiótico e vasopressor; obstrutivo: remover obstrução.');break;}
+ case 'eme':{
+  const elapsed=n('elapsed');
+  if(x('seizure','Persistente')&&(elapsed===null||elapsed>=5))add('warning','Estado de mal possível','Benzodiazepínico inicial com suporte e verificação da dose já recebida; não repetir automaticamente.');
+  if(x('seizure','Persistente')&&x('secondresponse','Persiste')&&weight!==null&&weight>0){
+   add('result','Levetiracetam — carga de referência',Math.min(60*weight,4500).toFixed(0)+' mg IV (máximo 4500 mg), opção em paciente elegível.');
+   add('result','Valproato — carga de referência',Math.min(40*weight,3000).toFixed(0)+' mg IV (máximo 3000 mg); conferir hepatopatia e gestação.');
+   add('warning','Refratariedade possível','Via aérea, UTI, EEG e tratamento especializado conforme resposta à segunda linha.');
+  }
+  if(x('thirdresponse','Persiste'))add('warning','Possível super-refratariedade','Revisar etiologia, EEG e terapias especializadas.');
+  break;}
+ case 'cad':{
+  const na=n('na'),g=n('glucose'),cl=n('cl'),bc=n('bicarb'),ket=n('ketones'),ph=n('ph'),urea=n('urea'),k=n('k');
+  if(na!==null&&g!==null){add('result','Sódio corrigido (fator 1,6)',(na+1.6*(g-100)/100).toFixed(1)+' mmol/L');add('result','Osmolalidade efetiva',(2*na+g/18).toFixed(1)+' mOsm/kg');}
+  if(na!==null&&g!==null&&urea!==null)add('result','Osmolalidade total',(2*na+g/18+urea/6).toFixed(1)+' mOsm/kg; ureia em mg/dL.');
+  if(na!==null&&cl!==null&&bc!==null)add('result','Ânion gap',(na-cl-bc).toFixed(1)+' mmol/L');
+  if(k!==null&&k<3.5)add('warning','Potássio abaixo de 3,5','Corrigir K antes da insulina IV, com avaliação renal/diurese e monitorização.');
+  else if(k!==null&&k>=3.5&&weight!==null&&weight>0&&x('type','CAD')&&ket!==null&&ph!==null&&bc!==null)
+   add('result','Insulina regular IV — dose de referência',(.1*weight).toFixed(2)+' U/h em CAD confirmada e paciente elegível; preparo não calculado.');
+  const kr=n('ketones_repeat'),pr=n('ph_repeat'),br=n('bicarb_repeat');
+  if(kr!==null&&kr<.6&&((pr!==null&&pr>=7.3)||(br!==null&&br>=18)))add('suggestion','Transição IV → SC','Avaliar alimentação, esquema prévio e basal com sobreposição de 1–2 h antes de interromper IV; não usar queda da glicose como resolução.');
+  break;}
+ case 'pcr':add('suggestion','Algoritmo ACLS','Compressões 100–120/min, 30:2 sem via avançada ou 1 ventilação a cada 6s com via avançada; ciclos ~2 min, adrenalina 1mg IV/IO a cada 3–5min conforme ritmo e etapa.');break;
+ case 'ira':{const fi=n('fio2'),pa=n('pao2'),rr=n('rr'),sp=n('spo');if(fi!==null&&fi>0&&fi<=1&&pa!==null)add('result','PaO₂/FiO₂',(pa/fi).toFixed(0));if(fi!==null&&fi>0&&fi<=1&&rr!==null&&rr>0&&sp!==null&&x('support','CNAF'))add('result','ROX',((sp/fi)/rr).toFixed(2));if(x('airway','Não'))add('warning','Via aérea ameaçada','Avaliação imediata de proteção/intubação; não atrasar por índices.');add('suggestion','Suporte e causa','O₂/CNAF/VNI/invasiva conforme esforço, pH/CO₂, proteção e resposta; broncodilatador, antibiótico, diurético ou anticoagulação conforme etiologia.');break;}
+ case 'anafilaxia':{
+  const resp=x('breathing','Estridor')||x('breathing','Broncoespasmo'),circ=x('circulation','Hipotensão/síncope'),skin=x('skin','Urticária/angioedema');
+  if(resp||circ){add('warning','Anafilaxia possível','Avaliar critérios, progressão, via aérea e circulação sem esperar exames.');
+   if(weight!==null&&weight>0&&x('exposure','Sim')&&(skin||resp||circ))add('result','Adrenalina IM — referência adulto',Math.min(.01*weight,.5).toFixed(2)+' mg IM (máximo 0,5 mg); avaliar repetição conforme resposta.');
+  }
+  if(x('response','Persistência'))add('warning','Persistência/refratariedade','Reavaliar adrenalina IM, fluidos, broncodilatador e suporte especializado; anti-histamínicos/corticosteroides não a substituem.');
+  break;}
+ case 'trauma':{if(x('bleed','Sim'))add('warning','Hemorragia externa exsanguinante','Compressão, torniquete conforme sítio, ressuscitação hemostática e controle definitivo.');if(x('breath','Pneumotórax hipertensivo suspeito'))add('warning','Obstrução respiratória ameaçadora','Avaliar descompressão imediata sem retardar por imagem.');const t=n('onset');if(x('bleedingrisk','Sim')&&t!==null&&t<=3)add('suggestion','Ácido tranexâmico','Hemorragia traumática significativa: considerar 1 g IV em 10 min e 1 g em 8h, se elegível e dentro de 3h.');add('suggestion','XABCDE','Reavaliar continuamente vias aéreas, respiração, circulação, neurologia e hipotermia; considerar sangue, reversão anticoagulante e cirurgia/intervenção.');break;}
+ }
+ return out;
+}
