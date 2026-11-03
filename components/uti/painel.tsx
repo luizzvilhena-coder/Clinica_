@@ -439,21 +439,28 @@ export function Painel() {
     const origem=Number(transferenciaOrigem), destino=Number(transferenciaDestino)
     setTransferenciaErro('')
     if (!origem || !destino || origem===destino) { setTransferenciaErro('Selecione leitos diferentes.'); return }
-    if (!window.confirm('Transferir o paciente do leito '+origem+' para o leito '+destino+'? O destino precisa estar vazio.')) return
     setTransferindo(true)
     try {
       const [estado, a, b]=await Promise.all([fetch('/api/leito?numero=1',{cache:'no-store'}),fetch('/api/leito?numero='+origem,{cache:'no-store'}),fetch('/api/leito?numero='+destino,{cache:'no-store'})])
       if (!estado.ok || !a.ok || !b.ok) throw Error('Não foi possível consultar o banco.')
       const [g, origemAtual, destinoAtual]=await Promise.all([estado.json(),a.json(),b.json()])
       if (!origemAtual?.dados || Object.keys(origemAtual.dados).length===0) throw Error('Leito de origem vazio.')
-      if (destinoAtual?.dados && Object.keys(destinoAtual.dados).length>0) throw Error('Leito de destino ocupado. Limpe-o antes de transferir.')
+      const destinoOcupado=!!destinoAtual?.dados&&Object.keys(destinoAtual.dados).length>0
+      if (!window.confirm(destinoOcupado
+        ? `Trocar os pacientes dos leitos ${origem} e ${destino}? Os dados completos de cada paciente acompanharão a troca.`
+        : `Transferir o paciente do leito ${origem} para o leito vazio ${destino}?`)) return
       const response=await fetch('/api/transferencia',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origem,destino,geracao:Number(g.geracao),versaoOrigem:Number(origemAtual.versao)||0,versaoDestino:Number(destinoAtual?.versao)||0})})
       const result=await response.json()
       if (!response.ok) throw Error(result.error||'Transferência não realizada.')
-      // Recarrega os dois leitos a partir do Supabase, sem reutilizar dados locais antigos.
-      removeAllLeitos()
+      for(const numero of [origem,destino]){
+        removeLeito(numero)
+        for(const chave of ['modified','pending','server-base'])localStorage.removeItem(`uti-painel:${chave}-${numero}`)
+      }
+      setEstadosLeitos(prev=>{const next={...prev};delete next[origem];delete next[destino];return next})
+      setLeitosCarregados(false)
       setLeitoAtivo(destino)
       setGeracao(v=>v+1)
+      setAvisoSalvamento(destinoOcupado?'Troca confirmada no banco. Atualizando os dois leitos.':'Transferência confirmada no banco. Atualizando os leitos.')
       setTransferenciaOrigem('')
       setTransferenciaDestino('')
     } catch(e) {setTransferenciaErro(e instanceof Error?e.message:'Falha na transferência')}
@@ -662,12 +669,12 @@ export function Painel() {
           <div className="min-w-0"><PremiumAccess /></div>
         {!somenteLeitura&&<section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
           <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos</h2>
-          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde a sincronização antes de transferir.</p>
+          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio: transfere. Destino ocupado: troca os dois pacientes.</p>
           <div className="flex flex-wrap items-center gap-1.5">
             <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>{n===10?'Isolamento':'Leito '+n}</option>)}</select>
             <span aria-hidden="true">→</span>
             <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>{n===10?'Isolamento':'Leito '+n}</option>)}</select>
-            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
+            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino||transferenciaOrigem===transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Atualizando...':'Transferir ou trocar'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>}
@@ -719,7 +726,7 @@ export function Painel() {
         <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="fixed bottom-5 left-4 z-30 hidden rounded-full bg-primary px-6 py-4 text-base font-bold text-primary-foreground shadow-lg lg:block">PENDÊNCIAS E PARECERES</button>
         {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
         <GuiaPacientes aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
-        <GuiaBuscarTodos aberta={buscarTodosAberta} onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional}/>
+        <GuiaBuscarTodos aberta={buscarTodosAberta} onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional} turno={plantao.turno} totalLeitos={LEITOS.length} leitosMontados={modoLeitos==='navegacao'?[leitoAtivo??leitoSelecionado??1]:LEITOS}/>
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto</span>
         <button type="button" onClick={()=>setBuscarTodosAberta(true)} className="fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 rounded-full border-2 border-primary bg-primary px-8 py-3 text-base font-extrabold text-primary-foreground shadow-xl lg:block">IR PARA</button>
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 hidden rounded-full bg-primary px-6 py-4 text-base font-bold text-primary-foreground shadow-lg lg:block">IR PARA LEITO</button>
