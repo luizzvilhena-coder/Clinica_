@@ -179,10 +179,8 @@ function DiuresePorPeso({s}:{s:LeitoState}){
 export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpen=false,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;mobileOpen?:boolean;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
  const s=dados as (DadosResumo&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;spo2Status?:string})|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
- const sinais:[string,string|undefined][]=[
-  ['Diurese',(s?.svdDebito||s?.p6Integracoes?.diureseMl)?(s?.svdDebito||s?.p6Integracoes?.diureseMl)+' ml':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined],
-  ['Balanço hídrico',s?.balanco],['Temperatura',s?.temp]
- ]
+ const diurese=(s?.svdDebito||s?.p6Integracoes?.diureseMl)?(s?.svdDebito||s?.p6Integracoes?.diureseMl)+' mL':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined
+ const temperatura=s?.tempStatus||(s?.febreSim?'Febre':s?.hipotermiaSim?'Hipotermia':s?.temp)
  const evolucaoResumo=montarResumoNarrativo(s)
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
@@ -196,7 +194,11 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
      <ValorSinal rotulo="Glicemia" estado={s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax} unidade=" mg/dL" exigeSelecao avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
      <ValorSinal rotulo="SpO₂" estado={s.spo2Status} min={s.spo2Min} max={s.spo2Max||s.spo2} unidade="%"/>
-     {sinais.map(([nome,valor])=><ValorSinal key={nome} rotulo={nome} estado={nome==='Temperatura'?(s.tempStatus||(s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':valor)):valor} avisos={nome==='Temperatura'?avisosExtremos('temperatura',undefined,valor):[]}/>)}
+    </div>
+    <div className="mt-1.5 grid min-w-0 grid-cols-3 gap-1.5">
+     <ValorSinal rotulo="Diurese" estado={diurese}/>
+     <ValorSinal rotulo="Balanço hídrico" estado={s.balanco}/>
+     <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
     </div>
     <DiuresePorPeso s={s}/>
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
@@ -215,8 +217,10 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
     <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
     <ValorSinal rotulo="Glicemia" estado={s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax} unidade=" mg/dL" exigeSelecao avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
     <ValorSinal rotulo="SpO₂" estado={s.spo2Status} min={s.spo2Min} max={s.spo2Max||s.spo2} unidade="%"/>
-    <ValorSinal rotulo="Temperatura" estado={s.tempStatus||(s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':s.temp)} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-    <ValorSinal rotulo="Diurese" estado={(s.svdDebito||s.p6Integracoes?.diureseMl)?(s.svdDebito||s.p6Integracoes?.diureseMl)+' mL':undefined}/>
+   </div><div className="mt-1.5 grid min-w-0 grid-cols-3 gap-1.5">
+    <ValorSinal rotulo="Diurese" estado={diurese}/>
+    <ValorSinal rotulo="Balanço hídrico" estado={s.balanco}/>
+    <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
    </div><DiuresePorPeso s={s}/></section>
    <CartaoLaboratorio mobile s={s}/>
    <CartaoCulturas mobile s={s}/>

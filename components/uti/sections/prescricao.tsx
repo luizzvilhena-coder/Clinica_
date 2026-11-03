@@ -186,7 +186,12 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
     const hospitalSalvo=typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||'').trim():''
     const hospitalAtual=(hospital||'').trim()
-    const hospitalDoGuia=hospitalSalvo||hospitalAtual||'LOCAL NÃO INFORMADO'
+    let hospitalDoGuia=hospitalSalvo||hospitalAtual
+    if(!hospitalDoGuia){
+      hospitalDoGuia=window.prompt('Informe o hospital do plantão para constar na prescrição:')?.trim()||''
+      if(!hospitalDoGuia)return false
+      window.localStorage.setItem('uti-painel:hospital',hospitalDoGuia)
+    }
     const setorDoGuia='UTI'
     try{
       downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,dataNascimento:s.dataNascimento,prontuario:s.prontuario,setor:setorDoGuia,data,hospital:hospitalDoGuia,profissional},lista)
