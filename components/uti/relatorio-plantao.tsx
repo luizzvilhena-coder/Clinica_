@@ -26,7 +26,7 @@ const linhaLabOrganizada=(s:LeitoState)=>{
   const tendencia=labTrend(valor,anterior[key])
   return label+' '+valor+(tendencia==='up'?' ↑':tendencia==='down'?' ↓':'')
  }).filter(Boolean)
- return itens.join(' / ') || linhaLab(s)
+ return itens.join(' / ') || linhaLab(s,'')
 }
 const linhaImagem=(s:LeitoState)=>{
  const tcs=[['TC crânio',s.tc.cranio],['TC tórax',s.tc.torax],['TC abdômen',s.tc.abdomen]].filter(([,r])=>(r as any).on).map(([n,r])=>`${n} ${dataCurta((r as any).data)}`)
