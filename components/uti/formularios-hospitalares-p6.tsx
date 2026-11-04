@@ -153,7 +153,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const [buscas, setBuscas] = useState<Record<string,string>>({})
   const automaticos = {...valoresAutomaticos(modelo, idadePaciente, dataHoje, dataAdmissao, setor),...dadosAutomaticos,...Object.fromEntries(config.nomes.map((nome,indice)=>[nome,modelo==='controlados' && indice>0?'':nomePaciente]))}
   const alterarCampo=(nome:string,valor:string)=>{if(modelo!=='controlados'&&config.nomes.includes(nome))config.nomes.forEach(chave=>onChange(chave,valor));else onChange(nome,valor)}
-  const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
+  const valorCampo=(nome:string)=>{const secundario=modelo==='controlados'&&config.nomes.slice(1).includes(nome);const salvo=Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||'';return secundario&&salvo===nomePaciente?'':salvo}
   const campoMedicamento=(nome:string)=>modelo==='antimicrobiano'?nome==='Medicamento':modelo==='controlados'&&/^Medicamento(?:_[2-6])?$/.test(nome)
   const valorSecao=(secao:SecaoSumario)=>Object.prototype.hasOwnProperty.call(valores,'secao:'+secao.chave)
     ? valores['secao:'+secao.chave]
@@ -320,7 +320,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     </div>}
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogo.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
+      <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>{const camposSalvar={...automaticos,...valores};if(modelo==='controlados')config.nomes.slice(1).forEach(nome=>{if(camposSalvar[nome]===nomePaciente)camposSalvar[nome]=''});onSave(camposSalvar)}} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
       <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
     </div>
     {avisoSalvamento&&<p role={avisoSalvamento.includes('AINDA NÃO')?'alert':'status'} className={'mt-2 rounded border p-2 text-sm font-bold '+(avisoSalvamento.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{avisoSalvamento}</p>}
