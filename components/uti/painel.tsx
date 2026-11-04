@@ -20,7 +20,6 @@ import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
 import { PendenciasPopup } from './pendencias-popup'
 import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
-import { NovoPainelButton } from './novo-painel-button'
 import { ResgatarPaciente } from './resgatar-paciente'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
@@ -623,22 +622,7 @@ export function Painel() {
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
               {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-white/15 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
               <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
-              {!somenteLeitura&&<div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
-                onConfirm={async () => {
-                  const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
-                  if(!current.ok)throw new Error('Não foi possível verificar a versão do painel.')
-                  const {geracao:epoch}=await current.json()
-                  const params=new URLSearchParams({todos:'1',geracao:String(epoch),hospital,data:plantao.data,turno:plantao.turno})
-                  const response=await fetch('/api/leito?'+params.toString(),{method:'DELETE',cache:'no-store'})
-                  if(!response.ok)throw new Error('O painel foi alterado em outro dispositivo ou o histórico não pôde ser salvo. Nada foi apagado deste aparelho.')
-                  removeAllLeitos()
-                  setLeitoAtivo(null)
-                  setNavegador(false)
-                  setResumo(null)
-                  setIniciaisAtivas('')
-                  setGeracao((g) => g + 1)
-                }}
-              /></div>}
+
             </div>
           </div>
           <div className="mt-1.5 sm:hidden">
