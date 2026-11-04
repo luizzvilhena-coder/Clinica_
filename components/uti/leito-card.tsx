@@ -14,6 +14,7 @@ import {
   type LeitoState,
 } from '@/lib/uti'
 import { Desfecho } from './sections/desfecho'
+import { ExportarCasoGemini } from './exportar-caso-gemini'
 import { ProtocolosMacedo } from './protocolos-macedo'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6, ImportadorExtratorP6 } from './documentos-prontuario-p6'
@@ -886,6 +887,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </div>
         </details>
         </div>
+
+        {premium && <ExportarCasoGemini s={s} />}
 
         <div className="mb-2 grid grid-cols-3 gap-1.5">
           <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
