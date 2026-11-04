@@ -45,12 +45,16 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   if(line)lines.push(line)
   return lines.length?lines:['—']
  }
- type L={t:string;b:boolean;lab?:boolean;accent?:boolean}
+ type L={t:string;b:boolean;lab?:boolean;accent?:boolean;table?:string[][]}
  const prepared=beds.map(b=>({title:b.title.toLocaleUpperCase('pt-BR'),cols:b.columns.map(c=>{
   const lines:L[]=[]
   let inLab=false
   let inAccent=false
   for(const e of c.entries){
+   if(e.label==='__TABELA_SINAIS_VAZIOS__'){
+    try{lines.push({t:'',b:false,table:JSON.parse(e.text) as string[][]})}catch{lines.push({t:'',b:false,table:[]})}
+    continue
+   }
    if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=e.label.toLowerCase()==='prescrição'}
    // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
    if(e.label&&lines.length&&c.title.toLocaleUpperCase('pt-BR')!=='IDENTIFICAÇÃO')lines.push({t:'',b:false})
@@ -62,7 +66,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
  })}))
  const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
  const headerH=24,blockHeader=43,bottom=18
- const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
+ const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.reduce((total,line)=>total+(line.table?(line.table.length+1):1),0)))
  let current:typeof pages[number]=[],used=headerH
  for(const bed of prepared){
   const count=countLines(bed)
@@ -105,7 +109,26 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     ctx.fillStyle='#12283e';ctx.font=font(true,10)
     ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
     let y=top+56
-    for(const l of col.lines){if(l.t){
+    for(const l of col.lines){
+     if(l.table){
+      const rows=[['CONTROLE','MÍNIMA','MÁXIMA'],...l.table]
+      const rowH=Math.max(14,block.lineH+2)
+      const top=y-11
+      const totalH=rows.length*rowH
+      const c1=cw*.50,c2=cw*.25
+      ctx.fillStyle='#fff';ctx.fillRect(x,top,cw,totalH)
+      ctx.strokeStyle='#7d9692';ctx.lineWidth=1;ctx.strokeRect(x,top,cw,totalH)
+      ctx.beginPath();ctx.moveTo(x+c1,top);ctx.lineTo(x+c1,top+totalH);ctx.moveTo(x+c1+c2,top);ctx.lineTo(x+c1+c2,top+totalH)
+      for(let ri=1;ri<rows.length;ri++){ctx.moveTo(x,top+ri*rowH);ctx.lineTo(x+cw,top+ri*rowH)}
+      ctx.stroke()
+      rows.forEach((row,ri)=>row.forEach((cell,ci)=>{
+       ctx.fillStyle=ri===0?'#e6f0fb':'#171717';ctx.font=font(ri===0,ri===0?8:8)
+       ctx.fillText(String(cell||''),x+(ci===0?4:ci===1?c1+4:c1+c2+4),top+ri*rowH+10)
+      }))
+      y+=totalH
+      continue
+     }
+     if(l.t){
       if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,block.lineH+2)}
       ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:l.lab?9:11);ctx.fillText(l.t,x+5,y)
       // Sublinha em vermelho os indicadores laboratoriais no texto corrido.
@@ -126,7 +149,9 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
         ctx.stroke()
        }
       }
-     }y+=block.lineH}
+     }
+     y+=block.lineH
+    }
    })
   }
   const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])
