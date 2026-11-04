@@ -71,6 +71,7 @@ const resumoPrescricao=(s:LeitoState)=>{
   seen.add(key);return true
  })
 }
+const tabelaSinaisVazios=()=>`<table class="tabela-sinais-vazios"><thead><tr><th>CONTROLE</th><th>MÍNIMA</th><th>MÁXIMA</th></tr></thead><tbody>${['FREQUÊNCIA CARDÍACA','PRESSÃO ARTERIAL','SATURAÇÃO DE O₂','FREQUÊNCIA RESPIRATÓRIA','GLICEMIA','DIURESE','BALANÇO HÍDRICO','HEMODIÁLISE (SIM/NÃO)','SNE / SNG','DRENOS — DÉBITO','SONDA — DÉBITO'].map(nome=>`<tr><td>${nome}</td><td></td><td></td></tr>`).join('')}</tbody></table>`
 const sinaisResumo=(s:LeitoState)=>{
  const estados=(v:string)=>{
   const t=v.toLocaleLowerCase('pt-BR')
@@ -122,7 +123,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>CLCR COCKCROFT-GAULT</b><p class="linha">${clcr===null?'IDADE, PESO OU CREATININA PENDENTES':e(clcr.toFixed(1).replace('.',',')+' mL/min (estimativa)')}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Especialidades</b>${ul(especialistas)}<b>Pendências</b>${ul(pend)}<b>Plano de cuidado</b>${ul(metas)}<b>Sinais vitais</b>${ul(sinaisResumo(s).map(([k,v])=>k+" — "+v))}</div>
+ <div class="col"><h3>Pendências / Metas</h3><b>Especialidades</b>${ul(especialistas)}<b>Pendências</b>${ul(pend)}<b>Plano de cuidado</b>${ul(metas)}<b>Sinais vitais</b>${tabelaSinaisVazios()}</div>
  <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
@@ -135,6 +136,11 @@ export function montarPassagem(hoje:string,setor:string,premium=false):PassagemE
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
+    const tabela=col.querySelector('table.tabela-sinais-vazios')
+    if(tabela){
+      const rows=Array.from(tabela.querySelectorAll('tbody tr')).map(row=>Array.from(row.querySelectorAll('th,td')).map(cell=>cell.textContent?.trim()||''))
+      entries.push({label:'__TABELA_SINAIS_VAZIOS__',text:JSON.stringify(rows)})
+    }
     let label=''
     for(const el of Array.from(col.querySelectorAll('b,p,li'))){
      const text=el.textContent?.trim()||''
