@@ -493,8 +493,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       localStorage.setItem('uti-painel:modified-'+numero,String(modifiedAt))
     }catch{}
     if(!dirtyRef.current)return
-    const timer=window.setTimeout(()=>{void sincronizarLeito()},500)
-    return()=>window.clearTimeout(timer)
+    // O salvamento começa imediatamente após cada alteração. A consulta de
+    // versão continua sendo feita dentro de sincronizarLeito para impedir
+    // conflito entre dispositivos, mas não há debounce artificial na tela.
+    void sincronizarLeito()
   },[numero,s,savedAt,modifiedAt,sincronizarLeito])
 
   useEffect(()=>{
