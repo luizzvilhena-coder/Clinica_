@@ -76,10 +76,10 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  return <section className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+  return <section aria-label="Gemini — interpretação clínica do leito" className="my-4 rounded-xl border-2 border-violet-500 bg-violet-500/10 p-4 shadow-md">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><strong className="text-sm">Interpretar caso no Gemini</strong><p className="text-xs text-muted-foreground">Área Premium: reúne os dados deste leito em um arquivo único. Não altera o prontuário.</p></div>
-      <button type="button" className="rounded-md border border-primary px-3 py-2 text-xs font-bold" onClick={preparar}>Preparar caso completo</button>
+      <div><strong className="text-base font-extrabold text-violet-800 dark:text-violet-200">✦ INTERPRETAR CASO NO GEMINI</strong><p className="text-xs text-muted-foreground">Área Premium • Um arquivo clínico completo • Sem alterar ou salvar no prontuário.</p></div>
+      <button type="button" className="min-h-12 w-full rounded-lg bg-violet-700 px-4 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-violet-800 sm:w-auto" onClick={preparar}>✦ PREPARAR CASO PARA O GEMINI</button>
     </div>
     {aberto && <div className="mt-3 space-y-2">
       <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Os campos de identificação são omitidos, mas HDA, evolução e outros textos livres podem conter nomes, datas, locais ou detalhes que identifiquem o paciente. Revise e remova esses dados antes de utilizar um serviço externo. Só a idade não garante anonimização.</p>
