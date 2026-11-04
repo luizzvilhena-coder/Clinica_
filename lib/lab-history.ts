@@ -6,7 +6,7 @@ export const LAB_FIELDS = [
   ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco)\b/i],
   ['plaquetas','PLAQ',/\b(?:plaquetas?|plaq)\b/i],
   ['creat','CR',/\b(?:creatinina|creat|cr)\b/i],
-  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ur)\b/i],
+  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ur|u)\b/i],
   ['sodio','NA',/\b(?:s[oó]dio|na)\b/i],
   ['potassio','K',/\b(?:pot[aá]ssio|k)\b/i],
   ['magnesio','MG',/\b(?:magn[eé]sio|mg)\b/i],
@@ -23,15 +23,14 @@ export type LabSnapshot = { date:string; values:LabValues; text:string }
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const tokens=text.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
-  for(const token of tokens){
-    for(const [key,,alias] of LAB_FIELDS){
-      const match=alias.exec(token)
-      if(!match)continue
-      const after=token.slice(match.index+match[0].length)
-      const number=/^\s*(?:[:=\-]\s*)?([+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?)/.exec(after)
-      if(number)result[key]=number[1]
-    }
+  // Read each labeled value independently, including multiple exams on a single line.
+  // Require a full alias followed by a numeric result to avoid partial-word matches.
+  for(const [key,,alias] of LAB_FIELDS){
+    const matcher=new RegExp(
+      alias.source + String.raw`\s*(?:[:=–—-]\s*)?([+-]?\d{1,3}(?:\.\d{3})+(?:,\d+)?|[+-]?\d+(?:[.,]\d+)?)`,
+      'gi'
+    )
+    for(const match of text.matchAll(matcher))result[key]=match[1]
   }
   return result
 }
