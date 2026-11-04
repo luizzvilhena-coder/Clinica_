@@ -131,7 +131,6 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
      if(l.t){
       if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,block.lineH+2)}
       ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:l.lab?9:11);ctx.fillText(l.t,x+5,y)
-      }
      }
      y+=block.lineH
     }
