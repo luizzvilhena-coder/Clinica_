@@ -151,8 +151,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const [mensagem, setMensagem] = useState('')
   const [gerando, setGerando] = useState(false)
   const [buscas, setBuscas] = useState<Record<string,string>>({})
-  const automaticos = {...valoresAutomaticos(modelo, idadePaciente, dataHoje, dataAdmissao, setor),...dadosAutomaticos,...Object.fromEntries(config.nomes.map(nome=>[nome,nomePaciente]))}
-  const alterarCampo=(nome:string,valor:string)=>{if(config.nomes.includes(nome))config.nomes.forEach(chave=>onChange(chave,valor));else onChange(nome,valor)}
+  const automaticos = {...valoresAutomaticos(modelo, idadePaciente, dataHoje, dataAdmissao, setor),...dadosAutomaticos,...Object.fromEntries(config.nomes.map((nome,indice)=>[nome,modelo==='controlados' && indice>0?'':nomePaciente]))}
+  const alterarCampo=(nome:string,valor:string)=>{if(modelo!=='controlados'&&config.nomes.includes(nome))config.nomes.forEach(chave=>onChange(chave,valor));else onChange(nome,valor)}
   const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
   const campoMedicamento=(nome:string)=>modelo==='antimicrobiano'?nome==='Medicamento':modelo==='controlados'&&/^Medicamento(?:_[2-6])?$/.test(nome)
   const valorSecao=(secao:SecaoSumario)=>Object.prototype.hasOwnProperty.call(valores,'secao:'+secao.chave)
@@ -256,7 +256,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
 
   return <div className="mt-3 rounded-lg border border-primary/30 p-3">
     <h3 className="text-sm font-bold">{config.titulo} — HUMBERTO MARADEI PEREIRIA</h3>
-    <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos ao lado ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos ao lado ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias: a primeira recebe o paciente atual; as demais ficam sem nome para você escolher/preencher outro paciente e leito, mantendo data e médico.</p>
     <div className="mt-3 grid min-w-0 gap-3 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
     <div className="min-w-0">
     {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="mt-2 rounded-md border bg-background p-2">
@@ -268,6 +268,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           if (secao) return <label key={secao.chave} className="text-sm font-semibold sm:col-span-2">{secao.titulo}
             <textarea className="mt-1 w-full resize-y rounded-md border bg-background px-2 py-2 text-base" rows={Math.min(7,Math.max(3,secao.campos.length))} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} placeholder="Escreva livremente; o PDF distribui o texto nas linhas desta seção." />
           </label>
+          if (modelo === 'controlados' && config.nomes.includes(campo.nome)) return null
           if (campo.tipo === 'marcacao') return <label key={campo.nome} className="flex items-center gap-2 rounded border px-2 py-2 text-sm">
             <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => onChange(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
           </label>
@@ -305,9 +306,18 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           })}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">O nome do paciente é atualizado em todas as vias. Cada medicação dos controlados mantém seus próprios campos. O PDF baixado continua editável.</p>
+      <p className="text-xs text-muted-foreground">Na receita de controlados, a primeira via usa o paciente atual. As vias 2 a 6 podem receber nomes diferentes, ou permanecer em branco, sem alterar a data e o médico. Cada medicação e cada leito permanecem independentes por via. O PDF baixado continua editável.</p>
     </section>
     </div>
+    {modelo==='controlados'&&<div className="mt-3 rounded-md border border-primary/30 bg-primary/5 p-3">
+      <p className="text-sm font-semibold">Paciente e leito por via</p>
+      <p className="mt-1 text-xs text-muted-foreground">A via 1 fica vinculada ao paciente atual. Nas vias seguintes, informe o paciente e ajuste o campo de leito/setor correspondente; a data e o médico permanecem iguais.</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {config.nomes.map((nome,indice)=><label key={nome} className="text-sm font-semibold">{indice===0?'Via 1 — paciente atual':`Via ${indice+1} — outro paciente (opcional)`}
+          <input className="mt-1 w-full rounded-md border bg-background px-2 py-2 text-base" value={valorCampo(nome)} onChange={e=>alterarCampo(nome,e.target.value)} placeholder={indice===0?nomePaciente:'Nome completo'} />
+        </label>)}
+      </div>
+    </div>}
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogo.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
