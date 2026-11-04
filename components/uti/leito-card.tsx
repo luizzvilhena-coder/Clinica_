@@ -13,6 +13,7 @@ import {
   type LeitoState,
 } from '@/lib/uti'
 import { Checkout } from './sections/checkout'
+import { ExportacaoIaClinica } from './exportacao-ia-clinica'
 import { Desfecho } from './sections/desfecho'
 import { TTL_MS, formatRemaining, loadLeito, normalizeLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { cn } from '@/lib/utils'
@@ -360,6 +361,7 @@ export function LeitoCard({ numero, hoje, hospital, turno, active, onToggle, onJ
             </div>
           </div>
         </div>}
+        <div className="mb-3"><ExportacaoIaClinica s={s} /></div>
         <div className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-2 pb-3 md:gap-3 lg:gap-4 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0">
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-primary/35 bg-muted/25"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">1. Identificação</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /></div></details>
           <details id={`leito-${numero}-topico-2`} className="min-w-0 scroll-mt-24 rounded-lg border-l-[3px] border-l-sky-500/70 bg-sky-500/[0.07] dark:bg-sky-400/[0.09]"><summary className="cursor-pointer px-3 py-3 text-sm font-semibold">2. Terapias</summary><div className="px-1 pb-2"><Terapias {...sectionProps} /></div></details>
