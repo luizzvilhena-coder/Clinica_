@@ -65,7 +65,21 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
   const [aberto, setAberto] = useState(false)
   const [texto, setTexto] = useState('')
   const [revisado, setRevisado] = useState(false)
-  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setAberto(true) }
+  const [copiado, setCopiado] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setCopiado(false); setAviso(''); setAberto(true) }
+  const copiarCaso = async () => {
+    if (!revisado) return
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Área de transferência indisponível')
+      await navigator.clipboard.writeText(texto)
+      setCopiado(true)
+      setAviso('Caso completo copiado. Abra o Gemini, toque na caixa de mensagem e use Colar para enviar tudo de uma vez.')
+    } catch {
+      setCopiado(false)
+      setAviso('Não foi possível copiar neste navegador. Baixe o arquivo único e anexe-o no Gemini.')
+    }
+  }
   const baixar = () => {
     if (!revisado) return
     const arquivo = new Blob([texto], { type: 'text/plain;charset=utf-8' })
@@ -83,14 +97,16 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
     </div>
     {aberto && <div className="mt-3 space-y-2">
       <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Os campos de identificação são omitidos, mas HDA, evolução e outros textos livres podem conter nomes, datas, locais ou detalhes que identifiquem o paciente. Revise e remova esses dados antes de utilizar um serviço externo. Só a idade não garante anonimização.</p>
-      <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false) }} />
+      <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('') }} />
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={revisado} onChange={e => setRevisado(e.target.checked)}/> Revisei e retirei dados identificáveis e confirmei que posso compartilhar esse conteúdo com o serviço externo.</label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!revisado} onClick={baixar} className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">Baixar arquivo único</button>
-        <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" className="rounded-md border px-3 py-2 text-xs font-bold">Abrir Gemini</a>
-        <button type="button" className="rounded-md border px-3 py-2 text-xs" onClick={()=>{setAberto(false);setRevisado(false)}}>Fechar</button>
+        <button type="button" disabled={!revisado} onClick={()=>void copiarCaso()} className="min-h-11 rounded-lg bg-violet-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">1. COPIAR CASO COMPLETO</button>
+        <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" aria-disabled={!copiado} onClick={e=>{if(!copiado)e.preventDefault()}} className={copiado?'inline-flex min-h-11 items-center rounded-lg border-2 border-violet-500 bg-background px-4 py-3 text-xs font-bold':'pointer-events-none inline-flex min-h-11 items-center rounded-lg border px-4 py-3 text-xs font-bold opacity-40'}>2. ABRIR GEMINI E COLAR</a>
+        <button type="button" disabled={!revisado} onClick={baixar} className="rounded-md border px-3 py-2 text-xs font-bold disabled:opacity-40">Ou baixar arquivo único</button>
+        <button type="button" className="rounded-md border px-3 py-2 text-xs" onClick={()=>{setAberto(false);setRevisado(false);setCopiado(false);setAviso('')}}>Fechar</button>
       </div>
-      <p className="text-[11px] text-muted-foreground">Anexe o arquivo ao Gemini. O navegador não permite anexar automaticamente arquivos ao site do Gemini sem uma integração oficial.</p>
+      {aviso && <p role="status" className="rounded-md border border-violet-500/40 bg-background p-2 text-xs font-semibold">{aviso}</p>}
+      <p className="text-[11px] text-muted-foreground">No Gemini, toque no campo da conversa, escolha Colar e envie. Não há envio automático pelo site do Gemini: se preferir, baixe e anexe o arquivo único.</p>
     </div>}
   </section>
 }
