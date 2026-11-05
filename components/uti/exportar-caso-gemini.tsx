@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { LeitoState } from '@/lib/uti'
+import { PROMPT_DISCUSSAO_CLINICA } from '@/lib/prompt-discussao-clinica'
 
 // Apenas leitura: não modifica s nem chama as rotinas de salvamento.
 const grupos: Array<[string, string[]]> = [
@@ -44,7 +45,7 @@ function construirCaso(s: LeitoState): string {
   const dados = s as unknown as Record<string, unknown>
   const partes = [
     'CASO CLÍNICO PARA DISCUSSÃO — REVISAR IDENTIFICADORES ANTES DO ENVIO',
-    'Interprete criticamente o caso como apoio à decisão médica. Apresente síntese e linha temporal, hipóteses diferenciais com evidências, problemas prioritários, avaliação das condutas e antibióticos, riscos, exames adicionais úteis e dúvidas relevantes. Não invente dados ausentes; explicite incertezas e contraindicações. A decisão clínica permanece com o médico.',
+    PROMPT_DISCUSSAO_CLINICA,
     '',
     'IDADE: ' + (s.idade?.trim() || 'não informada'),
     'SEXO: ' + (s.sexo || 'não informado'),
@@ -67,7 +68,23 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
   const [revisado, setRevisado] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const [aviso, setAviso] = useState('')
-  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setCopiado(false); setAviso(''); setAberto(true) }
+  const [analisando, setAnalisando] = useState(false)
+  const [analise, setAnalise] = useState('')
+  const [erroAnalise, setErroAnalise] = useState('')
+  const [tokens, setTokens] = useState<{input_tokens?:number;output_tokens?:number}|null>(null)
+  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setAberto(true) }
+  const analisar = async () => {
+    if(!revisado || analisando)return
+    setAnalisando(true); setAnalise(''); setErroAnalise(''); setTokens(null)
+    try {
+      const r=await fetch('/api/discussao-clinica',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({caso:texto,revisado:true}),cache:'no-store'})
+      const data=await r.json()
+      if(!r.ok)throw new Error(data.error||'Erro ao analisar o caso')
+      if(!data.texto)throw new Error('Sem texto de resposta')
+      setAnalise(data.texto);setTokens(data.usage)
+    }catch(e){setErroAnalise(e instanceof Error?e.message:'Falha de conexão')}
+    finally{setAnalisando(false)}
+  }
   const copiarCaso = async () => {
     if (!revisado) return
     try {
@@ -97,14 +114,22 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
     </div>
     {aberto && <div className="mt-3 space-y-2">
       <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Os campos de identificação são omitidos, mas HDA, evolução e outros textos livres podem conter nomes, datas, locais ou detalhes que identifiquem o paciente. Revise e remova esses dados antes de utilizar um serviço externo. Só a idade não garante anonimização.</p>
-      <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('') }} />
+      <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('');setAnalise('');setErroAnalise('');setTokens(null) }} />
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={revisado} onChange={e => setRevisado(e.target.checked)}/> Revisei e retirei dados identificáveis e confirmei que posso compartilhar esse conteúdo com o serviço externo.</label>
       <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!revisado||analisando} onClick={()=>void analisar()} className="min-h-11 rounded-lg bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">{analisando?"ANALISANDO...":"ANALISAR COM GPT SOL — AQUI NO LEITO"}</button>
         <button type="button" disabled={!revisado} onClick={()=>void copiarCaso()} className="min-h-11 rounded-lg bg-violet-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">1. COPIAR CASO COMPLETO</button>
         <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" aria-disabled={!copiado} onClick={e=>{if(!copiado)e.preventDefault()}} className={copiado?'inline-flex min-h-11 items-center rounded-lg border-2 border-violet-500 bg-background px-4 py-3 text-xs font-bold':'pointer-events-none inline-flex min-h-11 items-center rounded-lg border px-4 py-3 text-xs font-bold opacity-40'}>2. ABRIR GEMINI E COLAR</a>
         <button type="button" disabled={!revisado} onClick={baixar} className="rounded-md border px-3 py-2 text-xs font-bold disabled:opacity-40">Ou baixar arquivo único</button>
         <button type="button" className="rounded-md border px-3 py-2 text-xs" onClick={()=>{setAberto(false);setRevisado(false);setCopiado(false);setAviso('')}}>Fechar</button>
       </div>
+      {erroAnalise && <p role="alert" className="rounded border border-red-500 p-3 text-sm text-red-700">{erroAnalise}</p>}
+      {analise && <section aria-label="Discussão clínica com GPT" className="space-y-2 rounded-lg border border-emerald-500 bg-background p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>Discussão clínica — GPT-6.1 Sol</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>void navigator.clipboard.writeText(analise)}>Copiar análise</button></div>
+        <div className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-sm leading-relaxed">{analise}</div>
+        {tokens && <p className="text-xs text-muted-foreground">Tokens de entrada: {tokens.input_tokens??'—'} • saída: {tokens.output_tokens??'—'}. Cobrança conforme API.</p>}
+        <p className="text-xs text-muted-foreground">Discussão complementar: nenhuma informação é salva automaticamente no prontuário.</p>
+      </section>}
       {aviso && <p role="status" className="rounded-md border border-violet-500/40 bg-background p-2 text-xs font-semibold">{aviso}</p>}
       <p className="text-[11px] text-muted-foreground">No Gemini, toque no campo da conversa, escolha Colar e envie. Não há envio automático pelo site do Gemini: se preferir, baixe e anexe o arquivo único.</p>
     </div>}
