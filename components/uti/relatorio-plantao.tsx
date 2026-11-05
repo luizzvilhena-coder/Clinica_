@@ -141,11 +141,11 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  </div></section>`
 }
 export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
-export function montarPassagem(hoje:string,setor:string,premium=false):PassagemEditavel{
+export function montarPassagem(hoje:string,setor:string,premium=false,states?:Record<number,LeitoState>):PassagemEditavel{
   const beds=Array.from({length:10},(_,i)=>{
-   const stored=loadLeito(i+1)
-   if(!stored)return null
-   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor,premium),'text/html')
+   const data=states?states[i+1]??null:loadLeito(i+1)?.data??null
+   if(!data)return null
+   const doc=new DOMParser().parseFromString(bloco(i+1,data,hoje,setor,premium),'text/html')
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
