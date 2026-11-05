@@ -162,7 +162,7 @@ export function montarPassagem(hoje:string,setor:string,premium=false,states?:Re
     }
     return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
    })
-   return {title:('Leito '+String(i+1).padStart(2,'0')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
+   return {title:('Leito '+String(i+1).padStart(2,'0')+(data.nomeCompleto?' — '+sentence(data.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
   return beds
 }

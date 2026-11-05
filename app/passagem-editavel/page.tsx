@@ -83,6 +83,8 @@ export default function PassagemEditavelPage(){
    const iniciar=async()=>{
      const q=new URLSearchParams(window.location.search)
      const nova=q.get('nova')==='1'
+     const erroAbertura=q.get('erro')||''
+     if(erroAbertura)setErro(erroAbertura)
      let semente:Doc|null=null
      const k=q.get('semente')||''
      if(k.startsWith('p6-passagem-semente-')){
