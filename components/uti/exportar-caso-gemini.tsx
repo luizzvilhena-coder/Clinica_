@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { LeitoState } from '@/lib/uti'
 import { PROMPT_DISCUSSAO_CLINICA } from '@/lib/prompt-discussao-clinica'
 
@@ -62,7 +62,8 @@ function construirCaso(s: LeitoState): string {
   return partes.join('\n')
 }
 
-export function ExportarCasoGemini({ s }: { s: LeitoState }) {
+type RegistroIA={id:string;leito:number;origem:'openai'|'gemini';modelo:string;analise:string;criado_em:string}
+export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number }) {
   const [aberto, setAberto] = useState(false)
   const [texto, setTexto] = useState('')
   const [revisado, setRevisado] = useState(false)
@@ -72,16 +73,48 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
   const [analise, setAnalise] = useState('')
   const [erroAnalise, setErroAnalise] = useState('')
   const [tokens, setTokens] = useState<{input_tokens?:number;output_tokens?:number}|null>(null)
-  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setAberto(true) }
+  const [registros,setRegistros] = useState<RegistroIA[]>([])
+  const [carregando,setCarregando]=useState(false)
+  const [statusSalvamento,setStatusSalvamento]=useState('')
+  const [geminiResposta,setGeminiResposta]=useState('')
+  const [salvandoGemini,setSalvandoGemini]=useState(false)
+  const identificacao = {nomeCompleto:s.nomeCompleto||'',dataNascimento:s.dataNascimento||'',prontuario:s.prontuario||''}
+  const identificacaoPronta = !!identificacao.nomeCompleto.trim() && !!(identificacao.dataNascimento.trim()||identificacao.prontuario.trim())
+  const carregarHistorico = async () => {
+    if(!identificacaoPronta){setRegistros([]);return}
+    setCarregando(true)
+    try{
+      const qs=new URLSearchParams(identificacao)
+      const r=await fetch('/api/discussoes-clinicas?'+qs.toString(),{cache:'no-store'})
+      const j=await r.json()
+      if(!r.ok)throw new Error(j.error||'Falha ao consultar histórico')
+      setRegistros(Array.isArray(j.registros)?j.registros:[])
+    }catch(e){setErroAnalise(e instanceof Error?e.message:'Falha ao buscar histórico')}
+    finally{setCarregando(false)}
+  }
+  useEffect(()=>{if(aberto)void carregarHistorico()},[aberto,s.nomeCompleto,s.dataNascimento,s.prontuario])
+  const salvarGemini=async()=>{
+    if(!identificacaoPronta||!geminiResposta.trim())return
+    setSalvandoGemini(true);setStatusSalvamento('')
+    try{
+      const r=await fetch('/api/discussoes-clinicas',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({identificacao,leito:numero,origem:'gemini',analise:geminiResposta}),cache:'no-store'})
+      const j=await r.json()
+      if(!r.ok||!j.ok)throw new Error(j.error||'Salvamento não confirmado')
+      setGeminiResposta('');setStatusSalvamento('Resposta Gemini confirmada no Supabase.');await carregarHistorico()
+    }catch(e){setStatusSalvamento((e instanceof Error?e.message:'Erro')+' — mantenha a resposta copiada até salvar.')}
+    finally{setSalvandoGemini(false)}
+  }
+  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setStatusSalvamento(''); setAberto(true) }
   const analisar = async () => {
     if(!revisado || analisando)return
+    if(!identificacaoPronta){setErroAnalise('Informe nome completo e data de nascimento ou prontuário para garantir salvamento no Supabase.');return}
     setAnalisando(true); setAnalise(''); setErroAnalise(''); setTokens(null)
     try {
-      const r=await fetch('/api/discussao-clinica',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({caso:texto,revisado:true}),cache:'no-store'})
+      const r=await fetch('/api/discussao-clinica',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({caso:texto,revisado:true,identificacao,leito:numero}),cache:'no-store'})
       const data=await r.json()
       if(!r.ok)throw new Error(data.error||'Erro ao analisar o caso')
       if(!data.texto)throw new Error('Sem texto de resposta')
-      setAnalise(data.texto);setTokens(data.usage)
+      setAnalise(data.texto);setTokens(data.usage);setStatusSalvamento(data.salvo?'Análise confirmada no Supabase.':(data.avisoSalvamento||'Não foi possível confirmar o salvamento; copie a resposta.'));if(data.salvo)void carregarHistorico()
     }catch(e){setErroAnalise(e instanceof Error?e.message:'Falha de conexão')}
     finally{setAnalisando(false)}
   }
@@ -117,12 +150,14 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
       <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('');setAnalise('');setErroAnalise('');setTokens(null) }} />
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={revisado} onChange={e => setRevisado(e.target.checked)}/> Revisei e retirei dados identificáveis e confirmei que posso compartilhar esse conteúdo com o serviço externo.</label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!revisado||analisando} onClick={()=>void analisar()} className="min-h-11 rounded-lg bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">{analisando?"ANALISANDO...":"ANALISAR COM GPT SOL — AQUI NO LEITO"}</button>
+        <button type="button" disabled={!revisado||analisando||!identificacaoPronta} onClick={()=>void analisar()} className="min-h-11 rounded-lg bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">{analisando?"ANALISANDO...":"ANALISAR COM GPT SOL — AQUI NO LEITO"}</button>
         <button type="button" disabled={!revisado} onClick={()=>void copiarCaso()} className="min-h-11 rounded-lg bg-violet-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">1. COPIAR CASO COMPLETO</button>
         <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" aria-disabled={!copiado} onClick={e=>{if(!copiado)e.preventDefault()}} className={copiado?'inline-flex min-h-11 items-center rounded-lg border-2 border-violet-500 bg-background px-4 py-3 text-xs font-bold':'pointer-events-none inline-flex min-h-11 items-center rounded-lg border px-4 py-3 text-xs font-bold opacity-40'}>2. ABRIR GEMINI E COLAR</a>
         <button type="button" disabled={!revisado} onClick={baixar} className="rounded-md border px-3 py-2 text-xs font-bold disabled:opacity-40">Ou baixar arquivo único</button>
         <button type="button" className="rounded-md border px-3 py-2 text-xs" onClick={()=>{setAberto(false);setRevisado(false);setCopiado(false);setAviso('')}}>Fechar</button>
       </div>
+      {!identificacaoPronta&&<p className="rounded border border-amber-500 p-2 text-xs">Para salvar com segurança, preencha na Identificação o nome completo e a data de nascimento ou o prontuário. Não é possível vincular apenas pelo leito.</p>}
+      {statusSalvamento&&<p role="status" className="rounded border border-sky-500 p-2 text-xs font-bold">{statusSalvamento}</p>}
       {erroAnalise && <p role="alert" className="rounded border border-red-500 p-3 text-sm text-red-700">{erroAnalise}</p>}
       {analise && <section aria-label="Discussão clínica com GPT" className="space-y-2 rounded-lg border border-emerald-500 bg-background p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><strong>Discussão clínica — GPT-6.1 Sol</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>void navigator.clipboard.writeText(analise)}>Copiar análise</button></div>
@@ -130,6 +165,16 @@ export function ExportarCasoGemini({ s }: { s: LeitoState }) {
         {tokens && <p className="text-xs text-muted-foreground">Tokens de entrada: {tokens.input_tokens??'—'} • saída: {tokens.output_tokens??'—'}. Cobrança conforme API.</p>}
         <p className="text-xs text-muted-foreground">Discussão complementar: nenhuma informação é salva automaticamente no prontuário.</p>
       </section>}
+      <section className="rounded-lg border bg-background p-3 space-y-2" aria-label="Histórico de análises clínicas">
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Histórico de análises — Supabase</strong><button type="button" onClick={()=>void carregarHistorico()} disabled={carregando||!identificacaoPronta} className="rounded border px-2 py-1 text-xs disabled:opacity-50">{carregando?'Consultando...':'Atualizar histórico'}</button></div>
+        {registros.length===0?<p className="text-xs text-muted-foreground">Nenhuma análise salva encontrada para esta identificação.</p>:registros.map(reg=><details key={reg.id} className="rounded border p-2"><summary className="cursor-pointer text-xs font-bold">{new Date(reg.criado_em).toLocaleString('pt-BR')} • {reg.origem==='openai'?'GPT':'Gemini'} • Leito {reg.leito}</summary><div className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed">{reg.analise}</div><button type="button" onClick={()=>void navigator.clipboard.writeText(reg.analise)} className="mt-2 rounded border px-2 py-1 text-xs">Copiar sem usar API</button></details>)}
+      </section>
+      <section className="rounded-lg border bg-background p-3 space-y-2" aria-label="Salvar resposta do Gemini">
+        <strong className="text-xs">Salvar análise do Gemini no histórico</strong>
+        <p className="text-xs text-muted-foreground">Cole abaixo a resposta recebida no Gemini para guardá-la no mesmo paciente.</p>
+        <textarea aria-label="Resposta do Gemini" value={geminiResposta} onChange={e=>setGeminiResposta(e.target.value)} rows={4} className="w-full rounded border bg-background p-2 text-xs" placeholder="Cole a resposta do Gemini aqui..." />
+        <button type="button" disabled={!identificacaoPronta||!geminiResposta.trim()||salvandoGemini} onClick={()=>void salvarGemini()} className="rounded bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{salvandoGemini?'Salvando...':'Salvar resposta Gemini no Supabase'}</button>
+      </section>
       {aviso && <p role="status" className="rounded-md border border-violet-500/40 bg-background p-2 text-xs font-semibold">{aviso}</p>}
       <p className="text-[11px] text-muted-foreground">No Gemini, toque no campo da conversa, escolha Colar e envie. Não há envio automático pelo site do Gemini: se preferir, baixe e anexe o arquivo único.</p>
     </div>}
