@@ -307,6 +307,58 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   }
   return next as LeitoState
 }
+
+const CAMPOS_IDENTIFICACAO = new Set(['nomeCompleto','prontuario','sexo','idade','peso','dataNascimento','admissaoHospital','admissaoSetor'])
+function dataIdentificacao(v:string):string {
+ const raw=v.trim()
+ let dia=0,mes=0,ano=0
+ const iso=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+ const br=raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)
+ if(iso){ano=Number(iso[1]);mes=Number(iso[2]);dia=Number(iso[3])}
+ else if(br){dia=Number(br[1]);mes=Number(br[2]);ano=Number(br[3])}
+ else return ''
+ const d=new Date(ano,mes-1,dia)
+ return ano>=1900&&d.getFullYear()===ano&&d.getMonth()===mes-1&&d.getDate()===dia?
+   [ano,String(mes).padStart(2,'0'),String(dia).padStart(2,'0')].join('-'):''
+}
+function lerIdentificacaoLocal(texto:string):Array<{campo:string;valor:string;evidencia:string}> {
+ const linhas=texto.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)
+ const saida:Array<{campo:string;valor:string;evidencia:string}>=[]
+ const inserir=(campo:string,valor:string,evidencia:string)=>{
+  if(!valor.trim()||saida.some(s=>s.campo===campo))return
+  saida.push({campo,valor:valor.trim(),evidencia})
+ }
+ const campos:Array<{campo:string;padrao:RegExp;formatar?:(v:string)=>string}>= [
+  {campo:'nomeCompleto',padrao:/^(?:nome(?: completo)?(?: do paciente)?|paciente)\s*[:=\-]\s*([^\n;|]+)/i,formatar:v=>v.replace(/\s*\(.*$/,'').replace(/\s+\d{1,3}\s*anos\b.*$/i,'').trim()},
+  {campo:'prontuario',padrao:/^(?:n[úu]mero do prontu[áa]rio|prontu[áa]rio|registro hospitalar)\s*[:=#\-]\s*([\w.\/\-]+)/i},
+  {campo:'dataNascimento',padrao:/^(?:data (?:de )?nascimento|nascimento|dn|d\.n\.|dt nasc(?:imento)?)\s*[:=\-]\s*(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4})/i,formatar:dataIdentificacao},
+  {campo:'idade',padrao:/^idade\s*[:=\-]\s*(\d{1,3})\b/i},
+  {campo:'sexo',padrao:/^sexo\s*[:=\-]\s*(masculino|feminino|m|f)\b/i,formatar:v=>/^m/i.test(v)?'Masculino':'Feminino'},
+  {campo:'peso',padrao:/^peso(?:\s*\(kg\))?\s*[:=\-]\s*(\d{1,3}(?:[.,]\d{1,2})?)/i,formatar:v=>v.replace(',','.')},
+  {campo:'admissaoHospital',padrao:/^(?:dih|admiss[ãa]o hospitalar|data de interna[çc][ãa]o hospitalar)\s*[:=\-]\s*(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4})/i,formatar:dataIdentificacao},
+  {campo:'admissaoSetor',padrao:/^(?:admiss[ãa]o (?:no |na )?(?:setor|uti|sala vermelha)|data de admiss[ãa]o no setor)\s*[:=\-]\s*(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4})/i,formatar:dataIdentificacao}
+ ]
+ for(const linha of linhas.slice(0,160)) {
+  for(const c of campos){
+   const match=linha.match(c.padrao)
+   if(match){inserir(c.campo,c.formatar?c.formatar(match[1]):match[1],linha);break}
+  }
+ }
+ // Formato comum na admissão: NOME SOBRENOME (24/11/1977), 48 ANOS.
+ if(!saida.some(x=>x.campo==='nomeCompleto')){
+  for(const linha of linhas.slice(0,8)) {
+   const m=linha.match(/^([\p{L}][\p{L} .'-]{5,90})\s*\((\d{2}[\/.\-]\d{2}[\/.\-]\d{4})\)\s*(?:,?\s*(\d{1,3})\s*anos)?/iu)
+   if(m&&m[1].trim().split(/\s+/).length>=2&&!/^(?:HDA|HD|EVOLU[ÇC][ÃA]O|ADMISS[ÃA]O)\b/i.test(m[1])){
+    inserir('nomeCompleto',m[1].trim(),linha)
+    inserir('dataNascimento',dataIdentificacao(m[2]),linha)
+    if(m[3])inserir('idade',m[3],linha)
+    break
+   }
+  }
+ }
+ return saida
+}
+
 export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
   const [texto,setTexto]=useState('')
   const [textoRevisado,setTextoRevisado]=useState('')
@@ -316,6 +368,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const [aplicadas,setAplicadas]=useState(0)
   const [descartadas,setDescartadas]=useState(0)
   const [busy,setBusy]=useState(false)
+  const [modoImportacao,setModoImportacao]=useState<'identificacao'|'completo'>('identificacao')
   const [erro,setErro]=useState('')
   const [aviso,setAviso]=useState('')
   const [aberto,setAberto]=useState(false)
@@ -623,12 +676,30 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setErro('')
     setAviso(anterior?.aplicada?'Aplicação anterior desfeita. Corrija o trecho e aplique novamente.':anterior?.descartada?'Sugestão descartada reaberta para revisão.':'Voltando à sugestão anterior.')
   }
-  async function interpretar() {
+  async function interpretar(modo:'identificacao'|'completo') {
+    setModoImportacao(modo)
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
     setBusy(true)
     try{
+      if(modo==='identificacao'){
+        // A leitura é local: NÃO chama API paga nem modifica o leito automaticamente.
+        const dados=lerIdentificacaoLocal(texto)
+        const sugestoes=dados.map((d,index)=>{
+          const span=localizarTrecho(texto,d.valor,d.evidencia)
+          return {id:'local-'+index,campo:labels[d.campo]||d.campo,destino:d.campo,
+            valor:d.valor,evidencia:d.evidencia,confianca:'alta' as const,
+            incluir:true,modo:'substituir' as const,inicio:span?.inicio,fim:span?.fim} as Candidate
+        })
+        setRows(sugestoes)
+        setIndice(0)
+        setAba(sugestoes.length?'trechos':'texto')
+        setAviso(sugestoes.length?
+          'Identificação extraída sem IA paga. Confira e aplique cada campo ao leito.':
+          'Não identifiquei campos explícitos com segurança. Revise o texto ou use a importação completa.')
+        return
+      }
       const response=await fetch('/api/importar-prontuario-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto})})
       const json=await response.json().catch(()=>({}))
       if(!response.ok)throw new Error(json.error||'Não foi possível interpretar o prontuário.')
@@ -672,6 +743,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     aplicarEspelhoPendente()
     if(!item.valor.trim()){setErro('Selecione ou escreva o conteúdo antes de aplicar.');return}
     if(item.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
+    if(modoImportacao==='identificacao'&&!CAMPOS_IDENTIFICACAO.has(item.destino)){setErro('Na opção rápida, o destino precisa ser um campo de Identificação.');return}
     if(DATE_TARGETS.has(item.destino)&&!isoDate(item.valor)){
       setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
       return
@@ -680,6 +752,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     if(item.destino==='avaliacaoEspecialistaP6'&&!especialidade){
       setErro('Não consegui identificar a especialidade no texto. Informe-a ou descarte a sugestão.')
       return
+    }
+    const valorExistente=currentValue(s,item.destino).trim()
+    if(modoImportacao==='identificacao'&&valorExistente&&norm(valorExistente)!==norm(item.valor)){
+      if(!window.confirm('O campo '+(labels[item.destino]||item.destino)+' já está preenchido. Substituir o valor existente?'))return
     }
     try{
       let registro:AppliedSnapshot|null=null
@@ -708,9 +784,9 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     </button>
   }
   return <details data-p6-importar-admissao open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded border p-2">
-    <summary className="cursor-pointer text-xs font-semibold">Importar admissão / prontuário — texto corrido</summary>
+    <summary className="cursor-pointer text-xs font-semibold">Importar identificação / prontuário completo</summary>
     <div className="mt-2 space-y-2">
-      <p className="text-xs text-muted-foreground">Cole o texto inteiro, confira os trechos reconhecidos, ajuste o recorte original se necessário e só então escolha onde aplicar. Nenhum dado entra no leito sem confirmação.</p>
+      <p className="text-xs text-muted-foreground">Cole o texto. Use Identificação para uma leitura local sem custo de IA, ou Prontuário completo para separar todos os dados clínicos com IA. Confira os trechos antes de aplicar.</p>
       <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">
         {botaoAba('texto','Texto original','1')}
         {botaoAba('trechos','Revisar trechos','2')}
@@ -721,7 +797,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
         <p className="text-xs font-semibold">Texto corrido completo</p>
         <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
-        <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy||!texto.trim()} onClick={()=>void interpretar('identificacao')} className="rounded border-2 border-primary px-3 py-2 text-xs font-bold text-primary disabled:opacity-40">Importar identificação (sem IA)</button>
+          <button type="button" disabled={busy||!texto.trim()} onClick={()=>void interpretar('completo')} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{busy&&modoImportacao==='completo'?'Interpretando…':'Importar prontuário completo (com IA)'}</button>
+        </div>
       </section>}
 
       {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
@@ -753,7 +832,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
             <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
       <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
-        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.filter(([key])=>modoImportacao==='completo'||key==='semDestino'||CAMPOS_IDENTIFICACAO.has(key)).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
