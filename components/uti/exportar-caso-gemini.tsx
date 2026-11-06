@@ -142,7 +142,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
   }
   return <section aria-label="Gemini — interpretação clínica do leito" className="my-4 rounded-xl border-2 border-violet-500 bg-violet-500/10 p-4 shadow-md">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><strong className="text-base font-extrabold text-violet-800 dark:text-violet-200">✦ INTERPRETAR CASO NO GEMINI</strong><p className="text-xs text-muted-foreground">Área Premium • Um arquivo clínico completo • Sem alterar ou salvar no prontuário.</p></div>
+      <div><strong className="text-base font-extrabold text-violet-800 dark:text-violet-200">✦ DISCUSSÃO CLÍNICA POR IA</strong><p className="text-xs text-muted-foreground">Gemini: discussão aprofundada • GPT: diagnósticos e condutas objetivas • Histórico no Supabase.</p></div>
       <button type="button" className="min-h-12 w-full rounded-lg bg-violet-700 px-4 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-violet-800 sm:w-auto" onClick={preparar}>✦ PREPARAR CASO PARA O GEMINI</button>
     </div>
     {aberto && <div className="mt-3 space-y-2">
@@ -150,7 +150,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
       <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('');setAnalise('');setErroAnalise('');setTokens(null) }} />
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={revisado} onChange={e => setRevisado(e.target.checked)}/> Revisei e retirei dados identificáveis e confirmei que posso compartilhar esse conteúdo com o serviço externo.</label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!revisado||analisando||!identificacaoPronta} onClick={()=>void analisar()} className="min-h-11 rounded-lg bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">{analisando?"ANALISANDO...":"ANALISAR COM GPT SOL — AQUI NO LEITO"}</button>
+        <button type="button" disabled={!revisado||analisando||!identificacaoPronta} onClick={()=>void analisar()} className="min-h-11 rounded-lg bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">{analisando?"ANALISANDO...":"GPT — DIAGNÓSTICOS E CONDUTAS"}</button>
         <button type="button" disabled={!revisado} onClick={()=>void copiarCaso()} className="min-h-11 rounded-lg bg-violet-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">1. COPIAR CASO COMPLETO</button>
         <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" aria-disabled={!copiado} onClick={e=>{if(!copiado)e.preventDefault()}} className={copiado?'inline-flex min-h-11 items-center rounded-lg border-2 border-violet-500 bg-background px-4 py-3 text-xs font-bold':'pointer-events-none inline-flex min-h-11 items-center rounded-lg border px-4 py-3 text-xs font-bold opacity-40'}>2. ABRIR GEMINI E COLAR</a>
         <button type="button" disabled={!revisado} onClick={baixar} className="rounded-md border px-3 py-2 text-xs font-bold disabled:opacity-40">Ou baixar arquivo único</button>
@@ -160,7 +160,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
       {statusSalvamento&&<p role="status" className="rounded border border-sky-500 p-2 text-xs font-bold">{statusSalvamento}</p>}
       {erroAnalise && <p role="alert" className="rounded border border-red-500 p-3 text-sm text-red-700">{erroAnalise}</p>}
       {analise && <section aria-label="Discussão clínica com GPT" className="space-y-2 rounded-lg border border-emerald-500 bg-background p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><strong>Discussão clínica — GPT-6.1 Sol</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>void navigator.clipboard.writeText(analise)}>Copiar análise</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>Diagnósticos e condutas — GPT</strong><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>void navigator.clipboard.writeText(analise)}>Copiar análise</button></div>
         <div className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-sm leading-relaxed">{analise}</div>
         {tokens && <p className="text-xs text-muted-foreground">Tokens de entrada: {tokens.input_tokens??'—'} • saída: {tokens.output_tokens??'—'}. Cobrança conforme API.</p>}
         <p className="text-xs text-muted-foreground">Discussão complementar: nenhuma informação é salva automaticamente no prontuário.</p>
