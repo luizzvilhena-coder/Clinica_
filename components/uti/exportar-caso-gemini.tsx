@@ -41,11 +41,53 @@ function limpar(valor: unknown, profundidade = 0): unknown {
   return undefined
 }
 
-function construirCaso(s: LeitoState): string {
+// Cronologia auxiliar apenas quando o próprio registro traz data explícita; nunca atribuir datas por inferência.
+function cronologiaExplicita(s: LeitoState): string[] {
+  const dados=s as unknown as Record<string,unknown>
+  const chaves=[
+    'admissoesP6','evolucoesEstruturadasP6','evolucoesClinicasP6',
+    'examesFisicosP6','labHistory','vmHistoricoP6','p6ControlesHistorico',
+    'avaliacoesEspecialistasP6','p6Pendencias','metasHistoricoP6'
+  ]
+  const eventos:Array<{dia:string;rotulo:string;resumo:string}>=[]
+  const extrairData=(item:Record<string,unknown>)=>{
+    for(const k of ['data','date','dataRegistro','dataEvolucao','dataColeta']){
+      const v=item[k]
+      if(typeof v!=='string')continue
+      const iso=v.match(/^(\d{4})-(\d{2})-(\d{2})/)
+      if(iso)return iso[0]
+      const br=v.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
+      if(br)return br[3]+'-'+br[2]+'-'+br[1]
+    }
+    return ''
+  }
+  for(const chave of chaves){
+    const colecao=dados[chave]
+    if(!Array.isArray(colecao))continue
+    for(const item of colecao){
+      if(!item||typeof item!=='object'||Array.isArray(item))continue
+      const objeto=item as Record<string,unknown>
+      const dia=extrairData(objeto)
+      if(!dia)continue
+      const limpo=limpar(objeto)
+      if(!limpo)continue
+      const resumo=JSON.stringify(limpo)
+      eventos.push({dia,rotulo:chave,resumo:resumo.slice(0,520)})
+    }
+  }
+  return eventos.sort((a,b)=>a.dia.localeCompare(b.dia)).slice(-24)
+    .map(e=>e.dia+' | '+e.rotulo+': '+e.resumo)
+}
+
+function construirCaso(s: LeitoState, destino:'gemini'|'gpt'='gemini'): string {
   const dados = s as unknown as Record<string, unknown>
   const partes = [
     'CASO CLÍNICO PARA DISCUSSÃO — REVISAR IDENTIFICADORES ANTES DO ENVIO',
-    PROMPT_DISCUSSAO_CLINICA,
+    ...(destino==='gemini'?[PROMPT_DISCUSSAO_CLINICA]:[]),
+    ...(destino==='gpt'?[
+      'LEITURA TEMPORAL: datas ausentes significam momento desconhecido; condutas sem data não devem ser ligadas automaticamente a exames ou eventos antigos.',
+      'DATA DA CONSULTA: '+new Date().toLocaleDateString('pt-BR')+' (não é data dos registros clínicos).'
+    ]:[]),
     '',
     'IDADE: ' + (s.idade?.trim() || 'não informada'),
     'SEXO: ' + (s.sexo || 'não informado'),
@@ -58,6 +100,11 @@ function construirCaso(s: LeitoState): string {
       if (valor !== undefined) secao[chave] = valor
     }
     if (Object.keys(secao).length) partes.push('', '## ' + titulo, JSON.stringify(secao, null, 2))
+  }
+  if(destino==='gpt'){
+    const eventos=cronologiaExplicita(s)
+    if(eventos.length)partes.push('', '## LINHA DO TEMPO — SOMENTE DATAS EXPLICITAMENTE REGISTRADAS',...eventos)
+    partes.push('', '## CONDUTAS SEM DATA EXPLÍCITA','Se não houver data no registro de conduta, NÃO associe automaticamente a intercorrências, exames ou problemas antigos.')
   }
   return partes.join('\n')
 }
@@ -104,7 +151,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
     }catch(e){setStatusSalvamento((e instanceof Error?e.message:'Erro')+' — mantenha a resposta copiada até salvar.')}
     finally{setSalvandoGemini(false)}
   }
-  const preparar = () => { setTexto(construirCaso(s)); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setStatusSalvamento(''); setAberto(true) }
+  const preparar = () => { setTexto(construirCaso(s,'gpt')); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setStatusSalvamento(''); setAberto(true) }
   const analisar = async () => {
     if(!revisado || analisando)return
     if(!identificacaoPronta){setErroAnalise('Informe nome completo e data de nascimento ou prontuário para garantir salvamento no Supabase.');return}
@@ -122,7 +169,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
     if (!revisado) return
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Área de transferência indisponível')
-      await navigator.clipboard.writeText(texto)
+      await navigator.clipboard.writeText(PROMPT_DISCUSSAO_CLINICA+'\n\n'+texto)
       setCopiado(true)
       setAviso('Caso completo copiado. Abra o Gemini, toque na caixa de mensagem e use Colar para enviar tudo de uma vez.')
     } catch {
@@ -132,7 +179,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
   }
   const baixar = () => {
     if (!revisado) return
-    const arquivo = new Blob([texto], { type: 'text/plain;charset=utf-8' })
+    const arquivo = new Blob([PROMPT_DISCUSSAO_CLINICA+'\n\n'+texto], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(arquivo)
     const link = document.createElement('a')
     link.href = url
