@@ -54,7 +54,7 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
     const st=dados as Estado
     return (!textoHda||st.hdaP6===textoHda)&&itens.every(a=>a.destino==='admissao'?(st.admissoesP6||[]).some(b=>igual(b.local,a.nome)&&b.data===a.data&&b.texto===a.texto):a.destino==='imagem'?(st.examesImagem||[]).some(b=>igual(b.tipo,a.nome)&&b.data===a.data&&b.laudo===a.texto):(st.avaliacoesEspecialistasP6||[]).some(b=>igual(b.especialidade,a.nome)&&b.data===a.data&&b.conduta===a.texto))
    })
-   if(ok){setAviso('Registros salvos e confirmados no banco. Cada item está no seu tópico.');setRegistros([]);setHda('');setRevisao(false)}
+   if(ok){setAviso('Registros salvos e confirmados no banco. Cada item está no seu tópico.');setRegistros([]);setHda('');setOriginal('');setOutros('');setRevisao(false)}
    else setAviso('Ainda não foi possível confirmar no banco. Mantenha esta aba e tente salvar novamente; a revisão foi preservada.')
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
