@@ -1167,5 +1167,9 @@
 .p6-nextpep-shell .p6-vital-card[open] > summary { border-radius:.5rem .5rem 0 0; border-bottom:1px solid var(--vital-border); }
 .p6-nextpep-shell .p6-vital-card[open] > summary .p6-vital-chevron { transform:rotate(90deg); }
 .p6-nextpep-shell .p6-vital-content { padding:.65rem; }
+.p6-nextpep-shell .p6-vital-card > .p6-vital-content { background:color-mix(in srgb,var(--vital-bg) 62%,var(--background)); color:var(--vital-text); border-radius:0 0 .5rem .5rem; }
+.p6-nextpep-shell .p6-vital-card > .p6-vital-content input:not([type="checkbox"]):not([type="radio"]),
+.p6-nextpep-shell .p6-vital-card > .p6-vital-content select,
+.p6-nextpep-shell .p6-vital-card > .p6-vital-content textarea { background:color-mix(in srgb,var(--vital-bg) 78%,var(--background)); border-color:color-mix(in srgb,var(--vital-border) 82%,transparent); color:var(--vital-text); }
 .p6-nextpep-shell .p6-vital-card > summary:focus-visible { outline:2px solid var(--vital-text); outline-offset:2px; }
 .dark .p6-nextpep-shell .p6-vital-card { --vital-bg:#203239; --vital-text:#e6edf0; }

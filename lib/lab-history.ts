@@ -21,6 +21,8 @@ export const LAB_FIELDS = [
   ['rdw','RDW',/\brdw\b/i],
   ['vpm','VPM',/\bvpm\b/i],
   ['pdw','PDW',/\bpdw\b/i],
+  ['pcr','PCR|PROTE[IÍ]NA\s+C\s+REATIVA/i',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
+  ['tfg','TFG|TAXA\s+DE\s+FILTRA[CÇ][AÃ]O\s+GLOMERULAR/i',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
 ] as const
 
 export type LabField = typeof LAB_FIELDS[number][0]
@@ -43,9 +45,26 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const tokens=text.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
+  const bruto=text.replace(/\u00a0/g,' ')
+  const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
+  const nomesLongos:Partial<Record<LabField,RegExp>>={
+    hb:/hemoglobina/i,ht:/hemat[oó]crito/i,leuco:/leuc[oó]citos?/i,plaquetas:/plaquetas?/i,
+    creat:/creatinina/i,ureia:/ureia/i,sodio:/s[oó]dio/i,potassio:/pot[aá]ssio/i,magnesio:/magn[eé]sio/i,
+    pcr:/prote[ií]na\s+c\s+reativa/i,tfg:/taxa\s+de\s+filtra[cç][aã]o\s+glomerular/i,
+  }
+  // Laudos completos costumam colocar o resultado várias linhas abaixo do nome.
+  // Primeiro tentamos o par "nome do exame -> primeiro número seguinte".
+  for(const [key,,alias] of LAB_FIELDS){
+    const fonte=(nomesLongos[key]||alias).source
+    const direto=new RegExp(`${fonte}\\s*(?:[:=.-]\\s*)?(${numero.source})`,'i').exec(bruto)
+    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.-]?\\s*(${numero.source})`,'i').exec(bruto)
+    const match=direto||porResultado
+    if(match)result[key]=match[1]
+  }
+  const tokens=bruto.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
   for(const token of tokens){
     for(const [key,,alias] of LAB_FIELDS){
+      if(result[key])continue
       const match=alias.exec(token)
       if(!match)continue
       const after=token.slice(match.index+match[0].length)
