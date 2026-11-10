@@ -45,18 +45,29 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   if(line)lines.push(line)
   return lines.length?lines:['—']
  }
- type L={t:string;b:boolean;lab?:boolean;accent?:boolean}
+ type L={t:string;b:boolean;lab?:boolean;accent?:boolean;underline?:string;grid?:'head1'|'head2'|'empty'}
  const prepared=beds.map(b=>({title:b.title.toLocaleUpperCase('pt-BR'),cols:b.columns.map(c=>{
   const lines:L[]=[]
   let inLab=false
   let inAccent=false
+  let secao=''
   for(const e of c.entries){
-   if(e.label){inLab=e.label.toLowerCase()==='laboratório';inAccent=e.label.toLowerCase()==='prescrição'}
-   // Visual separation between subtópicos (ATBs prévios, culturas, exames etc.).
+   if(e.label){secao=e.label.toLocaleLowerCase('pt-BR');inLab=secao==='laboratório';inAccent=secao==='prescrição'}
    if(e.label&&lines.length&&c.title.toLocaleUpperCase('pt-BR')!=='IDENTIFICAÇÃO')lines.push({t:'',b:false})
    if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
+   if(secao==='sinais vitais'){
+    lines.push({t:'',b:false,grid:'head1'})
+    lines.push({t:'',b:false,grid:'empty'})
+    lines.push({t:'',b:false,grid:'empty'})
+    lines.push({t:'',b:false,grid:'head2'})
+    lines.push({t:'',b:false,grid:'empty'})
+    lines.push({t:'',b:false,grid:'empty'})
+    continue
+   }
    const itemLines=wrap('- '+e.text.toLocaleUpperCase('pt-BR'),cw-14,false,inLab?9:11)
-   itemLines.forEach(t=>lines.push({t,b:false,lab:inLab,accent:inAccent}))
+   const destacar=secao==='especialidades'||secao==='exames de imagem'
+   const nome=destacar?e.text.toLocaleUpperCase('pt-BR').split(/\s+[—–-]\s+/)[0].trim():''
+   itemLines.forEach((t,i)=>lines.push({t,b:false,lab:inLab,accent:inAccent,...(destacar&&i===0?{underline:nome}:{})}))
   }
   return {title:c.title.toLocaleUpperCase('pt-BR'),lines}
  })}))
@@ -105,10 +116,27 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     ctx.fillStyle='#12283e';ctx.font=font(true,10)
     ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
     let y=top+56
-    for(const l of col.lines){if(l.t){
+    for(const l of col.lines){
+     if(l.grid){
+      const xx=x+3,ww=cw-6,cell=ww/4
+      const labels=l.grid==='head1'?['PA/PAM','FC','FR','SpO2']:l.grid==='head2'?['TAX','GC','DU','BH']:null
+      ctx.strokeStyle='#64748b';ctx.lineWidth=.55
+      for(let k=0;k<4;k++){
+       ctx.strokeRect(xx+k*cell,y-block.lineH+2,cell,block.lineH)
+       if(labels){ctx.fillStyle='#334155';ctx.font=font(true,8);ctx.fillText(labels[k],xx+k*cell+3,y-1)}
+      }
+     }else if(l.t){
       if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,block.lineH+2)}
       ctx.fillStyle='#171717';ctx.font=font(l.b,l.b?10:l.lab?9:11);ctx.fillText(l.t,x+5,y)
-     }y+=block.lineH}
+      if(l.underline){
+       ctx.strokeStyle='#475569';ctx.lineWidth=.7
+       const offset=ctx.measureText('- ').width
+       const width=Math.min(ctx.measureText(l.underline).width,cw-18-offset)
+       if(width>0){ctx.beginPath();ctx.moveTo(x+5+offset,y+1.5);ctx.lineTo(x+5+offset+width,y+1.5);ctx.stroke()}
+      }
+     }
+     y+=block.lineH
+    }
    })
   }
   const binary=atob(canvas.toDataURL('image/jpeg',0.92).split(',')[1])

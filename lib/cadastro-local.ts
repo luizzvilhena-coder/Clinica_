@@ -1,27 +1,39 @@
-export type DadosCadastroLocal = {nome:string;nascimento:string;diagnostico:string;admissao:string}
+export type DadosCadastroLocal = {nome:string;nascimento:string;diagnostico:string;admissao:string;prontuario:string;sexo:''|'Masculino'|'Feminino'}
 export function lerCadastroLocal(texto:string):DadosCadastroLocal {
-  const linhas=texto.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
-  const campo=(rotulos:string[])=>{
-    const rg=new RegExp('^\\s*#?\\s*(?:'+rotulos.join('|')+')\\s*[:=\\-]\\s*(.*)$','i')
-    return linhas.map(l=>l.match(rg)?.[1]?.trim()||'').find(Boolean)||''
-  }
-  const data=(raw:string)=>{
-    if(/^\d{4}-\d{2}-\d{2}$/.test(raw.trim()))return raw.trim()
-    const m=raw.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/)
-    if(!m)return ''
-    let y=Number(m[3]);if(y<100)y+=y>=50?1900:2000
-    const month=Number(m[2]),day=Number(m[1]),d=new Date(y,month-1,day)
-    return d.getFullYear()===y&&d.getMonth()===month-1&&d.getDate()===day?
-      y+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):''
-  }
-  const datas=[...texto.matchAll(/\b(?:\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g)].map(x=>data(x[0])).filter(Boolean)
-  const anoAtual=new Date().getFullYear()
-  const nascimento=data(campo(['data\\s+de\\s+nascimento','nascimento','nasc\\.?','dn']))||
-    datas.find(x=>anoAtual-Number(x.slice(0,4))>=12&&anoAtual-Number(x.slice(0,4))<=120)||''
-  const admissao=data(campo(['data\\s+de\\s+admiss[aã]o','admiss[aã]o(?:\\s+hospitalar)?','dih']))||
-    datas.find(x=>x!==nascimento&&Number(x.slice(0,4))>=anoAtual-5&&Number(x.slice(0,4))<=anoAtual)||''
-  const nome=campo(['nome(?:\\s+completo)?','paciente'])||
-    (linhas[0]&&!/[:\d]/.test(linhas[0])&&linhas[0].split(/\s+/).length>=2?linhas[0]:'')
-  const diagnostico=campo(['diagn[oó]stico(?:\\s+(?:inicial|principal))?','hip[oó]tese\\s+diagn[oó]stica','diag\\.?','dx'])
-  return {nome,nascimento,diagnostico,admissao}
+ const linhas=texto.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)
+ const campo=(labels:string[])=>{
+  const rx=new RegExp('^\\s*#?\\s*(?:'+labels.join('|')+')\\s*[:=\\-]\\s*(.+)$','i')
+  return linhas.map(x=>x.match(rx)?.[1]?.trim()||'').find(Boolean)||''
+ }
+ const data=(raw:string)=>{
+  let y:number,m:number,d:number
+  const iso=raw.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)
+  if(iso){y=+iso[1];m=+iso[2];d=+iso[3]}
+  else {const a=raw.match(/\b(\d{1,2})[/.\\-](\d{1,2})[/.\\-](\d{2,4})\b/);if(!a)return '';d=+a[1];m=+a[2];y=+a[3];if(y<100)y+=y>=50?1900:2000}
+  const dt=new Date(y,m-1,d)
+  return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d?y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):''
+ }
+ const achados=[...texto.matchAll(/\b(?:\d{1,2}[/.\\-]\d{1,2}[/.\\-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g)].map(m=>({pos:m.index||0,raw:m[0],iso:data(m[0])})).filter(x=>x.iso)
+ const ano=new Date().getFullYear()
+ const nascimento=data(campo(['data\\s+de\\s+nascimento','nascimento','nasc\\.?','dn','d\\.n\\.']))||
+   achados.find(x=>ano-Number(x.iso.slice(0,4))>=12&&ano-Number(x.iso.slice(0,4))<=120)?.iso||''
+ const admissao=data(campo(['data\\s+de\\s+admiss[aã]o','admiss[aã]o(?:\\s+hospitalar|\\s+no\\s+hospital)?','dih']))||
+   achados.find(x=>x.iso!==nascimento&&Number(x.iso.slice(0,4))>=ano-5&&Number(x.iso.slice(0,4))<=ano)?.iso||''
+ const nomeRotulado=campo(['nome(?:\\s+completo)?','paciente'])
+ const primeiro=linhas[0]||''
+ // Em colagens de ficha, a identificação normalmente começa pelo nome, seguido da primeira data.
+ const antesDaData=primeiro.split(/\b(?:\d{1,2}[/.\\-]\d{1,2}[/.\\-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/)[0]
+ const nomeLivre=antesDaData.replace(/^(?:nome|paciente)\s*[:=-]\s*/i,'').replace(/\b(?:DN|NASCIMENTO)\s*[:=-]?\s*$/i,'').trim()
+ const nome=nomeRotulado||(/^[\p{L}]+(?:[\s'\-]+[\p{L}]+){1,12}$/u.test(nomeLivre)?nomeLivre:'')
+ const diagRotulado=campo(['diagn[oó]stico(?:\\s+(?:inicial|principal))?','hip[oó]tese\\s+diagn[oó]stica','diag\\.?','dx','hd'])
+ const aposNascimento=nascimento?texto.slice(achados.find(x=>x.iso===nascimento)?.pos??0).replace(/^[^\s]+/,''):texto
+ // Diagnóstico não rotulado: usar só trecho clínico alfabético próximo ao CID, ignorando números de identificação.
+ const cid=aposNascimento.match(/(?:^|[\s,;])([A-Z][0-9]{2}(?:\.[0-9A-Z]+)?)\b/i)
+ const antesCid=cid?aposNascimento.slice(0,cid.index):''
+ const clinico=antesCid.match(/([\p{L}À-ÿ]{3,}(?:[\s-]+[\p{L}À-ÿ]{3,}){0,8})\s*$/u)?.[1]?.trim()||''
+ const diagnostico=diagRotulado||clinico
+ const prontuario=campo(['prontu[aá]rio','registro','n[úu]mero\\s+do\\s+prontu[aá]rio'])
+ const sexoBruto=campo(['sexo','g[eê]nero'])
+ const sexo=/^m(?:asculino)?$/i.test(sexoBruto)?'Masculino':/^f(?:eminino)?$/i.test(sexoBruto)?'Feminino':''
+ return {nome,nascimento,diagnostico,admissao,prontuario,sexo}
 }

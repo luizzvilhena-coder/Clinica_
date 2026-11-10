@@ -661,6 +661,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       idade: String(Math.max(0, idade)),
       diag: diagnostico.toLocaleUpperCase('pt-BR'),
       ...(novoLido.admissao?{admissaoHospital:novoLido.admissao}:{}),
+      ...(novoLido.prontuario?{prontuario:novoLido.prontuario}:{}),
+      ...(novoLido.sexo?{sexo:novoLido.sexo}:{}),
     }))
     setHistoricoAviso('NOVO PRONTUÁRIO INICIADO.')
     setAcaoPainel(null);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('');setNovoTexto('')
@@ -889,7 +891,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
             <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole aqui as informações básicas: nome, nascimento, admissão e diagnóstico."}/>
-            <div className="mt-2 flex justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" disabled={!(novoNome||novoLido.nome).trim()||!(novoNascimento||novoLido.nascimento).trim()} onClick={()=>void iniciarNovoPaciente(novoNome||novoLido.nome,novoNascimento||novoLido.nascimento,novoDiagnostico||novoLido.diagnostico)}>Criar prontuário</button></div>
+            <div className="mt-2 flex justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||!nascimento){window.alert('Não identifiquei nome completo e data de nascimento. Confira o texto colado ou informe os dados com os rótulos Nome: e Nascimento:.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>Criar prontuário</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
             {historicoErro&&<p role="alert" className="mb-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}

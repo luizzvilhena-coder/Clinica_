@@ -10,6 +10,39 @@ const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const dataExt=(iso:string)=>{if(!iso)return '—';const [y,m,d]=iso.split('-');return y&&m&&d?`${d.padStart(2,'0')}/${m.padStart(2,'0')}/${y}`:iso}
 const ul=(a:string[],vazio='—')=>a.length?'<ul>'+a.map(x=>'<li>'+e(preserveCodes(sentence(x)))+'</li>').join('')+'</ul>':'<p>'+e(preserveCodes(sentence(vazio)))+'</p>'
 const dataCurta=(iso:string)=>iso?dataExt(iso):''
+const REFERENCIAS_PDF:Record<string,[number,number]>={
+ leuco:[4000,11000],plaquetas:[150000,450000],creat:[0.6,1.3],ureia:[10,50],sodio:[135,145],potassio:[3.5,5.1],magnesio:[1.7,2.4]
+}
+function numeroPdf(raw:string):number {
+ const t=raw.trim()
+ return Number(/^\d{1,3}(?:\.\d{3})+$/.test(t)?t.replace(/\./g,''):t.includes(',')?t.replace(/\./g,'').replace(',','.'):t)
+}
+function labComSetas(texto:string,s:LeitoState){
+ const sexo=String(s.sexo||'').toLowerCase()
+ const campos:[string,RegExp][]=[
+  ['hb',/\b(?:hemoglobina|hb)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['ht',/\b(?:hemat[oó]crito|ht)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['leuco',/\b(?:leuc[oó]citos?|leuco)\b\s*[:=-]?\s*(\d+(?:[.,]\d+)?)/gi],
+  ['plaquetas',/\b(?:plaquetas?|plaq)\b\s*[:=-]?\s*(\d+(?:[.,]\d+)?)/gi],
+  ['creat',/\b(?:creatinina|creat|cr)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['ureia',/\b(?:ureia|ur[eé]ia|ur)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['sodio',/\b(?:s[oó]dio|na)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['potassio',/\b(?:pot[aá]ssio|k)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['magnesio',/\b(?:magn[eé]sio|mg)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi]
+ ]
+ let resultado=texto
+ for(const [campo,rg] of campos){
+  const faixa=campo==='hb'?(sexo.startsWith('masculino')?[13.5,17.5]:sexo.startsWith('feminino')?[12,16]:null):
+   campo==='ht'?(sexo.startsWith('masculino')?[41,53]:sexo.startsWith('feminino')?[36,46]:null):REFERENCIAS_PDF[campo]
+  if(!faixa)continue
+  resultado=resultado.replace(rg,(match,valor:string)=>{
+   const n=numeroPdf(valor)
+   return Number.isFinite(n)?match+(n>faixa[1]?' ↑':n<faixa[0]?' ↓':''):match
+  })
+ }
+ return resultado
+}
+
 const linhaLab=(s:LeitoState,_hoje:string)=>{
  const historico=[...(s.labHistory||[])].filter(x=>x.date).sort((a,b)=>b.date.localeCompare(a.date))
  if(historico.length){const x=historico[0];return dataExt(x.date)+' — '+(x.text||Object.entries(x.values||{}).map(([k,v])=>k+': '+v).join(', '))}
@@ -100,13 +133,15 @@ const sinaisResumo=(s:LeitoState)=>{
  return [['PA',pa],['TAX',tax],['FC',fc],['FR',s.fr?s.fr+' irpm':'—'],['SpO₂',s.spo2?s.spo2+'%':'—'],['DU',du?du+' mL':'—'],['GC',gc.trim()],['BH',s.balanco||'—'],['EVAC',ev]] as Array<[string,string]>
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
- const especialistaAtuais=((s as LeitoState & {avaliacoesEspecialistasP6?:Array<{especialidade:string;data?:string;conduta?:string}>}).avaliacoesEspecialistasP6||[])
-  .filter(v=>v.especialidade?.trim()&&v.conduta?.trim())
-  .map(v=>[v.especialidade,v.data?dataExt(v.data):'',v.conduta].filter(Boolean).join(' — '))
- const especialistaLegados=Object.entries(s.avaliacaoPreviaDetalhes||{})
-  .filter(([nome,v])=>!!s.avaliacaoPreviaEspecialistas?.[nome]&&!!v.conduta?.trim())
-  .map(([nome,v])=>[nome,v.data?dataExt(v.data):'',v.conduta].filter(Boolean).join(' — '))
- const especialistas=[...new Set([...especialistaAtuais,...especialistaLegados])]
+ const atuais=((s as LeitoState & {avaliacoesEspecialistasP6?:Array<{especialidade:string;data?:string;conduta?:string}>}).avaliacoesEspecialistasP6||[]).filter(v=>v.especialidade?.trim()&&v.conduta?.trim())
+ const legados=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,v])=>!!s.avaliacaoPreviaEspecialistas?.[nome]&&!!v.conduta?.trim()).map(([especialidade,v])=>({especialidade,data:v.data,conduta:v.conduta}))
+ const porEspecialidade=new Map<string,{especialidade:string;data?:string;conduta?:string}>()
+ for(const v of [...legados,...atuais]){
+  const chave=v.especialidade.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g,' ')
+  const anterior=porEspecialidade.get(chave)
+  if(!anterior||(v.data||'')>=(anterior.data||''))porEspecialidade.set(chave,v)
+ }
+ const especialistas=[...porEspecialidade.values()].map(v=>[v.especialidade,v.data?dataExt(v.data):'',v.conduta?.trim()].filter(Boolean).join(' — '))
  const pend=pendenciasVisiveisP6(s).map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
  const metas=[...(s.metas||[]).filter(Boolean),...(s.metasHistoricoP6||[]).map(m=>[m.categoria,m.descricao,m.status?'Status: '+m.status:'',m.indicador?'Indicador: '+m.indicador:'',m.alvo?'Alvo: '+m.alvo+(m.unidade?' '+m.unidade:''):'',m.valorAtual?'Atual: '+m.valorAtual+(m.unidade?' '+m.unidade:''):'',m.prazo?'Reavaliar: '+dataExt(m.prazo):'',m.plano,m.observacoes].filter(Boolean).join(' — ')).filter(Boolean)]
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
@@ -116,11 +151,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const c=Number((x.conc||'').replace(',','.')),v=Number((x.vazao||'').replace(',','.')),p=Number((s.peso||'').replace(',','.'));let dose='';if(c>0&&v>0&&p>0){const mgKgH=c*v/p;const mcgKgMin=c*v*1000/60/p;if(f.k==='ketamina'||f.k==='midazolam'||f.k==='propofol'||f.k==='morfina')dose=Number(mgKgH.toFixed(3)).toLocaleString('pt-BR')+' mg/kg/h';else if(f.k==='fentanil'||f.k==='precedex')dose=Number(mcgKgMin.toFixed(3)).toLocaleString('pt-BR')+' mcg/kg/min'}return [f.n+': '+(dose|| (x.vazao?x.vazao+' mL/h':'vazão pendente'))]}):[]
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):''))
- const lab=linhaLab(s,hoje).replace(/(\b\d+(?:[,.]\d+)?\b)(\s*\(?\s*(?:ref(?:er[eê]ncia)?\.?\s*[:=]?\s*)?)(\d+(?:[,.]\d+)?)\s*(?:a|até|[-–])\s*(\d+(?:[,.]\d+)?)(\s*\)?)/gi,(_match,valor,prefixo,min,max,sufixo)=>{
-   if(!/ref/i.test(prefixo))return _match
-   const n=Number(String(valor).replace(',','.')),lo=Number(String(min).replace(',','.')),hi=Number(String(max).replace(',','.'))
-   return valor+(n>hi?' ↑':n<lo?' ↓':'')+prefixo+min+'–'+max+sufixo
-  })
+ const lab=labComSetas(linhaLab(s,hoje),s)
  const imagem=linhasImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
  const disp:string[]=[]
@@ -133,7 +164,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
- <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p></div>
+ <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p>${premium?'<b>Sinais vitais</b><p>TABELA MANUAL</p>':''}</div>
  <div class="col"><h3>Especialidades / Imagem</h3><b>Especialidades</b>${ul(especialistas)}<b>Exames de imagem</b>${ul(imagem)}</div>
  <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
