@@ -16,8 +16,11 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
   const x=extrairHdaAdmissoes(original,Number(hoje.slice(0,4))||new Date().getFullYear())
   if(!x){setAviso('Cole o texto para separar.');return}
   const itens:Registro[]=[...x.admissoes.map(a=>({id:crypto.randomUUID(),destino:'admissao' as const,nome:a.local,data:a.data,texto:a.texto})),...x.imagens.map(a=>({...a,id:crypto.randomUUID(),destino:'imagem' as const})),...x.especialistas.map(a=>({...a,id:crypto.randomUUID(),destino:'especialista' as const}))]
-  setRegistros(modo==='completo'?itens:itens.filter(a=>a.destino===modo));setHda(modo==='completo'?x.hda:'');setRevisao(true)
-  setOutros([x.evolucao?'EVOLUÇÃO:\n'+x.evolucao:'',x.exameFisico?'EXAME FÍSICO:\n'+x.exameFisico:'',modo!=='completo'&&x.hda?'TRECHO SEM DESTINO NESTE TÓPICO:\n'+x.hda:'',...itens.filter(a=>modo!=='completo'&&a.destino!==modo).map(a=>rotulos[a.destino]+' — '+a.nome+'\n'+a.texto)].filter(Boolean).join('\n\n'))
+  // O importador do prontuário é deliberadamente limitado a HDA e admissões.
+  // Imagens e especialistas têm seus próprios importadores nos respectivos tópicos.
+  const permitidos=modo==='completo'?itens.filter(a=>a.destino==='admissao'):itens.filter(a=>a.destino===modo)
+  setRegistros(permitidos);setHda(modo==='completo'?x.hda:'');setRevisao(true)
+  setOutros([x.evolucao?'EVOLUÇÃO:\n'+x.evolucao:'',x.exameFisico?'EXAME FÍSICO:\n'+x.exameFisico:'',modo!=='completo'&&x.hda?'TRECHO SEM DESTINO NESTE TÓPICO:\n'+x.hda:''].filter(Boolean).join('\n\n'))
   setAviso('Confira cada registro antes de salvar. Datas sem ano usam '+hoje.slice(0,4)+'. Datas ausentes ou inválidas ficam em branco.')
  }
  const editar=(id:string,patch:Partial<Registro>)=>setRegistros(v=>v.map(a=>a.id===id?{...a,...patch}:a))
@@ -55,11 +58,11 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
    else setAviso('Ainda não foi possível confirmar no banco. Mantenha esta aba e tente salvar novamente; a revisão foi preservada.')
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
- const titulo=modo==='completo'?'IMPORTAR HDA + ADMISSÕES, EXAMES E PARECERES':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
+ const titulo=modo==='completo'?'IMPORTAR HDA + ADMISSÕES':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
  return <section className="space-y-3 rounded-lg border border-primary/40 p-3">
   <button type="button" aria-expanded={aberto} className="rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
   {aberto&&<div className="space-y-3">
-   <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... CTI 08/11: ... TC de tórax: ... Nefrologia: ...'}/></label>
+   <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
    <button type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
    {revisao&&<fieldset disabled={salvando} className="space-y-3">
     {modo==='completo'&&<label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>}

@@ -599,6 +599,16 @@ export function Painel() {
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
               <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
+            <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
+              <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
+              <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-8 min-w-[145px] max-w-[230px] rounded-md border border-white/60 bg-[#073b3b] px-2 text-xs font-extrabold text-white">
+                <option value="UTI">UTI — 10 leitos</option>
+                <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
+                <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
+                <option value="Enfermaria">Enfermaria — 10 leitos</option>
+              </select>
+              <span className="hidden truncate text-[10px] font-medium text-white/90 xl:inline">Leitos independentes · Leito 10: isolamento</span>
+            </div>
             <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
               <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">{somenteLeitura?'Acesso':'Profissional'}</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p></div>
               <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-8 shrink-0 whitespace-nowrap rounded-md border border-white/30 bg-white/15 px-2 text-[10px] font-bold text-white hover:bg-white/25 sm:h-10 sm:px-3 sm:text-xs">{opcoesAbertas?'Fechar opções':'Abrir opções'}</button>
@@ -625,16 +635,6 @@ export function Painel() {
               /></div>}
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-white/35 bg-white/15 px-2 py-2 sm:px-3">
-            <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-xs font-extrabold uppercase tracking-wide text-white">Setor</label>
-            <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-10 min-w-[175px] max-w-full flex-1 rounded-md border-2 border-white/70 bg-[#073b3b] px-3 text-sm font-extrabold text-white sm:max-w-[320px]">
-              <option value="UTI">UTI — 10 leitos</option>
-              <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
-              <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
-              <option value="Enfermaria">Enfermaria — 10 leitos</option>
-            </select>
-            <span className="text-[11px] font-medium text-white/90">Leitos independentes · Leito 10: isolamento</span>
-          </div>
           <div className="mt-1.5 sm:hidden">
             <div className="mb-1 flex justify-end gap-1.5">
               {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 rounded-md border border-white/30 bg-white/15 px-3 text-[10px] font-bold text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
@@ -645,12 +645,6 @@ export function Painel() {
               <p className="min-w-0 truncate text-[10px] font-medium text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
               <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 max-w-[112px] shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select>
             </div>
-          </div>
-          <div className="mt-4 hidden grid-cols-2 gap-2 sm:grid lg:grid-cols-4">
-            <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Data e plantão</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''}</p></div>
-            <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Horário local</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{relogioLocal||'—'}</p></div>
-            <label className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><span className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Setor</span><select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="mt-0.5 block h-7 w-full rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-xs font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select></label>
-            <div className="min-w-0 rounded-xl border border-emerald-100/20 bg-[#073b3b]/30 px-3 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">Leitos / conexão</p><p className="mt-0.5 truncate text-xs font-semibold sm:text-sm">{LEITOS.length} leitos · {dbStatus==='conectado'?'Conectado':dbStatus==='erro'?'Indisponível':'Verificando'}</p></div>
           </div>
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
@@ -774,6 +768,7 @@ export function Painel() {
     </div>
   )
 }
+
 
 
 
