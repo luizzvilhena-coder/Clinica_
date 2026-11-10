@@ -644,14 +644,30 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       return
     }
     const ocupado = Boolean(stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim())
-    if (ocupado && !stateRef.current.nomeCompleto?.trim()) {
-      const mensagem = 'O leito já contém dados (como as iniciais ' + (stateRef.current.iniciais?.trim() || 'do paciente') + '), mas não tem nome completo. Preencha o nome completo do paciente atual na Identificação antes de iniciar outro prontuário; os dados atuais precisam ser arquivados com segurança.'
-      setHistoricoErro(mensagem)
-      window.alert(mensagem)
+    const pacienteNomeado = Boolean(stateRef.current.nomeCompleto?.trim())
+    if (generationRef.current===null || !readyRef.current) {
+      window.alert('Aguarde a conexão com o banco antes de iniciar outro prontuário.')
       return
     }
-    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + nascimento.split('-').reverse().join('/') + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\nOs dados atuais serão arquivados antes de iniciar o novo prontuário.')) return
-    if (ocupado) {
+    if (!pacienteNomeado) {
+      try {
+        const resposta = await fetch('/api/leito?numero=' + numero, {cache:'no-store'})
+        if (!resposta.ok) throw Error('Não foi possível conferir o leito no banco.')
+        const remoto = await resposta.json()
+        if (Number(remoto.geracao)!==generationRef.current || Number(remoto.versao||0)!==versionRef.current || remoto.dados?.nomeCompleto?.trim())
+          throw Error('O leito mudou no banco. Atualize a página antes de criar outro paciente.')
+      } catch (erro) {
+        window.alert(erro instanceof Error ? erro.message : 'Não foi possível conferir o leito no banco.')
+        return
+      }
+    }
+    const aviso = ocupado
+      ? pacienteNomeado
+        ? 'Os dados atuais serão arquivados antes de iniciar o novo prontuário.'
+        : 'Este leito contém dados sem nome completo (como ' + (stateRef.current.iniciais?.trim() || 'um cadastro incompleto') + '). Ao continuar, esses dados serão substituídos SEM criar um registro fictício no histórico.'
+      : 'O novo prontuário será iniciado neste leito.'
+    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + nascimento.split('-').reverse().join('/') + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\n' + aviso)) return
+    if (pacienteNomeado) {
       await clear()
       if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) {
         window.alert('O paciente anterior não foi arquivado. Nenhum dado foi substituído. Verifique o nome completo, o desfecho e a conexão com o banco antes de tentar novamente.')
@@ -673,7 +689,15 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       ...(novoLido.prontuario?{prontuario:novoLido.prontuario}:{}),
       ...(novoLido.sexo?{sexo:novoLido.sexo}:{}),
     }))
-    setHistoricoAviso('NOVO PRONTUÁRIO INICIADO.')
+    setHistoricoAviso('SALVANDO NOVO PRONTUÁRIO NO BANCO...')
+    const confirmado = await confirmarSalvamento(dados => dados.nomeCompleto?.trim().toLocaleUpperCase('pt-BR')===nome.toLocaleUpperCase('pt-BR') && dados.dataNascimento===nascimento)
+    if (!confirmado) {
+      setHistoricoErro('O novo paciente está visível nesta aba, mas ainda não foi confirmado no banco. Preserve esta aba e tente salvar novamente.')
+      setHistoricoAviso('NOVO PRONTUÁRIO PENDENTE DE SALVAMENTO')
+      return
+    }
+    setHistoricoErro('')
+    setHistoricoAviso('NOVO PRONTUÁRIO SALVO NO BANCO')
     setAcaoPainel(null);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('');setNovoTexto('')
     document.getElementById('leito-' + numero + '-topico-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
