@@ -76,6 +76,10 @@ export function parseLabText(text:string):LabValues {
 }
 export function currentLab(s:LeitoState):LabValues {
   const parsed=parseLabText(s.outrosLaboratorios||'')
+  // Sem rascunho, a tela continua mostrando somente a última coleta salva;
+  // o texto bruto pode ser limpo após a confirmação sem apagar o histórico.
+  const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]
+  if(!Object.keys(parsed).length&&ultimo)Object.assign(parsed,ultimo.values)
   for(const [key] of LAB_FIELDS)if(!parsed[key] && s[key])parsed[key]=s[key]
   return parsed
 }
