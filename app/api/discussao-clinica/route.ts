@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(110000),
       body: JSON.stringify({
-        model: 'gpt-6.1-sol', reasoning: { effort: 'low' }, max_output_tokens: 2600, store: false,
+        model: 'gpt-6.1-sol', reasoning: { effort: 'low' }, max_output_tokens: 4500, store: false,
         instructions: PROMPT_GPT_DIAGNOSTICOS_CONDUTAS,
         input: contexto
       })
