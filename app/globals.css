@@ -969,3 +969,99 @@
   .p6-resumo-popup .p6-resumo-condutas textarea { min-height: 5.25rem; height: 5.25rem; padding: .375rem; }
   .p6-resumo-popup .p6-resumo-go { height: 2.125rem; font-size: .75rem; }
 }
+
+
+/* Layout do prontuário dirigido pela largura real do leito (não pelo zoom/viewport).
+   A barra lateral pode reduzir a largura sem reduzir o breakpoint da janela. */
+.p6-nextpep-shell .p6-bed-responsive {
+  container-type:inline-size;
+  min-width:0;
+  max-width:100%;
+  overflow-x:clip;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-history-panel,
+.p6-nextpep-shell .p6-bed-responsive .p6-history-panel > *,
+.p6-nextpep-shell .p6-bed-responsive .p6-import-clinical,
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid,
+.p6-nextpep-shell .p6-bed-responsive details,
+.p6-nextpep-shell .p6-bed-responsive article {
+  min-width:0;
+  max-width:100%;
+}
+.p6-nextpep-shell .p6-bed-responsive :is(input,select,textarea) {
+  max-width:100%;
+  min-width:0;
+}
+.p6-nextpep-shell .p6-bed-responsive :is(p,span,label,summary,strong,b) {
+  overflow-wrap:anywhere;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-patient-actions {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.5rem!important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-patient-actions > button {
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:.55rem!important;
+  height:auto!important;
+  min-height:64px!important;
+  padding:.75rem .5rem!important;
+  line-height:1.25!important;
+  font-size:.8rem!important;
+  white-space:normal!important;
+  text-align:center!important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-patient-actions > button svg {
+  flex:0 0 auto;
+  width:1.25rem;
+  height:1.25rem;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker {
+  flex-wrap:wrap!important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker select {
+  flex:1 1 220px!important;
+  width:auto!important;
+  height:auto!important;
+  min-height:44px!important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker button {
+  height:auto!important;
+  min-height:44px!important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-import-review-grid {
+  grid-template-columns:minmax(0,1fr);
+}
+@container (min-width: 740px) {
+  .p6-nextpep-shell .p6-bed-responsive .p6-patient-actions {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+  .p6-nextpep-shell .p6-bed-responsive .p6-import-review-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+@container (max-width: 650px) {
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details[open] {
+    grid-column:1/-1!important;
+  }
+}
+@container (min-width: 651px) and (max-width: 900px) {
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+}
+@container (max-width: 470px) {
+  .p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker > * {
+    flex:1 1 100%!important;
+    width:100%!important;
+  }
+  .p6-nextpep-shell .p6-bed-responsive .p6-patient-actions > button {
+    min-height:72px!important;
+  }
+}

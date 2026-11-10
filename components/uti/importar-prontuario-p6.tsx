@@ -309,7 +309,8 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
 }
 
 function reconhecerSecoesLocais(texto:string):Array<{destino:string;campo:string;valor:string;inicio:number;fim:number}> {
-  const marcador=/^\s*#?\s*(HDA|HD|H\.D\.|CD|C\.D\.|CONDUTA|CONDUTAS|F|EXAME F[IÍ]SICO|EF|CTI|UTI|SV|SA|SALA VERMELHA|ADMISS[AÃ]O(?:\s+(?:HOSPITALAR|NO SETOR|CTI|UTI|SV|SA))?|EVOLU[CÇ][AÃ]O|PARECER(?:\s+DE\s+ESPECIALISTA)?|AVALIA[CÇ][AÃ]O(?:\s+DE\s+ESPECIALISTAS?)?)\s*[:：\-–—]\s*/gim
+  // Aceita # HDA., HDA:, CTI 08/11 e títulos completos em linhas separadas.
+  const marcador=/^[ \t]*#?[ \t]*(HDA|H\.D\.A\.?|HD|H\.D\.?|CD|C\.D\.?|CONDUTA(?:S)?|F|E\.F\.?|EXAME F[IÍ]SICO|CTI|UTI|SV|SA|SALA VERMELHA|ADMISS[AÃ]O(?:[ \t]+(?:HOSPITALAR|NO SETOR|CTI|UTI|SV|SA))?|EVOLU[CÇ][AÃ]O|PARECER(?:[ \t]+DE[ \t]+ESPECIALISTA)?|AVALIA[CÇ][AÃ]O(?:[ \t]+DE[ \t]+ESPECIALISTAS?)?)[ \t]*(?:(?:[:：.\-–—])[ \t]*|(?=\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?[ \t]*(?:$|[:\-–—])))(?=[^\n]*)/gim
   const marcadores=[...texto.matchAll(marcador)]
   return marcadores.map((m,i)=>{
     const chave=m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\./g,'').trim()
@@ -729,7 +730,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       <span className="mr-1 opacity-75">{numero}</span>{titulo}
     </button>
   }
-  return <div data-p6-importar-admissao className="rounded border p-2">
+  return <div data-p6-importar-admissao className="p6-import-clinical min-w-0 w-full rounded border p-2">
     <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
     <div className="mt-2 space-y-2">
       <p className="text-xs text-muted-foreground">Cole o texto inteiro, confira os trechos reconhecidos, ajuste o recorte original se necessário e só então escolha onde aplicar. Nenhum dado entra no leito sem confirmação.</p>
@@ -754,7 +755,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
             <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
           </div>
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="p6-import-review-grid grid min-w-0 gap-3">
           <div className="min-w-0 space-y-1">
             <p className="block font-semibold">Texto completo — arraste as extremidades da marcação ou selecione outro trecho. Você também pode corrigir o texto aqui.</p>
             <div ref={caixaFonteRef} className="relative overflow-hidden rounded border bg-background">
