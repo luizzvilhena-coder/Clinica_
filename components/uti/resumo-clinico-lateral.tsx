@@ -97,27 +97,30 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
  const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
  const campos=LAB_FIELDS.filter(([key])=>registros.some(item=>item.values[key]))
- const compacto=(key:string,v:string)=>{
-  if(!v)return '—'
-  if(/^(plaq|plaquet|leuc|leuco|wbc)/i.test(key)&&/^\d+[\d.,]*$/.test(v.trim())){
-   const n=Number(v.replace(/\./g,'').replace(',','.'))
-   if(Number.isFinite(n)&&n>=1000)return (Number((n/1000).toFixed(1))).toLocaleString('pt-BR')+'K'
+ const compacto=(key:string,valor:string)=>{
+  if(!valor)return '—'
+  if(/^(plaq|plaquet|leuc|leuco|wbc)/i.test(key)&&/^\d+[\d.,]*$/.test(valor.trim())){
+   const n=Number(valor.replace(/\./g,'').replace(',','.'))
+   if(Number.isFinite(n)&&n>=1000)return Number((n/1000).toFixed(1)).toLocaleString('pt-BR')+'K'
   }
-  return v
+  return valor
  }
  return <section className={"flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
-  <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · últimos 3</h3><span className="text-[11px] text-muted-foreground">Deslize para ver mais →</span></div>
-  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-2" role="region" aria-label="Exames laboratoriais em rolagem horizontal" tabIndex={0}>
-   <div className="flex w-max min-w-full gap-2">
-    {campos.map(([key,label])=><div key={key} className="min-w-[108px] max-w-[135px] flex-none rounded-lg border bg-card/70 p-2">
-      <strong className="text-[11px] font-extrabold">{label}</strong>
-      {registros.map((item,i)=>{const valor=item.values[key],anterior=registros.slice(i+1).find(x=>x.values[key]),tendencia=valor&&anterior?labTrend(valor,anterior.values[key]):null
-       return <div key={i} className={i===0?'mt-1 border-b pb-1':'mt-1'} title={dataBr(item.date)||'Atual'}>
-        <span className={i===0?'text-sm font-extrabold tabular-nums':'text-xs tabular-nums text-muted-foreground'}>{compacto(key,valor||'')}</span>
-        {tendencia&&<span className="ml-1 text-xs" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}
-        <div className="text-[9px] text-muted-foreground">{dataBr(item.date)||'Atual'}</div>
-       </div>
+  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-xs font-extrabold">Laboratório · últimos 3</h3><span className="text-[10px] text-muted-foreground">Mais exames →</span></div>
+  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-1" role="region" aria-label="Laboratório com os três resultados por exame" tabIndex={0}>
+   <div className="flex w-max min-w-full items-start gap-0 divide-x divide-border text-[11px] leading-tight">
+    {campos.map(([key,label])=><div key={key} className="flex-none px-2 py-0.5 first:pl-0" title={"Exame "+label}>
+     <strong className="block text-[10px] font-bold">{label}</strong>
+     <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap tabular-nums">
+      {registros.map((item,i)=>{
+       const valor=item.values[key],anterior=registros.slice(i+1).find(x=>x.values[key])
+       const tendencia=valor&&anterior?labTrend(valor,anterior.values[key]):null
+       return <span key={i} title={dataBr(item.date)||'Atual'} className={i===0?'font-extrabold':'text-muted-foreground'}>
+        {i>0&&<span className="mr-1 text-muted-foreground/70">·</span>}{compacto(key,valor||'')}
+        {tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}
+       </span>
       })}
+     </div>
     </div>)}
    </div>
   </div>:<p className="text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
