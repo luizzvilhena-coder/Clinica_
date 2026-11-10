@@ -477,8 +477,8 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       </div>
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
-        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details className="rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details className="rounded-lg border-2 border-emerald-500/60 bg-emerald-50/70 p-2 dark:bg-emerald-950/25">
+          <summary className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><div className="mb-2 space-y-2 rounded border border-border p-2">
             <button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}>Selecionar antibióticos para prévios</button>
             {selecionandoAtb&&<div className="space-y-2">
@@ -495,8 +495,8 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
           </YesNo></div>
         </details>}
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />}
-        {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details className="rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+        {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details className="rounded-lg border-2 border-amber-500/60 bg-amber-50/70 p-2 dark:bg-amber-950/25">
+          <summary className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
           </YesNo></div>

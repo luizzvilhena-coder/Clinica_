@@ -155,12 +155,29 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  const imagem=linhasImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
  const disp:string[]=[]
- if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))disp.push(`${s.o2Interface==='iot'?'TOT':'TQT'} — ${dataExt(s.viaAereaImplante)}${troca(s.viaAereaTroca)}`)
- if(s.sngSim)disp.push(`SNG/SNE — ${dataExt(s.sngImplante)}${troca(s.sngTroca)}`)
- if(s.svdSim)disp.push(`SVD — ${dataExt(s.svdImplante)}${troca(s.svdTroca)}`)
- if(s.cvcSim)disp.push(`CVC${s.cvcTxt?' — '+s.cvcTxt:''} — ${dataExt(s.cvcImplante)}${troca(s.cvcTroca)}`)
- if(s.outrosDispositivosSim)(s.outrosDispositivos||[]).filter(Boolean).forEach(x=>disp.push(x))
- ;(s.p6Integracoes?.dispositivos||[]).filter(x=>!x.retirado).forEach(x=>disp.push([x.nome,x.local,x.data?dataExt(x.data):'',x.debito?'Débito '+x.debito+' mL':'',x.aspecto].filter(Boolean).join(' — ')))
+ const tipo=(n:string)=>{const v=n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+  if(/\b(SNG|SNE|SONDA NASO)/.test(v))return 'SNG/SNE'
+  if(/\b(SVD|SONDA VESICAL)/.test(v))return 'SVD'
+  if(/\b(CVC|CATETER VENOSO CENTRAL)/.test(v))return 'CVC'
+  if(/\b(TOT|TUBO OROTRAQUEAL|IOT)/.test(v))return 'TOT'
+  if(/\b(TQT|TRAQUEOSTOM)/.test(v))return 'TQT'
+  return v.trim()
+ }
+ const integrados=(s.p6Integracoes?.dispositivos||[]).filter(x=>!x.retirado&&x.nome?.trim())
+ const vistos=new Set<string>()
+ for(const x of integrados){
+  const id=tipo(x.nome)+'|'+(x.local||'').trim().toUpperCase()+'|'+(x.data||'')
+  if(vistos.has(id))continue
+  vistos.add(id)
+  disp.push([x.nome,x.local,x.data?dataExt(x.data):'',x.debito?'Débito '+x.debito+' mL':'',x.aspecto].filter(Boolean).join(' — '))
+ }
+ const existentes=new Set(integrados.map(x=>tipo(x.nome)))
+ const incluir=(id:string,texto:string)=>{if(!existentes.has(id)&&!vistos.has(id)){vistos.add(id);disp.push(texto)}}
+ if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt')){const t=s.o2Interface==='iot'?'TOT':'TQT';incluir(t,t+' — '+dataExt(s.viaAereaImplante)+troca(s.viaAereaTroca))}
+ if(s.sngSim)incluir('SNG/SNE','SNG/SNE — '+dataExt(s.sngImplante)+troca(s.sngTroca))
+ if(s.svdSim)incluir('SVD','SVD — '+dataExt(s.svdImplante)+troca(s.svdTroca))
+ if(s.cvcSim)incluir('CVC','CVC'+(s.cvcTxt?' — '+s.cvcTxt:'')+' — '+dataExt(s.cvcImplante)+troca(s.cvcTroca))
+ if(s.outrosDispositivosSim)(s.outrosDispositivos||[]).filter(Boolean).forEach(x=>incluir(tipo(x),x))
  return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>

@@ -97,21 +97,29 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
  const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
  const campos=LAB_FIELDS.filter(([key])=>registros.some(item=>item.values[key]))
- return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
-  <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · últimos 3</h3><span className="text-[11px] text-muted-foreground">Mais recente à esquerda</span></div>
-  {campos.length?<div className={`min-w-0 overflow-auto ${mobile?'flex-none':'min-h-0 flex-1'}`}>
-   <table className="w-full min-w-[280px] table-fixed border-collapse text-left text-[12px] leading-snug">
-    <caption className="sr-only">Comparação dos três últimos laboratórios do paciente</caption>
-    <colgroup><col className="w-14"/>{registros.map((_,i)=><col key={i}/>)}</colgroup>
-    <thead><tr className="border-b"><th scope="col" className="px-1 py-1.5">Exame</th>{registros.map((item,i)=><th key={item.date+'-'+i} scope="col" className={'px-1 py-1.5 text-[11px] font-semibold '+(i===0?'bg-primary/10':'')}>{dataBr(item.date)||'Atual'}</th>)}</tr></thead>
-    <tbody>{campos.map(([key,label])=><tr key={key} className="border-b last:border-0"><th scope="row" className="px-1 py-1 font-semibold">{label}</th>{registros.map((item,i)=>{
-      const valor=item.values[key]
-      const anterior=registros.slice(i+1).find(registro=>registro.values[key])
-      const tendencia=valor&&anterior?labTrend(valor,anterior.values[key]):null
-      const seta=tendencia==='up'?'↑':tendencia==='down'?'↓':tendencia==='same'?'→':''
-      return <td key={item.date+'-'+i} className={'break-words px-1 py-1 tabular-nums '+(i===0?'bg-primary/5 font-medium':'')}>{valor||'—'}{seta&&<span className="ml-1 text-muted-foreground" title={'Comparação com '+dataBr(anterior?.date)} aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{seta}</span>}</td>
-    })}</tr>)}</tbody>
-   </table>
+ const compacto=(key:string,v:string)=>{
+  if(!v)return '—'
+  if(/^(plaq|plaquet|leuc|leuco|wbc)/i.test(key)&&/^\d+[\d.,]*$/.test(v.trim())){
+   const n=Number(v.replace(/\./g,'').replace(',','.'))
+   if(Number.isFinite(n)&&n>=1000)return (Number((n/1000).toFixed(1))).toLocaleString('pt-BR')+'K'
+  }
+  return v
+ }
+ return <section className={"flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
+  <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-1"><h3 className="text-sm font-extrabold">Laboratório · últimos 3</h3><span className="text-[11px] text-muted-foreground">Deslize para ver mais →</span></div>
+  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-2" role="region" aria-label="Exames laboratoriais em rolagem horizontal" tabIndex={0}>
+   <div className="flex w-max min-w-full gap-2">
+    {campos.map(([key,label])=><div key={key} className="min-w-[108px] max-w-[135px] flex-none rounded-lg border bg-card/70 p-2">
+      <strong className="text-[11px] font-extrabold">{label}</strong>
+      {registros.map((item,i)=>{const valor=item.values[key],anterior=registros.slice(i+1).find(x=>x.values[key]),tendencia=valor&&anterior?labTrend(valor,anterior.values[key]):null
+       return <div key={i} className={i===0?'mt-1 border-b pb-1':'mt-1'} title={dataBr(item.date)||'Atual'}>
+        <span className={i===0?'text-sm font-extrabold tabular-nums':'text-xs tabular-nums text-muted-foreground'}>{compacto(key,valor||'')}</span>
+        {tendencia&&<span className="ml-1 text-xs" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}
+        <div className="text-[9px] text-muted-foreground">{dataBr(item.date)||'Atual'}</div>
+       </div>
+      })}
+    </div>)}
+   </div>
   </div>:<p className="text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
  </section>
 }
@@ -159,10 +167,10 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
  const s=dados as DadosResumo|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
  const sinais:[string,string|undefined][]=[
-  ['PA',s?.pa],['FC',s?.fc],
+  ['PA',s?.pa&&((s as any).paManual||!/^normotens[oa]$/i.test(s.pa))?s.pa:undefined],['FC',s?.fc&&((s as any).fcManual||!/^normoc[aá]rdic[oa]$/i.test(s.fc))?s.fc:undefined],
   ['Diurese',s?.svdDebito?s.svdDebito+' ml':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined],
   ['Balanço hídrico',s?.balanco],['Temperatura',s?.temp],
-  ['Glicemia',s?.glicemiaValor||s?.glicemia]
+  ['Glicemia',s?.glicemiaValor||(s?.confirmacoes?.glicemia?s?.glicemia:undefined)]
  ]
  const evolucaoResumo=montarResumoNarrativo(s)
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)

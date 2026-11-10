@@ -36,45 +36,40 @@ function lerExame(texto:string){
  return out
 }
 function extrair(texto:string){
- const raw=texto.replace(/\r\n?/g,'\n')
- // Títulos podem vir seguidos de data, dois-pontos e texto na mesma linha.
- // Não transformar frases clínicas comuns que mencionam UTI/SV em novos títulos.
- const re=/^[ \t]*#?[ \t]*(HDA|H\.D\.A\.?|HIST[OÓ]RIA DA DOEN[CÇ]A ATUAL|ADMISS[AÃ]O(?:[ \t]+(?:HOSPITALAR|NO[ \t]+SETOR|NA[ \t]+(?:UTI|CTI|SV|SA|SALA[ \t]+VERMELHA|SALA[ \t]+AMARELA)|UTI|CTI|SV|SA|SALA[ \t]+VERMELHA|SALA[ \t]+AMARELA))?|SV|SA|CTI|UTI|SALA[ \t]+VERMELHA|SALA[ \t]+AMARELA|EVOLU[CÇ][AÃ]O(?:[ \t]+(?:CL[IÍ]NICA|DI[AÁ]RIA))?|EXAME[ \t]+F[IÍ]SICO|E\.F\.?)[ \t]*(?:[-–—:：.][ \t]*)?(?:(\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)[ \t]*(?:[-–—:：][ \t]*)?)?(?=$|[ \t]+|[^\wÀ-ÿ])/gim
- const marcadores=[...raw.matchAll(re)].filter(m=>{
-  const titulo=(m[1]||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
-  // Siglas de setor devem aparecer como cabeçalho com data ou delimitador,
-  // evitando interpretar referências a setores no corpo do texto.
-  if(/^(SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)$/.test(titulo)){
-   const cabecalho=m[0].trim(),linha=raw.slice(m.index||0).split('\n',1)[0]
-   return Boolean(m[2]||/[:：–—-]/.test(cabecalho)||linha.trim()===cabecalho)
-  }
+ const raw=texto.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
+ const strip=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
+ // Títulos delimitados por início de linha, #, /, hífen ou parênteses.
+ // O corpo da frase ("internado no CTI", por exemplo) não é um título.
+ const header=/^[ \t]*(?:[#/•*\-–—]+[ \t]*)?(?:\([ \t]*)?(HDA|H\.D\.A\.?|HIST[OÓ]RIA DA DOEN[CÇ]A ATUAL|ADMISS[AÃ]O(?:[ \t]+(?:HOSPITALAR|NO SETOR|NA? (?:UTI|CTI|SV|SA|SALA VERMELHA|SALA AMARELA)|UTI|CTI|SV|SA|SALA VERMELHA|SALA AMARELA))?|SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA|EVOLU[CÇ][AÃ]O(?:[ \t]+(?:CL[IÍ]NICA|DI[AÁ]RIA))?|EXAME F[IÍ]SICO|E\.F\.?)(?:[ \t]*\))?[ \t]*(?:[:：.\-–—/][ \t]*)?(?:(\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4}))?[ \t]*(?:[:：.\-–—][ \t]*)?)?/gim
+ const matches=[...raw.matchAll(header)].filter(m=>{
+  const name=strip(m[1]||'')
+  const rest=raw.slice(m.index||0).split('\n')[0]
+  if(/^(SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)$/.test(name))
+   return Boolean(m[2]||/[#:()–—-]/.test(m[0])||rest.trim()===m[0].trim())
   return true
  })
  const out:{hda:string;admissoes:{local:string;data:string;texto:string}[];evolucao:string;exameFisico:string}={hda:'',admissoes:[],evolucao:'',exameFisico:''}
- if(!marcadores.length)return null
- const dataIso=(v:string)=>{
+ const date=(v:string)=>{
   const m=v.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?$/)
   if(!m)return ''
-  const hoje=new Date(), ano=m[3]?(m[3].length===2?2000+Number(m[3]):Number(m[3])):hoje.getFullYear()
-  const d=new Date(Date.UTC(ano,Number(m[2])-1,Number(m[1])))
-  return d.getUTCFullYear()===ano&&d.getUTCMonth()===Number(m[2])-1&&d.getUTCDate()===Number(m[1])?[ano,String(m[2]).padStart(2,'0'),String(m[1]).padStart(2,'0')].join('-'):''
+  const year=m[3]?(m[3].length===2?2000+Number(m[3]):Number(m[3])):new Date().getFullYear()
+  const d=new Date(Date.UTC(year,Number(m[2])-1,Number(m[1])))
+  return d.getUTCFullYear()===year&&d.getUTCMonth()===Number(m[2])-1&&d.getUTCDate()===Number(m[1])?[year,String(m[2]).padStart(2,'0'),String(m[1]).padStart(2,'0')].join('-'):''
  }
- for(let i=0;i<marcadores.length;i++){
-  const m=marcadores[i],titulo=(m[1]||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
-  const inicio=(m.index||0)+m[0].length, fim=marcadores[i+1]?.index??raw.length
-  const corpo=raw.slice(inicio,fim).trim().replace(/^[:：–—.-]\s*/,'')
-  if(!corpo)continue
-  if(/^(HDA|H\.D\.A\.?|HISTORIA DA DOENCA ATUAL)$/.test(titulo))out.hda=[out.hda,corpo].filter(Boolean).join('\n\n')
-  else if(/^EVOLUCAO/.test(titulo))out.evolucao=[out.evolucao,corpo].filter(Boolean).join('\n\n')
-  else if(/^(EXAME FISICO|E\.F\.?)$/.test(titulo))out.exameFisico=[out.exameFisico,corpo].filter(Boolean).join('\n\n')
+ for(let i=0;i<matches.length;i++){
+  const m=matches[i],name=strip(m[1]||''),begin=(m.index||0)+m[0].length,stop=matches[i+1]?.index??raw.length
+  const value=raw.slice(begin,stop).replace(/^[ \t]*[:：.\-–—][ \t]*/,'').trim()
+  if(!value)continue
+  if(/^(HDA|H\.D\.A\.?|HISTORIA DA DOENCA ATUAL)$/.test(name))out.hda=[out.hda,value].filter(Boolean).join('\n\n')
+  else if(/^EVOLUCAO/.test(name))out.evolucao=[out.evolucao,value].filter(Boolean).join('\n\n')
+  else if(/^(EXAME FISICO|E\.F\.?)$/.test(name))out.exameFisico=[out.exameFisico,value].filter(Boolean).join('\n\n')
   else{
-   let local=titulo.replace(/^ADMISSAO\s*/,'').replace(/^NA\s+/,'').trim()
+   let local=name.replace(/^ADMISSAO\s*/,'').replace(/^NA\s+/,'')
    if(local==='SV')local='SALA VERMELHA'
    if(local==='SA')local='SALA AMARELA'
-   if(local==='CTI')local='CTI'
    if(local==='HOSPITALAR')local='HOSPITAL'
-   if(!local||local==='NO SETOR')local='SETOR NÃO IDENTIFICADO'
-   out.admissoes.push({local,data:dataIso(m[2]||''),texto:corpo})
+   if(!local||local==='NO SETOR')local='SETOR A CONFIRMAR'
+   out.admissoes.push({local,data:date(m[2]||''),texto:value})
   }
  }
  return out.hda||out.admissoes.length||out.evolucao||out.exameFisico?out:null

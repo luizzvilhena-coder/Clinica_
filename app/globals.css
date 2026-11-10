@@ -1065,3 +1065,8 @@
     min-height:72px!important;
   }
 }
+
+/* Tópicos usam o número escolhido (1 a 4), sem restrições de container queries. */
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid{grid-template-columns:repeat(var(--p6-topic-count,2),minmax(0,1fr))!important;max-width:100%!important;overflow:visible!important;align-items:start}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details{min-width:0;overflow-wrap:anywhere}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details[open]{grid-column:1/-1!important}
