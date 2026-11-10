@@ -254,6 +254,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [historicoErro,setHistoricoErro]=useState('')
   const [historicoAviso,setHistoricoAviso]=useState('')
   const [arquivando,setArquivando]=useState(false)
+  const [acaoPainel,setAcaoPainel]=useState<'novo'|'historico'|'admissao'|'importacao'|null>(null)
+  const [novoNome,setNovoNome]=useState('')
+  const [novoNascimento,setNovoNascimento]=useState('')
+  const [novoDiagnostico,setNovoDiagnostico]=useState('')
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -611,18 +615,17 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   },[numero,sincronizarLeito])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
-  const iniciarNovoPaciente = async () => {
-    const nome = window.prompt('Nome completo do novo paciente:')?.trim()
-    if (!nome) return
-    const nascimentoInformado = window.prompt('Data de nascimento (DD/MM/AAAA ou AAAA-MM-DD):')?.trim() || ''
-    if (!nascimentoInformado) return
-    const nascimentoMatch = nascimentoInformado.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-    const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoInformado
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00'))) {
+  const iniciarNovoPaciente = async (nomeInformado:string,nascimentoInformado:string,diagnosticoInformado:string) => {
+    const nome = nomeInformado.trim()
+    const nascimentoBruto = nascimentoInformado.trim()
+    const diagnostico = diagnosticoInformado.trim()
+    if (!nome || !nascimentoBruto) return
+    const nascimentoMatch = nascimentoBruto.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/)
+    const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoBruto
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00'))) {
       window.alert('Data de nascimento inválida. Use DD/MM/AAAA ou AAAA-MM-DD.')
       return
     }
-    const diagnostico = window.prompt('Diagnóstico / hipótese diagnóstica (opcional):')?.trim() || ''
     let registros = historico
     try {
       const resposta = await fetch('/api/historico?numero=' + numero, { cache: 'no-store' })
@@ -862,37 +865,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       </h2>
 
       <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
-        <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
-          <div className="grid grid-cols-3 gap-2">
-            <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-10 items-center justify-center gap-1 rounded-lg border border-emerald-600/30 bg-emerald-600 px-1.5 py-2 text-center text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><span aria-hidden="true">▣</span><span>Salvar prontuário</span></button>
-            <button type="button" onClick={() => void iniciarNovoPaciente()} className="flex min-w-0 min-h-10 items-center justify-center gap-1 rounded-lg border border-amber-500/40 bg-amber-400 px-1.5 py-2 text-center text-[11px] font-bold text-amber-950 shadow-sm transition hover:bg-amber-500"><span aria-hidden="true">＋</span><span>Novo paciente</span></button>
-            <button type="button" disabled={historicoCarregando} onClick={() => void consultarHistorico()} className="flex min-w-0 min-h-10 items-center justify-center gap-1 rounded-lg border border-sky-600/30 bg-sky-600 px-1.5 py-2 text-center text-[11px] font-bold text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><span aria-hidden="true">◷</span><span>{historicoCarregando ? 'Consultando…' : 'Consultar histórico'}</span></button>
-          </div>
-          <button type="button" onClick={() => {
-            const importar = document.querySelector<HTMLDetailsElement>('#' + bodyId + ' .p6-history-panel [data-p6-importar-admissao]')
-            if (!importar) return
-            importar.open = true
-            window.setTimeout(() => importar.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
-          }} className="mt-2 flex min-h-8 w-full items-center justify-center gap-2 rounded-lg border border-violet-500/30 bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">↥</span>Importar admissão</button>
-          <div className="mt-2">
-            <ImportarProntuarioP6 s={s} update={update}/>
-          </div>
-          {historicoErro&&<p role="alert" className="mt-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}
-          {historicoAviso&&<p role="status" className="mt-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
-          <details data-p6-historico-pacientes className="mt-1">
-            <summary className="cursor-pointer select-none text-[10px] font-semibold text-muted-foreground">Selecionar prontuário salvo / recuperar paciente ({pacientesHistorico.length} paciente(s))</summary>
-            <div className="mt-1 flex flex-wrap items-center gap-1">
-              <a href={"/historico/"+numero} className="inline-flex h-7 items-center rounded-md border px-2 py-1 font-semibold">Administrar</a>
-            </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1">
-              <select aria-label="Paciente anterior" className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 py-1" value={pacienteHistorico?.chave||''} onChange={e=>{const grupo=pacientesHistorico.find(x=>x.chave===e.target.value);setHistoricoId(grupo?.paciente.id||'');setHistoricoVersaoFixa(Boolean(grupo?.identificacaoDivergente))}}><option value="">Nenhum / paciente novo</option>{pacientesHistorico.map(grupo=><option key={grupo.chave} value={grupo.chave}>{grupo.paciente.nomeCompleto||grupo.paciente.iniciais||'Sem nome'} — {grupo.identificacaoDivergente?'Identificação divergente — confira os registros':grupo.paciente.dataNascimento||'Nascimento não informado'} · {grupo.versoes.length} registro(s)</option>)}</select>
-              <button type="button" className="h-7 shrink-0 rounded-md border border-emerald-500/50 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 disabled:opacity-45 dark:text-emerald-300" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar</button>
-            </div>
-            {pacienteHistorico?.identificacaoDivergente&&<p role="alert" className="mt-2 rounded border border-amber-500/50 p-2 text-xs text-amber-800">Este nome aparece com datas de nascimento ou prontuários diferentes. Confira o registro escolhido antes de recuperar; nenhum dado foi unido ou excluído.</p>}
-             {pacienteHistorico&&<label className="mt-2 block text-xs font-semibold">Registro a recuperar<select aria-label="Versão do prontuário" className="mt-1 w-full rounded border bg-background p-2" value={historicoVersaoFixa?historicoId:''} onChange={e=>{setHistoricoVersaoFixa(Boolean(e.target.value));setHistoricoId(e.target.value||pacienteHistorico.paciente.id)}}><option value="">Mais recente disponível</option>{pacienteHistorico.versoes.map(v=><option key={v.id} value={v.id}>{v.dataNascimento||'Nascimento não informado'} · {v.prontuario?'Prontuário '+v.prontuario+' · ':''}{v.data_plantao||'Sem data'} · {v.turno||'Turno não informado'}{v.salvo_em?' · salvo em '+new Date(v.salvo_em).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select></label>}
-            {!historicoCarregando&&historico.length===0&&!historicoErro&&<p className="mt-2 text-xs text-muted-foreground">Nenhum paciente arquivado disponível neste leito.</p>}
-          </details>
-        </div>
+        <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
         <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
           <div className="p6-topic-layout flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1"><strong className="text-[9px] font-extrabold">Tópicos:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COL."}</button>)}</div>          <div className="p6-leito-jumpbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1">
             <span className="shrink-0 text-[9px] font-semibold text-muted-foreground">Ir para leito:</span>
@@ -901,6 +874,46 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             ))}
           </div>
 
+        </div>
+        </div>
+        <div className="p6-history-panel mb-2 rounded-md border p-2 text-xs">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
+            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>
+            <button type="button" disabled={historicoCarregando} onClick={() => { if(acaoPainel==='historico'){setAcaoPainel(null);return} setAcaoPainel('historico');void consultarHistorico() }} className="flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-sky-600/30 bg-sky-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Consultar histórico</span></button>
+            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className="flex min-w-0 min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6M10 17h6"/></svg><span>Admissão</span></button>
+          </div>
+          {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
+            <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local, sem IA ou tokens</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="text-xs font-semibold">Nome completo<input autoComplete="off" className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={novoNome} onChange={e=>setNovoNome(e.target.value)} placeholder="Nome do paciente"/></label>
+              <label className="text-xs font-semibold">Data de nascimento<input className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={novoNascimento} onChange={e=>setNovoNascimento(e.target.value)} placeholder="DD/MM/AAAA"/></label>
+              <label className="text-xs font-semibold sm:col-span-2">Diagnóstico / hipótese (opcional)<input className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={novoDiagnostico} onChange={e=>setNovoDiagnostico(e.target.value)} placeholder="Diagnóstico inicial"/></label>
+            </div>
+            <div className="mt-2 flex justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" disabled={!novoNome.trim()||!novoNascimento.trim()} onClick={()=>void iniciarNovoPaciente(novoNome,novoNascimento,novoDiagnostico)}>Criar prontuário</button></div>
+          </div>}
+          {acaoPainel==='historico'&&<div className="mt-2">
+            {historicoErro&&<p role="alert" className="mb-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}
+            {historicoAviso&&<p role="status" className="mb-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
+            <details data-p6-historico-pacientes open className="rounded-md border bg-background p-2">
+              <summary className="cursor-pointer select-none text-xs font-semibold">Pacientes que já passaram por este leito ({pacientesHistorico.length})</summary>
+              <div className="mt-2 flex flex-wrap items-center gap-1">
+                <a href={"/historico/"+numero} className="inline-flex h-8 items-center rounded-md border px-3 py-1 font-semibold">Administrar histórico</a>
+              </div>
+              <div className="mt-2 flex min-w-0 items-center gap-1">
+                <select aria-label="Paciente anterior" className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 py-1" value={pacienteHistorico?.chave||''} onChange={e=>{const grupo=pacientesHistorico.find(x=>x.chave===e.target.value);setHistoricoId(grupo?.paciente.id||'');setHistoricoVersaoFixa(Boolean(grupo?.identificacaoDivergente))}}><option value="">Nenhum / paciente novo</option>{pacientesHistorico.map(grupo=><option key={grupo.chave} value={grupo.chave}>{grupo.paciente.nomeCompleto||grupo.paciente.iniciais||'Sem nome'} — {grupo.identificacaoDivergente?'Identificação divergente — confira os registros':grupo.paciente.dataNascimento||'Nascimento não informado'} · {grupo.versoes.length} registro(s)</option>)}</select>
+                <button type="button" className="h-9 shrink-0 rounded-md border border-emerald-500/50 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-700 disabled:opacity-45 dark:text-emerald-300" disabled={!historicoId} onClick={()=>void recuperar()}>Recuperar</button>
+              </div>
+              {pacienteHistorico?.identificacaoDivergente&&<p role="alert" className="mt-2 rounded border border-amber-500/50 p-2 text-xs text-amber-800">Este nome aparece com datas de nascimento ou prontuários diferentes. Confira o registro escolhido antes de recuperar; nenhum dado foi unido ou excluído.</p>}
+              {pacienteHistorico&&<label className="mt-2 block text-xs font-semibold">Registro a recuperar<select aria-label="Versão do prontuário" className="mt-1 w-full rounded border bg-background p-2" value={historicoVersaoFixa?historicoId:''} onChange={e=>{setHistoricoVersaoFixa(Boolean(e.target.value));setHistoricoId(e.target.value||pacienteHistorico.paciente.id)}}><option value="">Mais recente disponível</option>{pacienteHistorico.versoes.map(v=><option key={v.id} value={v.id}>{v.dataNascimento||'Nascimento não informado'} · {v.prontuario?'Prontuário '+v.prontuario+' · ':''}{v.data_plantao||'Sem data'} · {v.turno||'Turno não informado'}{v.salvo_em?' · salvo em '+new Date(v.salvo_em).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select></label>}
+              {!historicoCarregando&&historico.length===0&&!historicoErro&&<p className="mt-2 text-xs text-muted-foreground">Nenhum paciente arquivado disponível neste leito.</p>}
+            </details>
+          </div>}
+          {acaoPainel==='admissao'&&<div className="mt-2 rounded-lg border bg-background p-2">
+            <p className="mb-2 text-xs font-semibold">Admissão do paciente</p>
+            <button type="button" onClick={()=>setAcaoPainel(acaoPainel==='importacao'?null:'importacao')} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-violet-500/30 bg-violet-600 px-3 py-2 text-sm font-bold !not-italic !text-white shadow-sm hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 16V4m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>Importar admissão completa</button>
+            {acaoPainel==='importacao'&&<div className="mt-2"><ImportarProntuarioP6 s={s} update={update}/></div>}
+          </div>}
         </div>
         <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details').forEach(other=>other.classList.remove('p6-last-open'));topic.classList.add('p6-last-open');grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className={cn("mx-auto grid w-full min-w-0 max-w-5xl gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{String(numero).padStart(2,'0')}</span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />Identificação</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
