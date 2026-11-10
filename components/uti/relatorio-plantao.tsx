@@ -50,13 +50,15 @@ const linhaLab=(s:LeitoState,_hoje:string)=>{
 }
 const linhasImagem=(s:LeitoState):string[]=>{
  const linhas:string[]=[]
- const tipos:[string,any][]=[['TC crânio',s.tc?.cranio],['TC tórax',s.tc?.torax],['TC abdômen',s.tc?.abdomen]]
- for(const [nome,registro] of tipos)if(registro?.on)linhas.push([nome,dataCurta(registro.data)].filter(Boolean).join(' — '))
- for(const item of s.tcOutros||[])if(item.texto?.trim())linhas.push([item.texto.trim(),dataCurta(item.data)].filter(Boolean).join(' — '))
- // Laudo global sem associação a um exame específico: não atribuir a outra TC.
- if(s.tcLaudo?.trim())linhas.push('Laudo de TC não individualizado — '+s.tcLaudo.trim())
- if(s.rxSim)linhas.push(['RX',dataCurta(s.rxData),s.rxAchados].filter(Boolean).join(' — '))
- for(const item of s.examesImagem||[])if(item.laudo?.trim()||item.tipo?.trim())linhas.push([item.tipo||'Imagem',dataCurta(item.data),item.laudo].filter(Boolean).join(' — '))
+ // Só resultados com texto; uma solicitação de exame não é laudo.
+ for(const item of s.examesImagem||[]){
+  if(!item.laudo?.trim())continue
+  linhas.push([item.tipo?.trim()||'Exame de imagem',item.data?dataCurta(item.data):'',item.laudo.trim()].filter(Boolean).join(' — '))
+ }
+ // Registros das versões antigas, ainda utilizados por alguns pacientes.
+ for(const item of s.tcOutros||[])if(item.texto?.trim())linhas.push([item.texto.trim(),item.data?dataCurta(item.data):''].filter(Boolean).join(' — '))
+ if(s.tcLaudo?.trim())linhas.push('TC — '+s.tcLaudo.trim())
+ if(s.rxAchados?.trim())linhas.push(['RX',s.rxData?dataCurta(s.rxData):'',s.rxAchados.trim()].filter(Boolean).join(' — '))
  return [...new Set(linhas)]
 }
 const resumoPrescricao=(s:LeitoState)=>{
