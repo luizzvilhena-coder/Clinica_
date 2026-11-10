@@ -610,6 +610,54 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     return false
   },[numero,sincronizarLeito])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
+
+  const iniciarNovoPaciente = async () => {
+    const nome = window.prompt('Nome completo do novo paciente:')?.trim()
+    if (!nome) return
+    const nascimentoInformado = window.prompt('Data de nascimento (DD/MM/AAAA ou AAAA-MM-DD):')?.trim() || ''
+    if (!nascimentoInformado) return
+    const nascimentoMatch = nascimentoInformado.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+    const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoInformado
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00'))) {
+      window.alert('Data de nascimento inválida. Use DD/MM/AAAA ou AAAA-MM-DD.')
+      return
+    }
+    const diagnostico = window.prompt('Diagnóstico / hipótese diagnóstica (opcional):')?.trim() || ''
+    let registros = historico
+    try {
+      const resposta = await fetch('/api/historico?numero=' + numero, { cache: 'no-store' })
+      if (resposta.ok) {
+        const dados = await resposta.json()
+        if (Array.isArray(dados)) registros = dados
+      }
+    } catch {}
+    const normalizar = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')
+    const duplicado = registros.some(registro => normalizar(registro.nomeCompleto || '') === normalizar(nome) && (registro.dataNascimento || '') === nascimento)
+    if (duplicado) {
+      window.alert('Já existe um prontuário com este mesmo nome e data de nascimento. Use Consultar histórico para recuperar o paciente.')
+      return
+    }
+    const ocupado = Boolean(stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim())
+    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + nascimento.split('-').reverse().join('/') + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\nOs dados atuais serão arquivados antes de iniciar o novo prontuário.')) return
+    if (ocupado) {
+      await clear()
+      if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) return
+    }
+    const hojeData = new Date()
+    const nascimentoData = new Date(nascimento + 'T12:00:00')
+    let idade = hojeData.getFullYear() - nascimentoData.getFullYear()
+    if (hojeData.getMonth() < nascimentoData.getMonth() || (hojeData.getMonth() === nascimentoData.getMonth() && hojeData.getDate() < nascimentoData.getDate())) idade--
+    update(() => ({
+      ...createLeito(),
+      nomeCompleto: nome.toLocaleUpperCase('pt-BR'),
+      iniciais: nome.split(/\s+/).slice(0, 2).map(parte => parte[0]).join('').toLocaleUpperCase('pt-BR'),
+      dataNascimento: nascimento,
+      idade: String(Math.max(0, idade)),
+      diag: diagnostico.toLocaleUpperCase('pt-BR'),
+    }))
+    setHistoricoAviso('NOVO PRONTUÁRIO INICIADO. PREENCHIMENTO LOCAL, SEM IA OU CONSUMO DE TOKENS.')
+    document.getElementById('leito-' + numero + '-topico-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
     const leitos=Array.from({length:10},(_,i)=>({label:'Leito '+(i+1),id:'__leito-'+(i+1)})).filter(item=>normalizaBusca(item.label).includes(q))
     const paciente=s.nomeCompleto?.trim()&&normalizaBusca('Paciente '+s.nomeCompleto).includes(q)?[{label:'Paciente '+s.nomeCompleto,id:'__leito-'+numero}]:[]
@@ -815,16 +863,17 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
 
       <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div className="p6-history-panel mb-2 rounded-md border p-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-1">
-            <button type="button" disabled={arquivando} className="h-7 rounded-md border-2 border-[#056579] bg-[#056579] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm disabled:opacity-50" onClick={()=>void arquivar()}>{arquivando?'SALVANDO...':'💾 SALVAR PRONTUÁRIO · 60 DIAS'}</button>
-            <button type="button" className="h-7 rounded-md border border-sky-500/50 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300" disabled={historicoCarregando} onClick={()=>void consultarHistorico()}>{historicoCarregando?'Consultando…':'Consultar histórico'}</button>
-            <button type="button" className="h-7 rounded-md border border-indigo-500/50 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300" onClick={()=>{
-              const importar=document.querySelector<HTMLDetailsElement>('#'+bodyId+' .p6-history-panel [data-p6-importar-admissao]')
-              if(!importar)return
-              importar.open=true
-              window.setTimeout(()=>importar.scrollIntoView({behavior:'smooth',block:'center'}),60)
-            }}>Importar admissão</button>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-10 items-center justify-center gap-1 rounded-lg border border-emerald-600/30 bg-emerald-600 px-1.5 py-2 text-center text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><span aria-hidden="true">▣</span><span>Salvar prontuário</span></button>
+            <button type="button" onClick={() => void iniciarNovoPaciente()} className="flex min-w-0 min-h-10 items-center justify-center gap-1 rounded-lg border border-amber-500/40 bg-amber-400 px-1.5 py-2 text-center text-[11px] font-bold text-amber-950 shadow-sm transition hover:bg-amber-500"><span aria-hidden="true">＋</span><span>Novo paciente</span></button>
+            <button type="button" disabled={historicoCarregando} onClick={() => void consultarHistorico()} className="flex min-w-0 min-h-10 items-center justify-center gap-1 rounded-lg border border-sky-600/30 bg-sky-600 px-1.5 py-2 text-center text-[11px] font-bold text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><span aria-hidden="true">◷</span><span>{historicoCarregando ? 'Consultando…' : 'Consultar histórico'}</span></button>
           </div>
+          <button type="button" onClick={() => {
+            const importar = document.querySelector<HTMLDetailsElement>('#' + bodyId + ' .p6-history-panel [data-p6-importar-admissao]')
+            if (!importar) return
+            importar.open = true
+            window.setTimeout(() => importar.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
+          }} className="mt-2 flex min-h-8 w-full items-center justify-center gap-2 rounded-lg border border-violet-500/30 bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">↥</span>Importar admissão</button>
           <div className="mt-2">
             <ImportarProntuarioP6 s={s} update={update}/>
           </div>
@@ -845,13 +894,13 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </details>
         </div>
         <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
-          <div className="p6-leito-jumpbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1">
+          <div className="p6-topic-layout flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1"><strong className="text-[9px] font-extrabold">Tópicos:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COL."}</button>)}</div>          <div className="p6-leito-jumpbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1">
             <span className="shrink-0 text-[9px] font-semibold text-muted-foreground">Ir para leito:</span>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <button key={n} type="button" className="p6-leito-jump h-7 min-w-7 shrink-0 rounded-md border border-primary/40 bg-card px-1 text-[10px] font-extrabold tracking-wider" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
             ))}
           </div>
-          <div className="p6-topic-layout flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1"><strong className="text-[9px] font-extrabold">Tópicos:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COL."}</button>)}</div>
+
         </div>
         <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details').forEach(other=>other.classList.remove('p6-last-open'));topic.classList.add('p6-last-open');grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className={cn("mx-auto grid w-full min-w-0 max-w-5xl gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
           <details id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{String(numero).padStart(2,'0')}</span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" />Identificação</summary><div className="px-1 pb-2"><Identificacao {...sectionProps} /><button type="button" className="mt-2 w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold" onClick={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el){el.open=false;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Retrair tópico</button></div></details>
