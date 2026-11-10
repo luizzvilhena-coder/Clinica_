@@ -625,6 +625,16 @@ export function Painel() {
               /></div>}
             </div>
           </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-white/35 bg-white/15 px-2 py-2 sm:px-3">
+            <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-xs font-extrabold uppercase tracking-wide text-white">Setor</label>
+            <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-10 min-w-[175px] max-w-full flex-1 rounded-md border-2 border-white/70 bg-[#073b3b] px-3 text-sm font-extrabold text-white sm:max-w-[320px]">
+              <option value="UTI">UTI — 10 leitos</option>
+              <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
+              <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
+              <option value="Enfermaria">Enfermaria — 10 leitos</option>
+            </select>
+            <span className="text-[11px] font-medium text-white/90">Leitos independentes · Leito 10: isolamento</span>
+          </div>
           <div className="mt-1.5 sm:hidden">
             <div className="mb-1 flex justify-end gap-1.5">
               {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 rounded-md border border-white/30 bg-white/15 px-3 text-[10px] font-bold text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
