@@ -39,7 +39,8 @@ function lerExame(texto:string){
 }
 function extrair(texto:string){
  const raw=texto.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
-  .replace(/[ \t]*(?:[#•]\s*)?\b(SV|SA|CTI|UTI)\s*(\d{1,2})\s*(?:\/|DO|DE)\s*(\d{1,2})(?=\s*[-–—:])/gi,(_,setor,dia,mes)=>'\n'+setor+' '+dia.padStart(2,'0')+'/'+mes.padStart(2,'0'))
+  .replace(/[ \t]*(?:[#•]\s*)?\b(SALA VERMELHA|SALA AMARELA|SV|SA|CTI|UTI)\s*(\d{1,2})\s*(?:\/|DO|DE)\s*(\d{1,2})(?=\s*(?:[-–—:.]|ADMIT|RECEB|TRANSFER|$|\n))/gi,(_,setor,dia,mes)=>'\n'+setor+' '+dia.padStart(2,'0')+'/'+mes.padStart(2,'0'))
+  .replace(/[ \t]*[#•]\s*(SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)\b/gi,'\n# $1')
   .replace(/^(\s*(?:[#/•*\-–—]+\s*)?(?:SV|SA|CTI|UTI)\s+)(\d{2})(\d{2})(?=\s*[:：.\-–—/]|\s*$)/gim,'$1$2/$3')
  const strip=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
  // Títulos delimitados por início de linha, #, /, hífen ou parênteses.
@@ -182,7 +183,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   if(!original){setAviso('PREENCHA A HDA ANTES DE SALVAR');return}
   const separado=extrair('HDA:\n'+original)
   const texto=(separado?.hda||original).replace(/^HDA\s*:?\s*/i,'').trim()
-  const novas=(separado?.admissoes||[]).filter(item=>item.texto.trim()).map(item=>({id:crypto.randomUUID(),local:item.local,data:item.data||hoje,texto:item.texto.trim()}))
+  const novas=(separado?.admissoes||[]).filter(item=>item.texto.trim()).map(item=>({id:crypto.randomUUID(),local:item.local,data:item.data||'',texto:item.texto.trim()}))
   const id=crypto.randomUUID()
   update(prev=>{
    const atual=prev as EstadoComHistorico
