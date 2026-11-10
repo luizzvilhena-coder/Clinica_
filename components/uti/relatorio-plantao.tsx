@@ -146,7 +146,14 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  const metas=[...(s.metas||[]).filter(Boolean),...(s.metasHistoricoP6||[]).map(m=>[m.categoria,m.descricao,m.status?'Status: '+m.status:'',m.indicador?'Indicador: '+m.indicador:'',m.alvo?'Alvo: '+m.alvo+(m.unidade?' '+m.unidade:''):'',m.valorAtual?'Atual: '+m.valorAtual+(m.unidade?' '+m.unidade:''):'',m.prazo?'Reavaliar: '+dataExt(m.prazo):'',m.plano,m.observacoes].filter(Boolean).join(' — ')).filter(Boolean)]
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]
-  const culturas=CULTURAS.filter(x=>s.culturas?.[x]?.on).map(x=>{const c=s.culturas[x];const detalhe=(c.detalhe||'').trim();const pendente=!detalhe||/^(pendente|aguardando|em andamento|em análise|em analise|sem resultado|não liberado|nao liberado)/i.test(detalhe);return `${x} — coleta ${dataExt(c.data)} — ${pendente?'PENDENTE':detalhe}`})
+  const culturas=[
+  ...Object.entries(s.culturas||{}).flatMap(([nome,c])=>{
+   if(!c)return []
+   const itens=[{data:c.data,detalhe:c.detalhe,sensibilidade:c.sensibilidade},...(c.coletas||[]).map(x=>({data:x.data,detalhe:x.detalhe,sensibilidade:x.sensibilidade})),...(c.resultados||[]).map(x=>({data:x.resultadoData||x.coletaData||'',detalhe:x.detalhe,sensibilidade:x.sensibilidade}))]
+   return itens.filter(x=>c.on||x.data?.trim()||x.detalhe?.trim()||x.sensibilidade?.trim()).map(x=>[nome,x.data?.trim()?'coleta '+dataExt(x.data):'',x.detalhe?.trim()||'PENDENTE',x.sensibilidade?.trim()?'Sensibilidade: '+x.sensibilidade.trim():''].filter(Boolean).join(' — '))
+  }),
+  ...(s.outrasCulturas||[]).filter(x=>x.texto?.trim()).map(x=>[x.texto.trim(),x.data?.trim()?dataExt(x.data):''].filter(Boolean).join(' — '))
+ ]
  const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];if(!x?.vazao)return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n+': '+(dose!==null?Number(dose.toFixed(3)).toLocaleString('pt-BR')+(d.k==='vasopressina'?' UI/min':' mcg/kg/min'):x.vazao+' mL/h')]}):[]
  if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const c=Number((x.conc||'').replace(',','.')),v=Number((x.vazao||'').replace(',','.')),p=Number((s.peso||'').replace(',','.'));let dose='';if(c>0&&v>0&&p>0){const mgKgH=c*v/p;const mcgKgMin=c*v*1000/60/p;if(f.k==='ketamina'||f.k==='midazolam'||f.k==='propofol'||f.k==='morfina')dose=Number(mgKgH.toFixed(3)).toLocaleString('pt-BR')+' mg/kg/h';else if(f.k==='fentanil'||f.k==='precedex')dose=Number(mcgKgMin.toFixed(3)).toLocaleString('pt-BR')+' mcg/kg/min'}return [f.n+': '+(dose|| (x.vazao?x.vazao+' mL/h':'vazão pendente'))]}):[]
