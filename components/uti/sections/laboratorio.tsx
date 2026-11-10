@@ -69,13 +69,13 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     if(!bloco.date){setAviso('Informe a data deste bloco antes de salvar.');return}
     const values=bloco.values||{}
     if(!Object.keys(values).length){setAviso('Nenhum valor laboratorial foi reconhecido neste bloco. Confira o texto.');return}
-    update(p=>({...p,outrosLaboratorios:bloco.text,labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:bloco.text}].sort((a,b)=>a.date.localeCompare(b.date))}))
+    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:bloco.text}].sort((a,b)=>a.date.localeCompare(b.date))}))
     const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===bloco.text&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
-    if(ok)setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id))
+    if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));set({outrosLaboratorios:''})}
   }
   const resumirLaboratorio=()=>{
     const valores=currentLab(s)
-    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','inr','tp','ttpa','tgo','tgp'] as const
+    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','pcr','tfg','inr','tp','ttpa','tgo','tgp'] as const
     const detalhes=['vcm','hcm','chcm','rdw','vpm','pdw'] as const
     const campos=[...essenciais,...(detalhesResumo?detalhes:[])];
     const labels:Record<string,string>=Object.fromEntries(LAB_FIELDS.map(([key,label])=>[key,label]))
@@ -194,7 +194,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
             if(!window.confirm('Confirmar os exames reconhecidos para '+dataColeta+'?'))return
             update(p=>({...p,labHistory:[...(p.labHistory||[]).filter(x=>x.date!==dataColeta),{date:dataColeta,values:currentLab(p),text:p.outrosLaboratorios||''}].sort((a,b)=>a.date.localeCompare(b.date))}))
             const coleta=dataColeta, texto=s.outrosLaboratorios||'', valoresSalvos=currentLab(s)
-            void confirmar(dados=>Boolean(dados.labHistory?.some(item=>item.date===coleta&&item.text===texto&&mesmoConteudo(item.values,valoresSalvos))),'LABORATÓRIO SALVO NO BANCO')
+            void confirmar(dados=>Boolean(dados.labHistory?.some(item=>item.date===coleta&&item.text===texto&&mesmoConteudo(item.values,valoresSalvos))),'LABORATÓRIO SALVO NO BANCO').then(ok=>{if(ok)set({outrosLaboratorios:''})})
           }}>{salvando?'SALVANDO...':'💾 SALVAR LABORATÓRIO DESTA DATA'}</button>
           <button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'Fechar histórico':'Últimos laboratórios'}</button>
         </div>
