@@ -1,4 +1,5 @@
-import {useState} from 'react'\nimport type {SectionProps} from '../types'
+import {useState} from 'react'
+import type {SectionProps} from '../types'
 
 export function ExamesImagem({s,update}:SectionProps){
   const [regiao,setRegiao]=useState('')
