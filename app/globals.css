@@ -1072,48 +1072,60 @@
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details[open]{grid-column:1/-1!important}
 
 
-/* Cartões dos tópicos: uma altura visual única e rótulo ao lado do ícone. */
-.p6-nextpep-shell .p6-topics-grid > details:not([open]) {
-  min-height: 4.4rem;
+/* Tópicos fechados com altura igual; alerta sobre o número sem ocupar coluna. */
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) {
+  height: 5.4rem !important;
+  min-height: 5.4rem !important;
 }
-.p6-nextpep-shell .p6-topics-grid > details > summary {
-  min-height: 4.4rem !important;
-  height: 100%;
-  padding: .55rem .65rem !important;
-  align-items: stretch !important;
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) > summary {
+  height: 100% !important;
 }
-.p6-nextpep-shell .p6-topics-grid > details > summary > .p6-topic-topline {
-  display: grid !important;
-  grid-template-columns: auto .5rem 1.2rem minmax(0, 1fr);
-  width: 100%;
-  min-width: 0 !important;
-  min-height: 3.1rem !important;
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
+  min-height: 5.4rem !important;
+  padding: .5rem .6rem !important;
   align-items: center !important;
-  justify-content: stretch !important;
-  gap: .3rem !important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline {
+  display: grid !important;
+  grid-template-columns: 1.7rem 1.2rem minmax(0, 1fr) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  gap: .4rem !important;
   padding: 0 !important;
+  border: 0 !important;
   background: transparent !important;
+  box-shadow: none !important;
   text-align: left !important;
+  position: relative;
 }
-.p6-nextpep-shell .p6-topics-grid > details > summary > .p6-topic-topline > :first-child {
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > :first-child {
+  grid-column: 1;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > svg {
+  grid-column: 2;
   margin: 0 !important;
 }
-.p6-nextpep-shell .p6-topics-grid > details > summary > .p6-topic-topline > svg {
-  margin: 0 !important;
-  justify-self: center;
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-alert-slot {
+  position: absolute !important;
+  top: -.4rem;
+  left: 1.35rem;
+  width: auto !important;
+  min-width: 0 !important;
+  background: transparent !important;
+  line-height: 1;
 }
-.p6-nextpep-shell .p6-topics-grid > details > summary .p6-topic-alert-slot {
-  width: .5rem;
-  min-width: .5rem;
-  text-align: center;
-}
-.p6-nextpep-shell .p6-topics-grid > details > summary .p6-topic-label {
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-label {
+  grid-column: 3;
   min-width: 0;
   overflow-wrap: normal !important;
   word-break: normal !important;
   hyphens: none;
-  line-height: 1.18 !important;
+  line-height: 1.2 !important;
 }
-.p6-nextpep-shell .p6-topics-grid > details[open] > summary {
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details[open] > summary {
   min-height: 3.25rem !important;
+  height: auto !important;
 }
