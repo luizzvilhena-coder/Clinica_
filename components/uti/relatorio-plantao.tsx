@@ -15,13 +15,16 @@ const linhaLab=(s:LeitoState,_hoje:string)=>{
  if(historico.length){const x=historico[0];return dataExt(x.date)+' — '+(x.text||Object.entries(x.values||{}).map(([k,v])=>k+': '+v).join(', '))}
  return (s.outrosLaboratorios||'').trim()
 }
-const linhaImagem=(s:LeitoState)=>{
- const tcs=[['TC crânio',s.tc.cranio],['TC tórax',s.tc.torax],['TC abdômen',s.tc.abdomen]].filter(([,r])=>(r as any).on).map(([n,r])=>`${n} ${dataCurta((r as any).data)}`)
- ;(s.tcOutros||[]).filter(x=>x.texto).forEach(x=>tcs.push(`${x.texto} ${dataCurta(x.data)}`))
- if(s.tcLaudo)tcs.push(s.tcLaudo)
- if(s.rxSim)tcs.push(`RX ${dataCurta(s.rxData)}${s.rxAchados?' — '+s.rxAchados:''}`)
- ;(s.examesImagem||[]).filter(x=>x.laudo||x.tipo).forEach(x=>tcs.push([x.tipo,dataCurta(x.data),x.laudo].filter(Boolean).join(' — ')))
- return tcs.join(' / ')
+const linhasImagem=(s:LeitoState):string[]=>{
+ const linhas:string[]=[]
+ const tipos:[string,any][]=[['TC crânio',s.tc?.cranio],['TC tórax',s.tc?.torax],['TC abdômen',s.tc?.abdomen]]
+ for(const [nome,registro] of tipos)if(registro?.on)linhas.push([nome,dataCurta(registro.data)].filter(Boolean).join(' — '))
+ for(const item of s.tcOutros||[])if(item.texto?.trim())linhas.push([item.texto.trim(),dataCurta(item.data)].filter(Boolean).join(' — '))
+ // Laudo global sem associação a um exame específico: não atribuir a outra TC.
+ if(s.tcLaudo?.trim())linhas.push('Laudo de TC não individualizado — '+s.tcLaudo.trim())
+ if(s.rxSim)linhas.push(['RX',dataCurta(s.rxData),s.rxAchados].filter(Boolean).join(' — '))
+ for(const item of s.examesImagem||[])if(item.laudo?.trim()||item.tipo?.trim())linhas.push([item.tipo||'Imagem',dataCurta(item.data),item.laudo].filter(Boolean).join(' — '))
+ return [...new Set(linhas)]
 }
 const resumoPrescricao=(s:LeitoState)=>{
  const auto=prescricaoAuto(s)
@@ -97,7 +100,13 @@ const sinaisResumo=(s:LeitoState)=>{
  return [['PA',pa],['TAX',tax],['FC',fc],['FR',s.fr?s.fr+' irpm':'—'],['SpO₂',s.spo2?s.spo2+'%':'—'],['DU',du?du+' mL':'—'],['GC',gc.trim()],['BH',s.balanco||'—'],['EVAC',ev]] as Array<[string,string]>
 }
 function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
- const especialistas=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,v])=>s.avaliacaoPreviaEspecialistas?.[nome]&&!!v.conduta?.trim()).map(([nome,v])=>[nome.toLocaleUpperCase('pt-BR'),v.data?dataExt(v.data):'',v.conduta.trim()].filter(Boolean).join(' — '))
+ const especialistaAtuais=((s as LeitoState & {avaliacoesEspecialistasP6?:Array<{especialidade:string;data?:string;conduta?:string}>}).avaliacoesEspecialistasP6||[])
+  .filter(v=>v.especialidade?.trim()&&v.conduta?.trim())
+  .map(v=>[v.especialidade,v.data?dataExt(v.data):'',v.conduta].filter(Boolean).join(' — '))
+ const especialistaLegados=Object.entries(s.avaliacaoPreviaDetalhes||{})
+  .filter(([nome,v])=>!!s.avaliacaoPreviaEspecialistas?.[nome]&&!!v.conduta?.trim())
+  .map(([nome,v])=>[nome,v.data?dataExt(v.data):'',v.conduta].filter(Boolean).join(' — '))
+ const especialistas=[...new Set([...especialistaAtuais,...especialistaLegados])]
  const pend=pendenciasVisiveisP6(s).map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
  const metas=[...(s.metas||[]).filter(Boolean),...(s.metasHistoricoP6||[]).map(m=>[m.categoria,m.descricao,m.status?'Status: '+m.status:'',m.indicador?'Indicador: '+m.indicador:'',m.alvo?'Alvo: '+m.alvo+(m.unidade?' '+m.unidade:''):'',m.valorAtual?'Atual: '+m.valorAtual+(m.unidade?' '+m.unidade:''):'',m.prazo?'Reavaliar: '+dataExt(m.prazo):'',m.plano,m.observacoes].filter(Boolean).join(' — ')).filter(Boolean)]
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
@@ -107,8 +116,12 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const c=Number((x.conc||'').replace(',','.')),v=Number((x.vazao||'').replace(',','.')),p=Number((s.peso||'').replace(',','.'));let dose='';if(c>0&&v>0&&p>0){const mgKgH=c*v/p;const mcgKgMin=c*v*1000/60/p;if(f.k==='ketamina'||f.k==='midazolam'||f.k==='propofol'||f.k==='morfina')dose=Number(mgKgH.toFixed(3)).toLocaleString('pt-BR')+' mg/kg/h';else if(f.k==='fentanil'||f.k==='precedex')dose=Number(mcgKgMin.toFixed(3)).toLocaleString('pt-BR')+' mcg/kg/min'}return [f.n+': '+(dose|| (x.vazao?x.vazao+' mL/h':'vazão pendente'))]}):[]
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):''))
- const lab=linhaLab(s,hoje)
- const imagem=linhaImagem(s)
+ const lab=linhaLab(s,hoje).replace(/(\b\d+(?:[,.]\d+)?\b)(\s*\(?\s*(?:ref(?:er[eê]ncia)?\.?\s*[:=]?\s*)?)(\d+(?:[,.]\d+)?)\s*(?:a|até|[-–])\s*(\d+(?:[,.]\d+)?)(\s*\)?)/gi,(_match,valor,prefixo,min,max,sufixo)=>{
+   if(!/ref/i.test(prefixo))return _match
+   const n=Number(String(valor).replace(',','.')),lo=Number(String(min).replace(',','.')),hi=Number(String(max).replace(',','.'))
+   return valor+(n>hi?' ↑':n<lo?' ↓':'')+prefixo+min+'–'+max+sufixo
+  })
+ const imagem=linhasImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
  const disp:string[]=[]
  if(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'))disp.push(`${s.o2Interface==='iot'?'TOT':'TQT'} — ${dataExt(s.viaAereaImplante)}${troca(s.viaAereaTroca)}`)
@@ -120,17 +133,22 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
- <div class="col"><h3>ATB / CULTURAS / EXAMES</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Exames de imagem (TC / RX / USG / RM)</b><p class="linha">${e(imagem||'—')}</p></div>
- <div class="col"><h3>Pendências / Metas</h3><b>Especialidades</b>${ul(especialistas)}<b>Pendências</b>${ul(pend)}<b>Plano de cuidado</b>${ul(metas)}<b>Sinais vitais</b>${ul(sinaisResumo(s).map(([k,v])=>k+" — "+v))}</div>
- <div class="col"><h3>Condutas</h3><b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
+ <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p></div>
+ <div class="col"><h3>Especialidades / Imagem</h3><b>Especialidades</b>${ul(especialistas)}<b>Exames de imagem</b>${ul(imagem)}</div>
+ <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
 export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
-export function montarPassagem(hoje:string,setor:string,premium=false):PassagemEditavel{
+export async function montarPassagem(hoje:string,setor:string,premium=false):Promise<PassagemEditavel>{
+ const resposta=await fetch('/api/leito?todos=1',{cache:'no-store'})
+ if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')
+ const payload=await resposta.json()
+ if(!Array.isArray(payload.leitos))throw new Error('Lista de leitos indisponível no banco.')
+ const registros=new Map<number,LeitoState>(payload.leitos.filter((item:{numero:number;dados?:LeitoState})=>item.dados).map((item:{numero:number;dados:LeitoState})=>[item.numero,item.dados]))
   const beds=Array.from({length:10},(_,i)=>{
-   const stored=loadLeito(i+1)
-   if(!stored)return null
-   const doc=new DOMParser().parseFromString(bloco(i+1,stored.data,hoje,setor,premium),'text/html')
+   const dados=registros.get(i+1)
+   if(!dados||!Object.values(dados).some(v=>typeof v==='string'&&v.trim()))return null
+   const doc=new DOMParser().parseFromString(bloco(i+1,dados,hoje,setor,premium),'text/html')
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]
@@ -142,16 +160,18 @@ export function montarPassagem(hoje:string,setor:string,premium=false):PassagemE
     }
     return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
    })
-   return {title:('Leito '+String(i+1).padStart(2,'0')+(stored.data.nomeCompleto?' — '+sentence(stored.data.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
+   return {title:('Leito '+String(i+1).padStart(2,'0')+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
   return beds
 }
 export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=false}:{plantao:Plantao;hoje:string;hospital:string;setor:string;premium?:boolean}){
- const gerar=()=>{
-  const beds=montarPassagem(hoje,setor,premium)
-  if(!beds.length){alert('Nenhum leito preenchido.');return}
-  downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
+ const gerar=async()=>{
+  try{
+   const beds=await montarPassagem(hoje,setor,premium)
+   if(!beds.length){alert('Nenhum leito preenchido.');return}
+   downloadPlantaoColumnsPdf('passagem-plantao-'+(plantao.data||hoje)+'.pdf',tituloPassagem(plantao,hoje,hospital,setor),beds)
+  }catch(error){alert(error instanceof Error?error.message:'Não foi possível montar a passagem.')}
  }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
