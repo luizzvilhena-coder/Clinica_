@@ -27,13 +27,13 @@ import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 const TOPICOS_NAVEGACAO_P6=[
-  {id:'1',nome:'Identificação'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Evolução clínica'},
+  {id:'1',nome:'Identificação'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Prontuário'},
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
-  {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, dispositivos e cuidados especiais'}, {id:'6',nome:'Dieta e hidratação'},
-  {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e culturas'},
+  {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, Dispositivos e Cuidados especiais'}, {id:'6',nome:'Dieta e Hidratação'},
+  {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e Culturas'},
   {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'}, {id:'10',nome:'Prescrição'},
-  {id:'17',nome:'Exames de imagem'}, {id:'12',nome:'Problemas ativos'},
-  {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de especialistas'},
+  {id:'17',nome:'Exames de Imagem'}, {id:'12',nome:'Problemas Ativos'},
+  {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de Especialistas'},
   {id:'14',nome:'Condutas'}, {id:'15',nome:'Metas / plano de cuidado'},
   {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
 ] as const
@@ -728,7 +728,7 @@ export function Painel() {
               <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key}>{label} {values[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
-                  <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas ativos — marcar como manejado</b>
+                  <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas Ativos — marcar como manejado</b>
                   <div className="p6-resumo-problems mt-2 space-y-1 text-xs lg:text-sm">
                    {PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,computeAutoProblems(resumo))).map(x=><label key={x.k} className="flex items-start gap-2"><input type="checkbox" checked={!!resumo.probResolvido[x.k]} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,probResolvido:{...resumo.probResolvido,[x.k]:valor}});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,chave:x.k,valor}}))}}/><span className={resumo.probResolvido[x.k]?'line-through opacity-60':''}>{x.label}{detalheLaboratorialProblema(resumo,x.k)?' — '+detalheLaboratorialProblema(resumo,x.k):''}</span></label>)}
                    {(resumo.p6Problemas||[]).map(p=><label key={p.id} className="flex items-start gap-2"><input type="checkbox" checked={p.status==='manejado'} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,p6Problemas:(resumo.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:valor?'manejado':'ativo'}:x)});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,id:p.id,chave:'',valor}}))}}/><span className={p.status==='manejado'?'line-through opacity-60':''}>{p.nome}</span></label>)}

@@ -307,6 +307,22 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   }
   return next as LeitoState
 }
+
+function reconhecerSecoesLocais(texto:string):Array<{destino:string;campo:string;valor:string;inicio:number;fim:number}> {
+  const marcador=/^\s*#?\s*(HDA|HD|H\.D\.|CD|C\.D\.|CONDUTA|CONDUTAS|F|EXAME F[IÍ]SICO|EF|CTI|UTI|SV|SA|SALA VERMELHA|ADMISS[AÃ]O(?:\s+(?:HOSPITALAR|NO SETOR|CTI|UTI|SV|SA))?|EVOLU[CÇ][AÃ]O|PARECER(?:\s+DE\s+ESPECIALISTA)?|AVALIA[CÇ][AÃ]O(?:\s+DE\s+ESPECIALISTAS?)?)\s*[:：\-–—]\s*/gim
+  const marcadores=[...texto.matchAll(marcador)]
+  return marcadores.map((m,i)=>{
+    const chave=m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\./g,'').trim()
+    const inicio=m.index||0,fim=marcadores[i+1]?.index??texto.length
+    const valor=texto.slice(inicio+m[0].length,fim).trim()
+    const destino=/^(HDA|HD)$/.test(chave)?'hdaP6':/^(CD|CONDUTA|CONDUTAS)$/.test(chave)?'condutasP6':
+      /^(F|EF|EXAME FISICO)$/.test(chave)?'exameFisicoP6':
+      /^(CTI|UTI|SV|SA|SALA VERMELHA|ADMISSAO)/.test(chave)?'admissaoRascunhoP6':
+      chave==='EVOLUCAO'?'evolucaoRascunhoP6':'avaliacaoEspecialistaP6'
+    return {destino,campo:m[1].trim(),valor:destino==='admissaoRascunhoP6'?m[1].trim()+': '+valor:valor,inicio,fim}
+  }).filter(s=>s.valor.trim())
+}
+
 export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
   const [texto,setTexto]=useState('')
   const [textoRevisado,setTextoRevisado]=useState('')
@@ -318,7 +334,6 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const [busy,setBusy]=useState(false)
   const [erro,setErro]=useState('')
   const [aviso,setAviso]=useState('')
-  const [aberto,setAberto]=useState(false)
   const [aba,setAba]=useState<'texto'|'trechos'>('texto')
   const [selecao,setSelecao]=useState<{inicio:number;fim:number}|null>(null)
   const [selecaoAlterada,setSelecaoAlterada]=useState(false)
@@ -627,6 +642,13 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
+    const secoesLocais=reconhecerSecoesLocais(texto)
+    if(secoesLocais.length){
+      setRows(secoesLocais.map((secao,index)=>({id:'local-'+index,campo:secao.campo,destino:secao.destino,valor:secao.valor,evidencia:secao.valor,confianca:'alta',incluir:true,modo:'acrescentar',inicio:secao.inicio,fim:secao.fim} as Candidate)))
+      setAba('trechos')
+      setAviso('Títulos reconhecidos localmente. Revise os trechos antes de aplicar.')
+      return
+    }
     setBusy(true)
     try{
       const response=await fetch('/api/importar-prontuario-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto})})
@@ -707,8 +729,8 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       <span className="mr-1 opacity-75">{numero}</span>{titulo}
     </button>
   }
-  return <details data-p6-importar-admissao open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded border p-2">
-    <summary className="cursor-pointer text-xs font-semibold">Importar admissão / prontuário — texto corrido</summary>
+  return <div data-p6-importar-admissao className="rounded border p-2">
+    <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
     <div className="mt-2 space-y-2">
       <p className="text-xs text-muted-foreground">Cole o texto inteiro, confira os trechos reconhecidos, ajuste o recorte original se necessário e só então escolha onde aplicar. Nenhum dado entra no leito sem confirmação.</p>
       <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">
@@ -785,7 +807,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         </details>
       </section>}
     </div>
-  </details>
+  </div>
 }
 
 
