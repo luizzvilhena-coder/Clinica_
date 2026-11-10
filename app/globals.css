@@ -1072,50 +1072,65 @@
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details[open]{grid-column:1/-1!important}
 
 
-/* Tópicos fechados com altura igual; alerta sobre o número sem ocupar coluna. */
+/* Cartões compactos: o alerta pertence ao número e não consome uma coluna. */
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) {
-  height: 5.4rem !important;
-  min-height: 5.4rem !important;
+  height: 4.6rem !important;
+  min-height: 4.6rem !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) > summary {
   height: 100% !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
-  min-height: 5.4rem !important;
-  padding: .5rem .6rem !important;
-  align-items: center !important;
+  min-height: 4.6rem !important;
+  padding: .45rem .55rem !important;
+  align-items: flex-start !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline {
   display: grid !important;
-  grid-template-columns: 1.7rem 1.2rem minmax(0, 1fr) !important;
+  grid-template-columns: 1.6rem 1.1rem minmax(0,1fr) !important;
   width: 100% !important;
   min-width: 0 !important;
-  align-items: center !important;
-  gap: .4rem !important;
-  padding: 0 !important;
+  align-items: start !important;
+  gap: .3rem !important;
+  padding: .18rem 0 0 !important;
   border: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
   text-align: left !important;
-  position: relative;
+  position: relative !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > :first-child {
   grid-column: 1;
+  position: relative;
+  min-width: 1.5rem !important;
+  min-height: 1.5rem !important;
   margin: 0 !important;
+  padding: .15rem .2rem !important;
+  border-radius: .35rem;
+  background: rgb(8 127 148 / .08) !important;
+  font-size: .875rem !important;
+  line-height: 1.2 !important;
+  align-self: start;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-alert-slot {
+  display: block !important;
+  position: absolute !important;
+  top: -.22rem !important;
+  left: 1.22rem !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
   padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  line-height: 1 !important;
+  z-index: 1;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > svg {
   grid-column: 2;
-  margin: 0 !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-alert-slot {
-  position: absolute !important;
-  top: -.4rem;
-  left: 1.35rem;
-  width: auto !important;
-  min-width: 0 !important;
-  background: transparent !important;
-  line-height: 1;
+  width: 1.1rem !important;
+  height: 1.1rem !important;
+  margin: .18rem 0 0 !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-label {
   grid-column: 3;
@@ -1129,38 +1144,13 @@
   min-height: 3.25rem !important;
   height: auto !important;
 }
-
-/* Mais largura por cartão significa menos linhas; mantenha altura uniforme por modo. */
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="3"] > details:not([open]),
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="3"] > details:not([open]) > summary {
-  height: 6.4rem !important;
-  min-height: 6.4rem !important;
+  height: 5rem !important;
+  min-height: 5rem !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="4"] > details:not([open]),
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="4"] > details:not([open]) > summary {
-  height: 7.5rem !important;
-  min-height: 7.5rem !important;
-}
-
-/* Todos os cabeçalhos começam no mesmo topo, com alerta colado ao número. */
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
-  align-items: flex-start !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline {
-  align-items: start !important;
-  padding-top: .45rem !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > :first-child {
-  background: rgb(8 127 148 / .08) !important;
-  border-radius: .35rem;
-  padding: .15rem .25rem !important;
-  min-height: 1.5rem;
-  align-self: start;
-  justify-self: start;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-alert-slot {
-  top: .15rem !important;
-  left: 1.35rem !important;
-  transform: none !important;
-  z-index: 1;
+  height: 5.5rem !important;
+  min-height: 5.5rem !important;
 }
