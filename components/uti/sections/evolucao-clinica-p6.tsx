@@ -38,7 +38,9 @@ function lerExame(texto:string){
  return out
 }
 function extrair(texto:string){
- const raw=texto.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/^(\s*(?:[#/•*\-–—]+\s*)?(?:SV|SA|CTI|UTI)\s+)(\d{2})(\d{2})(?=\s*[:：.\-–—/]|\s*$)/gim,'$1$2/$3')
+ const raw=texto.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
+  .replace(/[ \t]*(?:[#•]\s*)?\b(SV|SA|CTI|UTI)\s*(\d{1,2})\s*(?:\/|DO|DE)\s*(\d{1,2})(?=\s*[-–—:])/gi,(_,setor,dia,mes)=>'\n'+setor+' '+dia.padStart(2,'0')+'/'+mes.padStart(2,'0'))
+  .replace(/^(\s*(?:[#/•*\-–—]+\s*)?(?:SV|SA|CTI|UTI)\s+)(\d{2})(\d{2})(?=\s*[:：.\-–—/]|\s*$)/gim,'$1$2/$3')
  const strip=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
  // Títulos delimitados por início de linha, #, /, hífen ou parênteses.
  // O corpo da frase ("internado no CTI", por exemplo) não é um título.
@@ -47,7 +49,7 @@ function extrair(texto:string){
   const name=strip(m[1]||'')
   const rest=raw.slice(m.index||0).split('\n')[0]
   if(/^(SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)$/.test(name))
-   return Boolean(m[2]||/[#:()–—-]/.test(m[0])||rest.trim()===m[0].trim())
+   return Boolean(m[2]||/^\s*(?:SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)\s+\d{1,2}[\/.-]\d{1,2}/i.test(rest)||/[#:()–—-]/.test(m[0])||rest.trim()===m[0].trim())
   return true
  })
  const out:{hda:string;admissoes:{local:string;data:string;texto:string}[];evolucao:string;exameFisico:string}={hda:'',admissoes:[],evolucao:'',exameFisico:''}
@@ -60,7 +62,9 @@ function extrair(texto:string){
  }
  for(let i=0;i<matches.length;i++){
   const m=matches[i],name=strip(m[1]||''),begin=(m.index||0)+m[0].length,stop=matches[i+1]?.index??raw.length
-  const value=raw.slice(begin,stop).replace(/^[ \t]*[:：.\-–—][ \t]*/,'').trim()
+  const inicio=raw.slice(begin,stop)
+  const dataNoInicio=/^(\s*\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?)(?:\s*[:：.\-–—])?\s*/.exec(inicio)
+  const value=(dataNoInicio&&/^(SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)$/.test(name)?inicio.slice(dataNoInicio[0].length):inicio).replace(/^[ \t]*[:：.\-–—][ \t]*/,'').trim()
   if(!value)continue
   if(/^(HDA|H\.D\.A\.?|HISTORIA DA DOENCA ATUAL)$/.test(name))out.hda=[out.hda,value].filter(Boolean).join('\n\n')
   else if(/^EVOLUCAO/.test(name))out.evolucao=[out.evolucao,value].filter(Boolean).join('\n\n')
@@ -71,7 +75,7 @@ function extrair(texto:string){
    if(local==='SA')local='SALA AMARELA'
    if(local==='HOSPITALAR')local='HOSPITAL'
    if(!local||local==='NO SETOR')local='SETOR A CONFIRMAR'
-   out.admissoes.push({local,data:date(m[2]||''),texto:value})
+   out.admissoes.push({local,data:date(m[2]||dataNoInicio?.[1]?.trim()||''),texto:value})
   }
  }
  return out.hda||out.admissoes.length||out.evolucao||out.exameFisico?out:null
@@ -174,11 +178,19 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   },rotulos[tipo]+' RETIRADO(A) DO HISTÓRICO ATUAL E CONFIRMADO(A) NO BANCO')
  }
  const salvarHda=async()=>{
-  const texto=hda.trim()
-  if(!texto){setAviso('PREENCHA A HDA ANTES DE SALVAR');return}
+  const original=hda.trim()
+  if(!original){setAviso('PREENCHA A HDA ANTES DE SALVAR');return}
+  const separado=extrair('HDA:\n'+original)
+  const texto=(separado?.hda||original).replace(/^HDA\s*:?\s*/i,'').trim()
+  const novas=(separado?.admissoes||[]).filter(item=>item.texto.trim()).map(item=>({id:crypto.randomUUID(),local:item.local,data:item.data||hoje,texto:item.texto.trim()}))
   const id=crypto.randomUUID()
-  update(prev=>{const atual=prev as EstadoComHistorico;return {...prev,hdaP6:texto,hdaDataP6:hoje,hdaHistoricoP6:[...(atual.hdaHistoricoP6||[]),{id,data:hoje,texto}]} as LeitoState})
-  await confirmar(dados=>{const x=dados as EstadoComHistorico;return x.hdaP6===texto&&Boolean(x.hdaHistoricoP6?.some(item=>item.id===id))},'HDA SALVA NO BANCO')
+  update(prev=>{
+   const atual=prev as EstadoComHistorico
+   const existentes=atual.admissoesP6||[]
+   const incluir=novas.filter(item=>!existentes.some(x=>x.local===item.local&&x.data===item.data&&x.texto===item.texto))
+   return {...prev,hdaP6:texto,hdaDataP6:hoje,hdaHistoricoP6:[...(atual.hdaHistoricoP6||[]),{id,data:hoje,texto}],admissoesP6:[...existentes,...incluir]} as LeitoState
+  })
+  if(await confirmar(dados=>{const x=dados as EstadoComHistorico;return x.hdaP6===texto&&Boolean(x.hdaHistoricoP6?.some(item=>item.id===id))&&novas.every(item=>x.admissoesP6?.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto))},novas.length?'HDA E '+novas.length+' ADMISSÃO(ÕES) SALVAS NO BANCO':'HDA SALVA NO BANCO'))setHda(texto)
  }
  const periodoRegistro=(registro?:EvolucaoP6)=>{
   if(registro?.turno)return registro.turno
