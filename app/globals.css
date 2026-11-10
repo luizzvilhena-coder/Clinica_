@@ -1151,6 +1151,33 @@
   height: auto;
 }
 
+/* No celular, preserve a leitura compacta: o seletor de 3/4 colunas é
+   útil em telas largas, mas deixa os cartões estreitos demais no telefone.
+   Duas colunas e linhas naturais evitam títulos letra-a-letra e o enorme
+   espaço vertical que aparecia na visualização móvel. */
+@container (max-width: 650px) {
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: auto !important;
+    align-items: start !important;
+    row-gap: .45rem !important;
+  }
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]),
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) > summary {
+    min-height: 4rem !important;
+    height: auto !important;
+  }
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
+    padding: .45rem .5rem !important;
+  }
+  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-label {
+    font-size: .78rem !important;
+    line-height: 1.22 !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+  }
+}
+
 
 /* Controles: campos preservados; cabeçalhos distintos e recolhidos por padrão. */
 .p6-nextpep-shell .p6-vital-card { min-width:0; margin-top:.5rem; border:1px solid var(--vital-border); border-radius:.5rem; background:var(--background); }
