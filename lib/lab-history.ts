@@ -27,7 +27,8 @@ export type LabImportBlock = { id:string; date:string; text:string; values:LabVa
 export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear()):LabImportBlock[] {
   const raw=text.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').trim()
   if(!raw)return []
-  const dateRe=/(^|[\n;|])\s*(?:EXAME\s*)?(\d{1,2})\s*(?:[\/.\-]|DO|DE)\s*(\d{1,2})(?:\s*(?:[\/.\-])\s*(\d{2,4}))?\s*(?=[:\-–—]|\b)/gim
+  // A data pode aparecer em qualquer ponto do texto corrido, não apenas no início de uma linha.
+  const dateRe=/(^|[\s;|])(?:EXAME\s*)?(\d{1,2})\s*(?:[\/.\-]|DO|DE)\s*(\d{1,2})(?:\s*(?:[\/.\-])\s*(\d{2,4}))?\s*(?=[:\-–—]|\b)/gim
   const encontrados=[...raw.matchAll(dateRe)]
   const iso=(m:RegExpMatchArray)=>{const y=m[4]?(m[4].length===2?2000+Number(m[4]):Number(m[4])):ano;const d=String(Number(m[2])).padStart(2,'0'),mo=String(Number(m[3])).padStart(2,'0');const dt=new Date(Date.UTC(y,Number(m[3])-1,Number(m[2])));return dt.getUTCFullYear()===y&&dt.getUTCMonth()===Number(m[3])-1&&dt.getUTCDate()===Number(m[2])?`${y}-${mo}-${d}`:''}
   if(!encontrados.length)return [{id:crypto.randomUUID(),date:'',text:raw,values:parseLabText(raw)}]
