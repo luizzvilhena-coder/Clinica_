@@ -644,10 +644,19 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       return
     }
     const ocupado = Boolean(stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim())
+    if (ocupado && !stateRef.current.nomeCompleto?.trim()) {
+      const mensagem = 'O leito já contém dados (como as iniciais ' + (stateRef.current.iniciais?.trim() || 'do paciente') + '), mas não tem nome completo. Preencha o nome completo do paciente atual na Identificação antes de iniciar outro prontuário; os dados atuais precisam ser arquivados com segurança.'
+      setHistoricoErro(mensagem)
+      window.alert(mensagem)
+      return
+    }
     if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + nascimento.split('-').reverse().join('/') + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\nOs dados atuais serão arquivados antes de iniciar o novo prontuário.')) return
     if (ocupado) {
       await clear()
-      if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) return
+      if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) {
+        window.alert('O paciente anterior não foi arquivado. Nenhum dado foi substituído. Verifique o nome completo, o desfecho e a conexão com o banco antes de tentar novamente.')
+        return
+      }
     }
     const hojeData = new Date()
     const nascimentoData = new Date(nascimento + 'T12:00:00')
