@@ -2,7 +2,7 @@ import { createLeito, type LeitoState } from '@/lib/uti'
 
 type Stored = { data: LeitoState; savedAt: number }
 
-const keyFor = (numero: number) => `uti-painel:leito-${numero}`
+const keyFor = (numero: number) => { const setor=typeof localStorage!=='undefined'?(localStorage.getItem('uti-painel:setor')||'UTI'):'UTI';return setor==='UTI'?`uti-painel:leito-${numero}`:`uti-painel:${setor}:leito-${numero}` }
 
 export function loadLeito(numero: number): Stored | null {
   try {
@@ -77,7 +77,7 @@ export function removeLeito(numero: number) {
 export function removeAllLeitos() {
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith('uti-painel:'))
+      .filter((k) => k.startsWith('uti-painel:leito-') || k.startsWith('uti-painel:'+ (localStorage.getItem('uti-painel:setor')||'UTI') + ':leito-'))
       .forEach((k) => localStorage.removeItem(k))
   } catch {}
 }

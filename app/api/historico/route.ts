@@ -1,3 +1,4 @@
+import {setorAtual,historicoExtra} from '@/lib/setor-api'
 import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
@@ -16,6 +17,7 @@ function pacienteIgual(a:PatientData,b:PatientData,mesmoLeito=false){
 }
 
 export async function GET(req:NextRequest){
+ if(setorAtual(req)!=='UTI')return historicoExtra(req,setorAtual(req));
  try{
   const numero=Number(req.nextUrl.searchParams.get('numero'))
   if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400})
@@ -57,10 +59,12 @@ export async function GET(req:NextRequest){
   // A consulta não apaga prontuários; a expiração é apenas filtro de leitura.
   const {data,error}=await db.from('uti_historico').select('id,numero,iniciais,hospital,data_plantao,turno,salvo_em,dados').eq('numero',numero).gt('expira_em',new Date().toISOString()).order('salvo_em',{ascending:false}).limit(100)
   if(error)throw error
-  return NextResponse.json((data||[]).filter(({dados})=>admin||!dados?.ocultoHistorico).map(({dados,...item})=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),prontuario:String(dados?.prontuario||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
+  const vistos=new Set<string>()
+  return NextResponse.json((data||[]).filter(({dados})=>{if(!admin&&dados?.ocultoHistorico)return false;if(admin)return true;const nome=normalizarNomePaciente(String(dados?.nomeCompleto||''));const id=nome+'|'+(String(dados?.dataNascimento||dados?.prontuario||''));if(!nome||vistos.has(id))return false;vistos.add(id);return true}).map(({dados,...item})=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),prontuario:String(dados?.prontuario||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
 }
 export async function POST(req:Request){
+ if(setorAtual(req)!=='UTI')return historicoExtra(req,setorAtual(req));
  try{
   const {numero,dados,hospital,data_plantao,turno}=await req.json()
   if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object')return NextResponse.json({error:'Registro inválido'},{status:400})
