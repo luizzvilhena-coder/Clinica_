@@ -254,10 +254,11 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [historicoErro,setHistoricoErro]=useState('')
   const [historicoAviso,setHistoricoAviso]=useState('')
   const [arquivando,setArquivando]=useState(false)
-  const [acaoPainel,setAcaoPainel]=useState<'novo'|'historico'|'admissao'|'importacao'|null>(null)
+  const [acaoPainel,setAcaoPainel]=useState<'novo'|'historico'|'admissao'|null>(null)
   const [novoNome,setNovoNome]=useState('')
   const [novoNascimento,setNovoNascimento]=useState('')
   const [novoDiagnostico,setNovoDiagnostico]=useState('')
+  const [importacaoCompleta,setImportacaoCompleta]=useState(false)
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -620,9 +621,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const nascimentoBruto = nascimentoInformado.trim()
     const diagnostico = diagnosticoInformado.trim()
     if (!nome || !nascimentoBruto) return
-    const nascimentoMatch = nascimentoBruto.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/)
+    const nascimentoMatch = nascimentoBruto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
     const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoBruto
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00'))) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00'))) {
       window.alert('Data de nascimento inválida. Use DD/MM/AAAA ou AAAA-MM-DD.')
       return
     }
@@ -659,6 +660,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       diag: diagnostico.toLocaleUpperCase('pt-BR'),
     }))
     setHistoricoAviso('NOVO PRONTUÁRIO INICIADO. PREENCHIMENTO LOCAL, SEM IA OU CONSUMO DE TOKENS.')
+    setAcaoPainel(null);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')
     document.getElementById('leito-' + numero + '-topico-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
@@ -866,7 +868,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
 
       <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
-        <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
           <div className="p6-topic-layout flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1"><strong className="text-[9px] font-extrabold">Tópicos:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COL."}</button>)}</div>          <div className="p6-leito-jumpbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1">
             <span className="shrink-0 text-[9px] font-semibold text-muted-foreground">Ir para leito:</span>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -874,7 +875,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             ))}
           </div>
 
-        </div>
         </div>
         <div className="p6-history-panel mb-2 rounded-md border p-2 text-xs">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -911,8 +911,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </div>}
           {acaoPainel==='admissao'&&<div className="mt-2 rounded-lg border bg-background p-2">
             <p className="mb-2 text-xs font-semibold">Admissão do paciente</p>
-            <button type="button" onClick={()=>setAcaoPainel(acaoPainel==='importacao'?null:'importacao')} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-violet-500/30 bg-violet-600 px-3 py-2 text-sm font-bold !not-italic !text-white shadow-sm hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 16V4m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>Importar admissão completa</button>
-            {acaoPainel==='importacao'&&<div className="mt-2"><ImportarProntuarioP6 s={s} update={update}/></div>}
+            <button type="button" onClick={()=>setImportacaoCompleta(v=>!v)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-violet-500/30 bg-violet-600 px-3 py-2 text-sm font-bold !not-italic !text-white shadow-sm hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 16V4m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>Importar admissão completa</button>
+            {importacaoCompleta&&<div className="mt-2"><ImportarProntuarioP6 s={s} update={update}/></div>}
           </div>}
         </div>
         <div onClickCapture={e=>{const target=e.target as HTMLElement;const summary=target.closest('summary');if(!summary)return;const topic=summary.parentElement as HTMLDetailsElement|null;if(!topic?.id.startsWith('leito-'+numero+'-topico-')||topic.open)return;const grid=topic.parentElement;if(!grid)return;grid.querySelectorAll<HTMLDetailsElement>(':scope > details').forEach(other=>other.classList.remove('p6-last-open'));topic.classList.add('p6-last-open');grid.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(other=>{if(other!==topic)other.open=false});grid.querySelectorAll<HTMLElement>('[data-p6-fechar-origem]').forEach(node=>node.remove());const index=Array.from(grid.querySelectorAll(':scope > details')).indexOf(topic);if(index%2===1){const filler=document.createElement('button');filler.type='button';filler.dataset.p6FecharOrigem='true';filler.setAttribute('aria-label','Retrair '+(summary.textContent||'tópico'));filler.className='min-h-12 rounded-t-lg border-x border-t border-border bg-slate-500/[0.09] dark:bg-slate-300/[0.09] -mb-2 relative z-10';filler.onclick=()=>{topic.open=false;filler.remove()};topic.before(filler);const cleanup=()=>{if(!topic.open){filler.remove();topic.removeEventListener('toggle',cleanup)}};topic.addEventListener('toggle',cleanup)}}} className={cn("mx-auto grid w-full min-w-0 max-w-5xl gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto [&>details:nth-of-type(4n+2)]:bg-slate-500/[0.09] [&>details:nth-of-type(4n+3)]:bg-slate-500/[0.09]",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
