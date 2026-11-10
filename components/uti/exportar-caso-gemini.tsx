@@ -109,7 +109,7 @@ function construirCaso(s: LeitoState, destino:'gemini'|'gpt'='gemini'): string {
   return partes.join('\n')
 }
 
-type RegistroIA={id:string;leito:number;origem:'openai'|'gemini';modelo:string;analise:string;criado_em:string}
+type RegistroIA={id:string;leito:number;origem:'openai'|'gemini';modelo:string;analise:string;criado_em:string;sessao_id?:string|null;rodada?:number|null;resposta_medico?:string|null}
 export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number }) {
   const [aberto, setAberto] = useState(false)
   const [texto, setTexto] = useState('')
@@ -120,6 +120,10 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
   const [analise, setAnalise] = useState('')
   const [erroAnalise, setErroAnalise] = useState('')
   const [tokens, setTokens] = useState<{input_tokens?:number;output_tokens?:number}|null>(null)
+  const [sessaoId,setSessaoId]=useState('')
+  const [rodada,setRodada]=useState(0)
+  const [respostaMedico,setRespostaMedico]=useState('')
+  const [rodadas,setRodadas]=useState<Array<{rodada:number;respostaMedico?:string;analise:string}>>([])
   const [registros,setRegistros] = useState<RegistroIA[]>([])
   const [carregando,setCarregando]=useState(false)
   const [statusSalvamento,setStatusSalvamento]=useState('')
@@ -151,17 +155,35 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
     }catch(e){setStatusSalvamento((e instanceof Error?e.message:'Erro')+' — mantenha a resposta copiada até salvar.')}
     finally{setSalvandoGemini(false)}
   }
-  const preparar = () => { setTexto(construirCaso(s,'gpt')); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setStatusSalvamento(''); setAberto(true) }
+  const preparar = () => { setTexto(construirCaso(s,'gpt')); setRevisado(false); setCopiado(false); setAviso(''); setAnalise(''); setErroAnalise(''); setTokens(null); setStatusSalvamento(''); setSessaoId(''); setRodada(0); setRespostaMedico(''); setRodadas([]); setAberto(true) }
   const analisar = async () => {
     if(!revisado || analisando)return
     if(!identificacaoPronta){setErroAnalise('Informe nome completo e data de nascimento ou prontuário para garantir salvamento no Supabase.');return}
     setAnalisando(true); setAnalise(''); setErroAnalise(''); setTokens(null)
     try {
-      const r=await fetch('/api/discussao-clinica',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({caso:texto,revisado:true,identificacao,leito:numero}),cache:'no-store'})
+      const r=await fetch('/api/discussao-clinica',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({caso:texto,revisado:true,identificacao,leito:numero,sessaoId:crypto.randomUUID(),rodada:1}),cache:'no-store'})
       const data=await r.json()
       if(!r.ok)throw new Error(data.error||'Erro ao analisar o caso')
       if(!data.texto)throw new Error('Sem texto de resposta')
-      setAnalise(data.texto);setTokens(data.usage);setStatusSalvamento(data.salvo?'Análise confirmada no Supabase.':(data.avisoSalvamento||'Não foi possível confirmar o salvamento; copie a resposta.'));if(data.salvo)void carregarHistorico()
+      setAnalise(data.texto);setSessaoId(data.sessaoId||'');setRodada(1);setRodadas([{rodada:1,analise:data.texto}]);setRespostaMedico('');setTokens(data.usage);setStatusSalvamento(data.salvo?'Análise confirmada no Supabase.':(data.avisoSalvamento||'Não foi possível confirmar o salvamento; copie a resposta.'));if(data.salvo)void carregarHistorico()
+    }catch(e){setErroAnalise(e instanceof Error?e.message:'Falha de conexão')}
+    finally{setAnalisando(false)}
+  }
+  const reavaliarComResposta = async () => {
+    const resposta=respostaMedico.trim()
+    if(!revisado||!sessaoId||!resposta||analisando)return
+    const proximaRodada=rodada+1
+    setAnalisando(true);setErroAnalise('');setStatusSalvamento('')
+    try{
+      const r=await fetch('/api/discussao-clinica',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+        caso:texto,revisado:true,identificacao,leito:numero,sessaoId,rodada:proximaRodada,respostaMedico:resposta,
+        historico:rodadas.map(item=>({rodada:item.rodada,respostaMedico:item.respostaMedico||'',analise:item.analise}))
+      }),cache:'no-store'})
+      const data=await r.json()
+      if(!r.ok||!data.texto)throw new Error(data.error||'Não foi possível reavaliar o caso')
+      setAnalise(data.texto);setRodada(proximaRodada);setRodadas(old=>[...old,{rodada:proximaRodada,respostaMedico:resposta,analise:data.texto}]);setRespostaMedico('')
+      setTokens(data.usage);setStatusSalvamento(data.salvo?'Nova rodada confirmada no Supabase.':(data.avisoSalvamento||'A análise não teve salvamento confirmado; copie a resposta.'))
+      if(data.salvo)void carregarHistorico()
     }catch(e){setErroAnalise(e instanceof Error?e.message:'Falha de conexão')}
     finally{setAnalisando(false)}
   }
@@ -194,7 +216,7 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
     </div>
     {aberto && <div className="mt-3 space-y-2">
       <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Os campos de identificação são omitidos, mas HDA, evolução e outros textos livres podem conter nomes, datas, locais ou detalhes que identifiquem o paciente. Revise e remova esses dados antes de utilizar um serviço externo. Só a idade não garante anonimização.</p>
-      <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('');setAnalise('');setErroAnalise('');setTokens(null) }} />
+      <textarea aria-label="Revisar caso antes de enviar ao Gemini" className="h-64 w-full rounded-md border bg-background p-2 font-mono text-xs" value={texto} onChange={e => { setTexto(e.target.value); setRevisado(false); setCopiado(false); setAviso('') }} />
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={revisado} onChange={e => setRevisado(e.target.checked)}/> Revisei e retirei dados identificáveis e confirmei que posso compartilhar esse conteúdo com o serviço externo.</label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!revisado||analisando||!identificacaoPronta} onClick={()=>void analisar()} className="min-h-11 rounded-lg bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-40">{analisando?"ANALISANDO...":"GPT — DIAGNÓSTICOS E CONDUTAS"}</button>
@@ -211,6 +233,13 @@ export function ExportarCasoGemini({ s, numero }: { s: LeitoState; numero:number
         <div className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-sm leading-relaxed">{analise}</div>
         {tokens && <p className="text-xs text-muted-foreground">Tokens de entrada: {tokens.input_tokens??'—'} • saída: {tokens.output_tokens??'—'}. Cobrança conforme API.</p>}
         <p className="text-xs text-muted-foreground">Discussão complementar: nenhuma informação é salva automaticamente no prontuário.</p>
+      </section>}
+      {analise&&<section aria-label="Responder à IA clínica" className="space-y-2 rounded-xl border-2 border-primary/50 bg-primary/5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">REAVALIAÇÃO INTERATIVA</strong><span className="rounded-full border bg-background px-2 py-1 text-[10px] font-bold">SESSÃO {sessaoId?sessaoId.slice(0,8).toUpperCase():'—'} · RODADA {rodada}</span></div>
+        <p className="text-xs text-muted-foreground">Responda às perguntas e informe o que mudou desde a última análise. A IA receberá novamente o caso revisado e o histórico desta sessão.</p>
+        <textarea aria-label="Resposta do médico à IA clínica" value={respostaMedico} onChange={e=>setRespostaMedico(e.target.value)} rows={5} className="w-full rounded-md border bg-background p-2 text-sm" placeholder="Ex.: diurese atual..., nova creatinina..., resultado do ecocardiograma..., ajuste realizado..."/>
+        <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={!respostaMedico.trim()||analisando||!sessaoId} onClick={()=>void reavaliarComResposta()} className="min-h-11 rounded-lg bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground disabled:opacity-40">{analisando?'REAVALIANDO...':'ENVIAR RESPOSTA E REAVALIAR'}</button><button type="button" onClick={()=>void navigator.clipboard.writeText(sessaoId)} className="rounded-lg border px-3 py-2 text-xs">Copiar ID da sessão</button></div>
+        {rodadas.length>1&&<details className="rounded-lg border bg-background p-2"><summary className="cursor-pointer text-xs font-bold">Ver rodadas anteriores ({rodadas.length-1})</summary><div className="mt-2 space-y-2">{rodadas.slice(0,-1).map(item=><div key={item.rodada} className="rounded border p-2 text-xs"><strong>Rodada {item.rodada}</strong>{item.respostaMedico&&<p className="mt-1 whitespace-pre-wrap"><b>Resposta médica:</b> {item.respostaMedico}</p>}<p className="mt-1 whitespace-pre-wrap">{item.analise}</p></div>)}</div></details>}
       </section>}
       <section className="rounded-lg border bg-background p-3 space-y-2" aria-label="Histórico de análises clínicas">
         <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Histórico de análises — Supabase</strong><button type="button" onClick={()=>void carregarHistorico()} disabled={carregando||!identificacaoPronta} className="rounded border px-2 py-1 text-xs disabled:opacity-50">{carregando?'Consultando...':'Atualizar histórico'}</button></div>

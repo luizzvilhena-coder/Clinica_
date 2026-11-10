@@ -20,16 +20,16 @@ export function chavePacienteIA(d:IdentificacaoIA):string|null {
 
 export async function listarDiscussoesIA(chave:string) {
   const {data,error}=await supabaseServer().from('discussoes_clinicas_ia')
-    .select('id,leito,origem,modelo,analise,uso_tokens,criado_em')
+    .select('id,leito,origem,modelo,analise,uso_tokens,criado_em,sessao_id,rodada,resposta_medico')
     .eq('paciente_chave',chave).order('criado_em',{ascending:false}).limit(40)
   if(error)throw error
   return data||[]
 }
 
-export async function salvarDiscussaoIA(params:{chave:string;leito:number;origem:'openai'|'gemini';modelo:string;analise:string;uso?:unknown}) {
+export async function salvarDiscussaoIA(params:{chave:string;leito:number;origem:'openai'|'gemini';modelo:string;analise:string;uso?:unknown;sessaoId?:string;rodada?:number;respostaMedico?:string}) {
   const {data,error}=await supabaseServer().from('discussoes_clinicas_ia')
     .insert({paciente_chave:params.chave,leito:params.leito,origem:params.origem,modelo:params.modelo,
-      analise:params.analise,uso_tokens:params.uso??null})
+      analise:params.analise,uso_tokens:params.uso??null,sessao_id:params.sessaoId??null,rodada:params.rodada??1,resposta_medico:params.respostaMedico??null})
     .select('id,criado_em').single()
   if(error)throw error
   if(!data?.id)throw new Error('Salvamento não confirmado no Supabase')

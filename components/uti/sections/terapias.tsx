@@ -176,9 +176,9 @@ function AtbList({
         const nomeNormalizado = atb.nome.split(' — ')[0].trim().toLocaleLowerCase('pt-BR')
         const renal = Object.entries(RENAL_ATB).find(([nome])=>nome.toLocaleLowerCase('pt-BR')===nomeNormalizado)?.[1]
         return (
-          <div key={j} className="flex flex-col gap-1 rounded-md border border-border bg-card/60 p-1.5">
+          <div key={j} className="flex flex-col gap-2 rounded-lg border-2 border-emerald-300 bg-emerald-50/50 p-3 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/20">
             <div className="flex items-center justify-between gap-2">
-              <strong className="text-xs">Antibiótico {j + 1}</strong>
+              <strong className="text-sm font-extrabold text-emerald-900 dark:text-emerald-100">ANTIBIÓTICO {j + 1}</strong>
               {dias !== null && dias >= 0 && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
                   {dias} {dias === 1 ? 'dia' : 'dias'} de uso
@@ -489,8 +489,8 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       </div>
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
-        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details className="rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details className="rounded-xl border-2 border-emerald-400/80 bg-emerald-50/50 p-3 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/20">
+          <summary className="cursor-pointer rounded-md text-base leading-7 font-extrabold text-emerald-950 dark:text-emerald-100">ANTIBIÓTICOS ATUAIS · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="mb-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setIndicesTransferencia(s.atbs.flatMap((a,i)=>a.nome.trim()?[i]:[]));setSelecionandoTransferencia(true)}}>Transferir atuais para prévios</button>
             {selecionandoTransferencia&&<div className="mb-2 space-y-2 rounded-md border border-primary/40 bg-background p-3 text-xs"><strong>Escolha os antibióticos que serão encerrados</strong><div className="space-y-1">{s.atbs.map((a,i)=>a.nome.trim()&&<label key={i} className="flex items-center gap-2 rounded border p-2"><input type="checkbox" checked={indicesTransferencia.includes(i)} onChange={ev=>setIndicesTransferencia(v=>ev.target.checked?[...v,i]:v.filter(x=>x!==i))}/><span>{a.nome}{a.data?' · D1 '+a.data:''}</span></label>)}</div><p className="text-muted-foreground">Os não selecionados permanecem em antibióticos atuais.</p><div className="flex gap-2"><button type="button" disabled={!indicesTransferencia.length} onClick={transferirSelecionados} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-40">Transferir selecionados</button><button type="button" onClick={()=>{setSelecionandoTransferencia(false);setIndicesTransferencia([])}} className="rounded border px-3 py-2">Cancelar</button></div></div>}
             <YesNo label="Antibióticos atuais" pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)}>
@@ -499,8 +499,8 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
           </YesNo></div>
         </details>}
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />}
-        {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details className="rounded-md border border-border p-2">
-          <summary className="cursor-pointer text-sm leading-6 font-bold text-foreground">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+        {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details className="rounded-xl border border-border bg-card p-3">
+          <summary className="cursor-pointer text-base leading-7 font-bold text-foreground">ANTIBIÓTICOS PRÉVIOS · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
           </YesNo></div>
