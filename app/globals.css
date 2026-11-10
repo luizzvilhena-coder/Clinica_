@@ -1129,3 +1129,15 @@
   min-height: 3.25rem !important;
   height: auto !important;
 }
+
+/* Mais largura por cartão significa menos linhas; mantenha altura uniforme por modo. */
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="3"] > details:not([open]),
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="3"] > details:not([open]) > summary {
+  height: 6.4rem !important;
+  min-height: 6.4rem !important;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="4"] > details:not([open]),
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="4"] > details:not([open]) > summary {
+  height: 7.5rem !important;
+  min-height: 7.5rem !important;
+}
