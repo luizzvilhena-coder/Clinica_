@@ -1,3 +1,4 @@
+import {ImportarRegistrosP6} from './importar-registros-p6'
 import { useEffect, useRef, useState } from 'react'
 import {
   HEMODERIVADOS,
@@ -31,7 +32,7 @@ const AutoTag = () => (
   </span>
 )
 
-export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
+export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}:SectionProps) {
   const [esp,setEsp]=useState<string>('')
   const [edit,setEdit]=useState<{id:string;especialidade:string;legado?:boolean}|null>(null)
   const [rascunho,setRascunho]=useState({data:'',conduta:'',solicitacao:''})
@@ -53,6 +54,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
   const abrirNova=()=>{if(!esp)return;setEdit({id:`p6-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,especialidade:esp});setRascunho({data:'',conduta:'',solicitacao:''})}
   const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEsp(registro.especialidade);setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
   return <Section index={6} title="Avaliações de especialistas">
+    <ImportarRegistrosP6 modo="especialista" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
@@ -65,7 +67,7 @@ export function AvaliacaoPreviaEspecialistas({s,update}:SectionProps) {
         {avaliacoes.some(item=>item.id===edit.id&&item.origem==='importacao-prontuario')&&<p className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Importado do prontuário. Confira o texto e confirme a avaliação.</p>}
         <div className="flex min-w-0 items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong><label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label></div>
         <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Avaliação / recomendações<textarea aria-label="Avaliação e recomendações do especialista" value={rascunho.conduta} onChange={e=>setRascunho(v=>({...v,conduta:e.target.value}))} placeholder="Descreva a avaliação..." rows={8} className="min-h-48 w-full resize-y rounded-md border border-input bg-background px-2 py-2 text-sm font-normal leading-relaxed"/></label>
-        <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={!rascunho.data||!rascunho.conduta.trim()} onClick={()=>{const atual=edit;const novo={id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao};update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});setEdit(null)}}>Confirmar</button>
+        <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={!rascunho.conduta.trim()} onClick={()=>{const atual=edit;const novo={id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao};update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});setEdit(null)}}>Confirmar</button>
         <button type="button" className="rounded border px-3 py-1.5" onClick={()=>setEdit(null)}>Cancelar</button>
         {(avaliacoes.some(item=>item.id===edit.id)||edit.legado)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const atual=edit;update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];const detalhes={...(st.avaliacaoPreviaDetalhes||{})};if(atual.legado)delete detalhes[atual.especialidade];return {...st,avaliacoesEspecialistasP6:extras.filter(item=>item.id!==atual.id),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:detalhes,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+atual.especialidade)} as LeitoState});setEdit(null)}}>Excluir</button>}</div>
       </div>}
@@ -420,4 +422,5 @@ export function Metas({ s, update }: SectionProps) {
 export function Condutas({s,update}:SectionProps & {setor?:string}){
  return <Section index={9} title="Condutas"><CondutasEditor value={s.condutas||[]} onSave={texto=>update(st=>({...st,condutas:texto===''?[]:texto.split('\n')}))}/></Section>
 }
+
 

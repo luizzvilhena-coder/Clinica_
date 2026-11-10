@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { HeartPulse, Gauge, Thermometer, Wind, Activity, Droplets, ChevronRight } from 'lucide-react'
 import { usePremium } from '../premium-access'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
@@ -36,6 +37,17 @@ function GraficoComparativoP6({snapshots}:{snapshots:ControleSnapshotP6[]}){
 
 function HistoricoControlesP6({snapshots,tipo='fotos'}:{snapshots:ControleSnapshotP6[];tipo?:'fotos'|'plantoes'}){const stamp=(s:ControleSnapshotP6)=>s.criadoEm??(new Date(`${s.data}T${s.hora||'00:00'}:00`).getTime()||0);const ordenados=snapshots.slice().sort((a,b)=>stamp(a)-stamp(b));const recentes=ordenados.slice(-8);const card=(metric:VitalKey)=>{const comDado=recentes.filter(snapshot=>leituras(snapshot,metric).length>0);const anterior=comDado.at(-2),ultima=comDado.at(-1);return <article key={metric} className="min-w-0 space-y-2 rounded-lg border border-emerald-700/20 bg-card p-2"><div className="flex items-start justify-between gap-2"><h3 className="text-xs font-bold">{VITAIS.find(x=>x.key===metric)?.label}</h3><span className="text-[9px] text-muted-foreground">{comDado.length} {tipo==='fotos'?'fotos':'registros'}</span></div><GraficoVital snapshots={recentes} metric={metric}/><div className="rounded bg-muted/40 px-2 py-1.5 text-[10px]">{anterior&&ultima?<>Registro anterior ({anterior.data.slice(5).split('-').reverse().join('/')}{anterior.hora?` ${anterior.hora}`:''}): <b>{displayRange(anterior,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b> → último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b></>:ultima?<>Último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b>. Confirme outra foto com este dado para comparar.</>:<>Envie e confirme uma foto com {VITAIS.find(x=>x.key===metric)?.label.toLowerCase()} para iniciar.</>}</div></article>};return <div className="mt-3 space-y-2 rounded-lg border border-emerald-700/30 bg-emerald-50/30 p-2 dark:bg-emerald-950/10"><div><h3 className="text-sm font-bold">{tipo==='fotos'?'Controles reconhecidos nas fotos':'Controles de outros plantões'}</h3><p className="text-[10px] text-muted-foreground">{tipo==='fotos'?'Oscilações lidas nas fotos confirmadas, com horário quando legível.':'Aferições guardadas nos plantões arquivados, em ordem cronológica.'}</p></div><div className="grid grid-cols-1 gap-2 lg:grid-cols-3">{VITAIS.filter(v=>v.principal).map(v=>card(v.key))}</div><details className="rounded-md border bg-card p-2"><summary className="cursor-pointer text-xs font-semibold">Outros sinais e glicemia (FR, SpO₂, temperatura e glicemia)</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{VITAIS.filter(v=>!v.principal).map(v=>card(v.key))}</div></details><p className="text-[9px] text-muted-foreground">{tipo==='fotos'?'Comparação baseada nas até 8 fotos confirmadas mais recentes deste leito.':'Comparação baseada nos registros de controles incluídos nos plantões arquivados.'} Diurese é exibida por aferição/intervalo, sem somar medidas.</p></div>}
 
+function ControleCard({titulo,icone,tom,resumo,children}:{titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa';resumo:string;children:ReactNode}){
+ return <details className={'p6-vital-card p6-vital-'+tom}>
+  <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><span className="p6-vital-title">{titulo}</span><span className="p6-vital-value">{resumo||'Não informado'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
+  <div className="p6-vital-content">{children}</div>
+ </details>
+}
+function faixaVital(min:string|undefined,max:string|undefined,unidade:string){
+ if(min&&max)return min===max?min+' '+unidade:min+'–'+max+' '+unidade+' (mín.–máx.)'
+ return min?min+' '+unidade+' (mín.)':max?max+' '+unidade+' (máx.)':''
+}
+
 export function Controles({ s, set, update, hoje, numero }: SectionProps) {
   const premium=usePremium()
   const previewBuild=process.env.NEXT_PUBLIC_VERCEL_ENV==='preview'
@@ -55,8 +67,7 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
       {(premium||previewBuild)&&origem==='fotos'&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
       {(premium||previewBuild)&&origem==='plantoes'&&(carregandoPlantoes?<p className="mt-2 text-xs text-muted-foreground">Carregando controles dos outros plantões…</p>:erroPlantoes?<p role="alert" className="mt-2 text-xs text-destructive">{erroPlantoes}</p>:<GraficoComparativoP6 snapshots={controlesPlantoes} />)}
       <div className="p6-vitals-form grid gap-2 items-start [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,360px),1fr))"}}>
-        <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Frequência cardíaca <span className="font-normal text-muted-foreground">{s.fc||'·'}</span></span>{(!s.fc||(!vitaisNumericos.fcMin&&!vitaisNumericos.fcMax))&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: FC</span>}</summary>
+        <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={['Normocárdico','Taquicárdico','Bradicárdico','Picos taquicárdicos','Picos bradicárdicos'].map(gendered)} />
@@ -66,10 +77,9 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
               <TextInput type="number" value={vitaisNumericos.fcMax||''} onChange={fcMax=>set({fcMax} as any)} placeholder="FC máx." aria-label="Frequência cardíaca máxima" />
             </div>
           </div>
-        </details>
+        </ControleCard>
 
-        <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Pressão arterial <span className="font-normal text-muted-foreground">{s.pa||'·'}</span></span>{(!s.pa||(!vitaisNumericos.pasMin&&!vitaisNumericos.padMin&&!vitaisNumericos.pasMax&&!vitaisNumericos.padMax))&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: PA</span>}</summary>
+        <ControleCard titulo="Pressão arterial" icone={<Gauge size={18}/>} tom="azul" resumo={[vitaisNumericos.pasMin&&vitaisNumericos.padMin?vitaisNumericos.pasMin+'/'+vitaisNumericos.padMin+' mmHg (menor)':'',vitaisNumericos.pasMax&&vitaisNumericos.padMax?vitaisNumericos.pasMax+'/'+vitaisNumericos.padMax+' mmHg (maior)':''].filter(Boolean).join(' · ')||s.pa}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={gendered(s.pa)} onChange={pa=>set({pa,paManual:true})} placeholder="Selecione..." options={['Normotenso','Hipotenso','Hipertenso','Picos hipotensivos','Picos hipertensivos','PA oscilante'].map(gendered)} />
@@ -82,22 +92,20 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
             </div>
             <p className="text-[10px] text-muted-foreground">{vitaisNumericos.pasMin&&vitaisNumericos.padMin?'PAM menor: '+Math.round((Number(vitaisNumericos.pasMin)+2*Number(vitaisNumericos.padMin))/3)+' mmHg':''}{vitaisNumericos.pasMax&&vitaisNumericos.padMax?' · PAM maior: '+Math.round((Number(vitaisNumericos.pasMax)+2*Number(vitaisNumericos.padMax))/3)+' mmHg':''}</p>
           </div>
-        </details>
+        </ControleCard>
 
-        <div className="min-w-0 rounded-md border bg-background p-2"><div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>Temperatura</span>{!s.temp?.trim()&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: temperatura</span>}</div><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Normotermia':''} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></div>
+        <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="ambar" resumo={s.temp?s.temp+' °C':''}><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Normotermia':''} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></ControleCard>
 
-        <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Frequência respiratória <span className="font-normal text-muted-foreground">{s.fr||'·'}</span></span>{(!s.fr||!(s as any).frStatus)&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: FR</span>}</summary>
+        <ControleCard titulo="Frequência respiratória" icone={<Wind size={18}/>} tom="lilas" resumo={s.fr?s.fr+' irpm':''}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).frStatus||''} onChange={frStatus=>set({frStatus} as any)} placeholder="Selecione..." options={['Eupneico','Taquipneico','Bradipneico','Respiração irregular']} />
             </Field>
             <TextInput type="number" value={s.fr} onChange={fr=>set({fr})} placeholder="Frequência (irpm)" aria-label="Frequência respiratória" />
           </div>
-        </details>
+        </ControleCard>
 
-        <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Saturação de O₂ <span className="font-normal text-muted-foreground">{vitaisNumericos.spo2Max||vitaisNumericos.spo2Min||'·'}</span></span>{(!(vitaisNumericos.spo2Min||vitaisNumericos.spo2Max)||!(s as any).spo2Status)&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: SpO₂</span>}</summary>
+        <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="lilas" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).spo2Status||''} onChange={spo2Status=>set({spo2Status} as any)} placeholder="Selecione..." options={['Adequada','Hipoxemia leve','Hipoxemia moderada','Hipoxemia grave']} />
@@ -107,10 +115,9 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
               <TextInput type="number" min={0} max={100} value={vitaisNumericos.spo2Max||''} onChange={spo2Max=>set({spo2Max,spo2:spo2Max} as any)} placeholder="Máx. %" aria-label="Saturação máxima" />
             </div>
           </div>
-        </details>
+        </ControleCard>
 
-        <details className="min-w-0 rounded-md border bg-background p-2">
-          <summary className="flex cursor-pointer items-center justify-between gap-2 text-xs font-semibold"><span>Glicemia <span className="font-normal text-muted-foreground">{vitaisNumericos.glicemiaMax||vitaisNumericos.glicemiaMin||'·'}</span></span>{(!(vitaisNumericos.glicemiaMin||vitaisNumericos.glicemiaMax||s.glicemiaValor)||!s.glicemia||s.glicemia==='Sem registro de glicemias')&&<span role="alert" className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-red-700">Faltam dados: glicemia</span>}</summary>
+        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="ambar" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput
@@ -125,11 +132,11 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
               <TextInput type="number" value={vitaisNumericos.glicemiaMax||s.glicemiaValor||''} onChange={glicemiaMax=>set({glicemiaMax,glicemiaValor:glicemiaMax} as any)} placeholder="Máx. mg/dL" aria-label="Glicemia máxima" />
             </div>
           </div>
-        </details>
+        </ControleCard>
       </div>
 
       {(s.fcManual||s.paManual)&&<button type="button" className="text-xs underline" onClick={()=>set({fcManual:false,paManual:false})}>Permitir atualização automática na próxima foto</button>}
-      <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" />
+      <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="turquesa" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
 
       <div className="p6-lower-controls grid grid-cols-2 items-start gap-2 [&>*]:min-w-0">
       <div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div>
@@ -168,4 +175,5 @@ export function Controles({ s, set, update, hoje, numero }: SectionProps) {
     </Section>
   )
 }
+
 

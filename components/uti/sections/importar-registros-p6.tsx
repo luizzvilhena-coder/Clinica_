@@ -1,0 +1,83 @@
+'use client'
+import {useState} from 'react'
+import type {LeitoState} from '@/lib/uti'
+import {extrairHdaAdmissoes} from '@/lib/importar-hda-admissoes'
+import type {SectionProps} from '../types'
+
+type Destino='admissao'|'imagem'|'especialista'
+type Registro={id:string;destino:Destino;nome:string;data:string;texto:string}
+type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaHistoricoP6?:{id:string;data:string;texto:string}[];admissoesP6?:{id:string;local:string;data:string;texto:string}[]}
+const rotulos={admissao:'Admissão',imagem:'Exame de imagem',especialista:'Avaliação de especialista'}
+const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
+const campo='mt-1 block w-full min-w-0 rounded border bg-background p-2 text-sm'
+export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='completo'}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{modo?:'completo'|'imagem'|'especialista'}){
+ const [aberto,setAberto]=useState(false),[original,setOriginal]=useState(''),[hda,setHda]=useState(''),[registros,setRegistros]=useState<Registro[]>([]),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false),[revisao,setRevisao]=useState(false),[outros,setOutros]=useState('')
+ const separar=()=>{
+  const x=extrairHdaAdmissoes(original,Number(hoje.slice(0,4))||new Date().getFullYear())
+  if(!x){setAviso('Cole o texto para separar.');return}
+  const itens:Registro[]=[...x.admissoes.map(a=>({id:crypto.randomUUID(),destino:'admissao' as const,nome:a.local,data:a.data,texto:a.texto})),...x.imagens.map(a=>({...a,id:crypto.randomUUID(),destino:'imagem' as const})),...x.especialistas.map(a=>({...a,id:crypto.randomUUID(),destino:'especialista' as const}))]
+  setRegistros(modo==='completo'?itens:itens.filter(a=>a.destino===modo));setHda(modo==='completo'?x.hda:'');setRevisao(true)
+  setOutros([x.evolucao?'EVOLUÇÃO:\n'+x.evolucao:'',x.exameFisico?'EXAME FÍSICO:\n'+x.exameFisico:'',modo!=='completo'&&x.hda?'TRECHO SEM DESTINO NESTE TÓPICO:\n'+x.hda:'',...itens.filter(a=>modo!=='completo'&&a.destino!==modo).map(a=>rotulos[a.destino]+' — '+a.nome+'\n'+a.texto)].filter(Boolean).join('\n\n'))
+  setAviso('Confira cada registro antes de salvar. Datas sem ano usam '+hoje.slice(0,4)+'. Datas ausentes ou inválidas ficam em branco.')
+ }
+ const editar=(id:string,patch:Partial<Registro>)=>setRegistros(v=>v.map(a=>a.id===id?{...a,...patch}:a))
+ const salvar=async()=>{
+  if(salvando)return
+  const itens=registros.map(a=>({...a,nome:a.nome.trim(),texto:a.texto.trim()})),textoHda=hda.trim()
+  if(itens.some(a=>!a.nome||!a.texto)){setAviso('Preencha o nome/setor e o texto de todos os registros, ou retire os blocos vazios.');return}
+  if(!itens.length&&!textoHda){setAviso('Não há registros revisados para salvar.');return}
+  setSalvando(true);setAviso('Salvando registros revisados...')
+  const idHda=crypto.randomUUID()
+  const igual=(a:string,b:string)=>normal(a)===normal(b)
+  update(prev=>{
+   const st=prev as Estado,admissoes=[...(st.admissoesP6||[])],imagens=[...(st.examesImagem||[])],pareceres=[...(st.avaliacoesEspecialistasP6||[])]
+   for(const a of itens){
+    if(a.destino==='admissao'){
+     const novo={id:a.id,local:a.nome,data:a.data,texto:a.texto},i=admissoes.findIndex(b=>b.id===a.id)
+     if(i>=0)admissoes[i]=novo;else if(!admissoes.some(b=>igual(b.local,a.nome)&&b.data===a.data&&b.texto===a.texto))admissoes.push(novo)
+    }else if(a.destino==='imagem'){
+     const novo={id:a.id,tipo:a.nome,data:a.data,laudo:a.texto,solicitado:false},i=imagens.findIndex(b=>b.id===a.id)
+     if(i>=0)imagens[i]={...imagens[i],...novo};else if(!imagens.some(b=>igual(b.tipo,a.nome)&&b.data===a.data&&b.laudo===a.texto))imagens.push(novo)
+    }else{
+     const novo={id:a.id,especialidade:a.nome,data:a.data,conduta:a.texto,solicitacao:''},i=pareceres.findIndex(b=>b.id===a.id)
+     if(i>=0)pareceres[i]={...pareceres[i],...novo};else if(!pareceres.some(b=>igual(b.especialidade,a.nome)&&b.data===a.data&&b.conduta===a.texto))pareceres.push(novo)
+    }
+   }
+   const hist=st.hdaHistoricoP6||[]
+   return {...prev,admissoesP6:admissoes,examesImagem:imagens,avaliacoesEspecialistasP6:pareceres,...(textoHda?{hdaP6:textoHda,hdaDataP6:hoje,hdaHistoricoP6:hist.at(-1)?.texto===textoHda?hist:[...hist,{id:idHda,data:hoje,texto:textoHda}]}:{})} as LeitoState
+  })
+  try{
+   const ok=await confirmarSalvamento?.(dados=>{
+    const st=dados as Estado
+    return (!textoHda||st.hdaP6===textoHda)&&itens.every(a=>a.destino==='admissao'?(st.admissoesP6||[]).some(b=>igual(b.local,a.nome)&&b.data===a.data&&b.texto===a.texto):a.destino==='imagem'?(st.examesImagem||[]).some(b=>igual(b.tipo,a.nome)&&b.data===a.data&&b.laudo===a.texto):(st.avaliacoesEspecialistasP6||[]).some(b=>igual(b.especialidade,a.nome)&&b.data===a.data&&b.conduta===a.texto))
+   })
+   if(ok){setAviso('Registros salvos e confirmados no banco. Cada item está no seu tópico.');setRegistros([]);setHda('');setRevisao(false)}
+   else setAviso('Ainda não foi possível confirmar no banco. Mantenha esta aba e tente salvar novamente; a revisão foi preservada.')
+  }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
+ }
+ const titulo=modo==='completo'?'IMPORTAR HDA + ADMISSÕES, EXAMES E PARECERES':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
+ return <section className="space-y-3 rounded-lg border border-primary/40 p-3">
+  <button type="button" aria-expanded={aberto} className="rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
+  {aberto&&<div className="space-y-3">
+   <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... CTI 08/11: ... TC de tórax: ... Nefrologia: ...'}/></label>
+   <button type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
+   {revisao&&<fieldset disabled={salvando} className="space-y-3">
+    {modo==='completo'&&<label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>}
+    {registros.map((a,i)=><article key={a.id} className="space-y-2 rounded-lg border bg-muted/20 p-3">
+     <strong>{i+1}. {rotulos[a.destino]} — {a.nome||'Identificação a confirmar'}</strong>
+     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <label>Destino<select className={campo} value={a.destino} onChange={e=>editar(a.id,{destino:e.target.value as Destino})}>{(Object.keys(rotulos) as Destino[]).map(d=><option key={d} value={d}>{rotulos[d]}</option>)}</select></label>
+      <label>Setor / exame / especialidade<input className={campo} value={a.nome} onChange={e=>editar(a.id,{nome:e.target.value})}/></label>
+      <label>Data (opcional)<input className={campo} type="date" value={a.data} onChange={e=>editar(a.id,{data:e.target.value})}/></label>
+     </div>
+     <label className="block">Texto<textarea className={campo} rows={5} value={a.texto} onChange={e=>editar(a.id,{texto:e.target.value})}/></label>
+     <button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRegistros(v=>v.filter(b=>b.id!==a.id))}>Retirar da importação</button>
+    </article>)}
+    <button type="button" className="rounded border px-3 py-2" onClick={()=>setRegistros(v=>[...v,{id:crypto.randomUUID(),destino:modo==='completo'?'admissao':modo,nome:'',data:'',texto:''}])}>+ Separar outro registro manualmente</button>
+    <button type="button" className="ml-2 rounded bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>void salvar()}>{salvando?'SALVANDO...':'SALVAR TODOS OS REGISTROS REVISADOS'}</button>
+   </fieldset>}
+   {outros&&<details className="rounded border p-2"><summary className="cursor-pointer font-semibold">Outros trechos — não serão salvos por este botão</summary><p className="whitespace-pre-wrap text-sm">{outros}</p></details>}
+  </div>}
+  {aviso&&<p role="status" aria-live="polite" className="rounded bg-muted p-2 text-sm">{aviso}</p>}
+ </section>
+}

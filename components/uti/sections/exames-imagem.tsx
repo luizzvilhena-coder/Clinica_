@@ -1,9 +1,10 @@
 import {useState} from 'react'
+import {ImportarRegistrosP6} from './importar-registros-p6'
 import type {SectionProps} from '../types'
 
 const TIPOS=['TC','RX','USG','RM','Ecocardiograma transtorácico','Ecocardiograma transesofágico','Doppler venoso','Outro']
 
-export function ExamesImagem({s,update}:SectionProps){
+export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
  const [regiao,setRegiao]=useState('')
  const [tipo,setTipo]=useState('TC')
  const [data,setData]=useState('')
@@ -34,6 +35,7 @@ export function ExamesImagem({s,update}:SectionProps){
   limpar()
  }
  return <div className="space-y-2 rounded border p-2">
+  <ImportarRegistrosP6 modo="imagem" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
   <div className="font-semibold">{editId?'Editar exame salvo':'Novo exame de imagem'}</div>
   <div className="grid grid-cols-2 gap-2">
    <select aria-label="Tipo do exame" value={tipo} onChange={e=>setTipo(e.target.value)} className="rounded border bg-background p-2">{TIPOS.map(x=><option key={x}>{x}</option>)}</select>
@@ -53,3 +55,4 @@ export function ExamesImagem({s,update}:SectionProps){
   </div>)}
  </div>
 }
+

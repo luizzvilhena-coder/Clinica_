@@ -309,7 +309,7 @@
 .p6-nextpep-shell details[id*="-topico-9"] summary~div,.p6-nextpep-shell details[id*="-topico-13"] summary~div{font-size:inherit}
 .p6-rx-skeleton{color:#087f94}
 @media (orientation:landscape) and (max-height:700px){
- .p6-nextpep-shell>header{height:52px!important}
+ .p6-nextpep-shell>header{height:auto!important}
  .p6-nextpep-shell>header>div{padding:.25rem .75rem!important}
  .p6-nextpep-shell>header h1{font-size:.95rem!important}
  .p6-nextpep-shell>header p{font-size:.55rem!important;line-height:1!important}
@@ -1150,3 +1150,22 @@
   min-height: 3.25rem;
   height: auto;
 }
+
+
+/* Controles: campos preservados; cabeçalhos distintos e recolhidos por padrão. */
+.p6-nextpep-shell .p6-vital-card { min-width:0; margin-top:.5rem; border:1px solid var(--vital-border); border-radius:.5rem; background:var(--background); }
+.p6-nextpep-shell .p6-vitals-form .p6-vital-card { margin-top:0; }
+.p6-nextpep-shell .p6-vital-azul { --vital-bg:#edf5ff; --vital-border:#adc9e8; --vital-text:#174572; }
+.p6-nextpep-shell .p6-vital-lilas { --vital-bg:#f2effb; --vital-border:#c7b8e5; --vital-text:#573d80; }
+.p6-nextpep-shell .p6-vital-ambar { --vital-bg:#fff6e5; --vital-border:#e5c78d; --vital-text:#775015; }
+.p6-nextpep-shell .p6-vital-turquesa { --vital-bg:#eaf7f4; --vital-border:#9acec3; --vital-text:#1d6055; }
+.p6-nextpep-shell .p6-vital-card > summary { display:flex; align-items:center; gap:.5rem; min-height:3rem; padding:.6rem .7rem; list-style:none; cursor:pointer; background:var(--vital-bg); color:var(--vital-text); border-radius:.5rem; font-size:.8rem; }
+.p6-nextpep-shell .p6-vital-card > summary::-webkit-details-marker { display:none; }
+.p6-nextpep-shell .p6-vital-icon,.p6-nextpep-shell .p6-vital-chevron { flex-shrink:0; }
+.p6-nextpep-shell .p6-vital-title { font-weight:700; flex:1; min-width:0; }
+.p6-nextpep-shell .p6-vital-value { max-width:48%; font-size:.75rem; text-align:right; overflow-wrap:anywhere; }
+.p6-nextpep-shell .p6-vital-card[open] > summary { border-radius:.5rem .5rem 0 0; border-bottom:1px solid var(--vital-border); }
+.p6-nextpep-shell .p6-vital-card[open] > summary .p6-vital-chevron { transform:rotate(90deg); }
+.p6-nextpep-shell .p6-vital-content { padding:.65rem; }
+.p6-nextpep-shell .p6-vital-card > summary:focus-visible { outline:2px solid var(--vital-text); outline-offset:2px; }
+.dark .p6-nextpep-shell .p6-vital-card { --vital-bg:#203239; --vital-text:#e6edf0; }
