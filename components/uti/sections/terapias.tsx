@@ -266,7 +266,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             ]}
           />
         </Field>
-        {s.hidroVia === 'ambas' ? <div className="col-span-4 grid grid-cols-2 gap-2 rounded border p-2"><div className="space-y-2"><b className="text-xs">Venosa</b><Field label="Solução EV"><SelectInput value={s.hidroVenosaSol||''} onChange={hidroVenosaSol=>set({hidroVenosaSol})} options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}/></Field><Field label="Volume EV (mL/24h)"><TextInput value={s.hidroVenosaVol||''} onChange={hidroVenosaVol=>set({hidroVenosaVol})}/></Field><Field label="Vazão EV (mL/h)"><TextInput value={s.hidroVenosaMlH||''} onChange={hidroVenosaMlH=>set({hidroVenosaMlH})}/></Field></div><div className="space-y-2"><b className="text-xs">Oral / Gavagem</b><Field label="Solução oral"><SelectInput value={s.hidroOralSol||''} onChange={hidroOralSol=>set({hidroOralSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']}/></Field><Field label="Volume por dose (mL)"><TextInput value={s.hidroOralDoseMl||''} onChange={hidroOralDoseMl=>set({hidroOralDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput value={s.hidroOralIntervaloH||''} onChange={hidroOralIntervaloH=>set({hidroOralIntervaloH})}/></Field></div></div> : s.hidroVia === 'venosa' ? (
+        {s.hidroVia === 'ambas' ? <div className="col-span-4 grid grid-cols-1 gap-2 rounded border p-2 sm:grid-cols-2"><div className="space-y-2 rounded border bg-white p-2 text-slate-900"><b className="text-xs font-extrabold">Venosa / EV</b><Field label="Solução EV"><SelectInput value={s.hidroVenosaSol||''} onChange={hidroVenosaSol=>set({hidroVenosaSol})} options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}/></Field><Field label="Volume EV (mL/24h)"><TextInput value={s.hidroVenosaVol||''} onChange={hidroVenosaVol=>set({hidroVenosaVol})}/></Field><Field label="Vazão EV (mL/h)"><TextInput value={s.hidroVenosaMlH||''} onChange={hidroVenosaMlH=>set({hidroVenosaMlH})}/></Field></div><div className="space-y-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-emerald-950"><b className="text-xs font-extrabold">Oral / Gavagem</b><Field label="Solução oral"><SelectInput value={s.hidroOralSol||''} onChange={hidroOralSol=>set({hidroOralSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']}/></Field><Field label="Volume por dose (mL)"><TextInput value={s.hidroOralDoseMl||''} onChange={hidroOralDoseMl=>set({hidroOralDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput value={s.hidroOralIntervaloH||''} onChange={hidroOralIntervaloH=>set({hidroOralIntervaloH})}/></Field></div></div> : s.hidroVia === 'venosa' ? (
           <Field label="Solução">
             <SelectInput
               value={s.hidroSol}
@@ -477,7 +477,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       </div>
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
-        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details className="rounded-lg border-2 border-emerald-500/60 bg-emerald-50/70 p-2 dark:bg-emerald-950/25">
+        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-emerald-500/60 bg-emerald-50/70 p-2 dark:bg-emerald-950/25">
           <summary className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><div className="mb-2 space-y-2 rounded border border-border p-2">
             <button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}>Selecionar antibióticos para prévios</button>
@@ -495,7 +495,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
           </YesNo></div>
         </details>}
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />}
-        {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details className="rounded-lg border-2 border-amber-500/60 bg-amber-50/70 p-2 dark:bg-amber-950/25">
+        {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-amber-500/60 bg-amber-50/70 p-2 dark:bg-amber-950/25">
           <summary className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
@@ -505,6 +505,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
     </Section>
   )
 }
+
 
 
 

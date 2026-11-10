@@ -15,6 +15,12 @@ export const LAB_FIELDS = [
   ['ttpa','TTPA',/\bttpa\b/i],
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
+  ['vcm','VCM',/\bvcm\b/i],
+  ['hcm','HCM',/\bhcm\b/i],
+  ['chcm','CHCM',/\bchcm\b/i],
+  ['rdw','RDW',/\brdw\b/i],
+  ['vpm','VPM',/\bvpm\b/i],
+  ['pdw','PDW',/\bpdw\b/i],
 ] as const
 
 export type LabField = typeof LAB_FIELDS[number][0]

@@ -110,7 +110,7 @@ export const PROBLEMAS = [
 export type ProbKey = (typeof PROBLEMAS)[number]['k']
 
 export type DesfechoTipo = '' | 'Óbito' | 'Transferência externa' | 'Transferência interna' | 'Transferência à UTI' | 'Alta'
-export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string }
+export type Desfecho = { tipo: DesfechoTipo; data: string; hora: string; observacoes: string; destino?: string }
 export type MetaP6Status = 'Planejada' | 'Em andamento' | 'Alcançada' | 'Não alcançada' | 'Suspensa'
 export const MODOS_VM_P6 = ['PSV','VCV','PCV','PRVC','SIMV (VCV)','SIMV (PCV)','SIMV + PSV','CPAP/PS','CPAP','APRV','BIPAP'] as const
 export type ModoVMP6 = (typeof MODOS_VM_P6)[number]
@@ -1089,6 +1089,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 

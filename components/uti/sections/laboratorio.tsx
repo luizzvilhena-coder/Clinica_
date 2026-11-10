@@ -42,6 +42,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
   const [salvando,setSalvando]=useState(false)
   const [aviso,setAviso]=useState('')
   const [blocosImportados,setBlocosImportados]=useState<LabImportBlock[]>([])
+  const [detalhesResumo,setDetalhesResumo]=useState(false)
   const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
   const [culturaAberta,setCulturaAberta] = useState(false)
   const [coletaAtiva,setColetaAtiva] = useState<string>('principal')
@@ -72,11 +73,20 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===bloco.text&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
     if(ok)setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id))
   }
+  const resumirLaboratorio=()=>{
+    const valores=currentLab(s)
+    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','inr','tp','ttpa','tgo','tgp'] as const
+    const detalhes=['vcm','hcm','chcm','rdw','vpm','pdw'] as const
+    const campos=[...essenciais,...(detalhesResumo?detalhes:[])];
+    const labels:Record<string,string>=Object.fromEntries(LAB_FIELDS.map(([key,label])=>[key,label]))
+    const resumo=campos.filter(key=>valores[key]).map(key=>`${labels[key]||key.toUpperCase()} ${valores[key]}`).join(' | ')
+    if(resumo)set({outrosLaboratorios:resumo});setAviso(resumo?'Resumo laboratorial gerado localmente, sem uso de API.':'Nenhum exame reconhecido para resumir.')
+  }
 
   return (
     <Section index={3} title="Laboratório e Culturas">
-      <div className="space-y-2 rounded-md border border-border bg-card/50 p-2">
-        <strong className="text-xs">Culturas · coletas independentes</strong>
+      <div className="order-2 space-y-2 rounded-md border border-border bg-card/50 p-2">
+        <strong className="text-sm font-extrabold">Culturas · coletas independentes</strong>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Selecionar tipo de cultura" className="min-w-0 flex-1 rounded border bg-background p-2 text-xs" value={culturaSelecionada}
             onChange={e=>{setCulturaSelecionada(e.target.value);setColetaAtiva('principal');setCulturaAberta(false)}}>
@@ -97,7 +107,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
           const principalAtiva=grupo.on||Boolean(grupo.data||grupo.detalhe||grupo.solicitacao);
           const coletas=[...(principalAtiva?[{...grupo,id:'principal'}]:[]),...(grupo.coletas||[])];
           return <div key={tipo} className="space-y-1 rounded border border-border/70 p-2 text-xs">
-            <strong>{tipo} · {coletas.length} coleta(s)</strong>
+            <strong className="text-sm font-extrabold">{tipo} · {coletas.length} coleta(s)</strong>
             {coletas.map((c,i)=><div key={c.id} className="flex flex-wrap items-start justify-between gap-2 rounded border bg-background p-1.5">
               <div className="min-w-0 flex-1 break-words">
                 <b>Coleta {String(i+1).padStart(2,'0')}</b> · {c.data?'coletada '+c.data:c.solicitacao?'solicitada '+c.solicitacao:'aguarda coleta'}
@@ -149,19 +159,21 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
             }}>💾 SALVAR ESTA COLETA</button>
           </div>
         })()}
-        <details className="rounded border border-border/60 p-1.5 text-xs"><summary className="cursor-pointer">Outras culturas cadastradas</summary>
+        <details className="rounded border border-border/60 p-1.5 text-sm"><summary className="cursor-pointer font-extrabold">Outras culturas cadastradas</summary>
           <div className="mt-2 flex items-center gap-2"><button type="button" className="rounded border px-2" onClick={()=>update(st=>({...st,outrasCulturas:resize(st.outrasCulturas||[{texto:'',data:''}],Math.max(1,(st.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2" onClick={()=>update(st=>({...st,outrasCulturas:resize(st.outrasCulturas||[{texto:'',data:''}],Math.min(10,(st.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
           {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={'Outra cultura '+(j+1)+' / patógeno'}><AutoCompleteInput value={item.texto} onChange={texto=>update(st=>({...st,outrasCulturas:(st.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Patógeno / resultado"/></Field><Field label="Data"><TextInput type="date" value={item.data} onChange={data=>update(st=>({...st,outrasCulturas:(st.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
         </details>
       </div>
 
 
-      <div className="rounded-lg border p-3 space-y-3">
+      <div className="order-1 rounded-lg border p-3 space-y-3">
         <Field label="Laboratório corrido — digite apenas uma vez">
           <TextArea value={s.outrosLaboratorios||''} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
         <div className="flex flex-wrap items-center gap-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <button type="button" disabled={!s.outrosLaboratorios?.trim()||salvando} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
+          <button type="button" disabled={!s.outrosLaboratorios?.trim()||salvando} className="rounded border border-emerald-600 bg-emerald-600 px-3 py-2 font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
+          <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
           <span className="text-muted-foreground">Uma data vira um bloco; várias datas são separadas para confirmação individual.</span>
         </div>
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
