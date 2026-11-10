@@ -12,7 +12,7 @@ import {montarEvolucaoP6} from '../documentos-evolucao-p6'
 export type AdmissaoP6={id:string;local:string;data:string;texto:string}
 export type EvolucaoP6={id?:string;data:string;hda:string;evolucao:string;exameFisico:string;profissional?:string;turno?:string;salvoEm?:string}
 export type ExameFisicoP6={id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}
-type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:AdmissaoP6[];evolucoesEstruturadasP6?:EvolucaoP6[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:ExameFisicoP6[];leito?:number;evolucaoRascunhoP6?:string;admissaoRascunhoP6?:string;admissaoSetorRascunhoP6?:string;admissaoDataRascunhoP6?:string}
+type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaRascunhoP6?:string;admissoesP6?:AdmissaoP6[];evolucoesEstruturadasP6?:EvolucaoP6[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:ExameFisicoP6[];leito?:number;evolucaoRascunhoP6?:string;admissaoRascunhoP6?:string;admissaoSetorRascunhoP6?:string;admissaoDataRascunhoP6?:string}
 type HdaHistoricoP6={id:string;data:string;texto:string}
 type EstadoComHistorico=Estado&{hdaHistoricoP6?:HdaHistoricoP6[]}
 type Segmento=keyof Omit<ExameFisicoP6,'id'|'data'>
@@ -62,7 +62,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const st=s as EstadoComHistorico,estruturadas=st.evolucoesEstruturadasP6||[],legadas=(st.evolucoesClinicasP6||[]).map(item=>({data:item.data,hda:'',evolucao:item.texto,exameFisico:''} as EvolucaoP6)),historico=(estruturadas.length?estruturadas:legadas).slice().sort((a,b)=>new Date(a.salvoEm||a.data).getTime()-new Date(b.salvoEm||b.data).getTime()),admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
  const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|null>(null)
- const [hda,setHda]=useState(st.hdaP6||'')
+ const [hda,setHda]=useState(st.hdaRascunhoP6||'')
  const [evolucao,setEvolucao]=useState(st.evolucaoRascunhoP6||'')
  const [exameDraft,setExameDraft]=useState(ultimoExame?{geral:ultimoExame.geral,neurologico:ultimoExame.neurologico,cardiovascular:ultimoExame.cardiovascular,respiratorio:ultimoExame.respiratorio,abdominal:ultimoExame.abdominal,geniturinario:ultimoExame.geniturinario,extremidades:ultimoExame.extremidades}:lerExame(ultima?.exameFisico||''))
  const [editandoExame,setEditandoExame]=useState(false)
@@ -74,7 +74,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const [pdfEditorAberto,setPdfEditorAberto]=useState(false),[pdfDraft,setPdfDraft]=useState('')
  const [salvando,setSalvando]=useState(false),[erroSave,setErroSave]=useState(false),[historicoHdaAberto,setHistoricoHdaAberto]=useState(false),[historicoAdmissaoAberto,setHistoricoAdmissaoAberto]=useState(false),[historicoExameAberto,setHistoricoExameAberto]=useState(false)
  // O leito pode chegar do banco após a montagem inicial do componente.
- useEffect(()=>{setHda(st.hdaP6||'')},[st.hdaP6])
+ useEffect(()=>{setHda(st.hdaRascunhoP6||'')},[st.hdaRascunhoP6])
  useEffect(()=>{setEvolucao(st.evolucaoRascunhoP6||'')},[st.evolucaoRascunhoP6])
  useEffect(()=>{setAdmissao(st.admissaoRascunhoP6||'')},[st.admissaoRascunhoP6])
  useEffect(()=>{setLocal(st.admissaoSetorRascunhoP6||'')},[st.admissaoSetorRascunhoP6])
@@ -83,7 +83,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  // automática pode enviá-los ao Supabase sem clicar no botão específico.
  const editarHda=(value:string)=>{
   setHda(value)
-  update(prev=>({...prev,hdaP6:value} as LeitoState))
+  update(prev=>({...prev,hdaRascunhoP6:value} as LeitoState))
  }
  const editarEvolucao=(value:string)=>{
   setEvolucao(value)
@@ -149,9 +149,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
    const atual=prev as EstadoComHistorico
    const existentes=atual.admissoesP6||[]
    const incluir=novas.filter(item=>!existentes.some(x=>x.local===item.local&&x.data===item.data&&x.texto===item.texto))
-   return {...prev,hdaP6:texto,hdaDataP6:hoje,hdaHistoricoP6:[...(atual.hdaHistoricoP6||[]),{id,data:hoje,texto}],admissoesP6:[...existentes,...incluir]} as LeitoState
+   return {...prev,hdaP6:texto,hdaDataP6:hoje,hdaRascunhoP6:'',hdaHistoricoP6:[...(atual.hdaHistoricoP6||[]),{id,data:hoje,texto}],admissoesP6:[...existentes,...incluir]} as LeitoState
   })
-  if(await confirmar(dados=>{const x=dados as EstadoComHistorico;return x.hdaP6===texto&&Boolean(x.hdaHistoricoP6?.some(item=>item.id===id))&&novas.every(item=>x.admissoesP6?.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto))},novas.length?'HDA E '+novas.length+' ADMISSÃO(ÕES) SALVAS NO BANCO':'HDA SALVA NO BANCO'))setHda(texto)
+  if(await confirmar(dados=>{const x=dados as EstadoComHistorico;return x.hdaP6===texto&&Boolean(x.hdaHistoricoP6?.some(item=>item.id===id))&&novas.every(item=>x.admissoesP6?.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto))},novas.length?'HDA E '+novas.length+' ADMISSÃO(ÕES) SALVAS NO BANCO':'HDA SALVA NO BANCO'))setHda('')
  }
  const periodoRegistro=(registro?:EvolucaoP6)=>{
   if(registro?.turno)return registro.turno
@@ -174,9 +174,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   const textoSalvo=texto.toLocaleUpperCase('pt-BR'),id=crypto.randomUUID(),salvoEm=new Date().toISOString(),turnoSalvo=plantaoAtual().turno
   update(prev=>{
    const atuais=(prev as Estado).evolucoesEstruturadasP6||[]
-   return {...prev,evolucoesEstruturadasP6:[...atuais,{id,data:hoje,hda:(prev as Estado).hdaP6||'',evolucao:textoSalvo,exameFisico:'',profissional:profissional||'Profissional não informado',turno:turnoSalvo,salvoEm}]} as LeitoState
+   return {...prev,evolucaoRascunhoP6:'',evolucoesEstruturadasP6:[...atuais,{id,data:hoje,hda:(prev as Estado).hdaP6||'',evolucao:textoSalvo,exameFisico:'',profissional:profissional||'Profissional não informado',turno:turnoSalvo,salvoEm}]} as LeitoState
   })
-  setEvolucao(textoSalvo)
+  setEvolucao('')
   await confirmar(dados=>Boolean((dados as Estado).evolucoesEstruturadasP6?.some(item=>item.id===id&&item.evolucao===textoSalvo)),'EVOLUÇÃO DE '+fmt(hoje)+' SALVA NO BANCO')
  }
  const adicionarAdmissao=async()=>{
@@ -194,9 +194,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   update(prev=>{
    const atual=prev as EstadoComHistorico,existentes=atual.admissoesP6||[],novas=itens.filter(a=>!existentes.some(b=>b.id===a.id||b.local===a.local&&b.data===a.data&&b.texto===a.texto)),revisadas=existentes.map(b=>itens.find(a=>a.id===b.id)||b)
    const hist=atual.hdaHistoricoP6||[]
-   return {...prev,admissoesP6:[...revisadas,...novas],...(texto?{hdaP6:texto,hdaDataP6:hoje,hdaHistoricoP6:hist.at(-1)?.texto===texto?hist:[...hist,{id,data:hoje,texto}]}:{})} as LeitoState
+   return {...prev,admissoesP6:[...revisadas,...novas],...(texto?{hdaP6:texto,hdaDataP6:hoje,hdaRascunhoP6:'',hdaHistoricoP6:hist.at(-1)?.texto===texto?hist:[...hist,{id,data:hoje,texto}]}:{})} as LeitoState
   })
-  if(await confirmar(dados=>{const atual=dados as Estado;return (!texto||atual.hdaP6===texto)&&itens.every(a=>atual.admissoesP6?.some(b=>b.local===a.local&&b.data===a.data&&b.texto===a.texto))},'HDA E ADMISSÕES REVISADAS SALVAS NO BANCO')){setAdmissoesParaRevisar([]);setHistoricoAdmissaoAberto(true)}
+  if(await confirmar(dados=>{const atual=dados as Estado;return (!texto||atual.hdaP6===texto)&&itens.every(a=>atual.admissoesP6?.some(b=>b.local===a.local&&b.data===a.data&&b.texto===a.texto))},'HDA E ADMISSÕES REVISADAS SALVAS NO BANCO')){setAdmissoesParaRevisar([]);setHda('');setHistoricoAdmissaoAberto(true)}
  }
 
  const editarExame=()=>{const partes=ultimoExame?{geral:ultimoExame.geral,neurologico:ultimoExame.neurologico,cardiovascular:ultimoExame.cardiovascular,respiratorio:ultimoExame.respiratorio,abdominal:ultimoExame.abdominal,geniturinario:ultimoExame.geniturinario,extremidades:ultimoExame.extremidades}:lerExame(ultima?.exameFisico||'');setExameDraft(partes);setExameTexto(SEGMENTOS.some(seg=>partes[seg.key]?.trim())?textoExame(partes):modeloExame());setEditandoExame(true)}
