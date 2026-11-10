@@ -96,32 +96,51 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
  const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
- const campos=LAB_FIELDS.filter(([key])=>registros.some(item=>item.values[key]))
+ const ordem=['hb','ht','plaquetas','creat','clcr','ureia','sodio','potassio','magnesio','leuco','inr','tp','ttpa','tgo','tgp']
+ const numero=(valor?:string)=>{
+  if(!valor?.trim())return null
+  const limpo=valor.trim().includes(',')?valor.trim().replace(/\./g,'').replace(',','.'):valor.trim()
+  const n=Number(limpo)
+  return Number.isFinite(n)?n:null
+ }
+ const clcr=(creat?:string)=>{
+  const peso=numero(s.peso),idade=numero(s.idade),cr=numero(creat)
+  if(!peso||!idade||!cr)return ''
+  const resultado=((140-idade)*peso)/(72*cr)*(s.sexo==='Feminino'?0.85:1)
+  return resultado.toLocaleString('pt-BR',{maximumFractionDigits:1})
+ }
+ const tem=(key:string)=>key==='clcr'?registros.some(item=>!!clcr((item.values as Record<string,string|undefined>).creat)):registros.some(item=>!!(item.values as Record<string,string|undefined>)[key])
+ const campos=ordem.filter(tem)
+ const rotulo=(key:string)=>key==='clcr'?'ClCr':LAB_FIELDS.find(([campo])=>campo===key)?.[1]||key.toUpperCase()
  const compacto=(key:string,valor:string)=>{
   if(!valor)return '—'
-  if(/^(plaq|plaquet|leuc|leuco|wbc)/i.test(key)&&/^\d+[\d.,]*$/.test(valor.trim())){
+  if(/^(plaquetas|leuco)$/i.test(key)&&/^\d+[\d.,]*$/.test(valor.trim())){
    const n=Number(valor.replace(/\./g,'').replace(',','.'))
    if(Number.isFinite(n)&&n>=1000)return Number((n/1000).toFixed(1)).toLocaleString('pt-BR')+'K'
   }
   return valor
  }
+ const valor=(item:{values:Record<string,string|undefined>},key:string)=>key==='clcr'?clcr(item.values.creat):(item.values[key]||'')
  return <section className={"flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
-  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-xs font-extrabold">Laboratório · últimos 3</h3><span className="text-[10px] text-muted-foreground">Mais exames →</span></div>
-  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-1" role="region" aria-label="Laboratório com os três resultados por exame" tabIndex={0}>
-   <div className="flex w-max min-w-full items-start gap-0 divide-x divide-border text-[11px] leading-tight">
-    {campos.map(([key,label])=><div key={key} className="flex-none px-2 py-0.5 first:pl-0" title={"Exame "+label}>
-     <strong className="block text-[10px] font-bold">{label}</strong>
-     <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap tabular-nums">
-      {registros.map((item,i)=>{
-       const valor=item.values[key],anterior=registros.slice(i+1).find(x=>x.values[key])
-       const tendencia=valor&&anterior?labTrend(valor,anterior.values[key]):null
-       return <span key={i} title={dataBr(item.date)||'Atual'} className={i===0?'font-extrabold':'text-muted-foreground'}>
-        {i>0&&<span className="mr-1 text-muted-foreground/70">·</span>}{compacto(key,valor||'')}
-        {tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}
-       </span>
-      })}
-     </div>
-    </div>)}
+  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-xs font-extrabold">Laboratório · últimos 3 salvos</h3><span className="text-[10px] text-muted-foreground">Demais exames →</span></div>
+  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-1" role="region" aria-label="Três últimos laboratórios salvos, agrupados por data" tabIndex={0}>
+   <div className="min-w-max space-y-1 text-[9px] leading-[1.15] tabular-nums sm:text-[10px]">
+    {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-1 rounded border border-border/70 bg-card/30 px-1 py-1">
+      <div className="rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[10px]">{dataBr(item.date)||'Atual'}</span></div>
+      <div className="grid grid-flow-col auto-cols-[minmax(2.15rem,max-content)] gap-x-1">
+       {campos.map(key=><span key={key} className="font-bold text-foreground/75">{rotulo(key)}</span>)}
+      </div>
+      <div className="px-1 py-0.5 font-semibold text-muted-foreground">Valor</div>
+      <div className="grid grid-flow-col auto-cols-[minmax(2.15rem,max-content)] gap-x-1">
+       {campos.map(key=>{
+        const atual=valor(item as {values:Record<string,string|undefined>},key)
+        const proximo=registros.slice(indice+1).find(registro=>!!valor(registro as {values:Record<string,string|undefined>},key))
+        const anterior=proximo?valor(proximo as {values:Record<string,string|undefined>},key):''
+        const tendencia=atual&&anterior?labTrend(atual,anterior):null
+        return <span key={key} className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{compacto(key,atual)}{tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}</span>
+       })}
+      </div>
+     </div>)}
    </div>
   </div>:<p className="text-xs text-muted-foreground">Nenhum laboratório registrado.</p>}
  </section>
