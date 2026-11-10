@@ -1153,11 +1153,11 @@
 
 /* No celular, preserve a leitura compacta: o seletor de 3/4 colunas é
    útil em telas largas, mas deixa os cartões estreitos demais no telefone.
-   Duas colunas e linhas naturais evitam títulos letra-a-letra e o enorme
+   Uma coluna e linhas naturais evitam títulos letra-a-letra e o enorme
    espaço vertical que aparecia na visualização móvel. */
 @container (max-width: 650px) {
   .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     grid-auto-rows: auto !important;
     align-items: start !important;
     row-gap: .45rem !important;
