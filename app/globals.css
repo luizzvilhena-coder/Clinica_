@@ -1072,22 +1072,30 @@
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details[open]{grid-column:1/-1!important}
 
 
-/* Cartões compactos: o alerta pertence ao número e não consome uma coluna. */
+/* Cartões dos tópicos: a altura acompanha qualquer título em 1 a 4 colunas. */
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
+  align-items: stretch;
+  grid-auto-rows: 1fr;
+}
+.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid:has(> details[open]) {
+  grid-auto-rows: auto;
+}
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) {
-  height: 4.6rem !important;
-  min-height: 4.6rem !important;
+  height: auto;
+  min-height: 4.6rem;
+  overflow: visible;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) > summary {
-  height: 100% !important;
+  height: 100%;
+  min-height: 4.6rem;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
-  min-height: 4.6rem !important;
   padding: .45rem .55rem !important;
   align-items: flex-start !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline {
   display: grid !important;
-  grid-template-columns: 1.6rem 1.1rem minmax(0,1fr) !important;
+  grid-template-columns: 1.6rem 1.1rem minmax(0, 1fr) !important;
   width: 100% !important;
   min-width: 0 !important;
   align-items: start !important;
@@ -1101,7 +1109,6 @@
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > :first-child {
   grid-column: 1;
-  position: relative;
   min-width: 1.5rem !important;
   min-height: 1.5rem !important;
   margin: 0 !important;
@@ -1110,7 +1117,6 @@
   background: rgb(8 127 148 / .08) !important;
   font-size: .875rem !important;
   line-height: 1.2 !important;
-  align-self: start;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-alert-slot {
   display: block !important;
@@ -1135,22 +1141,12 @@
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-label {
   grid-column: 3;
   min-width: 0;
-  overflow-wrap: normal !important;
+  overflow-wrap: anywhere !important;
   word-break: normal !important;
   hyphens: none;
   line-height: 1.2 !important;
 }
 .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details[open] > summary {
-  min-height: 3.25rem !important;
-  height: auto !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="3"] > details:not([open]),
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="3"] > details:not([open]) > summary {
-  height: 5rem !important;
-  min-height: 5rem !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="4"] > details:not([open]),
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid[data-topic-columns="4"] > details:not([open]) > summary {
-  height: 5.5rem !important;
-  min-height: 5.5rem !important;
+  min-height: 3.25rem;
+  height: auto;
 }
