@@ -21,7 +21,9 @@ export function extrairHdaAdmissoes(texto:string,ano=new Date().getFullYear()):I
  const raw=texto.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
  // Aceita títulos em linha, após #/colchetes e formatos como [08/11 CTI].
  const normalizado=raw.replace(/[\[\](){}]/g,' ').replace(/(^|[ \t])([0-3]?\d)\s*(?:DO|DE|[/.-])\s*([01]?\d)\s+(SV|SA|CTI|UTI|SALA VERMELHA|SALA AMARELA)(?=\s*[:：–—-]|\s|$)/gim,'$1$4 $2/$3')
- const re=new RegExp(`(^|[\\n#•][ \\t]*|[ \\t]+)(${titulo})(?![A-Za-zÀ-ÿ])(?:[ \\t]*\\[?(${dataFonte})\\]?)?[ \\t]*([:：–—-]?[ \\t]*)`,'gim')
+ // A data pode vir colada ao título ou depois de dois-pontos/hífen:
+ // "CTI 08/11", "CTI - 08/11", "CTI: 08/11" e "[8 do 11 CTI]".
+ const re=new RegExp(`(^|[\\n#•][ \\t]*|[ \\t]+)(${titulo})(?![A-Za-zÀ-ÿ])(?:[ \\t]*(?:[:：–—-][ \\t]*)?\\[?(${dataFonte})\\]?)?[ \\t]*([:：–—-]?[ \\t]*)`,'gim')
  const encontrados=[...normalizado.matchAll(re)].filter(m=>{
   const nome=normalizar(m[2]),prefixo=m[1],inicio=(m.index||0)+prefixo.length,linha=prefixo.includes('\n')||inicio===0,marcado=/[#•]/.test(prefixo),data=!!m[3],pontuado=/[:：–—-]/.test(m[4])
   const setor=new RegExp(`^(?:${setores})$`,'i').test(nome);return setor?(marcado||data||linha&&(pontuado||normalizado.slice(inicio+m[0].length-prefixo.length).startsWith('\n'))):(linha||marcado||pontuado||data)

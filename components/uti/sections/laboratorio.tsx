@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, labTrend, previousLab, separarLaboratoriosPorData, type LabImportBlock } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { calcTfg, hbBaixa, CULTURAS, PATOGENOS, resize, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
 import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
@@ -41,6 +41,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
   const [mostrarHistorico,setMostrarHistorico] = useState(false)
   const [salvando,setSalvando]=useState(false)
   const [aviso,setAviso]=useState('')
+  const [blocosImportados,setBlocosImportados]=useState<LabImportBlock[]>([])
   const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
   const [culturaAberta,setCulturaAberta] = useState(false)
   const [coletaAtiva,setColetaAtiva] = useState<string>('principal')
@@ -55,6 +56,21 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     setSalvando(false)
     setAviso(salvo?mensagem:'AINDA NÃO SALVO NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
     return salvo
+  }
+  const separarImportacao=()=>{
+    const blocos=separarLaboratoriosPorData(s.outrosLaboratorios||'',new Date().getFullYear())
+    if(!blocos.length){setAviso('Cole o laboratório corrido antes de separar.');return}
+    setBlocosImportados(blocos)
+    setAviso(blocos.length===1&&!blocos[0].date?'A data não foi identificada. Informe-a e confirme o bloco.':`${blocos.length} bloco(s) separado(s). Confira cada data e salve individualmente.`)
+  }
+  const editarBloco=(id:string,patch:Partial<LabImportBlock>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,values:patch.text!==undefined?currentLab({...s,outrosLaboratorios:patch.text} as LeitoState):b.values}:b))
+  const salvarBloco=async(bloco:LabImportBlock)=>{
+    if(!bloco.date){setAviso('Informe a data deste bloco antes de salvar.');return}
+    const values=bloco.values||{}
+    if(!Object.keys(values).length){setAviso('Nenhum valor laboratorial foi reconhecido neste bloco. Confira o texto.');return}
+    update(p=>({...p,outrosLaboratorios:bloco.text,labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:bloco.text}].sort((a,b)=>a.date.localeCompare(b.date))}))
+    const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===bloco.text&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
+    if(ok)setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id))
   }
 
   return (
@@ -144,6 +160,20 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
         <Field label="Laboratório corrido — digite apenas uma vez">
           <TextArea value={s.outrosLaboratorios||''} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
+        <div className="flex flex-wrap items-center gap-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
+          <button type="button" disabled={!s.outrosLaboratorios?.trim()||salvando} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
+          <span className="text-muted-foreground">Uma data vira um bloco; várias datas são separadas para confirmação individual.</span>
+        </div>
+        {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
+          <strong className="text-xs">CONFIRME CADA LABORATÓRIO ANTES DE SALVAR</strong>
+          {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
+            <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).length} valores reconhecidos</span></div>
+            <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
+            <label className="block text-xs font-semibold">Texto deste bloco<TextArea value={bloco.text} onChange={text=>editarBloco(bloco.id,{text})} /></label>
+            <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{label} {bloco.values[key]}</span>)}</div>
+            <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA DATA</button>
+          </article>)}
+        </div>}
         <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2 text-xs font-semibold text-foreground" role="status">ClCr Cockcroft-Gault: {tfg===null?"Aguardando idade, peso e creatinina no laboratório corrido":`${tfg.toFixed(1)} mL/min (estimativa)`}</div>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Data da coleta"><TextInput type="date" value={dataColeta} onChange={setDataColeta}/></Field>
@@ -171,4 +201,5 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     </Section>
   )
 }
+
 

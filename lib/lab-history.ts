@@ -21,6 +21,19 @@ export type LabField = typeof LAB_FIELDS[number][0]
 export type LabValues = Partial<Record<LabField,string>>
 export type LabSnapshot = { date:string; values:LabValues; text:string }
 
+export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }
+
+/** Divide um laboratório corrido em blocos por data, sem usar IA. */
+export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear()):LabImportBlock[] {
+  const raw=text.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').trim()
+  if(!raw)return []
+  const dateRe=/(^|[\n;|])\s*(?:EXAME\s*)?(\d{1,2})\s*(?:[\/.\-]|DO|DE)\s*(\d{1,2})(?:\s*(?:[\/.\-])\s*(\d{2,4}))?\s*(?=[:\-–—]|\b)/gim
+  const encontrados=[...raw.matchAll(dateRe)]
+  const iso=(m:RegExpMatchArray)=>{const y=m[4]?(m[4].length===2?2000+Number(m[4]):Number(m[4])):ano;const d=String(Number(m[2])).padStart(2,'0'),mo=String(Number(m[3])).padStart(2,'0');const dt=new Date(Date.UTC(y,Number(m[3])-1,Number(m[2])));return dt.getUTCFullYear()===y&&dt.getUTCMonth()===Number(m[3])-1&&dt.getUTCDate()===Number(m[2])?`${y}-${mo}-${d}`:''}
+  if(!encontrados.length)return [{id:crypto.randomUUID(),date:'',text:raw,values:parseLabText(raw)}]
+  return encontrados.map((m,i)=>{const inicio=(m.index||0),fim=encontrados[i+1]?.index??raw.length;const trecho=raw.slice(inicio,fim).trim();return {id:crypto.randomUUID(),date:iso(m),text:trecho,values:parseLabText(trecho)}}).filter(x=>x.text)
+}
+
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
   const tokens=text.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
@@ -53,3 +66,4 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
+
