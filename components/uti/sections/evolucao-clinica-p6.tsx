@@ -236,10 +236,10 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const area='mt-1 block w-full rounded-md border bg-background p-2 text-sm'
  const botaoSalvar='rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 font-extrabold text-white shadow-md disabled:cursor-wait disabled:opacity-60'
  return <div className="space-y-3 px-2 pb-2 text-sm">
-  <div className="flex flex-wrap gap-2" aria-label="Seções do prontuário">
-   <button type="button" aria-pressed={aba==='hda'} className={'rounded-md border px-3 py-2 font-semibold '+(aba==='hda'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='hda'?null:'hda')}>HDA + ADMISSÕES</button>
-   <button type="button" aria-pressed={aba==='exame'} className={'rounded-md border px-3 py-2 font-semibold '+(aba==='exame'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='exame'?null:'exame')}>EXAME FÍSICO</button>
-   <button type="button" aria-pressed={aba==='evolucao'} className={'rounded-md border px-3 py-2 font-semibold '+(aba==='evolucao'?'bg-primary text-primary-foreground':'')} onClick={abrirEvolucao}>EVOLUÇÃO</button>
+  <div className="flex w-full flex-wrap gap-2 sm:w-3/4" aria-label="Seções do prontuário">
+   <button type="button" aria-pressed={aba==='hda'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='hda'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='hda'?null:'hda')}>HDA + ADMISSÕES</button>
+   <button type="button" aria-pressed={aba==='exame'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='exame'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='exame'?null:'exame')}>EXAME FÍSICO</button>
+   <button type="button" aria-pressed={aba==='evolucao'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='evolucao'?'bg-primary text-primary-foreground':'')} onClick={abrirEvolucao}>EVOLUÇÃO</button>
   </div>
   {aba==='hda'&&<div className="space-y-3 rounded-md border p-3">
    <label className="block font-semibold">HDA<textarea className={area} rows={4} value={hda} onChange={e=>editarHda(e.target.value)} placeholder="História da doença atual"/></label>

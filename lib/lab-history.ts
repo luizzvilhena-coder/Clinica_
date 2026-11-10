@@ -21,7 +21,7 @@ export const LAB_FIELDS = [
   ['rdw','RDW',/\brdw\b/i],
   ['vpm','VPM',/\bvpm\b/i],
   ['pdw','PDW',/\bpdw\b/i],
-  ['pcr','PCR|PROTE[IÍ]NA\s+C\s+REATIVA/i',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
+  ['pcr','PCR',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
   ['tfg','TFG|TAXA\s+DE\s+FILTRA[CÇ][AÃ]O\s+GLOMERULAR/i',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
 ] as const
 
