@@ -169,8 +169,17 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
 
+  // O campo bruto é limpo depois que o laboratório é confirmado. Os registros
+  // persistidos ficam em labHistory e precisam continuar disponíveis no PDF.
+  // Mantemos até as duas coletas mais recentes, no mesmo padrão do resumo.
+  const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2).flatMap(item=>{
+    const texto=String(item.text||'').trim()
+    if(texto)return [texto]
+    const valores=Object.entries(item.values||{}).filter(([,value])=>String(value??'').trim()).map(([key,value])=>key.toUpperCase()+' '+value).join(' | ')
+    return valores?[valores]:[]
+  })
   // Leitura dos exames da caixa corrida: preservar vírgulas decimais.
-  const source=(s.outrosLaboratorios||'').trim()
+  const source=[...labsSalvos,s.outrosLaboratorios||''].filter(Boolean).join(' ').trim()
   const labs:string[]=[]
   const unrecognized:string[]=[]
   const numeric=(raw:string)=>{const n=Number(raw.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null}
@@ -259,4 +268,5 @@ export function EvolucaoPlantaoButton({ plantao, states, premium }: { plantao: P
     </button>
   )
 }
+
 

@@ -213,8 +213,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  }
  const copiar=async()=>{const origem=avisarOrigem(ultima),completo=documentoCompleto(false);editarEvolucao(completo);try{await navigator.clipboard.writeText(completo);setAviso('DOCUMENTO COMPLETO GERADO; CORPO DA SEÇÃO # EVOLUÇÃO EM BRANCO. '+origem)}catch{setAviso('DOCUMENTO COMPLETO GERADO PARA REVISÃO; CORPO DE # EVOLUÇÃO EM BRANCO. '+origem)}}
  const abrirEditorPdf=()=>{
-  const salvaHoje=historico.slice().reverse().find(item=>item.data===hoje)?.evolucao||''
-  const texto=salvaHoje.trim()||evolucao.trim()||evolutionText(st,hoje)
+  // O PDF individual deve carregar o documento completo, incluindo
+  // laboratórios já salvos no histórico, mesmo que o campo bruto esteja vazio.
+  const texto=documentoCompleto(true)
   setPdfDraft(texto)
   setPdfEditorAberto(true)
  }
