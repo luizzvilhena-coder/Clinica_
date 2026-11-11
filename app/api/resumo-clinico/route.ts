@@ -19,7 +19,7 @@ export async function POST(request:Request){
   const data=await response.json()
      const resumo=data.choices?.[0]?.message?.content
   if(typeof resumo!=='string'||!resumo.trim())return NextResponse.json({error:'Serviço não retornou um resumo.'},{status:502})
-  return NextResponse.json({resumo:resumo.trim()},{headers:{'Cache-Control':'no-store'}})
+     return NextResponse.json({resumo:resumo.trim(),uso:data.usage||null},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Falha ao gerar resumo clínico.'},{status:500})}
 }
 
