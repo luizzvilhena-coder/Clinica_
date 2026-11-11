@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import type { LeitoState } from '@/lib/uti'
 
 /** Prepara um texto clínico revisável no navegador; não envia dados automaticamente. */
-function prepararCaso(s: LeitoState): string {
+export function prepararCaso(s: LeitoState): string {
   const partes: string[] = [
     'DISCUSSÃO CLÍNICA — CASO SEM IDENTIFICAÇÃO DIRETA',
     'Analise criticamente os dados abaixo como apoio à decisão do médico. Não presuma dados ausentes. Apresente resumo, hipóteses diferenciais com evidências a favor/contra, problemas prioritários, avaliação terapêutica e riscos, exames/avaliações úteis e perguntas clínicas. Indique incertezas, interações e contraindicações relevantes. Não substitui avaliação presencial.',
