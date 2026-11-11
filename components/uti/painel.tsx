@@ -479,6 +479,11 @@ export function Painel() {
   const selecionarResumo = (n: number) => {
     const dados = dadosLeito(n)
     setLeitoSelecionado(n)
+    // O resumo e o cartão editável precisam apontar para o mesmo leito.
+    // Sem ativar o leito aqui, o evento de conduta era disparado para um
+    // cartão que não estava montado quando o usuário trocava de paciente.
+    setLeitoAtivo(n)
+    setIniciaisAtivas(dados?.iniciais || '')
     setResumo(dados)
   }
 
