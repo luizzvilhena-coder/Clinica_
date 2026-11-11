@@ -754,7 +754,7 @@ export function Painel() {
 
                <div className="p6-resumo-condutas rounded-md border border-primary/30 bg-primary/5 p-2 lg:p-4">
                 <div className="p6-resumo-condutas-header mb-2 flex items-center justify-between gap-2"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] lg:text-sm text-muted-foreground">Salva no leito automaticamente</span></div>
-                <CondutasEditor compact value={resumo.condutas||[]} onSave={texto=>{if(!leitoAtivo)return;const lista=texto===''?[]:texto.split('\n');setResumo(atual=>atual?{...atual,condutas:lista}:atual);window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}} />
+                <CondutasEditor compact value={resumo.condutas||[]} onSave={texto=>{const numeroResumo=leitoSelecionado??leitoAtivo??1;const lista=texto===''?[]:texto.split('\n');setResumo(atual=>atual?{...atual,condutas:lista}:atual);window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:numeroResumo,condutas:lista}}))}} />
               </div>
               <button type="button" onClick={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado)}} className="p6-resumo-go h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
