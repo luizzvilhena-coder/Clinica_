@@ -118,8 +118,10 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
-  if(s.temp) controls.push('T AX MÁX '+s.temp+'°C')
-  else controls.push('T AX MÁX NÃO INFORMADA')
+  const temperatura=String(s.temp||'').trim().replace('.',',')
+  const normotermia=!s.febreSim&&!s.hipotermiaSim
+  if(temperatura) controls.push((normotermia?'AFEBRIL ':'T AX MÁX ')+temperatura+' °C')
+  else controls.push(normotermia?'AFEBRIL':'T AX MÁX NÃO INFORMADA')
   if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
   if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')
   const v=s as LeitoState & {pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string}
@@ -128,7 +130,6 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if(v.pasMin&&v.padMin)controls.push('PA MENOR '+v.pasMin+'/'+v.padMin+' MMHG'+(pamMenor!==null?' (PAM '+pamMenor+' MMHG)':''))
   if(v.pasMax&&v.padMax)controls.push('PA MAIOR '+v.pasMax+'/'+v.padMax+' MMHG'+(pamMaior!==null?' (PAM '+pamMaior+' MMHG)':''))
   if(v.spo2Min||v.spo2Max)controls.push('SPO2 '+[v.spo2Min,v.spo2Max].filter(Boolean).join('–')+'%')
-  if(!s.febreSim&&!s.hipotermiaSim&&s.temp)controls.splice(2,0,'AFEBRIL')
   sections.push('AOS CONTROLES: ' + controls.join(', '))
   const alertasHidricos=alertaRestricaoHidrica(s)
   if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
@@ -192,7 +193,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
     {re:/^(?:ht|hemat[oó]crito)\b/i,low:s.sexo==='Feminino'?36:40,high:s.sexo==='Feminino'?46:52,below:'HEMATÓCRITO REDUZIDO',above:'HEMATÓCRITO ELEVADO',unit:'%'},
     {re:/^(?:plaq|plaquetas)\b/i,low:150000,high:450000,below:'TROMBOCITOPENIA',above:'TROMBOCITOSE',unit:'/mm³',count:true},
     {re:/^(?:mg|magn[eé]sio)\b/i,low:1.7,high:2.4,below:'HIPOMAGNESEMIA',above:'HIPERMAGNESEMIA',unit:'mg/dL'},
-    {re:/^(?:ur|ureia|ur[eé]ia)\b/i,low:15,high:45,below:'UREIA REDUZIDA',above:'UREIA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:u|ur|ureia|ur[eé]ia)\b/i,low:15,high:45,below:'UREIA REDUZIDA',above:'UREIA ELEVADA',unit:'mg/dL'},
     {re:/^(?:fa|fosfatase alcalina)\b/i,low:40,high:130,below:'FOSFATASE ALCALINA REDUZIDA',above:'FOSFATASE ALCALINA ELEVADA',unit:'U/L'},
     {re:/^(?:ggt|gama.?gt|gama.?glutamiltransferase)\b/i,low:8,high:61,below:'GGT REDUZIDA',above:'GGT ELEVADA',unit:'U/L'},
     {re:/^(?:tgo|ast)\b/i,low:0,high:40,below:'TGO REDUZIDA',above:'TGO ELEVADA',unit:'U/L'},
@@ -210,7 +211,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   // Detecta cada nome de exame, inclusive quando exames consecutivos não têm separador.
   // Datas são metadados e não devem interromper o reconhecimento dos exames.
   const clean=source.replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,' ').replace(/\b\d{4}-\d{2}-\d{2}\b/g,' ')
-  const names=String.raw`(?:fosfatase\s+alcalina|bilirrubina\s+(?:total|direta)|tempo\s+de\s+protrombina|c[aá]lcio\s+total|leuc[oó]citos|leucocitos|hemoglobina|hemat[oó]crito|creatinina|plaquetas|pot[aá]ssio|magn[eé]sio|bicarbonato|f[oó]sforo|s[oó]dio|gama.?glutamiltransferase|gama.?gt|leuco|wbc|plaq|creat|ureia|ur[eé]ia|lactato|pcr|lipase|amilase|troponina|glicose|glicemia|tgo|tgp|ast|alt|ggt|ttpa|aptt|hco3|inr|ph|hb|ht|na|cr|mg|ur|fa|bt|bd|tp|ca|k|p)`
+  const names=String.raw`(?:fosfatase\s+alcalina|bilirrubina\s+(?:total|direta)|tempo\s+de\s+protrombina|c[aá]lcio\s+total|leuc[oó]citos|leucocitos|hemoglobina|hemat[oó]crito|creatinina|plaquetas|pot[aá]ssio|magn[eé]sio|bicarbonato|f[oó]sforo|s[oó]dio|gama.?glutamiltransferase|gama.?gt|leuco|wbc|plaq|creat|ureia|ur[eé]ia|lactato|pcr|lipase|amilase|troponina|glicose|glicemia|tgo|tgp|ast|alt|ggt|ttpa|aptt|hco3|inr|ph|hb|ht|na|cr|mg|ur|u|fa|bt|bd|tp|ca|k|p)`
   const pattern=new RegExp('(^|[^\\p{L}\\p{N}])('+names+')\\s*[:=\\-]?\\s*(\\d+(?:[.,]\\d+)?)','giu')
   const matches=Array.from(clean.matchAll(pattern))
   let cursor=0

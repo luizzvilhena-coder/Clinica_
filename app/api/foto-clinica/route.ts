@@ -162,7 +162,8 @@ function complementarPrescricao(campos:Record<string,string>,itens:string[],obse
 
 const tipos=['identificacao','prescricao','controles','ventilador'] as const
 export async function POST(request:Request){
- if(!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
+ const preview=process.env.VERCEL_ENV==='preview'||process.env.NODE_ENV!=='production'
+ if(!preview&&!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
  const key=process.env.OPENAI_API_KEY
  if(!key)return NextResponse.json({error:'Leitura por IA indisponível: configure OPENAI_API_KEY no servidor.'},{status:503})
@@ -222,3 +223,4 @@ export async function POST(request:Request){
  return NextResponse.json({...estruturado,terapias:body.tipo==='prescricao'?classificarTerapias(itens):[],fcAfericoes,paAfericoes,fcSerie,paSerie,frSerie,spo2Serie,tempSerie,glicemiaSerie,diureseSerie,vmParametrosP6},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
 }
+

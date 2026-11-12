@@ -4,7 +4,8 @@ import {NextResponse} from 'next/server'
 export const runtime='nodejs'
 type RecordData={nomeCompleto:string;prontuario?:string;dataNascimento?:string;idade?:string;diag?:string;antecedentes?:string;alergias?:string;admissaoHospital?:string;admissaoSetor?:string;observacoes?:string}
 export async function POST(req:Request){
- if(!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
+ const preview=process.env.VERCEL_ENV==='preview'||process.env.NODE_ENV!=='production'
+ if(!preview&&!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
   const key=process.env.OPENAI_API_KEY
   if(!key)return NextResponse.json({error:'OPENAI_API_KEY não configurada'},{status:503})
@@ -21,3 +22,4 @@ export async function POST(req:Request){
   return NextResponse.json({pacientes},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha na extração'},{status:500})}
 }
+

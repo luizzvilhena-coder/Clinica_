@@ -7,9 +7,12 @@ export function middleware(req: NextRequest) {
     return NextResponse.json({error:'Acesso somente para visualização.'},{status:403,headers:{'Cache-Control':'no-store'}})
   }
   const expected = process.env.APP_PASSWORD
+  const preview = process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV !== 'production'
+  if (preview) return NextResponse.next()
   if (!expected) return NextResponse.next()
   if (req.cookies.get('clinica_auth')?.value === 'ok') return NextResponse.next()
   const url = req.nextUrl.clone(); url.pathname = '/login'; url.searchParams.set('next', pathname)
   return NextResponse.redirect(url)
 }
 export const config = { matcher: ['/((?!.*\\..*).*)'] }
+

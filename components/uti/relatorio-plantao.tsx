@@ -25,7 +25,7 @@ function labComSetas(texto:string,s:LeitoState){
   ['leuco',/\b(?:leuc[oó]citos?|leuco)\b\s*[:=-]?\s*(\d+(?:[.,]\d+)?)/gi],
   ['plaquetas',/\b(?:plaquetas?|plaq)\b\s*[:=-]?\s*(\d+(?:[.,]\d+)?)/gi],
   ['creat',/\b(?:creatinina|creat|cr)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
-  ['ureia',/\b(?:ureia|ur[eé]ia|ur)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
+  ['ureia',/\b(?:ureia|ur[eé]ia|ur|u)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
   ['sodio',/\b(?:s[oó]dio|na)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
   ['potassio',/\b(?:pot[aá]ssio|k)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi],
   ['magnesio',/\b(?:magn[eé]sio|mg)\b\s*[:=-]?\s*(\d+(?:[,.]\d+)?)/gi]
@@ -128,7 +128,9 @@ const sinaisResumo=(s:LeitoState)=>{
  const fcExtra=picos(s.fcAfericoes||[],60,100)
  const pa=[s.pa||'—',estados(s.pa||''),paExtra].filter(Boolean).join(' ')
  const fc=[s.fc||'—',estados(s.fc||''),fcExtra].filter(Boolean).join(' ')
- const tax=s.temp? s.temp+' °C'+(s.hipotermiaSim?' ↓':s.febreSim?' ↑':''):(s.hipotermiaSim?'Hipotermia ↓':s.febreSim?'Febre ↑':'—')
+ const temperatura=String(s.temp||'').trim().replace('.',',')
+ const normotermia=!s.hipotermiaSim&&!s.febreSim
+ const tax=temperatura?(normotermia?'Afebril · ':'T ')+temperatura+' °C'+(s.hipotermiaSim?' ↓':s.febreSim?' ↑':''):(normotermia?'Afebril':s.hipotermiaSim?'Hipotermia ↓':s.febreSim?'Febre ↑':'—')
  const gc=(s.glicemiaValor||'—')+(s.glicemiaValor?' mg/dL':'')+' '+estados(s.glicemia||'')
  const du=s.p6Integracoes?.diureseMl||s.svdDebito||''
  const ev=s.evac==='sim'?'✓ '+(s.evacAspecto||'Registrada'):s.evac==='nao'?'✗'+(s.evacUltima?' Última: '+dataExt(s.evacUltima):''):'—'
@@ -232,4 +234,5 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=fals
  }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
+
 

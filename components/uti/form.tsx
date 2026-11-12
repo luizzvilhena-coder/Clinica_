@@ -115,11 +115,9 @@ export function SelectInput({
       value={value}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(controlBase, 'h-10 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
-      style={{
-        backgroundImage:
-          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
-      }}
+      /* Use the browser's single native indicator. The former custom SVG
+       * background could repeat on tablets and render a row of arrows. */
+      className={cn(controlBase, 'h-10 pr-2')}
     >
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => {
@@ -355,3 +353,4 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     </div>}
   </div>
 }
+

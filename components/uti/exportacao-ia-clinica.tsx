@@ -55,11 +55,14 @@ export function ExportacaoIaClinica({s}: {s:LeitoState}) {
   const [textoEditado,setTextoEditado]=useState<string|null>(null)
   const textoBase=useMemo(()=>prepararCaso(s),[s])
   const texto=textoEditado??textoBase
-  const baixar=()=>{
-    const arquivo=new Blob([texto],{type:'text/plain;charset=utf-8'})
-    const url=URL.createObjectURL(arquivo)
-    const a=document.createElement('a'); a.href=url; a.download='caso-clinico-revisado.txt'; a.click()
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+  const copiar=async()=>{
+    try {
+      await navigator.clipboard.writeText(texto)
+    } catch {
+      const area=document.createElement('textarea')
+      area.value=texto; area.setAttribute('readonly',''); area.style.position='fixed'; area.style.opacity='0'
+      document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove()
+    }
   }
   return <section className="rounded-lg border border-primary/40 bg-card p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,11 +74,11 @@ export function ExportacaoIaClinica({s}: {s:LeitoState}) {
       <textarea aria-label="Revisar e editar caso clínico antes de exportar" className="min-h-72 w-full rounded-md border bg-background p-3 font-mono text-xs" value={texto} onChange={e=>{setTextoEditado(e.target.value);setRevisado(false)}} />
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={revisado} onChange={e=>setRevisado(e.target.checked)} /> Revisei o texto e retirei dados identificáveis; avaliei se o envio ao serviço externo é permitido.</label>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!revisado} onClick={baixar} className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Baixar caso revisado (.txt)</button>
+        <button type="button" disabled={!revisado} onClick={()=>void copiar()} className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Copiar caso revisado</button>
         <button type="button" onClick={()=>window.open('https://gemini.google.com/app','_blank','noopener,noreferrer')} className="rounded-md border px-3 py-2 text-xs font-semibold">Abrir Gemini</button>
         <button type="button" onClick={()=>{setTextoEditado(null);setRevisado(false)}} className="rounded-md border px-3 py-2 text-xs">Atualizar com dados do leito</button>
       </div>
-      <p className="text-xs text-muted-foreground">O P6 não envia dados automaticamente ao Google; você revisa e anexa o arquivo manualmente.</p>
+      <p className="text-xs text-muted-foreground">O texto revisado é copiado para a área de transferência; abra o Gemini e cole manualmente.</p>
     </div>}
   </section>
 }

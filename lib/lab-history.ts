@@ -6,7 +6,9 @@ export const LAB_FIELDS = [
   ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco)\b/i],
   ['plaquetas','PLAQ',/\b(?:plaquetas?|plaq)\b/i],
   ['creat','CR',/\b(?:creatinina|creat|cr)\b/i],
-  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ur)\b/i],
+  // O resumo clínico costuma abreviar ureia como "U". O limite de palavra
+  // e a leitura do número seguinte evitam confundir a letra com unidades.
+  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ur|u)\b/i],
   ['sodio','NA',/\b(?:s[oó]dio|na)\b/i],
   ['potassio','K',/\b(?:pot[aá]ssio|k)\b/i],
   ['magnesio','MG',/\b(?:magn[eé]sio|mg)\b/i],

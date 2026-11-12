@@ -48,7 +48,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '5', label: 'Cateteres e dispositivos', aliases: 'cateter cvc sng svd dreno dispositivo' },
   { id: '6', label: 'Dieta e hidratação', aliases: 'dieta hidratação solução ev volume oral balanço' },
   { id: '7', label: 'Sinais vitais', aliases: 'sinais vital fc frequência cardíaca pa pressão fr temperatura sat spo2 glicemia diurese' },
-  { id: '8', label: 'Laboratório e culturas', aliases: 'laboratório lab hemograma hb ht leuc plaqueta creatinina cr ureia ur sódio na potássio k pcr cultura' },
+  { id: '8', label: 'Laboratório e culturas', aliases: 'laboratório lab hemograma hb ht leuc plaqueta creatinina cr ureia ur u sódio na potássio k pcr cultura' },
   { id: '9', label: 'Profilaxias', aliases: 'profilaxia tev lamg' },
   { id: '21', label: 'Antibióticos', aliases: 'atb antibiótico antibióticos atuais prévios' },
   { id: '10', label: 'Prescrição', aliases: 'prescrição medicamento remédio' },
@@ -61,6 +61,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '16', label: 'Desfecho', aliases: 'desfecho transferência alta óbito encerramento' },
   { id: '20', label: 'Documentos do prontuário', aliases: 'documentos pdf passagem importar' },
 ] as const
+const BUSCA_PRIORITARIOS_P6 = ['10','17','13','11','14','12']
 
 const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -222,6 +223,7 @@ export function Painel() {
   const [buscarTodosAberta,setBuscarTodosAberta]=useState(false)
   const [pesquisaTopicoAberta,setPesquisaTopicoAberta]=useState(false)
   const [pesquisaTopico,setPesquisaTopico]=useState('')
+  const [pesquisaIndice,setPesquisaIndice]=useState(0)
   const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
   const dbGeracaoRef = useRef<number | null>(null)
   const revisaoLocalRef = useRef(0)
@@ -256,18 +258,22 @@ export function Painel() {
     const atalhos = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null
       if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLocaleLowerCase() === 'p') {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'c') {
         e.preventDefault()
         e.stopImmediatePropagation()
-        setPesquisaTopicoAberta(true)
-        window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)
+        setPesquisaTopicoAberta(aberta=>{
+          const próxima=!aberta
+          if(próxima)window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)
+          else setPesquisaTopico('')
+          return próxima
+        })
         return
       }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLocaleLowerCase() === 'd') {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'x') {
         e.preventDefault()
         e.stopImmediatePropagation()
-        if(!leitoAtivo)setLeitoAtivo(1)
-        setPendenciasAberto(true)
+        if (!leitoAtivo) setLeitoAtivo(1)
+        setPendenciasAberto(aberta => !aberta)
         return
       }
       if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code.startsWith('Digit') || e.code.startsWith('Numpad'))) {
@@ -282,17 +288,28 @@ export function Painel() {
       if (e.key === 'CapsLock' && !e.metaKey) {
         const altGr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey)
         const altCapsLock = e.altKey && !e.ctrlKey && !altGr
-        if (altGr || altCapsLock) {
+        const shiftCapsLock = e.shiftKey && !e.altKey && !e.ctrlKey
+        const altShiftCapsLock = e.altKey && e.shiftKey && !e.ctrlKey && !altGr
+        if (shiftCapsLock || altShiftCapsLock) {
           e.preventDefault()
           e.stopImmediatePropagation()
-          if (altGr) {
-            if (navegador) setNavegador(false)
-            else abrirNavegador()
-          } else {
-            setBuscarTodosAberta((aberta) => !aberta)
-          }
+          if (navegador) setNavegador(false)
+          else abrirNavegador()
           return
         }
+        if (altCapsLock) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          setBuscarTodosAberta((aberta) => !aberta)
+          return
+        }
+      }
+      if (e.key === 'Shift' && e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (navegador) setNavegador(false)
+        else abrirNavegador()
+        return
       }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
@@ -388,7 +405,7 @@ export function Painel() {
     setDarkMode(dark)
     const savedScale = Number(localStorage.getItem('uti-painel:escala'))
     if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
-    else setEscala(window.matchMedia('(max-width: 639px)').matches ? 70 : 100)
+    else setEscala(window.matchMedia('(max-width: 639px)').matches ? 60 : window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
@@ -596,12 +613,18 @@ export function Painel() {
       if(id==='18'&&subtopico){
         window.dispatchEvent(new CustomEvent('uti:abrir-prontuario-subtopico',{detail:{numero,aba:subtopico}}))
       }
-      window.requestAnimationFrame(()=>destino.scrollIntoView({behavior:'smooth',block:'start'}))
+      window.requestAnimationFrame(()=>{
+        destino.scrollIntoView({behavior:'smooth',block:'start'})
+        window.setTimeout(()=>destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true}),120)
+      })
     },80)
   }
   const resultadosPesquisaTopico = (() => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
-    if (!termo) return BUSCA_TOPICOS_P6.slice(0, 8)
+    if (!termo) {
+      const primeiros = BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id)).filter(Boolean)
+      return [...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.includes(item.id))].slice(0, 8)
+    }
     return BUSCA_TOPICOS_P6.filter(item => normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0, 8)
   })()
   const abrirResultadoPesquisa = (id: string) => {
@@ -614,6 +637,7 @@ export function Painel() {
       : undefined
     setPesquisaTopicoAberta(false)
     setPesquisaTopico('')
+    setPesquisaIndice(0)
     abrirTopicoLateral(id, subtopico)
   }
   useEffect(()=>{
@@ -775,23 +799,25 @@ export function Painel() {
         </div>
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
 
-        <button type="button" aria-keyshortcuts="Alt+D" title="Abrir pendências e pareceres (Alt+D)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="fixed bottom-5 left-4 z-30 hidden rounded-full bg-primary px-6 py-4 text-base font-bold text-primary-foreground shadow-lg lg:block">PENDÊNCIAS <span className="text-[10px] font-semibold opacity-80">(Alt+D)</span></button>
+        <div className="fixed bottom-5 left-1/2 z-40 hidden w-[min(96vw,1100px)] -translate-x-1/2 grid-cols-4 gap-2 lg:grid">
+          <button type="button" aria-keyshortcuts="Alt+X" title="Abrir pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(aberta=>!aberta)}} className="min-w-0 rounded-full border-2 border-primary bg-primary px-3 py-3 text-center text-xs font-extrabold text-primary-foreground shadow-xl">PENDÊNCIAS, PARECERES E IMAGENS <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+X)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Ir para (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="min-w-0 rounded-full border-2 border-primary bg-primary px-3 py-3 text-center text-xs font-extrabold text-primary-foreground shadow-xl">IR PARA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={()=>{setPesquisaTopicoAberta(true);setPesquisaIndice(0);window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)}} className="min-w-0 rounded-full border-2 border-primary bg-primary px-3 py-3 text-center text-xs font-extrabold text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-4"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
+          <button type="button" aria-keyshortcuts="Shift+CapsLock" title="Abrir Ir para leito (Shift+CapsLock)" onClick={abrirNavegador} className="min-w-0 rounded-full border-2 border-primary bg-primary px-3 py-3 text-center text-xs font-extrabold text-primary-foreground shadow-xl">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(Shift+CapsLock)</span></button>
+        </div>
         {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
         <GuiaPacientes aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         <GuiaBuscarTodos aberta={buscarTodosAberta} onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional}/>
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto</span>
-        <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Ir para (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(true)} className="fixed bottom-5 left-[34%] z-40 hidden -translate-x-1/2 rounded-full border-2 border-primary bg-primary px-6 py-3 text-base font-extrabold text-primary-foreground shadow-xl lg:block">IR PARA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
-        <button type="button" aria-keyshortcuts="Alt+P" title="Pesquisar tópico central (Alt+P)" onClick={()=>{setPesquisaTopicoAberta(true);window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)}} className="fixed bottom-5 left-[58%] z-40 hidden -translate-x-1/2 rounded-full border-2 border-primary bg-primary px-6 py-3 text-base font-extrabold text-primary-foreground shadow-xl lg:block"><Search className="mr-1 inline-block size-4"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+P)</span></button>
-        <button type="button" aria-keyshortcuts="AltGraph+CapsLock" title="Abrir Ir para leito (AltGr+CapsLock)" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 hidden rounded-full bg-primary px-6 py-4 text-base font-bold text-primary-foreground shadow-lg lg:block">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(AltGr+CapsLock)</span></button>
         {pesquisaTopicoAberta&&<div className="fixed bottom-20 left-1/2 z-[95] w-[min(92vw,430px)] -translate-x-1/2 rounded-xl border-2 border-primary/40 bg-card p-3 shadow-2xl">
-          <div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" autoComplete="off" value={pesquisaTopico} onChange={e=>setPesquisaTopico(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){setPesquisaTopicoAberta(false);setPesquisaTopico('')}else if(e.key==='Enter'&&resultadosPesquisaTopico[0]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[0].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{setPesquisaTopicoAberta(false);setPesquisaTopico('')}} className="rounded-md border px-2 py-1">×</button></div>
-          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map(item=><button type="button" key={item.id} onClick={()=>abrirResultadoPesquisa(item.id)} className="flex w-full items-center rounded-md border bg-background px-3 py-2 text-left text-sm font-semibold hover:bg-muted">{item.label}</button>)}</div>
-          <p className="mt-2 text-[10px] text-muted-foreground">Enter abre o primeiro resultado · Esc fecha</p>
+          <div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" autoComplete="off" value={pesquisaTopico} onChange={e=>{setPesquisaTopico(e.target.value);setPesquisaIndice(0)}} onKeyDown={e=>{if(e.key==='Escape'){setPesquisaTopicoAberta(false);setPesquisaTopico('')}else if(e.key==='ArrowDown'){e.preventDefault();setPesquisaIndice(i=>resultadosPesquisaTopico.length?Math.min(i+1,resultadosPesquisaTopico.length-1):0)}else if(e.key==='ArrowUp'){e.preventDefault();setPesquisaIndice(i=>Math.max(i-1,0))}else if(e.key==='Enter'&&resultadosPesquisaTopico[pesquisaIndice]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[pesquisaIndice].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{setPesquisaTopicoAberta(false);setPesquisaTopico('')}} className="rounded-md border px-2 py-1">×</button></div>
+          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}>{item.label}</button>)}</div>
+          <p className="mt-2 text-[10px] text-muted-foreground">↑/↓ navega · Enter abre · Esc fecha · Alt+C pesquisa</p>
         </div>}
         <nav aria-label="Ações rápidas do leito" className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[80] grid grid-cols-4 gap-1 rounded-full border border-primary/30 bg-card/95 p-1 shadow-xl backdrop-blur lg:hidden">
-          <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Pendências</button>
-          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Ir para (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(true)} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Ir para</button>
-          <button type="button" aria-keyshortcuts="Alt+P" title="Pesquisar tópico central (Alt+P)" onClick={()=>{setPesquisaTopicoAberta(true);window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)}} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-3"/>Pesquisar</button>
+          <button type="button" aria-keyshortcuts="Alt+X" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Pendências<br/><span className="text-[8px] opacity-80">Alt+X</span></button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Ir para (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Ir para<br/><span className="text-[8px] opacity-80">Alt+CapsLock</span></button>
+          <button type="button" aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={()=>{setPesquisaTopicoAberta(true);setPesquisaIndice(0);window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)}} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-3"/>Pesquisar<br/><span className="text-[8px] opacity-80">Alt+C</span></button>
           <button type="button" onClick={abrirNavegador} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Leitos</button>
         </nav>
         {popupMounted && navegador && createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
