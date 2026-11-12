@@ -3,6 +3,7 @@ import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
+import { AirVent } from 'lucide-react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   ANTIBIOTICOS,
@@ -173,7 +174,10 @@ function AtbList({
       {atbs.map((atb, j) => {
         const setAtb = (patch: Partial<Atb>) => onChange(atbs.map((a, i) => (i === j ? { ...a, ...patch } : a)))
         const dias = !comFim && atb.data ? diffDays(atb.data, hoje) : null
-        const nomeNormalizado = atb.nome.split(' — ')[0].trim().toLocaleLowerCase('pt-BR')
+        const nomeBase=atb.nome.split(' — ')[0].trim()
+        const apresentacaoAtual=atb.nome.split(' — ').slice(1).join(' — ')
+        const opcoes=MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===nomeBase.toLocaleUpperCase('pt-BR'))||'']||[]
+        const nomeNormalizado = nomeBase.toLocaleLowerCase('pt-BR')
         const renal = Object.entries(RENAL_ATB).find(([nome])=>nome.toLocaleLowerCase('pt-BR')===nomeNormalizado)?.[1]
         return (
           <div key={j} className="flex flex-col gap-1 rounded-md border border-border bg-card/60 p-1.5">
@@ -185,21 +189,23 @@ function AtbList({
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)] gap-2 [&>*]:min-w-0">
-              <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={atb.nome.split(' — ')[0]} onChange={(nome) => setAtb({ nome: atb.nome.includes(' — ')?nome+' — '+atb.nome.split(' — ').slice(1).join(' — '):nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" /></Field>
+            <div className={'grid gap-2 [&>*]:min-w-0 '+(comFim?'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,.55fr)_minmax(7rem,.55fr)]':'grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)]')}>
+              <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" /></Field>
               <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /></Field>
+              {comFim&&<Field label="Data de finalização"><TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
             </div>
-            <Field label="Dose"><TextInput value={atb.nome.split(' — ').slice(1).join(' — ')} onChange={(dose)=>setAtb({nome:atb.nome.split(' — ')[0]+(dose.trim()?' — '+dose:'')})} placeholder="Dose registrada"/></Field>
-            {!!atb.nome && !!MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''] && (
-              <Field label="Apresentações / doses disponíveis (seleção informativa)">
+            {!comFim&&!!nomeBase&&(
+              <Field label="Apresentação / dose registrada">
                 <div className="flex flex-wrap gap-1">
-                  {MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''].map(dose=>(
-                    <button type="button" key={dose} className="rounded border border-border px-1.5 py-0.5 text-[11px] hover:bg-muted" onClick={()=>setAtb({nome:atb.nome.split(' — ')[0]+' — '+dose})}>{dose}</button>
+                  {opcoes.map(dose=>(
+                    <button type="button" key={dose} aria-pressed={apresentacaoAtual===dose} className={'rounded border px-2 py-1 text-xs '+(apresentacaoAtual===dose?'border-primary bg-primary text-primary-foreground':'border-border hover:bg-muted')} onClick={()=>setAtb({nome:nomeBase+(apresentacaoAtual===dose?'':' — '+dose)})}>{dose}</button>
                   ))}
+                  {apresentacaoAtual&&!opcoes.includes(apresentacaoAtual)&&<span className="rounded border px-2 py-1 text-xs">Registrado: {apresentacaoAtual}</span>}
+                  {!opcoes.length&&<input aria-label={'Apresentação registrada de '+nomeBase} className="min-w-0 flex-1 rounded border bg-background px-2 py-1 text-xs" value={apresentacaoAtual} onChange={e=>setAtb({nome:nomeBase+(e.target.value?' — '+e.target.value:'')})} placeholder="Apresentação disponível"/>}
                 </div>
               </Field>
             )}
-            {renal && <details className="rounded-md border border-amber-500/50 bg-amber-500/10 p-1.5 text-[11px]" role="status">
+            {!comFim&&renal && <details className="rounded-md border border-amber-500/50 bg-amber-500/10 p-1.5 text-[11px]" role="status">
               <summary className="cursor-pointer font-semibold">{renal.tipo==='ajuste'?'⚠️ Ajuste renal necessário':renal.tipo==='monitorar'?'⚠️ Monitorização renal':'Sem ajuste renal habitual'} · {clearance===null?'ClCr não disponível':clearance.toFixed(1)+' mL/min'} · toque para detalhes</summary>
               <div className="mt-1 space-y-1">
                 <p>{clearance===null?'Cockcroft-Gault aguardando idade, peso e creatinina.':renal.tipo==='ajuste'?'Revisar dose e intervalo para esta função renal.':'Reavaliar dose e monitorização conforme indicação.'}</p>
@@ -208,11 +214,6 @@ function AtbList({
                 <a href={RENAL_FONTE} target="_blank" rel="noopener noreferrer" className="underline">Consultar referência UCSF</a>
               </div>
             </details>}
-            {comFim && <Grid>
-                <Field label="Data de finalização">
-                  <TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} />
-                </Field>
-            </Grid>}
           </div>
         )
       })}
@@ -307,8 +308,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const preenchida=infusaoAtiva(inf)
             const aberta=dvaAberta===d.k
             return <div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'col-span-2 p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
-              <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{(!inf.conc||!inf.vazao)&&<span className="mr-1 text-red-700 dark:text-red-300" title="Concentração ou vazão pendente">*</span>}{d.n}{preenchida&&<span className="p6-dva-drug-badge ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide">Selecionada</span>}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+(vaso?'UI/min':'mcg/kg/min'):(inf.vazao||'—')+' mL/h'}</span></span></button>
-              {inf.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {inf.textoImportado}</p>}{aberta&&<div className="mt-2 space-y-2">
+              <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{d.n}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+(vaso?'UI/min':'mcg/kg/min'):'Dose ainda não calculada'}</span></span></button>
+              {aberta&&<div className="mt-2 space-y-2">
                 <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
                 {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança. Conferir preparo e protocolo institucional.</Alert>}
@@ -330,7 +331,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>{update(st=>({...st,sedoStop,sedoStopData:sedoStop?(st.sedoStopData||hoje):'',sedoStopHora:sedoStop?(st.sedoStopHora||new Date().toTimeString().slice(0,5)):'',sedoSim:sedoStop?false:st.sedoSim,sedo:sedoStop?Object.fromEntries(Object.entries(st.sedo).map(([k,v])=>[k,{...v,on:false}])):st.sedo}));if(sedoStop)setSedAberto('')}}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}</div>
           </div>
       <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
-        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica · {s.rass?'RASS '+s.rass:'RASS não informado'} · {glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):'Glasgow não informado'}</summary>
+        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica · {[s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):''].filter(Boolean).join(' · ')||'Não informado'}</summary>
         <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
         {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
@@ -411,8 +412,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           {s.cabeceiraElevada && <Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field>}
         </div>
       </div>
-      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details open className="col-span-2 min-w-0 rounded-md border border-emerald-600/40 bg-emerald-500/10 p-2">
-        <summary className="cursor-pointer text-xs font-semibold">Ventilação mecânica · parâmetros</summary>
+      {s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt') && <details className="col-span-2 min-w-0 rounded-md border border-emerald-600/40 bg-emerald-500/10 p-3">
+        <summary className="cursor-pointer text-base font-extrabold"><span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><AirVent className="size-5" aria-hidden="true"/>Ventilação mecânica · parâmetros<span className="text-sm font-semibold text-muted-foreground">{[s.vmModo,...([['FiO₂',s.vmParametrosP6?.fio2,'%'],['PEEP',s.vmParametrosP6?.peep,'cmH₂O'],['FR',s.vmParametrosP6?.frequencia,'irpm'],['PS',s.vmParametrosP6?.pressaoSuporte,'cmH₂O'],['VC',s.vmParametrosP6?.volumeCorrente,'mL']] as const).filter(([,value])=>value?.trim()).map(([label,value,unit])=>`${label} ${value}${unit==='%'?'%':' '+unit}`)].filter(Boolean).join(' · ')}</span></span></summary>
         <div className="mt-2">
 <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
             <Grid>
@@ -429,7 +430,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
       </details>}
       </div></>}
-      {part==="sedacao"&&<><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/><details className="rounded-lg border p-2"><summary className="cursor-pointer text-xs font-semibold">Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
+      {part==="sedacao"&&<><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/><details className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-amber-900 dark:text-amber-200">Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" />}
     </Section>

@@ -77,7 +77,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Escolha nome="Extremidades" valor={x.extremidades||''} opcoes={['Aquecidas','Frias','Moteadas']} onChange={v=>patch({extremidades:v})}/>
  <Campo nome="Reavaliar em" type="date" valor={x.reavaliarPerfusao||''} onChange={v=>patch({reavaliarPerfusao:v})}/>
  </div><p className="mt-2 text-[10px] text-muted-foreground">TEC {s.tec||'—'} · Lactato atual {s.lactato||'—'} · DVA {s.dvaSim?'em uso':'não assinalada'}. PAM e dose de DVA permanecem nos campos originais.</p></details>} 
-{(part==='all'||part==='sedacao')&&<details className="rounded-lg border border-teal-500/40 bg-teal-500/10 p-2"><summary className="cursor-pointer font-semibold">Sedação e desmame ventilatório · {vmi?'VMI':'sem VMI assinalada'}</summary>
+{(part==='all'||part==='sedacao')&&<details className="rounded-lg border border-teal-500/40 bg-teal-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold">Sedação e desmame ventilatório · {vmi?'VMI':'sem VMI assinalada'}</summary>
  <div className="mt-1 grid grid-cols-2 gap-1.5">
  <div className="col-span-2 text-[10px] text-muted-foreground">RASS atual: {s.rass||'não registrado'} {s.sedoSim?'(avaliar sedação)':'(ignorado no desmame: sem sedação)'}</div>
  <div className={!s.sedoSim?'opacity-50 pointer-events-none':''}><Escolha nome="RASS-alvo" valor={x.rassMeta||''} opcoes={['-5','-4','-3','-2','-1','0','+1']} onChange={v=>patch({rassMeta:v})}/></div>
@@ -101,3 +101,4 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <p className="text-[10px] text-muted-foreground">KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
  </div>
 }
+
