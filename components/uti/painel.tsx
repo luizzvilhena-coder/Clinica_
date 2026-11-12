@@ -228,6 +228,12 @@ export function Painel() {
     const atalhos = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null
       if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLocaleLowerCase() === 'p') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setBuscarTodosAberta(true)
+        return
+      }
       if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code.startsWith('Digit') || e.code.startsWith('Numpad'))) {
         const digito = e.code.replace('Digit','').replace('Numpad','')
         if (/^[0-9]$/.test(digito)) {
@@ -718,11 +724,11 @@ export function Painel() {
         <GuiaPacientes aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         <GuiaBuscarTodos aberta={buscarTodosAberta} onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional}/>
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto</span>
-        <button type="button" onClick={()=>setBuscarTodosAberta(true)} className="fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 rounded-full border-2 border-primary bg-primary px-8 py-3 text-base font-extrabold text-primary-foreground shadow-xl lg:block">IR PARA</button>
+        <button type="button" aria-keyshortcuts="Alt+P" title="Abrir pesquisa de tópicos (Alt+P)" onClick={()=>setBuscarTodosAberta(true)} className="fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 rounded-full border-2 border-primary bg-primary px-8 py-3 text-base font-extrabold text-primary-foreground shadow-xl lg:block">IR PARA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+P)</span></button>
         <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 hidden rounded-full bg-primary px-6 py-4 text-base font-bold text-primary-foreground shadow-lg lg:block">IR PARA LEITO</button>
         <nav aria-label="Ações rápidas do leito" className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[80] grid grid-cols-3 gap-1 rounded-full border border-primary/30 bg-card/95 p-1 shadow-xl backdrop-blur lg:hidden">
           <button type="button" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Pendências</button>
-          <button type="button" onClick={()=>setBuscarTodosAberta(true)} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Ir para</button>
+          <button type="button" aria-keyshortcuts="Alt+P" title="Abrir pesquisa de tópicos (Alt+P)" onClick={()=>setBuscarTodosAberta(true)} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Ir para</button>
           <button type="button" onClick={abrirNavegador} className="min-w-0 rounded-full bg-primary px-1.5 py-3 text-[10px] font-bold leading-tight text-primary-foreground">Leitos</button>
         </nav>
         {popupMounted && navegador && createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
