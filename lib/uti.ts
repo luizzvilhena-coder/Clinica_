@@ -146,7 +146,16 @@ export type ControleSnapshotP6 = {
   diureseAfericoes: LeituraControleP6[]
 }
 
+export type PediatriaPAT = { appearance:string; breathing:string; circulation:string; notes:string }
+export type PediatriaVacina = { nome:string; idade:string; status:'confirmada'|'atrasada'|'nao_aplicada'|'nao_informada' }
+export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:string; concentracaoMgMl:string; volumeFinalMl:string; diluente:string; tempoMin:string; resultadoMl:string; observacoes:string }
+
 export type LeitoState = {
+ pediatricPAT?: PediatriaPAT
+ pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string }
+ pediatricVaccines?: PediatriaVacina[]
+ pediatricVitals?: { fc:string; fr:string; pas:string; spo2:string; temp:string }
+ pediatricCalc?: PediatriaCalculo
  estadoGeralP6?: 'regular'|'grave'|'gravissimo'
  labTexto?: string
  outrosLabs?: string
@@ -372,6 +381,11 @@ const emptyAtb = (): Atb => ({ nome: '', data: '', conc: '', vazao: '', fim: '',
 
 export function createLeito(): LeitoState {
   return {
+    pediatricPAT: { appearance:'', breathing:'', circulation:'', notes:'' },
+    pediatricHistory: { gestacao:'', parto:'', prematuridade:'', apgar1:'', apgar5:'', desenvolvimento:'', alimentacao:'', antecedentes:'' },
+    pediatricVaccines: [],
+    pediatricVitals: { fc:'', fr:'', pas:'', spo2:'', temp:'' },
+    pediatricCalc: { medicamento:'', pesoKg:'', doseMgKg:'', concentracaoMgMl:'', volumeFinalMl:'', diluente:'', tempoMin:'', resultadoMl:'', observacoes:'' },
     desfecho: { tipo: '', data: '', hora: '', observacoes: '' },
     diag: '',
     iniciais: '',

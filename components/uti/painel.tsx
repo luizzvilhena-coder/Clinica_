@@ -397,8 +397,8 @@ export function Painel() {
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
     const cookieSetor=document.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith('app_setor_p6='))?.split('=').slice(1).join('=')
     const atualSetor=cookieSetor?decodeURIComponent(cookieSetor):'UTI'
-    setSetor(['UTI','Sala Vermelha','Sala Amarela','Enfermaria'].includes(atualSetor)?atualSetor:'UTI')
-    setTransferenciaSetorDestino(['UTI','Sala Vermelha','Sala Amarela','Enfermaria'].includes(atualSetor)?atualSetor:'UTI')
+    setSetor(['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(atualSetor)?atualSetor:'UTI')
+    setTransferenciaSetorDestino(['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(atualSetor)?atualSetor:'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
     // Use light mode on first visit; respect an explicit dark choice afterwards.
     const dark = savedTheme === 'dark'
@@ -489,7 +489,7 @@ export function Painel() {
   }
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const alterarSetor = (valor: string) => {
-    if(!['UTI','Sala Vermelha','Sala Amarela','Enfermaria'].includes(valor))return
+    if(!['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(valor))return
     document.cookie='app_setor_p6='+encodeURIComponent(valor)+'; path=/; max-age=31536000; samesite=lax'
     localStorage.setItem('uti-painel:setor',valor)
     window.location.reload()
@@ -674,7 +674,7 @@ export function Painel() {
   const dadosResumoLateral=evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo??leitoSelecionado??1])
   const estiloShell={zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
-    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
+    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
@@ -697,6 +697,7 @@ export function Painel() {
                 <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
                 <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
                 <option value="Enfermaria">Enfermaria — 10 leitos</option>
+                <option value="Pediatria">Pediatria — 10 leitos</option>
               </select>
               <span className="hidden truncate text-[10px] font-medium text-white/90 xl:inline">Leitos independentes · Leito 10: isolamento</span>
             </div>
@@ -734,7 +735,7 @@ export function Painel() {
             <p className="truncate text-[9px] font-semibold leading-tight text-emerald-50/90">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <p className="min-w-0 truncate text-[10px] font-medium text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
-              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 max-w-[112px] shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option></select>
+              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 max-w-[112px] shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option><option className="text-slate-900" value="Pediatria">Pediatria</option></select>
             </div>
           </div>
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
@@ -752,7 +753,7 @@ export function Painel() {
           <div className="flex flex-wrap items-center gap-1.5">
             <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>setTransferenciaSetorDestino(e.target.value)}>{['UTI','Sala Vermelha','Sala Amarela','Enfermaria'].map(x=><option key={x} value={x}>{x}</option>)}</select>
+            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>setTransferenciaSetorDestino(e.target.value)}>{['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].map(x=><option key={x} value={x}>{x}</option>)}</select>
             <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
           </div>

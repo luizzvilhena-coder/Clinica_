@@ -6,7 +6,7 @@ export async function POST(req: Request) {
   try {
     const { origem, destino, geracao, versaoOrigem, versaoDestino, destinoSetor } = await req.json()
     const origemSetor=setorAtual(req), setorDestino=typeof destinoSetor==='string'?destinoSetor:origemSetor
-    const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria']
+    const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria']
     if(!setores.includes(setorDestino))return NextResponse.json({error:'Setor inválido'},{status:400})
     if (![origem,destino].every((n) => Number.isInteger(n) && n >= 1 && n <= 10) || origem === destino || ![geracao,versaoOrigem,versaoDestino].every((n) => Number.isInteger(n) && n >= 0)) {
       return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 })
@@ -27,3 +27,4 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Erro na transferência' }, { status: 500 })
   }
 }
+

@@ -1,6 +1,6 @@
 import {NextResponse} from 'next/server'
 import {supabaseServer} from '@/lib/supabase-server'
-export const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria']
+export const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria']
 export const base='UTI'
 export function setorAtual(req:Request,query=false){
  const url=new URL(req.url)
@@ -65,3 +65,4 @@ export async function historicoExtra(req:Request,setor:string){
   return resp((r.data||[]).map((x:any)=>({id:x.id,numero:x.numero,nomeCompleto:String(x.dados?.nomeCompleto||''),iniciais:String(x.dados?.iniciais||''),dataNascimento:String(x.dados?.dataNascimento||''),prontuario:String(x.dados?.prontuario||''),idade:String(x.dados?.idade||''),salvo_em:x.salvo_em,hospital:'',data_plantao:'',turno:''})))
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico do setor'},{status:500})}
 }
+
