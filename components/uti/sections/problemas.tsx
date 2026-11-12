@@ -299,9 +299,9 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
         {PROBLEMAS.map((p) => {
           const ativo = isProblemaAtivo(s, p.k, auto)
           const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
-          const manejado = ativo && !!s.probResolvido[p.k]
+          const manejado = false
           return (
-            <li key={p.k} className={catalogoProblemas || ativo ? 'flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1.5 bg-sky-100/50 dark:bg-sky-950/30' : 'hidden'}>
+            <li key={p.k} className={catalogoProblemas || ativo ? 'flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1 bg-sky-100/50 dark:bg-sky-950/30' : 'hidden'}>
               <div className="flex flex-wrap items-start gap-1">
                 <div className="min-w-0 flex-[1_1_100%] [&_label]:break-normal">
                   <Checkbox
@@ -319,13 +319,6 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                     {ativo && detalheLaboratorialProblema(s,p.k) && <span className="block text-xs font-semibold text-destructive">{detalheLaboratorialProblema(s,p.k)}</span>}
                   </Checkbox>
                 </div>
-                {ativo && (
-                  <ManejadoToggle
-                    label={p.label}
-                    checked={manejado}
-                    onChange={(v) => update((st) => ({ ...st, probResolvido: { ...st.probResolvido, [p.k]: v } }))}
-                  />
-                )}
               </div>
               {ativo && p.k === 'dva' && !manejado && (
                 <div role="alert" className="rounded-md border border-amber-500 bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-950">CONSIDERAR SUSPENSÃO DA DIETA — avaliar estabilidade hemodinâmica e indicação clínica.</div>
@@ -341,11 +334,6 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                 <Field label="Hora"><input aria-label="Hora da PCR" type="time" value={s.pcrHora||''} onChange={e=>set({pcrHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field>
                 <Field label="Ciclos de RCP"><TextInput type="number" value={s.pcrCiclos||''} onChange={pcrCiclos=>set({pcrCiclos})}/></Field>
               </div>}
-              {manejado && (
-                <div className="pb-1 [&>*]:!px-1.5 [&>*]:!py-1 [&>*]:!text-[11px]">
-                  <Alert tone="success">{p.label}: manejado</Alert>
-                </div>
-              )}
               {ativo && !manejado && alerta && (
                 <div className="pb-2 pl-8">
                   <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
@@ -372,19 +360,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                 Outros
               </Checkbox>
             </div>
-            {s.outrosSim && (
-              <ManejadoToggle
-                label="Outros"
-                checked={!!s.probResolvido.outros}
-                onChange={(v) => update((st) => ({ ...st, probResolvido: { ...st.probResolvido, outros: v } }))}
-              />
-            )}
           </div>
-          {s.outrosSim && s.probResolvido.outros && (
-            <div className="pb-2 pl-8">
-              <Alert tone="success">Outros: manejado</Alert>
-            </div>
-          )}
           {s.outrosSim && (
             <TextArea
               aria-label="Outros problemas ativos"
