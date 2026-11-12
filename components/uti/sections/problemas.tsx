@@ -336,6 +336,11 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                   <Field label="Grau / estágio"><select aria-label="Grau da lesão por pressão" value={s.lesaoPressaoGrau ?? ''} onChange={(e) => set({ lesaoPressaoGrau: e.target.value })} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Selecione...</option>{['1','2','3','4','5','Inclassificável'].map(v => <option key={v} value={v}>{v}</option>)}</select></Field>
                 </div>
               )}
+              {ativo && p.k === 'pospcr' && <div className="grid grid-cols-3 gap-1.5">
+                <Field label="Data da PCR"><TextInput type="date" value={s.pcrData||''} onChange={pcrData=>set({pcrData})}/></Field>
+                <Field label="Hora"><input aria-label="Hora da PCR" type="time" value={s.pcrHora||''} onChange={e=>set({pcrHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field>
+                <Field label="Ciclos de RCP"><TextInput type="number" value={s.pcrCiclos||''} onChange={pcrCiclos=>set({pcrCiclos})}/></Field>
+              </div>}
               {manejado && (
                 <div className="pb-1 [&>*]:!px-1.5 [&>*]:!py-1 [&>*]:!text-[11px]">
                   <Alert tone="success">{p.label}: manejado</Alert>

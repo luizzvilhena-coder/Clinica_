@@ -185,12 +185,11 @@ function AtbList({
                 </span>
               )}
             </div>
-            <Field label="Nome">
-              <AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={atb.nome} onChange={(nome) => setAtb({ nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" />
-            </Field>
-            {!comFim && <Field label="Aprazamento">
-              <SelectInput value={atb.aprazamento||''} onChange={(aprazamento)=>setAtb({aprazamento})} placeholder="Selecionar intervalo" options={['4/4h','6/6h','8/8h','12/12h','18/18h','24/24h','36/36h','48/48h','72/72h']} />
-            </Field>}
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)] gap-2 [&>*]:min-w-0">
+              <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={atb.nome.split(' — ')[0]} onChange={(nome) => setAtb({ nome: atb.nome.includes(' — ')?nome+' — '+atb.nome.split(' — ').slice(1).join(' — '):nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" /></Field>
+              <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /></Field>
+            </div>
+            <Field label="Dose"><TextInput value={atb.nome.split(' — ').slice(1).join(' — ')} onChange={(dose)=>setAtb({nome:atb.nome.split(' — ')[0]+(dose.trim()?' — '+dose:'')})} placeholder="Dose registrada"/></Field>
             {!!atb.nome && !!MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===atb.nome.trim().toLocaleUpperCase('pt-BR'))||''] && (
               <Field label="Apresentações / doses disponíveis (seleção informativa)">
                 <div className="flex flex-wrap gap-1">
@@ -209,16 +208,11 @@ function AtbList({
                 <a href={RENAL_FONTE} target="_blank" rel="noopener noreferrer" className="underline">Consultar referência UCSF</a>
               </div>
             </details>}
-            <Grid>
-              <Field label="Data de início">
-                <TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} />
-              </Field>
-              {comFim && (
+            {comFim && <Grid>
                 <Field label="Data de finalização">
                   <TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} />
                 </Field>
-              )}
-            </Grid>
+            </Grid>}
           </div>
         )
       })}
@@ -328,15 +322,16 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
       </div>}
       {part==="sedacao"&&<div className="space-y-2">
         <label className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/30 bg-teal-500/5 p-2 text-xs font-semibold">Estado geral
-          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:e.target.value as 'regular'|'grave'|'gravissimo'|''})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
+          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
         <div className={espelho?"grid grid-cols-1 gap-1.5 items-start [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"}>
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
-            <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim})}/>
-            <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>set({sedoStop,sedoStopData:sedoStop?s.sedoStopData:''})}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field>}</div>
+            <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim,...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:''}:{})})}/>
+            <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>{update(st=>({...st,sedoStop,sedoStopData:sedoStop?(st.sedoStopData||hoje):'',sedoStopHora:sedoStop?(st.sedoStopHora||new Date().toTimeString().slice(0,5)):'',sedoSim:sedoStop?false:st.sedoSim,sedo:sedoStop?Object.fromEntries(Object.entries(st.sedo).map(([k,v])=>[k,{...v,on:false}])):st.sedo}));if(sedoStop)setSedAberto('')}}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}</div>
           </div>
-      <div className="min-w-0 flex flex-col gap-1.5 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
-        <strong className="text-sm">Avaliação neurológica</strong>
+      <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
+        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica · {s.rass?'RASS '+s.rass:'RASS não informado'} · {glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):'Glasgow não informado'}</summary>
+        <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
         {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
           <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
@@ -352,7 +347,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
           <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
         </>}
-      </div>
+        </div>
+      </details>
         </div>
         {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>

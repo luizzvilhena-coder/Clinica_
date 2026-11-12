@@ -232,6 +232,10 @@ export type LeitoState = {
   dvaStopData: string
   sedoStop: boolean
   sedoStopData: string
+  sedoStopHora?: string
+  pcrData?: string
+  pcrHora?: string
+  pcrCiclos?: string
   cabeceiraElevada: boolean
   cabeceiraGraus: string
   lesaoPressaoLocal: string

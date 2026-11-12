@@ -45,6 +45,20 @@ const T = (id: string, label: string, fields: Field[]): Topic => ({
   fields,
 });
 
+function resumoTopico(s:LeitoState, topico:Topic):string {
+  const id=topico.id;
+  if(id==='sedacao')return [s.sedoSim?'Sedação ativa':s.sedoStop?'STOP sedoanalgesia':'',s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s):''].filter(Boolean).join(' · ')||'Não informado';
+  if(id==='suporte')return s.o2Sim?s.o2Interface||'Suporte de O₂ ativo':'Não informado';
+  if(id==='controles')return [s.fc&&'FC '+s.fc,s.pa&&'PA '+s.pa,s.temp&&'T '+s.temp].filter(Boolean).join(' · ')||'Não informado';
+  if(id==='laboratorio')return s.labHistory?.length?`${s.labHistory.length} laboratório(s) salvo(s)`:'Não informado';
+  if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)';
+  if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>a.nome).join(', ')||'Não informado';
+  if(id==='dva')return DVAS.filter(d=>s.dva?.[d.k]?.on).map(d=>d.n).join(', ')||'Não informado';
+  if(id==='dispositivos')return s.p6Integracoes?.dispositivos?.filter(d=>d.nome&&!d.retirado).map(d=>d.nome).join(', ')||'Não informado';
+  if(id==='especialistas')return Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([k])=>k).join(', ')||'Não informado';
+  return topico.fields.map(f=>s[f.chave]).filter(v=>typeof v==='string'&&v.trim()).slice(0,2).join(' · ')||'Não informado';
+}
+
 const TOPICS: Topic[] = [
   T("identificacao", "Identificação", [
     { label: "Nome completo", chave: "nomeCompleto" },
@@ -1253,7 +1267,7 @@ export function GuiaBuscarTodos({
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-1 sm:p-1.5">
-          {!topicoSelecionado && <div className="grid grid-cols-3 gap-0 border-l-2 border-t-2 border-border/80">
+          {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 border-l-2 border-t-2 border-border/80">
             {topics.map((t, i) => (
               <button
                 key={t.id}
@@ -1308,7 +1322,7 @@ export function GuiaBuscarTodos({
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
+              <div data-guia-topico={topico.id} className={topico.id==='prescricao'?'grid grid-cols-1 gap-2 md:grid-cols-2':'grid grid-cols-1 gap-1.5'}>
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
@@ -1345,15 +1359,12 @@ export function GuiaBuscarTodos({
                           {String(n).padStart(2, "0")}
                         </span>
                       </div>
-                      {s ? (
-                        <div className="p6-ir-espelho min-w-0 w-full [&_.p6-clinical-section]:w-full">
-                          {renderEspelho(n, s)}
-                        </div>
-                      ) : (
-                        <p className="text-[10px] text-muted-foreground">
-                          Leito vazio.
-                        </p>
-                      )}
+                      <details key={topico.id+'-'+n} className="min-w-0">
+                        <summary className="cursor-pointer rounded border bg-background/80 px-2 py-1 text-xs font-semibold line-clamp-2 break-words">
+                          {s?resumoTopico(s,topico):'Não informado'}
+                        </summary>
+                        {s && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
+                      </details>
                     </article>
                   );
                 })}
