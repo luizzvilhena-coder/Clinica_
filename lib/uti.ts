@@ -153,8 +153,11 @@ export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:str
 export type LeitoState = {
  pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
  pediatricPAT?: PediatriaPAT
- pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string }
+  pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; prematuridadeSemanas?:string; prematuridadeMotivo?:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string }
  pediatricVaccines?: PediatriaVacina[]
+  pediatricMilestones?: Record<string, 'atingido' | 'nao_atingido'>
+  idadeMesesPediatria?: string
+  idadeUnidadePediatria?: 'meses' | 'anos'
  pediatricVitals?: { fc:string; fr:string; pas:string; spo2:string; temp:string }
  pediatricCalc?: PediatriaCalculo
  pediatricHidratacao?: { percentual:string; intervaloHoras:string; pesoKg:string; base:string; baseVolumeMl:string; naclConcentracao:string; naclAlvoMeqL:string; kclConcentracao:string; kclAlvoMeqL:string; glicoseConcentracao:string; glicoseAlvoPercentual:string }

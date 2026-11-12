@@ -2,6 +2,7 @@ import { FotoClinica } from '../foto-clinica'
 import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
+import { mesesPelaData } from '@/lib/pediatria-idade'
 
 function idadePelaData(data: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return ''
@@ -14,7 +15,7 @@ function idadePelaData(data: string): string {
   return String(idade)
 }
 
-export function Identificacao({ s, set, update, hoje, espelho = false }: SectionProps & {espelho?:boolean}) {
+export function Identificacao({ s, set, update, hoje, espelho = false, pediatria = false }: SectionProps & {espelho?:boolean;pediatria?:boolean}) {
   return (
     <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
@@ -22,7 +23,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false }: Section
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>
         <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
         <Field label="Peso (kg)"><TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="kg" /></Field>
-        <Field label="Idade (anos)"><TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="anos" /></Field>
+        {pediatria?<Field label="Idade pediátrica"><div className="flex min-w-0 gap-1"><TextInput type="number" min={0} value={s.idadeUnidadePediatria==='anos'?s.idade:s.idadeMesesPediatria ?? (s.idade ? String(Number(s.idade)*12) : '')} onChange={(valor) => set(s.idadeUnidadePediatria==='anos'?{idade:valor,idadeMesesPediatria:valor!==''?String(Math.round(Number(valor)*12)):''}:{idadeMesesPediatria:valor,idade:valor!==''?String(Math.floor(Number(valor)/12)):''})} placeholder={s.idadeUnidadePediatria==='anos'?'anos':'meses'} /><select aria-label="Unidade da idade pediátrica" value={s.idadeUnidadePediatria||'meses'} onChange={e=>set({idadeUnidadePediatria:e.target.value as 'anos'|'meses'})} className="rounded border bg-background px-1 text-xs"><option value="meses">meses</option><option value="anos">anos</option></select></div></Field>:<Field label="Idade (anos)"><TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="anos" /></Field>}
       </div>
       <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
@@ -36,7 +37,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false }: Section
         </div>
       )}
       <div className={espelho?"grid grid-cols-3 gap-1 [&>*]:min-w-0":"grid grid-cols-1 gap-1.5 sm:grid-cols-3"}>
-        <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento) })} /></Field>
+        <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento), ...(pediatria?{idadeMesesPediatria:mesesPelaData(dataNascimento)?.toString()??''}:{}) })} /></Field>
         <Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field>
         <Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field>
       </div>
@@ -47,3 +48,4 @@ export function Identificacao({ s, set, update, hoje, espelho = false }: Section
     </div>
   )
 }
+
