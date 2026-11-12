@@ -62,7 +62,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '20', label: 'Documentos do prontuário', aliases: 'documentos pdf passagem importar' },
 ] as const
 
-const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim()
 
 type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'saps'|'profilaxiaSim'|'profilaxiaNao'}
 const CORES_BADGES_P6={
