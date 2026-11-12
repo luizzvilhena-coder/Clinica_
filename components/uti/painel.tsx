@@ -124,7 +124,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   if(!s.o2Sim)return [{label:'Ar ambiente',kind:'oxigenio' as const}]
   const via=s.o2Interface==='iot'?'TOT':s.o2Interface==='tqt'?'TQT':s.o2Interface||'O₂ suplementar'
   const vm=(s.o2Interface==='iot'||s.o2Interface==='tqt')&&(s.vmAcoplado||!!s.vmModo?.trim())
-  const label=vm?`${via} + VM${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Litros?.trim()&&(s.o2Interface==='MNR'||s.o2Interface==='Cateter Nasal')?`${via} · ${s.o2Litros} L/min`:via
+  const label=vm?`${via} + VM${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Litros?.trim()&&['MNR','Cateter Nasal','Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?`${via} · ${s.o2Litros} L/min${s.o2FiO2&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?` · FiO₂ ${s.o2FiO2}%`:''}`:via
   return [{label,kind:'oxigenio' as const}]
  }
  if(id==='6'){

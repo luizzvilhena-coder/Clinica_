@@ -9,6 +9,7 @@ import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {evolutionText} from '../evolucao-plantao'
 import {montarEvolucaoP6} from '../documentos-evolucao-p6'
 import {PediatriaHistorico} from '../pediatria-historico'
+import {PediatriaCrescimento} from '../pediatria-crescimento'
 
 export type AdmissaoP6={id:string;local:string;data:string;texto:string}
 export type EvolucaoP6={id?:string;data:string;hda:string;evolucao:string;exameFisico:string;profissional?:string;turno?:string;salvoEm?:string}
@@ -62,7 +63,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const hoje=plantaoAtual().data
  const st=s as EstadoComHistorico,estruturadas=st.evolucoesEstruturadasP6||[],legadas=(st.evolucoesClinicasP6||[]).map(item=>({data:item.data,hda:'',evolucao:item.texto,exameFisico:''} as EvolucaoP6)),historico=(estruturadas.length?estruturadas:legadas).slice().sort((a,b)=>new Date(a.salvoEm||a.data).getTime()-new Date(b.salvoEm||b.data).getTime()),admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
- const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|'pediatrico'|null>(null)
+ const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|'pediatrico'|'crescimento'|null>(null)
  const [hda,setHda]=useState(st.hdaRascunhoP6||'')
  const [evolucao,setEvolucao]=useState(st.evolucaoRascunhoP6||'')
  const [exameDraft,setExameDraft]=useState(ultimoExame?{geral:ultimoExame.geral,neurologico:ultimoExame.neurologico,cardiovascular:ultimoExame.cardiovascular,respiratorio:ultimoExame.respiratorio,abdominal:ultimoExame.abdominal,geniturinario:ultimoExame.geniturinario,extremidades:ultimoExame.extremidades}:lerExame(ultima?.exameFisico||''))
@@ -251,9 +252,11 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
    {pediatria&&<button type="button" aria-pressed={aba==='pediatrico'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='pediatrico'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='pediatrico'?null:'pediatrico')}>ANTECEDENTES PEDIÁTRICOS</button>}
    <button type="button" aria-pressed={aba==='hda'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='hda'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='hda'?null:'hda')}>HDA + ADMISSÕES</button>
    <button type="button" aria-pressed={aba==='exame'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='exame'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='exame'?null:'exame')}>EXAME FÍSICO</button>
+   {pediatria&&<button type="button" aria-pressed={aba==='crescimento'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='crescimento'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='crescimento'?null:'crescimento')}>CURVAS DE CRESCIMENTO</button>}
    <button type="button" aria-pressed={aba==='evolucao'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='evolucao'?'bg-primary text-primary-foreground':'')} onClick={abrirEvolucao}>EVOLUÇÃO</button>
   </div>
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
+  {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
   {aba==='hda'&&<div className="space-y-3 rounded-md border p-3">
    <label className="block font-semibold">HDA<textarea className={area} rows={4} value={hda} onChange={e=>editarHda(e.target.value)} placeholder="História da doença atual"/></label>
    <div className="flex flex-wrap gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarHda()}>{salvando?'SALVANDO...':'💾 SALVAR HDA'}</button><button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>setHistoricoHdaAberto(v=>!v)}>CONSULTAR HISTÓRICO DA HDA ({(st.hdaHistoricoP6||[]).length})</button></div>

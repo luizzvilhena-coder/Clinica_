@@ -43,11 +43,32 @@ export const PERFIS_PEDIATRICOS:PerfilPediatrico[]=[
  {id:'pralidoxima-organo',nome:'Pralidoxima',categoria:'Intoxicação',indicacao:'Organofosforado, dose de ataque',via:'IV',doseMgKg:25,maxMg:1000,concentracaoMgMl:50,concentracaoFinalMgMl:20,tempoMin:30,fonte:'https://atlanticcanadapoisoncentre.ca/pralidoxime-pediatric.html',nota:'Após atropinização, dose inicial 25–50 mg/kg (pré-selecionado 25), máx 1 g nesta diretriz; ajustar com centro de intoxicação e rim.'},
  {id:'salbutamol-asma-1a5',nome:'Salbutamol nebulização',categoria:'Asma',indicacao:'Asma, 1–5 anos, 2,5 mg',via:'Inalatória',doseMgKg:0,doseFixa:2.5,concentracaoMgMl:5,fonte:'https://www.childrens.health.qld.gov.au/for-health-professionals/queensland-paediatric-emergency-care-qpec/queensland-paediatric-clinical-guidelines/asthma',nota:'Solução exemplo 5 mg/mL; selecionar apresentação realmente disponível. Preferir aerossol dosimetrado com espaçador se possível.'},
  {id:'salbutamol-asma-6mais',nome:'Salbutamol nebulização',categoria:'Asma',indicacao:'Asma, ≥6 anos, 5 mg',via:'Inalatória',doseMgKg:0,doseFixa:5,concentracaoMgMl:5,fonte:'https://www.childrens.health.qld.gov.au/for-health-professionals/queensland-paediatric-emergency-care-qpec/queensland-paediatric-clinical-guidelines/asthma',nota:'Solução exemplo 5 mg/mL; selecionar apresentação realmente disponível. Preferir aerossol dosimetrado com espaçador se possível.'},
+ {id:'metilpred-asma-carga',nome:'Metilprednisolona',categoria:'Asma',indicacao:'Crise grave, dose inicial IV (≥2 anos)',via:'IV',doseMgKg:2,maxMg:125,concentracaoFinalMgMl:20,tempoMin:15,fonte:'https://www.childrensmn.org/references/CDS/asthma-ed-inpatient-guideline-external.pdf',fontePreparo:'https://pig.rch.org.au/pages/methylprednisolone-sodium-succinate',nota:'2 mg/kg IV, máximo 125 mg, dose inicial do protocolo. Reconstituir o frasco conforme apresentação. Diluir a ≤20 mg/mL e infundir por ≥15 min. Protocolo para ≥2 anos.'},
+ {id:'metilpred-asma-manutencao',nome:'Metilprednisolona',categoria:'Asma',indicacao:'Crise grave, manutenção IV 6/6 h (≥2 anos)',via:'IV',doseMgKg:1,maxMg:60,concentracaoFinalMgMl:20,tempoMin:15,fonte:'https://www.childrensmn.org/references/CDS/asthma-ed-inpatient-guideline-external.pdf',fontePreparo:'https://pig.rch.org.au/pages/methylprednisolone-sodium-succinate',nota:'Após dose inicial, 1 mg/kg IV 6/6 h, máximo 60 mg/dose. Diluir a ≤20 mg/mL, ≥15 min. Reavaliar corticoide conforme evolução.'},
+ {id:'fenitoina-manutencao',nome:'Fenitoína',categoria:'Convulsão',indicacao:'Manutenção, por dose 12/12 h (1 mês–11 anos)',via:'IV',doseMgKg:2.5,maxMg:200,concentracaoMgMl:50,concentracaoFinalMgMl:10,fonte:'https://www.leedsformulary.nhs.uk/docs/PaediatricPhenytoinmonograph%202023.pdf',fontePreparo:'https://pig.rch.org.au/pages/phenytoin',nota:'2,5–5 mg/kg/dose 12/12 h; pré-selecionado 2,5. Iniciar cerca de 12 h após carga. IV somente em SF 0,9% a 10 mg/mL, ≤1 mg/kg/min, máx 50 mg/min; ECG, níveis séricos. Protocolo para 1 mês a 11 anos.'},
+ {id:'fenobarbital-manutencao',nome:'Fenobarbital',categoria:'Convulsão',indicacao:'Manutenção, iniciar 12 h após carga',via:'IV',doseMgKg:2.5,maxMg:300,concentracaoMgMl:200,concentracaoFinalMgMl:20,tempoMin:10,fonte:'https://www.leedsformulary.nhs.uk/docs/PICU%20phenobarbital%20monograph.pdf',nota:'2,5–5 mg/kg/dia, em 1 ou 2 administrações, máximo 300 mg/dia. O valor exibido corresponde ao mínimo diário; ajustar fracionamento. Diluir a ≤20 mg/mL, infundir ≥10 min e ≤1 mg/kg/min.'},
+ {id:'oxacilina',nome:'Oxacilina',categoria:'Antibiótico',indicacao:'Infecção indicada, 6/6 h (>28 dias)',via:'IV',doseMgKg:37.5,maxMg:2000,concentracaoFinalMgMl:40,tempoMin:30,fonte:'https://www.gov.br/hubrasil/pt-br/hospitais-universitarios/regiao-sudeste/hc-uftm/documentos/protocolos-assistenciais/copy_of_PRT.HCUFTMUVS.002BoasPraticasnaPrescricaoeDispensacaodeAntimicrobianosversao6.pdf',nota:'150 mg/kg/dia divididos 6/6 h; conferir indicação, idade, função renal e apresentação do frasco do serviço. Infusão ≤40 mg/mL em 30–60 min.'},
+ {id:'flumazenil-intoxicacao',nome:'Flumazenil',categoria:'Intoxicação',indicacao:'Reversão selecionada de benzodiazepínico, por bolus',via:'IV',doseMgKg:0.005,maxMg:0.2,concentracaoMgMl:0.1,fonte:'https://www.childrens.health.qld.gov.au/__data/assets/pdf_file/0034/296647/childrens-resuscitation-emergency-drug-dosage.pdf',fontePreparo:'https://pig.rch.org.au/pages/flumazenil',nota:'5 microgramas/kg por bolus (máximo 0,2 mg), repetir conforme protocolo até máximo total 2 mg. Contraindicações importantes: uso crônico, convulsões e intoxicação mista; consultar toxicologia.'},
+ {id:'paracetamol-dor',nome:'Paracetamol',categoria:'Sintomáticos',indicacao:'Dor/febre, por dose 6/6 h',via:'VO',doseMgKg:15,maxMg:1000,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Acute_pain_management/',nota:'Conferir idade e dose diária total; em tratamento prolongado, máximo 60 mg/kg/dia. Selecionar a apresentação oral real.'},
+ {id:'ibuprofeno-dor',nome:'Ibuprofeno',categoria:'Sintomáticos',indicacao:'Dor/febre, por dose 6–8 h (>3 meses)',via:'VO',doseMgKg:10,maxMg:400,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Acute_pain_management/',nota:'Evitar em desidratação, insuficiência renal ou sangramento; usar apenas em >3 meses e conforme contexto clínico.'},
+ {id:'ondansetrona-gastro',nome:'Ondansetrona',categoria:'Sintomáticos',indicacao:'Gastroenterite, manutenção 8/8 h (>6 meses)',via:'VO',doseMgKg:0.15,maxMg:8,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Gastroenteritis/',nota:'A diretriz orienta dose inicial por faixa de peso e 0,15 mg/kg nas doses subsequentes. Selecionar formulação oral e avaliar QT.'},
+ {id:'amoxicilina-pneumonia',nome:'Amoxicilina',categoria:'Antibiótico oral',indicacao:'Pneumonia comunitária leve, por dose 8/8 h',via:'VO',doseMgKg:30,maxMg:1000,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Antimicrobial_guidelines/',nota:'Dose por administração do protocolo RCH de pneumonia leve; duração 3–5 dias. Ajustar diagnóstico, alergia e protocolo local.'},
+ {id:'cefalexina-celulite',nome:'Cefalexina',categoria:'Antibiótico oral',indicacao:'Celulite leve, por dose 8/8 h',via:'VO',doseMgKg:20,maxMg:750,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Cellulitis_and_Skin_Infections/',nota:'Por dose 8/8 h, 5–10 dias conforme resposta. Ajustar alergia e função renal.'},
+ {id:'azitromicina-atipica',nome:'Azitromicina',categoria:'Antibiótico oral',indicacao:'Pneumonia atípica, dose inicial diária',via:'VO',doseMgKg:10,maxMg:500,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Antimicrobial_guidelines/',nota:'O esquema e as doses subsequentes variam conforme indicação e idade; não repetir a dose inicial automaticamente.'},
+ {id:'albendazol-enterobiase',nome:'Albendazol',categoria:'Antiparasitário',indicacao:'Enterobíase, dose única (≥2 anos)',via:'VO',doseMgKg:0,doseFixa:400,fonte:'https://www.rch.org.au/clinicalguide/guideline_index/Threadworm/',nota:'Dose única de 400 mg para ≥2 anos. Repetição e tratamento de contatos conforme protocolo. Confirmar idade antes de usar.'},
 ]
 
 export type ApresentacaoPediatrica={id:string;rotulo:string;concentracao:number;preparo?:string;frascoMl?:number}
 // Volume a adicionar ao frasco considera o deslocamento do pó, conforme monografia vinculada ao perfil.
 const FRASCOS:Record<string,ApresentacaoPediatrica[]>={
+ 'metilpred-asma-carga':[{id:'500',rotulo:'Frasco 500 mg reconstituído: 125 mg/mL',concentracao:125,frascoMl:4,preparo:'Adicionar 4 mL de água para injeção ao frasco 500 mg → 125 mg/mL, conforme apresentação citada. Conferir marca.'},{id:'125',rotulo:'Act-O-Vial 125 mg: 62,5 mg/mL',concentracao:62.5,frascoMl:2,preparo:'Ativar o diluente integrado do Act-O-Vial de 125 mg → 2 mL a 62,5 mg/mL.'}],
+ 'paracetamol-dor':[{id:'100',rotulo:'Solução oral 100 mg/mL',concentracao:100},{id:'200',rotulo:'Solução oral 200 mg/mL',concentracao:200}],
+ 'ibuprofeno-dor':[{id:'50',rotulo:'Suspensão oral 50 mg/mL',concentracao:50},{id:'100',rotulo:'Suspensão oral 100 mg/mL',concentracao:100}],
+ 'ondansetrona-gastro':[{id:'0.8',rotulo:'Solução oral 4 mg/5 mL (0,8 mg/mL)',concentracao:0.8}],
+ 'amoxicilina-pneumonia':[{id:'50',rotulo:'Suspensão 250 mg/5 mL',concentracao:50}],
+ 'cefalexina-celulite':[{id:'50',rotulo:'Suspensão 250 mg/5 mL',concentracao:50}],
+ 'azitromicina-atipica':[{id:'40',rotulo:'Suspensão 200 mg/5 mL',concentracao:40}],
+ 'albendazol-enterobiase':[{id:'40',rotulo:'Suspensão 40 mg/mL',concentracao:40}],
  'ceftriaxona-padrao':[
   {id:'500',rotulo:'Frasco 500 mg',concentracao:100,preparo:'Adicionar 4,7 mL de água para injeção → 5 mL a 100 mg/mL.',frascoMl:5},
   {id:'1000',rotulo:'Frasco 1 g',concentracao:100,preparo:'Adicionar 9,4 mL de água para injeção → 10 mL a 100 mg/mL.',frascoMl:10},
@@ -60,6 +81,7 @@ const FRASCOS:Record<string,ApresentacaoPediatrica[]>={
  'pralidoxima-organo':[{id:'1000',rotulo:'Frasco 1 g',concentracao:50,preparo:'Adicionar 20 mL de água para injeção ao frasco 1 g → 50 mg/mL.',frascoMl:20}],
 }
 FRASCOS['ceftriaxona-grave']=FRASCOS['ceftriaxona-padrao']
+FRASCOS['metilpred-asma-manutencao']=FRASCOS['metilpred-asma-carga']
 export function apresentacoesDoPerfil(p:PerfilPediatrico):ApresentacaoPediatrica[]{
  if(FRASCOS[p.id])return FRASCOS[p.id]
  if(p.id==='midazolam-im-crise')return [{id:'1',rotulo:'Solução 1 mg/mL para IM',concentracao:1}]
@@ -71,14 +93,16 @@ export function apresentacoesDoPerfil(p:PerfilPediatrico):ApresentacaoPediatrica
  if(p.id==='magnesio-hipomg'||p.id==='magnesio-asma')return [
   {id:'50%',rotulo:'Sulfato de magnésio 50% (500 mg/mL = 2 mmol Mg/mL)',concentracao:p.unidade==='mmol'?2:500}]
  if(p.id==='gentamicina')return [{id:'40',rotulo:'Ampola 40 mg/mL',concentracao:40,frascoMl:2}]
+ if(p.id==='fenobarbital-manutencao')return [{id:'200',rotulo:'Ampola 200 mg/mL',concentracao:200}]
  if(p.id==='vancomicina'||p.id==='prednisolona-asma')return []
  return p.concentracaoMgMl?[{id:'padrao',rotulo:`Apresentação descrita na fonte (${p.concentracaoMgMl} ${p.unidade||'mg'}/mL)`,concentracao:p.concentracaoMgMl}]:[]
 }
 // Oferecer somente soluções com compatibilidade documentada para este preparo.
 export function diluentesDoPerfil(p:PerfilPediatrico):string[]{
  if(p.id.startsWith('ceftriaxona-')||p.id==='cefotaxima'||p.id==='cefazolina'||p.id==='meropenem'||p.id==='piptazo'||p.id==='gentamicina'||p.id==='amikacina'||p.id==='clindamicina'||p.id==='levetiracetam-crise')return ['SF 0,9%','SG 5%']
- if(p.id==='fenitoina-crise'||p.id.startsWith('kcl-'))return ['SF 0,9%']
- if(p.id==='fenobarbital-crise')return ['Água para injeção (preparo de 20 mg/mL)']
+ if(p.id.startsWith('fenitoina-')||p.id.startsWith('kcl-')||p.id==='oxacilina')return ['SF 0,9%']
+ if(p.id.startsWith('fenobarbital-'))return ['Água para injeção (preparo de 20 mg/mL)']
+ if(p.id.startsWith('metilpred-'))return ['SF 0,9%','SG 5%']
  if(p.id==='magnesio-asma'||p.id==='magnesio-hipomg'||p.id==='bicarbonato-hiperk')return ['SG 5%','SF 0,9%']
  if(p.id.startsWith('nac-'))return ['Solução pronta de SG 5% em SF 0,9%']
  if(p.id==='valproato-crise')return ['SF 0,9%','SG 5%']

@@ -156,6 +156,7 @@ export type LeitoState = {
   pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; prematuridadeSemanas?:string; prematuridadeMotivo?:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string }
  pediatricVaccines?: PediatriaVacina[]
   pediatricMilestones?: Record<string, 'atingido' | 'nao_atingido'>
+  pediatricGrowth?: Array<{id:string;data:string;meses:number;alturaCm:number;sexo:'Masculino'|'Feminino'}>
   idadeMesesPediatria?: string
   idadeUnidadePediatria?: 'meses' | 'anos'
  pediatricVitals?: { fc:string; fr:string; pas:string; spo2:string; temp:string }
@@ -251,6 +252,7 @@ export type LeitoState = {
   o2Sim: boolean
   o2Interface: string
   o2Litros?: string
+  o2FiO2?: string
   viaAereaImplante: string
   viaAereaTroca: string
   vmModo: string
