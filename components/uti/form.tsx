@@ -186,17 +186,19 @@ export function YesNo({
   onChange,
   children,
   pending = false,
+  actions,
 }: {
   label: string
   value: boolean
   onChange: (v: boolean) => void
   children?: ReactNode
   pending?: boolean
+  actions?: ReactNode
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true)
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0">
           <Segmented pending={pending} label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
@@ -205,6 +207,7 @@ export function YesNo({
             <ChevronDown className={cn('size-4 transition-transform', detailsOpen && 'rotate-180')} />
           </button>
         ) : null}
+        {actions&&<div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
       {value && children && detailsOpen ? <SubBox>{children}</SubBox> : null}
     </div>

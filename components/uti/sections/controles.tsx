@@ -1,7 +1,6 @@
 'use client'
-import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { HeartPulse, Gauge, Thermometer, Wind, Activity, Droplets, ChevronRight } from 'lucide-react'
-import { usePremium } from '../premium-access'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { Terapias } from './terapias'
@@ -51,13 +50,6 @@ function faixaVital(min:string|undefined,max:string|undefined,unidade:string){
 }
 
 export function Controles({ s, set, update, hoje, numero, pediatria=false }: SectionProps & {pediatria?:boolean}) {
-  const premium=usePremium()
-  const previewBuild=process.env.NEXT_PUBLIC_VERCEL_ENV==='preview'
-  const [origem,setOrigem]=useState<'fotos'|'plantoes'>('fotos')
-  const [controlesPlantoes,setControlesPlantoes]=useState<ControleSnapshotP6[]>([])
-  const [carregandoPlantoes,setCarregandoPlantoes]=useState(false)
-  const [erroPlantoes,setErroPlantoes]=useState('')
-  useEffect(()=>{if(!(premium||previewBuild)||origem!=='plantoes'||!numero)return;let cancelado=false;setCarregandoPlantoes(true);setErroPlantoes('');fetch(`/api/historico?numero=${numero}&controles=1`,{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Histórico de plantões indisponível');return r.json()}).then((items:any[])=>{if(cancelado)return;const snapshots=items.flatMap(item=>(item.controles||[]).map((c:ControleSnapshotP6)=>({...c,data:c.data||item.data_plantao||'',criadoEm:c.criadoEm||new Date(item.salvo_em||item.data_plantao).getTime()}))).sort((a,b)=>(a.criadoEm||0)-(b.criadoEm||0));setControlesPlantoes(snapshots)}).catch(e=>{if(!cancelado)setErroPlantoes(e instanceof Error?e.message:'Falha ao carregar histórico')}).finally(()=>{if(!cancelado)setCarregandoPlantoes(false)});return()=>{cancelado=true}},[premium,previewBuild,origem,numero])
   const fem=s.sexo==='Feminino'
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
@@ -66,10 +58,7 @@ export function Controles({ s, set, update, hoje, numero, pediatria=false }: Sec
   return (
     <Section index={2} title="Controles Clínicos"><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-3"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div><div>FR {faixa.fr.join('–')} irpm · {compararFaixa(s.fr,faixa.fr)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
-      {(premium||previewBuild)&&<div className="mt-3 flex flex-wrap items-center gap-2"><label className="text-xs font-semibold" htmlFor={`origem-controles-${numero}`}>Comparar controles:</label><select id={`origem-controles-${numero}`} value={origem} onChange={e=>setOrigem(e.target.value as 'fotos'|'plantoes')} className="h-8 rounded-md border border-emerald-600/50 bg-emerald-600/10 px-2 text-xs font-semibold"><option value="fotos">Fotos dos controles</option><option value="plantoes">Outros plantões salvos</option></select></div>}
-      {!(premium||previewBuild)&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
-      {(premium||previewBuild)&&origem==='fotos'&&<GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />}
-      {(premium||previewBuild)&&origem==='plantoes'&&(carregandoPlantoes?<p className="mt-2 text-xs text-muted-foreground">Carregando controles dos outros plantões…</p>:erroPlantoes?<p role="alert" className="mt-2 text-xs text-destructive">{erroPlantoes}</p>:<GraficoComparativoP6 snapshots={controlesPlantoes} />)}
+      <GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />
       <div className="p6-vitals-form grid gap-2 items-start [&>*]:min-w-0" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,360px),1fr))"}}>
         <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">

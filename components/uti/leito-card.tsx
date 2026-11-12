@@ -211,6 +211,17 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   },[open])
   useEffect(()=>{
     const root=rootRef.current
+    if(!root||!open)return
+    const aoAbrir=(e:Event)=>{
+      const topic=e.target
+      if(!(topic instanceof HTMLDetailsElement)||!topic.open||!topic.id.startsWith(`leito-${numero}-topico-`))return
+      window.requestAnimationFrame(()=>topic.scrollIntoView({behavior:'smooth',block:'start',inline:'nearest'}))
+    }
+    root.addEventListener('toggle',aoAbrir,true)
+    return()=>root.removeEventListener('toggle',aoAbrir,true)
+  },[open,numero])
+  useEffect(()=>{
+    const root=rootRef.current
     if(!root)return
     const campos=(topic:HTMLDetailsElement)=>{
       const summary=topic.querySelector<HTMLElement>(':scope > summary')

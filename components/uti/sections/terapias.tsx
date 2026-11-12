@@ -3,7 +3,7 @@ import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
-import { AirVent } from 'lucide-react'
+import { AirVent, RefreshCcw } from 'lucide-react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   ANTIBIOTICOS,
@@ -52,58 +52,8 @@ function clampInt(v: string, min: number, max: number) {
   return Math.min(max, Math.max(min, n))
 }
 
-function QuantityStepper({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  onChange: (n: number) => void
-}) {
-  const btn =
-    'flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-card text-xl font-semibold text-foreground active:bg-muted disabled:opacity-40'
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <div className="flex items-center gap-2" role="group" aria-label={label}>
-        <button
-          type="button"
-          className={btn}
-          onClick={() => onChange(Math.max(min, value - 1))}
-          disabled={value <= min}
-          aria-label="Diminuir quantidade"
-        >
-          {'−'}
-        </button>
-        <select
-          className="h-11 flex-1 rounded-md border border-border bg-card px-3 text-center text-base font-semibold"
-          value={value}
-          onChange={(e) => onChange(clampInt(e.target.value, min, max))}
-          aria-label={`${label} (quantidade)`}
-        >
-          {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={btn}
-          onClick={() => onChange(Math.min(max, value + 1))}
-          disabled={value >= max}
-          aria-label="Aumentar quantidade"
-        >
-          {'+'}
-        </button>
-      </div>
-    </div>
-  )
+function QuantidadeAtb({titulo,atbs,onChange}:{titulo:string;atbs:Atb[];onChange:(atbs:Atb[])=>void}){
+ return <label className="flex items-center gap-1 text-xs font-semibold"><span className="sr-only">Quantidade de {titulo}</span><select aria-label={'Quantidade de '+titulo} value={atbs.length} onChange={e=>onChange(resize(atbs,clampInt(e.target.value,1,10),emptyAtb))} className="h-9 w-12 rounded border bg-background px-1 text-center text-sm font-bold">{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
 }
 
 const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
@@ -164,13 +114,6 @@ function AtbList({
 }) {
   return (
     <>
-      <QuantityStepper
-        label={`Quantidade de ${titulo.toLowerCase()} (1 a 10)`}
-        value={atbs.length}
-        min={1}
-        max={10}
-        onChange={(n) => onChange(resize(atbs, n, emptyAtb))}
-      />
       {atbs.map((atb, j) => {
         const setAtb = (patch: Partial<Atb>) => onChange(atbs.map((a, i) => (i === j ? { ...a, ...patch } : a)))
         const dias = !comFim && atb.data ? diffDays(atb.data, hoje) : null
@@ -271,12 +214,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           </Field>
         ) : s.hidroVia === 'oral_gavagem' ? <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field> : null}
         {s.hidroVia === 'oral_gavagem'&&<><Field label="Volume por dose (mL)"><TextInput type="number" value={s.hidroDoseMl||''} onChange={hidroDoseMl=>set({hidroDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput type="number" value={s.hidroIntervaloH||''} onChange={hidroIntervaloH=>set({hidroIntervaloH})}/></Field></>}
-        <Field label="Volume 24h (ml)">
+        {s.hidroVia!=='ambas'&&<Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
-        </Field>
-        <Field label="Vazão (ml/h)">
+        </Field>}
+        {s.hidroVia!=='ambas'&&<Field label="Vazão (ml/h)">
           <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
-        </Field>
+        </Field>}
         <div className="col-span-4 flex flex-wrap items-center gap-1.5">
         {mlKg !== null && mlKg > 30 && (
           <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
@@ -325,10 +268,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         <label className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/30 bg-teal-500/5 p-2 text-xs font-semibold">Estado geral
           <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
-        <div className={espelho?"grid grid-cols-1 gap-1.5 items-start [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-start [&>*]:min-w-0"}>
+        <div className={espelho?"grid grid-cols-1 gap-1.5 items-stretch [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-stretch [&>*]:min-w-0"}>
           <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
-            <YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim,...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:''}:{})})}/>
-            <div className="rounded-md border border-border p-2"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>{update(st=>({...st,sedoStop,sedoStopData:sedoStop?(st.sedoStopData||hoje):'',sedoStopHora:sedoStop?(st.sedoStopHora||new Date().toTimeString().slice(0,5)):'',sedoSim:sedoStop?false:st.sedoSim,sedo:sedoStop?Object.fromEntries(Object.entries(st.sedo).map(([k,v])=>[k,{...v,on:false}])):st.sedo}));if(sedoStop)setSedAberto('')}}>STOP sedoanalgesia?</Checkbox>{s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}</div>
+            <div className="flex flex-wrap items-end gap-2"><div className="min-w-0 flex-1"><YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim,...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:''}:{})})}/></div><div className="rounded-md border border-border px-2 py-1"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>{update(st=>({...st,sedoStop,sedoStopData:sedoStop?(st.sedoStopData||hoje):'',sedoStopHora:sedoStop?(st.sedoStopHora||new Date().toTimeString().slice(0,5)):'',sedoSim:sedoStop?false:st.sedoSim,sedo:sedoStop?Object.fromEntries(Object.entries(st.sedo).map(([k,v])=>[k,{...v,on:false}])):st.sedo}));if(sedoStop)setSedAberto('')}}>STOP</Checkbox></div></div>
+            {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
       <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
         <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica · {[s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):''].filter(Boolean).join(' · ')||'Não informado'}</summary>
@@ -389,19 +332,19 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
       {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div className="grid grid-cols-2 gap-2 items-start rounded-md border border-teal-500/35 bg-teal-500/5 p-1.5 [&>*]:min-w-0"><div className="min-w-0"><YesNo label="Suporte de O2" pending={!s.confirmacoes?.o2} value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim,confirmacoes:{...s.confirmacoes,o2:true} } as any)}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
-        <Field label="Interface">
+        <div className="[&_select]:font-semibold"><Field label="Interface">
           <SelectInput
             value={s.o2Interface}
             onChange={(o2Interface) => set({ o2Interface })}
             options={[
               'Cateter Nasal',
-              'MNR',
+              { value: 'MNR', label: 'Máscara não reinalante' },
               ...(pediatria ? ['Cateter nasal de alto fluxo', 'Máscara de Venturi'] : []),
-              { value: 'iot', label: 'IOT' },
-              { value: 'tqt', label: 'TQT' },
+              { value: 'iot', label: 'Tubo orotraqueal' },
+              { value: 'tqt', label: 'Traqueostomia' },
             ]}
           />
-        </Field>
+        </Field></div>
         {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal' || pediatria && ['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)) && <Field label="Fluxo O₂ (L/min)"><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Fluxo ajustado" /></Field>}
         {pediatria&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)&&<Field label="FiO₂ ajustada no dispositivo (%)"><TextInput type="number" min={21} max={100} step="1" value={s.o2FiO2??''} onChange={(o2FiO2)=>set({o2FiO2})} placeholder="Ex: 40" /></Field>}
         </div>
@@ -478,17 +421,16 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       {(part!=='profilaxias')&&<div className="space-y-1">
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-emerald-500/60 bg-emerald-50/70 p-2 dark:bg-emerald-950/25">
           <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
-          <div className="mt-2"><div className="mb-2 space-y-2 rounded border border-border p-2">
-            <button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}>Selecionar antibióticos para prévios</button>
-            {selecionandoAtb&&<div className="space-y-2">
+          <div className="mt-2">{selecionandoAtb&&<div className="mb-2 space-y-2 rounded border border-border p-2">
+            <div className="space-y-2">
               <p className="text-xs text-muted-foreground">Marque apenas os antibióticos que deseja encerrar. Os outros permanecerão atuais.</p>
               {s.atbs.map((a,i)=>a.nome.trim()&&<label key={i} className="flex items-center gap-2 rounded border border-border p-2 text-xs"><input type="checkbox" checked={atbsSelecionados.includes(i)} onChange={e=>setAtbsSelecionados(v=>e.target.checked?[...v,i]:v.filter(x=>x!==i))}/>{a.nome}</label>)}
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={!atbsSelecionados.length} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{const indices=[...atbsSelecionados];if(!window.confirm(`Transferir ${indices.length} antibiótico(s) selecionado(s) para prévios?`))return;update(st=>{const escolhidos=st.atbs.filter((a,i)=>indices.includes(i)&&a.nome.trim());if(!escolhidos.length)return st;const restantes=st.atbs.filter((_,i)=>!indices.includes(i));return {...st,atbsPrev:[...st.atbsPrev.filter(a=>a.nome.trim()),...escolhidos.map(a=>({...a,fim:a.fim||hoje}))],atbPrevSim:true,atbs:restantes.length?restantes:[emptyAtb()],atbSim:true}});setAtbsSelecionados([]);setSelecionandoAtb(false)}}>Confirmar transferência</button>
                 <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setSelecionandoAtb(false);setAtbsSelecionados([])}}>Cancelar</button>
               </div>
-            </div>}
-          </div><YesNo label="Antibióticos atuais" pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)}>
+            </div>
+          </div>}<YesNo label="Antibióticos atuais" pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)} actions={<>{s.atbSim&&<QuantidadeAtb titulo="antibióticos atuais" atbs={s.atbs} onChange={atbs=>set({atbs})}/>}<button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="flex h-9 items-center gap-1 rounded border border-primary px-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}><RefreshCcw size={14} aria-hidden="true"/> Exportar para prévios</button></>}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>a.nome).join(', ')}</Alert>}
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
@@ -496,7 +438,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />}
         {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-amber-500/60 bg-amber-50/70 p-2 dark:bg-amber-950/25">
           <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
-          <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)}>
+          <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
           </YesNo></div>
         </details>}
