@@ -148,14 +148,16 @@ export type ControleSnapshotP6 = {
 
 export type PediatriaPAT = { appearance:string; breathing:string; circulation:string; notes:string }
 export type PediatriaVacina = { nome:string; idade:string; status:'confirmada'|'atrasada'|'nao_aplicada'|'nao_informada' }
-export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:string; concentracaoMgMl:string; volumeFinalMl:string; diluente:string; tempoMin:string; resultadoMl:string; observacoes:string }
+export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:string; concentracaoMgMl:string; volumeFinalMl:string; diluente:string; tempoMin:string; resultadoMl:string; observacoes:string; doseMg?:string; ampolaMl?:string; concentracaoFinalMgMl?:string; via?:string; perfilId?:string; apresentacaoId?:string }
 
 export type LeitoState = {
+ pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
  pediatricPAT?: PediatriaPAT
- pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string }
+ pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string }
  pediatricVaccines?: PediatriaVacina[]
  pediatricVitals?: { fc:string; fr:string; pas:string; spo2:string; temp:string }
  pediatricCalc?: PediatriaCalculo
+ pediatricHidratacao?: { percentual:string; intervaloHoras:string; pesoKg:string; base:string; baseVolumeMl:string; naclConcentracao:string; naclAlvoMeqL:string; kclConcentracao:string; kclAlvoMeqL:string; glicoseConcentracao:string; glicoseAlvoPercentual:string }
  estadoGeralP6?: 'regular'|'grave'|'gravissimo'
  labTexto?: string
  outrosLabs?: string

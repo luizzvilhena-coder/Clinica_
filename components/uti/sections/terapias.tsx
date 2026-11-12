@@ -226,7 +226,7 @@ function AtbList({
   )
 }
 
-export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean}) {
+export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false, pediatria = false }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean;pediatria?:boolean}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
@@ -345,7 +345,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div> : <>
           <div className="grid grid-cols-1 gap-1.5">
             <Field label="Glasgow ocular"><SelectInput value={s.glasgowOcular} onChange={(glasgowOcular)=>set({glasgowOcular})} placeholder="O" options={[{value:'4',label:'4 — Espontânea'},{value:'3',label:'3 — À voz'},{value:'2',label:'2 — À pressão'},{value:'1',label:'1 — Ausente'}]}/></Field>
-            <Field label="Glasgow verbal"><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'},{value:'T',label:'T — Intubado'}]}/></Field>
+            <Field label={pediatria?'Glasgow verbal pediátrico':'Glasgow verbal'}><SelectInput value={s.glasgowVerbal} onChange={(glasgowVerbal)=>set({glasgowVerbal})} placeholder="V" options={pediatria?[{value:'5',label:'5 — Sorri, balbucia ou interage apropriadamente'},{value:'4',label:'4 — Choro consolável ou interação reduzida'},{value:'3',label:'3 — Choro persistente ou palavras inadequadas'},{value:'2',label:'2 — Gemidos ou sons incompreensíveis'},{value:'1',label:'1 — Sem resposta'},{value:'T',label:'T — Intubado'}]:[{value:'5',label:'5 — Orientado'},{value:'4',label:'4 — Confuso'},{value:'3',label:'3 — Palavras'},{value:'2',label:'2 — Sons'},{value:'1',label:'1 — Ausente'},{value:'T',label:'T — Intubado'}]}/></Field>
             <Field label="Glasgow motora"><SelectInput value={s.glasgowMotora} onChange={(glasgowMotora)=>set({glasgowMotora})} placeholder="M" options={[{value:'6',label:'6 — Obedece comandos'},{value:'5',label:'5 — Localiza'},{value:'4',label:'4 — Flexão normal'},{value:'3',label:'3 — Flexão anormal'},{value:'2',label:'2 — Extensão'},{value:'1',label:'1 — Ausente'}]}/></Field>
           </div>
           <div className="grid grid-cols-1 gap-1.5 items-end"><Result>Glasgow total: {s.glasgowVerbal === 'T' ? (s.glasgowOcular && s.glasgowMotora ? `${glasgowTotal(s)}T (O${s.glasgowOcular}+V1+M${s.glasgowMotora})` : '--T') : glasgowTotal(s) ?? '--'}</Result>
