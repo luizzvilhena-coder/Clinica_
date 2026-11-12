@@ -8,7 +8,7 @@ export async function middleware(req: NextRequest) {
   }
   const expected = process.env.APP_PASSWORD
   if (expected) {
-    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('clinica-auth-v2:'+expected))
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('clinica-auth-v3:'+expected))
     const token=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
     if (req.cookies.get('clinica_auth')?.value===token) return NextResponse.next()
   }

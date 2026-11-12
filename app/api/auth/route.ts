@@ -9,7 +9,7 @@ export async function POST(req:NextRequest){
  if(!expected||typeof password!=='string') return NextResponse.json({ok:false},{status:401})
  const a=Buffer.from(tokenFor(password)),b=Buffer.from(tokenFor(expected))
  if(a.length!==b.length||!timingSafeEqual(a,b)) return NextResponse.json({ok:false},{status:401})
- const res=NextResponse.json({ok:true});res.cookies.set('clinica_auth',tokenFor('clinica-auth-v2:'+expected),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});res.cookies.set('clinica_mode',modo,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});return res
+ const res=NextResponse.json({ok:true});res.cookies.set('clinica_auth',tokenFor('clinica-auth-v3:'+expected),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});res.cookies.set('clinica_mode',modo,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});return res
 }
 
 

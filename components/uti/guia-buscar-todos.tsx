@@ -102,7 +102,7 @@ const TOPICS: Topic[] = [
     { label: "Pupilas", chave: "pupilas", tipo: "select" },
     { label: "Descrição neurológica", chave: "neuroDescricao", tipo: "linhas" },
   ]),
-  T("dva", "Drogas vasoativas e choque", [
+  T("dva", "Drogas vasoativas", [
     { label: "DVA ativa", chave: "dvaSim", tipo: "select" },
     { label: "Drogas vasoativas e infusões", chave: "dva", tipo: "infusoes" },
     { label: "Lactato", chave: "lactato" },
