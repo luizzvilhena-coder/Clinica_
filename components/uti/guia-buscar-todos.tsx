@@ -1308,7 +1308,7 @@ export function GuiaBuscarTodos({
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>
-              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-2 md:grid-cols-4 2xl:grid-cols-5">
+              <div data-guia-topico={topico.id} className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
                   const tone =
@@ -1366,5 +1366,6 @@ export function GuiaBuscarTodos({
     document.body,
   );
 }
+
 
 

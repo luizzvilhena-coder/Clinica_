@@ -73,6 +73,15 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const [admissaoEditId,setAdmissaoEditId]=useState('')
  const [pdfEditorAberto,setPdfEditorAberto]=useState(false),[pdfDraft,setPdfDraft]=useState('')
  const [salvando,setSalvando]=useState(false),[erroSave,setErroSave]=useState(false),[historicoHdaAberto,setHistoricoHdaAberto]=useState(false),[historicoAdmissaoAberto,setHistoricoAdmissaoAberto]=useState(false),[historicoExameAberto,setHistoricoExameAberto]=useState(false)
+ useEffect(()=>{
+  const abrirSubtopico=(event:Event)=>{
+   const detalhe=(event as CustomEvent<{numero:number;aba:'hda'|'exame'|'evolucao'}>).detail
+   if(detalhe?.numero!==numero||!detalhe.aba)return
+   setAba(detalhe.aba)
+  }
+  window.addEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
+  return()=>window.removeEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
+ },[numero])
  // O leito pode chegar do banco após a montagem inicial do componente.
  useEffect(()=>{setHda(st.hdaRascunhoP6||'')},[st.hdaRascunhoP6])
  useEffect(()=>{setEvolucao(st.evolucaoRascunhoP6||'')},[st.evolucaoRascunhoP6])
