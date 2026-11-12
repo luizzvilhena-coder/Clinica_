@@ -14,6 +14,8 @@ import { GuiaBuscarTodos } from './guia-buscar-todos'
 import { LeitoCard } from './leito-card'
 import { pontuacaoSaps3 } from './sections/saps3'
 import { PremiumAccess, usePremium } from './premium-access'
+import { ExportacaoIaClinica } from './exportacao-ia-clinica'
+import { DiscussaoChatgpt } from './discussao-chatgpt'
 import { ResumoClinicoLateral } from './resumo-clinico-lateral'
 import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
@@ -183,6 +185,8 @@ export function Painel() {
   const [navegador, setNavegador] = useState(false)
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
   const [opcoesAbertas,setOpcoesAbertas]=useState(false)
+  const [iaLeito,setIaLeito]=useState(1)
+  const [iaFerramenta,setIaFerramenta]=useState<'gemini'|'chatgpt'|null>(null)
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
   const [topicoAtivo,setTopicoAtivo]=useState<string>('')
   const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
@@ -739,6 +743,10 @@ export function Painel() {
         {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
           <div className="min-w-0"><PremiumAccess /></div>
+          {premium&&<section className="min-w-0 rounded-lg border bg-card p-2 sm:col-span-2 xl:col-span-2" aria-label="IA clínica Premium">
+            <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-xs">IA clínica · escolha o leito</strong><select aria-label="Leito para IA clínica" value={iaLeito} onChange={e=>{setIaLeito(Number(e.target.value));setIaFerramenta(null)}} className="h-9 rounded border bg-background px-2 text-xs">{LEITOS.map(n=><option key={n} value={n}>Leito {String(n).padStart(2,'0')} · {estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</option>)}</select><button type="button" aria-pressed={iaFerramenta==='gemini'} onClick={()=>setIaFerramenta(v=>v==='gemini'?null:'gemini')} className="h-9 rounded border border-emerald-500 px-3 text-xs font-bold aria-pressed:bg-emerald-500 aria-pressed:text-white">Gemini</button><button type="button" aria-pressed={iaFerramenta==='chatgpt'} onClick={()=>setIaFerramenta(v=>v==='chatgpt'?null:'chatgpt')} className="h-9 rounded border border-sky-500 px-3 text-xs font-bold aria-pressed:bg-sky-600 aria-pressed:text-white">ChatGPT</button></div>
+            {iaFerramenta&&estadosLeitos[iaLeito]&&<div className="mt-2">{iaFerramenta==='gemini'?<ExportacaoIaClinica key={'gemini-'+iaLeito} s={estadosLeitos[iaLeito]}/>:<DiscussaoChatgpt key={'chatgpt-'+iaLeito} s={estadosLeitos[iaLeito]}/>}</div>}
+          </section>}
         {!somenteLeitura&&<section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
           <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos e setores</h2>
           <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde a sincronização antes de transferir.</p>

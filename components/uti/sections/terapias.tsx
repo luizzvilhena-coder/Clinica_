@@ -53,7 +53,7 @@ function clampInt(v: string, min: number, max: number) {
 }
 
 function QuantidadeAtb({titulo,atbs,onChange}:{titulo:string;atbs:Atb[];onChange:(atbs:Atb[])=>void}){
- return <label className="flex items-center gap-1 text-xs font-semibold"><span className="sr-only">Quantidade de {titulo}</span><select aria-label={'Quantidade de '+titulo} value={atbs.length} onChange={e=>onChange(resize(atbs,clampInt(e.target.value,1,10),emptyAtb))} className="h-10 w-16 rounded border bg-background px-2 text-center text-base font-bold">{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
+ return <label className="flex items-center gap-1 text-xs font-semibold"><span className="sr-only">Quantidade de {titulo}</span><select aria-label={'Quantidade de '+titulo} value={atbs.length} onChange={e=>onChange(resize(atbs,clampInt(e.target.value,1,10),emptyAtb))} className="h-9 w-12 rounded border bg-background px-1 text-center text-sm font-bold">{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
 }
 
 const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
@@ -137,26 +137,7 @@ function AtbList({
               <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /></Field>
               {comFim&&<Field label="Data de finalização"><TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
             </div>
-            {!comFim&&!!nomeBase&&(
-              <Field label="Apresentação / dose registrada">
-                <div className="flex flex-wrap gap-1">
-                  {opcoes.map(dose=>(
-                    <button type="button" key={dose} aria-pressed={apresentacaoAtual===dose} className={'rounded border px-2 py-1 text-xs '+(apresentacaoAtual===dose?'border-primary bg-primary text-primary-foreground':'border-border hover:bg-muted')} onClick={()=>setAtb({nome:nomeBase+(apresentacaoAtual===dose?'':' — '+dose)})}>{dose}</button>
-                  ))}
-                  {apresentacaoAtual&&!opcoes.includes(apresentacaoAtual)&&<span className="rounded border px-2 py-1 text-xs">Registrado: {apresentacaoAtual}</span>}
-                  {!opcoes.length&&<input aria-label={'Apresentação registrada de '+nomeBase} className="min-w-0 flex-1 rounded border bg-background px-2 py-1 text-xs" value={apresentacaoAtual} onChange={e=>setAtb({nome:nomeBase+(e.target.value?' — '+e.target.value:'')})} placeholder="Apresentação disponível"/>}
-                </div>
-              </Field>
-            )}
-            {!comFim&&renal && <details className="rounded-md border border-amber-500/50 bg-amber-500/10 p-1.5 text-[11px]" role="status">
-              <summary className="cursor-pointer font-semibold">{renal.tipo==='ajuste'?'⚠️ Ajuste renal necessário':renal.tipo==='monitorar'?'⚠️ Monitorização renal':'Sem ajuste renal habitual'} · {clearance===null?'ClCr não disponível':clearance.toFixed(1)+' mL/min'} · toque para detalhes</summary>
-              <div className="mt-1 space-y-1">
-                <p>{clearance===null?'Cockcroft-Gault aguardando idade, peso e creatinina.':renal.tipo==='ajuste'?'Revisar dose e intervalo para esta função renal.':'Reavaliar dose e monitorização conforme indicação.'}</p>
-                <p>Hemodiálise intermitente: {renal.hd}</p>
-                <p>TRS contínua (CRRT): avaliar modalidade e efluente. Não aplicar esquema de HD intermitente à CRRT.</p>
-                <a href={RENAL_FONTE} target="_blank" rel="noopener noreferrer" className="underline">Consultar referência UCSF</a>
-              </div>
-            </details>}
+
           </div>
         )
       })}
@@ -169,13 +150,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
   const [sedAberto,setSedAberto]=useState<string>('')
-  const dvaAtivas = DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
   const sedativosAtivos = SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on)
-  const pendenciasDva = s.dvaSim ? [
-    ...(dvaAtivas.length===0?['selecionar DVA']:[]),
-    ...dvaAtivas.flatMap(d=>[!s.dva?.[d.k]?.conc?'concentração de '+d.n:'',!s.dva?.[d.k]?.vazao?'vazão de '+d.n:''].filter(Boolean)),
-    ...(!String(s.lactato||'').trim()?['lactato']:[]),
-  ] : []
   const pendenciasSedo = s.sedoSim ? [
     ...(sedativosAtivos.length===0?['selecionar sedativo']:[]),
     ...sedativosAtivos.flatMap(f=>[!s.sedo?.[f.k]?.conc?'concentração de '+f.n:'',!s.sedo?.[f.k]?.vazao?'vazão de '+f.n:''].filter(Boolean)),
@@ -184,7 +159,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"DVA e choque",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
+    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"Drogas vasoativas",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
       {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><TextInput value={s.dietaVia} onChange={(dietaVia)=>set({dietaVia})} placeholder="Ex.: Enteral, oral, líquido-pastosa, zero" /></Field>
         <Field label="Tipo de dieta"><TextInput value={s.dietaTipo??''} onChange={(dietaTipo)=>set({dietaTipo})} placeholder="Ex.: HAS, DM, nefropata" /></Field>
@@ -232,17 +207,14 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
       {part==="dieta"&&<details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details>}
       {part==="dva"&&<div className="space-y-2 rounded-md border p6-pastel-red p-2">
-        <div className="grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-2 items-start sm:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)] [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" pending={!s.confirmacoes?.dva} value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim,confirmacoes:{...s.confirmacoes,dva:true}} as any)}/>
-          {!s.dvaSim ? <div className="rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div> : <IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="choque"/>}
+          {s.dvaSim ? <div className="flex min-w-0 flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-[1_1_145px] text-xs font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="mt-1 h-9 w-full min-w-0 rounded border bg-background px-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
+            <button type="button" disabled={!dvaSelecionada} className="h-9 shrink-0 rounded bg-primary px-3 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>setDvaAberta(dvaSelecionada)}>+ Adicionar</button>
+          </div> : <div className="min-w-0 rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div>}
         </div>
         {s.dvaSim&&<div className="rounded-md border border-border p-2 space-y-2">
-          <strong className="text-xs">DVA · selecionar, preencher e confirmar</strong>
-          {pendenciasDva.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasDva.join(' · ')} (não obrigatório)</p>}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <select aria-label="Selecionar DVA" className="min-w-0 rounded border bg-background p-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select>
-            <button type="button" disabled={!dvaSelecionada} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>setDvaAberta(dvaSelecionada)}>+ Adicionar</button>
-          </div>
           <div className="p6-dva-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k])||dvaAberta===d.k).map(d=>{
             const inf=s.dva?.[d.k]??{conc:'',vazao:''}
             const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...(p.dva?.[d.k]??{conc:'',vazao:''}),on:true,...patch}}}))
@@ -261,7 +233,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
               </div>}
             </div>
           })}</div>
-          <Grid><Field className="p6-dva-perfusion-field" label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field className="p6-dva-perfusion-field" label={s.dvaSim&&!String(s.lactato||'').trim()?'Lactato * (pendente)':'Lactato'}><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
+          <Grid><Field className="p6-dva-perfusion-field" label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field className="p6-dva-perfusion-field" label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
       </div>}
       {part==="sedacao"&&<div className="space-y-2">
@@ -274,7 +246,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
       <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
-        <summary className="cursor-pointer text-base font-bold leading-snug"><span className="block">Avaliação neurológica</span><span className="mt-1 block text-lg font-extrabold text-violet-950 dark:text-violet-100">{[s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):''].filter(Boolean).join(' · ')||'Não informado'}</span></summary>
+        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica · {[s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):''].filter(Boolean).join(' · ')||'Não informado'}</summary>
         <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
         {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
@@ -420,7 +392,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-emerald-500/60 bg-emerald-50/70 p-2 dark:bg-emerald-950/25">
-          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2">{selecionandoAtb&&<div className="mb-2 space-y-2 rounded border border-border p-2">
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">Marque apenas os antibióticos que deseja encerrar. Os outros permanecerão atuais.</p>

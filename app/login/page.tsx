@@ -1,18 +1,10 @@
 'use client'
 
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useState } from 'react'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import { Activity, Building2, LockKeyhole } from 'lucide-react'
 
 export default function LoginPage() {
-  // Start in preview-safe mode so a preview never flashes a password field
-  // during the first server render; production is decided after hydration.
-  const [localPreview, setLocalPreview] = useState<boolean | null>(null)
-  useEffect(() => {
-    const host = window.location.hostname
-    setLocalPreview(process.env.NODE_ENV !== 'production' || (host.endsWith('.vercel.app') && host !== 'clinica-p6.vercel.app'))
-  }, [])
-  const previewMode = localPreview !== false
   const [hospital, setHospital] = useState('')
   const [profissional, setProfissional] = useState('')
   const [modo, setModo] = useState<'plantao'|'visualizacao'>('plantao')
@@ -25,12 +17,12 @@ export default function LoginPage() {
     setBusy(true)
     setError('')
     const localHospital = hospital.trim()
-    if (previewMode) localStorage.setItem('uti-painel:hospital', localHospital)
+    localStorage.setItem('uti-painel:hospital', localHospital)
     localStorage.setItem('uti-painel:modo', modo)
     if (modo === 'plantao') localStorage.setItem('uti-painel:profissional', profissional.trim())
     else localStorage.removeItem('uti-painel:profissional')
     try {
-      const body = previewMode ? { hospital: localHospital, profissional: profissional.trim(), modo } : { hospital: localHospital, profissional: profissional.trim(), password, modo }
+      const body = { hospital: localHospital, profissional: profissional.trim(), password, modo }
       const r = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -41,7 +33,7 @@ export default function LoginPage() {
         location.replace(new URLSearchParams(location.search).get('next') || '/')
         return
       }
-      setError(previewMode ? 'Informe o hospital para abrir a prévia.' : 'Confira a senha e tente novamente.')
+      setError('Confira a senha e tente novamente.')
     } catch {
       setError('Não foi possível entrar. Tente novamente.')
     }
@@ -77,7 +69,7 @@ export default function LoginPage() {
             Profissional responsável
             <input id="profissional" autoComplete="name" required value={profissional} onChange={e => setProfissional(e.target.value)} placeholder="Digite seu nome" className="mt-2 h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
           </label>}
-          {!previewMode && <label className="block text-sm font-semibold" htmlFor="password">
+          {<label className="block text-sm font-semibold" htmlFor="password">
             Senha de acesso
             <span className="relative mt-2 block">
               <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -85,10 +77,10 @@ export default function LoginPage() {
             </span>
           </label>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <button disabled={busy || !hospital.trim() || (modo==='plantao' && !profissional.trim()) || (!previewMode && !password)} className="h-12 w-full rounded-xl bg-cyan-700 font-bold text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50">
+          <button disabled={busy || !hospital.trim() || (modo==='plantao' && !profissional.trim()) || !password} className="h-12 w-full rounded-xl bg-cyan-700 font-bold text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? 'Entrando…' : 'Entrar no P6'}
           </button>
-          <p className="text-center text-xs text-muted-foreground">{modo==='visualizacao'?'Acesso compartilhado para consulta; alterações ficam bloqueadas.':previewMode?'Prévia · informe o hospital e seu nome para editar.':'Informe os dados de acesso do plantão.'}</p>
+          <p className="text-center text-xs text-muted-foreground">{modo==='visualizacao'?'Acesso compartilhado para consulta; alterações ficam bloqueadas.':'Informe os dados de acesso do plantão.'}</p>
         </div>
       </form>
     </main>

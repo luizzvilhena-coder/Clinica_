@@ -48,11 +48,17 @@ const T = (id: string, label: string, fields: Field[]): Topic => ({
 function resumoTopico(s:LeitoState, topico:Topic):string {
   const id=topico.id;
   if(id==='sedacao')return [s.sedoSim?'Sedação ativa':s.sedoStop?'STOP sedoanalgesia':'',s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s):''].filter(Boolean).join(' · ')||'Não informado';
-  if(id==='suporte')return s.o2Sim?s.o2Interface||'Suporte de O₂ ativo':'Não informado';
-  if(id==='controles')return [s.fc&&'FC '+s.fc,s.pa&&'PA '+s.pa,s.temp&&'T '+s.temp].filter(Boolean).join(' · ')||'Não informado';
+  if(id==='suporte'){
+    const vm=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt');
+    const p=s.vmParametrosP6;
+    const parametros=vm&&p?[p.fio2&&'FiO₂ '+p.fio2+'%',p.peep&&'PEEP '+p.peep,p.volumeCorrente&&'VC '+p.volumeCorrente,p.frequencia&&'FR '+p.frequencia,p.pressaoSuporte&&'PS '+p.pressaoSuporte,p.pressaoInspiratoria&&'Pinsp '+p.pressaoInspiratoria].filter(Boolean):[];
+    return [s.o2Sim?(s.o2Interface||'Suporte de O₂ ativo'):'',vm&&s.vmModo?s.vmModo:'',...parametros].filter(Boolean).join(' · ')||'Não informado';
+  }
+  if(id==='controles')return [s.fc,s.pa,s.temp&&s.temp+' °C',s.fr&&'FR '+s.fr,s.spo2&&'SpO₂ '+s.spo2].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado';
+  if(id==='dieta')return ({venosa:'VENOSA',oral_gavagem:'ORAL / GAVAGEM',ambas:'MISTA'} as Record<string,string>)[s.hidroVia]||'Não informado';
   if(id==='laboratorio')return s.labHistory?.length?`${s.labHistory.length} laboratório(s) salvo(s)`:'Não informado';
   if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)';
-  if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>a.nome).join(', ')||'Não informado';
+  if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(', ')||'Não informado';
   if(id==='dva')return DVAS.filter(d=>s.dva?.[d.k]?.on).map(d=>d.n).join(', ')||'Não informado';
   if(id==='dispositivos')return s.p6Integracoes?.dispositivos?.filter(d=>d.nome&&!d.retirado).map(d=>d.nome).join(', ')||'Não informado';
   if(id==='especialistas')return Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([k])=>k).join(', ')||'Não informado';
@@ -964,7 +970,7 @@ export function GuiaBuscarTodos({
     if (f.tipo === "atb") {
       const arr = (raw as Atb[] | undefined) || [];
       const prev = f.chave === "atbsPrev";
-      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-1"><p className="mb-1 text-[9px] font-bold uppercase text-primary">{f.label}</p>{arr.map((a, j) => <div key={j} className="mb-1 grid grid-cols-2 gap-1"><input defaultValue={a.nome} placeholder="Antibiótico" className="col-span-2 h-6 border bg-background px-1 text-[10px] uppercase" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, nome: e.target.value.toLocaleUpperCase('pt-BR') } : x))}/><input defaultValue={a.data || ''} type="date" title="D1" className="h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, data: e.target.value } : x))}/>{prev ? <input defaultValue={a.fim || ''} type="date" title="Data de finalização" className="h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, fim: e.target.value } : x))}/> : <input defaultValue={a.aprazamento || ''} placeholder="Horário" className="h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, aprazamento: e.target.value } : x))}/>}</div>)}<button type="button" className="border px-1 py-0.5 text-[9px]" onClick={() => gravar(n, f.chave, [...arr, { nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' }])}>+ Adicionar</button></div>;
+      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-1"><p className="mb-1 text-[9px] font-bold uppercase text-primary">{f.label}</p>{arr.map((a, j) => <div key={j} className="mb-1 grid grid-cols-2 gap-1"><input defaultValue={prev?a.nome:a.nome.split(' — ')[0]} placeholder="Antibiótico" className="h-6 min-w-0 border bg-background px-1 text-[10px] uppercase" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, nome: e.target.value.toLocaleUpperCase('pt-BR') } : x))}/><input defaultValue={a.data || ''} type="date" title="Data de início" className="h-6 min-w-0 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, data: e.target.value } : x))}/>{prev&&<input defaultValue={a.fim || ''} type="date" title="Data de finalização" className="col-span-2 h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, fim: e.target.value } : x))}/>}</div>)}<button type="button" className="border px-1 py-0.5 text-[9px]" onClick={() => gravar(n, f.chave, [...arr, { nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' }])}>+ Adicionar</button></div>;
     }
     if (f.tipo === "lab") {
       const parsed = currentLab(s);
