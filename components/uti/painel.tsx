@@ -27,7 +27,7 @@ import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 const TOPICOS_NAVEGACAO_P6=[
-  {id:'1',nome:'Identificação'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Prontuário'},
+  {id:'1',nome:'Identificação'}, {id:'pediatria',nome:'Avaliação pediátrica'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Prontuário'},
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, Dispositivos e Cuidados especiais'}, {id:'6',nome:'Dieta e Hidratação'},
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e Culturas'},
@@ -40,6 +40,7 @@ const TOPICOS_NAVEGACAO_P6=[
 
 const BUSCA_TOPICOS_P6 = [
   { id: '1', label: 'Identificação', aliases: 'nome paciente prontuário nascimento idade sexo alergias antecedentes' },
+  { id: 'pediatria', label: 'Avaliação pediátrica', aliases: 'pediatria pat criança vacina apgar peso cálculo medicamento' },
   { id: 'saps3', label: 'SAPS 3', aliases: 'saps score gravidade' },
   { id: '18', label: 'Prontuário', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
   { id: '2', label: 'Suporte de O₂ e VM', aliases: 'oxigênio o2 o₂ ventilação vm iot tqt' },
