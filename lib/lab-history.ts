@@ -5,10 +5,10 @@ export const LAB_FIELDS = [
   ['ht','HT',/\b(?:hemat[oó]crito|ht)\b/i],
   ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco)\b/i],
   ['plaquetas','PLAQ',/\b(?:plaquetas?|plaq)\b/i],
-  ['creat','CR',/\b(?:creatinina|creat|cr)\b/i],
+  ['creat','CR',/\b(?:creatinina|creat|crea|cra|cre|cr)\b/i],
   // O resumo clínico costuma abreviar ureia como "U". O limite de palavra
   // e a leitura do número seguinte evitam confundir a letra com unidades.
-  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ur|u)\b/i],
+  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ure|ur|u)\b/i],
   ['sodio','NA',/\b(?:s[oó]dio|na)\b/i],
   ['potassio','K',/\b(?:pot[aá]ssio|k)\b/i],
   ['magnesio','MG',/\b(?:magn[eé]sio|mg)\b/i],
@@ -51,7 +51,7 @@ export function parseLabText(text:string):LabValues {
   const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
   const nomesLongos:Partial<Record<LabField,RegExp>>={
     hb:/hemoglobina/i,ht:/hemat[oó]crito/i,leuco:/leuc[oó]citos?/i,plaquetas:/plaquetas?/i,
-    creat:/creatinina/i,ureia:/ureia/i,sodio:/s[oó]dio/i,potassio:/pot[aá]ssio/i,magnesio:/magn[eé]sio/i,
+    creat:/\b(?:creatinina|creat|crea|cra|cre|cr)\b/i,ureia:/\b(?:ureia|ur[eé]ia|ure|ur|u)\b/i,sodio:/s[oó]dio/i,potassio:/pot[aá]ssio/i,magnesio:/magn[eé]sio/i,
     pcr:/prote[ií]na\s+c\s+reativa/i,tfg:/taxa\s+de\s+filtra[cç][aã]o\s+glomerular/i,
   }
   // Laudos completos costumam colocar o resultado várias linhas abaixo do nome.
