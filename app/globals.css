@@ -1234,3 +1234,23 @@
 .p6-nextpep-shell [class~="text-[11px]"] { font-size:12.1px; }
 .p6-nextpep-shell [class~="text-[12px]"] { font-size:13.2px; }
 .p6-nextpep-shell [class~="text-[14px]"] { font-size:15.4px; }
+
+
+/* P6: leitura estável dos sinais vitais e espaço proporcional da hidratação. */
+.p6-nextpep-shell .p6-vital-card > summary {
+ display:grid;
+ grid-template-columns:1.25rem minmax(0,1fr) 1rem;
+ column-gap:.5rem;
+ row-gap:.3rem;
+ align-items:center;
+}
+.p6-nextpep-shell .p6-vital-icon { grid-column:1; grid-row:1; }
+.p6-nextpep-shell .p6-vital-title { grid-column:2; grid-row:1; flex:none; overflow-wrap:normal; word-break:normal; }
+.p6-nextpep-shell .p6-vital-chevron { grid-column:3; grid-row:1; }
+.p6-nextpep-shell .p6-vital-value { grid-column:2 / 4; grid-row:2; max-width:none; text-align:left; overflow-wrap:break-word; line-height:1.3; }
+.p6-nextpep-shell .p6-hydration-grid {
+ grid-template-columns:minmax(100px,1.3fr) minmax(165px,2.8fr) minmax(76px,.9fr) minmax(76px,.9fr);
+}
+@media (max-width:640px) {
+ .p6-nextpep-shell .p6-hydration-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1.7fr); }
+}

@@ -1012,7 +1012,7 @@ export function GuiaBuscarTodos({
       className={
         "p6-ir-para " +
         (paleta === "azul" ? "p6-ir-para-azul " : "p6-ir-para-turquesa ") +
-        "fixed inset-0 z-[10000] flex items-stretch justify-stretch bg-black/60 p-0"
+        "fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4"
       }
       onClick={onFechar}
     >
@@ -1247,10 +1247,10 @@ export function GuiaBuscarTodos({
         role="dialog"
         aria-modal="true"
         aria-label="IR PARA tópicos em todos os leitos"
-        className="flex h-[100dvh] max-h-[100dvh] w-[100vw] max-w-none flex-col overflow-hidden border-2 border-border/90 bg-card shadow-2xl"
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col overflow-hidden rounded-lg border-2 border-border/90 bg-card shadow-2xl"
         style={{
-          width: "100vw",
-          height: "100dvh",
+          width: "calc(100vw - 2rem)",
+          height: "calc(100dvh - 2rem)",
           maxWidth: "none",
           maxHeight: "none",
         }}
