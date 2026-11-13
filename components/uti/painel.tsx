@@ -119,7 +119,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   const pa=snap?.paAfericoes||[],pas=pa.map(x=>x.pas).filter(Number.isFinite),pad=pa.map(x=>x.pad).filter(Number.isFinite)
   const out:BadgeClinicaP6[]=[]
   const fc=faixa(nums('fcAfericoes')),fr=faixa(nums('frAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
-  if(fc||s.fc)out.push({label:'FC '+(fc||s.fc),kind:'controles'})
+  if(fc||s.fc)out.push({label:fc||s.fc,kind:'controles'})
   if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:'PA '+s.pa,kind:'controles'})
   if(fr||s.fr)out.push({label:'FR '+(fr||s.fr),kind:'controles'})
   if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
