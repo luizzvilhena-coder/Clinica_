@@ -370,7 +370,7 @@ export function GuiaBuscarTodos({
     setModoNavegacao("topicos");
   };
   const inicioGesto=(e:React.TouchEvent<HTMLElement>)=>{
-    if(!topicoSelecionado || (e.target as HTMLElement).closest('button,input,select,textarea,[role="slider"],[contenteditable="true"]')){
+    if(!topicoSelecionado || (e.target as HTMLElement).closest('button,input,select,textarea,[role="slider"],[contenteditable="true"],[data-guia-scroll-horizontal]')){
       gestoVoltarRef.current=null;return;
     }
     const toque=e.changedTouches[0];
@@ -591,28 +591,40 @@ export function GuiaBuscarTodos({
         const dataAnterior=historicoLabs[1]?.date||'';
         const ultimaAnterior=(key:keyof typeof labs)=>dataAtual?historicoLabs.find(x=>x.date<dataAtual&&x.values?.[key])?.values?.[key]:undefined;
         const dataBR=(data:string)=>/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data;
+        const visiveis=LAB_FIELDS.filter(([key])=>Boolean(labs[key])||historicoLabs.some(h=>Boolean(h.values?.[key])));
         return <div className="p6-ir-lab space-y-1.5">
-          <div className="overflow-x-auto rounded-md border border-primary/20 bg-background">
-            <table className="w-full min-w-[270px] border-collapse text-left text-[10px]">
+          <div data-guia-scroll-horizontal="true" className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-primary/20 bg-background" aria-label="Laboratório em tabela horizontal, deslize para ver mais exames">
+            <table className="border-collapse whitespace-nowrap text-left text-[11px]" style={{minWidth:Math.max(320,110+visiveis.length*88)+'px'}}>
               <thead className="bg-primary/5 uppercase text-primary">
-                <tr><th className="border-b px-1.5 py-1">Exame</th><th className="border-b px-1.5 py-1">Atual {dataAtual?dataBR(dataAtual):''}</th><th className="border-b px-1.5 py-1">Anterior {dataAnterior?dataBR(dataAnterior):''}</th><th className="border-b px-1 py-1 text-center">Evol.</th></tr>
+                <tr><th className="sticky left-0 z-10 w-[86px] border-b border-r bg-card px-1.5 py-1 text-[10px]">Coleta</th>
+                  {visiveis.map(([chave,rotulo])=><th key={chave} scope="col" className="min-w-[85px] border-b border-border/70 px-2 py-1 text-center font-extrabold uppercase">{rotulo}</th>)}
+                  {!visiveis.length&&<th className="border-b px-2 py-1">Resultados</th>}
+                </tr>
               </thead>
               <tbody>
-                {LAB_FIELDS.filter(([key])=>labs[key]||historicoLabs.some(h=>h.values?.[key])).map(([chave,rotulo])=>{
-                  const anterior=ultimaAnterior(chave);
-                  const valor=labs[chave]||'';
-                  const trend=valor&&anterior?labTrend(valor,anterior):null;
-                  return <tr key={chave} className="border-b border-border/60 last:border-0">
-                    <th className="px-1.5 py-1 font-bold uppercase">{rotulo}</th>
-                    <td className="px-1 py-0.5"><input aria-label={'Laboratório '+rotulo} className="h-6 w-full min-w-12 rounded border border-border/70 bg-card px-1 text-[11px] tabular-nums" value={valor} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/></td>
-                    <td className="px-1 py-1 tabular-nums text-muted-foreground">{anterior||'—'}</td>
-                    <td className="px-1 py-1 text-center font-bold"><span aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'} className={trend==='up'?'text-emerald-600':trend==='down'?'text-red-600':'text-muted-foreground'}>{trend==='up'?'↑':trend==='down'?'↓':trend==='same'?'→':'—'}</span></td>
-                  </tr>
-                })}
-                {!LAB_FIELDS.some(([key])=>labs[key]||historicoLabs.some(h=>h.values?.[key]))&&<tr><td colSpan={4} className="p-2 text-center text-muted-foreground">Nenhum exame registrado.</td></tr>}
+                <tr className="border-b border-border/60">
+                  <th scope="row" className="sticky left-0 z-10 border-r border-border/60 bg-card px-1.5 py-1 align-middle text-[10px] font-bold">Atual{dataAtual?<span className="block text-[9px] font-normal text-muted-foreground">{dataBR(dataAtual)}</span>:null}</th>
+                  {visiveis.map(([chave,rotulo])=>{
+                    const valor=labs[chave]||'';
+                    const anterior=ultimaAnterior(chave);
+                    const trend=valor&&anterior?labTrend(valor,anterior):null;
+                    return <td key={chave} className="min-w-[85px] px-1.5 py-1 text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        <input aria-label={'Laboratório '+rotulo} className="h-7 w-[7ch] min-w-0 rounded border border-border/70 bg-card px-1 text-center text-xs tabular-nums" value={valor} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/>
+                        <span aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'} className={'shrink-0 text-sm font-bold '+(trend==='up'?'text-emerald-600':trend==='down'?'text-red-600':'text-muted-foreground')}>{trend==='up'?'↑':trend==='down'?'↓':trend==='same'?'→':''}</span>
+                      </div>
+                    </td>;
+                  })}
+                  {!visiveis.length&&<td className="px-2 py-2 text-center text-[10px] text-muted-foreground">Nenhum exame registrado.</td>}
+                </tr>
+                {historicoLabs.length>1&&<tr>
+                  <th scope="row" className="sticky left-0 z-10 border-r border-border/60 bg-card px-1.5 py-1 text-[10px] font-bold">Anterior<span className="block text-[9px] font-normal text-muted-foreground">{dataBR(dataAnterior)}</span></th>
+                  {visiveis.map(([chave])=><td key={chave} className="px-1.5 py-1 text-center text-[11px] tabular-nums text-muted-foreground">{ultimaAnterior(chave)||'—'}</td>)}
+                </tr>}
               </tbody>
             </table>
           </div>
+          {visiveis.length>3&&<p className="text-[9px] text-muted-foreground">Deslize a tabela para os lados para ver os demais exames.</p>}
           <details className="rounded border border-border/70 p-1 text-[10px]"><summary className="cursor-pointer font-bold uppercase">Preencher outros analitos</summary>
             <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
               {LAB_FIELDS.filter(([key])=>!labs[key]).map(([key,label])=><label key={key} className="flex min-w-0 items-center gap-1 rounded border bg-background p-1 text-[10px]"><span className="min-w-0 shrink-0 font-bold">{label}</span><input aria-label={'Preencher '+label} className="h-6 min-w-0 flex-1 rounded border bg-card px-1" value={labs[key]||''} onChange={e=>editarLab(key,label,e.target.value)}/></label>)}
@@ -1494,13 +1506,25 @@ export function GuiaBuscarTodos({
             </div>
           )}
         </div>
-        {/* Controles flutuantes acessíveis com a mão direita, sem uma barra fixa no fim dos leitos. */}
-        <div data-guia-acoes-flutuantes="true" className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] right-2 z-50 flex max-w-[calc(100%-1rem)] justify-end">
-          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-primary/35 bg-card/95 p-1.5 shadow-2xl backdrop-blur-sm">
-            {topicoSelecionado&&<button type="button" onClick={voltarAosTopicos} aria-label="Voltar à lista de tópicos" className="min-h-10 rounded-lg bg-primary px-3 py-2 text-[11px] font-extrabold uppercase text-primary-foreground shadow-sm">← Voltar aos tópicos</button>}
-            <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="min-h-10 rounded-lg border border-primary/40 bg-background px-3 py-2 text-[11px] font-bold uppercase text-primary">{topicoSelecionado?'Fechar':'× Fechar resumo'}</button>
-          </div>
-        </div>
+        {/* Popup independente: fora do contexto de empilhamento dos números e leitos. */}
+        {createPortal(
+          <div
+            data-guia-acoes-flutuantes="true"
+            role="group"
+            aria-label="Controles flutuantes do resumo por tópico"
+            className="pointer-events-none fixed right-3 z-[11000] flex max-w-[calc(100vw-1.5rem)] justify-end"
+            style={{bottom:'calc(env(safe-area-inset-bottom) + 5rem)'}}
+            onClick={e=>e.stopPropagation()}
+            onTouchStart={e=>e.stopPropagation()}
+            onTouchEnd={e=>e.stopPropagation()}
+          >
+            <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-xl border border-primary/35 bg-card/95 p-1.5 shadow-2xl backdrop-blur-sm">
+              {topicoSelecionado&&<button type="button" onClick={voltarAosTopicos} aria-label="Voltar à lista de tópicos" className="min-h-10 rounded-lg bg-primary px-3 py-2 text-[11px] font-extrabold uppercase text-primary-foreground shadow-sm">← Voltar aos tópicos</button>}
+              <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="min-h-10 rounded-lg border border-primary/40 bg-background px-3 py-2 text-[11px] font-bold uppercase text-primary">{topicoSelecionado?'Fechar':'× Fechar resumo'}</button>
+            </div>
+          </div>,
+          document.body
+        )}
       </section>
     </div>,
     document.body,

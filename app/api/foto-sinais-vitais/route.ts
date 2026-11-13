@@ -64,3 +64,22 @@ export async function GET(req:NextRequest){
   })
  }catch(e){return falha(e instanceof Error?e.message:'Erro ao abrir foto.',500)}
 }
+
+
+export async function DELETE(req:NextRequest){
+ try{
+  const {numero:rawNumero,id,nomeCompleto,dataNascimento}=await req.json()
+  const numero=Number(rawNumero)
+  if(!numeroValido(numero)||typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)||typeof nomeCompleto!=='string'||typeof dataNascimento!=='string')
+   return falha('Dados da foto inválidos.',400)
+  const {db,paciente}=await obterPaciente(req,numero)
+  if(!paciente||norm(paciente.nomeCompleto)!==norm(nomeCompleto)||paciente.dataNascimento!==dataNascimento)
+   return falha('O paciente do leito mudou. Confira o prontuário antes de excluir.',409)
+  const foto=Array.isArray(paciente.fotosSinaisVitais)?paciente.fotosSinaisVitais.find(item=>item?.id===id):undefined
+  if(!foto||!/^controles\/\d{4}\/[0-9a-f-]+\.(?:jpg|png|webp|heic|heif)$/i.test(foto.caminho))
+   return falha('Foto não encontrada no histórico deste paciente.',404)
+  const {error}=await db.storage.from(BUCKET).remove([foto.caminho])
+  if(error)throw error
+  return NextResponse.json({excluida:true,id},{headers:{'Cache-Control':'no-store'}})
+ }catch(e){return falha(e instanceof Error?e.message:'Erro ao excluir foto.',500)}
+}

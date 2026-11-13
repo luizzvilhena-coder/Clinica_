@@ -13,6 +13,7 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
  const arquivoRef=useRef<HTMLInputElement>(null)
  const [data,setData]=useState(hoje)
  const [enviando,setEnviando]=useState(false)
+ const [excluindoId,setExcluindoId]=useState<string|null>(null)
  const [mensagem,setMensagem]=useState('')
  const [erro,setErro]=useState('')
  const [selecionada,setSelecionada]=useState<string|null>(null)
@@ -47,6 +48,23 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
   }catch(e){setErro(e instanceof Error?e.message:'Erro ao salvar a foto.')}
   finally{setEnviando(false)}
  }
+ const excluir=async(foto:Foto)=>{
+  if(!numero||excluindoId||enviando)return
+  if(!window.confirm('Excluir permanentemente esta foto de '+dataBR(foto.data)+'? As outras fotos e registros permanecerão intactos.'))return
+  setErro('');setMensagem('');setExcluindoId(foto.id)
+  try{
+   const resp=await fetch('/api/foto-sinais-vitais',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,id:foto.id,nomeCompleto:s.nomeCompleto,dataNascimento:s.dataNascimento}),cache:'no-store'})
+   const json=await resp.json().catch(()=>({}))
+   if(!resp.ok)throw Error(String(json.error||'Não foi possível excluir a foto.'))
+   update(atual=>({...atual,fotosSinaisVitais:(atual.fotosSinaisVitais||[]).filter(item=>item.id!==foto.id)}))
+   if(selecionada===foto.id)setSelecionada(null)
+   if(confirmarSalvamento){
+    const ok=await confirmarSalvamento(atual=>!(atual.fotosSinaisVitais||[]).some(item=>item.id===foto.id))
+    setMensagem(ok?'Foto excluída e histórico atualizado no banco.':'Arquivo excluído, mas a atualização do histórico ainda não foi confirmada. Use Salvar prontuário.')
+   }else setMensagem('Arquivo excluído. Confira o salvamento do prontuário.')
+  }catch(e){setErro(e instanceof Error?e.message:'Erro ao excluir foto.')}
+  finally{setExcluindoId(null)}
+ }
  return <section aria-label="Fotos dos sinais vitais" className="mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2">
   <div className="flex flex-wrap items-center justify-between gap-2">
    <div className="min-w-0"><strong className="text-xs font-extrabold uppercase text-primary">Fotos salvas dos sinais vitais</strong><p className="text-[10px] text-muted-foreground">Somente imagem e data · sem leitura por IA</p></div>
@@ -60,9 +78,12 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
   <details className="mt-2 rounded-md border border-border/70 bg-card">
    <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase">Histórico de fotos ({ordenadas.length})</summary>
    <div className="max-h-48 space-y-1 overflow-y-auto border-t p-1.5">
-    {ordenadas.length?ordenadas.map((foto,i)=><button type="button" key={foto.id} className="flex w-full items-center gap-2 rounded border border-border/60 bg-background px-2 py-1.5 text-left text-[11px] hover:border-primary" onClick={()=>setSelecionada(foto.id)}><ImageIcon size={15} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">Foto {i+1} · {dataBR(foto.data)}</span><span className="text-[9px] text-primary">Abrir</span></button>):<p className="p-2 text-[11px] text-muted-foreground">Nenhuma foto salva para este paciente.</p>}
+    {ordenadas.length?ordenadas.map((foto,i)=><div key={foto.id} className="flex w-full items-center gap-1.5 rounded border border-border/60 bg-background p-1 text-[11px]">
+     <button type="button" disabled={Boolean(excluindoId)} className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-primary/5 disabled:opacity-50" onClick={()=>setSelecionada(foto.id)}><ImageIcon size={15} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">Foto {i+1} · {dataBR(foto.data)}</span><span className="text-[9px] font-semibold text-primary">Abrir</span></button>
+     <button type="button" disabled={Boolean(excluindoId)||enviando} aria-label={'Excluir foto de '+dataBR(foto.data)} onClick={()=>void excluir(foto)} className="min-h-8 shrink-0 rounded border border-red-500/40 px-2 text-[10px] font-bold text-red-700 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-300">{excluindoId===foto.id?'Excluindo...':'Excluir'}</button>
+    </div>):<p className="p-2 text-[11px] text-muted-foreground">Nenhuma foto salva para este paciente.</p>}
    </div>
   </details>
-  {fotoAberta&&numero&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label={'Foto dos sinais vitais de '+dataBR(fotoAberta.data)} className="fixed inset-0 z-[16000] flex flex-col items-center justify-center bg-black/90 p-3" onClick={()=>setSelecionada(null)}><div className="mb-2 flex w-full max-w-4xl items-center justify-between gap-2 text-white"><strong className="text-sm">SINAIS VITAIS · {dataBR(fotoAberta.data)}</strong><button type="button" aria-label="Fechar foto" onClick={()=>setSelecionada(null)} className="inline-flex items-center gap-1 rounded border border-white/50 px-3 py-2 text-xs font-bold"><X size={16}/>Fechar</button></div><img src={`/api/foto-sinais-vitais?numero=${numero}&id=${encodeURIComponent(fotoAberta.id)}`} alt={'Foto dos sinais vitais em '+dataBR(fotoAberta.data)} className="max-h-[85dvh] max-w-full object-contain" onClick={e=>e.stopPropagation()}/></div>,document.body)}
+  {fotoAberta&&numero&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label={'Foto dos sinais vitais de '+dataBR(fotoAberta.data)} className="fixed inset-0 z-[16000] flex flex-col items-center justify-center bg-black/90 p-3" onClick={()=>setSelecionada(null)}><div className="mb-2 flex w-full max-w-4xl items-center justify-between gap-2 text-white"><strong className="text-sm">SINAIS VITAIS · {dataBR(fotoAberta.data)}</strong><div className="flex items-center gap-1.5"><button type="button" disabled={Boolean(excluindoId)} aria-label="Excluir foto aberta" onClick={()=>void excluir(fotoAberta)} className="rounded border border-red-300/70 px-3 py-2 text-xs font-bold text-red-100 disabled:opacity-50">{excluindoId===fotoAberta.id?'Excluindo...':'Excluir foto'}</button><button type="button" aria-label="Fechar foto" onClick={()=>setSelecionada(null)} className="inline-flex items-center gap-1 rounded border border-white/50 px-3 py-2 text-xs font-bold"><X size={16}/>Fechar</button></div></div><img src={`/api/foto-sinais-vitais?numero=${numero}&id=${encodeURIComponent(fotoAberta.id)}`} alt={'Foto dos sinais vitais em '+dataBR(fotoAberta.data)} className="max-h-[85dvh] max-w-full object-contain" onClick={e=>e.stopPropagation()}/></div>,document.body)}
  </section>
 }
