@@ -120,14 +120,13 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   const out:BadgeClinicaP6[]=[]
   const fc=faixa(nums('fcAfericoes')),fr=faixa(nums('frAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
   if(fc||s.fc)out.push({label:fc||s.fc,kind:'controles'})
-  if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:'PA '+s.pa,kind:'controles'})
+  if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:s.pa,kind:'controles'})
   if(fr||s.fr)out.push({label:'FR '+(fr||s.fr),kind:'controles'})
   if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
   if(temp||s.temp)out.push({label:'T '+(temp||s.temp),kind:'controles'})
   if(glicemia||s.glicemiaValor)out.push({label:'Glicemia '+(glicemia||s.glicemiaValor),kind:'controles'})
   const du=s.svdDebito||s.p6Integracoes?.diureseMl
-  if(du)out.push({label:'DU '+du+(s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''),kind:'controles'})
-  if(s.balanco)out.push({label:'BH '+s.balanco,kind:'controles'})
+  if(du||s.balanco)out.push({label:[du?'DU '+du+(s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''):'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · '),kind:'controles'})
   return out.slice(0,7)
  }
  if(id==='8'){
@@ -150,7 +149,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
       return valor?'RASS '+valor:'RASS profundo'
     }
     if(item.k==='dor_bps')return s.bps?'BPS '+s.bps:'BPS >3'
-    if(item.k==='dist_hemato'&&s.hb)return 'Hb ↓ '+s.hb
+    if(item.k==='dist_hemato'&&s.hb)return 'Hb ↓ '+s.hb+(s.ht?' · Ht '+s.ht:'')
     if(item.k==='disglicemia'&&s.glicemiaValor)return 'Glicemia '+s.glicemiaValor
     if(item.k==='leuco'&&detalhe){
       return detalhe.replace(/Leucócitos/,'Leuco').replace(/\/mm³/g,'').replace(/em ascensão/g,'↑').replace(/em redução/g,'↓').replace(/estável/g,'→').replace(/\s+—\s+/g,' ')
@@ -797,7 +796,7 @@ export function Painel() {
       <header ref={cabecalhoRef} className="p6-header sticky top-0 z-40 w-full overflow-hidden text-white shadow-lg">
         <div className="mx-auto w-full max-w-none px-2 py-0.5 sm:px-3 sm:py-2.5 lg:px-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
               <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
@@ -821,15 +820,8 @@ export function Painel() {
               {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-white/15 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
               <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
             </div>
-          </div>
-          <div className="mt-0.5 space-y-1 sm:hidden">
-  <div className="flex min-w-0 items-center justify-between gap-2">
-    <div className="min-w-0 flex-1">
-      <p className="truncate text-[10px] font-semibold leading-tight text-emerald-50/95">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p>
-      <p className="truncate text-[9px] font-medium leading-tight text-emerald-50/90">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"}{plantao.turno?" · "+plantao.turno:""} · {relogioLocal||"—"}</p>
-    </div>
-  </div>
-  <div className="grid w-full grid-cols-7 gap-1">
+  <div className="ml-auto min-w-0 flex-1 sm:hidden">
+  <div className="grid w-full grid-cols-7 gap-0.5">
     <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-9 min-w-0 rounded-md border border-white/30 bg-white/15 px-1 text-[9px] font-bold leading-none text-white">{opcoesAbertas?"Fechar":"Opções"}</button>
     <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem("uti-painel:theme", next?"dark":"light"); document.documentElement.classList.toggle("dark",next); document.documentElement.classList.toggle("light",!next) }} className="h-9 min-w-0 rounded-md border border-white/25 bg-white/10 px-1 text-[9px] font-bold text-white" aria-label={darkMode?"Ativar modo claro":"Ativar modo noturno"} title={darkMode?"Modo claro":"Modo noturno"}>{darkMode?"☀":"☾"}</button>
     <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul")} className="h-9 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[9px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option></select>
@@ -839,6 +831,7 @@ export function Painel() {
     <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-9 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-1 text-[9px] font-bold text-white disabled:opacity-60">Sair</button>
   </div>
 </div>
+          </div>          
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
