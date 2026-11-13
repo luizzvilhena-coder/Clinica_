@@ -212,9 +212,9 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       const viaJaInformada=codigosVia.some(codigo=>new RegExp(`\\b${codigo}\\b`,'i').test(conteudo))
       const apresentacaoJaNoTexto=!!detalhes?.apresentacao&&!!prefixoComApresentacao(conteudo,detalhes.apresentacao)
       const quantidade=detalhes?.quantidade?`${detalhes.quantidade} ${apresentacaoJaNoTexto?'unidade(s)':detalhes.apresentacao||'unidade(s)'}`:apresentacaoJaNoTexto?'':detalhes?.apresentacao||''
-      const textoManualComposto=item.index!==undefined&&!item.sourceText&&apresentacaoJaNoTexto
-      const orientacoes=textoManualComposto?[]:[detalhes?.dose?.trim()?detalhes.dose.trim():'',quantidade,detalhes?.via&&!viaJaInformada?detalhes.via:'',detalhes?.diluicao?.trim()?`+ ${detalhes.diluicao.trim()}`:'',detalhes?.aprazamento,detalhes?.modoAdministracao?.trim()?`— ${detalhes.modoAdministracao.trim()}`:'',...sufixos].filter(Boolean)
-      const textoFinal=textoManualComposto?item.texto.trim():[conteudo.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),...orientacoes].join(' ')
+      const textoManual=item.index!==undefined&&!item.sourceText
+      const orientacoes=textoManual?[]:[detalhes?.dose?.trim()?detalhes.dose.trim():'',quantidade,detalhes?.via&&!viaJaInformada?detalhes.via:'',detalhes?.diluicao?.trim()?`+ ${detalhes.diluicao.trim()}`:'',detalhes?.aprazamento,detalhes?.modoAdministracao?.trim()?`— ${detalhes.modoAdministracao.trim()}`:'',...sufixos].filter(Boolean)
+      const textoFinal=textoManual?item.texto.trim():[conteudo.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),...orientacoes].join(' ')
       return {texto:textoFinal,origem:item.origem==='topico'?'tópico':'adicionada',index:item.index,sourceText:item.sourceText,editado,visivelNaLista:visivel(item.texto)&&semOcultos(item.texto),semSOSACM}
     })
     .filter(item=>item.texto)
@@ -222,10 +222,11 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   // A edição feita na linha azul também é a versão enviada ao PDF.
   const todos=todosVisual.map(item=>item.texto).filter(Boolean)
   const abrirEditorPdf=()=>{
-    const linhas=todosComMarcadores.map(item=>{
-      const apresentacao=item.index!==undefined&&!item.sourceText?s.prescManualDetalhes?.[String(item.index)]?.apresentacao||'':''
-      return apresentacao&&prefixoComApresentacao(item.texto,apresentacao)?item.texto.trim():formatarLinhaPrescricaoPdf(item.texto)
-    })
+    const linhas=todosComMarcadores.map(item=>
+      item.index!==undefined&&!item.sourceText
+        ? item.texto.trim()
+        : formatarLinhaPrescricaoPdf(item.texto)
+    )
     setItensPdfDraft(ordenarItensPrescricaoPdf(linhas))
     setPdfEditorAberto(true)
   }
@@ -371,7 +372,6 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
               const detalheKey=`manual-${i}`
               const aberto=!!detalhesAbertos[detalheKey]
               const prefixo=prefixoComApresentacao(value,detalhes.apresentacao||'')
-              const resumo=[detalhes.quantidade?`${detalhes.quantidade}${detalhes.apresentacao?' '+detalhes.apresentacao:' un.'}`:detalhes.apresentacao,detalhes.via,detalhes.diluicao,detalhes.aprazamento,detalhes.modoAdministracao?.trim()?`Modo: ${detalhes.modoAdministracao.trim().slice(0,24)}${detalhes.modoAdministracao.trim().length>24?'…':''}`:''].filter(Boolean).join(' · ')||'Definir aprazamento e via'
               return <li key={i} className="p6-prescricao-manual-item flex flex-wrap items-center gap-1 rounded-md border border-border/60 px-1.5 py-1">
                 <span className="w-5 shrink-0 text-right text-[10px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span>
                 <div className="min-w-0 flex-[1_1_180px]">
@@ -394,9 +394,14 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
                     })} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione medicamento e apresentação" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/>
                   )}
                 </div>
-                {value.trim()&&<><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como SOS`} checked={!!s.prescManualMarcadores?.[String(i)]?.sos} onChange={e=>atualizarMarcadorManual(i,'sos',e.target.checked)}/>SOS</label><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como ACM`} checked={!!s.prescManualMarcadores?.[String(i)]?.acm} onChange={e=>atualizarMarcadorManual(i,'acm',e.target.checked)}/>ACM</label><button type="button" aria-expanded={aberto} title={resumo} aria-label={`Editar aprazamento e via da medicação ${i+1}`} className="shrink-0 rounded border border-primary/40 px-1.5 py-1 text-[10px] font-semibold leading-tight text-primary" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:!v[detalheKey]}))}>Aprazamento e via {aberto?'▴':'▾'}</button></>}
+                {value.trim()&&<button type="button" aria-expanded={aberto} aria-label={`Editar aprazamento e via da medicação ${i+1}`} className="shrink-0 rounded border border-primary/40 px-1.5 py-1 text-[10px] font-semibold leading-tight text-primary" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:!v[detalheKey]}))}>Aprazamento e via {aberto?'▴':'▾'}</button>}
                 {value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-1.5 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}
                 {value.trim()&&aberto&&<div className="grid w-full grid-cols-1 gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">
+                  <div className="flex flex-wrap gap-2 sm:col-span-2">
+                    <label className="flex items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como SOS`} checked={!!s.prescManualMarcadores?.[String(i)]?.sos} onChange={e=>atualizarMarcadorManual(i,'sos',e.target.checked)}/>SOS</label>
+                    <label className="flex items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como ACM`} checked={!!s.prescManualMarcadores?.[String(i)]?.acm} onChange={e=>atualizarMarcadorManual(i,'acm',e.target.checked)}/>ACM</label>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground sm:col-span-2">A linha manual e o PDF usam somente o texto digitado. Se quiser imprimir SOS, via ou horários, escreva no complemento livre.</p>
                   <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Aprazamento
                     <select aria-label={`Aprazamento do item ${i+1}`} value={detalhes.aprazamento||''} onChange={e=>atualizarDetalheManual(i,'aprazamento',e.target.value)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"><option value="">Selecionar</option>{APRAZAMENTOS_PRESCRICAO.map(opcao=><option key={opcao}>{opcao}</option>)}</select>
                   </label>
