@@ -131,7 +131,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  }
  if(id==='8'){
   const labs=currentLab(s),ordem=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','inr','tp','ttpa','pas','amilase','gamaGt','pcr'],mapa=new Map(LAB_FIELDS.map(([key,label])=>[key,label]))
-  return ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,8).map(key=>({label:String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs],kind:'laboratorio' as const}))
+  const valores=ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,8).map(key=>String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs]);const coleta=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;return valores.length?[{label:[coleta?dataAtbP6(coleta):'',...valores].filter(Boolean).join(' | '),kind:'laboratorio' as const}]:[]
  }
  if(id==='17')return (s.examesImagem||[]).filter(x=>x?.tipo?.trim()||x?.laudo?.trim()).slice(-4).map(x=>({label:[x.tipo||'Imagem',x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'imagem' as const}))
  if(id==='11'){
@@ -177,10 +177,10 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   const novos=integrados.map(item=>{
    const nome=item.nome.trim()
    const local=contagem.get(nome)!>1?item.local?.trim():''
-   return [nome,local].filter(Boolean).join(' · ')
+   return [nome,local,item.data?dataAtbP6(item.data):''].filter(Boolean).join(' · ')
   })
   const legados=[
-   s.cvcSim?'CVC':'',s.sngSim?'SNG':'',s.svdSim?'SVD':'',
+   s.cvcSim?'CVC'+(s.cvcImplante?' '+dataAtbP6(s.cvcImplante):''):'',s.sngSim?'SNG'+(s.sngImplante?' '+dataAtbP6(s.sngImplante):''):'',s.svdSim?'SVD'+(s.svdImplante?' '+dataAtbP6(s.svdImplante):''):'',
    s.o2Sim&&s.o2Interface==='iot'?'TOT':'',s.o2Interface==='tqt'?'TQT':'',
    ...(s.drenoSim&&s.drenos?.length?s.drenos.filter(Boolean):[]),
    ...(s.outrosDispositivosSim?(s.outrosDispositivos||[]).filter(Boolean):[])
