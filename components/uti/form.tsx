@@ -312,9 +312,10 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
   const [selected,setSelected]=useState('')
   const [activeIndex,setActiveIndex]=useState(0)
   const listId=useId()
-  const q=value.trim().toLowerCase()
-  const exact=options.some(x=>x.toLowerCase()===q)
-  const filtered=focused && q && !exact && value!==selected ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,8) : []
+  const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+  const q=normalize(value.trim())
+  const exact=options.some(x=>normalize(x)===q)
+  const filtered=focused && q && !exact && value!==selected ? options.filter(x=>normalize(x).includes(q)).slice(0,8) : []
   const choose=(option:string)=>{
     onChange(option)
     setSelected(option)
@@ -337,10 +338,10 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
           // pula para o próximo campo enquanto o usuário escolhe o remédio.
           e.preventDefault()
           e.stopPropagation()
-          const query=e.currentTarget.value.trim().toLocaleLowerCase('pt-BR')
+          const query=normalize(e.currentTarget.value.trim())
           if(!query)return
-          const sugestoes=options.filter(option=>option.toLocaleLowerCase('pt-BR').includes(query)).slice(0,8)
-          const match=sugestoes[activeIndex]||sugestoes[0]||options.find(option=>option.toLocaleLowerCase('pt-BR')===query)||options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(query))||options.find(option=>option.toLocaleLowerCase('pt-BR').includes(query))
+          const sugestoes=options.filter(option=>normalize(option).includes(query)).slice(0,8)
+          const match=sugestoes[activeIndex]||sugestoes[0]||options.find(option=>normalize(option)===query)||options.find(option=>normalize(option).startsWith(query))||options.find(option=>normalize(option).includes(query))
           if(match)choose(match)
           return
         }

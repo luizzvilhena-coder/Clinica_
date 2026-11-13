@@ -213,7 +213,12 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const aoAbrir=(e:Event)=>{
       const topic=e.target
       if(!(topic instanceof HTMLDetailsElement)||!topic.open||!topic.id.startsWith(`leito-${numero}-topico-`))return
-      window.requestAnimationFrame(()=>topic.scrollIntoView({behavior:'smooth',block:'start',inline:'nearest'}))
+      window.requestAnimationFrame(()=>{
+        const cabecalho=document.querySelector<HTMLElement>('.p6-header')?.getBoundingClientRect().bottom??0
+        const barra=document.querySelector<HTMLElement>('nav[aria-label="Selecionar paciente"]')?.getBoundingClientRect().bottom??0
+        const topo=window.scrollY+topic.getBoundingClientRect().top-Math.max(cabecalho,barra)-16
+        window.scrollTo({top:Math.max(0,topo),behavior:'smooth'})
+      })
     }
     root.addEventListener('toggle',aoAbrir,true)
     return()=>root.removeEventListener('toggle',aoAbrir,true)

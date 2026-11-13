@@ -121,11 +121,11 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   const itens=[...novos,...legados].filter(label=>{const chave=label.trim().toLocaleLowerCase('pt-BR');if(!chave||vistos.has(chave))return false;vistos.add(chave);return true})
   return itens.map(label=>({label,kind:'dispositivos' as const}))
  }
- if(id==='2'){
-  if(!s.o2Sim)return [{label:s.o2Interface==='tqt'?'TQT · ar ambiente':'Ar ambiente',kind:'oxigenio' as const}]
+  if(id==='2'){
+  if(!s.o2Sim)return [{label:s.o2Interface==='tqt'?'Traqueostomia':'Ar ambiente',kind:'oxigenio' as const}]
   const via=s.o2Interface==='iot'?'TOT':s.o2Interface==='tqt'?'TQT':s.o2Interface||'O₂ suplementar'
   const vm=s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado
-  const label=vm?`${via} + VM${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Litros?.trim()&&['MNR','Cateter Nasal','Cateter nasal de alto fluxo','Máscara de Venturi','tqt'].includes(s.o2Interface)?`${via} · ${s.o2Litros} L/min${s.o2FiO2&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?` · FiO₂ ${s.o2FiO2}%`:''}`:via
+  const label=vm?`Ventilação mecânica · ${via}${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Interface==='tqt'?`Traqueostomia · suporte de O₂${s.o2Litros?.trim()?' · '+s.o2Litros+' L/min':''}`:s.o2Litros?.trim()&&['MNR','Cateter Nasal','Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?`${via} · suporte de O₂ · ${s.o2Litros} L/min${s.o2FiO2&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?` · FiO₂ ${s.o2FiO2}%`:''}`:via
   return [{label,kind:'oxigenio' as const}]
  }
  if(id==='6'){
@@ -174,7 +174,7 @@ export function Painel() {
   const [hospital,setHospital] = useState('')
   const [profissional,setProfissional] = useState('')
   const [somenteLeitura,setSomenteLeitura] = useState(false)
-  const [paleta,setPaleta] = useState<'turquesa'|'azul'>('turquesa')
+  const [paleta,setPaleta] = useState<'turquesa'|'azul'>('azul')
   const [metaErro,setMetaErro]=useState(false)
   const [salvandoTudo,setSalvandoTudo]=useState(false)
   const [avisoSalvamento,setAvisoSalvamento]=useState('')
@@ -215,7 +215,7 @@ export function Painel() {
   }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
-  const [escala, setEscala] = useState(70)
+  const [escala, setEscala] = useState(50)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
@@ -387,8 +387,8 @@ export function Painel() {
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
     setProfissional(localStorage.getItem('uti-painel:profissional')||'')
     setSomenteLeitura(localStorage.getItem('uti-painel:modo')==='visualizacao')
-    const savedPalette=localStorage.getItem('uti-painel:palette')
-    if(savedPalette==='azul'||savedPalette==='turquesa')setPaleta(savedPalette)
+    // A escolha manual vale durante a sessão; cada abertura começa em azul.
+    setPaleta('azul')
     setModoLeitos('navegacao')
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
     const cookieSetor=document.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith('app_setor_p6='))?.split('=').slice(1).join('=')
@@ -399,9 +399,8 @@ export function Painel() {
     // Use light mode on first visit; respect an explicit dark choice afterwards.
     const dark = savedTheme === 'dark'
     setDarkMode(dark)
-    const savedScale = Number(localStorage.getItem('uti-painel:escala'))
-    if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
-    else setEscala(window.matchMedia('(max-width: 639px)').matches ? 60 : window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
+    // O zoom inicial acompanha o dispositivo, sem herdar um valor antigo.
+    setEscala(window.matchMedia('(max-width: 639px)').matches ? 50 : window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
@@ -436,8 +435,8 @@ export function Painel() {
     const timer=window.setInterval(()=>{if(!['INPUT','SELECT'].includes(document.activeElement?.tagName||''))void pull()},2000)
     return()=>{active=false;window.clearInterval(timer)}
   },[])
-  const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
-  const alterarPaleta = (valor:'turquesa'|'azul') => { setPaleta(valor); localStorage.setItem('uti-painel:palette', valor) }
+  const alterarEscala = (valor: number) => { setEscala(valor) }
+  const alterarPaleta = (valor:'turquesa'|'azul') => { setPaleta(valor) }
 
 
   // Envia um único pedido para cada leito, esperando confirmação real.
@@ -550,7 +549,11 @@ export function Painel() {
   }
   const deslizarPara = (n: number) => {
     const faixa = carrosselRef.current
-    if(modoLeitos!=='horizontal'){document.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)?.scrollIntoView({behavior:'smooth',block:'start'});return}
+    if(modoLeitos!=='horizontal'){
+      const coluna=document.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
+      if(coluna){const barra=barraLeitosRef.current?.getBoundingClientRect().bottom??cabecalhoRef.current?.getBoundingClientRect().bottom??0;window.scrollTo({top:Math.max(0,window.scrollY+coluna.getBoundingClientRect().top-barra-16),behavior:'smooth'})}
+      return
+    }
     const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
     if (!faixa || !coluna) return
     // Measure both elements in the same coordinate system (works with CSS zoom).
@@ -612,8 +615,9 @@ export function Painel() {
       window.requestAnimationFrame(()=>{
         // Mantém a faixa do título do leito visível no celular, sem colar o
         // conteúdo aberto no topo da janela.
-        const topoVisivel=window.matchMedia('(max-width: 639px)').matches?72:16
-        const alvoTop=destino.getBoundingClientRect().top+window.scrollY-topoVisivel
+        const barra=barraLeitosRef.current?.getBoundingClientRect().bottom??cabecalhoRef.current?.getBoundingClientRect().bottom??0
+        const topoVisivel=window.matchMedia('(max-width: 639px)').matches?barra+16:16
+        const alvoTop=alvo.getBoundingClientRect().top+window.scrollY-topoVisivel
         window.scrollTo({top:Math.max(0,alvoTop),behavior:'smooth'})
         window.setTimeout(()=>destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true}),120)
       })
@@ -840,7 +844,7 @@ export function Painel() {
             {leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-2 lg:space-y-4">
               <div className="p6-resumo-identity rounded-md border bg-muted/30 p-2 lg:p-4 text-xs"><div className="font-bold">LEITO {String(leitoSelecionado).padStart(2,'0')}{Object.keys(alertasTopicosP6(resumo)).length>0&&<span title="Há informações a revisar" className="ml-1 text-red-600">*</span>}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="p6-resumo-clinical-grid grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 [&>*]:min-w-0 [&_*]:break-words">
-                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>Diurese</b> {resumo.svdDebito?resumo.svdDebito+' ml':resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}</p></div>
+                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>DU</b> {resumo.svdDebito?`${resumo.svdDebito} ml${resumo.p6Integracoes?.diureseHoras?` / ${resumo.p6Integracoes.diureseHoras}h`:''}`:resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}</p></div>
               <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key}>{label} {values[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">

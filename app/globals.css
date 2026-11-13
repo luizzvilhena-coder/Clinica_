@@ -172,12 +172,24 @@
 /* Tipografia uniforme em toda a interface clínica, sem alterar dimensões dos campos. */
 .p6-nextpep-shell {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  font-size: 16px;
+  font-size: 17.6px;
   line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Amplia apenas as fontes Tailwind; larguras, alturas e espaçamentos mantêm seus rem originais. */
+  --text-xs: .825rem; --text-xs--line-height: calc(1 / .825);
+  --text-sm: .9625rem; --text-sm--line-height: calc(1.25 / .9625);
+  --text-base: 1.1rem; --text-base--line-height: calc(1.5 / 1.1);
+  --text-lg: 1.2375rem; --text-lg--line-height: calc(1.75 / 1.2375);
+  --text-xl: 1.375rem; --text-xl--line-height: calc(1.75 / 1.375);
+  --text-2xl: 1.65rem; --text-2xl--line-height: calc(2 / 1.65);
+  --text-3xl: 2.0625rem; --text-3xl--line-height: calc(2.25 / 2.0625);
 }
 .p6-nextpep-shell :is(h1, h2, h3, h4, p, span, label, button, a, li, small) {
   font-family: inherit;
 }
+.p6-resumo-rx :is(ol, li) { font-size: 8px !important; line-height: 1.2 !important; }
+@media (min-width: 1024px) { .p6-resumo-rx :is(ol, li) { font-size: .75rem !important; } }
 .nextpep-clinical-section :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
   font-size: 16px !important;
   line-height: 1.35;
@@ -227,12 +239,12 @@
   font-weight: 900 !important;
 }
 .p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) {
-  animation: p6-last-open-pulse 3.8s ease-in-out infinite;
+  animation: p6-last-open-pulse 2.8s ease-in-out infinite;
 }
 
 @keyframes p6-last-open-pulse {
   0%,100% { box-shadow: 0 0 0 0 rgb(8 127 148 / 0); }
-  50% { box-shadow: 0 0 0 3px rgb(8 127 148 / 0.18); }
+  50% { box-shadow: 0 0 0 2px rgb(8 127 148 / 0.12); }
 }
 @media (prefers-reduced-motion: reduce) {
   .p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) { animation: none; }
@@ -254,7 +266,7 @@
   box-shadow: 0 0 0 2px rgb(220 38 38 / 0.10);
 }
 
-@media (max-width: 640px){.p6-nextpep-shell .p6-hydration-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.p6-nextpep-shell .p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.p6-nextpep-shell details[id*="-topico-"]{scroll-margin-top:8.5rem!important;}}
+@media (max-width: 640px){.p6-nextpep-shell .p6-hydration-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.p6-nextpep-shell .p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.p6-nextpep-shell details[id*="-topico-"]{scroll-margin-top:11rem!important;}}
 .p6-nextpep-shell .p6-pastel-red{border-color:#f2b8bd!important;background:#fff1f2!important}.p6-nextpep-shell .p6-pastel-blue{border-color:#acd1ef!important;background:#eef7ff!important}
 
 /* AJUSTES FINAIS DE NAVEGAÇÃO P6 */
@@ -938,7 +950,7 @@
 .p6-nextpep-shell [role="alert"] { overflow-wrap:anywhere; }
 
 /* Foco discreto: acompanha o último tópico aberto ou fechado. */
-.p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation: p6-last-open-pulse 3.8s ease-in-out infinite !important; }
+.p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation: p6-last-open-pulse 2.8s ease-in-out infinite !important; }
 @media (prefers-reduced-motion: reduce) { .p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation:none !important; } }
 .p6-nextpep-shell [data-p6-viewer="true"] [id^="leito-body-"] a { pointer-events:none; }
 
@@ -1214,3 +1226,11 @@
 .p6-nextpep-shell .p6-vital-card > .p6-vital-content textarea { background:color-mix(in srgb,var(--vital-bg) 78%,var(--background)); border-color:color-mix(in srgb,var(--vital-border) 82%,transparent); color:var(--vital-text); }
 .p6-nextpep-shell .p6-vital-card > summary:focus-visible { outline:2px solid var(--vital-text); outline-offset:2px; }
 .dark .p6-nextpep-shell .p6-vital-card { --vital-bg:#203239; --vital-text:#e6edf0; }
+
+/* Tamanhos personalizados usados nas etiquetas e nos resumos clínicos. */
+.p6-nextpep-shell [class~="text-[8px]"] { font-size:8.8px; }
+.p6-nextpep-shell [class~="text-[9px]"] { font-size:9.9px; }
+.p6-nextpep-shell [class~="text-[10px]"] { font-size:11px; }
+.p6-nextpep-shell [class~="text-[11px]"] { font-size:12.1px; }
+.p6-nextpep-shell [class~="text-[12px]"] { font-size:13.2px; }
+.p6-nextpep-shell [class~="text-[14px]"] { font-size:15.4px; }

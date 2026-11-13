@@ -52,7 +52,7 @@ function resumoTopico(s:LeitoState, topico:Topic):string {
     const vm=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado);
     const p=s.vmParametrosP6;
     const parametros=vm&&p?[p.fio2&&'FiO₂ '+p.fio2+'%',p.peep&&'PEEP '+p.peep,p.volumeCorrente&&'VC '+p.volumeCorrente,p.frequencia&&'FR '+p.frequencia,p.pressaoSuporte&&'PS '+p.pressaoSuporte,p.pressaoInspiratoria&&'Pinsp '+p.pressaoInspiratoria].filter(Boolean):[];
-    return [s.o2Interface==='tqt'?(s.o2Sim?'Traqueostomia · O₂ pela cânula'+(s.o2Litros?' · '+s.o2Litros+' L/min':''):'Traqueostomia · ar ambiente'):s.o2Sim?(s.o2Interface||'Suporte de O₂ ativo'):'Ar ambiente',vm&&s.vmModo?'VM · '+s.vmModo:'',...parametros].filter(Boolean).join(' · ')||'Não informado';
+    return [s.o2Interface==='tqt'?(s.o2Sim?'Traqueostomia · suporte de O₂'+(s.o2Litros?' · '+s.o2Litros+' L/min':''):'Traqueostomia'):s.o2Sim?(s.o2Interface||'Suporte de O₂ ativo'):'Ar ambiente',vm?'Ventilação mecânica · '+(s.vmModo||'modo não informado'):'',...parametros].filter(Boolean).join(' · ')||'Não informado';
   }
   if(id==='controles')return [s.fc,s.pa,s.temp&&s.temp+' °C',s.fr&&'FR '+s.fr,s.spo2&&'SpO₂ '+s.spo2].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado';
   if(id==='dieta')return ({venosa:'VENOSA',oral_gavagem:'ORAL / GAVAGEM',ambas:'MISTA'} as Record<string,string>)[s.hidroVia]||'Não informado';
@@ -130,7 +130,7 @@ const TOPICS: Topic[] = [
     { label: "Saturação", chave: "spo2" },
     { label: "Classificação da glicemia", chave: "glicemia", tipo: "select" },
     { label: "Glicemia (mg/dL)", chave: "glicemiaValor" },
-    { label: "Diurese", chave: "svdDebito" },
+    { label: "DU", chave: "svdDebito" },
     { label: "Balanço hídrico", chave: "balanco" },
     { label: "Evacuação", chave: "evac", tipo: "select" },
     { label: "Aspecto da evacuação", chave: "evacAspecto", tipo: "select" },
@@ -1001,8 +1001,10 @@ export function GuiaBuscarTodos({
     }
     if (f.tipo === "json") return <label key={String(f.chave)} className="block min-w-0 text-[9px] font-semibold">{f.label}<textarea rows={1} defaultValue={raw == null ? '' : JSON.stringify(raw)} onBlur={e => { try { gravar(n, f.chave, e.target.value.trim() ? JSON.parse(e.target.value) : {}); } catch { window.alert('JSON inválido em ' + f.label + '.'); } }} className="mt-0.5 min-h-7 w-full border bg-background p-1 font-mono text-[9px] font-normal" /></label>;
     const value = Array.isArray(raw) ? (raw as string[]).join('\n') : typeof raw === 'string' ? raw : '';
-    if (f.tipo === "linhas") return <label key={String(f.chave)} className="col-span-2 block text-[9px] font-semibold">{f.label}<textarea rows={2} defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value ? e.target.value.split('\n') : [])} className="mt-0.5 min-h-9 w-full resize-y border bg-background p-1 text-[10px] font-normal leading-tight" /></label>;
-    return <label key={String(f.chave)} className="flex min-w-0 items-center gap-1 text-[9px] font-semibold"><span className="max-w-[48%] shrink-0 truncate">{f.label}</span><input defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value)} className="h-6 min-w-0 flex-1 border bg-background px-1 text-[10px] font-normal" /></label>;
+    const displayLabel = f.chave === 'svdDebito' ? 'DU' : f.label;
+    const periodoDU = f.chave === 'svdDebito' && s.p6Integracoes?.diureseHoras ? ` / ${s.p6Integracoes.diureseHoras}h` : '';
+    if (f.tipo === "linhas") return <label key={String(f.chave)} className="col-span-2 block text-[9px] font-semibold">{displayLabel}<textarea rows={2} defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value ? e.target.value.split('\n') : [])} className="mt-0.5 min-h-9 w-full resize-y border bg-background p-1 text-[10px] font-normal leading-tight" /></label>;
+    return <label key={String(f.chave)} className="flex min-w-0 items-center gap-1 text-[9px] font-semibold"><span className="max-w-[48%] shrink-0 truncate">{displayLabel}{periodoDU}</span><input defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value)} className="h-6 min-w-0 flex-1 border bg-background px-1 text-[10px] font-normal" /></label>;
   };
   if (!aberta || !montado) return null;
   return createPortal(

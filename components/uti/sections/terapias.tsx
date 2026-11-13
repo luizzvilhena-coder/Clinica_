@@ -198,10 +198,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           </Field>
         ) : s.hidroVia === 'oral_gavagem' ? <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field> : null}
         {s.hidroVia === 'oral_gavagem'&&<><Field label="Volume por dose (mL)"><TextInput type="number" value={s.hidroDoseMl||''} onChange={hidroDoseMl=>set({hidroDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput type="number" value={s.hidroIntervaloH||''} onChange={hidroIntervaloH=>set({hidroIntervaloH})}/></Field></>}
-        {s.hidroVia!=='ambas'&&<Field label="Volume 24h (ml)">
+        {s.hidroVia==='venosa'&&<Field label="Volume 24h (ml)">
           <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
         </Field>}
-        {s.hidroVia!=='ambas'&&<Field label="Vazão (ml/h)">
+        {s.hidroVia==='venosa'&&<Field label="Vazão (ml/h)">
           <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
         </Field>}
         <div className="col-span-4 flex flex-wrap items-center gap-1.5">
@@ -336,7 +336,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal' || s.o2Interface === 'tqt' || pediatria && ['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)) && <Field label={s.o2Interface==='tqt'?'Fluxo pela cânula (L/min)':'Fluxo O₂ (L/min)'}><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Fluxo ajustado" /></Field>}
         {pediatria&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)&&<Field label="FiO₂ ajustada no dispositivo (%)"><TextInput type="number" min={21} max={100} step="1" value={s.o2FiO2??''} onChange={(o2FiO2)=>set({o2FiO2})} placeholder="Ex: 40" /></Field>}
         </div>
-      </YesNo>{!s.o2Sim&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={s.o2Interface==='tqt'} onChange={e=>set({o2Interface:e.target.checked?'tqt':'Cateter Nasal',vmAcoplado:false})}/> Traqueostomia em ar ambiente</label>}</div>
+      </YesNo>{!s.o2Sim&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={s.o2Interface==='tqt'} onChange={e=>set({o2Interface:e.target.checked?'tqt':'Cateter Nasal',vmAcoplado:false})}/> Traqueostomia</label>}</div>
       <div className="min-w-0 rounded-md border border-border p-2">
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-end gap-1">
           <YesNo label="Cabeceira elevada" pending={!s.confirmacoes?.cabeceira} value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '',confirmacoes:{...s.confirmacoes,cabeceira:true} } as any)} />
