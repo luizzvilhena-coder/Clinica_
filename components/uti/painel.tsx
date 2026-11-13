@@ -1,31 +1,368 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Activity, Moon, Sun, X } from 'lucide-react'
-import { loadLeito, loadPlantao, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoAuto, todayISO, type LeitoState } from '@/lib/uti'
-import { Field, Segmented, TextInput } from './form'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
+import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
+import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
+import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
+import { Activity, Moon, Sun, X, Search } from 'lucide-react'
+import { loadLeito, removeLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
+import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
+import { CondutasEditor } from './condutas-editor'
+import { GuiaPacientes } from './guia-pacientes'
+import { GuiaBuscarTodos } from './guia-buscar-todos'
 import { LeitoCard } from './leito-card'
+import { pontuacaoSaps3 } from './sections/saps3'
+import { PremiumAccess, usePremium } from './premium-access'
+import { ExportacaoIaClinica } from './exportacao-ia-clinica'
+import { DiscussaoChatgpt } from './discussao-chatgpt'
+import { ResumoClinicoLateral } from './resumo-clinico-lateral'
+import { ImportacaoLote } from './importacao-lote'
+import { LaboratorioRapido } from './laboratorio-rapido'
+import { PendenciasPopup } from './pendencias-popup'
+import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
 import { NovoPainelButton } from './novo-painel-button'
+import { ResgatarPaciente } from './resgatar-paciente'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
-import { PrescricoesPlantaoButton } from './prescricoes-plantao'
+import { PassagemEditavelButton } from './passagem-editavel-button'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
+const TOPICOS_NAVEGACAO_P6=[
+  {id:'1',nome:'Identificação'}, {id:'pediatria',nome:'Avaliação pediátrica'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Prontuário'},
+  {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
+  {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, Dispositivos e Cuidados especiais'}, {id:'6',nome:'Dieta e Hidratação'},
+  {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e Culturas'},
+  {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'}, {id:'10',nome:'Prescrição'},
+  {id:'17',nome:'Exames de Imagem'}, {id:'12',nome:'Problemas Ativos'},
+  {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de Especialistas'},
+  {id:'14',nome:'Condutas'}, {id:'15',nome:'Metas / plano de cuidado'},
+  {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
+] as const
 
+const BUSCA_TOPICOS_P6 = [
+  { id: '1', label: 'Identificação', aliases: 'nome paciente prontuário nascimento idade sexo alergias antecedentes' },
+  { id: 'pediatria', label: 'Avaliação pediátrica', aliases: 'pediatria pat criança vacina apgar peso cálculo medicamento' },
+  { id: 'saps3', label: 'SAPS 3', aliases: 'saps score gravidade' },
+  { id: '18', label: 'Prontuário', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
+  { id: '2', label: 'Suporte de O₂ e VM', aliases: 'oxigênio o2 o₂ ventilação vm iot tqt' },
+  { id: '3', label: 'Sedação e neurologia', aliases: 'sedação sedoanalgesia analgesia rass bps glasgow neurologia' },
+  { id: '4', label: 'Drogas vasoativas', aliases: 'dva noradrenalina vasopressina choque vasoativa' },
+  { id: '5', label: 'Cateteres e dispositivos', aliases: 'cateter cvc sng svd dreno dispositivo' },
+  { id: '6', label: 'Dieta e hidratação', aliases: 'dieta hidratação solução ev volume oral balanço' },
+  { id: '7', label: 'Sinais vitais', aliases: 'sinais vital fc frequência cardíaca pa pressão fr temperatura sat spo2 glicemia diurese' },
+  { id: '8', label: 'Laboratório e culturas', aliases: 'laboratório lab hemograma hb ht leuc plaqueta creatinina cr ureia ur u sódio na potássio k pcr cultura' },
+  { id: '9', label: 'Profilaxias', aliases: 'profilaxia tev lamg' },
+  { id: '21', label: 'Antibióticos', aliases: 'atb antibiótico antibióticos atuais prévios' },
+  { id: '10', label: 'Prescrição', aliases: 'prescrição medicamento remédio' },
+  { id: '17', label: 'Exames de imagem', aliases: 'imagem rx raio x radiografia tc tomografia tomografia computadorizada ultrassom us ressonância' },
+  { id: '11', label: 'Avaliações de especialistas', aliases: 'especialista parecer nefro cardio neuro cirurgia vascular' },
+  { id: '12', label: 'Problemas ativos', aliases: 'problemas ativos diagnóstico' },
+  { id: '13', label: 'Pendências', aliases: 'pendência pendências exames aguardando resultado parecer' },
+  { id: '14', label: 'Condutas', aliases: 'conduta plano ação' },
+  { id: '15', label: 'Metas / plano de cuidado', aliases: 'metas plano cuidado objetivos' },
+  { id: '16', label: 'Desfecho', aliases: 'desfecho transferência alta óbito encerramento' },
+  { id: '20', label: 'Documentos do prontuário', aliases: 'documentos pdf passagem importar' },
+] as const
+const BUSCA_PRIORITARIOS_P6 = ['10','17','13','11','14','12']
+
+const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim()
+
+type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'saps'|'profilaxiaSim'|'profilaxiaNao'}
+const CORES_BADGES_P6={
+ sedacao:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',
+ dva:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
+ dispositivos:'border-yellow-300 bg-yellow-100 text-yellow-950 dark:border-yellow-700 dark:bg-yellow-950/70 dark:text-yellow-100',
+ dieta:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',
+ atb:'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
+ oxigenio:'border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100',
+ saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',
+ profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',
+ profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
+}
+function dataAtbP6(v?:string){
+ if(!v?.trim())return ''
+ const iso=v.match(/^(\d{4})-(\d{2})-(\d{2})/)
+ if(iso)return iso[3]+'/'+iso[2]
+ const br=v.match(/^(\d{1,2})\/(\d{1,2})/)
+ if(br)return br[1].padStart(2,'0')+'/'+br[2].padStart(2,'0')
+ return v.replace(/[^\d/]/g,'')
+}
+function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
+ if(!s||!s.nomeCompleto?.trim()&&!s.iniciais?.trim()&&!s.diag?.trim())return []
+ if(id==='saps3'){
+  const pontos=pontuacaoSaps3(s)
+  if(pontos===null)return []
+  const mortalidade=(100/(1+Math.exp(-(-20.9447434+Math.log(pontos+1)*4.894223)))).toFixed(1).replace('.',',')
+  return [{label:`${pontos} pts · ${mortalidade}% mortalidade`,kind:'saps' as const}]
+ }
+ if(id==='3'){
+  const ativas=s.sedoSim?SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const})):[]
+  const glasgow=glasgowTotal(s)
+  return [...ativas,...(s.rass?[{label:`RASS ${s.rass}`,kind:'sedacao' as const}]:[]),...(glasgow!==null?[{label:s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]:[])]
+ }
+ if(id==='4')return DVAS.filter(x=>infusaoAtiva(s.dva?.[x.k])).map(x=>({label:x.n,kind:'dva' as const}))
+ if(id==='5'){
+  const integrados=(s.p6Integracoes?.dispositivos||[]).filter(item=>!item.retirado&&!!item.nome?.trim())
+  const contagem=new Map<string,number>()
+  integrados.forEach(item=>{const nome=item.nome.trim();contagem.set(nome,(contagem.get(nome)||0)+1)})
+  const novos=integrados.map(item=>{
+   const nome=item.nome.trim()
+   const local=contagem.get(nome)!>1?item.local?.trim():''
+   return [nome,local].filter(Boolean).join(' · ')
+  })
+  const legados=[
+   s.cvcSim?'CVC':'',s.sngSim?'SNG':'',s.svdSim?'SVD':'',
+   s.o2Sim&&s.o2Interface==='iot'?'TOT':'',s.o2Interface==='tqt'?'TQT':'',
+   ...(s.drenoSim&&s.drenos?.length?s.drenos.filter(Boolean):[]),
+   ...(s.outrosDispositivosSim?(s.outrosDispositivos||[]).filter(Boolean):[])
+  ].filter(Boolean)
+  const vistos=new Set<string>()
+  const itens=[...novos,...legados].filter(label=>{const chave=label.trim().toLocaleLowerCase('pt-BR');if(!chave||vistos.has(chave))return false;vistos.add(chave);return true})
+  return itens.map(label=>({label,kind:'dispositivos' as const}))
+ }
+ if(id==='2'){
+  if(!s.o2Sim)return [{label:s.o2Interface==='tqt'?'TQT · ar ambiente':'Ar ambiente',kind:'oxigenio' as const}]
+  const via=s.o2Interface==='iot'?'TOT':s.o2Interface==='tqt'?'TQT':s.o2Interface||'O₂ suplementar'
+  const vm=s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado
+  const label=vm?`${via} + VM${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Litros?.trim()&&['MNR','Cateter Nasal','Cateter nasal de alto fluxo','Máscara de Venturi','tqt'].includes(s.o2Interface)?`${via} · ${s.o2Litros} L/min${s.o2FiO2&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?` · FiO₂ ${s.o2FiO2}%`:''}`:via
+  return [{label,kind:'oxigenio' as const}]
+ }
+ if(id==='6'){
+  const itens:BadgeClinicaP6[]=[]
+  if(s.dietaVia?.trim())itens.push({label:s.dietaVia.trim(),kind:'dieta'})
+  const hidratacao=s.hidroVia==='oral_gavagem'?'Hidratação oral':s.hidroVia==='venosa'?'Hidratação venosa':s.hidroVia==='ambas'?'Hidratação mista':''
+  if(hidratacao)itens.push({label:hidratacao,kind:'dieta'})
+  return itens
+ }
+ if(id==='9')return [{label:s.tevSim?'TEV ☑️':'TEV ✖',kind:s.tevSim?'profilaxiaSim' as const:'profilaxiaNao' as const},{label:s.lamgSim?'LAMG ☑️':'LAMG ✖',kind:s.lamgSim?'profilaxiaSim' as const:'profilaxiaNao' as const}]
+ if(id==='21'){
+  const atuais=(s.atbs||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:[x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
+  return atuais
+ }
+ return []
+}
+
+function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|undefined{
+ if(!dados)return dados
+ const registros=(dados as LeitoState&{evolucoesEstruturadasP6?:{data?:string;evolucao?:string}[]}).evolucoesEstruturadasP6
+ if(!Array.isArray(registros))return dados
+ const perfil=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?PROFILAXIAS?\b/i
+ const secaoSeguinte=/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS?\s+PREVIOS?|ANTIBIOTICOS\s+PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i
+ const evolucoesEstruturadasP6=registros.map(registro=>{
+  if(!registro?.evolucao)return registro
+  let removendoPerfil=false
+  const linhas=registro.evolucao.split(/\r?\n/)
+  const filtradas:string[]=[]
+  for(const linha of linhas){
+   if(perfil.test(linha)){removendoPerfil=true;continue}
+   if(removendoPerfil&&secaoSeguinte.test(linha.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))removendoPerfil=false
+   if(!removendoPerfil)filtradas.push(linha)
+  }
+  return {...registro,evolucao:filtradas.join('\n')}
+ })
+ return {...dados,evolucoesEstruturadasP6} as LeitoState
+}
 export function Painel() {
+  const premium=usePremium()
+  const carrosselRef = useRef<HTMLElement | null>(null)
+  const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [geracao, setGeracao] = useState(0)
   const [plantao, setPlantao] = useState<Plantao>({ data: '', turno: '' })
   const [hojeReal, setHojeReal] = useState('')
+  const [relogioLocal,setRelogioLocal]=useState('')
   const [hospital,setHospital] = useState('')
-  const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
+  const [profissional,setProfissional] = useState('')
+  const [somenteLeitura,setSomenteLeitura] = useState(false)
+  const [paleta,setPaleta] = useState<'turquesa'|'azul'>('turquesa')
+  const [metaErro,setMetaErro]=useState(false)
+  const [salvandoTudo,setSalvandoTudo]=useState(false)
+  const [avisoSalvamento,setAvisoSalvamento]=useState('')
+  const [setor,setSetor] = useState('UTI')
+  const [leitoAtivo, setLeitoAtivo] = useState<number | null>(1)
+
+
   const [navegador, setNavegador] = useState(false)
+  const [pendenciasAberto,setPendenciasAberto]=useState(false)
+  const [opcoesAbertas,setOpcoesAbertas]=useState(false)
+  const [iaLeito,setIaLeito]=useState(1)
+  const [iaFerramenta,setIaFerramenta]=useState<'gemini'|'chatgpt'|null>(null)
+  const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
+  const [topicoAtivo,setTopicoAtivo]=useState<string>('')
+  const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
+  const cabecalhoRef=useRef<HTMLElement|null>(null)
+  const barraLeitosRef=useRef<HTMLElement|null>(null)
+  const [alturaCabecalho,setAlturaCabecalho]=useState(100)
+  const [alturaBarraLeitos,setAlturaBarraLeitos]=useState(80)
+  const [popupHeight, setPopupHeight] = useState<number | null>(null)
+  const [popupTop, setPopupTop] = useState(0)
+  const [popupMounted, setPopupMounted] = useState(false)
+  useEffect(() => { setPopupMounted(true) }, [])
+  useEffect(() => {
+    if (!navegador) { setPopupHeight(null); return }
+    const viewport = window.visualViewport
+    const updateHeight = () => {
+      setPopupHeight(Math.round(viewport?.height ?? window.innerHeight))
+      setPopupTop(Math.round(viewport?.offsetTop ?? 0))
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    updateHeight()
+    viewport?.addEventListener('resize', updateHeight)
+    viewport?.addEventListener('scroll', updateHeight)
+    window.addEventListener('resize', updateHeight)
+    return () => { document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
+  }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
-  const [escala, setEscala] = useState(100)
+  const [escala, setEscala] = useState(70)
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
+  const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
+  const [datasSalvamentoLeitos,setDatasSalvamentoLeitos]=useState<Record<number,number>>({})
+  const [leitosCarregados,setLeitosCarregados]=useState(false)
+  const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
+  const [tentativaCarregamento,setTentativaCarregamento]=useState(0)
+  const [guiaAberta,setGuiaAberta]=useState(false)
+  const [buscarTodosAberta,setBuscarTodosAberta]=useState(false)
+  const [pesquisaTopicoAberta,setPesquisaTopicoAberta]=useState(false)
+  const [pesquisaTopico,setPesquisaTopico]=useState('')
+  const [pesquisaIndice,setPesquisaIndice]=useState(0)
+  const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
+  const dbGeracaoRef = useRef<number | null>(null)
+  const revisaoLocalRef = useRef(0)
+  const revisaoLeitoRef = useRef<Record<number,number>>({})
+  useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(document.querySelector('[aria-label="Fechar pendências e pareceres tocando fora"]')){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
+    if(navegador){e.preventDefault();e.stopImmediatePropagation();setNavegador(false);return}
+    if(document.querySelector('[role="dialog"]'))return;
+    const leito=document.querySelector<HTMLElement>('article[id^="leito-"] button[aria-expanded="true"]')?.closest('article');if(!leito)return;
+    const abertos=Array.from(leito.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"][open]'));if(abertos.length){e.preventDefault();abertos[abertos.length-1].open=false;leito.querySelectorAll('[data-p6-fechar-origem]').forEach(el=>el.remove());return}
+    if((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]'))return;
+   };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador])
+  useEffect(() => {
+    // Em alguns tablets, Esc vira o comando Voltar antes de chegar ao JavaScript.
+    // Uma entrada interna com a mesma URL evita que esse Voltar feche a aba do P6.
+    const marcador = '__p6_proteger_aba'
+    const armar = () => {
+      if (window.history.state?.[marcador]) return
+      window.history.pushState({ ...window.history.state, [marcador]: true }, '', window.location.href)
+    }
+    armar()
+    const aoVoltar = () => {
+      if (window.location.pathname !== '/' || window.history.state?.[marcador]) return
+      armar()
+      // Mantém o comportamento de fechar o tópico ou painel aberto.
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    }
+    window.addEventListener('popstate', aoVoltar)
+    return () => window.removeEventListener('popstate', aoVoltar)
+  }, [])
+  useEffect(() => {
+    const atalhos = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null
+      const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
+      if (alvo?.closest('input,textarea,select,[contenteditable="true"]') && !atalhoGlobal) return
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'c') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setPesquisaTopicoAberta(aberta=>{
+          const próxima=!aberta
+          if(próxima)window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)
+          else setPesquisaTopico('')
+          return próxima
+        })
+        return
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'x') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (!leitoAtivo) setLeitoAtivo(1)
+        setPendenciasAberto(aberta => !aberta)
+        return
+      }
+      if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code.startsWith('Digit') || e.code.startsWith('Numpad'))) {
+        const digito = e.code.replace('Digit','').replace('Numpad','')
+        if (/^[0-9]$/.test(digito)) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          irParaLeito(digito === '0' ? 10 : Number(digito))
+          return
+        }
+      }
+      if (e.key === 'CapsLock' && !e.metaKey) {
+        const altGr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey)
+        const altCapsLock = e.altKey && !e.ctrlKey && !altGr
+        if (altCapsLock) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          setBuscarTodosAberta((aberta) => !aberta)
+          return
+        }
+      }
+      if (e.key === 'Shift' && e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (navegador) setNavegador(false)
+        else abrirNavegador()
+        return
+      }
+      if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        const atual = leitoSelecionado ?? leitoAtivo ?? 1
+        const colunas = window.matchMedia('(min-width: 1024px)').matches ? 10 : 5
+        const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? colunas : -colunas
+        const proximo = Math.min(LEITOS.length, Math.max(1, atual + delta))
+        if (proximo !== atual) selecionarResumo(proximo)
+      }
+    }
+    window.addEventListener('keydown', atalhos, true)
+    return () => window.removeEventListener('keydown', atalhos, true)
+  }, [navegador, leitoSelecionado, leitoAtivo])
+  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
+  useEffect(()=>{
+    let ativo=true
+    const carregarLeitos=async()=>{
+      const revisaoAoIniciar=revisaoLocalRef.current
+      try{
+        const response=await fetch('/api/leito?todos=1',{cache:'no-store'})
+        if(!response.ok)throw Error('Falha ao carregar os leitos')
+        const json=await response.json()
+        if(!ativo)return
+        if(!Array.isArray(json.leitos))throw Error('O servidor não retornou a lista dos leitos')
+        const remoteGeracao=Number(json.geracao)||null
+        const painelMudou=dbGeracaoRef.current!==null&&remoteGeracao!==null&&remoteGeracao!==dbGeracaoRef.current
+        dbGeracaoRef.current=remoteGeracao
+        const linhasLeitos=json.leitos as Array<{numero:number;dados?:LeitoState;saved_at?:number|string|null}>
+        setEstadosLeitos(prev=>{
+          const next= painelMudou ? {} : {...prev}
+          for(const row of linhasLeitos){
+            if(!painelMudou&&revisaoLeitoRef.current[row.numero]>revisaoAoIniciar)continue
+            if(Number.isInteger(row.numero)&&row.dados&&typeof row.dados==='object'&&Object.keys(row.dados).length>0)next[row.numero]=row.dados
+          }
+          return next
+        })
+        setDatasSalvamentoLeitos(prev=>{
+          const next=painelMudou?{}:{...prev}
+          for(const row of linhasLeitos){
+            if(!painelMudou&&revisaoLeitoRef.current[row.numero]>revisaoAoIniciar)continue
+            const salvoEm=Number(row.saved_at)
+            if(Number.isInteger(row.numero)&&Number.isFinite(salvoEm)&&salvoEm>0)next[row.numero]=salvoEm
+          }
+          return next
+        })
+        if(ativo){setErroCarregamentoLeitos('');setLeitosCarregados(true)}
+      }catch(e){if(ativo){setErroCarregamentoLeitos(e instanceof Error?e.message:'Erro de conexão');setLeitosCarregados(false)}}
+    }
+    void carregarLeitos()
+    return()=>{
+      ativo=false
+    }
+  },[geracao,tentativaCarregamento])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
+  const [transferenciaSetorDestino,setTransferenciaSetorDestino]=useState('UTI')
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
   const [transferenciaErro, setTransferenciaErro] = useState('')
@@ -35,48 +372,145 @@ export function Painel() {
     const check = () => fetch('/api/leito?numero=1',{cache:'no-store'}).then(r=>{if(active)setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active)setDbStatus('erro')})
     check()
     const healthTimer = window.setInterval(check,30000)
-    const hoje = todayISO()
-    setHojeReal(hoje)
-    setPlantao(loadPlantao() ?? { data: hoje, turno: '' })
+    const atualizarRelogio=()=>{
+      const atual=plantaoAtual()
+      setRelogioLocal(new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}))
+      setHojeReal(anterior=>anterior===atual.data?anterior:atual.data)
+      setPlantao(anterior=>anterior.data===atual.data&&anterior.turno===atual.turno?anterior:{data:atual.data,turno:atual.turno})
+      savePlantao({data:atual.data,turno:atual.turno})
+    }
+    atualizarRelogio()
+    const clockTimer=window.setInterval(atualizarRelogio,15000)
+    window.addEventListener('focus',atualizarRelogio)
+    document.addEventListener('visibilitychange',atualizarRelogio)
+    window.addEventListener('uti:relogio-plantao',atualizarRelogio)
     setHospital(localStorage.getItem('uti-painel:hospital')||'')
+    setProfissional(localStorage.getItem('uti-painel:profissional')||'')
+    setSomenteLeitura(localStorage.getItem('uti-painel:modo')==='visualizacao')
+    const savedPalette=localStorage.getItem('uti-painel:palette')
+    if(savedPalette==='azul'||savedPalette==='turquesa')setPaleta(savedPalette)
+    setModoLeitos('navegacao')
+    localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
+    const cookieSetor=document.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith('app_setor_p6='))?.split('=').slice(1).join('=')
+    const atualSetor=cookieSetor?decodeURIComponent(cookieSetor):'UTI'
+    setSetor(['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(atualSetor)?atualSetor:'UTI')
+    setTransferenciaSetorDestino(['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(atualSetor)?atualSetor:'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
-    const dark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    // Use light mode on first visit; respect an explicit dark choice afterwards.
+    const dark = savedTheme === 'dark'
     setDarkMode(dark)
     const savedScale = Number(localStorage.getItem('uti-painel:escala'))
-    if ([50,60,70,80,90,100,110].includes(savedScale)) setEscala(savedScale)
+    if ([50,60,70,80,90,100,110,120,130,140,150].includes(savedScale)) setEscala(savedScale)
+    else setEscala(window.matchMedia('(max-width: 639px)').matches ? 60 : window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
-    return () => { active=false;window.clearInterval(healthTimer) }
+    return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
   }, [])
 
+  useEffect(()=>{
+    let active=true
+    const pull=async()=>{
+      try{
+        const response=await fetch('/api/painel-meta',{cache:'no-store'})
+        if(!response.ok)throw Error('offline')
+        const json=await response.json()
+        if(!active)return
+        if(json.dados){
+          const d=json.dados
+          setHospital(localStorage.getItem('uti-painel:hospital')||d.hospital||'')
+          // Setor é uma escolha local por dispositivo, não sobrescrever com metadados globais.
+          if(d.plantao){
+             // A data do banco pode ser de um plantão anterior; o PC determina o dia civil.
+             const atual=plantaoAtual()
+             const plantaoLocal={data:atual.data,turno:atual.turno}
+             setPlantao(anterior=>anterior.data===plantaoLocal.data&&anterior.turno===plantaoLocal.turno?anterior:plantaoLocal)
+             savePlantao(plantaoLocal)
+           }
+          localStorage.setItem('uti-painel:hospital',localStorage.getItem('uti-painel:hospital')||d.hospital||'')
+          // Manter o setor escolhido localmente.
+        }
+        setMetaErro(false)
+      }catch{if(active)setMetaErro(true)}
+    }
+    void pull()
+    const timer=window.setInterval(()=>{if(!['INPUT','SELECT'].includes(document.activeElement?.tagName||''))void pull()},2000)
+    return()=>{active=false;window.clearInterval(timer)}
+  },[])
   const alterarEscala = (valor: number) => { setEscala(valor); localStorage.setItem('uti-painel:escala', String(valor)) }
+  const alterarPaleta = (valor:'turquesa'|'azul') => { setPaleta(valor); localStorage.setItem('uti-painel:palette', valor) }
 
-  const updatePlantao = (patch: Partial<Plantao>) =>
-    setPlantao((p) => {
-      const next = { ...p, ...patch }
-      savePlantao(next)
-      return next
-    })
 
-  const hoje = plantao.data || hojeReal
+  // Envia um único pedido para cada leito, esperando confirmação real.
+  const salvarTudo=async():Promise<boolean>=>{
+    if(salvandoTudo)return false
+    setSalvandoTudo(true)
+    setAvisoSalvamento('Confirmando todos os leitos no banco...')
+    try{
+      const resultados=await Promise.all(LEITOS.map(numero=>new Promise<boolean>(resolve=>{
+        let finalizado=false
+        const timeout=window.setTimeout(()=>{
+          if(!finalizado){finalizado=true;resolve(false)}
+        },26000)
+        window.dispatchEvent(new CustomEvent('uti:salvar-tudo',{detail:{
+          numero,
+          concluir:(ok:boolean)=>{
+            if(finalizado)return
+            finalizado=true
+            window.clearTimeout(timeout)
+            resolve(ok)
+          }
+        }}))
+      })))
+      const erros=resultados.map((ok,i)=>ok?null:i+1).filter((n):n is number=>n!==null)
+      if(erros.length){
+        setAvisoSalvamento('NÃO CONFIRMADO: leitos '+erros.join(', ')+'. Dados locais preservados.')
+        return false
+      }
+      setAvisoSalvamento('TODOS OS LEITOS CONFIRMADOS NO SUPABASE E NO HISTÓRICO')
+      return true
+    }catch{
+      setAvisoSalvamento('Falha ao confirmar. Confira sua conexão antes de sair.')
+      return false
+    }finally{setSalvandoTudo(false)}
+  }
+  const sair=async()=>{
+    try{
+      const r=await fetch('/api/auth',{method:'DELETE',cache:'no-store'})
+      if(!r.ok)throw Error('Não foi possível encerrar a sessão')
+      localStorage.removeItem('uti-painel:profissional')
+      localStorage.removeItem('uti-painel:modo')
+      sessionStorage.removeItem(CHAVE_CONFIRMACAO_PLANTAO)
+      window.location.replace('/login')
+    }catch{setAvisoSalvamento('Não foi possível sair. Tente novamente.')}
+  }
+  const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
+  const alterarSetor = (valor: string) => {
+    if(!['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(valor))return
+    document.cookie='app_setor_p6='+encodeURIComponent(valor)+'; path=/; max-age=31536000; samesite=lax'
+    localStorage.setItem('uti-painel:setor',valor)
+    window.location.reload()
+  }
+
+  const hoje = hojeReal || plantao.data
 
   const transferir = async () => {
     const origem=Number(transferenciaOrigem), destino=Number(transferenciaDestino)
     setTransferenciaErro('')
-    if (!origem || !destino || origem===destino) { setTransferenciaErro('Selecione leitos diferentes.'); return }
-    if (!window.confirm('Transferir o paciente do leito '+origem+' para o leito '+destino+'? O destino precisa estar vazio.')) return
+    if (!origem || !destino || (origem===destino&&setor===transferenciaSetorDestino)) { setTransferenciaErro('Selecione leitos diferentes.'); return }
+    if (!window.confirm('Transferir o paciente do setor '+setor+', leito '+origem+', para '+transferenciaSetorDestino+', leito '+destino+'? O destino precisa estar vazio.')) return
     setTransferindo(true)
     try {
-      const [estado, a, b]=await Promise.all([fetch('/api/leito?numero=1',{cache:'no-store'}),fetch('/api/leito?numero='+origem,{cache:'no-store'}),fetch('/api/leito?numero='+destino,{cache:'no-store'})])
+      const [estado, a, b]=await Promise.all([fetch('/api/leito?numero=1',{cache:'no-store'}),fetch('/api/leito?numero='+origem,{cache:'no-store'}),fetch('/api/leito?numero='+destino+'&setor='+encodeURIComponent(transferenciaSetorDestino),{cache:'no-store'})])
       if (!estado.ok || !a.ok || !b.ok) throw Error('Não foi possível consultar o banco.')
       const [g, origemAtual, destinoAtual]=await Promise.all([estado.json(),a.json(),b.json()])
       if (!origemAtual?.dados || Object.keys(origemAtual.dados).length===0) throw Error('Leito de origem vazio.')
       if (destinoAtual?.dados && Object.keys(destinoAtual.dados).length>0) throw Error('Leito de destino ocupado. Limpe-o antes de transferir.')
-      const response=await fetch('/api/transferencia',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origem,destino,geracao:Number(g.geracao),versaoOrigem:Number(origemAtual.versao)||0,versaoDestino:Number(destinoAtual?.versao)||0})})
+      const response=await fetch('/api/transferencia',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origem,destino,geracao:Number(g.geracao),versaoOrigem:Number(origemAtual.versao)||0,versaoDestino:Number(destinoAtual?.versao)||0,destinoSetor:transferenciaSetorDestino})})
       const result=await response.json()
       if (!response.ok) throw Error(result.error||'Transferência não realizada.')
       // Recarrega os dois leitos a partir do Supabase, sem reutilizar dados locais antigos.
       removeAllLeitos()
+      if(transferenciaSetorDestino!==setor){document.cookie='app_setor_p6='+encodeURIComponent(transferenciaSetorDestino)+'; path=/; max-age=31536000; samesite=lax';localStorage.setItem('uti-painel:setor',transferenciaSetorDestino);window.location.reload();return}
       setLeitoAtivo(destino)
       setGeracao(v=>v+1)
       setTransferenciaOrigem('')
@@ -85,130 +519,368 @@ export function Painel() {
     finally {setTransferindo(false)}
   }
 
-  const dadosLeito = (n: number) => loadLeito(n)?.data ?? null
+  const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n)?.data ?? null
   const abrirNavegador = () => {
-    setResumo(leitoAtivo ? dadosLeito(leitoAtivo) : null)
+    const destino = leitoAtivo ?? leitoSelecionado ?? 1
+    setLeitoSelecionado(destino)
+    setResumo(dadosLeito(destino))
     setNavegador(true)
+  }
+  const fecharNavegador = () => {
+    const destino = leitoSelecionado
+    setNavegador(false)
+    if (destino) window.setTimeout(() => { deslizarPara(destino); window.setTimeout(() => deslizarPara(destino), 160) }, 90)
   }
   const selecionarResumo = (n: number) => {
     const dados = dadosLeito(n)
+    setLeitoSelecionado(n)
+    // O resumo e o cartão editável precisam apontar para o mesmo leito.
+    // Sem ativar o leito aqui, o evento de conduta era disparado para um
+    // cartão que não estava montado quando o usuário trocava de paciente.
     setLeitoAtivo(n)
-    setIniciaisAtivas(dados?.iniciais ?? '')
+    setIniciaisAtivas(dados?.iniciais || '')
     setResumo(dados)
   }
 
+  const topoDaFaixa = () => {
+    const faixa = carrosselRef.current
+    if (!faixa) return
+    const top = faixa.getBoundingClientRect().top + window.scrollY - 76
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  }
+  const deslizarPara = (n: number) => {
+    const faixa = carrosselRef.current
+    if(modoLeitos!=='horizontal'){document.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)?.scrollIntoView({behavior:'smooth',block:'start'});return}
+    const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
+    if (!faixa || !coluna) return
+    // Measure both elements in the same coordinate system (works with CSS zoom).
+    const faixaRect = faixa.getBoundingClientRect()
+    const colunaRect = coluna.getBoundingClientRect()
+    const centro = colunaRect.left + colunaRect.width / 2 - (faixaRect.left + faixaRect.width / 2)
+    const destino = faixa.scrollLeft + centro
+    faixa.scrollTo({ left: Math.max(0, destino), behavior: 'instant' })
+    topoDaFaixa()
+  }
+  const aoDeslizar = () => {
+    if (!window.matchMedia('(max-width: 639px)').matches) return
+    if (rolagemTimer.current) clearTimeout(rolagemTimer.current)
+    rolagemTimer.current = setTimeout(() => {
+      const faixa = carrosselRef.current
+      if (!faixa) return
+      const colunas = Array.from(faixa.querySelectorAll<HTMLElement>('[data-leito-coluna]'))
+      const atual = colunas.reduce<HTMLElement | null>((melhor, coluna) => {
+        const distancia = Math.abs(coluna.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft)
+        if (!melhor) return coluna
+        const anterior = Math.abs(melhor.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft)
+        return distancia < anterior ? coluna : melhor
+      }, null)
+      const numero = Number(atual?.dataset.leitoColuna)
+      if (numero && leitoAtivo !== null && numero !== leitoAtivo) {
+        // A navegação horizontal não deve apagar o leito em foco nem sua
+        // identificação fixa; ele permanece disponível enquanto o usuário
+        // percorre o conteúdo do plantão.
+        topoDaFaixa()
+      }
+    }, 180)
+  }
+  const marcarTopicoVisual=(id:string,numero=leitoAtivo??leitoSelecionado??1)=>{
+    setTopicoAtivo(id)
+    const raiz=document.querySelector('.p6-nextpep-shell')
+    raiz?.querySelectorAll('.p6-last-selected').forEach(el=>el.classList.remove('p6-last-selected'))
+    raiz?.querySelector(`[data-p6-nav-topic="${id}"]`)?.classList.add('p6-last-selected')
+    raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
+  }
+  const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao')=>{
+    setMobileLeitoView('topicos')
+    const numero=leitoAtivo??leitoSelecionado??1
+    if(leitoAtivo!==numero)setLeitoAtivo(numero)
+    marcarTopicoVisual(id,numero)
+    window.setTimeout(()=>{
+      const alvo=document.getElementById('leito-'+numero+'-topico-'+id) as HTMLDetailsElement|null
+      if(!alvo)return
+      const raiz=alvo.parentElement
+      raiz?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==alvo)outro.open=false})
+      alvo.open=true
+      let destino:HTMLElement=alvo
+      if(id==='21'){
+        const atbAtual=Array.from(alvo.querySelectorAll<HTMLDetailsElement>('details')).find(item=>item.querySelector('summary')?.textContent?.trim().toLocaleLowerCase('pt-BR').startsWith('antibióticos atuais'))
+        if(atbAtual){atbAtual.open=true;destino=atbAtual}
+      }
+      if(id==='18'&&subtopico){
+        window.dispatchEvent(new CustomEvent('uti:abrir-prontuario-subtopico',{detail:{numero,aba:subtopico}}))
+      }
+      window.requestAnimationFrame(()=>{
+        // Mantém a faixa do título do leito visível no celular, sem colar o
+        // conteúdo aberto no topo da janela.
+        const topoVisivel=window.matchMedia('(max-width: 639px)').matches?72:16
+        const alvoTop=destino.getBoundingClientRect().top+window.scrollY-topoVisivel
+        window.scrollTo({top:Math.max(0,alvoTop),behavior:'smooth'})
+        window.setTimeout(()=>destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true}),120)
+      })
+    },80)
+  }
+  const resultadosPesquisaTopico = (() => {
+    const termo = normalizarBuscaP6(pesquisaTopico.trim())
+    if (!termo) {
+      const primeiros = BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id)).filter(Boolean)
+      return [...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.includes(item.id))].slice(0, 8)
+    }
+    return BUSCA_TOPICOS_P6.filter(item => (setor==='Pediatria'?item.id!=='saps3':item.id!=='pediatria')&&normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0, 8)
+  })()
+  const abrirResultadoPesquisa = (id: string) => {
+    const termo = normalizarBuscaP6(pesquisaTopico.trim())
+    const subtopico = id === '18'
+      ? termo.includes('hda') || termo.includes('admiss') ? 'hda' as const
+        : termo.includes('exame') ? 'exame' as const
+        : termo.includes('evol') ? 'evolucao' as const
+        : undefined
+      : undefined
+    setPesquisaTopicoAberta(false)
+    setPesquisaTopico('')
+    setPesquisaIndice(0)
+    abrirTopicoLateral(id, subtopico)
+  }
+  useEffect(()=>{
+    if(modoLeitos!=='navegacao')return
+    const atualizar=()=>{
+      setAlturaCabecalho(Math.ceil((cabecalhoRef.current?.getBoundingClientRect().height??100)/(escala/100)))
+      setAlturaBarraLeitos(Math.ceil((barraLeitosRef.current?.getBoundingClientRect().height??80)/(escala/100)))
+    }
+    atualizar()
+    const observador=new ResizeObserver(atualizar)
+    if(cabecalhoRef.current)observador.observe(cabecalhoRef.current)
+    if(barraLeitosRef.current)observador.observe(barraLeitosRef.current)
+    window.addEventListener('resize',atualizar)
+    return ()=>{observador.disconnect();window.removeEventListener('resize',atualizar)}
+  },[modoLeitos,escala])
+  const ativarNavegacao=()=>{
+    setModoLeitos('navegacao')
+    setLeitoAtivo(atual=>atual??leitoSelecionado??1)
+    setTopicoAtivo('')
+    localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
+  }
   const irParaLeito = (n: number) => {
+    const mesmoLeito = leitoAtivo === n
     setLeitoAtivo(n)
-    setIniciaisAtivas(loadLeito(n)?.data?.iniciais ?? '')
+    setLeitoSelecionado(n)
+    setIniciaisAtivas(estadosLeitos[n]?.iniciais ?? loadLeito(n)?.data?.iniciais ?? '')
     setNavegador(false)
-    window.setTimeout(() => document.getElementById(`leito-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+    // O clique no número/atalho abre somente o leito, sem abrir tópico.
+    window.setTimeout(() => {
+      deslizarPara(n)
+    }, mesmoLeito ? 0 : 90)
   }
 
+  const dadosResumoLateral=evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo??leitoSelecionado??1])
+  const estiloShell={zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
-    <div className="min-h-dvh bg-background" style={{ zoom: `${escala}%` }}>
-      <header className="sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Activity className="size-5" aria-hidden="true" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-base font-semibold leading-tight text-foreground">Painel de UTI</h1>
-            <p className="text-xs text-muted-foreground">Apaga 24h após o 1º preenchimento</p><p role="status" className={"text-[10px] font-semibold "+(dbStatus==='conectado'?'text-green-600':dbStatus==='erro'?'text-destructive':'text-muted-foreground')}>Supabase: {dbStatus==='conectado'?'conectado':dbStatus==='erro'?'falha na conexão':'verificando...'}</p>
+    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
+      <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
+      <style>{`        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
+        .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
+        @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
+        .p6-nextpep-shell aside[aria-label="Navegação dos tópicos"],.p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]{top:var(--p6-aside-top)!important;height:calc(var(--p6-effective-height) - var(--p6-aside-top) - 8px)!important;max-height:none!important}
+        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section{flex:0 0 auto!important;min-height:max-content!important}
+        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section .grid{flex:0 0 auto!important;min-height:auto!important;grid-auto-rows:auto!important}
+        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section p{flex:0 0 auto!important;min-height:auto!important;overflow:visible!important}`}</style>
+      <header ref={cabecalhoRef} className="p6-header sticky top-0 z-40 w-full overflow-hidden text-white shadow-lg">
+        <div className="mx-auto w-full max-w-none px-2 py-1.5 sm:px-3 sm:py-2.5 lg:px-4">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
+              <div className="min-w-0"><p className="text-[8px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
+            </div>
+            <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
+              <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
+              <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-8 min-w-[145px] max-w-[230px] rounded-md border border-white/60 bg-[#073b3b] px-2 text-xs font-extrabold text-white">
+                <option value="UTI">UTI — 10 leitos</option>
+                <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
+                <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
+                <option value="Enfermaria">Enfermaria — 10 leitos</option>
+                <option value="Pediatria">Pediatria — 10 leitos</option>
+              </select>
+              <span className="hidden truncate text-[10px] font-medium text-white/90 xl:inline">Leitos independentes · Leito 10: isolamento</span>
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+              <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">{somenteLeitura?'Acesso':'Profissional'}</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p></div>
+              <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-8 shrink-0 whitespace-nowrap rounded-md border border-white/30 bg-white/15 px-2 text-[10px] font-bold text-white hover:bg-white/25 sm:h-10 sm:px-3 sm:text-xs">{opcoesAbertas?'Fechar opções':'Abrir opções'}</button>
+              <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
+              <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul')} className="h-8 w-[76px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul</option></select></label>
+              <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
+              {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-white/15 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
+              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
+              {!somenteLeitura&&<div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
+                onConfirm={async () => {
+                  const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
+                  if(!current.ok)throw new Error('Não foi possível verificar a versão do painel.')
+                  const {geracao:epoch}=await current.json()
+                  const params=new URLSearchParams({todos:'1',geracao:String(epoch),hospital,data:plantao.data,turno:plantao.turno})
+                  const response=await fetch('/api/leito?'+params.toString(),{method:'DELETE',cache:'no-store'})
+                  if(!response.ok)throw new Error('O painel foi alterado em outro dispositivo ou o histórico não pôde ser salvo. Nada foi apagado deste aparelho.')
+                  removeAllLeitos()
+                  setLeitoAtivo(null)
+                  setNavegador(false)
+                  setResumo(null)
+                  setIniciaisAtivas('')
+                  setGeracao((g) => g + 1)
+                }}
+              /></div>}
+            </div>
           </div>
-          <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
-          <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 rounded-md border border-border bg-background px-1 text-xs font-semibold"><option value={50}>50%</option><option value={60}>60%</option><option value={70}>70%</option><option value={80}>80%</option><option value={90}>90%</option><option value={100}>100%</option><option value={110}>110%</option></select></label>
-          <NovoPainelButton
-            onConfirm={async () => {
-              const current=await fetch('/api/leito?numero=1',{cache:'no-store'})
-              if(!current.ok)throw new Error('Não foi possível verificar a versão do painel.')
-              const {geracao:epoch}=await current.json()
-              const params=new URLSearchParams({todos:'1',geracao:String(epoch),hospital,data:plantao.data,turno:plantao.turno})
-              const response=await fetch('/api/leito?'+params.toString(),{method:'DELETE',cache:'no-store'})
-              if(!response.ok)throw new Error('O painel foi alterado em outro dispositivo ou o histórico não pôde ser salvo. Nada foi apagado deste aparelho.')
-              removeAllLeitos()
-              setLeitoAtivo(null)
-              setNavegador(false)
-              setResumo(null)
-              setIniciaisAtivas('')
-              setGeracao((g) => g + 1)
-            }}
-          />
+          <div className="mt-1.5 sm:hidden">
+            <div className="mb-1 flex justify-end gap-1.5">
+              {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 rounded-md border border-white/30 bg-white/15 px-3 text-[10px] font-bold text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
+              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 rounded-md border border-white/30 bg-rose-700/70 px-3 text-[10px] font-bold text-white disabled:opacity-60">SAIR</button>
+            </div>
+            <p className="truncate text-[9px] font-semibold leading-tight text-emerald-50/90">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-[10px] font-medium text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
+              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 max-w-[112px] shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-semibold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option><option className="text-slate-900" value="Sala Amarela">Sala Amarela</option><option className="text-slate-900" value="Enfermaria">Enfermaria</option><option className="text-slate-900" value="Pediatria">Pediatria</option></select>
+            </div>
+          </div>
+          {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
+          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
-      <main className="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-4 pb-24">
-        <section
-          aria-label="Dados do plantão"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-end"
-        >
-          <div className="sm:flex-1">
-            <Field label="Data do plantão">
-              <TextInput type="date" value={plantao.data} onChange={(data) => updatePlantao({ data })} />
-            </Field>
-          </div>
-          <div className="sm:flex-1">
-            <Segmented
-              label="Tipo do plantão"
-              value={plantao.turno}
-              onChange={(turno) => updatePlantao({ turno })}
-              options={[
-                { value: 'Diurno', label: 'Diurno' },
-                { value: 'Noturno', label: 'Noturno' },
-              ]}
-            />
-          </div>
-        </section>
-        <section className="rounded-lg border border-border bg-card px-4 py-3"><Field label="Hospital do plantão"><TextInput value={hospital} onChange={v=>{setHospital(v);localStorage.setItem('uti-painel:hospital',v)}} /></Field></section>
-        <section className="rounded-lg border border-border bg-card p-3">
-          <h2 className="mb-2 text-sm font-bold">Transferir paciente entre leitos</h2>
-          <p className="mb-2 text-xs text-muted-foreground">O destino deve estar vazio. Aguarde todos os leitos indicarem “Supabase: salvo” antes de transferir.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="Leito de origem" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
+      <main className="mx-auto flex w-full max-w-none flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
+        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
+        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="min-w-0"><PremiumAccess /></div>
+          {premium&&<section className="min-w-0 rounded-lg border bg-card p-2 sm:col-span-2 xl:col-span-2" aria-label="IA clínica Premium">
+            <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-xs">IA clínica · escolha o leito</strong><select aria-label="Leito para IA clínica" value={iaLeito} onChange={e=>{setIaLeito(Number(e.target.value));setIaFerramenta(null)}} className="h-9 rounded border bg-background px-2 text-xs">{LEITOS.map(n=><option key={n} value={n}>Leito {String(n).padStart(2,'0')} · {estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</option>)}</select><button type="button" aria-pressed={iaFerramenta==='gemini'} onClick={()=>setIaFerramenta(v=>v==='gemini'?null:'gemini')} className="h-9 rounded border border-emerald-500 px-3 text-xs font-bold aria-pressed:bg-emerald-500 aria-pressed:text-white">Gemini</button><button type="button" aria-pressed={iaFerramenta==='chatgpt'} onClick={()=>setIaFerramenta(v=>v==='chatgpt'?null:'chatgpt')} className="h-9 rounded border border-sky-500 px-3 text-xs font-bold aria-pressed:bg-sky-600 aria-pressed:text-white">ChatGPT</button></div>
+            {iaFerramenta&&estadosLeitos[iaLeito]&&<div className="mt-2">{iaFerramenta==='gemini'?<ExportacaoIaClinica key={'gemini-'+iaLeito} s={estadosLeitos[iaLeito]}/>:<DiscussaoChatgpt key={'chatgpt-'+iaLeito} s={estadosLeitos[iaLeito]}/>}</div>}
+          </section>}
+        {!somenteLeitura&&<section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
+          <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos e setores</h2>
+          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde a sincronização antes de transferir.</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Leito de destino" className="min-h-10 rounded-md border bg-background px-2 text-sm" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
-            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="min-h-10 rounded-md bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
+            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>setTransferenciaSetorDestino(e.target.value)}>{['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].map(x=><option key={x} value={x}>{x}</option>)}</select>
+            <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
+            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
-        </section>
-        {LEITOS.map((n) => (
-          <LeitoCard key={`${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} turno={plantao.turno} active={leitoAtivo===n} onToggle={(x)=>setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(next?loadLeito(next)?.data?.iniciais??'':'');return next})} onJump={irParaLeito} />
-        ))}
-        {leitoAtivo && <button type="button" onClick={()=>{abrirNavegador()}} className="fixed left-1/2 top-[70px] z-30 -translate-x-1/2 rounded-full border border-primary/30 bg-card/95 px-4 py-2 text-xs font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
-        <button type="button" onClick={abrirNavegador} className="fixed bottom-5 right-4 z-30 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-lg">Ir para leito</button>
-        {(navegador) && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" onClick={()=>setNavegador(false)}>
-          <div className="max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-card p-4 shadow-2xl" onClick={e=>e.stopPropagation()}>
-            <div className="mb-3 flex items-center">
-              <div className="flex-1"><b className="text-lg">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
-              <button type="button" onClick={()=>setNavegador(false)} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
-            </div>
-            <div className="mb-4 grid grid-cols-5 gap-2">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-10 rounded-lg border text-xs font-bold "+(leitoAtivo===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
-            {leitoAtivo && resumo ? <div className="space-y-3">
-              <div className="rounded-lg border bg-muted/30 p-3"><div className="font-bold">LEITO {String(leitoAtivo).padStart(2,'0')}{resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Sinais vitais</b><p className="mt-2 text-xs leading-5">FC: {resumo.fc||'—'}<br/>PA: {resumo.pa||'—'}<br/>Temperatura: {resumo.temp||'—'}{resumo.febreSim?' (febre)':''}<br/>Glicemia: {resumo.glicemia||'—'}{resumo.glicemiaValor?' — '+resumo.glicemiaValor:''}</p></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Laboratório</b><p className="mt-2 text-xs leading-5">{[['HB',resumo.hb],['HT',resumo.ht],['LEUCO',resumo.leuco],['PLAQ',resumo.plaquetas],['CR',resumo.creat],['UR',resumo.ureia],['NA',resumo.sodio],['K',resumo.potassio],['MG',resumo.magnesio],['INR',resumo.inr],['pH',resumo.gaso?.ph],['HCO3',resumo.gaso?.hco3]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' / ')||'Sem laboratório preenchido'}</p></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Problemas ativos</b><div className="mt-2 text-xs leading-5">{(()=>{const auto=computeAutoProblems(resumo);const p=PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,auto)&&!resumo.probResolvido[x.k]).map(x=>{const detalhe=detalheLaboratorialProblema(resumo,x.k);return detalhe?x.label+' — '+detalhe:x.label});return p.length?p.join(' • '):'Sem problemas ativos'})()}</div></div>
-                <div className="rounded-lg border p-3"><b className="text-xs uppercase text-primary">Prescrição</b><ol className="mt-2 list-decimal space-y-1 pl-4 text-xs">{[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].length?[...prescricaoAuto(resumo),...resumo.prescManual.filter(x=>x.trim())].map((x,i)=><li key={i}>{x}</li>):<li className="list-none">Sem itens preenchidos</li>}</ol></div>
-              </div>
-              <div className="rounded-lg border border-primary/30 bg-primary/5 p-2.5">
-                <div className="mb-2 flex items-center justify-between gap-2"><b className="text-xs uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] text-muted-foreground">Salva no leito automaticamente</span></div>
-                <div className="grid gap-1.5">
-                  {(resumo.condutas?.length ? resumo.condutas : ['']).map((conduta,i)=>(
-                    <div key={i} className="flex min-w-0 items-start gap-1.5">
-                      <span className="pt-2 text-[10px] text-muted-foreground">{i+1}.</span>
-                      <textarea aria-label={`Conduta ${i+1}`} rows={2} className="min-h-12 min-w-0 flex-1 resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground" value={conduta} placeholder="Escreva a conduta enquanto consulta os problemas..." onChange={e=>{if(!leitoAtivo)return;const lista=[...(resumo.condutas?.length?resumo.condutas:[''])];lista[i]=e.target.value;if(i===lista.length-1 && e.target.value.trim())lista.push('');setResumo({...resumo,condutas:lista});window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:leitoAtivo,condutas:lista}}))}}/>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <button type="button" onClick={()=>{setNavegador(false);window.setTimeout(()=>document.getElementById('leito-'+leitoAtivo)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}} className="h-11 w-full rounded-lg bg-primary text-sm font-bold text-primary-foreground">Ir para este leito</button>
-            </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
+        </section>}
+        {!somenteLeitura&&<ResgatarPaciente onResgatado={(destino,dados)=>{
+          removeLeito(destino)
+          localStorage.removeItem('uti-painel:modified-'+destino)
+          localStorage.removeItem('uti-painel:pending-'+destino)
+          localStorage.removeItem('uti-painel:server-base-'+destino)
+          setEstadosLeitos(prev=>({...prev,[destino]:dados}))
+          setLeitoAtivo(destino)
+          setLeitoSelecionado(destino)
+          setGeracao(v=>v+1)
+        }}/>}
+        <section className="min-w-0 rounded-lg border bg-card px-2 py-2"><h2 className="mb-1 text-xs font-bold">Navegação clínica</h2><button type="button" className="h-8 rounded-md border border-primary bg-primary/10 px-3 text-xs font-bold" onClick={ativarNavegacao}>Abrir navegação lateral</button></section>
+        {premium&&!somenteLeitura&&<div className="min-w-0 sm:col-span-2 xl:col-span-3"><LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/><ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/></div>}
+        <div className="col-span-full flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5"><span className="text-[11px] font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : modoLeitos==='grade' ? 'GRADE 3×3 + LEITO 10' : modoLeitos==='duasColunas' ? 'GRADE 2×5' : modoLeitos==='navegacao' ? 'NAVEGAÇÃO CLÍNICA' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-1"><button type="button" aria-label="Leito anterior" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
+        <div className="col-span-full mb-2 flex flex-wrap gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('duasColunas');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','duasColunas')}}>Grade 2×5 (padrão)</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos-v2','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos-v2','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','grade')}}>Leitos em grade</button><button type="button" className={modoLeitos==='navegacao'?'rounded border border-primary bg-primary px-3 py-2 text-xs font-bold text-primary-foreground':'rounded border border-primary px-3 py-2 text-xs font-bold text-primary'} onClick={ativarNavegacao}>Navegação lateral</button></div>
+        </div></div>}
+        {modoLeitos==='navegacao'&&<nav ref={barraLeitosRef} aria-label="Selecionar paciente" style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm">
+          {LEITOS.map(n=><button type="button" key={n} onClick={()=>{setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setMobileLeitoView('topicos');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'')}} className={`min-w-24 max-w-44 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${(leitoAtivo??leitoSelecionado??1)===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
+            <span className="block text-sm">LEITO {String(n).padStart(2,'0')}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
+          </button>)}
+        </nav>}
+        {modoLeitos==='navegacao'&&<div className="col-span-full flex flex-col gap-1.5 xl:hidden">
+          {mobileLeitoView==='topicos'&&<select aria-label="Navegar pelos tópicos do leito" className="min-w-0 rounded border bg-background px-2 py-2 text-xs" value={topicoAtivo} onChange={e=>abrirTopicoLateral(e.target.value)}><option value="">Selecionar tópico</option>{TOPICOS_NAVEGACAO_P6.filter(t=>(setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria')&&(setor!=='Enfermaria'||!['saps3','4','protocolos'].includes(t.id))).map(t=><option key={t.id} value={t.id}>{t.nome}</option>)}</select>}
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 bg-card p-1" role="tablist" aria-label="Visualização do leito">
+            <button type="button" role="tab" aria-selected={mobileLeitoView==='topicos'} onClick={()=>setMobileLeitoView('topicos')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='topicos'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Tópicos</button>
+            <button type="button" role="tab" aria-selected={mobileLeitoView==='resumo'} onClick={()=>setMobileLeitoView('resumo')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='resumo'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Resumo</button>
           </div>
         </div>}
+        <div className={modoLeitos==='navegacao'?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2 lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':'contents'}>
+          {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {String(leitoAtivo??leitoSelecionado??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoP6(estadosLeitos[leitoAtivo??leitoSelecionado??1],t.id);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
+        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-'))marcarTopicoVisual(details.id.split('-topico-')[1].split('-')[0],leitoAtivo??leitoSelecionado??1)}} aria-label="Leitos" className={modoLeitos==='navegacao'?((mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
+        {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.filter(n=>modoLeitos!=='navegacao'||n===(leitoAtivo??leitoSelecionado??1)).map((n) => (
+          <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?'w-full min-w-0':modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_NAVEGACAO_P6.map(t=>[t.id,badgesTopicoP6(estadosLeitos[n],t.id)]))} premium={premium} somenteLeitura={somenteLeitura} key={`${setor}-${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x)?.data?.iniciais??'');return next})}} onJump={irParaLeito} />
+          </div>
+        ))}
+        </section>
+        {modoLeitos==='navegacao'&&<ResumoClinicoLateral numero={leitoAtivo??leitoSelecionado??1} dados={dadosResumoLateral} dataSalvamento={datasSalvamentoLeitos[leitoAtivo??leitoSelecionado??1]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={mobileLeitoView==='resumo'} onAbrirEvolucao={()=>abrirTopicoLateral('18')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/>}
+        </div>
+        </div>
+        {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {String(leitoAtivo).padStart(2,'0')}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
+
+        <div className="fixed bottom-5 left-1 right-1 z-40 hidden grid-cols-4 justify-items-center gap-0.5 lg:grid">
+          <button type="button" aria-keyshortcuts="Alt+X" title="Abrir pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(aberta=>!aberta)}} className="w-fit max-w-full h-10 whitespace-nowrap rounded-full border-2 border-primary bg-primary px-3 py-0 text-center text-xs font-extrabold leading-none text-primary-foreground shadow-xl">PENDÊNCIAS, PARECERES E IMAGENS <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+X)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Ir para (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="w-fit max-w-full h-10 whitespace-nowrap rounded-full border-2 border-primary bg-primary px-3 py-0 text-center text-xs font-extrabold leading-none text-primary-foreground shadow-xl">IR PARA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={()=>setPesquisaTopicoAberta(aberta=>{const próxima=!aberta;if(próxima){setPesquisaIndice(0);window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)}else setPesquisaTopico('');return próxima})} className="w-fit max-w-full h-10 whitespace-nowrap rounded-full border-2 border-primary bg-primary px-3 py-0 text-center text-xs font-extrabold leading-none text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="w-fit max-w-full h-10 whitespace-nowrap rounded-full border-2 border-primary bg-primary px-3 py-0 text-center text-xs font-extrabold leading-none text-primary-foreground shadow-xl">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button>
+        </div>
+        {pendenciasAberto&&<PendenciasPopup leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/>}
+        <GuiaPacientes aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
+        <GuiaBuscarTodos aberta={buscarTodosAberta} onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional}/>
+        <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto</span>
+        {pesquisaTopicoAberta&&<div className="fixed bottom-20 left-1/2 z-[95] w-[min(92vw,430px)] -translate-x-1/2 rounded-xl border-2 border-primary/40 bg-card p-3 shadow-2xl">
+          <div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" autoComplete="off" value={pesquisaTopico} onChange={e=>{setPesquisaTopico(e.target.value);setPesquisaIndice(0)}} onKeyDown={e=>{if(e.key==='Escape'){setPesquisaTopicoAberta(false);setPesquisaTopico('')}else if(e.key==='ArrowDown'){e.preventDefault();setPesquisaIndice(i=>resultadosPesquisaTopico.length?Math.min(i+1,resultadosPesquisaTopico.length-1):0)}else if(e.key==='ArrowUp'){e.preventDefault();setPesquisaIndice(i=>Math.max(i-1,0))}else if(e.key==='Enter'&&resultadosPesquisaTopico[pesquisaIndice]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[pesquisaIndice].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{setPesquisaTopicoAberta(false);setPesquisaTopico('')}} className="rounded-md border px-2 py-1">×</button></div>
+          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}>{item.label}</button>)}</div>
+          <p className="mt-2 text-[10px] text-muted-foreground">↑/↓ navega · Enter abre · Esc fecha · Alt+C pesquisa</p>
+        </div>}
+        <nav aria-label="Ações rápidas do leito" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[80] grid grid-cols-4 gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
+          <button type="button" aria-keyshortcuts="Alt+X" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPendenciasAberto(true)}} className="min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 text-[10px] font-bold leading-tight text-primary-foreground">Pendências<br/><span className="text-[8px] opacity-80">Alt+X</span></button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Ir para (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 text-[10px] font-bold leading-tight text-primary-foreground">Ir para<br/><span className="text-[8px] opacity-80">Alt+CapsLock</span></button>
+          <button type="button" aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={()=>setPesquisaTopicoAberta(aberta=>{const próxima=!aberta;if(próxima){setPesquisaIndice(0);window.setTimeout(()=>document.getElementById('p6-pesquisa-topico')?.focus(),0)}else setPesquisaTopico('');return próxima})} className="min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 text-[10px] font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>Pesquisar<br/><span className="text-[8px] opacity-80">Alt+C</span></button>
+          <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="min-w-8 h-14 min-h-14 rounded-full bg-primary px-1 py-2 text-[10px] font-bold leading-tight text-primary-foreground">Ir para leito<br/><span className="text-[8px] opacity-80">Alt+Shift</span></button>
+        </nav>
+        {popupMounted && navegador && createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
+          <div className="p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-4 sm:max-w-none sm:rounded-none" onClick={e=>e.stopPropagation()}>
+            <div className="p6-resumo-header mb-4 flex shrink-0 items-center lg:mb-6">
+              <div className="flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
+              <button type="button" onClick={fecharNavegador} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
+            </div>
+            <div className="p6-resumo-bed-nav mb-3 flex shrink-0 items-center gap-2 lg:mb-5">
+              <button type="button" aria-label="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold lg:size-11" disabled={!leitoSelecionado || leitoSelecionado<=1} onClick={()=>selecionarResumo(Math.max(1,(leitoSelecionado||1)-1))}>←</button>
+              <div className="grid min-w-0 flex-1 grid-cols-5 gap-2 lg:grid-cols-10">{LEITOS.map(n=><button key={n} type="button" onClick={()=>selecionarResumo(n)} className={"h-8 rounded-md border text-[11px] font-bold lg:h-11 lg:text-sm "+(leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-background')}>{n}</button>)}</div>
+              <button type="button" aria-label="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold lg:size-11" disabled={!leitoSelecionado || leitoSelecionado>=LEITOS.length} onClick={()=>selecionarResumo(Math.min(LEITOS.length,(leitoSelecionado||1)+1))}>→</button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
+            {leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-2 lg:space-y-4">
+              <div className="p6-resumo-identity rounded-md border bg-muted/30 p-2 lg:p-4 text-xs"><div className="font-bold">LEITO {String(leitoSelecionado).padStart(2,'0')}{Object.keys(alertasTopicosP6(resumo)).length>0&&<span title="Há informações a revisar" className="ml-1 text-red-600">*</span>}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
+              <div className="p6-resumo-clinical-grid grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 [&>*]:min-w-0 [&_*]:break-words">
+                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>Diurese</b> {resumo.svdDebito?resumo.svdDebito+' ml':resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}</p></div>
+              <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>
+                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key}>{label} {values[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p></div>
+                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
+                  <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas Ativos — marcar como manejado</b>
+                  <div className="p6-resumo-problems mt-2 space-y-1 text-xs lg:text-sm">
+                   {PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,computeAutoProblems(resumo))).map(x=><label key={x.k} className="flex items-start gap-2"><input type="checkbox" checked={!!resumo.probResolvido[x.k]} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,probResolvido:{...resumo.probResolvido,[x.k]:valor}});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,chave:x.k,valor}}))}}/><span className={resumo.probResolvido[x.k]?'line-through opacity-60':''}>{x.label}{detalheLaboratorialProblema(resumo,x.k)?' — '+detalheLaboratorialProblema(resumo,x.k):''}</span></label>)}
+                   {(resumo.p6Problemas||[]).map(p=><label key={p.id} className="flex items-start gap-2"><input type="checkbox" checked={p.status==='manejado'} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,p6Problemas:(resumo.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:valor?'manejado':'ativo'}:x)});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,id:p.id,chave:'',valor}}))}}/><span className={p.status==='manejado'?'line-through opacity-60':''}>{p.nome}</span></label>)}
+                  </div>
+                </div>
+              </div>
+                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
+                  <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
+                  {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>item.texto).filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
+                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-1 pl-4 text-[10px] lg:text-sm leading-[1.3] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
+                  </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
+                </div>
+
+               <div className="p6-resumo-condutas rounded-md border border-primary/30 bg-primary/5 p-2 lg:p-4">
+                <div className="p6-resumo-condutas-header mb-2 flex items-center justify-between gap-2"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] lg:text-sm text-muted-foreground">Salva no leito automaticamente</span></div>
+                <CondutasEditor compact value={resumo.condutas||[]} onSave={texto=>{const numeroResumo=leitoSelecionado??leitoAtivo??1;const lista=texto===''?[]:texto.split('\n');setResumo(atual=>atual?{...atual,condutas:lista}:atual);window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:numeroResumo,condutas:lista}}))}} />
+              </div>
+            </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito acima.</div>}
+            </div>
+            <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card pt-2 pb-[env(safe-area-inset-bottom)]">
+              <button type="button" onClick={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado)}} disabled={!leitoSelecionado} className="p6-resumo-go h-11 min-w-0 flex-1 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">Ir para este leito</button>
+              <button type="button" onClick={fecharNavegador} aria-label="Fechar Ir para leito" title="Fechar Ir para leito" className="flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-primary bg-card text-primary"><X className="size-5"/></button>
+            </div>
+          </div>
+        </div>, document.body)}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
-          <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas no checkout.</p>
-          <div className="flex flex-col gap-2"><PrescricoesPlantaoButton plantao={plantao} /><EvolucaoPlantaoButton plantao={plantao} /><RelatorioPlantaoButton plantao={plantao} hoje={hoje} /></div>
+          <p className="mb-3 text-sm text-muted-foreground">Ao finalizar o plantão, gere o relatório com os problemas manejados, não manejados e as pendências ainda não confirmadas.</p>
+          <div className="flex flex-col gap-2"><PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>{premium&&<EvolucaoPlantaoButton premium plantao={plantao} states={estadosLeitos} />}<RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
     </div>
   )
 }
+
+
+
+
+
+

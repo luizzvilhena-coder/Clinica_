@@ -95,3 +95,4 @@ export function Checkout({ s, update, hoje }: SectionProps) {
     </Section>
   )
 }
+

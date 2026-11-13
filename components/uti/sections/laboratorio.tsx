@@ -1,4 +1,8 @@
-import { calcTfg, hbBaixa, CULTURAS, PATOGENOS, resize, type LeitoState } from '@/lib/uti'
+'use client'
+import { useState } from 'react'
+import { currentLab, LAB_FIELDS, previousLab, separarLaboratoriosPorData, type LabImportBlock } from '@/lib/lab-history'
+import { mesmoConteudo } from '@/lib/confirmar-salvamento'
+import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
 import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
@@ -30,140 +34,155 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
   { k: 'torax', label: 'Tórax' },
   { k: 'abdomen', label: 'Abdômen' },
 ]
+const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update }: SectionProps) {
-  const tfg = calcTfg(s)
+export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProps) {
+  const [mostrarHistorico,setMostrarHistorico] = useState(true)
+  const [salvando,setSalvando]=useState(false)
+  const [aviso,setAviso]=useState('')
+  const [blocosImportados,setBlocosImportados]=useState<LabImportBlock[]>([])
+  const [detalhesResumo,setDetalhesResumo]=useState(false)
+  const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
+  const [culturaAberta,setCulturaAberta] = useState(false)
+  const [coletaAtiva,setColetaAtiva] = useState<string>('principal')
+  const [culturaPersonalizada,setCulturaPersonalizada] = useState('')
+  const valores=currentLab(s)
+  const historico=s.labHistory||[]
+  // Registros antigos guardavam o mesmo texto salvo no campo de importação.
+  // Mostrar apenas rascunhos novos sem alterar o histórico clínico persistido.
+  const textoImportacao=historico.some(item=>item.text?.trim()&&item.text.trim()===s.outrosLaboratorios?.trim())?'':s.outrosLaboratorios||''
+  const culturasEmUso=Object.keys(s.culturas||{}).filter(tipo=>{const grupo=s.culturas?.[tipo];return grupo?.on||Boolean(grupo?.data||grupo?.detalhe||grupo?.coletas?.length||grupo?.resultados?.length)})
+  const outrasEmUso=(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map(item=>item.texto.trim())
+  const confirmar=async(confere:(dados:LeitoState)=>boolean,mensagem:string)=>{
+    setSalvando(true);setAviso('SALVANDO NO BANCO...')
+    const salvo=await confirmarSalvamento?.(confere)
+    setSalvando(false)
+    setAviso(salvo?mensagem:'AINDA NÃO SALVO NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
+    return salvo
+  }
+  const separarImportacao=()=>{
+    const blocos=separarLaboratoriosPorData(textoImportacao,new Date().getFullYear())
+    if(!blocos.length){setAviso('Cole o laboratório corrido antes de separar.');return}
+    setBlocosImportados(blocos)
+    setAviso(blocos.length===1&&!blocos[0].date?'A data não foi identificada. Informe-a e confirme o bloco.':`${blocos.length} bloco(s) separado(s). Confira cada data e salve individualmente.`)
+  }
+  const editarBloco=(id:string,patch:Partial<LabImportBlock>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,values:patch.text!==undefined?currentLab({...s,outrosLaboratorios:patch.text} as LeitoState):b.values}:b))
+  const salvarBloco=async(bloco:LabImportBlock)=>{
+    if(!bloco.date){setAviso('Informe a data deste bloco antes de salvar.');return}
+    const values=bloco.values||{}
+    if(!Object.keys(values).length){setAviso('Nenhum valor laboratorial foi reconhecido neste bloco. Confira o texto.');return}
+    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:bloco.text}].sort((a,b)=>a.date.localeCompare(b.date))}))
+    const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===bloco.text&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
+    if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));set({outrosLaboratorios:''})}
+  }
+  const resumirLaboratorio=()=>{
+    const valores=currentLab({...s,outrosLaboratorios:textoImportacao})
+    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','pcr','tfg','inr','tp','ttpa','tgo','tgp'] as const
+    const detalhes=['vcm','hcm','chcm','rdw','vpm','pdw'] as const
+    const campos=[...essenciais,...(detalhesResumo?detalhes:[])];
+    const labels:Record<string,string>=Object.fromEntries(LAB_FIELDS.map(([key,label])=>[key,label]))
+    const resumo=campos.filter(key=>valores[key]).map(key=>`${labels[key]||key.toUpperCase()} ${valores[key]}`).join(' | ')
+    if(resumo)set({outrosLaboratorios:resumo});setAviso(resumo?'Resumo laboratorial gerado localmente, sem uso de API.':'Nenhum exame reconhecido para resumir.')
+  }
 
   return (
-    <Section index={3} title="Laboratório e Imagem">
-      <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
-        <strong className="text-sm">Culturas</strong>
-        <div className="grid grid-cols-2 gap-1 items-start">
-        {CULTURAS.map((tipo) => {
-          const cultura = s.culturas[tipo] ?? { on: false, detalhe: '', data: '' }
-          const patch = (p: Partial<typeof cultura>) => update((st) => ({ ...st, culturas: { ...st.culturas, [tipo]: { ...cultura, ...p } } }))
-          return <div key={tipo} className="flex min-w-0 flex-col gap-1 rounded border border-border/60 p-1">
-            <Checkbox checked={cultura.on} onChange={(on) => patch({ on })}>{tipo}</Checkbox>
-            {cultura.on && <Grid>
-              <Field label="Data da coleta"><TextInput type="date" value={cultura.data} onChange={(data) => patch({ data })} /></Field>
-              <Field label="Resultado / patógeno"><AutoCompleteInput value={cultura.detalhe} onChange={(detalhe) => patch({ detalhe })} options={PATOGENOS} placeholder="Digite o patógeno ou escreva livremente..." /></Field>
-            </Grid>}
+    <Section index={3} title="Laboratório e Culturas">
+      <details className="order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3">
+        <summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-[1_1_180px] text-xs font-semibold">Qual cultura?
+              <select aria-label="Selecionar tipo de cultura" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(false)}} className="mt-1 h-10 w-full min-w-0 rounded border bg-background px-2 text-xs">
+                <option value="">Selecione...</option>{CULTURAS.map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}<option value="outra">Outra cultura</option>{culturaSelecionada&&culturaSelecionada!=='outra'&&!CULTURAS.some(tipo=>tipo===culturaSelecionada)&&<option value={culturaSelecionada}>{culturaSelecionada}</option>}
+              </select>
+            </label>
+            {culturaSelecionada==='outra'&&<Field label="Nome da cultura"><TextInput value={culturaPersonalizada} onChange={setCulturaPersonalizada} placeholder="Ex.: cultura de líquido pleural"/></Field>}
+            <button type="button" disabled={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} className="h-10 rounded bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>{
+              const tipo=culturaSelecionada==='outra'?culturaPersonalizada.trim():culturaSelecionada;
+              const id=crypto.randomUUID();
+              update(st=>{const anterior=st.culturas[tipo]||{on:false,detalhe:'',data:''};const nova:ColetaCulturaP6={id,on:true,detalhe:'',data:'',sensibilidade:''};return {...st,culturas:{...st.culturas,[tipo]:{...anterior,coletas:[...(anterior.coletas||[]),nova]}}}});
+              setCulturaSelecionada(tipo);setColetaAtiva(id);setCulturaAberta(true);setAviso('Cultura adicionada. Preencha e salve o registro.');
+            }}>+ Adicionar cultura</button>
           </div>
-        })}
-        </div><div className="mt-2 border-t border-border pt-2">
-          <div className="flex items-center gap-2 text-xs"><span>Outras culturas</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.max(1,(p.outrasCulturas?.length||1)-1),()=>({texto:'',data:''}))}))}>−</button><span>{s.outrasCulturas?.length||1}</span><button type="button" className="rounded border px-2 py-1" onClick={()=>update(p=>({...p,outrasCulturas:resize(p.outrasCulturas||[{texto:'',data:''}],Math.min(10,(p.outrasCulturas?.length||1)+1),()=>({texto:'',data:''}))}))}>+</button></div>
-          {(s.outrasCulturas||[{texto:'',data:''}]).map((item,j)=><Grid key={j}><Field label={`Outra cultura ${j+1} / patógeno`}><AutoCompleteInput value={item.texto} onChange={(texto)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,texto}:x)}))} options={PATOGENOS} placeholder="Digite livremente ou selecione sugestão..."/></Field><Field label="Data de solicitação/coleta"><TextInput type="date" value={item.data} onChange={(data)=>update(p=>({...p,outrasCulturas:(p.outrasCulturas||[{texto:'',data:''}]).map((x,i)=>i===j?{...x,data}:x)}))}/></Field></Grid>)}
-        </div>
-      </div>
-
-
-      <div className="grid grid-cols-3 gap-1.5 items-start">
-        <div className="min-w-0"><Field label="Hb">
-          <TextInput type="number" step="0.1" value={s.hb} onChange={(hb) => set({ hb })} />
-        </Field>
-        {hbBaixa(s.hb) && (
-          <Field label="Hematócrito (Ht)">
-            <TextInput type="number" step="0.1" value={s.ht} onChange={(ht) => set({ ht })} />
-          </Field>
-        )}</div>
-        <div className="min-w-0"><Field label="Leucócitos">
-          <TextInput type="number" value={s.leuco} onChange={(leuco) => set({ leuco })} />
-        </Field>
-        <Field label="Padrão leucocitário">
-          <SelectInput
-            value={s.padraoLeuco}
-            onChange={(padraoLeuco) => set({ padraoLeuco })}
-            placeholder="Selecione..."
-            options={['Ascensão', 'Descendência', 'Manutenção']}
-          />
-        </Field>
-        </div>
-      <div className="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-background p-1">
-        <Field label="Creatinina">
-          <TextInput type="number" step="0.01" value={s.creat} onChange={(creat) => set({ creat })} />
-        </Field>
-        <Result tone="success">
-          {tfg === null ? 'TFG: aguardando dados' : `TFG (Cockcroft-Gault): ${tfg.toFixed(1)} mL/min`}
-        </Result>
-      </div></div>
-
-      <div className="grid grid-cols-5 gap-1 min-w-0 [&>*]:min-w-0">
-        {LABS.map((l) => (
-          <Field key={l.k} label={l.label}>
-            <TextInput type="number" step="0.01" value={s[l.k]} onChange={(v) => set({ [l.k]: v } as Partial<LeitoState>)} />
-          </Field>
-        ))}
-      </div>
-
-      <Field label="Outros laboratórios (texto livre)">
-        <TextArea value={s.outrosLaboratorios ?? ''} onChange={(outrosLaboratorios) => set({ outrosLaboratorios })} placeholder="Ex.: PCR 120; Procalcitonina 2,4; Bilirrubina total 1,8..." />
-      </Field>
-
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Gasometria</legend>
-        <div className="grid grid-cols-3 gap-1.5">
-          {GASO.map((g) => (
-            <TextInput
-              key={g.k}
-              aria-label={g.label}
-              type="number"
-              step="0.01"
-              placeholder={g.label}
-              value={s.gaso[g.k]}
-              onChange={(v) => update((p) => ({ ...p, gaso: { ...p.gaso, [g.k]: v } }))}
-            />
-          ))}
-        </div>
-      </fieldset>
-
-      <div className="grid grid-cols-2 gap-2 items-start"><YesNo label="Raio-X" value={s.rxSim} onChange={(rxSim) => set({ rxSim })}>
-        <Field label="Data">
-          <TextInput type="date" value={s.rxData} onChange={(rxData) => set({ rxData })} />
-        </Field>
-        <Field label="Achados da radiografia">
-          <TextArea
-            value={s.rxAchados}
-            onChange={(rxAchados) => set({ rxAchados })}
-            placeholder="Descreva os achados da radiografia..."
-          />
-        </Field>
-      </YesNo>
-
-      <YesNo label="Tomografia" value={s.tcSim} onChange={(tcSim) => set({ tcSim })}>
-        {TC.map((t) => {
-          const reg = s.tc[t.k]
-          const setReg = (patch: Partial<typeof reg>) =>
-            update((p) => ({ ...p, tc: { ...p.tc, [t.k]: { ...p.tc[t.k], ...patch } } }))
-          return (
-            <div key={t.k} className="flex items-center gap-3">
-              <div className="w-28 shrink-0">
-                <Checkbox checked={reg.on} onChange={(on) => setReg({ on })}>
-                  {t.label}
-                </Checkbox>
-              </div>
-              <TextInput
-                type="date"
-                aria-label={`Data tomografia ${t.label}`}
-                value={reg.data}
-                onChange={(data) => setReg({ data })}
-              />
+          {culturasEmUso.map(tipo=>{
+            const grupo=s.culturas[tipo] as Cultura;
+            const principalAtiva=grupo.on||Boolean(grupo.data||grupo.detalhe||grupo.solicitacao);
+            const coletas=[...(principalAtiva?[{...grupo,id:'principal'}]:[]),...(grupo.coletas||[])];
+            return <div key={tipo} className="space-y-1.5 rounded-md border border-border bg-background p-2">
+              <strong className="text-sm">{tipo}</strong>
+              {coletas.map((c,i)=><div key={c.id} className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-xs">
+                <div className="min-w-0 flex-1 break-words"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}</b> · {c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</div>
+                <button type="button" className="rounded border px-2 py-1 font-semibold" onClick={()=>{setCulturaSelecionada(tipo);setColetaAtiva(c.id);setCulturaAberta(true)}}>Editar</button>
+                <button type="button" className="rounded border border-red-500/40 px-2 py-1" onClick={()=>{
+                  if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;
+                  update(st=>{const atual=st.culturas[tipo];if(!atual)return st;if(c.id==='principal')return {...st,culturas:{...st.culturas,[tipo]:{...atual,on:false,detalhe:'',data:'',sensibilidade:''}}};return {...st,culturas:{...st.culturas,[tipo]:{...atual,coletas:(atual.coletas||[]).filter(item=>item.id!==c.id)}}}});
+                  setCulturaAberta(false);
+                }}>Excluir</button>
+              </div>)}
+              {(grupo.resultados||[]).map(item=><div key={item.id} className="rounded border bg-card p-2 text-xs"><b>Registro anterior</b> · {dataBR(item.coletaData||item.resultadoData)} · {item.detalhe||'Patógeno não informado'}{item.sensibilidade?' · '+item.sensibilidade:''}</div>)}
             </div>
-          )
-        })}
-        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-          <strong className="text-sm">Outras tomografias</strong>
-          {(s.tcOutros ?? [{ texto:'', data:'' }]).map((item, i, arr) => <div key={i} className="grid gap-2 sm:grid-cols-2">
-            <TextInput value={item.texto} onChange={(texto)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],texto};if(i===list.length-1&&texto.trim())list.push({texto:'',data:''});return {...p,tcOutros:list}})} placeholder={`Outro exame ${i+1}`} />
-            <TextInput type="date" value={item.data} onChange={(data)=>update(p=>{const list=[...(p.tcOutros??[{texto:'',data:''}])];list[i]={...list[i],data};return {...p,tcOutros:list}})} />
-          </div>)}
+          })}
+          {culturaSelecionada&&culturaAberta&&(()=>{
+            const tipo=culturaSelecionada;
+            const grupo=s.culturas[tipo]||{on:false,detalhe:'',data:''};
+            const coleta=coletaAtiva==='principal'?grupo:(grupo.coletas||[]).find(item=>item.id===coletaAtiva);
+            if(!coleta)return null;
+            const patch=(alteracao:Partial<ColetaCulturaP6>)=>update(st=>{
+              const anterior=st.culturas[tipo]||{on:false,detalhe:'',data:''};
+              if(coletaAtiva==='principal')return {...st,culturas:{...st.culturas,[tipo]:{...anterior,...alteracao,on:true}}};
+              return {...st,culturas:{...st.culturas,[tipo]:{...anterior,coletas:(anterior.coletas||[]).map(item=>item.id===coletaAtiva?{...item,...alteracao,on:true}:item)}}};
+            });
+            return <div className="space-y-2 rounded-md border-2 border-primary/40 bg-background p-3">
+              <strong className="text-sm">{tipo}</strong>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Field label="Data"><TextInput type="date" value={coleta.data||''} onChange={data=>patch({data,coletaConfirmada:Boolean(data)})}/></Field>
+                <Field label="Patógeno / resultado"><AutoCompleteInput value={coleta.detalhe||''} onChange={detalhe=>patch({detalhe})} options={PATOGENOS} placeholder="Ex.: negativo ou patógeno identificado"/></Field>
+                <Field label="Sensibilidade"><TextInput value={coleta.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma"/></Field>
+              </div>
+              <button type="button" disabled={salvando} className="rounded bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>{
+                const id=coletaAtiva,snapshot={data:coleta.data||'',detalhe:coleta.detalhe||'',sensibilidade:coleta.sensibilidade||''};
+                void confirmar(dados=>{const salvo=dados.culturas?.[tipo];const registro=id==='principal'?salvo:salvo?.coletas?.find(x=>x.id===id);return Boolean(registro&&registro.on&&registro.data===snapshot.data&&registro.detalhe===snapshot.detalhe&&(registro.sensibilidade||'')===snapshot.sensibilidade)},'CULTURA SALVA E CONFIRMADA NO BANCO').then(ok=>{if(ok)setCulturaAberta(false)});
+              }}>Salvar cultura</button>
+            </div>
+          })()}
+          {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
         </div>
-        <TextArea
-          aria-label="Laudo das tomografias"
-          value={s.tcLaudo}
-          onChange={(tcLaudo) => set({ tcLaudo })}
-          placeholder="Laudo / descrição das tomografias"
-        />
-      </YesNo></div>
+      </details>
+
+
+      <div className="order-1 rounded-lg border p-3 space-y-3">
+        <Field label="Laboratório corrido — digite apenas uma vez">
+          <TextArea value={textoImportacao} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
+        </Field>
+        <div className="flex flex-wrap items-center gap-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
+          <button type="button" disabled={!textoImportacao.trim()||salvando} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
+          <button type="button" disabled={!textoImportacao.trim()||salvando} className="rounded border border-emerald-600 bg-emerald-600 px-3 py-2 font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
+          <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
+          <span className="text-muted-foreground">Uma data vira um bloco; várias datas são separadas para confirmação individual.</span>
+        </div>
+        {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
+          <strong className="text-xs">CONFIRME CADA LABORATÓRIO ANTES DE SALVAR</strong>
+          {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
+            <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).length} valores reconhecidos</span></div>
+            <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
+            <label className="block text-xs font-semibold">Texto deste bloco<TextArea value={bloco.text} onChange={text=>editarBloco(bloco.id,{text})} /></label>
+            <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{label} {bloco.values[key]}</span>)}</div>
+            <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA DATA</button>
+          </article>)}
+        </div>}
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'↩ Fechar histórico':'Abrir histórico'}</button>
+        </div>
+        {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
+        {mostrarHistorico&&<div className="max-h-64 overflow-auto rounded border p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{historico.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><tr key={item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}<button type="button" disabled={salvando} className="ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{if(!window.confirm('Excluir o laboratório de '+item.date.split('-').reverse().join('/')+' deste paciente? Os outros dias serão preservados.'))return;update(st=>({...st,labHistory:(st.labHistory||[]).filter(x=>x.date!==item.date)}));setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')}}>Excluir</button></th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
+        <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
+      </div>
+
+
+
+
     </Section>
   )
 }
+
+

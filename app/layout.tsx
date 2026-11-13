@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
+import {TextoMaiusculoAutomaticoP6} from '@/components/uti/texto-maiusculo-automatico-p6'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
@@ -25,7 +26,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  themeColor: '#1d5fb8',
+  themeColor: '#0b625c',
 }
 
 export default function RootLayout({
@@ -36,9 +37,12 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`light ${inter.variable}`}>
       <body className="font-sans antialiased">
+        <TextoMaiusculoAutomaticoP6 />
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )
 }
+
+

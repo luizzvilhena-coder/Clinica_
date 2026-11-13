@@ -1,0 +1,80 @@
+import {useState} from 'react'
+import {ImportarRegistrosP6} from './importar-registros-p6'
+import type {SectionProps} from '../types'
+
+const TIPOS=['TC','RX','USG','RM','Ecocardiograma transtorácico','Ecocardiograma transesofágico','Doppler venoso','Outro'] as const
+type Modalidade=typeof TIPOS[number]
+// Catálogo de regiões; "Outro local" permite registrar uma localização não listada.
+const REGIOES:Record<'TC'|'RX'|'USG'|'RM'|'Doppler venoso',string[]>={
+ TC:['Crânio','Órbitas','Sela túrcica','Face','Seios da face','ATM','Ossos temporais / mastoides','Pescoço','Tórax','Angio-TC de tórax','Abdome superior','Abdome total','Pelve / bacia','Abdome e pelve','Urotomografia','Coluna cervical','Coluna torácica','Coluna lombossacra','Ombro','Braço','Cotovelo','Antebraço','Punho','Mão','Quadril','Coxa','Joelho','Perna','Tornozelo','Pé'],
+ RX:['Tórax','Abdome','Abdome agudo','Crânio','Face','Seios da face','Cavum','Coluna cervical','Coluna torácica','Coluna lombar','Coluna lombossacra','Sacro / cóccix','Bacia / pelve','Quadril','Clavícula','Costelas / arcos costais','Ombro','Braço','Cotovelo','Antebraço','Punho','Mão','Dedos da mão','Coxa','Joelho','Patela','Perna','Tornozelo','Pé','Dedos do pé'],
+ USG:['Abdome total','Abdome superior','Pelve','Transvaginal','Obstétrica','Rins e vias urinárias','Bexiga','Próstata','Tireoide','Pescoço','Mamas','Partes moles','Articulação','Quadril infantil','Bolsa escrotal','Doppler arterial de membro','Doppler venoso de membro','Doppler de carótidas e vertebrais'],
+ RM:['Encéfalo','Sela túrcica','Órbitas','Face','Pescoço','Coluna cervical','Coluna torácica','Coluna lombossacra','Tórax','Coração','Abdome superior','Abdome total','Pelve','Colangiorressonância','Angio-RM de crânio','Angio-RM de pescoço','Angio-RM de tórax','Angio-RM de abdome','Ombro','Braço','Cotovelo','Antebraço','Punho','Mão','Quadril','Coxa','Joelho','Perna','Tornozelo','Pé'],
+ 'Doppler venoso':['Membro superior','Membro inferior','Pescoço','Abdome / veia porta'],
+}
+const LATERAIS=/^(?:Ombro|Braço|Cotovelo|Antebraço|Punho|Mão|Dedos da mão|Quadril|Coxa|Joelho|Patela|Perna|Tornozelo|Pé|Dedos do pé|Articulação|Bolsa escrotal|Mamas|Membro superior|Membro inferior|Doppler arterial de membro|Doppler venoso de membro)$/i
+const dataBR=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
+
+export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
+ const [aberto,setAberto]=useState(false)
+ const [regiao,setRegiao]=useState('')
+ const [regiaoLivre,setRegiaoLivre]=useState('')
+ const [lado,setLado]=useState('')
+ const [contraste,setContraste]=useState(false)
+ const [tipo,setTipo]=useState<Modalidade>('TC')
+ const [data,setData]=useState('')
+ const [laudo,setLaudo]=useState('')
+ const [outro,setOutro]=useState('')
+ const [editId,setEditId]=useState<string|null>(null)
+ const temRegiao=tipo in REGIOES
+ const local=regiao==='Outro local'?regiaoLivre.trim():regiao.trim()
+ const podeSalvar=!!laudo.trim()&&(tipo==='Outro'?!!outro.trim():!temRegiao||!!local)
+ const limpar=()=>{setEditId(null);setTipo('TC');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
+ const editar=(item:NonNullable<typeof s.examesImagem>[number])=>{
+  setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(item.laudo||'');setOutro('')
+  const contrastado=/\s*(?:·\s*)?com contraste$/i.test(item.tipo)
+  const nome=item.tipo.replace(/\s*(?:·\s*)?com contraste$/i,'').trim()
+  setContraste(contrastado)
+  const modalidade=(['TC','RX','USG','RM','Doppler venoso'] as const).find(t=>nome.toLocaleUpperCase('pt-BR').startsWith(t.toLocaleUpperCase('pt-BR')+' DE ')||(t==='TC'&&/^Angio-TC\b/i.test(nome))||(t==='RM'&&/^Angio-RM\b/i.test(nome)))
+  if(modalidade){
+   setTipo(modalidade)
+   const trecho=/^Angio-(?:TC|RM)\b/i.test(nome)?nome:nome.slice((modalidade+' DE ').length)
+   const side=trecho.match(/\s+\((direito|esquerdo|bilateral)\)$/i)
+   const lugar=side?trecho.slice(0,-side[0].length):trecho
+   const encontrado=REGIOES[modalidade].find(x=>x.toLocaleLowerCase('pt-BR')===lugar.toLocaleLowerCase('pt-BR'))
+   setRegiao(encontrado||'Outro local');setRegiaoLivre(encontrado?'':lugar);setLado(side?side[1].toLocaleLowerCase('pt-BR'):'')
+  }else if(TIPOS.includes(nome as Modalidade)&&nome!=='Outro'){
+   setTipo(nome as Modalidade);setRegiao('');setRegiaoLivre('');setLado('')
+  }else{setTipo('Outro');setOutro(item.tipo);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}
+ }
+ const salvar=()=>{
+  const nome=tipo==='Outro'?outro.trim():temRegiao?`${/^Angio-(?:TC|RM)\b/i.test(local)?local:`${tipo} DE ${local}`}${lado&&LATERAIS.test(local)?` (${lado})`:''}${contraste&&(tipo==='TC'||tipo==='RM')?' · com contraste':''}`:tipo
+  const texto=laudo.trim()
+  if(!podeSalvar||!texto||!nome.trim())return
+  const id=editId||crypto.randomUUID()
+  update(st=>({
+   ...st,
+   examesImagem:editId
+    ?(st.examesImagem||[]).map(item=>item.id===editId?{...item,tipo:nome,data,laudo:texto}:item)
+    :[...(st.examesImagem||[]),{id,tipo:nome,data,laudo:texto,solicitado:false}],
+   p6Pendencias:(st.p6Pendencias||[]).map(item=>item.id==='imagem:'+id?{...item,status:'Concluída'}:item)
+  }))
+  limpar()
+ }
+ const exames=(s.examesImagem||[]).filter(x=>!!x.laudo?.trim()).slice().reverse()
+ return <div className="space-y-3 rounded border p-2">
+  <ImportarRegistrosP6 modo="imagem" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
+  <button type="button" aria-expanded={aberto} onClick={()=>setAberto(v=>!v)} className="w-full rounded-lg border border-primary/50 bg-primary/10 px-3 py-2 text-left text-sm font-bold">{aberto?'▾ Fechar formulário':editId?'▸ Editar exame de imagem':'+ Adicionar exame de imagem'}</button>
+  {aberto&&<div className="space-y-3 rounded-lg border bg-card p-3">
+   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">Tipo do exame<select aria-label="Tipo do exame" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="mt-1 w-full rounded border bg-background p-2">{TIPOS.map(x=><option key={x}>{x}</option>)}</select></label><label className="text-xs font-semibold">Data (opcional)<input aria-label="Data do exame" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 w-full rounded border bg-background p-2"/></label></div>
+   {temRegiao&&<div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">Localização<select aria-label="Localização do exame" value={regiao} onChange={e=>{setRegiao(e.target.value);setLado('')}} className="mt-1 w-full rounded border bg-background p-2"><option value="">Selecione a localização</option>{REGIOES[tipo as keyof typeof REGIOES].map(x=><option key={x}>{x}</option>)}<option>Outro local</option></select></label>{regiao&&LATERAIS.test(local)&&<label className="text-xs font-semibold">Lado<select aria-label="Lado do exame" value={lado} onChange={e=>setLado(e.target.value)} className="mt-1 w-full rounded border bg-background p-2"><option value="">Não especificado</option><option value="direito">Direito</option><option value="esquerdo">Esquerdo</option><option value="bilateral">Bilateral</option></select></label>}</div>}
+   {temRegiao&&regiao==='Outro local'&&<label className="block text-xs font-semibold">Escreva a localização<input aria-label="Outra localização" value={regiaoLivre} onChange={e=>setRegiaoLivre(e.target.value)} className="mt-1 w-full rounded border bg-background p-2" placeholder="Ex.: região não listada"/></label>}
+   {(tipo==='TC'||tipo==='RM')&&<label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={contraste} onChange={e=>setContraste(e.target.checked)}/> Com contraste</label>}
+   {tipo==='Outro'&&<label className="block text-xs font-semibold">Qual exame?<input aria-label="Nome do exame" value={outro} onChange={e=>setOutro(e.target.value)} className="mt-1 w-full rounded border bg-background p-2" placeholder="Escreva o exame"/></label>}
+   <label className="block text-xs font-semibold">Laudo<textarea aria-label="Laudo" value={laudo} onChange={e=>setLaudo(e.target.value)} rows={5} className="mt-1 w-full rounded border bg-background p-2" placeholder="Descreva o laudo do exame"/></label>
+   <div className="flex flex-wrap gap-2"><button type="button" disabled={!podeSalvar} className="rounded bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={salvar}>{editId?'Salvar alterações':'Salvar exame'}</button><button type="button" className="rounded border px-3 py-2 text-sm" onClick={limpar}>Cancelar</button></div>
+  </div>}
+  <details className="rounded-lg border border-sky-400/50 bg-sky-500/5 p-3"><summary className="cursor-pointer font-bold">Histórico de exames de imagem ({exames.length})</summary><div className="mt-3 space-y-2">{exames.length?exames.map(x=><details key={x.id} className="rounded border bg-background p-2"><summary className="cursor-pointer font-semibold">{x.tipo} {x.data?'· '+dataBR(x.data):''}</summary><div className="mt-2 space-y-2"><p className="whitespace-pre-wrap break-words text-sm">{x.laudo}</p><div className="flex gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>editar(x)}>Editar</button><button type="button" className="rounded border border-red-500/50 px-2 py-1 text-xs text-red-700" onClick={()=>{if(!window.confirm('Excluir este exame de imagem?'))return;if(editId===x.id)limpar();update(st=>({...st,examesImagem:(st.examesImagem||[]).filter(a=>a.id!==x.id),p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='imagem:'+x.id)}))}}>Excluir</button></div></div></details>):<p className="text-sm text-muted-foreground">Nenhum exame com laudo salvo.</p>}</div></details>
+ </div>
+}
+

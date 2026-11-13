@@ -94,3 +94,4 @@ export function NovoPainelButton({ onConfirm }: { onConfirm: () => Promise<void>
     </>
   )
 }
+

@@ -1,12 +1,13 @@
 'use client'
 
+import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
 import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
-  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-[9px] text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal italic text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -19,9 +20,13 @@ export function Field({
   children: ReactNode
   className?: string
 }) {
+  const [visitedEmpty,setVisitedEmpty]=useState(true)
+  const control=Children.toArray(children).find(child=>isValidElement(child)&&'value' in (child.props as object))
+  const currentValue=control&&isValidElement(control)?(control.props as {value?:unknown}).value:undefined
+  const showRequired=currentValue===undefined?visitedEmpty:String(currentValue??'').trim()===''
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="text-[9px] font-medium text-foreground">{label}</span>
+    <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
+      <span className="!text-lg font-bold text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
@@ -59,10 +64,10 @@ export function TextInput({
       max={max}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      onChange={(e) => onChange(type === 'text' ? e.target.value.toUpperCase() : e.target.value)}
-      className={cn(controlBase, 'h-8', className)}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn(controlBase, 'h-10', className)}
     />
-    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold" disabled={!value}>Limpar</button>}
+    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value}>Limpar</button>}
     </div>
   )
 }
@@ -72,20 +77,22 @@ export function TextArea({
   onChange,
   placeholder,
   'aria-label': ariaLabel,
+  compact = false,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder?: string
   'aria-label'?: string
+  compact?: boolean
 }) {
   return (
     <textarea
       value={value}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      rows={3}
-      onChange={(e) => onChange(e.target.value.toUpperCase())}
-      className={cn(controlBase, 'min-h-20 py-2')}
+      rows={compact ? 2 : 3}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
 }
@@ -108,11 +115,9 @@ export function SelectInput({
       value={value}
       aria-label={ariaLabel}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(controlBase, 'h-8 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9')}
-      style={{
-        backgroundImage:
-          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
-      }}
+      /* Use the browser's single native indicator. The former custom SVG
+       * background could repeat on tablets and render a row of arrows. */
+      className={cn(controlBase, 'h-10 pr-2')}
     >
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => {
@@ -132,17 +137,19 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  pending = false,
 }: {
   label: string
   value: T
   onChange: (v: T) => void
   options: readonly { value: T; label: string }[]
+  pending?: boolean
 }) {
   const id = useId()
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
-      <span id={id} className="text-[9px] font-medium text-foreground">
-        {label}
+      <span id={id} className="!text-lg font-bold text-foreground">
+        {label}{pending && <span className="p6-pending-star ml-1" aria-label="PREENCHIMENTO PENDENTE">*</span>}
       </span>
       <div className="flex w-fit max-w-full rounded-md border border-input bg-muted p-1">
         {options.map((o) => {
@@ -155,7 +162,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-8 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-[9px] font-medium transition-colors',
+                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-base font-normal italic transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -178,24 +185,29 @@ export function YesNo({
   value,
   onChange,
   children,
+  pending = false,
+  actions,
 }: {
   label: string
   value: boolean
   onChange: (v: boolean) => void
   children?: ReactNode
+  pending?: boolean
+  actions?: ReactNode
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true)
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0">
-          <Segmented label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
+          <Segmented pending={pending} label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
         {value && children ? (
           <button type="button" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen} className="mb-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card" aria-label={detailsOpen ? 'Recolher detalhes' : 'Expandir detalhes'}>
             <ChevronDown className={cn('size-4 transition-transform', detailsOpen && 'rotate-180')} />
           </button>
         ) : null}
+        {actions&&<div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
       {value && children && detailsOpen ? <SubBox>{children}</SubBox> : null}
     </div>
@@ -235,7 +247,7 @@ export function Checkbox({
   children: ReactNode
 }) {
   return (
-    <label className="flex min-w-0 min-h-8 cursor-pointer items-start gap-2 text-[9px]">
+    <label className="flex min-w-0 min-h-10 cursor-pointer items-start gap-2 text-base font-normal italic">
       <input
         type="checkbox"
         checked={checked}
@@ -247,16 +259,20 @@ export function Checkbox({
   )
 }
 
-export function Section({ children }: { index: number; title: string; children: ReactNode }) {
-  // A navegação e o recolhimento já são controlados pelo tópico externo do leito.
-  return <div className="flex min-w-0 flex-col gap-2 p-1 [&>*]:min-w-0">{children}</div>
+/** The numbered bed topic is the only accordion; keep its form always visible when expanded. */
+export function Section({ index: _index, title: _title, children }: { index: number; title: string; children: ReactNode }) {
+  return (
+    <section className="w-full min-w-0 self-start rounded-lg border border-border bg-card shadow-sm">
+      <div className="flex min-w-0 flex-col gap-2 p-2 [&>*]:min-w-0">{children}</div>
+    </section>
+  )
 }
 
 export function Result({ tone = 'danger', children }: { tone?: 'danger' | 'success'; children: ReactNode }) {
   return (
     <p
       className={cn(
-        'text-[9px] font-semibold tabular-nums',
+        'text-base font-normal italic tabular-nums',
         tone === 'danger' ? 'text-destructive' : 'text-success',
       )}
       aria-live="polite"
@@ -278,7 +294,7 @@ export function Alert({
     <p
       role={tone === 'info' || tone === 'success' ? undefined : 'alert'}
       className={cn(
-        'flex items-start gap-1.5 rounded-md border px-2 py-1.5 text-xs font-semibold',
+        'flex items-start gap-1.5 rounded-md border px-2 py-1.5 text-base font-normal italic',
         tone === 'warning' && 'border-warning/40 bg-warning/15 text-warning-foreground',
         tone === 'danger' && 'border-destructive/40 bg-destructive/10 text-destructive',
         tone === 'info' && 'border-primary/20 bg-primary/5 text-primary',
@@ -294,15 +310,50 @@ export function Alert({
 export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string }) {
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
+  const [activeIndex,setActiveIndex]=useState(0)
+  const listId=useId()
   const q=value.trim().toLowerCase()
   const exact=options.some(x=>x.toLowerCase()===q)
   const filtered=focused && q && !exact && value!==selected ? options.filter(x=>x.toLowerCase().includes(q)).slice(0,8) : []
+  const choose=(option:string)=>{
+    onChange(option)
+    setSelected(option)
+    setFocused(false)
+    setActiveIndex(0)
+  }
   return <div className="relative min-w-0">
-    <input className={cn(controlBase,'h-8')} value={value} aria-label={ariaLabel} placeholder={placeholder}
-      onFocus={()=>setFocused(true)} onBlur={()=>setTimeout(()=>setFocused(false),120)}
-      onChange={e=>{setSelected('');onChange(e.target.value.toUpperCase())}} />
-    {filtered.length>0 && <div className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
-      {filtered.map(x=><button key={x} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{onChange(x.toUpperCase());setSelected(x.toUpperCase());setFocused(false)}} className="block w-full border-b border-border/50 px-2.5 py-2 text-left text-[9px] last:border-0 hover:bg-muted">{x}</button>)}
+    <input className={cn(controlBase,'h-10')} value={value} aria-label={ariaLabel} placeholder={placeholder}
+      role="combobox" aria-autocomplete="list" aria-expanded={filtered.length>0}
+      aria-controls={filtered.length>0?listId:undefined}
+      aria-activedescendant={filtered.length>0?listId+'-option-'+activeIndex:undefined}
+      onFocus={()=>setFocused(true)}
+      onBlur={e=>{
+        setTimeout(()=>setFocused(false),120)
+      }}
+      onChange={e=>{setSelected('');setActiveIndex(0);onChange(e.target.value)}}
+      onKeyDown={e=>{
+        if(e.key==='Enter'){
+          // Enter confirma a sugestão ativa e nunca envia o formulário nem
+          // pula para o próximo campo enquanto o usuário escolhe o remédio.
+          e.preventDefault()
+          e.stopPropagation()
+          const query=e.currentTarget.value.trim().toLocaleLowerCase('pt-BR')
+          if(!query)return
+          const sugestoes=options.filter(option=>option.toLocaleLowerCase('pt-BR').includes(query)).slice(0,8)
+          const match=sugestoes[activeIndex]||sugestoes[0]||options.find(option=>option.toLocaleLowerCase('pt-BR')===query)||options.find(option=>option.toLocaleLowerCase('pt-BR').startsWith(query))||options.find(option=>option.toLocaleLowerCase('pt-BR').includes(query))
+          if(match)choose(match)
+          return
+        }
+        if(!filtered.length){if(e.key==='ArrowDown'){setFocused(true);setActiveIndex(0)}return}
+        if(e.key==='ArrowDown'){e.preventDefault();setActiveIndex(i=>(i+1)%filtered.length)}
+        else if(e.key==='ArrowUp'){e.preventDefault();setActiveIndex(i=>(i-1+filtered.length)%filtered.length)}
+        else if(e.key==='Escape'){e.preventDefault();setFocused(false);setActiveIndex(0)}
+      }} />
+    {filtered.length>0 && <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-48 w-full overflow-auto rounded-md border border-border bg-card shadow-xl">
+      {filtered.map((x,i)=><button id={listId+'-option-'+i} key={x} type="button" role="option" aria-selected={i===activeIndex}
+        onMouseDown={e=>e.preventDefault()} onMouseEnter={()=>setActiveIndex(i)} onClick={()=>choose(x)}
+        className={cn("block w-full border-b border-border/50 px-2.5 py-2 text-left text-sm font-normal italic last:border-0 hover:bg-muted",i===activeIndex&&"bg-muted")}>{x}</button>)}
     </div>}
   </div>
 }
+

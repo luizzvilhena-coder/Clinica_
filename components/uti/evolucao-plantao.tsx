@@ -1,7 +1,7 @@
 'use client'
 
 import { FileDown } from 'lucide-react'
-import { DVAS, SEDATIVOS, glasgowTotal, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, infusaoAtiva, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
 
@@ -25,7 +25,7 @@ function informed(value?: string, fallback = 'NÃO INFORMADO') {
 
 function concordancia(value: string, sexo: LeitoState['sexo']) {
   const fem=sexo==='Feminino'
-  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA']]
+  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA'],['SEDADO','SEDADA'],['INTUBADO','INTUBADA'],['EXTUBADO','EXTUBADA'],['ORIENTADO','ORIENTADA'],['DESORIENTADO','DESORIENTADA'],['AGITADO','AGITADA'],['SONOLENTO','SONOLENTA'],['NORMOTÉRMICO','NORMOTÉRMICA'],['AFEBRIL','AFEBRIL']]
   let result=value.toUpperCase()
   for(const [masc,mulher] of pares) result=result.replaceAll(masc,fem?mulher:masc).replaceAll(mulher,fem?mulher:masc)
   return result.replaceAll('(A)','').replaceAll('[A]','')
@@ -47,7 +47,7 @@ function tendency(value?: string) {
 }
 
 function respiratoryText(s: LeitoState) {
-  if (!s.o2Sim) return 'EUPNEICO(A) EM AR AMBIENTE'
+  if (!s.o2Sim) return s.o2Interface === 'tqt' ? 'EM TRAQUEOSTOMIA, EM AR AMBIENTE' : 'EUPNEICO(A) EM AR AMBIENTE'
 
   const interfaceName = String(s.o2Interface || '').toLowerCase()
   if (interfaceName !== 'iot' && interfaceName !== 'tqt') {
@@ -55,12 +55,23 @@ function respiratoryText(s: LeitoState) {
   }
 
   const parts: string[] = []
+  if (interfaceName === 'tqt' && !s.vmAcoplado) return 'EM TRAQUEOSTOMIA COM O2 PELA CÂNULA'+(s.o2Litros?.trim()?' A '+s.o2Litros.trim()+' L/MIN':'')
   parts.push(interfaceName === 'iot' ? 'EM IOT + VM' : 'EM TQT + VM')
   if (s.vmAcoplado) parts.push('ACOPLADO(A)')
   if (s.vmSincronico) parts.push('SINCRÔNICO(A)')
-  if (s.vmModo) parts.push('MODO ' + s.vmModo.toUpperCase())
-  if (s.vmParams) parts.push(s.vmParams.toUpperCase())
-  return parts.join(', ')
+  const vm=s.vmParametrosP6
+  const parametro=(nome:string,valor?:string,unidade?:string)=>valor?.trim()?nome+' '+valor.trim()+(unidade?' '+unidade:''):''
+  const lista=[
+    parametro('FIO2',vm?.fio2,'%'),parametro('PS',vm?.pressaoSuporte,'CMH2O'),
+    parametro('PEEP',vm?.peep,'CMH2O'),parametro('PINSP',vm?.pressaoInspiratoria,'CMH2O'),
+    parametro('PIP',vm?.pressaoPico,'CMH2O'),parametro('PPLAT',vm?.pressaoPlato,'CMH2O'),
+    parametro('VC',vm?.volumeCorrente,'ML'),parametro('FR',vm?.frequencia,'IRPM'),
+    parametro('VM',vm?.volumeMinuto,'L/MIN'),parametro('I:E',vm?.relacaoIE)
+  ].filter(Boolean)
+  if (s.vmModo) parts.push('MODO '+s.vmModo.toUpperCase()+(lista.length?' ('+lista.join(', ')+')':''))
+  else if(lista.length)parts.push('PARÂMETROS VM ('+lista.join(', ')+')')
+  if (s.vmParams?.trim())parts.push(s.vmParams.trim().toUpperCase())
+  return parts.join(', ').replace(/, (MODO |PARÂMETROS VM)/,' EM $1')
 }
 
 function sedationText(s: LeitoState) {
@@ -95,78 +106,158 @@ function gasometryText(s: LeitoState) {
   return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
 }
 
-function evolutionText(s: LeitoState) {
+export function evolutionText(s: LeitoState, dataPlantao: string) {
   const sections: string[] = []
 
-  sections.push(respiratoryText(s))
+  const estados:Record<string,string>={regular:'REGULAR ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
+  const estado=estados[s.estadoGeralP6||'']
+  sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s))
   sections.push(sedationText(s))
   if (s.dvaSim) {
-    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];return x&&(x.conc||x.vazao)?[d.n.toUpperCase()+(x.conc?' '+x.conc+' '+d.unidade.toUpperCase():'')+(x.vazao?' A '+x.vazao+' ML/H':'')]:[]})
+    const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!infusaoAtiva(x))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
     sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
-  if (s.febreSim) {
-    controls.push('FEBRIL, TEMPERATURA MÁXIMA ' + informed(s.temp) + '°C')
-  } else if (s.temp) {
-    controls.push('AFEBRIL, TÁXIMA ' + s.temp + '°C')
-  } else {
-    controls.push('SEM REGISTRO DE FEBRE')
-  }
+  const temperatura=String(s.temp||'').trim().replace('.',',')
+  const normotermia=!s.febreSim&&!s.hipotermiaSim
+  if(temperatura) controls.push((normotermia?'AFEBRIL ':'T AX MÁX ')+temperatura+' °C')
+  else controls.push(normotermia?'AFEBRIL':'T AX MÁX NÃO INFORMADA')
+  if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
+  if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')
+  const v=s as LeitoState & {pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string}
+  const pam=(pas?:string,pad?:string)=>pas&&pad&&Number(pas)>0&&Number(pad)>0?Math.round((Number(pas)+2*Number(pad))/3):null
+  const pamMenor=pam(v.pasMin,v.padMin),pamMaior=pam(v.pasMax,v.padMax)
+  if(v.pasMin&&v.padMin)controls.push('PA MENOR '+v.pasMin+'/'+v.padMin+' MMHG'+(pamMenor!==null?' (PAM '+pamMenor+' MMHG)':''))
+  if(v.pasMax&&v.padMax)controls.push('PA MAIOR '+v.pasMax+'/'+v.padMax+' MMHG'+(pamMaior!==null?' (PAM '+pamMaior+' MMHG)':''))
+  if(v.spo2Min||v.spo2Max)controls.push('SPO2 '+[v.spo2Min,v.spo2Max].filter(Boolean).join('–')+'%')
   sections.push('AOS CONTROLES: ' + controls.join(', '))
+  const alertasHidricos=alertaRestricaoHidrica(s)
+  if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
 
-  let urine = 'DIURESE NÃO INFORMADA'
-  if (s.svdSim) {
-    urine = 'DIURESE POR SVD'
-    if (s.svdDebito) urine += ' DE ' + s.svdDebito + ' ML'
-  } else if (s.diureseSemSvd === 'anurico') {
-    urine = 'DIURESE AUSENTE (ANÚRICO[A])'
-  } else if (s.diureseSemSvd === 'fralda') {
-    urine = 'DIURESE EM FRALDA'
-  }
-  if (s.balanco) urine += ', BH ' + s.balanco + ' ML'
+  const via=s.p6Integracoes?.viaUrinaria||(s.svdSim?'SVD':s.diureseSemSvd==='fralda'?'Fralda':'')
+  const padrao=(s.p6Integracoes?.padraoUrinario||'').trim()
+  const aspecto=(s.p6Integracoes?.aspectoUrinario||s.svdAspecto||'').trim()
+  let urine='DIURESE NÃO INFORMADA'
+  if(via==='SVD'){
+    urine='DIURESE POR SVD'
+    if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'
+  }else if(via==='Fralda')urine='DIURESE EM FRALDA'
+  else if(s.diureseSemSvd==='anurico'||padrao==='Anúria')urine='DIURESE AUSENTE (ANÚRIA)'
+  else if(via){urine='DIURESE '+via.toUpperCase();if(s.svdDebito)urine+=' DE '+s.svdDebito+' ML'}
+  if(padrao&&padrao!=='Anúria')urine+=', '+padrao.toUpperCase()
+  if(aspecto)urine+=', ASPECTO '+aspecto.toUpperCase()
+  const periodo=s.p6Integracoes?.diureseHoras
+  if(s.svdDebito&&via==='SVD'&&periodo)urine+=' EM '+periodo+'H'
+  if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo&&!s.svdDebito?' EM '+periodo+'H':'')
+  else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
   sections.push(urine)
+  if(s.hdSim){
+    const status=s.p6Integracoes?.hdStatus||''
+    const hdData=s.p6Integracoes?.hdData||''
+    const volume=String(s.hdTxt||'').trim()
+    const hojeHd=!hdData||hdData===dataPlantao
+    if(status==='Programada')sections.push('HEMODIÁLISE PROGRAMADA'+(hojeHd?' PARA HOJE':hdData?' PARA '+hdData:''))
+    else if(status==='Realizando')sections.push('HEMODIÁLISE EM REALIZAÇÃO'+(hojeHd?' HOJE':''))
+    else if(status==='Realizada')sections.push('REALIZOU HEMODIÁLISE'+(hojeHd?' HOJE':hdData?' EM '+hdData:'')+(volume?' COM ULTRAFILTRAÇÃO DE '+volume+' ML':''))
+    else sections.push('HEMODIÁLISE INFORMADA, SEM STATUS DE REALIZAÇÃO CONFIRMADO')
+  }
 
   const nutrition: string[] = []
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
   nutrition.push(glucoseText(s))
-  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES')
+  if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim()&&!/^(NORMAIS?|NORMAL)$/i.test(s.evacAspecto.trim()) ? ' ' + s.evacAspecto.trim().toUpperCase() : ''))
   else if (s.evac === 'nao') nutrition.push('SEM REGISTRO DE EVACUAÇÕES NO PERÍODO')
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
 
-  const labs: string[] = []
-  const addLab = (label: string, value?: string, unit = '') => {
-    if (String(value ?? '').trim()) labs.push(label + ' ' + String(value).trim() + unit)
+  // O campo bruto é limpo depois que o laboratório é confirmado. Os registros
+  // persistidos ficam em labHistory e precisam continuar disponíveis no PDF.
+  // Mantemos até as duas coletas mais recentes, no mesmo padrão do resumo.
+  const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2).flatMap(item=>{
+    const texto=String(item.text||'').trim()
+    if(texto)return [texto]
+    const valores=Object.entries(item.values||{}).filter(([,value])=>String(value??'').trim()).map(([key,value])=>key.toUpperCase()+' '+value).join(' | ')
+    return valores?[valores]:[]
+  })
+  // Leitura dos exames da caixa corrida: preservar vírgulas decimais.
+  const source=[...labsSalvos,s.outrosLaboratorios||''].filter(Boolean).join(' ').trim()
+  const labs:string[]=[]
+  const unrecognized:string[]=[]
+  const numeric=(raw:string)=>{const n=Number(raw.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null}
+  const aliases=[
+    {re:/^(?:leuco(?:citos|citos)?|leuc[oó]citos|wbc)\b/i,low:4000,high:11000,below:'LEUCOPENIA',above:'LEUCOCITOSE',unit:'/mm³',count:true},
+    {re:/^(?:k|pot[aá]ssio)\b/i,low:3.5,high:5.0,below:'HIPOCALEMIA',above:'HIPERCALEMIA',unit:'mEq/L'},
+    {re:/^(?:na|s[oó]dio)\b/i,low:135,high:145,below:'HIPONATREMIA',above:'HIPERNATREMIA',unit:'mEq/L'},
+    {re:/^(?:cr|creat|creatinina)\b/i,low:0.6,high:1.3,below:'CREATININA REDUZIDA',above:'CREATININA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:hb|hemoglobina)\b/i,low:s.sexo==='Feminino'?12:13,high:s.sexo==='Feminino'?16:17,below:'ANEMIA',above:'HEMOGLOBINA ELEVADA',unit:'g/dL'},
+    {re:/^(?:ht|hemat[oó]crito)\b/i,low:s.sexo==='Feminino'?36:40,high:s.sexo==='Feminino'?46:52,below:'HEMATÓCRITO REDUZIDO',above:'HEMATÓCRITO ELEVADO',unit:'%'},
+    {re:/^(?:plaq|plaquetas)\b/i,low:150000,high:450000,below:'TROMBOCITOPENIA',above:'TROMBOCITOSE',unit:'/mm³',count:true},
+    {re:/^(?:mg|magn[eé]sio)\b/i,low:1.7,high:2.4,below:'HIPOMAGNESEMIA',above:'HIPERMAGNESEMIA',unit:'mg/dL'},
+    {re:/^(?:u|ur|ureia|ur[eé]ia)\b/i,low:15,high:45,below:'UREIA REDUZIDA',above:'UREIA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:fa|fosfatase alcalina)\b/i,low:40,high:130,below:'FOSFATASE ALCALINA REDUZIDA',above:'FOSFATASE ALCALINA ELEVADA',unit:'U/L'},
+    {re:/^(?:ggt|gama.?gt|gama.?glutamiltransferase)\b/i,low:8,high:61,below:'GGT REDUZIDA',above:'GGT ELEVADA',unit:'U/L'},
+    {re:/^(?:tgo|ast)\b/i,low:0,high:40,below:'TGO REDUZIDA',above:'TGO ELEVADA',unit:'U/L'},
+    {re:/^(?:tgp|alt)\b/i,low:0,high:41,below:'TGP REDUZIDA',above:'TGP ELEVADA',unit:'U/L'},
+    {re:/^(?:bt|bilirrubina total)\b/i,low:0.2,high:1.2,below:'BILIRRUBINA TOTAL REDUZIDA',above:'HIPERBILIRRUBINEMIA',unit:'mg/dL'},
+    {re:/^(?:bd|bilirrubina direta)\b/i,low:0,high:0.3,below:'BILIRRUBINA DIRETA REDUZIDA',above:'BILIRRUBINA DIRETA ELEVADA',unit:'mg/dL'},
+    {re:/^(?:inr)\b/i,low:0.8,high:1.2,below:'INR REDUZIDO',above:'INR ELEVADO',unit:''},
+    {re:/^(?:tp|tempo de protrombina)\b/i,low:10,high:14,below:'TP REDUZIDO',above:'TP PROLONGADO',unit:'s'},
+    {re:/^(?:ttpa|aptt)\b/i,low:25,high:35,below:'TTPA REDUZIDO',above:'TTPA PROLONGADO',unit:'s'},
+    {re:/^(?:ph)\b/i,low:7.35,high:7.45,below:'ACIDEMIA',above:'ALCALEMIA',unit:''},
+    {re:/^(?:hco3|bicarbonato)\b/i,low:22,high:26,below:'BICARBONATO REDUZIDO',above:'BICARBONATO ELEVADO',unit:'mmol/L'},
+    {re:/^(?:ca|c[aá]lcio total)\b/i,low:8.5,high:10.5,below:'HIPOCALCEMIA',above:'HIPERCALCEMIA',unit:'mg/dL'},
+    {re:/^(?:p|f[oó]sforo)\b/i,low:2.5,high:4.5,below:'HIPOFOSFATEMIA',above:'HIPERFOSFATEMIA',unit:'mg/dL'}
+  ]
+  // Detecta cada nome de exame, inclusive quando exames consecutivos não têm separador.
+  // Datas são metadados e não devem interromper o reconhecimento dos exames.
+  const clean=source.replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g,' ').replace(/\b\d{4}-\d{2}-\d{2}\b/g,' ')
+  const names=String.raw`(?:fosfatase\s+alcalina|bilirrubina\s+(?:total|direta)|tempo\s+de\s+protrombina|c[aá]lcio\s+total|leuc[oó]citos|leucocitos|hemoglobina|hemat[oó]crito|creatinina|plaquetas|pot[aá]ssio|magn[eé]sio|bicarbonato|f[oó]sforo|s[oó]dio|gama.?glutamiltransferase|gama.?gt|leuco|wbc|plaq|creat|ureia|ur[eé]ia|lactato|pcr|lipase|amilase|troponina|glicose|glicemia|tgo|tgp|ast|alt|ggt|ttpa|aptt|hco3|inr|ph|hb|ht|na|cr|mg|ur|u|fa|bt|bd|tp|ca|k|p)`
+  const pattern=new RegExp('(^|[^\\p{L}\\p{N}])('+names+')\\s*[:=\\-]?\\s*(\\d+(?:[.,]\\d+)?)','giu')
+  const matches=Array.from(clean.matchAll(pattern))
+  let cursor=0
+  for(const match of matches){
+    const start=(match.index||0)+match[1].length
+    const prefix=clean.slice(cursor,start).replace(/[\s,;\/\-–—:.]+/g,' ').trim()
+    if(prefix)unrecognized.push(prefix)
+    const label=match[2],raw=match[3],def=aliases.find(x=>x.re.test(label))
+    const n=numeric(raw)
+    if(!def||n===null){unrecognized.push(label+' '+raw)}
+    else{
+      const v=def.count&&n<100?n*1000:n
+      if(v<def.low||v>def.high)labs.push((v<def.low?def.below:def.above)+' '+raw+(def.unit?'('+def.unit+')':''))
+    }
+    cursor=start+match[0].length-match[1].length
   }
-  addLab('HEMOGLOBINA', s.hb, ' G/DL')
-  addLab('HEMATÓCRITO', s.ht, ' %')
-  addLab('LEUCÓCITOS', s.leuco, ' /MM³' + (s.padraoLeuco ? ' (' + s.padraoLeuco.toUpperCase() + ')' : ''))
-  addLab('PLAQUETAS', s.plaquetas, ' /MM³')
-  addLab('SÓDIO', s.sodio, ' MEQ/L')
-  addLab('POTÁSSIO', s.potassio, ' MEQ/L')
-  addLab('MAGNÉSIO', s.magnesio, ' MG/DL')
-  addLab('TP', s.tp, ' S')
-  addLab('TTPA', s.ttpa, ' S')
-  addLab('INR', s.inr)
-  addLab('TGO', s.tgo, ' U/L')
-  addLab('TGP', s.tgp, ' U/L')
-  addLab('CREATININA', s.creat, ' MG/DL')
-  addLab('UREIA', s.ureia, ' MG/DL')
-  const gas = gasometryText(s)
-  if (gas) labs.push(gas)
-  if (s.outrosLaboratorios?.trim()) labs.push('OUTROS EXAMES: ' + s.outrosLaboratorios.trim())
-  if (labs.length) sections.push('AO LABORATÓRIO: ' + labs.join(', '))
+  const remainder=clean.slice(cursor).replace(/[\s,;\/\-–—:.]+/g,' ').trim()
+  if(remainder)unrecognized.push(remainder)
+  if(labs.length)sections.push('AO LABORATÓRIO: '+labs.join(', '))
+  else if(source&&unrecognized.length===0)sections.push('AO LABORATÓRIO, SEM ALTERAÇÕES SIGNIFICATIVAS')
+  if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+unrecognized.join('; ').toUpperCase())
+  // Normal measurements are intentionally omitted from the narrative.
 
-  return concordancia(sections.join('. ') + '.',s.sexo)
+  return concordancia(sections.join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:') + '.',s.sexo)
 }
 
-export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
+export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number) {
+  downloadTextPdf('evolucao-modelo-corrido-leito-'+numero+'-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+String(numero).padStart(2,'0'),[
+    {heading:'LEITO '+String(numero).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data)]},
+  ])
+}
+
+export function EvolucaoPlantaoButton({ plantao, states, premium }: { plantao: Plantao; states: Record<number,LeitoState>; premium: boolean }) {
   const gerar = () => {
-    const sections=Array.from({length:10},(_,index)=>{const stored=loadLeito(index+1);if(!stored)return null;return {heading:'LEITO '+String(index+1).padStart(2,'0')+(stored.data.iniciais?' - '+stored.data.iniciais:''),lines:[evolutionText(stored.data)]}}).filter(Boolean) as {heading:string;lines:string[]}[]
+    const sections=Array.from({length:10},(_,index)=>{
+      const numero=index+1
+      const data=states[numero]||loadLeito(numero)?.data
+      if(!data||!String(data.nomeCompleto||data.iniciais||data.diag||'').trim())return null
+      return {heading:'LEITO '+String(numero).padStart(2,'0')+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
+    }).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
     downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
   }
+
+  if (!premium) return null
 
   return (
     <button
@@ -179,3 +270,5 @@ export function EvolucaoPlantaoButton({ plantao }: { plantao: Plantao }) {
     </button>
   )
 }
+
+

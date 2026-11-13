@@ -5,3 +5,4 @@ export function supabaseServer(){
  if(!url||!key) throw new Error('Supabase não configurado')
  return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}})
 }
+

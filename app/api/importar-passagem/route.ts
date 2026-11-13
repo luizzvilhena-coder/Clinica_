@@ -31,3 +31,4 @@ export async function POST(req:Request){
     return NextResponse.json({ok:true,importados},{headers:cors})
   }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao importar'},{status:500,headers:cors})}
 }
+

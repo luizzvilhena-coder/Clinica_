@@ -1,0 +1,169 @@
+'use client'
+import type {LeitoState} from '@/lib/uti'
+import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual} from '@/lib/uti'
+import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
+type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
+type Sec={heading:string;lines:string[]}
+export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucaoAtual?:string):Sec[]{
+ const x=s as Extra
+ const ultima=x.evolucoesEstruturadasP6?.at(-1)
+ const exame=x.examesFisicosP6?.at(-1)
+ const secoes:Sec[]=[]
+ const upper=(value:unknown)=>String(value??'').trim().toLocaleUpperCase('pt-BR')
+ const linhas=(...values:unknown[])=>values.flatMap(value=>{
+  if(value===null||value===undefined)return []
+  const text=String(value)
+  return text.split(/\r?\n/).map(line=>line.trim().replace(/^[-•*]\s*/, '')).filter(Boolean)
+ }).map(upper).filter(Boolean)
+ const add=(heading:string,...values:unknown[])=>secoes.push({heading:upper(heading),lines:linhas(...values).map(line=>'- '+line)})
+ const fmtDate=(date:string)=>/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date
+ const line=(label:string,value:unknown)=>String(value??'').trim()?label+': '+String(value).trim():''
+ const norm=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').trim().toLocaleUpperCase('pt-BR')
+
+ add('NOME COMPLETO:',s.nomeCompleto||s.iniciais||'')
+ add('IDADE:',s.idade?String(s.idade)+' ANOS':'')
+ add('HIPÓTESE DIAGNÓSTICA:',s.diag)
+ add('DIAGNÓSTICO SECUNDÁRIO:',s.diagSecundaria)
+ add('ANTECEDENTES PESSOAIS:',s.antecedentes)
+ add('ALERGIAS:',s.alergias)
+
+ const atbAtuais=(s.atbSim?s.atbs:[]).filter(a=>a.nome.trim())
+ const linhasRxAtb=prescricaoVisualAtual(s).map(item=>item.texto).filter(text=>/^ANTIBI[ÓO]TICO\s*:/i.test(text))
+ const linhasAtb=linhasRxAtb.map(text=>{
+  const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
+  const registro=atbAtuais.find(atb=>nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome))
+  return [text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),registro?.data?'D1: '+fmtDate(registro.data):''].filter(Boolean).join(' | ')
+ })
+ for(const atb of atbAtuais)if(!linhasRxAtb.some(text=>{
+  const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
+  return nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome)
+ }))linhasAtb.push([atb.nome,atb.data?'D1: '+fmtDate(atb.data):''].filter(Boolean).join(' | '))
+ add('ANTIBIÓTICOS ATUAIS:',...linhasAtb)
+ add('ANTIBIÓTICOS PRÉVIOS:',...(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | ')))
+
+ const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{
+  const registros=[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade)
+  const coletas=registros.map((c,i)=>[
+   nome,
+   registros.length>1?'COLETA '+String(i+1).padStart(2,'0'):'',
+   c.data?'COLETADA: '+fmtDate(c.data):c.solicitacao?'SOLICITADA: '+fmtDate(c.solicitacao):'',
+   c.resultadoData?'DATA DO RESULTADO: '+fmtDate(c.resultadoData):'',
+   c.detalhe?'RESULTADO: '+c.detalhe:'',
+   c.sensibilidade?'SENSIBILIDADE: '+c.sensibilidade:''
+  ].filter(Boolean).join(' | '))
+  const resultadosAntigos=(grupo.resultados||[]).filter(r=>r.detalhe?.trim()).map(r=>[
+   nome,r.coletaData?'COLETADA: '+fmtDate(r.coletaData):'',
+   r.resultadoData?'DATA DO RESULTADO: '+fmtDate(r.resultadoData):'',
+   'RESULTADO: '+r.detalhe,r.sensibilidade?'SENSIBILIDADE: '+r.sensibilidade:''
+  ].filter(Boolean).join(' | '))
+  return [...coletas,...resultadosAntigos]
+ })
+ culturas.push(...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>[c.texto,c.data?fmtDate(c.data):''].filter(Boolean).join(' | ')))
+ add('CULTURAS:',...culturas)
+
+ const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
+ const normalizarDispositivo=(nome:string)=>norm(nome).replace(/\bSONDA NASOGASTRICA\b/g,'SNG').replace(/\bSONDA NASOENTERAL\b/g,'SNE').replace(/\bTUBO OROTRAQUEAL\b/g,'TOT').replace(/\bIOT\b/g,'TOT')
+ const ladoDispositivo=(valor:string)=>{const v=norm(valor);return ['E','ESQ','ESQUERDO','ESQUERDA'].includes(v)?'ESQUERDO':['D','DIR','DIREITO','DIREITA'].includes(v)?'DIREITO':valor}
+ const ativosTopicos=registrosDispositivos.filter(d=>!d.retirado)
+ const ativosDispositivos=ativosTopicos.map(d=>{
+  const nome=normalizarDispositivo(d.nome)
+  const eDreno=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)
+  return {chave:nome+' '+(eDreno?ladoDispositivo(d.local||'SEM LADO'):'').toLocaleUpperCase('pt-BR'),texto:[d.nome,eDreno?ladoDispositivo(d.local||''):d.local,d.data?fmtDate(d.data):''].filter(Boolean).join(' — '),dreno:eDreno}
+ })
+ // Campos legados só são fallback quando o tópico ainda não tem registro.
+ // Registro retirado impede que o dispositivo reapareça como ativo.
+ const tipoJaRegistrado=(alvo:string)=>registrosDispositivos.some(d=>normalizarDispositivo(d.nome)===normalizarDispositivo(alvo))
+ const legadoAtivo:string[]=[]
+ if(s.cvcSim&&!tipoJaRegistrado('CVC'))legadoAtivo.push(['CVC',s.cvcTxt,s.cvcImplante?fmtDate(s.cvcImplante):''].filter(Boolean).join(' — '))
+ if(s.svdSim&&!tipoJaRegistrado('SVD'))legadoAtivo.push(['SVD',s.svdImplante?fmtDate(s.svdImplante):''].filter(Boolean).join(' — '))
+ if(s.sngSim&&!tipoJaRegistrado('SNG'))legadoAtivo.push(['SNG',s.sngImplante?fmtDate(s.sngImplante):''].filter(Boolean).join(' — '))
+ if((s.o2Interface==='iot'||s.o2Interface==='tqt')&&!tipoJaRegistrado(s.o2Interface==='iot'?'TOT':'TQT'))legadoAtivo.push([s.o2Interface==='iot'?'TOT':'TQT',s.viaAereaImplante?fmtDate(s.viaAereaImplante):''].filter(Boolean).join(' — '))
+ const contagemDrenos=new Map<string,number>()
+ for(const item of ativosDispositivos)if(item.dreno)contagemDrenos.set(item.chave,(contagemDrenos.get(item.chave)||0)+1)
+ const vistosDrenos=new Map<string,number>()
+ const linhasDispositivosAtivos=ativosDispositivos.map(item=>{
+  if(!item.dreno||contagemDrenos.get(item.chave)===1)return item.texto
+  const n=(vistosDrenos.get(item.chave)||0)+1;vistosDrenos.set(item.chave,n)
+  return item.texto+' ('+n+'/'+contagemDrenos.get(item.chave)+')'
+ })
+ const linhasDispositivosAtivosFinal=[...linhasDispositivosAtivos,...legadoAtivo]
+ if(linhasDispositivosAtivosFinal.length)add('DISPOSITIVOS:',...linhasDispositivosAtivosFinal)
+ const dispositivosPrevios=registrosDispositivos.filter(d=>Boolean(d.retirado)).map(d=>{
+  const nome=normalizarDispositivo(d.nome)
+  const local=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)?ladoDispositivo(d.local||''):d.local
+  const status=nome==='TOT'?'EXTUBADO EM '+fmtDate(d.retirado!):'RETIRADO EM '+fmtDate(d.retirado!)
+  return [d.nome,local,status].filter(Boolean).join(' — ')
+ })
+ if(dispositivosPrevios.length)add('DISPOSITIVOS PRÉVIOS:',...dispositivosPrevios)
+
+ const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on).map(d=>{
+  const v=s.sedo[d.k]
+  return [d.n,v.conc?'CONCENTRAÇÃO: '+v.conc:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')
+ })
+ add('SEDAÇÃO:',...sedativos)
+ const dvas=DVAS.flatMap(d=>{
+  const v=s.dva?.[d.k]
+  if(!s.dvaSim||!infusaoAtiva(v))return []
+  return [[d.n,v.conc?'CONCENTRAÇÃO: '+v.conc+' '+d.unidade:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')]
+ })
+ add('DROGAS VASOATIVAS:',...dvas)
+ add('PROFILAXIAS:',s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG: NÃO')
+
+ const hda=x.hdaP6||ultima?.hda||''
+ if(hda.trim())add('HDA:',hda)
+ const admissoes=(x.admissoesP6||[]).filter(item=>item.texto.trim())
+ if(admissoes.length)add('ADMISSÕES:',...admissoes.map(item=>[item.local,fmtDate(item.data),item.texto].filter(Boolean).join(' — ')))
+ const evolucao=evolucaoAtual===undefined?(ultima?.evolucao||x.evolucoesClinicasP6?.at(-1)?.texto||''):evolucaoAtual.trim()
+ add('EVOLUÇÃO:',evolucao)
+
+ const linhasExame=exame?[
+  line('GERAL',exame.geral),
+  line('NEUROLÓGICO',exame.neurologico),
+  line('AP',exame.respiratorio),
+  line('AC',exame.cardiovascular),
+  line('ABD',exame.abdominal),
+  line('GU',exame.geniturinario),
+  line('EXTREMIDADES',exame.extremidades),
+ ].filter(Boolean):ultima?.exameFisico?.split(/\r?\n/).filter(value=>value.trim()&&!/^\s*(?:DATA|EXAME FÍSICO)\s*[:—-]?/i.test(value))||[]
+ add('EXAME FÍSICO:',...linhasExame)
+
+ const labsRecentes=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2)
+ const labs= labsRecentes.map(item=>[fmtDate(item.date),item.text||Object.entries(item.values||{}).filter(([,v])=>String(v||'').trim()).map(([key,value])=>key.toUpperCase()+' '+value).join('; ')].filter(Boolean).join(' | '))
+ if(!labsRecentes.length){
+  const atual=[
+   s.labTexto,s.outrosLabs,s.outrosLaboratorios,
+   [s.hb&&'HB '+s.hb,s.ht&&'HT '+s.ht,s.leuco&&'LEUCO '+s.leuco,s.plaquetas&&'PLAQUETAS '+s.plaquetas,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio,s.magnesio&&'MG '+s.magnesio,s.tp&&'TP '+s.tp,s.ttpa&&'TTPA '+s.ttpa,s.inr&&'INR '+s.inr,s.tgo&&'TGO '+s.tgo,s.tgp&&'TGP '+s.tgp].filter(Boolean).join(' | ')
+  ].filter((item):item is string=>Boolean(item))
+  labs.push(...atual)
+ }
+ add('LABORATÓRIO:',...labs)
+
+ const imagens=[
+  ...(s.examesImagem||[]).filter(item=>!!item.laudo?.trim()).map(item=>[item.tipo,item.data?fmtDate(item.data):'',item.laudo].filter(Boolean).join(' | ')),
+  s.rxSim?['RX',s.rxData?fmtDate(s.rxData):'',s.rxAchados].filter(Boolean).join(' | '):'',
+  ...Object.entries(s.tc||{}).filter(([,value])=>value?.on).map(([nome,value])=>['TC '+nome.toUpperCase(),value.data?fmtDate(value.data):''].filter(Boolean).join(' | ')),
+  s.tcLaudo,
+  ...(s.tcOutros||[]).filter(value=>value.texto.trim()).map(value=>[value.texto,value.data?fmtDate(value.data):''].filter(Boolean).join(' | '))
+ ]
+ add('EXAMES DE IMAGEM:',...imagens)
+ const pareceres=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,item])=>s.avaliacaoPreviaEspecialistas?.[nome]&&item.conduta?.trim()).map(([nome,item])=>[nome,item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
+ const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>[item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
+ const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>[item.data?fmtDate(item.data):'',item.texto].filter(Boolean).join(' | '))
+ add('AVALIAÇÕES DE ESPECIALISTAS:',...pareceres,...avaliacoesImportadas,...outrosPareceres)
+
+ const pendencias=pendenciasVisiveisP6(s)
+ const vistos=new Set<string>()
+ const pendenciasUnicas=pendencias.filter(item=>{
+  const chave=norm(item.nome)
+  if(vistos.has(chave))return false
+  vistos.add(chave)
+  return true
+ })
+ add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>[item.nome,item.prazo?'SOLICITADA EM '+fmtDate(item.prazo):'',item.detalhe].filter(Boolean).join(' | ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
+ add('CONDUTA:',...(s.condutas||[]))
+
+ return secoes
+}
+
+
+

@@ -1,0 +1,101 @@
+import type { LeitoState } from '@/lib/uti'
+
+export const LAB_FIELDS = [
+  ['hb','HB',/\b(?:hemoglobina|hb)\b/i],
+  ['ht','HT',/\b(?:hemat[oó]crito|ht)\b/i],
+  ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco)\b/i],
+  ['plaquetas','PLAQ',/\b(?:plaquetas?|plaq)\b/i],
+  ['creat','CR',/\b(?:creatinina|creat|cr)\b/i],
+  // O resumo clínico costuma abreviar ureia como "U". O limite de palavra
+  // e a leitura do número seguinte evitam confundir a letra com unidades.
+  ['ureia','UR',/\b(?:ureia|ur[eé]ia|ur|u)\b/i],
+  ['sodio','NA',/\b(?:s[oó]dio|na)\b/i],
+  ['potassio','K',/\b(?:pot[aá]ssio|k)\b/i],
+  ['magnesio','MG',/\b(?:magn[eé]sio|mg)\b/i],
+  ['inr','INR',/\binr\b/i],
+  ['tp','TP',/\btp\b/i],
+  ['ttpa','TTPA',/\bttpa\b/i],
+  ['tgo','TGO',/\b(?:tgo|ast)\b/i],
+  ['tgp','TGP',/\b(?:tgp|alt)\b/i],
+  ['vcm','VCM',/\bvcm\b/i],
+  ['hcm','HCM',/\bhcm\b/i],
+  ['chcm','CHCM',/\bchcm\b/i],
+  ['rdw','RDW',/\brdw\b/i],
+  ['vpm','VPM',/\bvpm\b/i],
+  ['pdw','PDW',/\bpdw\b/i],
+  ['pcr','PCR',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
+  ['tfg','TFG|TAXA\s+DE\s+FILTRA[CÇ][AÃ]O\s+GLOMERULAR/i',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
+] as const
+
+export type LabField = typeof LAB_FIELDS[number][0]
+export type LabValues = Partial<Record<LabField,string>>
+export type LabSnapshot = { date:string; values:LabValues; text:string }
+
+export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }
+
+/** Divide um laboratório corrido em blocos por data, sem usar IA. */
+export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear()):LabImportBlock[] {
+  const raw=text.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').trim()
+  if(!raw)return []
+  // A data pode aparecer em qualquer ponto do texto corrido, não apenas no início de uma linha.
+  const dateRe=/(^|[\s;|])(?:EXAME\s*)?(\d{1,2})\s*(?:[\/.\-]|DO|DE)\s*(\d{1,2})(?:\s*(?:[\/.\-])\s*(\d{2,4}))?\s*(?=[:\-–—]|\b)/gim
+  const encontrados=[...raw.matchAll(dateRe)]
+  const iso=(m:RegExpMatchArray)=>{const y=m[4]?(m[4].length===2?2000+Number(m[4]):Number(m[4])):ano;const d=String(Number(m[2])).padStart(2,'0'),mo=String(Number(m[3])).padStart(2,'0');const dt=new Date(Date.UTC(y,Number(m[3])-1,Number(m[2])));return dt.getUTCFullYear()===y&&dt.getUTCMonth()===Number(m[3])-1&&dt.getUTCDate()===Number(m[2])?`${y}-${mo}-${d}`:''}
+  if(!encontrados.length)return [{id:crypto.randomUUID(),date:'',text:raw,values:parseLabText(raw)}]
+  return encontrados.map((m,i)=>{const inicio=(m.index||0),fim=encontrados[i+1]?.index??raw.length;const trecho=raw.slice(inicio,fim).trim();return {id:crypto.randomUUID(),date:iso(m),text:trecho,values:parseLabText(trecho)}}).filter(x=>x.text)
+}
+
+export function parseLabText(text:string):LabValues {
+  const result:LabValues={}
+  const bruto=text.replace(/\u00a0/g,' ')
+  const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
+  const nomesLongos:Partial<Record<LabField,RegExp>>={
+    hb:/hemoglobina/i,ht:/hemat[oó]crito/i,leuco:/leuc[oó]citos?/i,plaquetas:/plaquetas?/i,
+    creat:/creatinina/i,ureia:/ureia/i,sodio:/s[oó]dio/i,potassio:/pot[aá]ssio/i,magnesio:/magn[eé]sio/i,
+    pcr:/prote[ií]na\s+c\s+reativa/i,tfg:/taxa\s+de\s+filtra[cç][aã]o\s+glomerular/i,
+  }
+  // Laudos completos costumam colocar o resultado várias linhas abaixo do nome.
+  // Primeiro tentamos o par "nome do exame -> primeiro número seguinte".
+  for(const [key,,alias] of LAB_FIELDS){
+    const fonte=(nomesLongos[key]||alias).source
+    const direto=new RegExp(`${fonte}\\s*(?:[:=.-]\\s*)?(${numero.source})`,'i').exec(bruto)
+    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.-]?\\s*(${numero.source})`,'i').exec(bruto)
+    const match=direto||porResultado
+    if(match)result[key]=match[1]
+  }
+  const tokens=bruto.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
+  for(const token of tokens){
+    for(const [key,,alias] of LAB_FIELDS){
+      if(result[key])continue
+      const match=alias.exec(token)
+      if(!match)continue
+      const after=token.slice(match.index+match[0].length)
+      const number=/^\s*(?:[:=\-]\s*)?([+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?)/.exec(after)
+      if(number)result[key]=number[1]
+    }
+  }
+  return result
+}
+export function currentLab(s:LeitoState):LabValues {
+  const parsed=parseLabText(s.outrosLaboratorios||'')
+  // Sem rascunho, a tela continua mostrando somente a última coleta salva;
+  // o texto bruto pode ser limpo após a confirmação sem apagar o histórico.
+  const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]
+  if(!Object.keys(parsed).length&&ultimo)Object.assign(parsed,ultimo.values)
+  for(const [key] of LAB_FIELDS)if(!parsed[key] && s[key])parsed[key]=s[key]
+  return parsed
+}
+export function labNumber(v:string):number {
+  const t=v.trim()
+  return Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t)
+}
+export function labTrend(current:string,previous?:string):'up'|'down'|'same'|null {
+  if(!previous)return null
+  const a=labNumber(current),b=labNumber(previous)
+  if(!Number.isFinite(a)||!Number.isFinite(b))return null
+  return a>b?'up':a<b?'down':'same'
+}
+export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
+  return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
+}
+

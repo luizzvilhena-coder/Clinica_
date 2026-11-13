@@ -1,0 +1,815 @@
+'use client'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
+import type { SectionProps } from './types'
+import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
+import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
+
+type Candidate = RevisaoInfusao & {
+  id: string
+  campo: string
+  destino: string
+  valor: string
+  evidencia: string
+  confianca: 'alta' | 'media' | 'baixa'
+  incluir: boolean
+  modo: 'substituir' | 'acrescentar'
+  data?: string
+  dataRetirada?: string
+  local?: string
+  especialidade?: string
+  hora?: string
+  tipoDesfecho?: string
+  origem?: string
+  inicio?: number
+  fim?: number
+  aplicada?: boolean
+  descartada?: boolean
+}
+const DESTINOS = [
+  ['semDestino','Sem destino — não aplicar'],
+  ...DESTINOS_CLINICOS,
+  ['nomeCompleto','Nome completo'],
+  ['prontuario','Prontuário'],
+  ['sexo','Sexo'],
+  ['idade','Idade'],
+  ['peso','Peso'],
+  ['dataNascimento','Data de nascimento'],
+  ['admissaoHospital','Admissão hospitalar'],
+  ['admissaoSetor','Admissão no setor'],
+  ['diag','Diagnóstico principal'],
+  ['diagSecundaria','Diagnóstico secundário'],
+  ['cid','CID'],
+  ['dataIctus','Data do ictus'],
+  ['antecedentes','Antecedentes'],
+  ['alergias','Alergias'],
+  ['hdaP6','HDA'],
+  ['admissaoRascunhoP6','Admissão — texto em rascunho'],
+  ['evolucaoRascunhoP6','Evolução de hoje — texto em rascunho'],
+  ['exameFisicoP6','Exame físico'],
+  ['outrosLaboratorios','Laboratório corrido'],
+  ['exameImagemP6','Exame de imagem'],
+  ['culturasP6','Cultura'],
+  ['tevTxt','Profilaxia TEV'],
+  ['lamgTxt','Profilaxia LAMG'],
+  ['atbAtualP6','Antibiótico atual'],
+  ['atbPrevioP6','Antibiótico prévio'],
+  ['dispositivoAtivoP6','Cateter, dispositivo ou cuidado em uso'],
+  ['dispositivoRetiradoP6','Dispositivo retirado / cuidado encerrado'],
+  ['dietaVia','Via da dieta'],
+  ['dietaTipo','Tipo de dieta'],
+  ['dietaVazao','Vazão da dieta'],
+  ['hidroVia','Via da hidratação'],
+  ['hidroSol','Solução de hidratação'],
+  ['fc','Frequência cardíaca'],
+  ['pa','Pressão arterial'],
+  ['fr','Frequência respiratória'],
+  ['spo2','Saturação'],
+  ['temp','Temperatura'],
+  ['glicemiaValor','Glicemia'],
+  ['balanco','Balanço hídrico'],
+  ['prescManualP6','Prescrição — item em texto'],
+  ['pendOutrasTexto','Pendência — texto'],
+  ['condutasP6','Conduta / procedimento'],
+  ['metasP6','Meta / objetivo'],
+  ['desfechoP6','Desfecho'],
+  ['avaliacaoEspecialistaP6','Avaliações de especialistas'],
+] as const
+const labels = Object.fromEntries(DESTINOS) as Record<string,string>
+const KEYS = new Set(DESTINOS.map(([key])=>key))
+const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
+const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
+function norm(v:unknown) { return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
+function novoId() {
+  if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID()
+  return 'p6-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)
+}
+
+const ESPECIALIDADES_P6: Array<[RegExp,string]> = [
+  [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/,'Cirurgia Torácica'],
+  [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/,'Cirurgia Geral'],
+  [/\bnefro(?:logia|logista|logo)?\b/,'Nefrologia'],
+  [/\bcardio(?:logia|logista|logo)?\b/,'Cardiologia'],
+  [/\bneuro(?:logia|logista|logo)?\b/,'Neurologia'],
+  [/\bcirurg(?:ia|ica|ico|iao|a)\b/,'Cirurgia Geral'],
+  [/\binfecto(?:logia|logista|logo)?\b/,'Infectologia'],
+  [/\bpneumo(?:logia|logista|logo)?\b/,'Pneumologia'],
+  [/\buro(?:logia|logista|logo)?\b/,'Urologia'],
+  [/\bnutri(?:cao|cionista)?\b/,'Nutrição'],
+  [/\bfisio(?:terapia|terapeuta)?\b/,'Fisioterapia'],
+  [/\bgastro(?:enterologia|enterologista)?\b/,'Gastroenterologia'],
+  [/\bhemato(?:logia|logista)?\b/,'Hematologia'],
+  [/\bonco(?:logia|logista)?\b/,'Oncologia'],
+  [/\bpaliativ(?:ista|a|o|idade)?\b/,'Medicina Paliativa'],
+  [/\bendocrino(?:logia|logista)?\b/,'Endocrinologia']
+]
+function inferirEspecialidade(...textos:(string|undefined)[]) {
+  const texto=norm(textos.filter(Boolean).join(' '))
+  return ESPECIALIDADES_P6.find(([pattern])=>pattern.test(texto))?.[1]||''
+}
+function resolverEspecialidade(explicita:string|undefined,...fontes:(string|undefined)[]) {
+  const raw=explicita?.trim()||''
+  return inferirEspecialidade(raw)||raw||inferirEspecialidade(...fontes)
+}
+function pareceParecerEspecialista(...fontes:string[]) {
+  const texto=norm(fontes.join(' '))
+  return /\b(?:parecer|avaliacao|interconsulta|consultoria|acompanhamento|seguimento)\b/.test(texto)||
+    /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(texto)
+}
+function isoDate(raw?:string) {
+  if (!raw) return ''
+  const value=raw.trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const m=value.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/)
+  if (!m) return ''
+  let year=Number(m[3]); if (year<100) year += year>=50?1900:2000
+  const month=Number(m[2]), day=Number(m[1])
+  const d=new Date(year,month-1,day)
+  return d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):''
+}
+function textDate(raw:string) {
+  const m=raw.match(/(?:in[ií]cio|admiss[aã]o|coleta|implante|retirada|parecer|data)?[^\n]{0,48}\b(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\b/i)
+  return isoDate(m?.[1])
+}
+function localizarTrecho(texto:string,...candidatos:string[]) {
+  for(const candidato of candidatos.map(x=>x.trim()).filter(x=>x.length>=4)){
+    const exato=texto.indexOf(candidato)
+    if(exato>=0)return {inicio:exato,fim:exato+candidato.length}
+    let normalizado='', inicios:number[]=[], fins:number[]=[]
+    for(let i=0;i<texto.length;i++){
+      const caractere=texto[i]
+      if(/\s/.test(caractere)){
+        if(normalizado.endsWith(' '))fins[fins.length-1]=i+1
+        else{normalizado+=' ';inicios.push(i);fins.push(i+1)}
+        continue
+      }
+      const partes=caractere.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
+      for(const parte of partes){normalizado+=parte;inicios.push(i);fins.push(i+1)}
+    }
+    const alvo=candidato.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim()
+    const pos=normalizado.indexOf(alvo)
+    if(pos>=0&&alvo.length)return {inicio:inicios[pos],fim:fins[pos+alvo.length-1]}
+  }
+  return null
+}
+function destinoSugeridoTrecho(value:string) {
+  const prefixo=norm(value.slice(0,240)).replace(/^[#>*•\s-]+/,'')
+  if(/^admissao(?:\s+(?:grande\s+sala|sala\s+vermelha|uti|cti|hospitalar|no\s+setor))?\s*[:—–-]/.test(prefixo))return 'admissaoRascunhoP6'
+  if(/^evolucao(?:\s+[^:]{0,60})?\s*[:—–-]/.test(prefixo))return 'evolucaoRascunhoP6'
+  if(/^exame\s+fisico\s*[:—–-]/.test(prefixo))return 'exameFisicoP6'
+  if(/^parecer(?:\s+de\s+especialista)?|^avaliacao\s+de\s+especialista/.test(prefixo))return 'avaliacaoEspecialistaP6'
+  return 'semDestino'
+}
+
+type AppliedSnapshot = { before: LeitoState; after: LeitoState }
+function copyLeito(value:LeitoState):LeitoState {
+  return JSON.parse(JSON.stringify(value)) as LeitoState
+}
+function sameJson(a:unknown,b:unknown) {
+  if(a===b)return true
+  try{return JSON.stringify(a)===JSON.stringify(b)}catch{return false}
+}
+
+function formatAtb(raw:string, data?:string):Atb {
+  const text=raw.trim()
+  const found=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).find(name=>norm(text).includes(norm(name)))
+  const nomeBase=found||text
+  const pos=found?norm(text).indexOf(norm(found)):-1
+  const dose=found&&pos>=0?text.slice(pos+found.length).trim().replace(/^[\s:—–-]+/,''):''
+  const intervalo=dose.match(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/i)?.[0]?.toUpperCase()||''
+  const inicio=data||textDate(text)
+  const sufixo=dose.replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
+  return {nome:sufixo?nomeBase+' — '+sufixo:nomeBase,data:inicio,conc:'',vazao:'',aprazamento:intervalo}
+}
+function appendText(current:string, value:string, modo:string) {
+  if (modo==='acrescentar'&&current.trim()) return current.trim()+'\n\n'+value.trim()
+  return value.trim()
+}
+function currentValue(s:LeitoState, key:string) {
+  const st=s as LeitoState&Record<string,any>
+  if (key==='sedativoP6') return Object.entries(s.sedo||{}).filter(([,x])=>x.on).map(([k,x])=>k+': '+(x.conc||'—')+' / '+(x.vazao||'—')+' mL/h').join(' · ')
+  if (key==='vasoativoP6') return Object.entries(s.dva||{}).filter(([,x])=>x.on!==false&&(x.on||x.conc||x.vazao)).map(([k,x])=>k+': '+(x.conc||'—')+' / '+(x.vazao||'—')+' mL/h').join(' · ')
+  if (key==='atbAtualP6') return (s.atbs||[]).filter(x=>x.nome).map(x=>x.nome).join(' · ')
+  if (key==='atbPrevioP6') return (s.atbsPrev||[]).filter(x=>x.nome).map(x=>x.nome).join(' · ')
+  if (key==='prescManualP6') return (s.prescManual||[]).filter(Boolean).join(' · ')
+  if (key==='exameImagemP6') return (s.examesImagem||[]).map(x=>x.tipo+': '+x.laudo).join(' · ')
+  if (key==='culturasP6') return [...Object.entries(s.culturas||{}).flatMap(([tipo,grupo])=>[grupo,...(grupo.coletas||[])].filter(x=>x.on&&x.detalhe).map(x=>tipo+': '+x.detalhe)),...(s.outrasCulturas||[]).map(x=>x.texto).filter(Boolean)].join(' · ')
+  if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') return (s.p6Integracoes?.dispositivos||[]).filter(x=>key==='dispositivoRetiradoP6'?!!x.retirado:!x.retirado).map(x=>x.nome).join(' · ')
+  if (key==='condutasP6') return (s.condutas||[]).filter(Boolean).join(' · ')
+  if (key==='avaliacaoEspecialistaP6') return (Array.isArray(s.avaliacoesEspecialistasP6)?s.avaliacoesEspecialistasP6:[]).map(x=>x.especialidade+': '+x.conduta).join(' · ')
+  if (key==='metasP6') return (s.metas||[]).filter(Boolean).join(' · ')
+  if (key==='desfechoP6') return [s.desfecho?.tipo,s.desfecho?.data,s.desfecho?.observacoes].filter(Boolean).join(' · ')
+  return String(st[key]??'')
+}
+function mergeAtbs(list:Atb[], raw:string, data?:string) {
+  const lower=raw.toLocaleLowerCase('pt-BR')
+  const hits=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).flatMap(name=>{const at=lower.indexOf(name.toLocaleLowerCase('pt-BR'));return at<0?[]:[{name,at}] }).sort((a,b)=>a.at-b.at)
+  const starts=hits.filter((item,index)=>hits.findIndex(other=>other.at===item.at)===index)
+  const candidates=starts.length>1?starts.map((item,index)=>raw.slice(item.at,starts[index+1]?.at??raw.length).trim()).filter(Boolean):raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+  const added=candidates.map(x=>formatAtb(x,data))
+  const out=[...list.filter(x=>x.nome)]
+  for(const item of added)if(!out.some(old=>norm(old.nome)===norm(item.nome)&&old.data===item.data))out.push(item)
+  return out.length?out:[{nome:'',data:'',conc:'',vazao:''}]
+}
+function applyRows(prev:LeitoState, rows:Candidate[]) {
+  const next={...prev} as LeitoState&Record<string,any>
+  const selected=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
+  const textosSubstituidos=new Set<string>()
+  for (const row of selected) {
+    const key=row.destino, value=row.valor.trim(), date=isoDate(row.data)||textDate(value)
+    const complemento=aplicarComplementoClinico(next,key,value,{...row,data:date})
+    if(complemento){Object.assign(next,complemento);continue}
+    if (DATE_TARGETS.has(key)) { next[key]=isoDate(value)||date; continue }
+    if (key==='sexo') { const sx=norm(value); next.sexo=/^(m|masculino|homem)$/.test(sx)?'Masculino':/^(f|feminino|mulher)$/.test(sx)?'Feminino':value; continue }
+    if (key==='hidroVia') { const via=norm(value); next.hidroVia=/mista|ambas|oral.*venosa|venosa.*oral/.test(via)?'ambas':/venosa|endovenosa|intravenosa|ev|iv/.test(via)?'venosa':/oral|gavagem|sonda|sng|sne/.test(via)?'oral_gavagem':value; continue }
+    if (key==='atbAtualP6'||key==='atbPrevioP6') {
+      if(/^(?:[-—–]|nenhum|nenhuma|nao|sem(?: antibioticos?)?)$/i.test(norm(value))){if(key==='atbAtualP6')next.atbSim=false;else next.atbPrevSim=false;continue}
+      if(key==='atbAtualP6') next.atbs=mergeAtbs(next.atbs||[],value,date)
+      else next.atbsPrev=mergeAtbs(next.atbsPrev||[],value,date)
+      if(key==='atbAtualP6')next.atbSim=true;else next.atbPrevSim=true
+      continue
+    }
+    if (key==='tevTxt') { next.tevTxt=value; next.tevSim=!/\b(?:nao indicad[oa]|contraindicad[oa]|sem profilaxia|suspens[ao])\b/.test(norm(value)); continue }
+    if (key==='lamgTxt') { next.lamgTxt=value; next.lamgSim=!/\b(?:nao indicad[oa]|contraindicad[oa]|sem profilaxia|suspens[ao])\b/.test(norm(value)); continue }
+    if (key==='metasP6') {
+      const atuais=(next.metas||[]).filter(Boolean), itens=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+      next.metas=[...atuais,...itens.filter(x=>!atuais.some(y=>norm(x)===norm(y)))]
+      continue
+    }
+    if (key==='desfechoP6') {
+      const atual=next.desfecho||{tipo:'',data:'',hora:'',observacoes:''}
+      const tipos=['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta']
+      next.desfecho={...atual,tipo:tipos.includes(row.tipoDesfecho||'')?row.tipoDesfecho as DesfechoTipo:atual.tipo,data:date||atual.data,hora:row.hora||atual.hora,observacoes:appendText(atual.observacoes||'',value,'acrescentar')}
+      continue
+    }
+    if (key==='exameImagemP6') {
+      const atuais=next.examesImagem||[]
+      if(!atuais.some((x:any)=>x.data===date&&norm(x.laudo)===norm(value)))next.examesImagem=[...atuais,{id:novoId(),tipo:(value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'),data:date,laudo:value,solicitado:false}]
+      continue
+    }
+    if (key==='culturasP6') {
+      Object.assign(next,aplicarCulturaImportada(next,value,date))
+      continue
+    }
+    if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') {
+      const old=next.p6Integracoes||{}, list=old.dispositivos||[]
+      const retirada=key==='dispositivoRetiradoP6'?(isoDate(row.dataRetirada)||date||''):undefined
+      const nomes=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+      const novos=nomes.filter(nome=>!list.some((x:any)=>norm(x.nome)===norm(nome)&&x.data===date&&norm(x.local||'')===norm(row.local||'')&&(x.retirado||'')===(retirada||''))).map(nome=>({id:novoId(),nome,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}))
+      if(novos.length)next.p6Integracoes={...old,dispositivos:[...list,...novos]}
+      continue
+    }
+    if (key==='avaliacaoEspecialistaP6') {
+      const atuaisRaw=Array.isArray(next.avaliacoesEspecialistasP6)?next.avaliacoesEspecialistasP6:[]
+      const atuais=atuaisRaw
+        .filter((x:any)=>x&&typeof x==='object'&&!Array.isArray(x))
+        .map((x:any)=>({
+          ...x,
+          id:typeof x.id==='string'&&x.id?x.id:novoId(),
+          especialidade:typeof x.especialidade==='string'?x.especialidade:'',
+          data:typeof x.data==='string'?x.data:'',
+          conduta:typeof x.conduta==='string'?x.conduta:'',
+          solicitacao:typeof x.solicitacao==='string'?x.solicitacao:''
+        }))
+      const especialidade=resolverEspecialidade(row.especialidade,row.evidencia,row.valor)||String(row.especialidade||'Especialidade não informada').trim()
+      const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?: GERAL| TORÁCICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
+      const importacaoId=novoId()
+      const existente=atuais.findIndex((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta))
+      if(existente>=0){
+        const atualizadas=[...atuais]
+        atualizadas[existente]={...atuais[existente],especialidade:atuais[existente].especialidade||especialidade,data:atuais[existente].data||date,conduta:atuais[existente].conduta||conduta,solicitacao:atuais[existente].solicitacao||'',origem:'importacao-prontuario',importacaoId}
+        next.avaliacoesEspecialistasP6=atualizadas
+      }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data:date,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
+      continue
+    }
+    if (key==='prescManualP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
+    if (key==='condutasP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.condutas||[]).filter(Boolean); next.condutas=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
+    if (key==='exameFisicoP6') {
+      const old=next.examesFisicosP6||[]
+      next.examesFisicosP6=[...old,{id:novoId(),data:date,geral:value,neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''}]
+      continue
+    }
+    if (!KEYS.has(key)) continue
+    const dest=key
+    const oldValue=String(next[dest]??'')
+    const modoEfetivo=CAMPOS_TEXTO.has(dest)&&textosSubstituidos.has(dest)?'acrescentar':row.modo
+    next[dest]=appendText(oldValue,value,modoEfetivo)
+    if(CAMPOS_TEXTO.has(dest))textosSubstituidos.add(dest)
+  }
+  const nasc=String(next.dataNascimento||'')
+  if (nasc&&/^\d{4}-\d{2}-\d{2}$/.test(nasc)) {
+    const [y,m,d]=nasc.split('-').map(Number), birth=new Date(y,m-1,d), today=new Date()
+    if(birth.getFullYear()===y&&birth.getMonth()===m-1&&birth.getDate()===d&&birth<=today){
+      let age=today.getFullYear()-y
+      if(today.getMonth()<m-1||(today.getMonth()===m-1&&today.getDate()<d))age--
+      next.idade=String(age)
+    }
+  }
+  return next as LeitoState
+}
+
+function reconhecerSecoesLocais(texto:string):Array<{destino:string;campo:string;valor:string;inicio:number;fim:number}> {
+  // Aceita # HDA., HDA:, CTI 08/11 e títulos completos em linhas separadas.
+  const marcador=/^[ \t]*#?[ \t]*(HDA|H\.D\.A\.?|HD|H\.D\.?|CD|C\.D\.?|CONDUTA(?:S)?|F|E\.F\.?|EXAME F[IÍ]SICO|CTI|UTI|SV|SA|SALA VERMELHA|ADMISS[AÃ]O(?:[ \t]+(?:HOSPITALAR|NO SETOR|CTI|UTI|SV|SA))?|EVOLU[CÇ][AÃ]O|PARECER(?:[ \t]+DE[ \t]+ESPECIALISTA)?|AVALIA[CÇ][AÃ]O(?:[ \t]+DE[ \t]+ESPECIALISTAS?)?)[ \t]*(?:(?:[:：.\-–—])[ \t]*|(?=\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?[ \t]*(?:$|[:\-–—])))(?=[^\n]*)/gim
+  const marcadores=[...texto.matchAll(marcador)]
+  return marcadores.map((m,i)=>{
+    const chave=m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\./g,'').trim()
+    const inicio=m.index||0,fim=marcadores[i+1]?.index??texto.length
+    const valor=texto.slice(inicio+m[0].length,fim).trim()
+    const destino=/^(HDA|HD)$/.test(chave)?'hdaP6':/^(CD|CONDUTA|CONDUTAS)$/.test(chave)?'condutasP6':
+      /^(F|EF|EXAME FISICO)$/.test(chave)?'exameFisicoP6':
+      /^(CTI|UTI|SV|SA|SALA VERMELHA|ADMISSAO)/.test(chave)?'admissaoRascunhoP6':
+      chave==='EVOLUCAO'?'evolucaoRascunhoP6':'avaliacaoEspecialistaP6'
+    return {destino,campo:m[1].trim(),valor:destino==='admissaoRascunhoP6'?m[1].trim()+': '+valor:valor,inicio,fim}
+  }).filter(s=>s.valor.trim())
+}
+
+export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
+  const [texto,setTexto]=useState('')
+  const [textoRevisado,setTextoRevisado]=useState('')
+  const textoRevisadoRef=useRef('')
+  const [rows,setRows]=useState<Candidate[]>([])
+  const [indice,setIndice]=useState(0)
+  const [aplicadas,setAplicadas]=useState(0)
+  const [descartadas,setDescartadas]=useState(0)
+  const [busy,setBusy]=useState(false)
+  const [erro,setErro]=useState('')
+  const [aviso,setAviso]=useState('')
+  const [aba,setAba]=useState<'texto'|'trechos'>('texto')
+  const [selecao,setSelecao]=useState<{inicio:number;fim:number}|null>(null)
+  const [selecaoAlterada,setSelecaoAlterada]=useState(false)
+  const [arrastandoAlca,setArrastandoAlca]=useState(false)
+  const [alcas,setAlcas]=useState<{inicio:{x:number;y:number};fim:{x:number;y:number}}|null>(null)
+  const origemRef=useRef<HTMLTextAreaElement|null>(null)
+  const caixaFonteRef=useRef<HTMLDivElement|null>(null)
+  const espelhoFonteRef=useRef<HTMLPreElement|null>(null)
+  const trechoMarcadoRef=useRef<HTMLSpanElement|null>(null)
+  const alcaAtivaRef=useRef<'inicio'|'fim'|null>(null)
+  const selecaoProgramaticaRef=useRef(false)
+  const selecaoInicialRef=useRef<{inicio:number;fim:number}|null>(null)
+  const [layoutFonte,setLayoutFonte]=useState(0)
+  const selecaoRef=useRef<{inicio:number;fim:number}|null>(null)
+  const timerEspelhoRef=useRef<ReturnType<typeof setTimeout>|null>(null)
+  const espelhoPendenteRef=useRef<string|null>(null)
+  const espelhoFinalRef=useRef<string|null>(null)
+  const frameRolagemRef=useRef<number|null>(null)
+  const frameMedidaRef=useRef<number|null>(null)
+  const coordenadasAlcaRef=useRef<{x:number;y:number}|null>(null)
+  const destinoRef=useRef<HTMLDivElement|null>(null)
+  useEffect(()=>()=> {
+    if(timerEspelhoRef.current)clearTimeout(timerEspelhoRef.current)
+    if(frameRolagemRef.current!==null)cancelAnimationFrame(frameRolagemRef.current)
+    if(frameMedidaRef.current!==null)cancelAnimationFrame(frameMedidaRef.current)
+  },[])
+  function pararEspelho() {
+    if(timerEspelhoRef.current)clearTimeout(timerEspelhoRef.current)
+    timerEspelhoRef.current=null
+  }
+  function aplicarEspelhoPendente() {
+    pararEspelho()
+    const valor=espelhoPendenteRef.current
+    espelhoPendenteRef.current=null
+    if(valor===null||!atual)return
+    espelhoFinalRef.current=valor
+    setRows(prev=>prev.map(row=>row.id===atual.id?{...row,valor}:row))
+  }
+  function agendarEspelho(valor:string) {
+    espelhoPendenteRef.current=valor
+    pararEspelho()
+    timerEspelhoRef.current=setTimeout(()=>aplicarEspelhoPendente(),280)
+  }
+  function sincronizarFonte() {
+    const origem=origemRef.current, espelho=espelhoFonteRef.current
+    if(!origem||!espelho)return
+    // A largura da caixa nativa exclui a barra de rolagem; usar a mesma largura
+    // no espelho impede que as linhas quebrem em posições diferentes.
+    espelho.style.width=origem.clientWidth+'px'
+    espelho.style.transform='translateY(-'+origem.scrollTop+'px)'
+    if(frameMedidaRef.current===null)frameMedidaRef.current=requestAnimationFrame(()=>{
+      frameMedidaRef.current=null
+      setLayoutFonte(n=>n+1)
+    })
+  }
+  function pararRolagemAlca() {
+    if(frameRolagemRef.current!==null)cancelAnimationFrame(frameRolagemRef.current)
+    frameRolagemRef.current=null
+    coordenadasAlcaRef.current=null
+  }
+  function rolarFonteLentamente() {
+    frameRolagemRef.current=null
+    const origem=origemRef.current, ponto=coordenadasAlcaRef.current
+    if(!alcaAtivaRef.current||!origem||!ponto)return
+    const area=origem.getBoundingClientRect()
+    const margem=42
+    const direcao=ponto.y<area.top+margem?-1:ponto.y>area.bottom-margem?1:0
+    if(direcao) {
+      const anterior=origem.scrollTop
+      origem.scrollTop+=direcao*2
+      if(origem.scrollTop!==anterior) {
+        sincronizarFonte()
+        moverAlca(ponto.x,Math.max(area.top+2,Math.min(area.bottom-2,ponto.y)))
+      }
+    }
+    frameRolagemRef.current=requestAnimationFrame(rolarFonteLentamente)
+  }
+  function iniciarRolagemAlca(x:number,y:number) {
+    coordenadasAlcaRef.current={x,y}
+    if(frameRolagemRef.current===null)frameRolagemRef.current=requestAnimationFrame(rolarFonteLentamente)
+  }
+  const aplicacoesRef=useRef<Map<string,AppliedSnapshot>>(new Map())
+  const atual=rows[indice]
+  function atualizarTextoRevisado(value:string) {
+    textoRevisadoRef.current=value
+    setTextoRevisado(value)
+  }
+  useEffect(()=>{
+    if(aba!=='trechos'||!atual)return
+    const origem=origemRef.current
+    if(!origem)return
+    const textoAtual=textoRevisadoRef.current
+    const salvoInicio=Math.max(0,Math.min(textoAtual.length,atual.inicio??0))
+    const salvoFim=Math.max(salvoInicio,Math.min(textoAtual.length,atual.fim??salvoInicio))
+    const salvo=textoAtual.slice(salvoInicio,salvoFim).trim()
+    const salvoConfere=salvo&&[atual.valor,atual.evidencia].some(item=>item&&norm(salvo)===norm(item.trim()))
+    const localizado=salvoConfere?{inicio:salvoInicio,fim:salvoFim}:localizarTrecho(textoAtual,atual.valor,atual.evidencia)
+    const inicio=localizado?.inicio??salvoInicio
+    const fim=localizado?.fim??salvoFim
+    pararEspelho()
+    espelhoPendenteRef.current=null
+    espelhoFinalRef.current=null
+    setSelecaoAlterada(false)
+    if(fim>inicio){
+      selecaoProgramaticaRef.current=true
+      selecaoInicialRef.current={inicio,fim}
+      origem.focus({preventScroll:true})
+      origem.setSelectionRange(inicio,fim)
+      selecaoRef.current={inicio,fim}
+      setSelecao({inicio,fim})
+      requestAnimationFrame(()=>{selecaoProgramaticaRef.current=false})
+    }else{selecaoRef.current=null;setSelecao(null)}
+    requestAnimationFrame(sincronizarFonte)
+  },[aba,atual?.id,atual?.inicio,atual?.fim])
+  useEffect(()=>{
+    if(aba!=='trechos'||typeof ResizeObserver==='undefined')return
+    const caixa=caixaFonteRef.current
+    if(!caixa)return
+    const observer=new ResizeObserver(sincronizarFonte)
+    observer.observe(caixa)
+    if(origemRef.current)observer.observe(origemRef.current)
+    sincronizarFonte()
+    return ()=>observer.disconnect()
+  },[aba])
+  useLayoutEffect(()=>{
+    if(aba!=='trechos'||!selecao)return
+    const caixa=caixaFonteRef.current
+    const marcado=trechoMarcadoRef.current
+    if(!caixa||!marcado)return
+    const partes=marcado.getClientRects()
+    if(!partes.length)return
+    const externo=caixa.getBoundingClientRect()
+    const primeiro=partes[0], ultimo=partes[partes.length-1]
+    setAlcas({
+      inicio:{x:primeiro.left-externo.left,y:primeiro.top-externo.top},
+      fim:{x:ultimo.right-externo.left,y:ultimo.top-externo.top}
+    })
+  },[aba,selecao?.inicio,selecao?.fim,textoRevisado,layoutFonte])
+  function patch(id:string,patchValue:Partial<Candidate>) {
+    if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
+    setRows(prev=>prev.map(row=>{
+      if(row.id!==id)return row
+      const next={...row,...('valor' in patchValue||'destino' in patchValue?{medicamento:undefined,concentracao:undefined,vazao:undefined,situacao:undefined}:{}),...patchValue}
+      if(next.destino==='avaliacaoEspecialistaP6'&&!next.especialidade?.trim())next.especialidade=inferirEspecialidade(next.evidencia,next.valor)
+      return next
+    }))
+    setErro('')
+    setAviso('')
+  }
+  function selecionarTrecho(inicio:number,fim:number) {
+    const textoAtual=textoRevisadoRef.current
+    const a=Math.max(0,Math.min(textoAtual.length,inicio))
+    const b=Math.max(a,Math.min(textoAtual.length,fim))
+    if(a===b)return
+    selecaoInicialRef.current=null
+    selecaoRef.current={inicio:a,fim:b}
+    setSelecao({inicio:a,fim:b})
+    setSelecaoAlterada(true)
+    agendarEspelho(textoAtual.slice(a,b).trim())
+    setErro('')
+  }
+  function capturarSelecao(origem:HTMLTextAreaElement,manual=false) {
+    const inicio=origem.selectionStart, fim=origem.selectionEnd
+    if(!manual&&(selecaoProgramaticaRef.current||(selecaoInicialRef.current?.inicio===inicio&&selecaoInicialRef.current?.fim===fim)))return
+    if(manual)selecaoInicialRef.current=null
+    if(fim>inicio)selecionarTrecho(inicio,fim)
+  }
+  function editarTextoFonte(novoTexto:string) {
+    const anterior=textoRevisadoRef.current
+    const range=selecaoRef.current
+    let inicio=0
+    while(inicio<anterior.length&&inicio<novoTexto.length&&anterior[inicio]===novoTexto[inicio])inicio++
+    let fimIgual=0
+    while(fimIgual<anterior.length-inicio&&fimIgual<novoTexto.length-inicio&&anterior[anterior.length-1-fimIgual]===novoTexto[novoTexto.length-1-fimIgual])fimIgual++
+    const fimAntigo=anterior.length-fimIgual
+    const fimNovo=novoTexto.length-fimIgual
+    atualizarTextoRevisado(novoTexto)
+    selecaoInicialRef.current=null
+    if(range){
+      const ajustar=(pos:number,final:boolean)=>pos<=inicio?pos:pos>=fimAntigo?pos+novoTexto.length-anterior.length:(final?fimNovo:inicio)
+      const a=Math.max(0,Math.min(novoTexto.length,ajustar(range.inicio,false)))
+      const b=Math.max(a,Math.min(novoTexto.length,ajustar(range.fim,true)))
+      selecaoRef.current={inicio:a,fim:b}
+      setSelecao({inicio:a,fim:b})
+      setSelecaoAlterada(true)
+      agendarEspelho(novoTexto.slice(a,b).trim())
+    }
+  }
+  function moverAlca(x:number,y:number) {
+    const lado=alcaAtivaRef.current
+    const espelho=espelhoFonteRef.current
+    const range=selecaoRef.current
+    if(!lado||!espelho||!range)return
+    const doc=document as Document & {
+      caretPositionFromPoint?: (x:number,y:number)=>{offsetNode:Node;offset:number}|null
+      caretRangeFromPoint?: (x:number,y:number)=>Range|null
+    }
+    const ponto=doc.caretPositionFromPoint?.(x,y)
+    const rangePonto=ponto?null:doc.caretRangeFromPoint?.(x,y)
+    const node=ponto?.offsetNode??rangePonto?.startContainer
+    const deslocamento=ponto?.offset??rangePonto?.startOffset
+    if(!node||deslocamento===undefined||!espelho.contains(node))return
+    const rangeDom=document.createRange()
+    rangeDom.selectNodeContents(espelho)
+    try{rangeDom.setEnd(node,deslocamento)}catch{return}
+    const indiceTexto=rangeDom.toString().length
+    if(lado==='inicio')selecionarTrecho(Math.min(indiceTexto,range.fim-1),range.fim)
+    else selecionarTrecho(range.inicio,Math.max(indiceTexto,range.inicio+1))
+  }
+  function confirmarTrecho() {
+    aplicarEspelhoPendente()
+    const range=selecaoRef.current
+    if(!((espelhoFinalRef.current??atual?.valor)||'').trim()){
+      setErro('Selecione ou escreva o conteúdo antes de confirmar o trecho.');return
+    }
+    if(selecaoAlterada&&range&&atual){
+      const valor=textoRevisadoRef.current.slice(range.inicio,range.fim).trim()
+      setRows(prev=>prev.map(row=>row.id===atual.id?{...row,inicio:range.inicio,fim:range.fim,evidencia:valor}:row))
+    }
+    destinoRef.current?.scrollIntoView({block:'nearest',behavior:'smooth'})
+  }
+  function textoSelecionado() {
+    if(!selecao)return null
+    const cru=textoRevisado.slice(selecao.inicio,selecao.fim)
+    const valor=cru.trim()
+    if(!valor)return null
+    const inicio=selecao.inicio+cru.length-cru.trimStart().length
+    return {valor,inicio,fim:inicio+valor.length}
+  }
+  function criarSugestaoDaSelecao() {
+    const trecho=textoSelecionado()
+    if(!trecho){setErro('Selecione um trecho do texto original primeiro.');return}
+    const destino=destinoSugeridoTrecho(trecho.valor)
+    const nova:Candidate={
+      id:novoId(),
+      campo:destino==='semDestino'?'Trecho selecionado manualmente':labels[destino]||'Trecho selecionado manualmente',
+      destino,
+      valor:trecho.valor,
+      evidencia:trecho.valor,
+      confianca:destino==='semDestino'?'baixa':'media',
+      incluir:destino!=='semDestino',
+      modo:'acrescentar',
+      inicio:trecho.inicio,
+      fim:trecho.fim
+    }
+    setRows(prev=>[...prev,nova])
+    setIndice(rows.length)
+    setAba('trechos')
+    setErro('')
+    setAviso(destino==='semDestino'?'Trecho adicionado. Escolha o destino manualmente.':'Trecho adicionado e destino sugerido pelo cabeçalho. Confira antes de aplicar.')
+  }
+  function avancar(descartou=false) {
+    const seguinte=indice+1
+    if(descartou){
+      setDescartadas(n=>n+1)
+      if(atual)setRows(prev=>prev.map(row=>row.id===atual.id?{...row,descartada:true,aplicada:false}:row))
+    }
+    setErro('')
+    pararEspelho()
+    espelhoPendenteRef.current=null
+    espelhoFinalRef.current=null
+    selecaoRef.current=null
+    setSelecao(null)
+    setIndice(seguinte)
+    setAba('trechos')
+    if(seguinte>=rows.length){
+      setAviso('Revisão concluída: '+(aplicadas+(descartou?0:1))+' sugestão(ões) aplicadas e '+(descartadas+(descartou?1:0))+' descartada(s). O texto original continua disponível para conferência.')
+    }else{
+      setAviso(descartou?'Sugestão descartada. Exibindo a próxima.':'Sugestão aplicada ao leito. Exibindo a próxima.')
+    }
+  }
+  function voltarAnterior() {
+    const alvo=indice-1
+    if(alvo<0)return
+    const anterior=rows[alvo]
+    if(anterior?.aplicada){
+      const registro=aplicacoesRef.current.get(anterior.id)
+      if(!registro){setErro('Não consegui reabrir essa aplicação com segurança. O dado foi preservado no leito.');return}
+      let conflito=false
+      update(prev=>{
+        const before=registro.before as LeitoState&Record<string,unknown>
+        const after=registro.after as LeitoState&Record<string,unknown>
+        const current=prev as LeitoState&Record<string,unknown>
+        const keys=new Set([...Object.keys(before),...Object.keys(after)])
+        const alteradas=[...keys].filter(key=>!sameJson(before[key],after[key]))
+        conflito=alteradas.some(key=>!sameJson(current[key],after[key]))
+        if(conflito)return prev
+        const restaurado={...prev} as LeitoState&Record<string,unknown>
+        for(const key of alteradas)restaurado[key]=before[key]
+        return restaurado as LeitoState
+      })
+      if(conflito){setErro('Esse campo foi alterado depois da importação. Não desfaço automaticamente para preservar sua alteração.');return}
+      aplicacoesRef.current.delete(anterior.id)
+      setAplicadas(n=>Math.max(0,n-1))
+    }
+    if(anterior?.descartada)setDescartadas(n=>Math.max(0,n-1))
+    setRows(prev=>prev.map(row=>row.id===anterior?.id?{...row,aplicada:false,descartada:false}:row))
+    setIndice(alvo)
+    setAba('trechos')
+    selecaoRef.current=null
+    setSelecao(null)
+    setErro('')
+    setAviso(anterior?.aplicada?'Aplicação anterior desfeita. Corrija o trecho e aplique novamente.':anterior?.descartada?'Sugestão descartada reaberta para revisão.':'Voltando à sugestão anterior.')
+  }
+  async function interpretar() {
+    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
+    if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
+    atualizarTextoRevisado(texto)
+    const secoesLocais=reconhecerSecoesLocais(texto)
+    if(secoesLocais.length){
+      setRows(secoesLocais.map((secao,index)=>({id:'local-'+index,campo:secao.campo,destino:secao.destino,valor:secao.valor,evidencia:secao.valor,confianca:'alta',incluir:true,modo:'acrescentar',inicio:secao.inicio,fim:secao.fim} as Candidate)))
+      setAba('trechos')
+      setAviso('Títulos reconhecidos localmente. Revise os trechos antes de aplicar.')
+      return
+    }
+    setBusy(true)
+    try{
+      const response=await fetch('/api/importar-prontuario-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto})})
+      const json=await response.json().catch(()=>({}))
+      if(!response.ok)throw new Error(json.error||'Não foi possível interpretar o prontuário.')
+      const parsed=(Array.isArray(json.sugestoes)?json.sugestoes:[]).map((item:any,index:number)=>{
+        const campo=String(item.campo||'naoClassificado')
+        const valor=String(item.valor||'')
+        const evidencia=String(item.evidencia||'')
+        const especialidade=resolverEspecialidade(String(item.especialidade||''),evidencia,valor)
+        const target=KEYS.has(campo)?campo:'semDestino'
+        const destino=target==='semDestino'&&especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':target
+        const range=localizarTrecho(texto,valor,evidencia)
+        return {id:String(item.id||('sugestao-'+index)),campo:item.origem==='detector-dispositivo'?'Dispositivo detectado — confirme a situação':labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||''),origem:String(item.origem||''),inicio:range?.inicio,fim:range?.fim} as Candidate
+      }).filter((item:Candidate)=>item.valor.trim())
+      const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>{
+        const valor=String(typeof item==='string'?item:item.texto||'')
+        const evidencia=String(typeof item==='string'?item:item.evidencia||'')
+        const especialidade=inferirEspecialidade(evidencia,valor)
+        const destino=especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':'semDestino'
+        const range=localizarTrecho(texto,valor,evidencia)
+        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar',inicio:range?.inicio,fim:range?.fim} as Candidate
+      }).filter((item:Candidate)=>item.valor.trim())
+      const all=[...parsed,...unknown].sort((a,b)=>(a.inicio??Number.MAX_SAFE_INTEGER)-(b.inicio??Number.MAX_SAFE_INTEGER))
+      if(!all.length){
+        const range=localizarTrecho(texto,texto)
+        all.push({id:'texto-integral',campo:'Não consegui identificar campos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,500),confianca:'baixa',incluir:false,modo:'acrescentar',inicio:range?.inicio,fim:range?.fim})
+        setAviso('Não consegui identificar campos com segurança. O texto completo ficou como sugestão sem destino. Selecione um trecho ou escolha um destino antes de aplicar.')
+      }else{
+        setAviso('Confira cada recorte. Se faltar um bloco, selecione-o no texto original e crie uma nova sugestão.')
+      }
+      setRows(all)
+      setIndice(0)
+      setAba('trechos')
+    }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar o prontuário. Nada foi aplicado.')}
+    finally{setBusy(false)}
+  }
+  function aplicarAtual() {
+    if(!atual)return
+    const range=selecaoRef.current
+    const valorAtual=espelhoPendenteRef.current??espelhoFinalRef.current??atual.valor
+    const item={...atual,valor:valorAtual,...(selecaoAlterada&&range?{inicio:range.inicio,fim:range.fim,evidencia:textoRevisadoRef.current.slice(range.inicio,range.fim).trim()}:{})}
+    aplicarEspelhoPendente()
+    if(!item.valor.trim()){setErro('Selecione ou escreva o conteúdo antes de aplicar.');return}
+    if(item.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
+    if(DATE_TARGETS.has(item.destino)&&!isoDate(item.valor)){
+      setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
+      return
+    }
+    const especialidade=resolverEspecialidade(item.especialidade,item.evidencia,item.valor)
+    if(item.destino==='avaliacaoEspecialistaP6'&&!especialidade){
+      setErro('Não consegui identificar a especialidade no texto. Informe-a ou descarte a sugestão.')
+      return
+    }
+    try{
+      let registro:AppliedSnapshot|null=null
+      update(prev=>{
+        const before=copyLeito(prev)
+        const next=applyRows(prev,[{...item,especialidade,incluir:true}])
+        registro={before,after:copyLeito(reconcileProblems(prev,next))}
+        return next
+      })
+      if(registro)aplicacoesRef.current.set(atual.id,registro)
+      setRows(prev=>prev.map(row=>row.id===atual.id?{...row,aplicada:true,descartada:false}:row))
+      setAplicadas(n=>n+1)
+      avancar(false)
+    }catch(error){
+      console.error('Falha ao aplicar sugestão do prontuário P6',error)
+      aplicacoesRef.current.delete(atual.id)
+      const detalhe=error instanceof Error?error.message:String(error)
+      setErro('Não foi possível aplicar esta sugestão ao leito. Detalhe: '+detalhe.slice(0,220))
+    }
+  }
+  function descartarAtual() { if(atual)avancar(true) }
+  const botaoAba=(id:'texto'|'trechos',titulo:string,numero:string)=>{
+    const selecionada=aba===id
+    return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>setAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
+      <span className="mr-1 opacity-75">{numero}</span>{titulo}
+    </button>
+  }
+  return <div data-p6-importar-admissao className="p6-import-clinical min-w-0 w-full rounded border p-2">
+    <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
+    <div className="mt-2 space-y-2">
+      <p className="text-xs text-muted-foreground">Cole o texto inteiro, confira os trechos reconhecidos, ajuste o recorte original se necessário e só então escolha onde aplicar. Nenhum dado entra no leito sem confirmação.</p>
+      <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">
+        {botaoAba('texto','Texto original','1')}
+        {botaoAba('trechos','Revisar trechos','2')}
+      </div>
+      {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
+      {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
+
+      {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
+        <p className="text-xs font-semibold">Texto corrido completo</p>
+        <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
+        <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+      </section>}
+
+      {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><b className="text-sm">{atual.campo}</b><p className="text-muted-foreground">Trecho {indice+1} de {rows.length} · confiança {atual.confianca}</p></div>
+          <div className="flex flex-wrap gap-2">
+            {indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}
+            <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
+          </div>
+        </div>
+        <div className="p6-import-review-grid grid min-w-0 gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="block font-semibold">Texto completo — arraste as extremidades da marcação ou selecione outro trecho. Você também pode corrigir o texto aqui.</p>
+            <div ref={caixaFonteRef} className="relative overflow-hidden rounded border bg-background">
+              <div className="absolute inset-px overflow-hidden rounded" style={{pointerEvents:arrastandoAlca?'auto':'none',zIndex:arrastandoAlca?20:0}}>
+                <pre ref={espelhoFonteRef} aria-hidden="true" className="m-0 min-h-full box-border whitespace-pre-wrap break-words p-3 font-mono text-sm leading-relaxed text-transparent" style={{overflowWrap:'break-word',wordBreak:'normal',tabSize:8}}>
+                  {selecao?<>{textoRevisado.slice(0,selecao.inicio)}<span ref={trechoMarcadoRef} className="bg-sky-300/70 text-transparent">{textoRevisado.slice(selecao.inicio,selecao.fim)}</span>{textoRevisado.slice(selecao.fim)}</>:textoRevisado}
+                </pre>
+              </div>
+              <textarea ref={origemRef} aria-label="Texto completo editável. Ajuste a marcação e confira o conteúdo à direita." rows={18} value={textoRevisado} onChange={e=>editarTextoFonte(e.currentTarget.value)} onSelect={e=>capturarSelecao(e.currentTarget)} onMouseUp={e=>{capturarSelecao(e.currentTarget,true);aplicarEspelhoPendente()}} onKeyUp={e=>{capturarSelecao(e.currentTarget,true);aplicarEspelhoPendente()}} onTouchEnd={e=>{capturarSelecao(e.currentTarget,true);aplicarEspelhoPendente()}} onScroll={sincronizarFonte} onBlur={aplicarEspelhoPendente} style={{pointerEvents:arrastandoAlca?'none':'auto',whiteSpace:'pre-wrap',overflowWrap:'break-word',wordBreak:'normal',tabSize:8}} className="relative z-10 min-h-64 w-full resize-y select-text rounded bg-transparent p-3 font-mono text-sm leading-relaxed text-foreground caret-slate-900 selection:bg-transparent"/>
+              {alcas&&selecao&&(['inicio','fim'] as const).map(lado=><button key={lado} type="button" title={lado==='inicio'?'Arrastar o início da marcação':'Arrastar o fim da marcação'} aria-label={lado==='inicio'?'Arrastar início da marcação':'Arrastar fim da marcação'} className="absolute z-30 h-6 w-3 touch-none cursor-ns-resize rounded border-2 border-sky-800 bg-sky-300 shadow-sm" style={{left:Math.max(0,alcas[lado].x-6),top:alcas[lado].y}} onPointerDown={e=>{e.preventDefault();alcaAtivaRef.current=lado;setArrastandoAlca(true);e.currentTarget.setPointerCapture(e.pointerId);iniciarRolagemAlca(e.clientX,e.clientY)}} onPointerMove={e=>{if(alcaAtivaRef.current){coordenadasAlcaRef.current={x:e.clientX,y:e.clientY};moverAlca(e.clientX,e.clientY)}}} onPointerUp={e=>{moverAlca(e.clientX,e.clientY);pararRolagemAlca();alcaAtivaRef.current=null;setArrastandoAlca(false);aplicarEspelhoPendente();if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}} onPointerCancel={()=>{pararRolagemAlca();alcaAtivaRef.current=null;setArrastandoAlca(false);aplicarEspelhoPendente()}}/>)}
+            </div>
+            <p className="text-muted-foreground">A marcação permanece visível. O texto marcado aparece à direita automaticamente.</p>
+            <button type="button" disabled={!selecao} className="rounded border border-primary px-3 py-2 font-semibold disabled:opacity-40" onClick={criarSugestaoDaSelecao}>Criar sugestão com seleção</button>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <label className="block font-semibold">Conteúdo que será enviado<textarea rows={18} className="mt-1 min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={atual.valor} onChange={e=>patch(atual.id,{valor:e.target.value})}/></label>
+            <p className="text-muted-foreground">Começa com a leitura do sistema. Ao ajustar a marcação à esquerda, atualiza automaticamente; você também pode editar aqui.</p>
+            <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
+      <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
+        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
+        {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
+        {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
+        {atual.destino==='culturasP6'&&<p className="rounded border bg-background p-2">Tipo reconhecido: <b>{lerCulturaImportada(atual.valor).tipo||'Outra cultura'}</b>. Confira o trecho e a data antes de aplicar.</p>}
+        {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
+          <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
+          {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
+          {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}
+        </div>}
+        {atual.destino!=='semDestino'&&currentValue(s,atual.destino).trim()&&<p className="text-amber-700">Este destino já contém: {currentValue(s,atual.destino).slice(0,220)}{currentValue(s,atual.destino).length>220?'…':''}</p>}
+        {CAMPOS_TEXTO.has(atual.destino)&&<label className="flex flex-wrap items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={atual.modo} onChange={e=>patch(atual.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
+        <p className="text-muted-foreground">Confira o conteúdo acima e o destino antes de aplicar.</p>
+        <div className="flex flex-wrap gap-2 border-t pt-2">
+          <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
+          <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar ao leito e próxima</button>
+        </div>
+      </div>
+
+          </div>
+        </div>
+      </section>}
+
+      {rows.length>0&&!atual&&<section role="tabpanel" aria-label="Importação concluída" className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2"><b>Revisão concluída</b><button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à última sugestão para corrigir</button></div>
+        <p>{aplicadas} aplicada(s) · {descartadas} descartada(s). O texto integral de origem continua salvo na primeira etapa.</p>
+        <details className="rounded border bg-background p-2">
+          <summary className="cursor-pointer font-semibold">Conferir texto integral</summary>
+          <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs">{texto}</pre>
+        </details>
+      </section>}
+    </div>
+  </div>
+}
+
+
+
