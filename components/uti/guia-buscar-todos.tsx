@@ -656,89 +656,10 @@ export function GuiaBuscarTodos({
       case "atb-atual":return <ProfilaxiasAtb {...props} part="atb-atual"/>;
       case "atb-previo":return <ProfilaxiasAtb {...props} part="atb-previo"/>;
       case "profilaxias":return <ProfilaxiasAtb {...props} part="profilaxias"/>;
-      case "prescricao":{
-        // O atalho compartilha a fonte da prescrição original: automáticos e manuais.
-        // As alterações usam o mesmo estado clínico do leito e seguem para o autosave.
-        const automaticos=prescricaoVisualAtual(s).filter(item=>item.origem==='topico'&&!!item.sourceText);
-        const manuais=s.prescManual?.length?s.prescManual:[''];
-        const itens=[
-          ...automaticos.map(item=>({id:'auto-'+item.sourceText,sourceText:item.sourceText,indice:-1,texto:item.texto})),
-          ...manuais.map((texto,indice)=>({id:'manual-'+indice,sourceText:undefined as string|undefined,indice,texto}))
-        ];
-        const editar=(sourceText:string|undefined,indice:number,texto:string)=>{
-          if(sourceText){
-            editarEspelho(n,atual=>({...atual,prescEditados:{...(atual.prescEditados||{}),[sourceText]:texto}}));
-          }else{
-            editarEspelho(n,atual=>{
-              const linhas=atual.prescManual?.length?atual.prescManual:[''];
-              return atualizarPrescricaoManual(atual,linhas.map((linha,i)=>i===indice?texto:linha));
-            });
-          }
-        };
-        const marcar=(sourceText:string|undefined,indice:number,marcador:'sos'|'acm',checked:boolean)=>{
-          editarEspelho(n,atual=>{
-            const campo=sourceText?'prescEditadosMarcadores':'prescManualMarcadores';
-            const chave=sourceText||String(indice);
-            return {...atual,[campo]:{...(atual[campo]||{}),[chave]:{...(atual[campo]?.[chave]||{}),[marcador]:checked}}};
-          });
-        };
-        const camposDetalhes=[
-          ['dose','Dose'],['apresentacao','Apresentação'],['quantidade','Quantidade'],
-          ['via','Via'],['aprazamento','Aprazamento'],['diluicao','Diluição'],
-          ['modoAdministracao','Modo de administração']
-        ] as const;
-        const editarDetalhe=(sourceText:string|undefined,indice:number,campo:typeof camposDetalhes[number][0],valor:string)=>{
-          editarEspelho(n,atual=>{
-            const origem=sourceText?'prescEditadosDetalhes':'prescManualDetalhes';
-            const chave=sourceText||String(indice);
-            return {...atual,[origem]:{...(atual[origem]||{}),[chave]:{...(atual[origem]?.[chave]||{}),[campo]:valor}}};
-          });
-        };
-        const adicionar=()=>{
-          const indice=manuais[manuais.length-1]?.trim()?manuais.length:manuais.length-1;
-          if(indice===manuais.length){
-            editarEspelho(n,atual=>atualizarPrescricaoManual(atual,[...(atual.prescManual||[]),'']));
-          }
-          window.requestAnimationFrame(()=>{
-            document.querySelector<HTMLInputElement>(`[data-guia-leito="${n}"] [data-guia-prescricao-manual="${indice}"]`)?.focus({preventScroll:true});
-          });
-        };
-        return <div className="min-w-0 space-y-1.5 rounded-lg border border-emerald-500/35 bg-emerald-50/40 p-2 dark:bg-emerald-950/25">
-          <strong className="block text-[11px] font-extrabold uppercase text-emerald-800 dark:text-emerald-200">Prescrição completa — edição dos itens automáticos e manuais</strong>
-          {itens.map((item,i)=>{
-            const chave=item.sourceText||String(item.indice);
-            const detalhe=item.sourceText?s.prescEditadosDetalhes?.[chave]:s.prescManualDetalhes?.[chave];
-            const marcadores=item.sourceText?s.prescEditadosMarcadores?.[chave]:s.prescManualMarcadores?.[chave];
-            return <div key={item.id} className="min-w-0 rounded border border-emerald-500/30 bg-card p-1.5">
-              <label className="flex min-w-0 items-center gap-1.5">
-                <span className="w-5 shrink-0 text-right text-[11px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{i+1}.</span>
-                <input
-                  data-guia-prescricao-manual={item.sourceText?undefined:item.indice}
-                  aria-label={`Editar medicação ${i+1} do leito ${n}`}
-                  value={item.texto}
-                  onChange={e=>editar(item.sourceText,item.indice,e.target.value)}
-                  placeholder="Digite a medicação"
-                  className="h-9 min-w-0 flex-1 rounded border border-emerald-500/40 bg-background px-2 text-xs font-semibold focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                />
-              </label>
-              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-[10px]">
-                <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={!!marcadores?.sos} onChange={e=>marcar(item.sourceText,item.indice,'sos',e.target.checked)}/>SOS</label>
-                <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={!!marcadores?.acm} onChange={e=>marcar(item.sourceText,item.indice,'acm',e.target.checked)}/>ACM</label>
-                <details className="min-w-0 flex-1">
-                  <summary className="cursor-pointer text-[10px] font-bold text-emerald-800 dark:text-emerald-200">Dose, via, aprazamento e outros detalhes</summary>
-                  <div className="mt-1 grid grid-cols-1 gap-1.5 border-t border-emerald-500/20 pt-1.5 sm:grid-cols-2">
-                    {camposDetalhes.map(([campo,rotulo])=><label key={campo} className="min-w-0 text-[10px] font-semibold">
-                      <span className="block">{rotulo}</span>
-                      <input type="text" aria-label={`${rotulo} da medicação ${i+1}`} value={detalhe?.[campo]||''} onChange={e=>editarDetalhe(item.sourceText,item.indice,campo,e.target.value)} className="h-8 w-full min-w-0 rounded border bg-background px-1.5 text-xs font-normal"/>
-                    </label>)}
-                  </div>
-                </details>
-              </div>
-            </div>;
-          })}
-          <button type="button" onClick={adicionar} className="min-h-9 w-full rounded-md border border-emerald-600/60 bg-emerald-600 px-2 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">+ Adicionar medicação</button>
-        </div>;
-      }
+      // Usa exatamente o componente da prescrição do tópico principal,
+      // com a mesma lista compacta e controles de edição que abrem sob demanda.
+      // Não manter um editor de medicamentos paralelo no Resumo por tópico.
+      case "prescricao":return <Prescricao {...props}/>;
       default:return null;
     }
   };
@@ -1582,7 +1503,7 @@ export function GuiaBuscarTodos({
                         <summary onClick={e=>{e.preventDefault();setLeitoExpandido(anterior=>anterior===n?null:n);setLeitoFoco(n)}} data-preview-long={previaLonga?'true':undefined} className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium leading-snug break-words whitespace-normal">
                           {previa}
                         </summary>
-                        {s && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
+                        {s && (topico.id!=='prescricao' || leitoExpandido===n) && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
                       </details>
                     </article>
                   );
