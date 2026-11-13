@@ -498,27 +498,33 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
                 {item.origem==='tópico'&&item.sourceText&&edicaoItem?.source===item.sourceText ? <>{!item.semSOSACM&&<><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label="Marcar como SOS" checked={edicaoItem.sos} onChange={e=>setEdicaoItem(v=>v?{...v,sos:e.target.checked}:v)}/>SOS</label><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label="Marcar como ACM" checked={edicaoItem.acm} onChange={e=>setEdicaoItem(v=>v?{...v,acm:e.target.checked}:v)}/>ACM</label></>}<button type="button" aria-label="Confirmar edição" title="Aplicar edição" className="rounded border border-sky-600 px-2 py-0.5 text-xs font-bold text-sky-800 dark:text-sky-200" onClick={()=>{update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:edicaoItem.value},prescEditadosMarcadores:{...(old.prescEditadosMarcadores||{}),[item.sourceText!]:{sos:edicaoItem.sos,acm:edicaoItem.acm}}}));setEdicaoItem(null)}}>✓</button><button type="button" aria-label="Cancelar edição" title="Cancelar edição" className="rounded border px-2 py-0.5 text-xs" onClick={()=>setEdicaoItem(null)}>↩</button></> : item.origem==='tópico'&&item.sourceText&&<>{!item.semSOSACM&&<><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${item.texto} como SOS`} checked={!!s.prescEditadosMarcadores?.[item.sourceText]?.sos} onChange={e=>atualizarMarcadorAuto(item.sourceText!,'sos',e.target.checked)}/>SOS</label><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${item.texto} como ACM`} checked={!!s.prescEditadosMarcadores?.[item.sourceText]?.acm} onChange={e=>atualizarMarcadorAuto(item.sourceText!,'acm',e.target.checked)}/>ACM</label></>}<button type="button" aria-label={`Editar ${item.texto}`} title="Editar item da prescrição" className="rounded border border-sky-500 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:text-sky-200" onClick={()=>{const flags=s.prescEditadosMarcadores?.[item.sourceText!]||{};setEdicaoItem({source:item.sourceText!,value:item.texto,sos:!!flags.sos,acm:!!flags.acm})}}>✎</button><button type="button" aria-expanded={aberto} aria-label={`Editar aprazamento, via e administração de ${item.texto}`} title={resumo} className="min-w-0 max-w-[42%] rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-primary" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:!v[detalheKey]}))}>Aprazamento e via {aberto?'▴':'▾'}</button></>}
                 <button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
                 {doseAtb&&edicaoItem?.source===item.sourceText&&<div className="flex w-full flex-wrap items-center gap-1 border-t border-sky-300/70 pt-1 text-[10px]"><span className="font-semibold">Sugestões de dose:</span>{doseAtb.doses.map(dose=><button type="button" key={dose} className="rounded border border-sky-500/50 bg-white/70 px-1.5 py-0.5 hover:bg-sky-100 dark:bg-slate-900/60 dark:hover:bg-sky-950" onClick={()=>update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:`${doseAtb.nome} ${dose}${doseAtb.data?` (Início: ${doseAtb.data})`:''}`}}))}>{dose}</button>)}</div>}
-                {item.origem==='tópico'&&item.sourceText&&aberto&&<div className="grid w-full grid-cols-1 gap-2 border-t border-sky-300/70 pt-2 sm:grid-cols-2">
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Aprazamento
-                    <select aria-label={`Aprazamento do item ${i+1}`} value={detalhes?.aprazamento||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'aprazamento',e.target.value)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"><option value="">Selecionar</option>{APRAZAMENTOS_PRESCRICAO.map(opcao=><option key={opcao}>{opcao}</option>)}</select>
+                {item.origem==='tópico'&&item.sourceText&&aberto&&<div className="grid w-full grid-cols-4 gap-1 border-t border-sky-300/70 pt-1 text-[10px]">
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Dose
+                    <input type="text" aria-label={'Dose do item '+(i+1)} value={detalhes?.dose||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'dose',e.target.value)} placeholder="—" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Via de administração
-                    <select aria-label={`Via do item ${i+1}`} value={detalhes?.via||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'via',e.target.value)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"><option value="">Selecionar</option>{VIAS_PRESCRICAO.map(opcao=><option key={opcao}>{opcao}</option>)}</select>
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Qtd.
+                    <input type="number" min="0" step="0.5" aria-label={'Quantidade do item '+(i+1)} value={detalhes?.quantidade||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'quantidade',e.target.value)} placeholder="—" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Dose
-                    <input type="text" aria-label={`Dose do item ${i+1}`} value={detalhes?.dose||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'dose',e.target.value)} placeholder="Ex.: 40 mg ou 5.000 UI" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"/>
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Horário
+                    <select aria-label={'Horário do item '+(i+1)} value={detalhes?.aprazamento||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'aprazamento',e.target.value)} className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal">
+                      <option value="">—</option>{HORARIOS_RESUMO.map(opcao=><option key={opcao} value={opcao}>{opcao||'—'}</option>)}
+                    </select>
                   </label>
-                  <EscolherApresentacao medicamento={textoPrincipal} valor={detalhes?.apresentacao||''} onChange={v=>atualizarDetalheAuto(item.sourceText!,'apresentacao',v)} indice={i+1}/>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Quantidade
-                    <input type="number" min="0" step="0.5" aria-label={`Quantidade de ${item.texto}`} value={detalhes?.quantidade||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'quantidade',e.target.value)} placeholder="Ex.: 1" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal" />
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Via
+                    <select aria-label={'Via do item '+(i+1)} value={VIA_SIGLA[detalhes?.via||'']||detalhes?.via||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'via',e.target.value)} className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal">
+                      {VIAS_RESUMO.map(([valor,label])=><option key={valor} value={valor}>{label}</option>)}
+                    </select>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold sm:col-span-2">Diluição — campo livre
-                    <textarea aria-label={`Diluição do item ${i+1}`} rows={2} value={detalhes?.diluicao||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'diluicao',e.target.value)} placeholder="Ex.: 100 mL de SF" className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm font-normal"/>
+                  <div className="col-span-4 min-w-0">
+                    <EscolherApresentacao medicamento={textoPrincipal} valor={detalhes?.apresentacao||''} onChange={v=>atualizarDetalheAuto(item.sourceText!,'apresentacao',v)} indice={i}/>
+                  </div>
+                  <label className="col-span-4 flex min-w-0 items-center gap-1 font-semibold">Diluição
+                    <input type="text" aria-label={'Diluição do item '+(i+1)} value={detalhes?.diluicao||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'diluicao',e.target.value)} placeholder="Ex.: 100 mL SF" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold sm:col-span-2">Modo de administração
-                    <textarea aria-label={`Modo de administração do item ${i+1}`} rows={2} value={detalhes?.modoAdministracao||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'modoAdministracao',e.target.value)} placeholder="Ex.: correr em 3 horas" className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm font-normal"/>
+                  <label className="col-span-4 flex min-w-0 items-center gap-1 font-semibold">Modo
+                    <input type="text" aria-label={'Modo de administração do item '+(i+1)} value={detalhes?.modoAdministracao||''} onChange={e=>atualizarDetalheAuto(item.sourceText!,'modoAdministracao',e.target.value)} placeholder="Ex.: correr em 3 horas" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <button type="button" className="justify-self-start rounded bg-primary px-3 py-2 text-xs font-bold text-primary-foreground sm:col-span-2" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}>Confirmar detalhes</button>
+                  <button type="button" className="col-span-4 justify-self-start rounded bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}>Confirmar detalhes</button>
                 </div>}
               </li>
             })}
@@ -556,32 +562,38 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
                 </div>
                 {value.trim()&&<button type="button" aria-expanded={aberto} aria-label={`Editar aprazamento e via da medicação ${i+1}`} className="shrink-0 rounded border border-primary/40 px-1.5 py-1 text-[10px] font-semibold leading-tight text-primary" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:!v[detalheKey]}))}>Aprazamento e via {aberto?'▴':'▾'}</button>}
                 {value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-1.5 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}
-                {value.trim()&&aberto&&<div className="grid w-full grid-cols-1 gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">
-                  <div className="flex flex-wrap gap-2 sm:col-span-2">
-                    <label className="flex items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como SOS`} checked={!!s.prescManualMarcadores?.[String(i)]?.sos} onChange={e=>atualizarMarcadorManual(i,'sos',e.target.checked)}/>SOS</label>
-                    <label className="flex items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como ACM`} checked={!!s.prescManualMarcadores?.[String(i)]?.acm} onChange={e=>atualizarMarcadorManual(i,'acm',e.target.checked)}/>ACM</label>
+                {value.trim()&&aberto&&<div className="grid w-full grid-cols-4 gap-1 border-t border-border/60 pt-1 text-[10px]">
+                  <div className="col-span-4 flex flex-wrap gap-2">
+                    <label className="flex items-center gap-1 font-semibold"><input type="checkbox" aria-label={'Marcar '+value+' como SOS'} checked={!!s.prescManualMarcadores?.[String(i)]?.sos} onChange={e=>atualizarMarcadorManual(i,'sos',e.target.checked)}/>SOS</label>
+                    <label className="flex items-center gap-1 font-semibold"><input type="checkbox" aria-label={'Marcar '+value+' como ACM'} checked={!!s.prescManualMarcadores?.[String(i)]?.acm} onChange={e=>atualizarMarcadorManual(i,'acm',e.target.checked)}/>ACM</label>
                   </div>
-                  <p className="text-[10px] text-muted-foreground sm:col-span-2">A linha manual e o PDF usam somente o texto digitado. Se quiser imprimir SOS, via ou horários, escreva no complemento livre.</p>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Aprazamento
-                    <select aria-label={`Aprazamento do item ${i+1}`} value={detalhes.aprazamento||''} onChange={e=>atualizarDetalheManual(i,'aprazamento',e.target.value)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"><option value="">Selecionar</option>{APRAZAMENTOS_PRESCRICAO.map(opcao=><option key={opcao}>{opcao}</option>)}</select>
+                  <p className="col-span-4 text-[10px] text-muted-foreground">A linha manual e o PDF usam somente o texto digitado. Se quiser imprimir SOS, via ou horários, escreva no complemento livre.</p>
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Dose
+                    <input type="text" aria-label={'Dose da medicação '+(i+1)} value={detalhes.dose||''} onChange={e=>atualizarDetalheManual(i,'dose',e.target.value)} placeholder="—" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Via de administração
-                    <select aria-label={`Via do item ${i+1}`} value={detalhes.via||''} onChange={e=>atualizarDetalheManual(i,'via',e.target.value)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"><option value="">Selecionar</option>{VIAS_PRESCRICAO.map(opcao=><option key={opcao}>{opcao}</option>)}</select>
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Qtd.
+                    <input type="number" min="0" step="0.5" aria-label={'Quantidade de '+value} value={detalhes.quantidade||''} onChange={e=>atualizarDetalheManual(i,'quantidade',e.target.value)} placeholder="—" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Dose
-                    <input type="text" aria-label={`Dose da medicação ${i+1}`} value={detalhes.dose||''} onChange={e=>atualizarDetalheManual(i,'dose',e.target.value)} placeholder="Ex.: 40 mg ou 5.000 UI" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal"/>
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Horário
+                    <select aria-label={'Horário do item '+(i+1)} value={detalhes.aprazamento||''} onChange={e=>atualizarDetalheManual(i,'aprazamento',e.target.value)} className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal">
+                      <option value="">—</option>{HORARIOS_RESUMO.map(opcao=><option key={opcao} value={opcao}>{opcao||'—'}</option>)}
+                    </select>
                   </label>
-                  <EscolherApresentacao medicamento={value} valor={detalhes.apresentacao||''} onChange={v=>atualizarDetalheManual(i,'apresentacao',v)} indice={1000+i}/>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Quantidade
-                    <input type="number" min="0" step="0.5" aria-label={`Quantidade de ${value}`} value={detalhes.quantidade||''} onChange={e=>atualizarDetalheManual(i,'quantidade',e.target.value)} placeholder="Ex.: 1" className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal" />
+                  <label className="flex min-w-0 items-center gap-1 font-semibold">Via
+                    <select aria-label={'Via do item '+(i+1)} value={VIA_SIGLA[detalhes.via||'']||detalhes.via||''} onChange={e=>atualizarDetalheManual(i,'via',e.target.value)} className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal">
+                      {VIAS_RESUMO.map(([valor,label])=><option key={valor} value={valor}>{label}</option>)}
+                    </select>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold sm:col-span-2">Diluição — campo livre
-                    <textarea aria-label={`Diluição do item ${i+1}`} rows={2} value={detalhes.diluicao||''} onChange={e=>atualizarDetalheManual(i,'diluicao',e.target.value)} placeholder="Ex.: 100 mL de SF" className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm font-normal"/>
+                  <div className="col-span-4 min-w-0">
+                    <EscolherApresentacao medicamento={value} valor={detalhes.apresentacao||''} onChange={v=>atualizarDetalheManual(i,'apresentacao',v)} indice={1000+i}/>
+                  </div>
+                  <label className="col-span-4 flex min-w-0 items-center gap-1 font-semibold">Diluição
+                    <input type="text" aria-label={'Diluição do item '+(i+1)} value={detalhes.diluicao||''} onChange={e=>atualizarDetalheManual(i,'diluicao',e.target.value)} placeholder="Ex.: 100 mL SF" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold sm:col-span-2">Modo de administração
-                    <textarea aria-label={`Modo de administração do item ${i+1}`} rows={2} value={detalhes.modoAdministracao||''} onChange={e=>atualizarDetalheManual(i,'modoAdministracao',e.target.value)} placeholder="Ex.: correr em 3 horas" className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm font-normal"/>
+                  <label className="col-span-4 flex min-w-0 items-center gap-1 font-semibold">Modo
+                    <input type="text" aria-label={'Modo de administração do item '+(i+1)} value={detalhes.modoAdministracao||''} onChange={e=>atualizarDetalheManual(i,'modoAdministracao',e.target.value)} placeholder="Ex.: correr em 3 horas" className="h-7 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[10px] font-normal"/>
                   </label>
-                  <button type="button" className="justify-self-start rounded bg-primary px-3 py-2 text-xs font-bold text-primary-foreground sm:col-span-2" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}>Confirmar detalhes</button>
+                  <button type="button" className="col-span-4 justify-self-start rounded bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}>Confirmar detalhes</button>
                 </div>}
               </li>
             })}
