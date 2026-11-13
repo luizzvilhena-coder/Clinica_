@@ -141,8 +141,29 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  }
  if(id==='12'){
   const auto=computeAutoProblems(s)
-  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>{const detalhe=detalheLaboratorialProblema(s,x.k);const compacto=detalhe.replace(/Hiponatremia/g,'Na ↓').replace(/Hipernatremia/g,'Na ↑').replace(/Hipocalemia/g,'K ↓').replace(/Hipercalemia/g,'K ↑').replace(/Hipomagnesemia/g,'Mg ↓').replace(/Hipermagnesemia/g,'Mg ↑').replace(/Leucócitos/g,'Leuco').replace(/Anemia\s*[—–-]\s*/g,'Hb ↓ · ');return {label:compacto||x.label,kind:'problema' as const}})
- }
+  const compactar=(item:typeof PROBLEMAS[number],detalhe:string)=>{
+    if(item.k==='dva')return 'Uso de DVA'
+    if(item.k==='vm')return 'Uso de VM'
+    if(item.k==='sedo')return 'Sedoanalgesia'
+    if(item.k==='rass_profundo'){
+      const valor=(s.rass||'').match(/^[+-]?\d+/)?.[0]
+      return valor?'RASS '+valor:'RASS profundo'
+    }
+    if(item.k==='dor_bps')return s.bps?'BPS '+s.bps:'BPS >3'
+    if(item.k==='dist_hemato'&&s.hb)return 'Hb ↓ '+s.hb
+    if(item.k==='disglicemia'&&s.glicemiaValor)return 'Glicemia '+s.glicemiaValor
+    if(item.k==='leuco'&&detalhe){
+      return detalhe.replace(/Leucócitos/,'Leuco').replace(/\/mm³/g,'').replace(/em ascensão/g,'↑').replace(/em redução/g,'↓').replace(/estável/g,'→').replace(/\s+—\s+/g,' ')
+    }
+    if(item.k==='dhel'&&detalhe)return detalhe.replace(/\s*(?:mEq\/L|mg\/dL|g\/dL|mmHg|s)\b/g,'').replace(/:\s+/g,' ')
+    if(item.k==='coagulacao'&&detalhe)return detalhe.replace(/\s*(?:s)\b/g,'').replace(/TPA?/g,'TP').replace(/TTPA/g,'TTPA')
+    return item.label
+  }
+  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>{
+    const detalhe=detalheLaboratorialProblema(s,x.k)
+    return {label:compactar(x,detalhe),kind:'problema' as const}
+  })
+}
  if(id==='13')return pendenciasVisiveisP6(s).slice(0,5).map(x=>({label:x.nome,kind:'pendencia' as const}))
  if(id==='3'){
   const ativas=s.sedoSim?SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const})):[]
