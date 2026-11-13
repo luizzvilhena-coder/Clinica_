@@ -800,7 +800,7 @@ export function Painel() {
             <button type="button" role="tab" aria-selected={mobileLeitoView==='resumo'} onClick={()=>setMobileLeitoView('resumo')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='resumo'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Resumo</button>
           </div>
           <nav aria-label="Selecionar paciente" className="flex w-full min-w-0 gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2">
-          {LEITOS.map(n=><button type="button" key={n} onClick={()=>{setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setMobileLeitoView('topicos');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'')}} className={`min-w-24 max-w-44 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${(leitoAtivo??leitoSelecionado??1)===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
+          {LEITOS.map(n=><button type="button" key={n} onClick={()=>{setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'')}} className={`min-w-24 max-w-44 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${(leitoAtivo??leitoSelecionado??1)===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
             <span className="block text-sm">LEITO {String(n).padStart(2,'0')}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
           </button>)}
           </nav>
