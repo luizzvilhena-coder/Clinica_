@@ -878,7 +878,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-[132px]')}>
+    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-[168px]')}>
       <h2 className={cn('p6-leito-heading', open && 'p6-leito-heading-active')}>
         <button
           type="button"
@@ -893,7 +893,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             toggle()
           }}
           className={cn(
-            'flex min-h-[132px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-2.5 text-left transition-colors sm:gap-3 sm:px-3',
+            'flex min-h-[168px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-2 text-left transition-colors sm:gap-3 sm:px-3',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
           )}
           aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
@@ -908,8 +908,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           >
             {String(numero).padStart(2, '0')}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-0">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0">
               <span className="line-clamp-2 min-w-0 break-words text-sm font-extrabold leading-tight tracking-wide sm:text-xl" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
               {idadeCabecalho&&<span className={cn('shrink-0 text-[11px] font-bold leading-tight sm:text-sm',open?'text-primary-foreground/90':'text-muted-foreground')}>{idadeCabecalho}</span>}
             </span>

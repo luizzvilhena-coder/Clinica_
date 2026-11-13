@@ -495,7 +495,8 @@
    A altura é medida no painel a cada zoom/resize; nunca cobrir a navegação fixa. */
 .p6-nextpep-shell .p6-leito-heading-active {
   position: sticky;
-  top: var(--p6-aside-top, 180px);
+  /* Folga abaixo das abas/leitos fixos mesmo com zoom de 55% no iPhone. */
+  top: calc(var(--p6-aside-top, 180px) + 28px);
   z-index: 20;
   background: var(--card);
   box-shadow: 0 2px 8px rgb(15 70 80 / .12);
