@@ -141,7 +141,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  }
  if(id==='12'){
   const auto=computeAutoProblems(s)
-  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>{const detalhe=detalheLaboratorialProblema(s,x.k);const compacto=detalhe.replace(/Hiponatremia/g,'Na baixo').replace(/Hipernatremia/g,'Na alto').replace(/Hipocalemia/g,'K baixo').replace(/Hipercalemia/g,'K alto').replace(/Hipomagnesemia/g,'Mg baixo').replace(/Hipermagnesemia/g,'Mg alto').replace(/Leucócitos/g,'Leuco').replace(/Anemia\s*[—–-]\s*/g,'Hb baixo · ');return {label:compacto||x.label,kind:'problema' as const}})
+  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>{const detalhe=detalheLaboratorialProblema(s,x.k);const compacto=detalhe.replace(/Hiponatremia/g,'Na ↓').replace(/Hipernatremia/g,'Na ↑').replace(/Hipocalemia/g,'K ↓').replace(/Hipercalemia/g,'K ↑').replace(/Hipomagnesemia/g,'Mg ↓').replace(/Hipermagnesemia/g,'Mg ↑').replace(/Leucócitos/g,'Leuco').replace(/Anemia\s*[—–-]\s*/g,'Hb ↓ · ');return {label:compacto||x.label,kind:'problema' as const}})
  }
  if(id==='13')return pendenciasVisiveisP6(s).slice(0,5).map(x=>({label:x.nome,kind:'pendencia' as const}))
  if(id==='3'){
