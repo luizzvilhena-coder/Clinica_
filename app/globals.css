@@ -1292,3 +1292,49 @@
     height: min(32dvh, 17rem) !important;
   }
 }
+
+/* P6: escala completa do resumo no celular, sem afetar o prontuário central.
+   Fontes, caixas, indicadores e navegação seguem o zoom escolhido (60% etc). */
+@media (max-width: 767px) {
+  .p6-resumo-popup .p6-resumo-header { gap: var(--p6-resumo-espaco) !important; margin-bottom: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-header > div > b { font-size: var(--p6-resumo-titulo) !important; line-height: 1.16 !important; }
+  .p6-resumo-popup .p6-resumo-header p { font-size: var(--p6-resumo-fonte) !important; line-height: 1.2 !important; }
+  .p6-resumo-popup .p6-resumo-bed-nav { gap: var(--p6-resumo-espaco) !important; margin-bottom: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-bed-nav .grid { gap: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-bed-nav .grid > button {
+    height: 1.5rem !important; min-height: 0 !important; padding: 0 !important;
+    font-size: var(--p6-resumo-fonte) !important; line-height: 1 !important;
+  }
+  .p6-resumo-popup .p6-resumo-bed-nav > button { width: 1.625rem !important; height: 1.625rem !important; font-size: var(--p6-resumo-titulo) !important; }
+  .p6-resumo-popup .p6-resumo-sections { font-size: var(--p6-resumo-fonte) !important; line-height: 1.22 !important; }
+  .p6-resumo-popup .p6-resumo-sections :is(div,p,li,label,span,strong,b) {
+    font-size: var(--p6-resumo-fonte) !important; line-height: 1.22 !important;
+  }
+  .p6-resumo-popup .p6-resumo-sections > * + * { margin-top: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-sections :is(.p6-resumo-card,.p6-resumo-condutas,.p6-resumo-identity) {
+    padding: var(--p6-resumo-padding) !important;
+  }
+  .p6-resumo-popup .p6-resumo-sections .p6-resumo-card > b,
+  .p6-resumo-popup .p6-resumo-condutas-header > b { font-size: var(--p6-resumo-titulo) !important; line-height: 1.16 !important; }
+  .p6-resumo-popup .p6-resumo-identity > div + div { margin-top: 2px !important; }
+  .p6-resumo-popup .p6-resumo-clinical-grid { gap: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-card > :is(p,div) { margin-top: 3px !important; }
+  .p6-resumo-popup .p6-resumo-labs { gap: 2px var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-labs > span { white-space: normal !important; }
+  .p6-resumo-popup .p6-resumo-labs b { padding: 0 2px !important; }
+  .p6-resumo-popup .p6-resumo-renal { margin-top: var(--p6-resumo-espaco) !important; padding: 3px var(--p6-resumo-padding) !important; }
+  .p6-resumo-popup .p6-resumo-problems { margin-top: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-problems label { gap: 4px !important; }
+  .p6-resumo-popup .p6-resumo-problems label + label { margin-top: 3px !important; }
+  .p6-resumo-popup .p6-resumo-problems input[type="checkbox"] {
+    width: 12px !important; height: 12px !important; min-width: 12px !important; min-height: 12px !important; flex-shrink: 0; margin-top: 1px !important;
+  }
+  .p6-resumo-popup .p6-resumo-rx { margin-top: var(--p6-resumo-espaco) !important; column-gap: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-rx ol { padding-left: 1rem !important; }
+  .p6-resumo-popup .p6-resumo-rx li + li { margin-top: 2px !important; }
+  .p6-resumo-popup .p6-resumo-condutas-header { gap: var(--p6-resumo-espaco) !important; margin-bottom: var(--p6-resumo-espaco) !important; }
+  .p6-resumo-popup .p6-resumo-condutas textarea {
+    font-size: var(--p6-resumo-fonte) !important;
+    line-height: 1.23 !important; padding: var(--p6-resumo-padding) !important;
+  }
+}
