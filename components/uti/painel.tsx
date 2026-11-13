@@ -77,7 +77,7 @@ function rotuloProblemaResumo(s:LeitoState,k:Parameters<typeof detalheLaboratori
 }
 
 
-type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'saps'|'profilaxiaSim'|'profilaxiaNao'}
+type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'saps'|'profilaxiaSim'|'profilaxiaNao'|'controles'|'laboratorio'|'imagem'|'especialista'|'problema'|'pendencia'|'prescricao'}
 const CORES_BADGES_P6={
  sedacao:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',
  dva:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
@@ -88,6 +88,13 @@ const CORES_BADGES_P6={
  saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',
  profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',
  profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
+ controles:'border-rose-300 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-100',
+ laboratorio:'border-teal-300 bg-teal-100 text-teal-950 dark:border-teal-700 dark:bg-teal-950/70 dark:text-teal-100',
+ imagem:'border-sky-300 bg-sky-100 text-sky-950 dark:border-sky-700 dark:bg-sky-950/70 dark:text-sky-100',
+ especialista:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',
+ problema:'border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100',
+ pendencia:'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100',
+ prescricao:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',
 }
 function dataAtbP6(v?:string){
  if(!v?.trim())return ''
@@ -105,6 +112,38 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
   const mortalidade=(100/(1+Math.exp(-(-20.9447434+Math.log(pontos+1)*4.894223)))).toFixed(1).replace('.',',')
   return [{label:`${pontos} pts · ${mortalidade}% mortalidade`,kind:'saps' as const}]
  }
+ if(id==='7'){
+  const snap=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)||b.data.localeCompare(a.data))[0]
+  const nums=(campo:'fcAfericoes'|'frAfericoes'|'spo2Afericoes'|'tempAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
+  const faixa=(xs:number[])=>xs.length?(Math.min(...xs)===Math.max(...xs)?String(xs[0]):Math.min(...xs)+'–'+Math.max(...xs)):''
+  const pa=snap?.paAfericoes||[],pas=pa.map(x=>x.pas).filter(Number.isFinite),pad=pa.map(x=>x.pad).filter(Number.isFinite)
+  const out:BadgeClinicaP6[]=[]
+  const fc=faixa(nums('fcAfericoes')),fr=faixa(nums('frAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes'))
+  if(fc||s.fc)out.push({label:'FC '+(fc||s.fc),kind:'controles'})
+  if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:'PA '+s.pa,kind:'controles'})
+  if(fr||s.fr)out.push({label:'FR '+(fr||s.fr),kind:'controles'})
+  if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
+  if(temp||s.temp)out.push({label:'T '+(temp||s.temp),kind:'controles'})
+  const du=s.svdDebito||s.p6Integracoes?.diureseMl
+  if(du)out.push({label:'DU '+du+(s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''),kind:'controles'})
+  if(s.balanco)out.push({label:'BH '+s.balanco,kind:'controles'})
+  return out.slice(0,7)
+ }
+ if(id==='8'){
+  const labs=currentLab(s),ordem=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','inr','tp','ttpa','pas','amilase','gamaGt','pcr'],mapa=new Map(LAB_FIELDS.map(([key,label])=>[key,label]))
+  return ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,8).map(key=>({label:String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs],kind:'laboratorio' as const}))
+ }
+ if(id==='17')return (s.examesImagem||[]).filter(x=>x?.tipo?.trim()||x?.laudo?.trim()).slice(-4).map(x=>({label:[x.tipo||'Imagem',x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'imagem' as const}))
+ if(id==='11'){
+  const atuais=(s.avaliacoesEspecialistasP6||[]).filter(x=>x.especialidade?.trim()).slice(-4)
+  return atuais.map(x=>({label:[x.especialidade,x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'especialista' as const}))
+ }
+ if(id==='12'){
+  const auto=computeAutoProblems(s)
+  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>({label:x.label,kind:'problema' as const}))
+ }
+ if(id==='13')return pendenciasVisiveisP6(s).slice(0,5).map(x=>({label:x.nome,kind:'pendencia' as const}))
+ if(id==='10')return prescricaoVisualAtual(s).filter(x=>x.texto?.trim()).slice(0,5).map(x=>({label:x.texto,kind:'prescricao' as const}))
  if(id==='3'){
   const ativas=s.sedoSim?SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const})):[]
   const glasgow=glasgowTotal(s)
@@ -767,16 +806,16 @@ export function Painel() {
               <p className="truncate text-[10px] font-semibold leading-tight text-emerald-50/95">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p>
               <p className="truncate text-[9px] font-medium leading-tight text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
             </div>
-            <div className="flex min-w-0 shrink-0 items-center justify-end gap-1">
-              {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 shrink-0 rounded-md border border-white/30 bg-white/15 px-2 text-[9px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
-              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 w-[72px] min-w-0 shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1 text-[10px] font-semibold text-white">
+            <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 overflow-x-auto pb-0.5">
+              {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-9 shrink-0 rounded-md border border-white/30 bg-white/15 px-2.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
+              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-9 w-[78px] min-w-0 shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-bold text-white">
                 <option className="text-slate-900" value="UTI">UTI</option>
                 <option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option>
                 <option className="text-slate-900" value="Sala Amarela">Sala Amarela</option>
                 <option className="text-slate-900" value="Enfermaria">Enfermaria</option>
                 <option className="text-slate-900" value="Pediatria">Pediatria</option>
               </select>
-              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-2 text-[9px] font-bold text-white disabled:opacity-60">SAIR</button>
+              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-9 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-2.5 text-[10px] font-bold text-white disabled:opacity-60">SAIR</button>
             </div>
           </div>
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
