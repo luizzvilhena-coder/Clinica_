@@ -17,6 +17,9 @@ export const LAB_FIELDS = [
   ['ttpa','TTPA',/\bttpa\b/i],
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
+  ['pas','PAS',/\bpas\b/i],
+  ['amilase','AMILASE',/\bamilase\b/i],
+  ['gamaGt','GGT',/\b(?:gama\s*gt|gama-glutamil|ggt)\b/i],
   ['vcm','VCM',/\bvcm\b/i],
   ['hcm','HCM',/\bhcm\b/i],
   ['chcm','CHCM',/\bchcm\b/i],
@@ -82,7 +85,7 @@ export function currentLab(s:LeitoState):LabValues {
   // o texto bruto pode ser limpo após a confirmação sem apagar o histórico.
   const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]
   if(!Object.keys(parsed).length&&ultimo)Object.assign(parsed,ultimo.values)
-  for(const [key] of LAB_FIELDS)if(!parsed[key] && s[key])parsed[key]=s[key]
+  for(const [key] of LAB_FIELDS){const valor=(s as unknown as Record<string,unknown>)[key];if(!parsed[key]&&typeof valor==='string'&&valor)parsed[key]=valor}
   return parsed
 }
 export function labNumber(v:string):number {

@@ -47,29 +47,48 @@ const T = (id: string, label: string, fields: Field[]): Topic => ({
   fields,
 });
 
+function dataPreview(data:string):string {
+  if(!data)return ''
+  if(/^\d{4}-\d{2}-\d{2}$/.test(data))return data.split('-').reverse().join('/')
+  return data
+}
+function faixaPreview(valores:number[]):string {
+  const xs=valores.filter(Number.isFinite)
+  if(!xs.length)return ''
+  const min=Math.min(...xs),max=Math.max(...xs)
+  return min===max?String(min):String(min)+'–'+String(max)
+}
 function resumoTopico(s:LeitoState, topico:Topic):string {
-  const id=topico.id;
-  if(id==='sedacao')return [s.sedoSim?'Sedação ativa':s.sedoStop?'STOP sedoanalgesia':'',s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s):''].filter(Boolean).join(' · ')||'Não informado';
+  const id=topico.id
+  if(id==='sedacao')return [s.sedoSim?'Sedação ativa':s.sedoStop?'STOP sedoanalgesia':'',s.rass?'RASS '+s.rass:'',glasgowTotal(s)!==null?'Glasgow '+glasgowTotal(s):''].filter(Boolean).join(' · ')||'Não informado'
   if(id==='suporte'){
-    const vm=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado);
-    const p=s.vmParametrosP6;
-    const parametros=vm&&p?[p.fio2&&'FiO₂ '+p.fio2+'%',p.peep&&'PEEP '+p.peep,p.volumeCorrente&&'VC '+p.volumeCorrente,p.frequencia&&'FR '+p.frequencia,p.pressaoSuporte&&'PS '+p.pressaoSuporte,p.pressaoInspiratoria&&'Pinsp '+p.pressaoInspiratoria].filter(Boolean):[];
-    return [s.o2Interface==='tqt'?(s.o2Sim?'Traqueostomia · suporte de O₂'+(s.o2Litros?' · '+s.o2Litros+' L/min':''):'Traqueostomia'):s.o2Sim?(s.o2Interface||'Suporte de O₂ ativo'):'Ar ambiente',vm?'Ventilação mecânica · '+(s.vmModo||'modo não informado'):'',...parametros].filter(Boolean).join(' · ')||'Não informado';
+    const vm=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado),p=s.vmParametrosP6
+    const parametros=vm&&p?[p.fio2&&'FiO₂ '+p.fio2+'%',p.peep&&'PEEP '+p.peep,p.volumeCorrente&&'VC '+p.volumeCorrente,p.frequencia&&'FR '+p.frequencia,p.pressaoSuporte&&'PS '+p.pressaoSuporte].filter(Boolean):[]
+    return [s.o2Sim?(s.o2Interface||'Suporte de O₂ ativo'):'Ar ambiente',vm?'VM '+(s.vmModo||''):'',...parametros].filter(Boolean).join(' · ')||'Não informado'
   }
-  if(id==='controles')return [s.fc,s.pa,s.temp&&s.temp+' °C',s.fr&&'FR '+s.fr,s.spo2&&'SpO₂ '+s.spo2].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado';
-  if(id==='dieta')return ({venosa:'VENOSA',oral_gavagem:'ORAL / GAVAGEM',ambas:'MISTA'} as Record<string,string>)[s.hidroVia]||'Não informado';
-  if(id==='laboratorio')return s.labHistory?.length?`${s.labHistory.length} laboratório(s) salvo(s)`:'Não informado';
-  if(id==='imagem')return (s.examesImagem||[]).filter(x=>x?.laudo?.trim()).slice(-2).map(x=>[x.tipo,x.data].filter(Boolean).join(' · ')).join(' | ')||'Não informado';
-  if(id==='pendencias'){
-    const itens=pendenciasVisiveisP6(s);
-    return itens.length?itens.map(p=>p.nome).join(' · '):'Sem pendências ativas';
+  if(id==='controles'){
+    const snap=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)||b.data.localeCompare(a.data))[0]
+    const nums=(campo:'fcAfericoes'|'frAfericoes'|'spo2Afericoes'|'tempAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
+    const fc=faixaPreview(nums('fcAfericoes')),fr=faixaPreview(nums('frAfericoes')),spo=faixaPreview(nums('spo2Afericoes')),temp=faixaPreview(nums('tempAfericoes'))
+    const pas=faixaPreview((snap?.paAfericoes||[]).map(x=>Number(x.pas)).filter(Number.isFinite)),pad=faixaPreview((snap?.paAfericoes||[]).map(x=>Number(x.pad)).filter(Number.isFinite))
+    const pa=pas&&pad?'PA '+pas+'/'+pad:(s.pa?'PA '+s.pa:'')
+    const du=s.svdDebito||s.p6Integracoes?.diureseMl||'',tempo=s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''
+    return [fc?'FC '+fc:(s.fc||''),pa,fr?'FR '+fr:(s.fr?'FR '+s.fr:''),spo?'SpO₂ '+spo:(s.spo2?'SpO₂ '+s.spo2:''),temp?'T '+temp+' °C':(s.temp?'T '+s.temp+' °C':''),du?'DU '+du+tempo:'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado'
   }
-  if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)';
-  if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(', ')||'Não informado';
-  if(id==='dva')return DVAS.filter(d=>s.dva?.[d.k]?.on).map(d=>d.n).join(', ')||'Não informado';
-  if(id==='dispositivos')return s.p6Integracoes?.dispositivos?.filter(d=>d.nome&&!d.retirado).map(d=>d.nome).join(', ')||'Não informado';
-  if(id==='especialistas')return Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([k])=>k).join(', ')||'Não informado';
-  return topico.fields.map(f=>s[f.chave]).filter(v=>typeof v==='string'&&v.trim()).slice(0,2).join(' · ')||'Não informado';
+  if(id==='dieta')return ({venosa:'VENOSA',oral_gavagem:'ORAL / GAVAGEM',ambas:'MISTA'} as Record<string,string>)[s.hidroVia]||'Não informado'
+  if(id==='laboratorio'){
+    const labs=currentLab(s),ordem=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','tgo','tgp','pas','amilase','gamaGt','pcr','inr','tp','ttpa'],mapa=new Map(LAB_FIELDS.map(([key,label])=>[key,label]))
+    return ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,9).map(key=>String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs]).join(' · ')||'Não informado'
+  }
+  if(id==='imagem')return (s.examesImagem||[]).filter(x=>x?.tipo?.trim()||x?.laudo?.trim()).slice(-4).map(x=>[x.tipo||'Imagem',dataPreview(x.data)].filter(Boolean).join(' — ')).join(' · ')||'Não informado'
+  if(id==='pendencias'){const itens=pendenciasVisiveisP6(s);return itens.length?itens.map(p=>p.nome).join(' · '):'Sem pendências ativas'}
+  if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)'
+  if(id==='atb-atual')return s.atbs?.filter(a=>a.nome?.trim()).map(a=>[a.nome.split(' — ')[0],a.data?dataPreview(a.data):''].filter(Boolean).join(' · ')).join(', ')||'Não informado'
+  if(id==='atb-previo')return s.atbsPrev?.filter(a=>a.nome?.trim()).map(a=>a.nome.split(' — ')[0]).join(', ')||'Não informado'
+  if(id==='dva')return DVAS.filter(d=>s.dva?.[d.k]?.on).map(d=>d.n).join(', ')||'Não informado'
+  if(id==='dispositivos')return s.p6Integracoes?.dispositivos?.filter(d=>d.nome&&!d.retirado).map(d=>d.nome).join(', ')||'Não informado'
+  if(id==='especialistas'){const atuais=(s.avaliacoesEspecialistasP6||[]).filter(x=>x.especialidade?.trim()).slice(-5).map(x=>[x.especialidade,dataPreview(x.data)].filter(Boolean).join(' — '));return atuais.length?atuais.join(' · '):Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([,v])=>v.conduta?.trim()).map(([k])=>k).join(' · ')||'Não informado'}
+  return topico.fields.map(f=>s[f.chave]).filter(v=>typeof v==='string'&&v.trim()).slice(0,2).join(' · ')||'Não informado'
 }
 
 const TOPICS: Topic[] = [
@@ -1501,7 +1520,9 @@ export function GuiaBuscarTodos({
                       </div>
                       <details key={topico.id+'-'+n} open={leitoExpandido===n} className="min-w-0">
                         <summary onClick={e=>{e.preventDefault();setLeitoExpandido(anterior=>anterior===n?null:n);setLeitoFoco(n)}} data-preview-long={previaLonga?'true':undefined} className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium leading-snug break-words whitespace-normal">
-                          {previa}
+                          <div className="flex flex-wrap items-center gap-1">
+  {previa.split(/\s*·\s*/).filter(Boolean).map((parte,i)=><span key={i} className={"inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-tight "+(i%4===0?"border-sky-300 bg-sky-100 text-sky-900":i%4===1?"border-emerald-300 bg-emerald-100 text-emerald-900":i%4===2?"border-violet-300 bg-violet-100 text-violet-900":"border-amber-300 bg-amber-100 text-amber-900")}>{parte}</span>)}
+</div>
                         </summary>
                         {s && (topico.id!=='prescricao' || leitoExpandido===n) && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
                       </details>
