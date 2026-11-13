@@ -17,6 +17,7 @@ import { PremiumAccess, usePremium } from './premium-access'
 import { ExportacaoIaClinica } from './exportacao-ia-clinica'
 import { DiscussaoChatgpt } from './discussao-chatgpt'
 import { ResumoClinicoLateral } from './resumo-clinico-lateral'
+import { AjusteRenalAtbPopup, identificarAtbRenal } from './ajuste-renal-atb'
 import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
 import { PendenciasPopup } from './pendencias-popup'
@@ -192,6 +193,7 @@ export function Painel() {
 
 
   const [navegador, setNavegador] = useState(false)
+  const [antibioticoRenalSelecionado,setAntibioticoRenalSelecionado]=useState<string|null>(null)
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
   const [opcoesAbertas,setOpcoesAbertas]=useState(false)
   const [iaLeito,setIaLeito]=useState(1)
@@ -242,6 +244,7 @@ export function Painel() {
   const revisaoLocalRef = useRef(0)
   const revisaoLeitoRef = useRef<Record<number,number>>({})
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
     if(document.querySelector('[aria-label="Fechar pendências e pareceres tocando fora"]')){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();setNavegador(false);return}
     if(document.querySelector('[role="dialog"]'))return;
@@ -538,10 +541,12 @@ export function Painel() {
   }
   const fecharNavegador = () => {
     const destino = leitoSelecionado
+    setAntibioticoRenalSelecionado(null)
     setNavegador(false)
     if (destino) window.setTimeout(() => { deslizarPara(destino); window.setTimeout(() => deslizarPara(destino), 160) }, 90)
   }
   const selecionarResumo = (n: number) => {
+    setAntibioticoRenalSelecionado(null)
     const dados = dadosLeito(n)
     setLeitoSelecionado(n)
     // O resumo e o cartão editável precisam apontar para o mesmo leito.
@@ -801,6 +806,10 @@ export function Painel() {
         </nav>}
                 <div className={modoLeitos==='navegacao'?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2 lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':'contents'}>
           {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {String(leitoAtivo??leitoSelecionado??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoP6(estadosLeitos[leitoAtivo??leitoSelecionado??1],t.id);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
+        {modoLeitos==='navegacao'&&<button type="button" aria-expanded={mobileLeitoView==='resumo'} className="col-span-full flex items-center justify-between rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-left text-xs font-semibold text-primary xl:hidden" onClick={()=>setMobileLeitoView(v=>v==='resumo'?'topicos':'resumo')}>
+          <span>{mobileLeitoView==='resumo'?'Voltar aos tópicos':'Ver resumo clínico · HDA, admissões, 3 últimos labs, culturas e ATB prévios'}</span>
+          <span aria-hidden="true">{mobileLeitoView==='resumo'?'▴':'▾'}</span>
+        </button>}
         <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.filter(n=>modoLeitos!=='navegacao'||n===(leitoAtivo??leitoSelecionado??1)).map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?'w-full min-w-0':modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
@@ -865,7 +874,7 @@ export function Painel() {
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
                   {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>item.texto).filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-2 lg:gap-x-10">
-                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
+                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{identificarAtbRenal(x)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(x)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
                 </div>
 
@@ -875,6 +884,7 @@ export function Painel() {
               </div>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>}
             </div>
+            {antibioticoRenalSelecionado&&resumo&&<AjusteRenalAtbPopup medicamento={antibioticoRenalSelecionado} dados={resumo} pediatria={setor==='Pediatria'} onClose={()=>setAntibioticoRenalSelecionado(null)}/>}
             <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card pt-2 pb-[env(safe-area-inset-bottom)]">
               <button type="button" onClick={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado)}} disabled={!leitoSelecionado} className="p6-resumo-go h-11 min-w-0 flex-1 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">Ir para este leito</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar Ir para leito" title="Fechar Ir para leito" className="flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-primary bg-card text-primary"><X className="size-5"/></button>
