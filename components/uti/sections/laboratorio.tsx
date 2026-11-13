@@ -150,7 +150,14 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
       </details>
 
 
-      <div className="order-1 rounded-lg border p-3 space-y-3">
+      <div className="order-0 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
+        <strong className="block text-sm text-primary">Laboratórios recentes</strong>
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'↩ Fechar histórico':'Abrir histórico'}</button>
+        </div>
+        {mostrarHistorico&&<div className="max-h-64 overflow-auto rounded border p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{historico.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><tr key={item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}<button type="button" disabled={salvando} className="ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{if(!window.confirm('Excluir o laboratório de '+item.date.split('-').reverse().join('/')+' deste paciente? Os outros dias serão preservados.'))return;update(st=>({...st,labHistory:(st.labHistory||[]).filter(x=>x.date!==item.date)}));setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')}}>Excluir</button></th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
+      </div>
+      <div className="order-1 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
         <Field label="Laboratório corrido — digite apenas uma vez">
           <TextArea value={textoImportacao} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
@@ -170,11 +177,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
             <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA DATA</button>
           </article>)}
         </div>}
-        <div className="flex flex-wrap items-end gap-2">
-          <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}>{mostrarHistorico?'↩ Fechar histórico':'Abrir histórico'}</button>
-        </div>
         {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
-        {mostrarHistorico&&<div className="max-h-64 overflow-auto rounded border p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{historico.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><tr key={item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}<button type="button" disabled={salvando} className="ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{if(!window.confirm('Excluir o laboratório de '+item.date.split('-').reverse().join('/')+' deste paciente? Os outros dias serão preservados.'))return;update(st=>({...st,labHistory:(st.labHistory||[]).filter(x=>x.date!==item.date)}));setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')}}>Excluir</button></th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
         <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
       </div>
 

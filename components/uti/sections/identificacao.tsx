@@ -19,7 +19,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
   return (
     <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
-      <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-2 gap-1.5 sm:grid-cols-4"}>
+      <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-[minmax(0,1.45fr)_minmax(0,.7fr)_minmax(0,.85fr)_minmax(0,.85fr)] gap-1"}>
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>
         <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>
         <Field label="Peso (kg)"><TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="kg" /></Field>
@@ -36,7 +36,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
           </Field>
         </div>
       )}
-      <div className={espelho?"grid grid-cols-3 gap-1 [&>*]:min-w-0":"grid grid-cols-1 gap-1.5 sm:grid-cols-3"}>
+      <div className={espelho?"grid grid-cols-3 gap-1 [&>*]:min-w-0":"p6-identificacao-datas grid grid-cols-3 gap-1 [&>*]:min-w-0"}>
         <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento), ...(pediatria?{idadeMesesPediatria:mesesPelaData(dataNascimento)?.toString()??''}:{}) })} /></Field>
         <Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field>
         <Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field>

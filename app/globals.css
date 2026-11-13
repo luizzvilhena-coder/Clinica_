@@ -1358,3 +1358,16 @@
   .p6-resumo-popup .p6-resumo-clinical-grid { gap:3px !important; }
   .p6-resumo-popup .p6-resumo-card > :is(p,div) { margin-top:2px !important; }
 }
+
+/* P6: linhas de prescrição mais estreitas, mantendo opções detalhadas ao expandir. */
+.p6-nextpep-shell .p6-prescricao-item { gap:.25rem !important; padding:.18rem .32rem !important; line-height:1.12 !important; }
+.p6-nextpep-shell .p6-prescricao-item > span { font-size:.68rem !important; line-height:1.12 !important; }
+.p6-nextpep-shell .p6-prescricao-manual-item { gap:.25rem !important; padding:.22rem .35rem !important; line-height:1.15 !important; }
+.p6-nextpep-shell .p6-prescricao-manual-item input[role="combobox"] { height:2rem !important; min-height:2rem !important; padding:.15rem .4rem !important; }
+.p6-nextpep-shell .p6-prescricao-manual-item input[aria-label^="Complemento livre"] { height:2rem !important; min-height:2rem !important; }
+@media (max-width:640px) {
+  .p6-nextpep-shell .p6-identificacao-datas { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:.25rem !important; }
+  .p6-nextpep-shell .p6-identificacao-datas label > span { font-size:.62rem !important; line-height:1.05 !important; }
+  .p6-nextpep-shell .p6-identificacao-datas input[type="date"] { min-width:0 !important; font-size:.66rem !important; padding-inline:.15rem !important; }
+  .p6-nextpep-shell .p6-identificacao-datas input[type="date"] + button { font-size:.58rem !important; padding-inline:.2rem !important; }
+}
