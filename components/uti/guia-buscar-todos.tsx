@@ -14,12 +14,13 @@ import {
   type Atb,
   type LeitoState,
 } from "@/lib/uti";
-import { currentLab, LAB_FIELDS } from "@/lib/lab-history";
+import { currentLab, LAB_FIELDS, labTrend } from "@/lib/lab-history";
 import type { SectionProps } from "./types";
 import { Identificacao } from "./sections/identificacao";
 import { Terapias, ProfilaxiasAtb } from "./sections/terapias";
 import { Controles } from "./sections/controles";
 import { Laboratorio } from "./sections/laboratorio";
+import { ExamesImagem } from "./sections/exames-imagem";
 import { Prescricao } from "./sections/prescricao";
 import { AvaliacaoPreviaEspecialistas } from "./sections/problemas";
 
@@ -57,6 +58,7 @@ function resumoTopico(s:LeitoState, topico:Topic):string {
   if(id==='controles')return [s.fc,s.pa,s.temp&&s.temp+' °C',s.fr&&'FR '+s.fr,s.spo2&&'SpO₂ '+s.spo2].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado';
   if(id==='dieta')return ({venosa:'VENOSA',oral_gavagem:'ORAL / GAVAGEM',ambas:'MISTA'} as Record<string,string>)[s.hidroVia]||'Não informado';
   if(id==='laboratorio')return s.labHistory?.length?`${s.labHistory.length} laboratório(s) salvo(s)`:'Não informado';
+  if(id==='imagem')return (s.examesImagem||[]).filter(x=>x?.laudo?.trim()).slice(-2).map(x=>[x.tipo,x.data].filter(Boolean).join(' · ')).join(' | ')||'Não informado';
   if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)';
   if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(', ')||'Não informado';
   if(id==='dva')return DVAS.filter(d=>s.dva?.[d.k]?.on).map(d=>d.n).join(', ')||'Não informado';
@@ -153,6 +155,7 @@ const TOPICS: Topic[] = [
     { label: "Profilaxia mecânica", chave: "lamgTxt", tipo: "select" },
   ]),
   T("especialistas", "Avaliações de especialistas", []),
+  T("imagem", "Exames de imagem", []),
   T("prescricao", "Prescrição", [
     { label: "Prescrição completa", chave: "prescManual", tipo: "prescricao" },
   ]),
@@ -360,6 +363,28 @@ export function GuiaBuscarTodos({
   const revisaoLocalRef = useRef(0);
   const revisaoLeitoRef = useRef<Record<number, number>>({});
   const dialogRef = useRef<HTMLElement>(null);
+  const gestoVoltarRef = useRef<{x:number;y:number}|null>(null);
+  const voltarAosTopicos=()=>{
+    gestoVoltarRef.current=null;
+    setTopicoSelecionado(false);
+    setModoNavegacao("topicos");
+  };
+  const inicioGesto=(e:React.TouchEvent<HTMLElement>)=>{
+    if(!topicoSelecionado || (e.target as HTMLElement).closest('button,input,select,textarea,[role="slider"],[contenteditable="true"]')){
+      gestoVoltarRef.current=null;return;
+    }
+    const toque=e.changedTouches[0];
+    gestoVoltarRef.current=toque?{x:toque.clientX,y:toque.clientY}:null;
+  };
+  const fimGesto=(e:React.TouchEvent<HTMLElement>)=>{
+    const inicio=gestoVoltarRef.current;
+    gestoVoltarRef.current=null;
+    if(!inicio||!topicoSelecionado)return;
+    const toque=e.changedTouches[0];
+    if(!toque)return;
+    const dx=toque.clientX-inicio.x,dy=toque.clientY-inicio.y;
+    if(dx>=74&&Math.abs(dx)>=Math.abs(dy)*1.35)voltarAosTopicos();
+  };
   useEffect(() => {
     setMontado(true);
   }, []);
@@ -539,6 +564,7 @@ export function GuiaBuscarTodos({
       case "dieta":return <Terapias {...props} part="dieta"/>;
       case "controles":return <Controles {...props}/>;
       case "especialistas":return <AvaliacaoPreviaEspecialistas {...props}/>;
+      case "imagem":return <ExamesImagem {...props}/>;
       case "laboratorio":{
         const labs=currentLab(s);
         const ativas=Object.entries(s.culturas||{}).filter(([,c])=>c?.on);
@@ -560,13 +586,38 @@ export function GuiaBuscarTodos({
             return {...atual,outrosLaboratorios:novoTexto,[chave]:novo};
           });
         };
-        return <div className="p6-ir-lab space-y-1">
-          <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
-            {LAB_FIELDS.map(([chave,rotulo])=><label key={chave} className="min-w-0 rounded border bg-background p-1 text-[11px] font-semibold">
-              <span className="block text-[10px] text-muted-foreground">{rotulo}</span>
-              <input aria-label={'Laboratório '+rotulo} className="h-7 w-full min-w-0 rounded border bg-background px-1 text-xs" value={labs[chave]||''} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/>
-            </label>)}
+        const historicoLabs=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date));
+        const dataAtual=historicoLabs[0]?.date||'';
+        const dataAnterior=historicoLabs[1]?.date||'';
+        const ultimaAnterior=(key:keyof typeof labs)=>dataAtual?historicoLabs.find(x=>x.date<dataAtual&&x.values?.[key])?.values?.[key]:undefined;
+        const dataBR=(data:string)=>/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data;
+        return <div className="p6-ir-lab space-y-1.5">
+          <div className="overflow-x-auto rounded-md border border-primary/20 bg-background">
+            <table className="w-full min-w-[270px] border-collapse text-left text-[10px]">
+              <thead className="bg-primary/5 uppercase text-primary">
+                <tr><th className="border-b px-1.5 py-1">Exame</th><th className="border-b px-1.5 py-1">Atual {dataAtual?dataBR(dataAtual):''}</th><th className="border-b px-1.5 py-1">Anterior {dataAnterior?dataBR(dataAnterior):''}</th><th className="border-b px-1 py-1 text-center">Evol.</th></tr>
+              </thead>
+              <tbody>
+                {LAB_FIELDS.filter(([key])=>labs[key]||historicoLabs.some(h=>h.values?.[key])).map(([chave,rotulo])=>{
+                  const anterior=ultimaAnterior(chave);
+                  const valor=labs[chave]||'';
+                  const trend=valor&&anterior?labTrend(valor,anterior):null;
+                  return <tr key={chave} className="border-b border-border/60 last:border-0">
+                    <th className="px-1.5 py-1 font-bold uppercase">{rotulo}</th>
+                    <td className="px-1 py-0.5"><input aria-label={'Laboratório '+rotulo} className="h-6 w-full min-w-12 rounded border border-border/70 bg-card px-1 text-[11px] tabular-nums" value={valor} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/></td>
+                    <td className="px-1 py-1 tabular-nums text-muted-foreground">{anterior||'—'}</td>
+                    <td className="px-1 py-1 text-center font-bold"><span aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'} className={trend==='up'?'text-emerald-600':trend==='down'?'text-red-600':'text-muted-foreground'}>{trend==='up'?'↑':trend==='down'?'↓':trend==='same'?'→':'—'}</span></td>
+                  </tr>
+                })}
+                {!LAB_FIELDS.some(([key])=>labs[key]||historicoLabs.some(h=>h.values?.[key]))&&<tr><td colSpan={4} className="p-2 text-center text-muted-foreground">Nenhum exame registrado.</td></tr>}
+              </tbody>
+            </table>
           </div>
+          <details className="rounded border border-border/70 p-1 text-[10px]"><summary className="cursor-pointer font-bold uppercase">Preencher outros analitos</summary>
+            <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
+              {LAB_FIELDS.filter(([key])=>!labs[key]).map(([key,label])=><label key={key} className="flex min-w-0 items-center gap-1 rounded border bg-background p-1 text-[10px]"><span className="min-w-0 shrink-0 font-bold">{label}</span><input aria-label={'Preencher '+label} className="h-6 min-w-0 flex-1 rounded border bg-card px-1" value={labs[key]||''} onChange={e=>editarLab(key,label,e.target.value)}/></label>)}
+            </div>
+          </details>
           <details className="rounded border p-1 text-xs"><summary className="cursor-pointer font-semibold">Texto completo do laboratório / observações</summary>
             <textarea rows={2} className="mt-1 w-full min-w-0 rounded border bg-background p-1 text-xs" value={s.outrosLaboratorios||''} onChange={e=>props.set({outrosLaboratorios:e.target.value})}/>
           </details>
@@ -1317,6 +1368,8 @@ export function GuiaBuscarTodos({
         } as CSSProperties}
         data-ir-para-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={inicioGesto}
+        onTouchEnd={fimGesto}
       >
         <header className="flex items-center justify-between gap-2 border-b border-primary/25 bg-primary/5 px-2.5 py-1.5 sm:px-4 sm:py-2">
           <div className="min-w-0">
@@ -1327,13 +1380,15 @@ export function GuiaBuscarTodos({
               Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onFechar}
-            className="shrink-0 rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-xs font-bold uppercase text-primary"
-          >
-            Fechar
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {topicoSelecionado&&<button
+              type="button"
+              onClick={voltarAosTopicos}
+              aria-label="Voltar à lista de tópicos"
+              className="min-h-9 rounded-md border-2 border-primary bg-primary px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-primary-foreground shadow-sm"
+            >← Voltar aos tópicos</button>}
+            <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-[11px] font-bold uppercase text-primary">Fechar</button>
+          </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-1 sm:p-1.5">
           {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
@@ -1365,7 +1420,6 @@ export function GuiaBuscarTodos({
             ))}
           </div>}
           {topicoSelecionado && <div className="sticky top-0 z-20 mb-1 flex min-h-8 items-center gap-2 border-b border-primary/20 bg-card/95 py-1">
-            <button type="button" onClick={()=>{setTopicoSelecionado(false);setModoNavegacao("topicos")}} className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-[11px] font-bold uppercase text-primary">← Voltar aos tópicos</button>
             <strong className="min-w-0 truncate text-xs uppercase text-primary">{topico.label}</strong>
           </div>}
           {carregando && (
@@ -1440,11 +1494,11 @@ export function GuiaBuscarTodos({
               </div>
             </div>
           )}
-          <footer className="mt-2 border-t border-primary/20 bg-card px-2 py-2">
-
-          <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="flex min-h-8 w-full items-center justify-center gap-2 rounded-md border border-primary/50 bg-primary/5 px-3 py-1.5 text-xs font-bold uppercase text-primary">
-            <span aria-hidden="true">×</span> Fechar resumo por tópico
-          </button>
+          <footer className="mt-2 flex flex-wrap gap-2 border-t border-primary/20 bg-card px-2 py-2">
+            {topicoSelecionado&&<button type="button" onClick={voltarAosTopicos} aria-label="Voltar à lista de tópicos" className="flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md border border-primary bg-primary px-3 py-1.5 text-xs font-extrabold uppercase text-primary-foreground">← Voltar aos tópicos</button>}
+            <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md border border-primary/50 bg-primary/5 px-3 py-1.5 text-xs font-bold uppercase text-primary">
+              <span aria-hidden="true">×</span> Fechar resumo por tópico
+            </button>
           </footer>
         </div>
       </section>

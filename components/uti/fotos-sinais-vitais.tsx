@@ -1,0 +1,68 @@
+'use client'
+import {useRef,useState} from 'react'
+import {createPortal} from 'react-dom'
+import {Camera,Image as ImageIcon,X} from 'lucide-react'
+import type {LeitoState} from '@/lib/uti'
+import type {SectionProps} from './types'
+
+type Foto=NonNullable<LeitoState['fotosSinaisVitais']>[number]
+const dataBR=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
+
+/** Os binários ficam no Storage privado; o prontuário armazena apenas referências. */
+export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'|'hoje'|'numero'>){
+ const arquivoRef=useRef<HTMLInputElement>(null)
+ const [data,setData]=useState(hoje)
+ const [enviando,setEnviando]=useState(false)
+ const [mensagem,setMensagem]=useState('')
+ const [erro,setErro]=useState('')
+ const [selecionada,setSelecionada]=useState<string|null>(null)
+ const fotos=Array.isArray(s.fotosSinaisVitais)?s.fotosSinaisVitais.filter(x=>x&&typeof x.id==='string'&&typeof x.data==='string'):[]
+ const ordenadas=[...fotos].sort((a,b)=>b.data.localeCompare(a.data)||(b.criadoEm||0)-(a.criadoEm||0))
+ const fotoAberta=selecionada?fotos.find(f=>f.id===selecionada):undefined
+ const cadastrado=Boolean(numero&&s.nomeCompleto?.trim()&&s.dataNascimento?.trim())
+ const enviar=async(file:File|null)=>{
+  if(!file||!numero)return
+  setErro('');setMensagem('')
+  if(!cadastrado){setErro('Salve primeiro o nome e a data de nascimento do paciente.');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data)){setErro('Escolha a data da foto.');return}
+  if(file.size>10*1024*1024){setErro('A imagem excede 10 MB.');return}
+  if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)){setErro('Formato não aceito. Use JPEG, PNG, WEBP ou HEIC.');return}
+  setEnviando(true)
+  try{
+   const dados=new FormData()
+   dados.set('foto',file)
+   dados.set('numero',String(numero))
+   dados.set('nomeCompleto',s.nomeCompleto)
+   dados.set('dataNascimento',s.dataNascimento)
+   dados.set('data',data)
+   const resp=await fetch('/api/foto-sinais-vitais',{method:'POST',body:dados,cache:'no-store'})
+   const json=await resp.json().catch(()=>({}))
+   if(!resp.ok||!json.foto)throw Error(String(json.error||'Não foi possível armazenar a foto.'))
+   const foto=json.foto as Foto
+   update(atual=>({...atual,fotosSinaisVitais:[...(atual.fotosSinaisVitais||[]).filter(f=>f.id!==foto.id),foto]}))
+   if(confirmarSalvamento){
+    const ok=await confirmarSalvamento(atual=>Boolean(atual.fotosSinaisVitais?.some(f=>f.id===foto.id)))
+    setMensagem(ok?'Foto salva e vinculada ao prontuário.':'Foto armazenada, mas vínculo ainda não confirmado no banco. Use Salvar prontuário.')
+   }else setMensagem('Foto armazenada. Confira o salvamento do prontuário.')
+  }catch(e){setErro(e instanceof Error?e.message:'Erro ao salvar a foto.')}
+  finally{setEnviando(false)}
+ }
+ return <section aria-label="Fotos dos sinais vitais" className="mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2">
+  <div className="flex flex-wrap items-center justify-between gap-2">
+   <div className="min-w-0"><strong className="text-xs font-extrabold uppercase text-primary">Fotos salvas dos sinais vitais</strong><p className="text-[10px] text-muted-foreground">Somente imagem e data · sem leitura por IA</p></div>
+   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary bg-card px-3 py-1.5 text-xs font-bold text-primary disabled:opacity-50"><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
+  </div>
+  <label className="mt-1.5 block text-[10px] font-semibold">Data da foto <input aria-label="Data da foto" type="date" value={data} onChange={e=>setData(e.target.value)} className="ml-1 h-8 rounded border bg-background px-1 text-xs"/></label>
+  <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Escolher foto dos sinais vitais" className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value='';void enviar(file)}}/>
+  {!cadastrado&&<p className="mt-1 text-[10px] text-muted-foreground">É necessário salvar nome e nascimento antes de anexar fotos.</p>}
+  {erro&&<p role="alert" className="mt-1 text-[11px] font-bold text-destructive">{erro}</p>}
+  {mensagem&&<p role="status" className="mt-1 text-[11px] font-bold text-primary">{mensagem}</p>}
+  <details className="mt-2 rounded-md border border-border/70 bg-card">
+   <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase">Histórico de fotos ({ordenadas.length})</summary>
+   <div className="max-h-48 space-y-1 overflow-y-auto border-t p-1.5">
+    {ordenadas.length?ordenadas.map((foto,i)=><button type="button" key={foto.id} className="flex w-full items-center gap-2 rounded border border-border/60 bg-background px-2 py-1.5 text-left text-[11px] hover:border-primary" onClick={()=>setSelecionada(foto.id)}><ImageIcon size={15} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">Foto {i+1} · {dataBR(foto.data)}</span><span className="text-[9px] text-primary">Abrir</span></button>):<p className="p-2 text-[11px] text-muted-foreground">Nenhuma foto salva para este paciente.</p>}
+   </div>
+  </details>
+  {fotoAberta&&numero&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label={'Foto dos sinais vitais de '+dataBR(fotoAberta.data)} className="fixed inset-0 z-[16000] flex flex-col items-center justify-center bg-black/90 p-3" onClick={()=>setSelecionada(null)}><div className="mb-2 flex w-full max-w-4xl items-center justify-between gap-2 text-white"><strong className="text-sm">SINAIS VITAIS · {dataBR(fotoAberta.data)}</strong><button type="button" aria-label="Fechar foto" onClick={()=>setSelecionada(null)} className="inline-flex items-center gap-1 rounded border border-white/50 px-3 py-2 text-xs font-bold"><X size={16}/>Fechar</button></div><img src={`/api/foto-sinais-vitais?numero=${numero}&id=${encodeURIComponent(fotoAberta.id)}`} alt={'Foto dos sinais vitais em '+dataBR(fotoAberta.data)} className="max-h-[85dvh] max-w-full object-contain" onClick={e=>e.stopPropagation()}/></div>,document.body)}
+ </section>
+}

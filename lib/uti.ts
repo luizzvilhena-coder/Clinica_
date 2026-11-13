@@ -169,6 +169,8 @@ export type LeitoState = {
  vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoInspiratoria:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string; volumeMinuto:string }
  vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto';modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoInspiratoria:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string;volumeMinuto:string};observacoes:string}>
  p6ControlesHistorico?: ControleSnapshotP6[]
+ /** Fotos armazenadas no Supabase Storage privado, sem uso de IA. */
+ fotosSinaisVitais?: Array<{id:string;data:string;criadoEm:number;caminho:string;formato:string}>
  metasHistoricoP6?: MetaP6[]
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string;solicitado?:boolean}>;
  rassProfundoNecessario?:boolean;
@@ -459,6 +461,7 @@ export function createLeito(): LeitoState {
     vmParametrosP6: { fio2:'', peep:'', volumeCorrente:'', frequencia:'', pressaoSuporte:'', pressaoInspiratoria:'', pressaoPico:'', pressaoPlato:'', relacaoIE:'', volumeMinuto:'' },
     vmHistoricoP6: [],
     p6ControlesHistorico: [],
+    fotosSinaisVitais: [],
     vmAcoplado: false,
     vmSincronico: false,
     vmAssincronico: false,
