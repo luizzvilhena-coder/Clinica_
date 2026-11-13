@@ -1246,7 +1246,7 @@ export function GuiaBuscarTodos({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="IR PARA tópicos em todos os leitos"
+        aria-label="Resumo por tópico em todos os leitos"
         className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col overflow-hidden rounded-lg border-2 border-border/90 bg-card shadow-2xl"
         style={{
           width: "calc(100vw - 2rem)",
@@ -1260,7 +1260,7 @@ export function GuiaBuscarTodos({
         <header className="flex items-center justify-between gap-2 border-b-2 border-border/90 px-2 py-1 sm:px-4 sm:py-2">
           <div className="min-w-0">
             <h2 className="text-base font-bold leading-tight sm:text-lg">
-              IR PARA
+              Resumo por tópico
             </h2>
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
               Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
@@ -1381,8 +1381,8 @@ export function GuiaBuscarTodos({
           )}
           <footer className="mt-3 border-t-2 border-border/80 bg-card px-2 py-3">
 
-          <button type="button" onClick={onFechar} aria-label="Fechar Ir para" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-primary bg-background px-4 text-sm font-bold text-primary">
-            <span aria-hidden="true">×</span> Fechar Ir para
+          <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-primary bg-background px-4 text-sm font-bold text-primary">
+            <span aria-hidden="true">×</span> Fechar resumo por tópico
           </button>
           </footer>
         </div>
