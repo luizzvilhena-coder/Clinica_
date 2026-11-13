@@ -21,7 +21,7 @@ import { Terapias, ProfilaxiasAtb } from "./sections/terapias";
 import { Controles } from "./sections/controles";
 import { Laboratorio } from "./sections/laboratorio";
 import { ExamesImagem } from "./sections/exames-imagem";
-import { Prescricao } from "./sections/prescricao";
+import { Prescricao, PrescricaoResumo } from "./sections/prescricao";
 import { AvaliacaoPreviaEspecialistas, Pendencias } from "./sections/problemas";
 import { pendenciasVisiveisP6 } from "./pendencias-alertas-p6";
 
@@ -659,7 +659,7 @@ export function GuiaBuscarTodos({
       // Usa exatamente o componente da prescrição do tópico principal,
       // com a mesma lista compacta e controles de edição que abrem sob demanda.
       // Não manter um editor de medicamentos paralelo no Resumo por tópico.
-      case "prescricao":return <Prescricao {...props}/>;
+      case "prescricao":return <PrescricaoResumo {...props}/>;
       default:return null;
     }
   };
