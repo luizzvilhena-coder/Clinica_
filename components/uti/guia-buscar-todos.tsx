@@ -1074,16 +1074,14 @@ export function GuiaBuscarTodos({
            Os componentes e os campos do leito original permanecem intactos. */
         @media (max-width: 767px) {
           .p6-ir-para .p6-ir-espelho {
-            /* Ampliar fontes e espacamentos internos em 15%, sem alterar
-               as larguras naturais (em caracteres) dos campos compactos. */
-            zoom: 0.4255;
-            /* Largura inversamente proporcional ao zoom, mantendo
-               o encaixe horizontal aprovado no celular. */
-            width: 195.652%;
+            /* Dar prioridade à legibilidade do conteúdo clínico no celular.
+               Zoom 0.56 (antes 0.4255) e largura inversa mantêm o encaixe. */
+            zoom: 0.56;
+            width: 178.5715%;
             max-width: none;
           }
           .p6-ir-para .p6-ir-espelho :is(input, select, textarea, label, span, p, button) {
-            line-height: 1.1;
+            line-height: 1.2;
           }
           .p6-ir-para [data-guia-leito] {overflow: hidden;}
           .p6-ir-para .p6-ir-espelho {overflow-x: clip;}
@@ -1264,9 +1262,9 @@ export function GuiaBuscarTodos({
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 5px;
+            gap: 3px;
             min-width: 0;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
           }
           .p6-ir-para .p6-ir-leito-cabecalho > h4 {
             flex: 1 1 auto;
@@ -1316,25 +1314,26 @@ export function GuiaBuscarTodos({
         .p6-resumo-topicos-dialog [data-guia-leito] {
           border-width: 1px !important;
           border-radius: .4rem !important;
-          padding: 4px !important;
+          padding: 3px !important;
         }
         .p6-resumo-topicos-dialog [data-guia-leito] > .p6-ir-leito-cabecalho > h4 {
-          font-size: var(--p6-rt-caption, 10px) !important;
+          font-size: 9px !important;
           line-height: 1.15 !important;
+          padding: 2px 3px !important;
           text-transform: uppercase;
-          letter-spacing: .015em;
+          letter-spacing: .01em;
         }
         .p6-resumo-topicos-dialog .p6-ir-leito-numero-esquerda,
         .p6-resumo-topicos-dialog .p6-ir-leito-numero-direita {
-          width: 35px !important;
-          height: 27px !important;
-          font-size: 18px !important;
+          width: 27px !important;
+          height: 21px !important;
+          font-size: 13px !important;
           font-weight: 800 !important;
           border-radius: 4px !important;
         }
         .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
-          font-size: var(--p6-rt-text, 11px) !important;
-          line-height: 1.25 !important;
+          font-size: max(12px, var(--p6-rt-text, 11px)) !important;
+          line-height: 1.32 !important;
           padding: 5px 7px !important;
           text-transform: uppercase;
         }
@@ -1356,7 +1355,7 @@ export function GuiaBuscarTodos({
         role="dialog"
         aria-modal="true"
         aria-label="Resumo por tópico em todos os leitos"
-        className="p6-resumo-topicos-dialog flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
+        className="p6-resumo-topicos-dialog relative flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
         style={{
           width: "calc(100vw - 0.75rem)",
           height: "calc(100dvh - 0.75rem)",
@@ -1390,7 +1389,7 @@ export function GuiaBuscarTodos({
             <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-[11px] font-bold uppercase text-primary">Fechar</button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-1 sm:p-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24">
           {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
             {topics.map((t, i) => (
               <button
@@ -1494,12 +1493,13 @@ export function GuiaBuscarTodos({
               </div>
             </div>
           )}
-          <footer className="mt-2 flex flex-wrap gap-2 border-t border-primary/20 bg-card px-2 py-2">
-            {topicoSelecionado&&<button type="button" onClick={voltarAosTopicos} aria-label="Voltar à lista de tópicos" className="flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md border border-primary bg-primary px-3 py-1.5 text-xs font-extrabold uppercase text-primary-foreground">← Voltar aos tópicos</button>}
-            <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md border border-primary/50 bg-primary/5 px-3 py-1.5 text-xs font-bold uppercase text-primary">
-              <span aria-hidden="true">×</span> Fechar resumo por tópico
-            </button>
-          </footer>
+        </div>
+        {/* Controles flutuantes acessíveis com a mão direita, sem uma barra fixa no fim dos leitos. */}
+        <div data-guia-acoes-flutuantes="true" className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] right-2 z-50 flex max-w-[calc(100%-1rem)] justify-end">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-primary/35 bg-card/95 p-1.5 shadow-2xl backdrop-blur-sm">
+            {topicoSelecionado&&<button type="button" onClick={voltarAosTopicos} aria-label="Voltar à lista de tópicos" className="min-h-10 rounded-lg bg-primary px-3 py-2 text-[11px] font-extrabold uppercase text-primary-foreground shadow-sm">← Voltar aos tópicos</button>}
+            <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="min-h-10 rounded-lg border border-primary/40 bg-background px-3 py-2 text-[11px] font-bold uppercase text-primary">{topicoSelecionado?'Fechar':'× Fechar resumo'}</button>
+          </div>
         </div>
       </section>
     </div>,
