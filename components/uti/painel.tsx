@@ -67,6 +67,16 @@ const BUSCA_TOPICOS_P6 = [
 const BUSCA_PRIORITARIOS_P6 = ['10','17','13','11','14','12']
 
 const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim()
+const CHAVE_USO_TOPICOS_P6='uti-p6-usos-topicos-v1'
+
+/** Encurta somente o rótulo visual do resumo, sem mudar diagnósticos ou dados. */
+function rotuloProblemaResumo(s:LeitoState,k:Parameters<typeof detalheLaboratorialProblema>[1],rotulo:string){
+  const detalhe=detalheLaboratorialProblema(s,k)
+  if(k==='dist_hemato'&&detalhe)return detalhe.replace(/^Anemia\s*[—–-]\s*Hb\s*/i,'Anemia Hb ')
+  if(k==='leuco'&&detalhe)return detalhe
+  return rotulo+(detalhe?' — '+detalhe:'')
+}
+
 
 type BadgeClinicaP6={label:string;kind:'sedacao'|'dva'|'dispositivos'|'dieta'|'atb'|'oxigenio'|'saps'|'profilaxiaSim'|'profilaxiaNao'}
 const CORES_BADGES_P6={
@@ -228,6 +238,31 @@ export function Painel() {
   const [pesquisaTopicoAberta,setPesquisaTopicoAberta]=useState(false)
   const [pesquisaTopico,setPesquisaTopico]=useState('')
   const [pesquisaIndice,setPesquisaIndice]=useState(0)
+  // Guarda só IDs de tópicos e contagens neste navegador, nunca dados de pacientes.
+  const [frequenciaTopicos,setFrequenciaTopicos]=useState<Record<string,number>>({})
+  const frequenciaTopicosRef=useRef<Record<string,number>>({})
+  useEffect(()=>{
+    try{
+      const bruto=JSON.parse(window.localStorage.getItem(CHAVE_USO_TOPICOS_P6)||'{}') as Record<string,unknown>
+      const valido:Record<string,number>={}
+      for(const item of BUSCA_TOPICOS_P6){
+        const valor=bruto?.[item.id]
+        if(typeof valor==='number'&&Number.isFinite(valor)&&valor>0)valido[item.id]=Math.min(1000000,Math.floor(valor))
+      }
+      frequenciaTopicosRef.current=valido
+      setFrequenciaTopicos(valido)
+    }catch{
+      frequenciaTopicosRef.current={}
+      setFrequenciaTopicos({})
+    }
+  },[])
+  const registrarAcessoTopico=(id:string)=>{
+    if(!BUSCA_TOPICOS_P6.some(item=>item.id===id))return
+    const proximo={...frequenciaTopicosRef.current,[id]:Math.min(1000000,(frequenciaTopicosRef.current[id]||0)+1)}
+    frequenciaTopicosRef.current=proximo
+    setFrequenciaTopicos(proximo)
+    try{window.localStorage.setItem(CHAVE_USO_TOPICOS_P6,JSON.stringify(proximo))}catch{}
+  }
   const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
   const dbGeracaoRef = useRef<number | null>(null)
   const revisaoLocalRef = useRef(0)
@@ -596,6 +631,7 @@ export function Painel() {
     raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
   }
   const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao')=>{
+    registrarAcessoTopico(id)
     setMobileLeitoView('topicos')
     const numero=leitoAtivo??leitoSelecionado??1
     if(leitoAtivo!==numero)setLeitoAtivo(numero)
@@ -627,11 +663,14 @@ export function Painel() {
   }
   const resultadosPesquisaTopico = (() => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
+    const permitido=(id:string)=>setor==='Pediatria'?id!=='saps3':id!=='pediatria'
     if (!termo) {
-      const primeiros = BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id)).filter(Boolean)
-      return [...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.includes(item.id))].slice(0, 8)
+      const primeiros=BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id)).filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
+      const padrao=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.includes(item.id))].filter(item=>permitido(item.id))
+      return padrao.sort((a,b)=>(frequenciaTopicos[b.id]||0)-(frequenciaTopicos[a.id]||0)).slice(0,8)
     }
-    return BUSCA_TOPICOS_P6.filter(item => (setor==='Pediatria'?item.id!=='saps3':item.id!=='pediatria')&&normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0, 8)
+    return BUSCA_TOPICOS_P6.filter(item=>permitido(item.id)&&normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo))
+      .sort((a,b)=>(frequenciaTopicos[b.id]||0)-(frequenciaTopicos[a.id]||0)).slice(0,8)
   })()
   const abrirResultadoPesquisa = (id: string) => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
@@ -712,7 +751,7 @@ export function Painel() {
               <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-8 shrink-0 whitespace-nowrap rounded-md border border-white/30 bg-white/15 px-2 text-[10px] font-bold text-white hover:bg-white/25 sm:h-10 sm:px-3 sm:text-xs">{opcoesAbertas?'Fechar opções':'Abrir opções'}</button>
               <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-10" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul')} className="h-8 w-[76px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul</option></select></label>
-              <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
+              <label className="flex shrink-0 items-center gap-1 text-xs" title="Tamanho de toda a interface"><span className="sr-only">Tamanho da interface</span><select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-8 w-[58px] rounded-lg border border-white/30 bg-white/10 px-1 text-[10px] font-semibold text-white sm:h-10 sm:w-auto sm:px-2 sm:text-xs"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={55}>55%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select></label>
               {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-white/15 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
               <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-10 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-3 text-xs font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
               {!somenteLeitura&&<div className="rounded-lg bg-white/90 p-0.5 text-slate-900"><NovoPainelButton
@@ -798,7 +837,7 @@ export function Painel() {
         </div>}
         <div className={modoLeitos==='navegacao'?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2 lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':'contents'}>
           {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {String(leitoAtivo??leitoSelecionado??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoP6(estadosLeitos[leitoAtivo??leitoSelecionado??1],t.id);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
-        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-'))marcarTopicoVisual(details.id.split('-topico-')[1].split('-')[0],leitoAtivo??leitoSelecionado??1)}} aria-label="Leitos" className={modoLeitos==='navegacao'?((mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
+        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1);if(!details.open)registrarAcessoTopico(id)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.filter(n=>modoLeitos!=='navegacao'||n===(leitoAtivo??leitoSelecionado??1)).map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?'w-full min-w-0':modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_NAVEGACAO_P6.map(t=>[t.id,badgesTopicoP6(estadosLeitos[n],t.id)]))} premium={premium} somenteLeitura={somenteLeitura} key={`${setor}-${geracao}-${n}`} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x)?.data?.iniciais??'');return next})}} onJump={irParaLeito} />
@@ -835,7 +874,7 @@ export function Painel() {
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="min-w-8 h-14 min-h-14 rounded-full bg-primary px-1 py-2 text-[10px] font-bold leading-tight text-primary-foreground">Ir para leito<br/><span className="text-[8px] opacity-80">Alt+Shift</span></button>
         </nav>
         {popupMounted && navegador && createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
-          <div className="p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-4 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(10*escala/100))}px`} as CSSProperties} onClick={e=>e.stopPropagation()}>
+          <div className="p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-4 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`} as CSSProperties} onClick={e=>e.stopPropagation()}>
             <div className="p6-resumo-header mb-4 flex shrink-0 items-center lg:mb-6">
               <div className="flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito; o resumo muda automaticamente.</p></div>
               <button type="button" onClick={fecharNavegador} className="flex size-10 items-center justify-center rounded-full border"><X className="size-5"/></button>
@@ -853,17 +892,17 @@ export function Painel() {
               <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key}>{label} {values[key]} <b className={trend==='up'?'ml-1 inline-flex rounded bg-emerald-100 px-1 font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300':trend==='down'?'ml-1 inline-flex rounded bg-red-100 px-1 font-extrabold text-red-800 dark:bg-red-950 dark:text-red-300':'ml-1 font-bold text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
-                  <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas Ativos — marcar como manejado</b>
+                  <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas ativos</b>
                   <div className="p6-resumo-problems mt-2 space-y-1 text-xs lg:text-sm">
-                   {PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,computeAutoProblems(resumo))).map(x=><label key={x.k} className="flex items-start gap-2"><input type="checkbox" checked={!!resumo.probResolvido[x.k]} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,probResolvido:{...resumo.probResolvido,[x.k]:valor}});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,chave:x.k,valor}}))}}/><span className={resumo.probResolvido[x.k]?'line-through opacity-60':''}>{x.label}{detalheLaboratorialProblema(resumo,x.k)?' — '+detalheLaboratorialProblema(resumo,x.k):''}</span></label>)}
+                   {PROBLEMAS.filter(x=>isProblemaAtivo(resumo,x.k,computeAutoProblems(resumo))).map(x=><label key={x.k} className="flex items-start gap-2"><input type="checkbox" checked={!!resumo.probResolvido[x.k]} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,probResolvido:{...resumo.probResolvido,[x.k]:valor}});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,chave:x.k,valor}}))}}/><span className={resumo.probResolvido[x.k]?'line-through opacity-60':''}>{rotuloProblemaResumo(resumo,x.k,x.label)}</span></label>)}
                    {(resumo.p6Problemas||[]).map(p=><label key={p.id} className="flex items-start gap-2"><input type="checkbox" checked={p.status==='manejado'} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo({...resumo,p6Problemas:(resumo.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:valor?'manejado':'ativo'}:x)});window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,id:p.id,chave:'',valor}}))}}/><span className={p.status==='manejado'?'line-through opacity-60':''}>{p.nome}</span></label>)}
                   </div>
                 </div>
               </div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
-                  {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>item.texto).filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-2 grid grid-cols-2 gap-x-5 lg:gap-x-10">
-                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-1 pl-4 text-[10px] lg:text-sm leading-[1.3] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
+                  {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>item.texto).filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-2 lg:gap-x-10">
+                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{/^Antibiótico:/i.test(x)&&/\b(CEFEPIME|MEROPENEM|IMIPENEM|ERTAPENEM|PIPERACILINA|TAZOBACTAM|VANCOMICINA|GENTAMICINA|AMICACINA|CIPROFLOXACINO|LEVOFLOXACINO|CEFTAZIDIMA|AMPICILINA|AMOXICILINA|SULFAMETOXAZOL|TRIMETOPRIMA|ACICLOVIR)\b/i.test(x)&&<span className="ml-1 font-semibold text-amber-700 dark:text-amber-300">⚠ Avaliar ajuste renal</span>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
                 </div>
 

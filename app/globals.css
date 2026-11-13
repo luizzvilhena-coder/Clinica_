@@ -1338,3 +1338,23 @@
     line-height: 1.23 !important; padding: var(--p6-resumo-padding) !important;
   }
 }
+
+/* Apenas Resumo do paciente no celular: títulos e prescrição mais compactos. */
+@media (max-width: 767px) {
+  .p6-resumo-popup .p6-resumo-sections .p6-resumo-card > b,
+  .p6-resumo-popup .p6-resumo-sections .p6-resumo-condutas-header > b {
+    font-size:var(--p6-resumo-titulo-card,10px) !important;
+    line-height:1.12 !important;
+    letter-spacing:0 !important;
+  }
+  .p6-resumo-popup .p6-resumo-rx { margin-top:2px !important; column-gap:4px !important; }
+  .p6-resumo-popup .p6-resumo-rx ol,
+  .p6-resumo-popup .p6-resumo-rx li {
+    font-size:var(--p6-resumo-rx-fonte,10px) !important;
+    line-height:1.16 !important;
+  }
+  .p6-resumo-popup .p6-resumo-rx ol { padding-left:12px !important; }
+  .p6-resumo-popup .p6-resumo-rx li + li { margin-top:1px !important; }
+  .p6-resumo-popup .p6-resumo-clinical-grid { gap:3px !important; }
+  .p6-resumo-popup .p6-resumo-card > :is(p,div) { margin-top:2px !important; }
+}
