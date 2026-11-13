@@ -22,7 +22,8 @@ import { Controles } from "./sections/controles";
 import { Laboratorio } from "./sections/laboratorio";
 import { ExamesImagem } from "./sections/exames-imagem";
 import { Prescricao } from "./sections/prescricao";
-import { AvaliacaoPreviaEspecialistas } from "./sections/problemas";
+import { AvaliacaoPreviaEspecialistas, Pendencias } from "./sections/problemas";
+import { pendenciasVisiveisP6 } from "./pendencias-alertas-p6";
 
 type Kind =
   | "atb"
@@ -59,6 +60,10 @@ function resumoTopico(s:LeitoState, topico:Topic):string {
   if(id==='dieta')return ({venosa:'VENOSA',oral_gavagem:'ORAL / GAVAGEM',ambas:'MISTA'} as Record<string,string>)[s.hidroVia]||'Não informado';
   if(id==='laboratorio')return s.labHistory?.length?`${s.labHistory.length} laboratório(s) salvo(s)`:'Não informado';
   if(id==='imagem')return (s.examesImagem||[]).filter(x=>x?.laudo?.trim()).slice(-2).map(x=>[x.tipo,x.data].filter(Boolean).join(' · ')).join(' | ')||'Não informado';
+  if(id==='pendencias'){
+    const itens=pendenciasVisiveisP6(s);
+    return itens.length?itens.length+' pendência(s) · '+itens.slice(0,2).map(p=>p.nome).join(' · ')+(itens.length>2?'…':''):'Sem pendências ativas';
+  }
   if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)';
   if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(', ')||'Não informado';
   if(id==='dva')return DVAS.filter(d=>s.dva?.[d.k]?.on).map(d=>d.n).join(', ')||'Não informado';
@@ -156,6 +161,7 @@ const TOPICS: Topic[] = [
   ]),
   T("especialistas", "Avaliações de especialistas", []),
   T("imagem", "Exames de imagem", []),
+  T("pendencias", "Pendências", []),
   T("prescricao", "Prescrição", [
     { label: "Prescrição completa", chave: "prescManual", tipo: "prescricao" },
   ]),
@@ -565,6 +571,7 @@ export function GuiaBuscarTodos({
       case "controles":return <Controles {...props}/>;
       case "especialistas":return <AvaliacaoPreviaEspecialistas {...props}/>;
       case "imagem":return <ExamesImagem {...props}/>;
+      case "pendencias":return <Pendencias {...props}/>;
       case "laboratorio":{
         const labs=currentLab(s);
         const ativas=Object.entries(s.culturas||{}).filter(([,c])=>c?.on);
@@ -1391,15 +1398,7 @@ export function GuiaBuscarTodos({
               Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {topicoSelecionado&&<button
-              type="button"
-              onClick={voltarAosTopicos}
-              aria-label="Voltar à lista de tópicos"
-              className="min-h-9 rounded-md border-2 border-primary bg-primary px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-primary-foreground shadow-sm"
-            >← Voltar aos tópicos</button>}
-            <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-[11px] font-bold uppercase text-primary">Fechar</button>
-          </div>
+
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24">
           {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
@@ -1518,9 +1517,8 @@ export function GuiaBuscarTodos({
             onTouchStart={e=>e.stopPropagation()}
             onTouchEnd={e=>e.stopPropagation()}
           >
-            <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-xl border border-primary/35 bg-card/95 p-1.5 shadow-2xl backdrop-blur-sm">
-              {topicoSelecionado&&<button type="button" onClick={voltarAosTopicos} aria-label="Voltar à lista de tópicos" className="min-h-10 rounded-lg bg-primary px-3 py-2 text-[11px] font-extrabold uppercase text-primary-foreground shadow-sm">← Voltar aos tópicos</button>}
-              <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="min-h-10 rounded-lg border border-primary/40 bg-background px-3 py-2 text-[11px] font-bold uppercase text-primary">{topicoSelecionado?'Fechar':'× Fechar resumo'}</button>
+            <div className="pointer-events-auto rounded-xl border border-primary/35 bg-card/95 p-1 shadow-2xl backdrop-blur-sm">
+              <button type="button" onClick={topicoSelecionado?voltarAosTopicos:onFechar} aria-label={topicoSelecionado?'Retornar à lista de tópicos':'Fechar resumo por tópico'} className="min-h-10 whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-extrabold uppercase text-primary-foreground shadow-sm">{topicoSelecionado?'← Retornar':'× Fechar'}</button>
             </div>
           </div>,
           document.body

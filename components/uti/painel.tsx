@@ -205,6 +205,32 @@ export function Painel() {
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
   const [topicoAtivo,setTopicoAtivo]=useState<string>('')
   const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
+  const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
+  const iniciarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
+    gestoAbasRef.current=null
+    if(modoLeitos!=='navegacao'||!window.matchMedia('(max-width: 1279px)').matches)return
+    const alvo=e.target as HTMLElement
+    // Ignorar campos, botões e tabelas/áreas que precisam de rolagem horizontal.
+    if(alvo.closest('button,input,select,textarea,a,[contenteditable="true"],[role="slider"],.overflow-x-auto,.overflow-x-scroll,[data-guia-scroll-horizontal],[data-p6-no-swipe]'))return
+    const toque=e.changedTouches[0]
+    if(toque)gestoAbasRef.current={x:toque.clientX,y:toque.clientY}
+  }
+  const finalizarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
+    const inicio=gestoAbasRef.current
+    gestoAbasRef.current=null
+    if(!inicio||modoLeitos!=='navegacao'||!window.matchMedia('(max-width: 1279px)').matches)return
+    const toque=e.changedTouches[0]
+    if(!toque)return
+    const dx=toque.clientX-inicio.x,dy=toque.clientY-inicio.y
+    if(Math.abs(dx)<85||Math.abs(dx)<Math.abs(dy)*1.5)return
+    if(mobileLeitoView==='topicos'&&dx>0){
+      e.stopPropagation()
+      setMobileLeitoView('resumo')
+    }else if(mobileLeitoView==='resumo'&&dx<0){
+      e.stopPropagation()
+      setMobileLeitoView('topicos')
+    }
+  }
   const cabecalhoRef=useRef<HTMLElement|null>(null)
   const barraLeitosRef=useRef<HTMLElement|null>(null)
   const [alturaCabecalho,setAlturaCabecalho]=useState(100)
@@ -805,7 +831,7 @@ export function Painel() {
             <button type="button" role="tab" aria-selected={mobileLeitoView==='resumo'} onClick={()=>setMobileLeitoView('resumo')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='resumo'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Resumo</button>
           </div>
         </div>}
-                <div className={modoLeitos==='navegacao'?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2 lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':'contents'}>
+                <div onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={modoLeitos==='navegacao'?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2 lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':'contents'}>
           {modoLeitos==='navegacao'&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {String(leitoAtivo??leitoSelecionado??1).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoSeguroP6(estadosLeitos[leitoAtivo??leitoSelecionado??1],t.id);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
 
         <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-2 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
