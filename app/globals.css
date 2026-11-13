@@ -1254,3 +1254,41 @@
 @media (max-width:640px) {
  .p6-nextpep-shell .p6-hydration-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1.7fr); }
 }
+
+/* Popup "Ir para leito": escala compacta proporcional à visualização
+   escolhida no P6 (ex.: 60%); não altera os tópicos do prontuário. */
+@media (max-width: 767px) {
+  .p6-resumo-popup { -webkit-text-size-adjust: 100%; }
+  .p6-resumo-popup .p6-resumo-header { margin-bottom: .25rem !important; }
+  .p6-resumo-popup .p6-resumo-header > div > b {
+    font-size: clamp(12px, calc(21px * var(--p6-resumo-escala, .6)), 17px) !important;
+  }
+  .p6-resumo-popup .p6-resumo-header p { font-size: 10px !important; line-height: 1.15 !important; }
+  .p6-resumo-popup .p6-resumo-bed-nav { margin-bottom: .25rem !important; }
+  .p6-resumo-popup .p6-resumo-sections {
+    font-size: clamp(10px, calc(18px * var(--p6-resumo-escala, .6)), 14px) !important;
+    line-height: 1.25 !important;
+  }
+  .p6-resumo-popup .p6-resumo-sections :is(p,li,label,span,strong) {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+  .p6-resumo-popup .p6-resumo-sections .p6-resumo-card > b,
+  .p6-resumo-popup .p6-resumo-condutas-header > b {
+    font-size: clamp(11px, calc(20px * var(--p6-resumo-escala, .6)), 15px) !important;
+    line-height: 1.15 !important;
+  }
+  .p6-resumo-popup .p6-resumo-identity,
+  .p6-resumo-popup .p6-resumo-problems,
+  .p6-resumo-popup .p6-resumo-labs,
+  .p6-resumo-popup .p6-resumo-rx ol { font-size: inherit !important; line-height: 1.25 !important; }
+  .p6-resumo-popup .p6-resumo-clinical-grid { gap: .25rem !important; }
+  .p6-resumo-popup .p6-resumo-condutas-header { margin-bottom: .25rem !important; gap: .2rem !important; }
+  .p6-resumo-popup .p6-resumo-condutas textarea {
+    font-size: clamp(11px, calc(19px * var(--p6-resumo-escala, .6)), 14px) !important;
+    line-height: 1.25 !important;
+    padding: .35rem !important;
+    min-height: 9rem !important;
+    height: min(32dvh, 17rem) !important;
+  }
+}

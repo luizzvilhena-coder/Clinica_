@@ -1379,12 +1379,13 @@ export function GuiaBuscarTodos({
               </div>
             </div>
           )}
-        </div>
-        <footer className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+8.8rem)] z-20 rounded-xl border-2 border-primary/30 bg-card p-2 shadow-xl sm:inset-x-auto sm:right-5">
-          <button type="button" onClick={onFechar} aria-label="Fechar Ir para" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-primary bg-background px-4 text-sm font-bold text-primary sm:w-auto">
+          <footer className="mt-3 border-t-2 border-border/80 bg-card px-2 py-3">
+
+          <button type="button" onClick={onFechar} aria-label="Fechar Ir para" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-primary bg-background px-4 text-sm font-bold text-primary">
             <span aria-hidden="true">×</span> Fechar Ir para
           </button>
-        </footer>
+          </footer>
+        </div>
       </section>
     </div>,
     document.body,
