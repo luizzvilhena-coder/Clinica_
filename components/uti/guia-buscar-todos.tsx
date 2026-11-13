@@ -360,6 +360,7 @@ export function GuiaBuscarTodos({
     [topicoSelecionado, setTopicoSelecionado] = useState(false),
     [topicoFoco, setTopicoFoco] = useState(0),
     [leitoFoco, setLeitoFoco] = useState(1),
+    [leitoExpandido, setLeitoExpandido] = useState<number|null>(null),
     [modoNavegacao, setModoNavegacao] = useState<"topicos" | "leitos">("topicos"),
     [carregando, setCarregando] = useState(false),
     [erro, setErro] = useState(""),
@@ -373,6 +374,7 @@ export function GuiaBuscarTodos({
   const voltarAosTopicos=()=>{
     gestoVoltarRef.current=null;
     setTopicoSelecionado(false);
+    setLeitoExpandido(null);
     setModoNavegacao("topicos");
   };
   const inicioGesto=(e:React.TouchEvent<HTMLElement>)=>{
@@ -398,6 +400,7 @@ export function GuiaBuscarTodos({
     if (!aberta) return;
     setTopico(TOPICS[0]);
     setTopicoSelecionado(false);
+    setLeitoExpandido(null);
     setTopicoFoco(0);
     setLeitoFoco(1);
     setModoNavegacao("topicos");
@@ -654,12 +657,29 @@ export function GuiaBuscarTodos({
       case "atb-previo":return <ProfilaxiasAtb {...props} part="atb-previo"/>;
       case "profilaxias":return <ProfilaxiasAtb {...props} part="profilaxias"/>;
       case "prescricao":{
-        const registrados=prescricaoVisualAtual(s).filter(item=>item.texto?.trim());
-        return <div className="space-y-1">
-          {registrados.length===0?<p className="rounded border p-2 text-xs text-muted-foreground">Nenhum medicamento registrado neste leito.</p>:
-          <ol className="space-y-1">{registrados.map((item,i)=><li key={item.sourceText||String(i)} className={"flex min-w-0 items-start gap-1 rounded border px-2 py-1 text-xs leading-snug "+(item.origem==='topico'?"border-sky-400/70 bg-sky-50 text-slate-900 dark:bg-sky-950/50 dark:text-sky-100":"border-emerald-400/70 bg-emerald-50 text-slate-900 dark:bg-emerald-950/50 dark:text-emerald-100")}>
-            <span className="shrink-0 font-bold">{i+1}.</span><span className="min-w-0 flex-1 break-words">{item.texto}</span>
-          </li>)}</ol>}
+        const manuais=s.prescManual?.length?s.prescManual:[''];
+        const editar=(indice:number,texto:string)=>{
+          editarEspelho(n,atual=>{
+            const linhas=atual.prescManual?.length?atual.prescManual:[''];
+            return atualizarPrescricaoManual(atual,linhas.map((linha,i)=>i===indice?texto:linha));
+          });
+        };
+        const adicionar=()=>{
+          const indice=manuais[manuais.length-1]?.trim()?manuais.length:manuais.length-1;
+          if(indice===manuais.length){
+            editarEspelho(n,atual=>atualizarPrescricaoManual(atual,[...(atual.prescManual||[]),'']));
+          }
+          window.requestAnimationFrame(()=>{
+            document.querySelector<HTMLInputElement>(`[data-guia-leito="${n}"] [data-guia-prescricao-manual="${indice}"]`)?.focus({preventScroll:true});
+          });
+        };
+        return <div className="min-w-0 space-y-1.5 rounded-lg border border-emerald-500/35 bg-emerald-50/40 p-2 dark:bg-emerald-950/25">
+          <strong className="block text-[11px] font-extrabold uppercase text-emerald-800 dark:text-emerald-200">Medicamentos adicionados</strong>
+          {manuais.map((texto,i)=><label key={i} className="flex min-w-0 items-center gap-1.5 rounded border border-emerald-500/30 bg-card p-1.5">
+            <span className="w-5 shrink-0 text-right text-[11px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{i+1}.</span>
+            <input data-guia-prescricao-manual={i} aria-label={`Medicação ${i+1} do leito ${n}`} value={texto} onChange={e=>editar(i,e.target.value)} placeholder="Digite a medicação" className="h-9 min-w-0 flex-1 rounded border border-emerald-500/40 bg-background px-2 text-xs font-semibold focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"/>
+          </label>)}
+          <button type="button" onClick={adicionar} className="min-h-9 w-full rounded-md border border-emerald-600/60 bg-emerald-600 px-2 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">+ Adicionar medicação</button>
         </div>;
       }
       default:return null;
@@ -1417,6 +1437,7 @@ export function GuiaBuscarTodos({
                 onClick={() => {
                   setTopico(t);
                   setTopicoSelecionado(true);
+                  setLeitoExpandido(null);
                   setTopicoFoco(i);
                   setModoNavegacao("leitos");
                 }}
@@ -1500,8 +1521,8 @@ export function GuiaBuscarTodos({
                           {String(n).padStart(2, "0")}
                         </span>
                       </div>
-                      <details key={topico.id+'-'+n} className="min-w-0">
-                        <summary data-preview-long={previaLonga?'true':undefined} className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium leading-snug break-words whitespace-normal">
+                      <details key={topico.id+'-'+n} open={leitoExpandido===n} className="min-w-0">
+                        <summary onClick={e=>{e.preventDefault();setLeitoExpandido(anterior=>anterior===n?null:n);setLeitoFoco(n)}} data-preview-long={previaLonga?'true':undefined} className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium leading-snug break-words whitespace-normal">
                           {previa}
                         </summary>
                         {s && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}

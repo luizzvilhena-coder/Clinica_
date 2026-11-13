@@ -878,7 +878,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-[98px]')}>
+    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-[132px]')}>
       <h2 className={cn('p6-leito-heading', open && 'p6-leito-heading-active')}>
         <button
           type="button"
@@ -893,7 +893,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             toggle()
           }}
           className={cn(
-            'flex min-h-[98px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-1.5 text-left transition-colors sm:gap-3 sm:px-3',
+            'flex min-h-[132px] w-full min-w-0 items-center gap-2 overflow-hidden px-2 py-2.5 text-left transition-colors sm:gap-3 sm:px-3',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
           )}
           aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
@@ -916,8 +916,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}{setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="ml-1 rounded bg-red-600 px-1 py-0.5 font-extrabold text-white">⚠ Preencher SAPS 3</span>}
             </span>
-            <span className={cn('truncate text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
-            <span className={cn('truncate text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
+            <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
+            <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
             <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
