@@ -853,7 +853,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const auto = computeAutoProblems(s)
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
-  const primeiroNome=s.nomeCompleto?.trim().split(/\s+/)[0]||''
+  const nomeCabecalho=s.nomeCompleto?.trim()||''
   const label = `LEITO ${String(numero).padStart(2, '0')}${s.nomeCompleto?.trim() ? ' — ' + s.nomeCompleto.trim() : ''}`
   const saps3Pontos=pontuacaoSaps3(s)
   const sapsCadastroIniciado=Boolean(s.nomeCompleto?.trim()||s.iniciais?.trim()||s.prontuario?.trim()||s.diag?.trim()||s.admissaoHospital?.trim()||s.fc?.trim()||s.pa?.trim()||s.temp?.trim())
@@ -896,7 +896,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             {String(numero).padStart(2, '0')}
           </span>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-            <span className="truncate text-lg font-extrabold tracking-wide sm:text-xl">{primeiroNome||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
+            <span className="line-clamp-2 break-words text-sm font-extrabold leading-tight tracking-wide sm:text-xl" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
             <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}{setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="ml-1 rounded bg-red-600 px-1 py-0.5 font-extrabold text-white">⚠ Preencher SAPS 3</span>}
             </span>

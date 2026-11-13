@@ -1,18 +1,22 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {loadLeito} from '@/lib/leito-storage'
 import type {LeitoState} from '@/lib/uti'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 export function PendenciasPopup({leito,onSelect,onClose,escala=100}:{leito:number;onSelect:(n:number)=>void;onClose:()=>void;escala?:number}){
  const [s,setS]=useState<LeitoState|null>(null),[id,setId]=useState(''),[texto,setTexto]=useState(''),[tipo,setTipo]=useState('outro'),[data,setData]=useState(''),[especialidade,setEspecialidade]=useState(''),[erro,setErro]=useState('')
+ const [montado,setMontado]=useState(false)
+ useEffect(()=>setMontado(true),[])
  useEffect(()=>{setId('');setTexto('');const refresh=()=>setS(loadLeito(leito)?.data||null);refresh();const t=setInterval(refresh,1000);return()=>clearInterval(t)},[leito])
  useEffect(()=>{const navegar=(event:KeyboardEvent)=>{if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;const alvo=event.target as HTMLElement|null;if(alvo?.closest('input, textarea, select, [contenteditable="true"]'))return;event.preventDefault();onSelect(Math.min(10,Math.max(1,leito+(event.key==='ArrowRight'?1:-1))))};document.addEventListener('keydown',navegar);return()=>document.removeEventListener('keydown',navegar)},[leito,onSelect])
  const classificar=(nome:string)=>{const x=nome.toLocaleLowerCase('pt-BR');if(/parecer|especialista|nefro|infecto|cardio|neuro|cirurg/.test(x))return 'especialista';if(/cultura|hemocultura|urocultura/.test(x))return 'cultura';if(/tomografia|ressonância|radiografia|raio.x|ultrassom|ecografia|\b(?:tc|rx|usg)\b/.test(x))return 'imagem';if(/sorologia|hemograma|creatinina|lactato|potássio|sódio|laborat/.test(x))return 'laboratorio';if(/cateter|sonda|dispositivo|picc|svd/.test(x))return 'dispositivo';if(/morte encefálica|protocolo/.test(x))return 'protocolo';return 'outro'}
  const confirmarColeta=(nome:string)=>{window.dispatchEvent(new CustomEvent('uti:confirmar-coleta',{detail:{numero:leito,nome,data:data||new Date().toLocaleDateString('en-CA')}}));setId('');setData('');setErro('Confirmação de coleta enviada para salvamento.')}
  const salvar=()=>{if(!id||!texto.trim()){setErro('Informe o resultado antes de concluir.');return}if((tipo==='especialista'||tipo==='cultura')&&!especialidade.trim()){setErro('Selecione ou informe a especialidade ou cultura.');return}window.dispatchEvent(new CustomEvent('uti:resolver-pendencia',{detail:{numero:leito,id,texto,tipo,data,especialidade}}));setId('');setTexto('');setErro('Registro enviado ao leito. Aguarde a indicação de salvamento no Supabase.')}
- return <>
-  <button type="button" aria-label="Fechar pendências e pareceres tocando fora" onClick={onClose} className="fixed inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+8.5rem)] z-[9997] cursor-default bg-black/40"/>
-  <aside aria-label="Pendências, pareceres e exames" className="fixed left-1/2 z-[9998] flex w-[calc(100vw-0.5rem)] max-w-none -translate-x-1/2 min-h-0 flex-col overflow-y-auto rounded-xl border-2 border-primary/30 bg-card p-2 shadow-2xl" style={{bottom:"calc(env(safe-area-inset-bottom) + 8.5rem)",height:`${Math.round(42*100/escala)}dvh`,maxHeight:"calc(100dvh - 10rem)"}}>
+ if(!montado)return null
+ return createPortal(<>
+  <button type="button" aria-label="Fechar pendências e pareceres tocando fora" onClick={onClose} className="fixed inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[9997] cursor-default bg-black/40"/>
+  <aside aria-label="Pendências, pareceres e exames" className="fixed left-1/2 z-[9998] flex w-[calc(100vw-0.5rem)] max-w-none -translate-x-1/2 min-h-0 flex-col overflow-y-auto rounded-xl border-2 border-primary/30 bg-card p-2 shadow-2xl" style={{bottom:"calc(env(safe-area-inset-bottom) + 4.75rem)",height:"42dvh",maxHeight:"calc(100dvh - 6rem)"}}>
     <header className="rounded-lg border border-primary/25 bg-primary/5 p-2">
       <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold leading-tight text-primary">Pendências, pareceres e exames</h2><p className="text-xs text-muted-foreground">Leito {String(leito).padStart(2,'0')}{s?.nomeCompleto?' · '+s.nomeCompleto:''}</p></div><button type="button" onClick={onClose} className="rounded-md border bg-background px-3 py-2 text-xs font-bold">Fechar</button></div>
       <div className="mt-1.5 flex gap-1"><button type="button" aria-label="Leito anterior" disabled={leito===1} onClick={()=>onSelect(leito-1)} className="rounded-md border bg-background px-3 disabled:opacity-40">←</button><select aria-label="Ir para leito" value={leito} onChange={e=>onSelect(Number(e.target.value))} className="h-10 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm font-semibold">{Array.from({length:10},(_,i)=><option key={i} value={i+1}>Leito {String(i+1).padStart(2,'0')}</option>)}</select><button type="button" aria-label="Próximo leito" disabled={leito===10} onClick={()=>onSelect(leito+1)} className="rounded-md border bg-background px-3 disabled:opacity-40">→</button></div>
@@ -27,5 +31,5 @@ export function PendenciasPopup({leito,onSelect,onClose,escala=100}:{leito:numbe
       {erro&&<p role="status" className="rounded border bg-background p-2 text-xs">{erro}</p>}
     </div>
   </aside>
- </>
+ </>,document.body)
 }
