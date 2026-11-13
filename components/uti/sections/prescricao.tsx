@@ -110,18 +110,26 @@ function organizarMedicamento(linha:string){
 }
 
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions([...MEDICAMENTOS,...Object.keys(APRESENTACOES_INJETAVEIS)])
-// Sugestões de apresentação aparecem diretamente ao digitar o nome na prescrição.
-const OPCOES_MEDICAMENTOS_COM_APRESENTACOES = [
- ...Object.entries(APRESENTACOES_INJETAVEIS).flatMap(([nome,detalhes])=>detalhes.opcoes.map(apresentacao=>`${nome} — ${apresentacao}`)),
- ...OPCOES_MEDICAMENTOS,
-]
-function sugestaoApresentacao(texto:string):{medicamento:string;apresentacao:string}|null {
- const divisor=' — '
- const posicao=texto.indexOf(divisor)
- if(posicao<0)return null
- const medicamento=texto.slice(0,posicao)
- const apresentacao=texto.slice(posicao+divisor.length)
- return APRESENTACOES_INJETAVEIS[medicamento]?.opcoes.includes(apresentacao)?{medicamento,apresentacao}:null
+// O nome e a apresentação selecionados compõem a linha editável da prescrição.
+// A apresentação é uma informação de embalagem, não uma dose administrada.
+const FORMATOS_MEDICAMENTOS = Object.entries(APRESENTACOES_INJETAVEIS).flatMap(([medicamento,dados])=>
+ dados.opcoes.map(apresentacao=>({
+  medicamento, apresentacao,
+  texto:medicamento+' '+apresentacao
+   .replace(/^(?:Frasco-ampola|Ampola|Frasco|Seringa|Bolsa)\s+/i,'')
+   .replace(/\s+\([^)]*(?:mg|mcg|UI)\/mL[^)]*\)\s*$/i,'')
+   .trim()
+ }))
+)
+const OPCOES_MEDICAMENTOS_COM_APRESENTACOES=Array.from(new Set([
+ ...FORMATOS_MEDICAMENTOS.map(item=>item.texto),...OPCOES_MEDICAMENTOS
+]))
+function sugestaoApresentacao(texto:string){
+ return FORMATOS_MEDICAMENTOS.find(item=>item.texto===texto)||null
+}
+function prefixoComApresentacao(valor:string,apresentacao:string){
+ return FORMATOS_MEDICAMENTOS.find(item=>item.apresentacao===apresentacao&&
+  (valor===item.texto||valor.startsWith(item.texto+' ')))?.texto||''
 }
 const APRAZAMENTOS_PRESCRICAO=['1/1h','2/2h','3/3h','4/4h','6/6h','8/8h','12/12h','24/24h','48/48h','72/72h','Dose única'] as const
 const VIAS_PRESCRICAO=['Oral (VO)','Sonda gástrica/enteral (SNG/SNE)','Gastrostomia/jejunostomia','Intravenosa (EV/IV)','Intramuscular (IM)','Subcutânea (SC)','Sublingual (SL)','Bucal','Inalatória/nebulização','Nasal','Retal','Tópica','Transdérmica','Oftálmica','Otológica','Intradérmica','Intraóssea','Intratecal','Intra-articular','Epidural/peridural','Intraperitoneal','Intravesical','Vaginal','Uretral','Outra via (especificar abaixo)'] as const
@@ -202,7 +210,8 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       const detalhes=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:undefined
       const codigosVia=(detalhes?.via?.match(/\(([^)]*)\)/)?.[1]||'').split('/').map(x=>x.trim()).filter(Boolean)
       const viaJaInformada=codigosVia.some(codigo=>new RegExp(`\\b${codigo}\\b`,'i').test(conteudo))
-      const quantidade=detalhes?.quantidade?`${detalhes.quantidade} ${detalhes.apresentacao||'unidade(s)'}`:detalhes?.apresentacao||''
+      const apresentacaoJaNoTexto=!!detalhes?.apresentacao&&!!prefixoComApresentacao(conteudo,detalhes.apresentacao)
+      const quantidade=detalhes?.quantidade?`${detalhes.quantidade} ${apresentacaoJaNoTexto?'unidade(s)':detalhes.apresentacao||'unidade(s)'}`:apresentacaoJaNoTexto?'':detalhes?.apresentacao||''
       const orientacoes=[detalhes?.dose?.trim()?detalhes.dose.trim():'',quantidade,detalhes?.via&&!viaJaInformada?detalhes.via:'',detalhes?.diluicao?.trim()?`+ ${detalhes.diluicao.trim()}`:'',detalhes?.aprazamento,detalhes?.modoAdministracao?.trim()?`— ${detalhes.modoAdministracao.trim()}`:'',...sufixos].filter(Boolean)
       return {texto:[conteudo.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),...orientacoes].join(' '),origem:item.origem==='topico'?'tópico':'adicionada',index:item.index,sourceText:item.sourceText,editado,visivelNaLista:visivel(item.texto)&&semOcultos(item.texto),semSOSACM}
     })
@@ -352,14 +361,18 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
               const detalhes=s.prescManualDetalhes?.[String(i)]||{}
               const detalheKey=`manual-${i}`
               const aberto=!!detalhesAbertos[detalheKey]
+              const prefixo=prefixoComApresentacao(value,detalhes.apresentacao||'')
               const resumo=[detalhes.quantidade?`${detalhes.quantidade}${detalhes.apresentacao?' '+detalhes.apresentacao:' un.'}`:detalhes.apresentacao,detalhes.via,detalhes.diluicao,detalhes.aprazamento,detalhes.modoAdministracao?.trim()?`Modo: ${detalhes.modoAdministracao.trim().slice(0,24)}${detalhes.modoAdministracao.trim().length>24?'…':''}`:''].filter(Boolean).join(' · ')||'Definir aprazamento e via'
               return <li key={i} className="flex flex-wrap items-start gap-2 rounded-md border border-border/60 p-2">
                 <span className="w-7 shrink-0 pt-2 text-right text-[11px] font-semibold text-primary">{autoComHidratacao.length+i+1}.</span>
-                <div className="min-w-32 flex-1"><AutoCompleteInput value={value} onChange={v=>update(p=>{
-                  const escolhida=sugestaoApresentacao(v)
-                  const atualizado=atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,escolhida?.medicamento||v))
-                  return escolhida?{...atualizado,prescManualDetalhes:{...(atualizado.prescManualDetalhes||{}),[String(i)]:{...(atualizado.prescManualDetalhes?.[String(i)]||{}),apresentacao:escolhida.apresentacao}}}:atualizado
-                })} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione medicamento e dose" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/></div>
+                <div className="min-w-32 flex-1">
+                  <AutoCompleteInput value={value} onChange={v=>update(p=>{
+                    const escolhida=sugestaoApresentacao(v)
+                    const atualizado=atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,escolhida?.texto||v))
+                    return escolhida?{...atualizado,prescManualDetalhes:{...(atualizado.prescManualDetalhes||{}),[String(i)]:{...(atualizado.prescManualDetalhes?.[String(i)]||{}),apresentacao:escolhida.apresentacao}}}:atualizado
+                  })} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione medicamento e apresentação" ariaLabel={`Item de prescrição ${autoComHidratacao.length+i+1}`}/>
+                  {prefixo&&<input type="text" aria-label={`Complemento livre da medicação ${i+1}`} value={value.slice(prefixo.length).trimStart()} onChange={e=>update(p=>atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,prefixo+(e.target.value?' '+e.target.value:''))))} placeholder="Continuar: 2 mL + 100 mL de SF EV" className="mt-1 h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"/>}
+                </div>
                 {value.trim()&&<><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como SOS`} checked={!!s.prescManualMarcadores?.[String(i)]?.sos} onChange={e=>atualizarMarcadorManual(i,'sos',e.target.checked)}/>SOS</label><label className="flex shrink-0 items-center gap-1 text-[10px] font-semibold"><input type="checkbox" aria-label={`Marcar ${value} como ACM`} checked={!!s.prescManualMarcadores?.[String(i)]?.acm} onChange={e=>atualizarMarcadorManual(i,'acm',e.target.checked)}/>ACM</label><button type="button" aria-expanded={aberto} className="shrink-0 rounded border border-primary/40 px-2 py-2 text-xs font-semibold text-primary" onClick={()=>setDetalhesAbertos(v=>({...v,[detalheKey]:!v[detalheKey]}))}>{resumo} {aberto?'▴':'▾'}</button></>}
                 {value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-2 py-2 text-sm font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}
                 {value.trim()&&aberto&&<div className="grid w-full grid-cols-1 gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">

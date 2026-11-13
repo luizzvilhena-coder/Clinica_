@@ -315,7 +315,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
   const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
   const q=normalize(value.trim())
   const exact=options.some(x=>normalize(x)===q)
-  const filtered=focused && q && !exact && value!==selected ? options.filter(x=>normalize(x).includes(q)).slice(0,8) : []
+  const filtered=focused && q && (inlineSuggestions||!exact) && value!==selected ? options.filter(x=>normalize(x).includes(q)).slice(0,8) : []
   const choose=(option:string)=>{
     onChange(option)
     setSelected(option)
