@@ -42,7 +42,6 @@ const TOPICOS_NAVEGACAO_P6=[
 ] as const
 
 const BUSCA_TOPICOS_P6 = [
-  { id: '1', label: 'Identificação', aliases: 'nome paciente prontuário nascimento idade sexo alergias antecedentes' },
   { id: 'pediatria', label: 'Avaliação pediátrica', aliases: 'pediatria pat criança vacina apgar peso cálculo medicamento' },
   { id: 'saps3', label: 'SAPS 3', aliases: 'saps score gravidade' },
   { id: '18', label: 'Prontuário', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
@@ -223,10 +222,10 @@ export function Painel() {
     if(!toque)return
     const dx=toque.clientX-inicio.x,dy=toque.clientY-inicio.y
     if(Math.abs(dx)<85||Math.abs(dx)<Math.abs(dy)*1.5)return
-    if(mobileLeitoView==='topicos'&&dx>0){
+    if(mobileLeitoView==='topicos'&&dx<0){
       e.stopPropagation()
       setMobileLeitoView('resumo')
-    }else if(mobileLeitoView==='resumo'&&dx<0){
+    }else if(mobileLeitoView==='resumo'&&dx>0){
       e.stopPropagation()
       setMobileLeitoView('topicos')
     }

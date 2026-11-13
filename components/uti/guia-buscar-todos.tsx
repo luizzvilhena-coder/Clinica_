@@ -62,7 +62,7 @@ function resumoTopico(s:LeitoState, topico:Topic):string {
   if(id==='imagem')return (s.examesImagem||[]).filter(x=>x?.laudo?.trim()).slice(-2).map(x=>[x.tipo,x.data].filter(Boolean).join(' · ')).join(' | ')||'Não informado';
   if(id==='pendencias'){
     const itens=pendenciasVisiveisP6(s);
-    return itens.length?itens.length+' pendência(s) · '+itens.slice(0,2).map(p=>p.nome).join(' · ')+(itens.length>2?'…':''):'Sem pendências ativas';
+    return itens.length?itens.map(p=>p.nome).join(' · '):'Sem pendências ativas';
   }
   if(id==='prescricao')return prescricaoVisualAtual(s).filter(item=>item.texto?.trim()).length+' item(ns)';
   if(id==='atb-atual'||id==='atb-previo')return (id==='atb-atual'?s.atbs:s.atbsPrev)?.filter(a=>a.nome?.trim()).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(', ')||'Não informado';
@@ -1315,17 +1315,17 @@ export function GuiaBuscarTodos({
            As transformações de maiúsculas são exclusivamente visuais. */
         .p6-resumo-topicos-dialog {
           font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-          font-size: var(--p6-rt-text, 11px);
+          font-size: var(--p6-rt-text, 10px);
           line-height: 1.25;
           -webkit-text-size-adjust: 100%;
           text-size-adjust: 100%;
         }
-        .p6-resumo-topicos-dialog > header h2 {font-size: var(--p6-rt-title, 13px) !important; line-height: 1.16 !important;}
-        .p6-resumo-topicos-dialog > header p {font-size: var(--p6-rt-caption, 10px) !important; line-height: 1.2 !important;}
-        .p6-resumo-topicos-dialog > header button {font-size: var(--p6-rt-caption, 10px) !important;}
+        .p6-resumo-topicos-dialog > header h2 {font-size: var(--p6-rt-title, 12px) !important; line-height: 1.16 !important;}
+        .p6-resumo-topicos-dialog > header p {font-size: var(--p6-rt-caption, 9px) !important; line-height: 1.2 !important;}
+        .p6-resumo-topicos-dialog > header button {font-size: var(--p6-rt-caption, 9px) !important;}
         .p6-resumo-topicos-dialog [data-guia-topico-botao] {
-          font-size: var(--p6-rt-text, 11px) !important;
-          min-height: 31px !important;
+          font-size: var(--p6-rt-text, 10px) !important;
+          min-height: 29px !important;
           padding: 5px 9px !important;
           border-width: 0 1px 1px 0 !important;
           letter-spacing: .02em;
@@ -1346,15 +1346,21 @@ export function GuiaBuscarTodos({
         .p6-resumo-topicos-dialog .p6-ir-leito-numero-direita {
           width: 27px !important;
           height: 21px !important;
-          font-size: 13px !important;
+          font-size: 12px !important;
           font-weight: 800 !important;
           border-radius: 4px !important;
         }
         .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
-          font-size: max(12px, var(--p6-rt-text, 11px)) !important;
-          line-height: 1.32 !important;
-          padding: 5px 7px !important;
+          font-size: 10px !important;
+          line-height: 1.28 !important;
+          padding: 4px 6px !important;
           text-transform: uppercase;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+        .p6-resumo-topicos-dialog [data-guia-leito] > details > summary[data-preview-long="true"] {
+          font-size: 9px !important;
+          line-height: 1.26 !important;
         }
         .p6-resumo-topicos-dialog [data-guia-topico] > div > h3,
         .p6-resumo-topicos-dialog [data-guia-topico] h4 {
@@ -1380,9 +1386,9 @@ export function GuiaBuscarTodos({
           height: "calc(100dvh - 0.75rem)",
           maxWidth: "none",
           maxHeight: "none",
-          "--p6-rt-text": Math.max(10, Math.min(13, Math.round(17*escala/100)))+"px",
-          "--p6-rt-title": Math.max(12, Math.min(16, Math.round(21*escala/100)))+"px",
-          "--p6-rt-caption": Math.max(9, Math.min(11, Math.round(14*escala/100)))+"px",
+          "--p6-rt-text": Math.max(9, Math.min(11, Math.round(13.5*escala/100)))+"px",
+          "--p6-rt-title": Math.max(11, Math.min(14, Math.round(17.1*escala/100)))+"px",
+          "--p6-rt-caption": Math.max(8, Math.min(10, Math.round(12.6*escala/100)))+"px",
         } as CSSProperties}
         data-ir-para-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
@@ -1458,6 +1464,8 @@ export function GuiaBuscarTodos({
               <div data-guia-topico={topico.id} className={topico.id==='prescricao'?'grid grid-cols-1 gap-2 md:grid-cols-2':'grid grid-cols-1 gap-1.5'}>
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const s = dados[n];
+                  const previa = s ? resumoTopico(s,topico) : 'Não informado';
+                  const previaLonga = previa.length > 95 || (topico.id==='atb-previo' && previa.length > 55);
                   const tone =
                     n % 2 === 0
                       ? "bg-sky-50 dark:bg-sky-950/30"
@@ -1493,8 +1501,8 @@ export function GuiaBuscarTodos({
                         </span>
                       </div>
                       <details key={topico.id+'-'+n} className="min-w-0">
-                        <summary className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-xs font-medium leading-snug line-clamp-2 break-words">
-                          {s?resumoTopico(s,topico):'Não informado'}
+                        <summary data-preview-long={previaLonga?'true':undefined} className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium leading-snug break-words whitespace-normal">
+                          {previa}
                         </summary>
                         {s && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
                       </details>
