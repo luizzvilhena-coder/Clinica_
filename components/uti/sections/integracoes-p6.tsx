@@ -18,12 +18,12 @@ const grupos:Record<string,string[]> = {
 }
 const categoriaDoRegistro=(nome:string)=>Object.keys(grupos).find(grupo=>grupos[grupo].some(item=>{const termo=item.toLocaleLowerCase('pt-BR'),valor=nome.trim().toLocaleLowerCase('pt-BR');return valor===termo||valor.startsWith(termo+' ')||valor.startsWith(termo+' —')}))||'Outros suportes'
 const inp='w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs'
-const lbl='block text-[10px] text-muted-foreground mb-1'
+const lbl='block text-[11px] text-muted-foreground mb-1'
 function IconeDispositivo({nome}:{nome:string}){
  const Icon=/SVD|Cistostomia|Nefrostomia|Duplo J|Ureterostomia/i.test(nome)?Droplets:/CVC|PICC|Port-a-Cath|Acesso|Cateter arterial|Shilley|Permcath|ECMO/i.test(nome)?Syringe:/TOT|TQT|Dreno torácico|Pigtail/i.test(nome)?Wind:/DVE|DVP|lombar|PIC|subgaleal/i.test(nome)?Brain:/SNE|SNG|nasojejunal|Gastrostomia|Jejunostomia|Colostomia|Ileostomia/i.test(nome)?Utensils:/dreno|penrose|portovac|jackson|blake/i.test(nome)?Droplets:Activity
  return <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon aria-hidden="true" size={24} strokeWidth={2.4}/></span>
 }
-function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="mt-1 text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
+function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="mt-1 text-[11px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb'}){
@@ -68,7 +68,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Campo nome="Diurese medida (mL)" type="number" valor={s.svdDebito||''} onChange={v=>set({svdDebito:v})}/>
  <Campo nome="Balanço hídrico (mL)" valor={s.balanco||''} onChange={v=>set({balanco:v})}/>
  <Escolha nome="Período aferido" valor={x.diureseHoras||''} opcoes={['6','12','24']} onChange={v=>patch({diureseHoras:v})}/>
- </div><p className="mt-2 text-[10px] text-muted-foreground">Anúria e fralda são registros independentes. Sem aferição não se presume diurese zero.</p>
+ </div><p className="mt-2 text-[11px] text-muted-foreground">Anúria e fralda são registros independentes. Sem aferição não se presume diurese zero.</p>
  </div>} 
 {(part==='all'||part==='choque')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Choque e perfusão · {x.choque||'não classificado'}</summary><div className="mt-2 grid grid-cols-2 gap-2">
  <Escolha nome="Tipo de choque" valor={x.choque||''} opcoes={['Séptico / distributivo','Cardiogênico','Hipovolêmico','Obstrutivo','Misto','Indeterminado']} onChange={v=>patch({choque:v})}/>
@@ -76,29 +76,29 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <Campo nome="Lactato anterior" type="number" valor={x.lactatoAnterior||''} onChange={v=>patch({lactatoAnterior:v})}/>
  <Escolha nome="Extremidades" valor={x.extremidades||''} opcoes={['Aquecidas','Frias','Moteadas']} onChange={v=>patch({extremidades:v})}/>
  <Campo nome="Reavaliar em" type="date" valor={x.reavaliarPerfusao||''} onChange={v=>patch({reavaliarPerfusao:v})}/>
- </div><p className="mt-2 text-[10px] text-muted-foreground">TEC {s.tec||'—'} · Lactato atual {s.lactato||'—'} · DVA {s.dvaSim?'em uso':'não assinalada'}. PAM e dose de DVA permanecem nos campos originais.</p></details>} 
+ </div><p className="mt-2 text-[11px] text-muted-foreground">TEC {s.tec||'—'} · Lactato atual {s.lactato||'—'} · DVA {s.dvaSim?'em uso':'não assinalada'}. PAM e dose de DVA permanecem nos campos originais.</p></details>} 
 {(part==='all'||part==='sedacao')&&<details className="rounded-lg border border-teal-500/40 bg-teal-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold">Sedação e desmame ventilatório · {vmi?'VMI':'sem VMI assinalada'}</summary>
  <div className="mt-1 grid grid-cols-2 gap-1.5">
- <div className="col-span-2 text-[10px] text-muted-foreground">RASS atual: {s.rass||'não registrado'} {s.sedoSim?'(avaliar sedação)':'(ignorado no desmame: sem sedação)'}</div>
+ <div className="col-span-2 text-[11px] text-muted-foreground">RASS atual: {s.rass||'não registrado'} {s.sedoSim?'(avaliar sedação)':'(ignorado no desmame: sem sedação)'}</div>
  <div className={!s.sedoSim?'opacity-50 pointer-events-none':''}><Escolha nome="RASS-alvo" valor={x.rassMeta||''} opcoes={['-5','-4','-3','-2','-1','0','+1']} onChange={v=>patch({rassMeta:v})}/></div>
  {s.sedoSim&&(s.rass.includes('-4')||s.rass.includes('-5')||['-4','-5'].includes(x.rassMeta||''))&&<div className="col-span-2"><Escolha nome="Indicação de sedação profunda" valor={x.indicacaoProfunda||''} opcoes={['SDRA grave / assincronia','Bloqueio neuromuscular','Hipertensão intracraniana','Estado de mal refratário','Outra']} onChange={v=>patch({indicacaoProfunda:v})}/></div>}
  <div className={!s.sedoSim?'opacity-50 pointer-events-none':''}><Escolha nome="Despertar / redução de sedação" valor={x.despertar||''} opcoes={['Pendente','Possível / programado','Realizado','Não indicado no momento']} onChange={v=>patch({despertar:v})}/></div>
  {vmi&&<><Escolha nome="Avaliação para TRE" valor={x.tre||''} opcoes={['Pendente','Elegível / programado','Realizado','Não elegível']} onChange={v=>patch({tre:v})}/>{x.tre==='Realizado'&&<Escolha nome="Resultado TRE" valor={x.resultadoTre||''} opcoes={['Tolerado','Não tolerado','Tolerado — extubado']} onChange={v=>patch({resultadoTre:v,viaAereaPosTre:v==='Tolerado — extubado'?'Foi extubado':x.viaAereaPosTre==='Foi extubado'?'':x.viaAereaPosTre})}/>}
  <div className="col-span-2"><Escolha nome="Situação da via aérea após TRE" valor={x.viaAereaPosTre||''} opcoes={['Permanece intubado','Foi extubado']} onChange={v=>patch({viaAereaPosTre:v})}/></div></>}
- </div><p className="mt-1 text-[10px] text-muted-foreground">TRE elegível ou tolerado não registra extubação automaticamente.</p></details>} 
+ </div><p className="mt-1 text-[11px] text-muted-foreground">TRE elegível ou tolerado não registra extubação automaticamente.</p></details>} 
 {(part==='all'||part==='atb')&&<details className="rounded-lg border-2 border-red-500/70 bg-red-50/80 p-3 dark:bg-red-950/30"><summary className="cursor-pointer text-base font-extrabold leading-7 text-red-900 dark:text-red-200">Reavaliação de antibióticos · {atbs.length} em uso</summary>
  <div className="mt-2 space-y-2">{atbs.map((a,i)=>{const key=a.nome+'-'+a.data+'-'+i;const rev=x.atbRevisoes?.[key]||{culturas:'',conduta:'',duracao:'',renal:'',justificativa:''};const save=(p:Partial<typeof rev>)=>patch({atbRevisoes:{...x.atbRevisoes,[key]:{...rev,...p}}});const dias=diffDays(a.data,hoje);return <div key={key} className="rounded border border-border p-2">
- <strong>{a.nome}</strong><span className="ml-2 text-[10px] text-muted-foreground">Início {a.data||'—'} · {dias===null?'sem data':dias+' dias'}</span>
- {dias!==null&&dias>=2&&<p className="text-[10px] font-semibold">Revisão de 48–72h indicada</p>}
+ <strong>{a.nome}</strong><span className="ml-2 text-[11px] text-muted-foreground">Início {a.data||'—'} · {dias===null?'sem data':dias+' dias'}</span>
+ {dias!==null&&dias>=2&&<p className="text-[11px] font-semibold">Revisão de 48–72h indicada</p>}
  <div className="mt-2 grid grid-cols-2 gap-2">
  <Escolha nome="Culturas" valor={rev.culturas} opcoes={['Pendentes','Positivas','Negativas','Não coletadas']} onChange={v=>save({culturas:v})}/>
  <Escolha nome="Conduta" valor={rev.conduta} opcoes={['Manter','Descalonar','Escalonar','Trocar','Suspender']} onChange={v=>save({conduta:v})}/>
  <Escolha nome="Ajuste renal revisado" valor={rev.renal} opcoes={['Pendente','Revisado','Não aplicável']} onChange={v=>save({renal:v})}/>
  <Campo nome="Duração planejada (dias)" type="number" valor={rev.duracao} onChange={v=>save({duracao:v})}/>
  <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
- </div><p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
+ </div><p className="mt-1 text-[11px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
  </div>})}</div></details>}
- <p className="text-[10px] text-muted-foreground">KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
+ <p className="text-[11px] text-muted-foreground">KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
  </div>
 }
 

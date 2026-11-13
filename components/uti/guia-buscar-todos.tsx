@@ -309,12 +309,12 @@ function SelectField({
   onChange: (v: string) => void;
 }) {
   return (
-    <label className="flex min-w-0 items-center gap-1 text-[9px] font-semibold leading-tight">
+    <label className="flex min-w-0 items-center gap-1 text-[9.9px] font-semibold leading-tight">
       <span className="max-w-[48%] shrink-0 truncate">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px] font-normal"
+        className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px] font-normal"
       >
         <option value="">—</option>
         {options.map((o) => (
@@ -560,8 +560,8 @@ export function GuiaBuscarTodos({
         };
         return <div className="p6-ir-lab space-y-1">
           <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
-            {LAB_FIELDS.map(([chave,rotulo])=><label key={chave} className="min-w-0 rounded border bg-background p-1 text-[11px] font-semibold">
-              <span className="block text-[10px] text-muted-foreground">{rotulo}</span>
+            {LAB_FIELDS.map(([chave,rotulo])=><label key={chave} className="min-w-0 rounded border bg-background p-1 text-[12.1px] font-semibold">
+              <span className="block text-[11px] text-muted-foreground">{rotulo}</span>
               <input aria-label={'Laboratório '+rotulo} className="h-7 w-full min-w-0 rounded border bg-background px-1 text-xs" value={labs[chave]||''} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/>
             </label>)}
           </div>
@@ -622,7 +622,7 @@ export function GuiaBuscarTodos({
           (isDva ? "p6-ir-dva-infusoes" : "p6-ir-sedacao-infusoes")
         }
       >
-        <summary className="cursor-pointer text-[9px] font-bold">
+        <summary className="cursor-pointer text-[9.9px] font-bold">
           {f.label}:{" "}
           {ativos.length
             ? ativos.map((x) => (
@@ -634,7 +634,7 @@ export function GuiaBuscarTodos({
         </summary>
         <div className="mt-1">
           <select
-            className="h-6 w-full border bg-background px-1 text-[9px]"
+            className="h-6 w-full border bg-background px-1 text-[9.9px]"
             defaultValue=""
             onChange={(e) => {
               if (e.target.value)
@@ -657,13 +657,13 @@ export function GuiaBuscarTodos({
               key={x.k}
               className="p6-ir-drug-row mt-1 grid grid-cols-3 gap-1"
             >
-              <span className="flex items-center text-[9px] font-semibold">
+              <span className="flex items-center text-[9.9px] font-semibold">
                 {x.n}
               </span>
               <input
                 defaultValue={obj[x.k]?.conc || ""}
                 placeholder="Concentração"
-                className="h-6 min-w-0 border bg-background px-1 text-[9px]"
+                className="h-6 min-w-0 border bg-background px-1 text-[9.9px]"
                 onBlur={(e) =>
                   setNested(n, f.chave, x.k, {
                     ...obj[x.k],
@@ -675,7 +675,7 @@ export function GuiaBuscarTodos({
               <input
                 defaultValue={obj[x.k]?.vazao || ""}
                 placeholder="Vazão"
-                className="h-6 min-w-0 border bg-background px-1 text-[9px]"
+                className="h-6 min-w-0 border bg-background px-1 text-[9.9px]"
                 onBlur={(e) =>
                   setNested(n, f.chave, x.k, {
                     ...obj[x.k],
@@ -710,7 +710,7 @@ export function GuiaBuscarTodos({
         key={String(f.chave)}
         className="p6-ir-dispositivos col-span-2 border border-border/80 bg-muted/20 p-1"
       >
-        <summary className="cursor-pointer text-[9px] font-bold">
+        <summary className="cursor-pointer text-[9.9px] font-bold">
           Ventilação: {s.vmModo || "modo não informado"}
           {preenchidos.length
             ? " · " +
@@ -729,7 +729,7 @@ export function GuiaBuscarTodos({
           {defs.map(([k, l, u]) => (
             <label
               key={k}
-              className="flex items-center gap-1 text-[9px] font-semibold"
+              className="flex items-center gap-1 text-[9.9px] font-semibold"
             >
               <span>
                 {l}
@@ -737,7 +737,7 @@ export function GuiaBuscarTodos({
               </span>
               <input
                 defaultValue={p[k] || ""}
-                className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px] font-normal"
+                className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px] font-normal"
                 onBlur={(e) =>
                   gravar(n, "vmParametrosP6", { ...p, [k]: e.target.value })
                 }
@@ -763,7 +763,7 @@ export function GuiaBuscarTodos({
         key={String(f.chave)}
         className="col-span-2 border border-border/80 bg-muted/20 p-1"
       >
-        <summary className="cursor-pointer text-[9px] font-bold">
+        <summary className="cursor-pointer text-[9.9px] font-bold">
           Dispositivos: {active || "nenhum selecionado"}
         </summary>
         <div className="mt-1 grid grid-cols-2 gap-1">
@@ -784,7 +784,7 @@ export function GuiaBuscarTodos({
                 options={CVC_LOCAIS.map((value) => ({ value, label: value }))}
                 onChange={(v) => gravar(n, "cvcTxt", v)}
               />
-              <label className="flex items-center gap-1 text-[9px]">
+              <label className="flex items-center gap-1 text-[9.9px]">
                 Data
                 <input
                   type="date"
@@ -856,7 +856,7 @@ export function GuiaBuscarTodos({
       key={String(f.chave)}
       className="col-span-2 border border-border/80 bg-muted/20 p-1"
     >
-      <summary className="cursor-pointer text-[9px] font-bold">
+      <summary className="cursor-pointer text-[9.9px] font-bold">
         Dieta e hidratação: {s.dietaVia || "não selecionada"}
         {s.hidroVenosaSol ? " · " + s.hidroVenosaSol : ""}
       </summary>
@@ -867,19 +867,19 @@ export function GuiaBuscarTodos({
           options={DIETAS.map((value) => ({ value, label: value }))}
           onChange={(v) => gravar(n, "dietaVia", v)}
         />
-        <label className="flex items-center gap-1 text-[9px] font-semibold">
+        <label className="flex items-center gap-1 text-[9.9px] font-semibold">
           <span>Dieta</span>
           <input
             defaultValue={s.dietaTipo || ""}
-            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px]"
+            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px]"
             onBlur={(e) => gravar(n, "dietaTipo", e.target.value)}
           />
         </label>
-        <label className="flex items-center gap-1 text-[9px] font-semibold">
+        <label className="flex items-center gap-1 text-[9.9px] font-semibold">
           <span>Vazão</span>
           <input
             defaultValue={s.dietaVazao || ""}
-            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px]"
+            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px]"
             onBlur={(e) => gravar(n, "dietaVazao", e.target.value)}
           />
         </label>
@@ -892,27 +892,27 @@ export function GuiaBuscarTodos({
           }))}
           onChange={(v) => gravar(n, "hidroVenosaSol", v)}
         />
-        <label className="flex items-center gap-1 text-[9px] font-semibold">
+        <label className="flex items-center gap-1 text-[9.9px] font-semibold">
           <span>mL/h</span>
           <input
             defaultValue={s.hidroVenosaMlH || ""}
-            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px]"
+            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px]"
             onBlur={(e) => gravar(n, "hidroVenosaMlH", e.target.value)}
           />
         </label>
-        <label className="flex items-center gap-1 text-[9px] font-semibold">
+        <label className="flex items-center gap-1 text-[9.9px] font-semibold">
           <span>Restrição</span>
           <input
             defaultValue={s.limiteHidrico24h || ""}
-            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px]"
+            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px]"
             onBlur={(e) => gravar(n, "limiteHidrico24h", e.target.value)}
           />
         </label>
-        <label className="col-span-2 flex items-center gap-1 text-[9px] font-semibold">
+        <label className="col-span-2 flex items-center gap-1 text-[9.9px] font-semibold">
           <span>Balanço hídrico</span>
           <input
             defaultValue={s.balanco || ""}
-            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px]"
+            className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px]"
             onBlur={(e) => gravar(n, "balanco", e.target.value)}
           />
         </label>
@@ -925,7 +925,7 @@ export function GuiaBuscarTodos({
         key={String(f.chave)}
         className="col-span-2 border border-border/80 bg-muted/20 p-1"
       >
-        <summary className="cursor-pointer text-[9px] font-bold">
+        <summary className="cursor-pointer text-[9.9px] font-bold">
           TEV: {s.tevTxt || "não selecionada"}
         </summary>
         <div className="mt-1">
@@ -970,7 +970,7 @@ export function GuiaBuscarTodos({
     if (f.tipo === "atb") {
       const arr = (raw as Atb[] | undefined) || [];
       const prev = f.chave === "atbsPrev";
-      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-1"><p className="mb-1 text-[9px] font-bold uppercase text-primary">{f.label}</p>{arr.map((a, j) => <div key={j} className="mb-1 grid grid-cols-2 gap-1"><input defaultValue={prev?a.nome:a.nome.split(' — ')[0]} placeholder="Antibiótico" className="h-6 min-w-0 border bg-background px-1 text-[10px] uppercase" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, nome: e.target.value.toLocaleUpperCase('pt-BR') } : x))}/><input defaultValue={a.data || ''} type="date" title="Data de início" className="h-6 min-w-0 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, data: e.target.value } : x))}/>{prev&&<input defaultValue={a.fim || ''} type="date" title="Data de finalização" className="col-span-2 h-6 border bg-background px-1 text-[9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, fim: e.target.value } : x))}/>}</div>)}<button type="button" className="border px-1 py-0.5 text-[9px]" onClick={() => gravar(n, f.chave, [...arr, { nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' }])}>+ Adicionar</button></div>;
+      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-1"><p className="mb-1 text-[9.9px] font-bold uppercase text-primary">{f.label}</p>{arr.map((a, j) => <div key={j} className="mb-1 grid grid-cols-2 gap-1"><input defaultValue={prev?a.nome:a.nome.split(' — ')[0]} placeholder="Antibiótico" className="h-6 min-w-0 border bg-background px-1 text-[11px] uppercase" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, nome: e.target.value.toLocaleUpperCase('pt-BR') } : x))}/><input defaultValue={a.data || ''} type="date" title="Data de início" className="h-6 min-w-0 border bg-background px-1 text-[9.9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, data: e.target.value } : x))}/>{prev&&<input defaultValue={a.fim || ''} type="date" title="Data de finalização" className="col-span-2 h-6 border bg-background px-1 text-[9.9px]" onBlur={e => gravar(n, f.chave, arr.map((x, k) => k === j ? { ...x, fim: e.target.value } : x))}/>}</div>)}<button type="button" className="border px-1 py-0.5 text-[9.9px]" onClick={() => gravar(n, f.chave, [...arr, { nome: '', data: '', conc: '', vazao: '', fim: '', aprazamento: '' }])}>+ Adicionar</button></div>;
     }
     if (f.tipo === "lab") {
       const parsed = currentLab(s);
@@ -997,14 +997,14 @@ export function GuiaBuscarTodos({
     }
     if (f.tipo === "date") {
       if (f.chave === 'dvaStopData' && !s.dvaStop) return null;
-      return <label key={String(f.chave)} className="flex items-center gap-1 text-[9px] font-semibold"><span className="max-w-[48%] shrink-0 truncate">{f.label}</span><input type="date" defaultValue={typeof raw === 'string' ? raw : ''} onBlur={e => gravar(n, f.chave, e.target.value)} className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9px] font-normal" /></label>;
+      return <label key={String(f.chave)} className="flex items-center gap-1 text-[9.9px] font-semibold"><span className="max-w-[48%] shrink-0 truncate">{f.label}</span><input type="date" defaultValue={typeof raw === 'string' ? raw : ''} onBlur={e => gravar(n, f.chave, e.target.value)} className="h-6 min-w-0 flex-1 border bg-background px-1 text-[9.9px] font-normal" /></label>;
     }
-    if (f.tipo === "json") return <label key={String(f.chave)} className="block min-w-0 text-[9px] font-semibold">{f.label}<textarea rows={1} defaultValue={raw == null ? '' : JSON.stringify(raw)} onBlur={e => { try { gravar(n, f.chave, e.target.value.trim() ? JSON.parse(e.target.value) : {}); } catch { window.alert('JSON inválido em ' + f.label + '.'); } }} className="mt-0.5 min-h-7 w-full border bg-background p-1 font-mono text-[9px] font-normal" /></label>;
+    if (f.tipo === "json") return <label key={String(f.chave)} className="block min-w-0 text-[9.9px] font-semibold">{f.label}<textarea rows={1} defaultValue={raw == null ? '' : JSON.stringify(raw)} onBlur={e => { try { gravar(n, f.chave, e.target.value.trim() ? JSON.parse(e.target.value) : {}); } catch { window.alert('JSON inválido em ' + f.label + '.'); } }} className="mt-0.5 min-h-7 w-full border bg-background p-1 font-mono text-[9.9px] font-normal" /></label>;
     const value = Array.isArray(raw) ? (raw as string[]).join('\n') : typeof raw === 'string' ? raw : '';
     const displayLabel = f.chave === 'svdDebito' ? 'DU' : f.label;
     const periodoDU = f.chave === 'svdDebito' && s.p6Integracoes?.diureseHoras ? ` / ${s.p6Integracoes.diureseHoras}h` : '';
-    if (f.tipo === "linhas") return <label key={String(f.chave)} className="col-span-2 block text-[9px] font-semibold">{displayLabel}<textarea rows={2} defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value ? e.target.value.split('\n') : [])} className="mt-0.5 min-h-9 w-full resize-y border bg-background p-1 text-[10px] font-normal leading-tight" /></label>;
-    return <label key={String(f.chave)} className="flex min-w-0 items-center gap-1 text-[9px] font-semibold"><span className="max-w-[48%] shrink-0 truncate">{displayLabel}{periodoDU}</span><input defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value)} className="h-6 min-w-0 flex-1 border bg-background px-1 text-[10px] font-normal" /></label>;
+    if (f.tipo === "linhas") return <label key={String(f.chave)} className="col-span-2 block text-[9.9px] font-semibold">{displayLabel}<textarea rows={2} defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value ? e.target.value.split('\n') : [])} className="mt-0.5 min-h-9 w-full resize-y border bg-background p-1 text-[11px] font-normal leading-tight" /></label>;
+    return <label key={String(f.chave)} className="flex min-w-0 items-center gap-1 text-[9.9px] font-semibold"><span className="max-w-[48%] shrink-0 truncate">{displayLabel}{periodoDU}</span><input defaultValue={value} onBlur={e => gravar(n, f.chave, e.target.value)} className="h-6 min-w-0 flex-1 border bg-background px-1 text-[11px] font-normal" /></label>;
   };
   if (!aberta || !montado) return null;
   return createPortal(
@@ -1035,8 +1035,8 @@ export function GuiaBuscarTodos({
           .p6-ir-para [data-guia-leito] {overflow: hidden;}
           .p6-ir-para .p6-ir-espelho {overflow-x: clip;}
           .p6-ir-para .p6-ir-espelho * {min-width: 0; box-sizing: border-box;}
-          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="number"] {padding-inline: 2px; font-size: 11px;}
-          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="date"] {padding-inline: 1px; font-size: 10px;}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="number"] {padding-inline: 2px; font-size: calc(11px * var(--p6-font-scale));}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="date"] {padding-inline: 1px; font-size: calc(10px * var(--p6-font-scale));}
           .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho label {overflow-wrap: anywhere;}
           .p6-ir-para [data-guia-topico="sedacao"] .p6-ir-espelho .grid-cols-1 > * {max-width: 100%;}
           .p6-ir-para .p6-ir-espelho textarea {max-width: 100%; resize: vertical;}
@@ -1184,7 +1184,7 @@ export function GuiaBuscarTodos({
           .p6-ir-para [data-guia-topico-botao] {
             min-height: 27px;
             padding: 3px 5px;
-            font-size: 10px;
+            font-size: calc(10px * var(--p6-font-scale));
             line-height: 1.1;
           }
           .p6-ir-para .p6-ir-espelho .space-y-3 > * + *,
@@ -1200,7 +1200,7 @@ export function GuiaBuscarTodos({
             padding: 1px;
           }
           .p6-ir-para [data-guia-leito] > h4 {
-            font-size: 6px;
+            font-size: calc(6px * var(--p6-font-scale));
             line-height: 1.1;
             padding: 2px;
             margin-bottom: 2px;
@@ -1234,7 +1234,7 @@ export function GuiaBuscarTodos({
             border-radius: 4px;
             background: var(--primary);
             color: var(--primary-foreground);
-            font-size: 26px !important;
+            font-size: calc(26px * var(--p6-font-scale)) !important;
             font-weight: 900;
             line-height: 1 !important;
             padding: 2px 4px;
@@ -1262,7 +1262,7 @@ export function GuiaBuscarTodos({
             <h2 className="text-base font-bold leading-tight sm:text-lg">
               IR PARA
             </h2>
-            <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
+            <p className="truncate text-[11px] text-muted-foreground sm:text-xs">
               Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
             </p>
           </div>
@@ -1289,7 +1289,7 @@ export function GuiaBuscarTodos({
                   setModoNavegacao("leitos");
                 }}
                 className={
-                  "min-h-10 border-b-2 border-r-2 border-border/80 px-2 py-2 text-left text-[12px] font-extrabold leading-tight transition hover:border-primary sm:min-h-12 sm:px-3 sm:text-[13px] " +
+                  "min-h-10 border-b-2 border-r-2 border-border/80 px-2 py-2 text-left text-[13.2px] font-extrabold leading-tight transition hover:border-primary sm:min-h-12 sm:px-3 sm:text-[14.3px] " +
                   "bg-background " +
                   (topico?.id === t.id
                     ? "bg-primary text-primary-foreground "
@@ -1308,12 +1308,12 @@ export function GuiaBuscarTodos({
             <strong className="min-w-0 truncate text-xs">{topico.label}</strong>
           </div>}
           {carregando && (
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-[11px] text-muted-foreground">
               Carregando todos os pacientes…
             </p>
           )}
           {erro && (
-            <p role="alert" className="mt-1 text-[10px] text-destructive">
+            <p role="alert" className="mt-1 text-[11px] text-destructive">
               {erro}
             </p>
           )}
@@ -1322,11 +1322,11 @@ export function GuiaBuscarTodos({
               <div className="mb-1 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold sm:text-sm">
                   {topico.label}{" "}
-                  <span className="text-[9px] font-normal text-muted-foreground sm:text-[10px]">
+                  <span className="text-[9.9px] font-normal text-muted-foreground sm:text-[11px]">
                     — todos os leitos
                   </span>
                 </h3>
-                <span className="text-[9px] text-muted-foreground">
+                <span className="text-[9.9px] text-muted-foreground">
                   {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
                 </span>
               </div>

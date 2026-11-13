@@ -19,7 +19,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
 
   return (
     <Section index={8} title="Checkout de Pendências">
-      <p className="text-[9px] text-muted-foreground tabular-nums">
+      <p className="text-[9.9px] text-muted-foreground tabular-nums">
         {feitos} de {itens.length} concluídas
       </p>
       <ul className="grid grid-cols-3 gap-1 items-start [&>li]:min-w-0">
@@ -41,9 +41,9 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                   <XCircle className="mt-0.5 size-3 shrink-0 text-destructive" aria-hidden="true" />
                 )}
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[9px] font-semibold leading-tight break-words">{item.titulo}</span>
-                  {item.detalhe && <span className="text-[8px] text-muted-foreground">{item.detalhe}</span>}
-                  <span className={cn('text-[9px] font-semibold', ok ? 'text-success' : 'text-destructive')}>
+                  <span className="text-[9.9px] font-semibold leading-tight break-words">{item.titulo}</span>
+                  {item.detalhe && <span className="text-[8.8px] text-muted-foreground">{item.detalhe}</span>}
+                  <span className={cn('text-[9.9px] font-semibold', ok ? 'text-success' : 'text-destructive')}>
                     {ok ? 'Pendência sanada' : 'Aguarda pendência'}
                   </span>
                 </div>
@@ -51,14 +51,14 @@ export function Checkout({ s, update, hoje }: SectionProps) {
 
               {pedindo ? (
                 <div className="flex flex-col gap-1 rounded-md border border-warning/40 bg-warning/15 p-1.5">
-                  <p className="text-[9px] font-medium text-warning-foreground">
+                  <p className="text-[9.9px] font-medium text-warning-foreground">
                     {ok ? `Reabrir "${item.titulo}"?` : `Confirma que "${item.titulo}" foi realizada?`}
                   </p>
                   <div className="flex gap-1">
                     <button
                       type="button"
                       onClick={() => setConfirmando(null)}
-                      className="h-8 flex-1 rounded-md border border-border bg-card text-[9px] font-medium"
+                      className="h-8 flex-1 rounded-md border border-border bg-card text-[9.9px] font-medium"
                     >
                       Cancelar
                     </button>
@@ -66,7 +66,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                       type="button"
                       onClick={() => marcar(item.id, !ok)}
                       className={cn(
-                        'min-h-7 flex-1 rounded-md text-[9px] font-semibold text-white',
+                        'min-h-7 flex-1 rounded-md text-[9.9px] font-semibold text-white',
                         ok ? 'bg-destructive' : 'bg-success',
                       )}
                     >
@@ -79,7 +79,7 @@ export function Checkout({ s, update, hoje }: SectionProps) {
                   type="button"
                   onClick={() => setConfirmando(item.id)}
                   className={cn(
-                    'min-h-7 rounded px-0.5 py-1 text-[8px] leading-tight font-semibold',
+                    'min-h-7 rounded px-0.5 py-1 text-[8.8px] leading-tight font-semibold',
                     ok
                       ? 'border border-border bg-card text-muted-foreground'
                       : 'bg-primary text-primary-foreground',

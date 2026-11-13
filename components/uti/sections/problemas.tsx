@@ -27,7 +27,7 @@ import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
 import { CondutasEditor } from '../condutas-editor'
 
 const AutoTag = () => (
-  <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+  <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
     auto
   </span>
 )
@@ -62,22 +62,39 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
       </div>
 
 
-      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{avaliacoes.map(registro=><button type="button" key={registro.id} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(registro)}><strong className="block truncate">{registro.especialidade}</strong><span className="block truncate text-[10px] text-muted-foreground">{registro.data||'Sem data'} · {registro.conduta||'Parecer não preenchido'}</span></button>)}{confirmadas.map(nome=><button type="button" key={'legado-'+nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir({id:nome,especialidade:nome,legado:true,...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Parecer não preenchido'}</span></button>)}</div>
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{avaliacoes.map(registro=><button type="button" key={registro.id} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(registro)}><strong className="block truncate">{registro.especialidade}</strong><span className="block truncate text-[11px] text-muted-foreground">{registro.data||'Sem data'} · {registro.conduta||'Parecer não preenchido'}</span></button>)}{confirmadas.map(nome=><button type="button" key={'legado-'+nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir({id:nome,especialidade:nome,legado:true,...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}><strong className="block truncate">{nome}</strong><span className="block truncate text-[11px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Parecer não preenchido'}</span></button>)}</div>
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
         {avaliacoes.some(item=>item.id===edit.id&&item.origem==='importacao-prontuario')&&<p className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Importado do prontuário. Confira o texto e confirme a avaliação.</p>}
-        <div className="flex min-w-0 items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong><label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label></div>
+        <div className="flex min-w-0 items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong><label className="flex shrink-0 flex-col gap-0.5 text-[11px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label></div>
         <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Avaliação / recomendações<textarea aria-label="Avaliação e recomendações do especialista" value={rascunho.conduta} onChange={e=>setRascunho(v=>({...v,conduta:e.target.value}))} placeholder="Descreva a avaliação..." rows={8} className="min-h-48 w-full resize-y rounded-md border border-input bg-background px-2 py-2 text-sm font-normal leading-relaxed"/></label>
         <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={!rascunho.conduta.trim()} onClick={()=>{const atual=edit;const novo={id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao};update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});setEdit(null)}}>Confirmar</button>
         <button type="button" className="rounded border px-3 py-1.5" onClick={()=>setEdit(null)}>Cancelar</button>
         {(avaliacoes.some(item=>item.id===edit.id)||edit.legado)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const atual=edit;update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];const detalhes={...(st.avaliacaoPreviaDetalhes||{})};if(atual.legado)delete detalhes[atual.especialidade];return {...st,avaliacoesEspecialistasP6:extras.filter(item=>item.id!==atual.id),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:detalhes,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+atual.especialidade)} as LeitoState});setEdit(null)}}>Excluir</button>}</div>
       </div>}
-      <p className="text-[10px] text-muted-foreground">Somente avaliações realizadas. Registre solicitações e avaliações pendentes em Pendências.</p>
+      <p className="text-[11px] text-muted-foreground">Somente avaliações realizadas. Registre solicitações e avaliações pendentes em Pendências.</p>
     </div>
   </Section>
 }
 
 export function Pendencias({ s, set, update, hoje }: SectionProps) {
   const [textoPendencia,setTextoPendencia]=useState('')
+  const [dataPendencia,setDataPendencia]=useState('')
+
+  function adicionarPendencia() {
+    const texto = textoPendencia.trim()
+    if (!texto) return
+    const nome = /^aguard(?:a|ando)\b/i.test(texto) ? texto : 'Aguarda ' + texto
+    const pendencia = {
+      id: crypto.randomUUID(),
+      nome: nome.toLocaleUpperCase('pt-BR'),
+      detalhe: '',
+      prazo: dataPendencia,
+      status: 'Pendente',
+    }
+    update(atual => ({ ...atual, p6Pendencias: [...(atual.p6Pendencias || []), pendencia] }))
+    setTextoPendencia('')
+    setDataPendencia('')
+  }
   const sugestoes=['Laudo de TC de crânio','Laudo de TC de tórax','Laudo de TC de abdome','Laudo de RX de tórax','Laudo de ecocardiograma','Resultado de hemocultura','Resultado de urocultura','Resultado de cultura de secreção traqueal','Resultado de antibiograma','Resultado de gasometria','Resultado de lactato','Coleta de hemocultura','Coleta de urocultura','Coleta de cultura de secreção traqueal','Exame de imagem','Tomografia de crânio','Ecocardiograma','Avaliação da nefrologia','Reavaliação da nefrologia','Avaliação da infectologia','Avaliação da cardiologia','Avaliação da neurologia','Avaliação da neurocirurgia','Avaliação da cirurgia geral','Avaliação de cuidados paliativos','Parecer de especialista','Realização de traqueostomia','Realização de hemodiálise','Realização de broncoscopia','Realização de endoscopia','Agendamento de ecocardiograma','Agendamento de traqueostomia','Agendamento de TC','Início de antibioticoterapia','Ajuste de antibioticoterapia','Descalonamento de ATB','Início de protocolo de morte encefálica','Protocolo de sepse','Conferência familiar','Reunião familiar','Discussão de paliatividade','Definição de metas de cuidado','Consentimento familiar','Teste de respiração espontânea','Extubação','Desmame de sedação','Desmame de DVA','Transferência para enfermaria','Vaga de enfermaria','Transfusão de hemocomponentes','Retirada de CVC','Troca de cateter de hemodiálise']
 
   const opcoes:Record<string,string[]> = {
@@ -240,13 +257,19 @@ export function Pendencias({ s, set, update, hoje }: SectionProps) {
       <div className="rounded-md border border-border p-2 space-y-2 text-xs">
         {automaticasP6.filter(p=>p.origem!=="registro").map(p=><div key={p.id} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold">{p.nome}</div>)}
         <div className="space-y-1 rounded border border-border/70 p-2">
-          <strong className="text-[11px]">Adicionar pendência</strong>
-          <div className="grid grid-cols-1 items-end gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <Field label="Pendência (digite para ver sugestões)"><AutoCompleteInput value={textoPendencia} onChange={setTextoPendencia} options={sugestoesPendencia} placeholder="Ex.: laudo de TC, reavaliação da neurologia" ariaLabel="Nova pendência" /></Field>
-            <button type="button" disabled={!textoPendencia.trim()} className="h-10 rounded-md bg-emerald-600 px-4 py-2 font-extrabold text-white shadow-sm disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:crypto.randomUUID(),nome:textoPendencia.trim().toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]});setTextoPendencia('')}}>💾 ADICIONAR</button>
+          <strong className="text-[12.1px]">Adicionar pendência</strong>
+          <div className="flex flex-wrap items-end gap-1.5">
+            <Field label="Pendência (digite para ver sugestões)" className="min-w-48 flex-1">
+              <AutoCompleteInput value={textoPendencia} onChange={setTextoPendencia} options={sugestoesPendencia} placeholder="Ex.: resultado de hemocultura, traqueostomia" ariaLabel="Nova pendência" />
+            </Field>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="font-semibold">Data da pendência (opcional)</span>
+              <TextInput type="date" value={dataPendencia} onChange={setDataPendencia} />
+            </label>
+            <button type="button" disabled={!textoPendencia.trim()} className="h-10 rounded-md bg-emerald-600 px-4 py-2 font-extrabold text-white shadow-sm disabled:opacity-40" onClick={adicionarPendencia}>💾 ADICIONAR</button>
           </div>
         </div>
-        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map((p,i)=><details key={p.id} className={`rounded border p-2 ${i%2===0?'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20':'border-border bg-card'}`}><summary className="cursor-pointer text-sm font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
+        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map((p,i)=><details key={p.id} className={`rounded border p-2 ${i%2===0?'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20':'border-border bg-card'}`}><summary className="cursor-pointer text-sm font-semibold">{p.nome}{p.prazo && ' · '+formatBR(p.prazo)} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Qual pendência?"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><label className="flex min-w-0 flex-col gap-1"><span className="font-semibold">Data da pendência (opcional)</span><TextInput type="date" value={p.prazo || ''} onChange={v=>update(atual=>({...atual,p6Pendencias:(atual.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)}))}/></label><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
       </div>
     </Section>
   )
@@ -300,7 +323,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
                   </Checkbox>
               </div>
               {ativo && p.k === 'dva' && (
-                <div role="alert" className="rounded-md border border-amber-500 bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-950">CONSIDERAR SUSPENSÃO DA DIETA — avaliar estabilidade hemodinâmica e indicação clínica.</div>
+                <div role="alert" className="rounded-md border border-amber-500 bg-amber-100 px-2 py-1 text-[12.1px] font-bold text-amber-950">CONSIDERAR SUSPENSÃO DA DIETA — avaliar estabilidade hemodinâmica e indicação clínica.</div>
               )}
               {ativo && p.k === 'lesao_pressao' && (
                 <div className="grid grid-cols-2 gap-1.5">
@@ -315,7 +338,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
               </div>}
               {ativo && alerta && (
                 <div className="pb-2 pl-8">
-                  <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
+                  <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[12.1px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
                     {alerta}
                   </div>
                 </div>
@@ -365,12 +388,12 @@ export function Metas({ s, update }: SectionProps) {
       {planos.map((raw,i)=>{const m=normalizar(raw);return <details key={m.id} className="rounded-md border border-emerald-700/25 bg-emerald-50/40 p-2 dark:bg-emerald-950/15">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{m.descricao||`Plano de cuidado ${i+1}`}</span><span className="rounded-full bg-emerald-700/10 px-2 py-1">{m.status}</span></summary>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <label className="text-[11px] font-medium">Área<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.categoria} onChange={e=>alterar(m.id,{categoria:e.target.value})}>{['Clínica','Ventilatória','Hemodinâmica','Neurológica','Infecciosa','Renal','Nutricional','Mobilidade','Alta / transição','Outra'].map(x=><option key={x}>{x}</option>)}</select></label>
-          <label className="text-[11px] font-medium">Status<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.status} onChange={e=>alterar(m.id,{status:e.target.value as MetaP6Status})}>{status.map(x=><option key={x}>{x}</option>)}</select></label>
-          <label className="col-span-2 text-[11px] font-medium">Necessidade / problema prioritário<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={2} value={m.descricao} onChange={e=>alterar(m.id,{descricao:e.target.value})} placeholder="Problema ou necessidade atual"/></label>
-          <label className="col-span-2 text-[11px] font-medium">Plano de cuidado / ações<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={2} value={m.plano||''} onChange={e=>alterar(m.id,{plano:e.target.value})} placeholder="Ações acordadas pela equipe para este cuidado"/></label>
-          <label className="text-[11px] font-medium">Reavaliar em<input type="date" className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.prazo||''} onChange={e=>alterar(m.id,{prazo:e.target.value})}/></label>
-          <label className="text-[11px] font-medium">Evolução do plantão<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={1} value={m.observacoes||''} onChange={e=>alterar(m.id,{observacoes:e.target.value})} placeholder="Atualização breve"/></label>
+          <label className="text-[12.1px] font-medium">Área<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.categoria} onChange={e=>alterar(m.id,{categoria:e.target.value})}>{['Clínica','Ventilatória','Hemodinâmica','Neurológica','Infecciosa','Renal','Nutricional','Mobilidade','Alta / transição','Outra'].map(x=><option key={x}>{x}</option>)}</select></label>
+          <label className="text-[12.1px] font-medium">Status<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.status} onChange={e=>alterar(m.id,{status:e.target.value as MetaP6Status})}>{status.map(x=><option key={x}>{x}</option>)}</select></label>
+          <label className="col-span-2 text-[12.1px] font-medium">Necessidade / problema prioritário<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={2} value={m.descricao} onChange={e=>alterar(m.id,{descricao:e.target.value})} placeholder="Problema ou necessidade atual"/></label>
+          <label className="col-span-2 text-[12.1px] font-medium">Plano de cuidado / ações<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={2} value={m.plano||''} onChange={e=>alterar(m.id,{plano:e.target.value})} placeholder="Ações acordadas pela equipe para este cuidado"/></label>
+          <label className="text-[12.1px] font-medium">Reavaliar em<input type="date" className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.prazo||''} onChange={e=>alterar(m.id,{prazo:e.target.value})}/></label>
+          <label className="text-[12.1px] font-medium">Evolução do plantão<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={1} value={m.observacoes||''} onChange={e=>alterar(m.id,{observacoes:e.target.value})} placeholder="Atualização breve"/></label>
         </div>
         <button type="button" className="mt-2 rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir plano</button>
       </details>})}

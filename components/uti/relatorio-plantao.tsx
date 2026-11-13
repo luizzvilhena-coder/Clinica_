@@ -146,7 +146,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
   if(!anterior||(v.data||'')>=(anterior.data||''))porEspecialidade.set(chave,v)
  }
  const especialistas=[...porEspecialidade.values()].map(v=>[v.especialidade,v.data?dataExt(v.data):'',v.conduta?.trim()].filter(Boolean).join(' — '))
- const pend=pendenciasVisiveisP6(s).map(p=>[p.nome,p.detalhe?.trim(),p.prazo?'Prazo: '+dataExt(p.prazo):''].filter(Boolean).join(' — '))
+ const pend=pendenciasVisiveisP6(s).map(p=>[p.nome,p.detalhe?.trim(),p.prazo?(p.origem==='registro'?'Data: ':'Prazo: ')+dataExt(p.prazo):''].filter(Boolean).join(' — '))
  const metas=[...(s.metas||[]).filter(Boolean),...(s.metasHistoricoP6||[]).map(m=>[m.categoria,m.descricao,m.status?'Status: '+m.status:'',m.indicador?'Indicador: '+m.indicador:'',m.alvo?'Alvo: '+m.alvo+(m.unidade?' '+m.unidade:''):'',m.valorAtual?'Atual: '+m.valorAtual+(m.unidade?' '+m.unidade:''):'',m.prazo?'Reavaliar: '+dataExt(m.prazo):'',m.plano,m.observacoes].filter(Boolean).join(' — ')).filter(Boolean)]
   const atb=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.data?'D1 '+dataExt(a.data):'',a.fim?'DF '+dataExt(a.fim):''].filter(Boolean).join(' — ')):[]
  const prev=s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>`${a.nome}${a.data?' — D1 '+dataExt(a.data):''}${a.fim?' — DF '+dataExt(a.fim):''}`):[]

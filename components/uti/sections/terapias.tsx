@@ -237,7 +237,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
                 <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
                 {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança. Conferir preparo e protocolo institucional.</Alert>}
-                <span className="block text-[10px] text-muted-foreground">Conferir concentração final, unidades e protocolo institucional.</span>
+                <span className="block text-[11px] text-muted-foreground">Conferir concentração final, unidades e protocolo institucional.</span>
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
               </div>}
             </div>
@@ -284,7 +284,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
         {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
-          {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
+          {pendenciasSedo.length>0&&<p className="text-[11px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <select aria-label="Selecionar sedativo" className="min-w-0 rounded border bg-background p-2 text-xs" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
             <button type="button" disabled={!sedSelecionado} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...p.sedo[sedSelecionado],on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
@@ -301,7 +301,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
             return <div key={f.k} className={(sedAberto===f.k?'col-span-2 ':'')+'min-w-0 rounded-lg border-2 border-violet-300 bg-violet-50 p-2.5 shadow-sm dark:border-violet-800 dark:bg-violet-950/40'}>
               <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
-              {sed.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {sed.textoImportado}</p>}{sedAberto===f.k&&<div className="mt-2 space-y-2">
+              {sed.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[11px] text-muted-foreground">Registro de origem: {sed.textoImportado}</p>}{sedAberto===f.k&&<div className="mt-2 space-y-2">
                 <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                   <Field label="Vazão (mL/h)"><TextInput type="number" value={sed.vazao} onChange={vazao=>setSed({vazao})}/></Field>
                   <Field label={f.k==='midazolam'?'Concentração final (mg/mL)':'Concentração final (mcg/mL)'}><TextInput type="number" value={sed.conc||''} onChange={conc=>setSed({conc})}/></Field>
@@ -310,7 +310,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
                 {rate!==null&&<Result>Vazão calculada: {rate.toFixed(2)} mL/h</Result>}
                 {actual!==null&&<Result>Dose na vazão informada: {actual.toFixed(3)} {cfg.unit}</Result>}
                 {cfg&&(target>cfg.max||(actual!==null&&actual>cfg.max))&&<Alert tone="danger">Dose acima da faixa de referência. Conferir indicação, diluição e protocolo.</Alert>}
-                <span className="block text-[10px] text-muted-foreground">Conferir unidade, preparo e protocolo institucional.</span>
+                <span className="block text-[11px] text-muted-foreground">Conferir unidade, preparo e protocolo institucional.</span>
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setSedAberto('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setSed({on:false});setSedAberto('')}}>Remover</button></div>
               </div>}
             </div>

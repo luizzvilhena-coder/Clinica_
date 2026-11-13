@@ -103,7 +103,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [buscaIndex,setBuscaIndex]=useState(0)
   const [topicosColunas,setTopicosColunas]=useState<1|2|3|4>(3)
   const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
-  const mobileBadges=(id:string)=>{const items=mobileTopicSummaries?.[id]||[];const colors:Record<string,string>={sedacao:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',dva:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',dispositivos:'border-yellow-300 bg-yellow-100 text-yellow-950 dark:border-yellow-700 dark:bg-yellow-950/70 dark:text-yellow-100',dieta:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',atb:'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',oxigenio:'border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100',saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100'};return items.length?<span className="ml-2 inline-flex max-w-full flex-wrap gap-1 align-middle lg:hidden">{items.map((item,i)=><span key={id+'-mobile-summary-'+i} className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${colors[item.kind]||'border-primary/30 bg-primary/10 text-primary'}`}>{item.label}</span>)}</span>:null}
+  const mobileBadges=(id:string)=>{const items=mobileTopicSummaries?.[id]||[];const colors:Record<string,string>={sedacao:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',dva:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',dispositivos:'border-yellow-300 bg-yellow-100 text-yellow-950 dark:border-yellow-700 dark:bg-yellow-950/70 dark:text-yellow-100',dieta:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',atb:'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',oxigenio:'border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100',saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100'};return items.length?<span className="ml-2 inline-flex max-w-full flex-wrap gap-1 align-middle lg:hidden">{items.map((item,i)=><span key={id+'-mobile-summary-'+i} className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-tight ${colors[item.kind]||'border-primary/30 bg-primary/10 text-primary'}`}>{item.label}</span>)}</span>:null}
   const closeCascade = useCallback(() => {
     if (!open) return
     if (seletorTopicos) { setSeletorTopicos(false); return }
@@ -187,7 +187,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
       const index=topics.indexOf(topic)
       if(index<0)return
-      const cols=topicosColunas
+      const cols=getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length
       const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='ArrowDown'?cols:-cols
       const next=Math.max(0,Math.min(topics.length-1,index+delta))
       if(next===index)return
@@ -198,7 +198,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     }
     root.addEventListener('keydown',navegarTopicos,true)
     return()=>root.removeEventListener('keydown',navegarTopicos,true)
-  },[open,numero,topicosColunas])
+  },[open,numero])
   // Abrir um leito não deve reabrir automaticamente o último tópico usado.
   // A abertura de tópicos fica explícita pelo clique, Ir para ou navegação.
   useEffect(()=>{
@@ -897,21 +897,21 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </span>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
             <span className="truncate text-lg font-extrabold tracking-wide sm:text-xl">{primeiroNome||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
-            <span className={cn('truncate text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+            <span className={cn('truncate text-[11px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}{setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="ml-1 rounded bg-red-600 px-1 py-0.5 font-extrabold text-white">⚠ Preencher SAPS 3</span>}
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
-            <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
-            {syncStatus==='erro'&&<button type="button" title={syncErro||'Falha ao salvar'} aria-label="Ver motivo da falha e tentar novamente" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white" onClick={()=>{window.alert('LEITO '+String(numero).padStart(2,'0')+' — NÃO SALVO\\n\\n'+(syncErro||'Falha de comunicação com o banco. Dados locais preservados.')+'\\n\\nO aplicativo tentará salvar novamente. Não feche esta aba.');void sincronizarLeito()}}>!</button>}
-            {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
-            {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}
-            {trocaAtb&&<span title="Troca de antibiótico" aria-label="Troca de antibiótico" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">A</span>}
+            <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9.9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
+            {syncStatus==='erro'&&<button type="button" title={syncErro||'Falha ao salvar'} aria-label="Ver motivo da falha e tentar novamente" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9.9px] font-bold text-white" onClick={()=>{window.alert('LEITO '+String(numero).padStart(2,'0')+' — NÃO SALVO\\n\\n'+(syncErro||'Falha de comunicação com o banco. Dados locais preservados.')+'\\n\\nO aplicativo tentará salvar novamente. Não feche esta aba.');void sincronizarLeito()}}>!</button>}
+            {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8.8px] font-bold text-white">S</span>}
+            {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8.8px] font-bold text-white">P</span>}
+            {trocaAtb&&<span title="Troca de antibiótico" aria-label="Troca de antibiótico" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8.8px] font-bold text-white">A</span>}
           </span>
           {ativos > 0 && (
             <span
               className={cn(
-                'rounded-full px-1.5 py-0.5 text-[9px] font-semibold tabular-nums sm:px-2 sm:text-[11px]',
+                'rounded-full px-1.5 py-0.5 text-[9.9px] font-semibold tabular-nums sm:px-2 sm:text-[12.1px]',
                 open ? 'bg-primary-foreground/20' : 'bg-warning/20 text-warning-foreground',
               )}
             >
@@ -926,21 +926,21 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       </h2>
 
       <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
-        <div className="mb-2 grid grid-cols-2 items-stretch gap-1.5">
-          <div className="p6-topic-layout flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1"><strong className="text-[9px] font-extrabold">Tópicos:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COL."}</button>)}</div>          <div className="p6-leito-jumpbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1">
-            <span className="shrink-0 text-[9px] font-semibold text-muted-foreground">Ir para leito:</span>
+        <div className="mb-2 hidden grid-cols-2 items-stretch gap-1.5 lg:grid">
+          <div className="p6-topic-layout flex min-w-0 flex-wrap items-center gap-1 rounded-md border border-primary/30 bg-primary/5 p-1"><strong className="text-[9.9px] font-extrabold">Tópicos:</strong>{([1,2,3,4] as const).map(n=><button key={n} type="button" onClick={()=>setTopicosColunas(n)} className={cn("h-7 rounded-md border px-1.5 py-0.5 text-[11px] font-extrabold",topicosColunas===n?"bg-primary text-primary-foreground":"bg-card text-primary")}>{n===1?"VERTICAL":n+" COL."}</button>)}</div>          <div className="p6-leito-jumpbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-md border bg-muted/40 p-1">
+            <span className="shrink-0 text-[9.9px] font-semibold text-muted-foreground">Ir para leito:</span>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <button key={n} type="button" className="p6-leito-jump h-7 min-w-7 shrink-0 rounded-md border border-primary/40 bg-card px-1 text-[10px] font-extrabold tracking-wider" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
+              <button key={n} type="button" className="p6-leito-jump h-7 min-w-7 shrink-0 rounded-md border border-primary/40 bg-card px-1 text-[11px] font-extrabold tracking-wider" onClick={() => onJump ? onJump(n) : document.getElementById('leito-'+n)?.scrollIntoView({behavior:'smooth',block:'start'})}>{n}</button>
             ))}
           </div>
 
         </div>
         <div className="p6-history-panel w-full min-w-0 mb-2 rounded-md border p-2 text-xs">
           <div className="p6-patient-actions grid grid-cols-2 gap-2">
-            <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
-            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>
-            <button type="button" disabled={historicoCarregando} onClick={() => { if(acaoPainel==='historico'){setAcaoPainel(null);return} setAcaoPainel('historico');void consultarHistorico() }} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-600/30 bg-sky-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Consultar histórico</span></button>
-            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6M10 17h6"/></svg><span>Admissão completa</span></button>
+            <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[12.1px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
+            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[12.1px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>
+            <button type="button" disabled={historicoCarregando} onClick={() => { if(acaoPainel==='historico'){setAcaoPainel(null);return} setAcaoPainel('historico');void consultarHistorico() }} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-600/30 bg-sky-600 px-2 py-2 text-center text-[12.1px] font-bold !not-italic !text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Consultar histórico</span></button>
+            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[12.1px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6M10 17h6"/></svg><span>Admissão completa</span></button>
           </div>
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
@@ -999,9 +999,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         </div>
 
         <div className="mb-2 grid grid-cols-3 gap-1.5">
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{const el=document.getElementById(`leito-${numero}-topico-2`) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Identificação</button>
-          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[10px] font-semibold" onClick={()=>{toggle();window.setTimeout(()=>document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Retrair leito</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[11px] font-semibold" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>↑ Topo da página</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[11px] font-semibold" onClick={()=>{const el=document.getElementById(`leito-${numero}-topico-2`) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}}>↑ Identificação</button>
+          <button type="button" className="rounded-md border bg-card px-1 py-2 text-[11px] font-semibold" onClick={()=>{toggle();window.setTimeout(()=>document.getElementById(`leito-${numero}`)?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Retrair leito</button>
         </div>
         <button
           type="button"
