@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import {
   CVC_LOCAIS,
   DIETAS,
@@ -335,6 +335,7 @@ export function GuiaBuscarTodos({
   hoje,
   hospital = "",
   profissional = "",
+  escala = 100,
 }: {
   aberta: boolean;
   onFechar: () => void;
@@ -343,6 +344,7 @@ export function GuiaBuscarTodos({
   hoje: string;
   hospital?: string;
   profissional?: string;
+  escala?: number;
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
     [topico, setTopico] = useState<Topic>(TOPICS[0]),
@@ -1012,7 +1014,7 @@ export function GuiaBuscarTodos({
       className={
         "p6-ir-para " +
         (paleta === "azul" ? "p6-ir-para-azul " : "p6-ir-para-turquesa ") +
-        "fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4"
+        "fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-1.5 sm:p-3"
       }
       onClick={onFechar}
     >
@@ -1240,6 +1242,62 @@ export function GuiaBuscarTodos({
             padding: 2px 4px;
           }
         }
+
+        /* Só a janela Resumo por tópico: mesma linguagem compacta dos atalhos.
+           As transformações de maiúsculas são exclusivamente visuais. */
+        .p6-resumo-topicos-dialog {
+          font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+          font-size: var(--p6-rt-text, 11px);
+          line-height: 1.25;
+          -webkit-text-size-adjust: 100%;
+          text-size-adjust: 100%;
+        }
+        .p6-resumo-topicos-dialog > header h2 {font-size: var(--p6-rt-title, 13px) !important; line-height: 1.16 !important;}
+        .p6-resumo-topicos-dialog > header p {font-size: var(--p6-rt-caption, 10px) !important; line-height: 1.2 !important;}
+        .p6-resumo-topicos-dialog > header button {font-size: var(--p6-rt-caption, 10px) !important;}
+        .p6-resumo-topicos-dialog [data-guia-topico-botao] {
+          font-size: var(--p6-rt-text, 11px) !important;
+          min-height: 31px !important;
+          padding: 5px 9px !important;
+          border-width: 0 1px 1px 0 !important;
+          letter-spacing: .02em;
+        }
+        .p6-resumo-topicos-dialog [data-guia-leito] {
+          border-width: 1px !important;
+          border-radius: .4rem !important;
+          padding: 4px !important;
+        }
+        .p6-resumo-topicos-dialog [data-guia-leito] > .p6-ir-leito-cabecalho > h4 {
+          font-size: var(--p6-rt-caption, 10px) !important;
+          line-height: 1.15 !important;
+          text-transform: uppercase;
+          letter-spacing: .015em;
+        }
+        .p6-resumo-topicos-dialog .p6-ir-leito-numero-esquerda,
+        .p6-resumo-topicos-dialog .p6-ir-leito-numero-direita {
+          width: 35px !important;
+          height: 27px !important;
+          font-size: 18px !important;
+          font-weight: 800 !important;
+          border-radius: 4px !important;
+        }
+        .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
+          font-size: var(--p6-rt-text, 11px) !important;
+          line-height: 1.25 !important;
+          padding: 5px 7px !important;
+          text-transform: uppercase;
+        }
+        .p6-resumo-topicos-dialog [data-guia-topico] > div > h3,
+        .p6-resumo-topicos-dialog [data-guia-topico] h4 {
+          text-transform: uppercase;
+        }
+        .p6-resumo-topicos-dialog .p6-ir-espelho :is(label,button,summary) {
+          text-transform: uppercase;
+        }
+        .p6-resumo-topicos-dialog footer button {
+          font-size: var(--p6-rt-text, 11px) !important;
+          line-height: 1.2 !important;
+        }
       `}</style>
       <section
         ref={dialogRef}
@@ -1247,19 +1305,22 @@ export function GuiaBuscarTodos({
         role="dialog"
         aria-modal="true"
         aria-label="Resumo por tópico em todos os leitos"
-        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col overflow-hidden rounded-lg border-2 border-border/90 bg-card shadow-2xl"
+        className="p6-resumo-topicos-dialog flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
         style={{
-          width: "calc(100vw - 2rem)",
-          height: "calc(100dvh - 2rem)",
+          width: "calc(100vw - 0.75rem)",
+          height: "calc(100dvh - 0.75rem)",
           maxWidth: "none",
           maxHeight: "none",
-        }}
+          "--p6-rt-text": Math.max(10, Math.min(13, Math.round(17*escala/100)))+"px",
+          "--p6-rt-title": Math.max(12, Math.min(16, Math.round(21*escala/100)))+"px",
+          "--p6-rt-caption": Math.max(9, Math.min(11, Math.round(14*escala/100)))+"px",
+        } as CSSProperties}
         data-ir-para-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex items-center justify-between gap-2 border-b-2 border-border/90 px-2 py-1 sm:px-4 sm:py-2">
+        <header className="flex items-center justify-between gap-2 border-b border-primary/25 bg-primary/5 px-2.5 py-1.5 sm:px-4 sm:py-2">
           <div className="min-w-0">
-            <h2 className="text-base font-bold leading-tight sm:text-lg">
+            <h2 className="text-sm font-extrabold uppercase tracking-wide leading-tight text-primary">
               Resumo por tópico
             </h2>
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
@@ -1269,13 +1330,13 @@ export function GuiaBuscarTodos({
           <button
             type="button"
             onClick={onFechar}
-            className="shrink-0 border-2 border-border px-2 py-1 text-xs"
+            className="shrink-0 rounded-md border border-primary/30 bg-background px-2.5 py-1.5 text-xs font-bold uppercase text-primary"
           >
             Fechar
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-1 sm:p-1.5">
-          {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 border-l-2 border-t-2 border-border/80">
+          {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
             {topics.map((t, i) => (
               <button
                 key={t.id}
@@ -1289,7 +1350,7 @@ export function GuiaBuscarTodos({
                   setModoNavegacao("leitos");
                 }}
                 className={
-                  "min-h-10 border-b-2 border-r-2 border-border/80 px-2 py-2 text-left text-[12px] font-extrabold leading-tight transition hover:border-primary sm:min-h-12 sm:px-3 sm:text-[13px] " +
+                  "min-h-8 border-b border-r border-border/70 px-2.5 py-1.5 text-left text-[11px] font-bold uppercase leading-tight transition hover:border-primary hover:bg-primary/5 sm:min-h-9 sm:px-3 sm:text-xs " +
                   "bg-background " +
                   (topico?.id === t.id
                     ? "bg-primary text-primary-foreground "
@@ -1303,9 +1364,9 @@ export function GuiaBuscarTodos({
               </button>
             ))}
           </div>}
-          {topicoSelecionado && <div className="sticky top-0 z-20 mb-1 flex min-h-9 items-center gap-2 border-b border-border bg-card/95 py-1">
-            <button type="button" onClick={()=>{setTopicoSelecionado(false);setModoNavegacao("topicos")}} className="shrink-0 rounded border border-primary px-3 py-1 text-xs font-bold text-primary">← Voltar aos tópicos</button>
-            <strong className="min-w-0 truncate text-xs">{topico.label}</strong>
+          {topicoSelecionado && <div className="sticky top-0 z-20 mb-1 flex min-h-8 items-center gap-2 border-b border-primary/20 bg-card/95 py-1">
+            <button type="button" onClick={()=>{setTopicoSelecionado(false);setModoNavegacao("topicos")}} className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-[11px] font-bold uppercase text-primary">← Voltar aos tópicos</button>
+            <strong className="min-w-0 truncate text-xs uppercase text-primary">{topico.label}</strong>
           </div>}
           {carregando && (
             <p className="mt-1 text-[10px] text-muted-foreground">
@@ -1320,7 +1381,7 @@ export function GuiaBuscarTodos({
           {topicoSelecionado && topico && (
             <div className="mt-1">
               <div className="mb-1 flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold sm:text-sm">
+                <h3 className="text-xs font-extrabold uppercase tracking-wide text-primary">
                   {topico.label}{" "}
                   <span className="text-[9px] font-normal text-muted-foreground sm:text-[10px]">
                     — todos os leitos
@@ -1346,7 +1407,7 @@ export function GuiaBuscarTodos({
                       data-guia-leito={n}
                       key={n}
                       className={
-                        "min-w-0 rounded-md border-[3px] p-1 shadow-sm sm:p-1.5 " +
+                        "min-w-0 rounded-lg border p-1 shadow-sm sm:p-1.5 " +
                         tone +
                         " " +
                         edge +
@@ -1360,7 +1421,7 @@ export function GuiaBuscarTodos({
                         <span className="p6-ir-leito-numero-esquerda" aria-label={`Leito ${String(n).padStart(2, "0")}`}>
                           {String(n).padStart(2, "0")}
                         </span>
-                        <h4 className="mb-1 truncate rounded-sm border-b-2 border-current/30 bg-background/75 px-1 py-1 text-xs font-extrabold sm:text-sm">
+                        <h4 className="mb-1 truncate rounded-sm border-b border-current/20 bg-background/75 px-1 py-1 text-xs font-extrabold uppercase tracking-wide sm:text-sm">
                           {s?.nomeCompleto || s?.iniciais || "Leito livre"}
                         </h4>
                         <span className="p6-ir-leito-numero-direita" aria-hidden="true">
@@ -1368,7 +1429,7 @@ export function GuiaBuscarTodos({
                         </span>
                       </div>
                       <details key={topico.id+'-'+n} className="min-w-0">
-                        <summary className="cursor-pointer rounded border bg-background/80 px-2 py-1 text-xs font-semibold line-clamp-2 break-words">
+                        <summary className="cursor-pointer rounded border border-border/70 bg-background/80 px-2 py-1 text-xs font-medium leading-snug line-clamp-2 break-words">
                           {s?resumoTopico(s,topico):'Não informado'}
                         </summary>
                         {s && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
@@ -1379,9 +1440,9 @@ export function GuiaBuscarTodos({
               </div>
             </div>
           )}
-          <footer className="mt-3 border-t-2 border-border/80 bg-card px-2 py-3">
+          <footer className="mt-2 border-t border-primary/20 bg-card px-2 py-2">
 
-          <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-2 border-primary bg-background px-4 text-sm font-bold text-primary">
+          <button type="button" onClick={onFechar} aria-label="Fechar resumo por tópico" className="flex min-h-8 w-full items-center justify-center gap-2 rounded-md border border-primary/50 bg-primary/5 px-3 py-1.5 text-xs font-bold uppercase text-primary">
             <span aria-hidden="true">×</span> Fechar resumo por tópico
           </button>
           </footer>
