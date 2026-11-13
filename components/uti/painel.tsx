@@ -34,10 +34,10 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, Dispositivos e Cuidados especiais'}, {id:'6',nome:'Dieta e Hidratação'},
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e Culturas'},
-  {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'}, {id:'10',nome:'Prescrição'},
+  {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'},
   {id:'17',nome:'Exames de Imagem'}, {id:'12',nome:'Problemas Ativos'},
   {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de Especialistas'},
-  {id:'14',nome:'Condutas'}, {id:'15',nome:'Metas / plano de cuidado'},
+  {id:'14',nome:'Condutas'}, {id:'10',nome:'Prescrição'}, {id:'15',nome:'Metas / plano de cuidado'}, {id:'protocolos',nome:'Protocolos clínicos'},
   {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
 ] as const
 
