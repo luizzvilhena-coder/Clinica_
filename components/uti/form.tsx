@@ -307,7 +307,7 @@ export function Alert({
   )
 }
 
-export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean }) {
+export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean }) {
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
   const [activeIndex,setActiveIndex]=useState(0)
@@ -323,7 +323,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     setActiveIndex(0)
   }
   return <div className="relative min-w-0">
-    <input className={cn(controlBase,'h-10')} value={value} aria-label={ariaLabel} placeholder={placeholder}
+    <input className={cn(controlBase,'h-10')} value={value} autoFocus={autoFocus} aria-label={ariaLabel} placeholder={placeholder}
       role="combobox" aria-autocomplete="list" aria-expanded={filtered.length>0}
       aria-controls={filtered.length>0?listId:undefined}
       aria-activedescendant={filtered.length>0?listId+'-option-'+activeIndex:undefined}
