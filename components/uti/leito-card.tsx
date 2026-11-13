@@ -894,7 +894,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             toggle()
           }}
           className={cn(
-            'flex min-h-[198px] w-full min-w-0 items-center gap-2 overflow-visible px-2 py-3 text-left transition-colors sm:gap-3 sm:px-3 sm:py-3',
+            'flex min-h-[220px] w-full min-w-0 items-center gap-2 overflow-visible px-2 py-3.5 text-left transition-colors sm:gap-3 sm:px-3 sm:py-4',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
           )}
           aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
@@ -917,7 +917,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}{setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="ml-1 rounded bg-red-600 px-1 py-0.5 font-extrabold text-white">⚠ Preencher SAPS 3</span>}
             </span>
-            <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
+            <span className={cn('line-clamp-3 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
             <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
