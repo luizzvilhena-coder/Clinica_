@@ -89,7 +89,7 @@ const CORES_BADGES_P6={
  profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',
  profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',
  controles:'border-rose-300 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-100',
- laboratorio:'border-teal-300 bg-teal-100 text-teal-950 dark:border-teal-700 dark:bg-teal-950/70 dark:text-teal-100',
+ laboratorio:'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100',
  imagem:'border-sky-300 bg-sky-100 text-sky-950 dark:border-sky-700 dark:bg-sky-950/70 dark:text-sky-100',
  especialista:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',
  problema:'border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100',
@@ -114,16 +114,17 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  }
  if(id==='7'){
   const snap=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)||b.data.localeCompare(a.data))[0]
-  const nums=(campo:'fcAfericoes'|'frAfericoes'|'spo2Afericoes'|'tempAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
+  const nums=(campo:'fcAfericoes'|'frAfericoes'|'spo2Afericoes'|'tempAfericoes'|'glicemiaAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
   const faixa=(xs:number[])=>xs.length?(Math.min(...xs)===Math.max(...xs)?String(xs[0]):Math.min(...xs)+'–'+Math.max(...xs)):''
   const pa=snap?.paAfericoes||[],pas=pa.map(x=>x.pas).filter(Number.isFinite),pad=pa.map(x=>x.pad).filter(Number.isFinite)
   const out:BadgeClinicaP6[]=[]
-  const fc=faixa(nums('fcAfericoes')),fr=faixa(nums('frAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes'))
+  const fc=faixa(nums('fcAfericoes')),fr=faixa(nums('frAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
   if(fc||s.fc)out.push({label:'FC '+(fc||s.fc),kind:'controles'})
   if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:'PA '+s.pa,kind:'controles'})
   if(fr||s.fr)out.push({label:'FR '+(fr||s.fr),kind:'controles'})
   if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
   if(temp||s.temp)out.push({label:'T '+(temp||s.temp),kind:'controles'})
+  if(glicemia||s.glicemiaValor)out.push({label:'Glicemia '+(glicemia||s.glicemiaValor),kind:'controles'})
   const du=s.svdDebito||s.p6Integracoes?.diureseMl
   if(du)out.push({label:'DU '+du+(s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''),kind:'controles'})
   if(s.balanco)out.push({label:'BH '+s.balanco,kind:'controles'})
@@ -140,10 +141,9 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string):BadgeClinicaP6[]{
  }
  if(id==='12'){
   const auto=computeAutoProblems(s)
-  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>({label:x.label,kind:'problema' as const}))
+  return PROBLEMAS.filter(x=>isProblemaAtivo(s,x.k,auto)&&!s.probResolvido?.[x.k]).slice(0,6).map(x=>{const detalhe=detalheLaboratorialProblema(s,x.k);const compacto=detalhe.replace(/Hiponatremia/g,'Na baixo').replace(/Hipernatremia/g,'Na alto').replace(/Hipocalemia/g,'K baixo').replace(/Hipercalemia/g,'K alto').replace(/Hipomagnesemia/g,'Mg baixo').replace(/Hipermagnesemia/g,'Mg alto').replace(/Leucócitos/g,'Leuco').replace(/Anemia\s*[—–-]\s*/g,'Hb baixo · ');return {label:compacto||x.label,kind:'problema' as const}})
  }
  if(id==='13')return pendenciasVisiveisP6(s).slice(0,5).map(x=>({label:x.nome,kind:'pendencia' as const}))
- if(id==='10')return prescricaoVisualAtual(s).filter(x=>x.texto?.trim()).slice(0,5).map(x=>({label:x.texto,kind:'prescricao' as const}))
  if(id==='3'){
   const ativas=s.sedoSim?SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const})):[]
   const glasgow=glasgowTotal(s)
@@ -801,23 +801,15 @@ export function Painel() {
               <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
             </div>
           </div>
-          <div className="mt-0.5 flex min-w-0 items-center justify-between gap-1 sm:hidden">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[10px] font-semibold leading-tight text-emerald-50/95">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p>
-              <p className="truncate text-[9px] font-medium leading-tight text-emerald-50/90">{plantao.data?plantao.data.split('-').reverse().join('/'):'—'}{plantao.turno?' · '+plantao.turno:''} · {relogioLocal||'—'}</p>
-            </div>
-            <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 overflow-x-auto pb-0.5">
-              {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-9 shrink-0 rounded-md border border-white/30 bg-white/15 px-2.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
-              <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-9 w-[78px] min-w-0 shrink-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-1.5 text-[10px] font-bold text-white">
-                <option className="text-slate-900" value="UTI">UTI</option>
-                <option className="text-slate-900" value="Sala Vermelha">Sala Vermelha</option>
-                <option className="text-slate-900" value="Sala Amarela">Sala Amarela</option>
-                <option className="text-slate-900" value="Enfermaria">Enfermaria</option>
-                <option className="text-slate-900" value="Pediatria">Pediatria</option>
-              </select>
-              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-9 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-2.5 text-[10px] font-bold text-white disabled:opacity-60">SAIR</button>
-            </div>
-          </div>
+          <div className="mt-1 grid w-full grid-cols-7 gap-1 sm:hidden">
+  <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-9 min-w-0 rounded-md border border-white/30 bg-white/15 px-1 text-[9px] font-bold leading-none text-white">{opcoesAbertas?"Fechar":"Opções"}</button>
+  <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem("uti-painel:theme", next?"dark":"light"); document.documentElement.classList.toggle("dark",next); document.documentElement.classList.toggle("light",!next) }} className="h-9 min-w-0 rounded-md border border-white/25 bg-white/10 px-1 text-[9px] font-bold text-white" aria-label={darkMode?"Ativar modo claro":"Ativar modo noturno"} title={darkMode?"Modo claro":"Modo noturno"}>{darkMode?"☀":"☾"}</button>
+  <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul")} className="h-9 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[9px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option></select>
+  <select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-9 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[9px] font-bold text-white"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={55}>55%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select>
+  {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-9 min-w-0 rounded-md border border-white/30 bg-white/15 px-1 text-[9px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?"Salvando":"Salvar"}</button>}
+  <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-9 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[9px] font-bold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Vermelha</option><option className="text-slate-900" value="Sala Amarela">Amarela</option><option className="text-slate-900" value="Enfermaria">Enferm.</option><option className="text-slate-900" value="Pediatria">Pediatria</option></select>
+  <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-9 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-1 text-[9px] font-bold text-white disabled:opacity-60">Sair</button>
+</div>
           {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
