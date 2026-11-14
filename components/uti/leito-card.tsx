@@ -886,7 +886,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
   return (
-    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-[150px]')}>
+    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-[72px]')}>
       <h2 className={cn('p6-leito-heading', open && 'p6-leito-heading-active')}>
         <button
           type="button"
@@ -901,7 +901,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             toggle()
           }}
           className={cn(
-            'flex min-h-[150px] w-full min-w-0 items-start gap-2 overflow-hidden px-2 py-3 text-left transition-colors sm:gap-3 sm:px-3',
+            'flex min-h-[72px] w-full min-w-0 items-start gap-2 px-2 py-3 text-left transition-colors sm:gap-3 sm:px-3',
             open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
           )}
           aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
@@ -916,16 +916,16 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           >
             {String(numero).padStart(2, '0')}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col justify-center gap-0 overflow-hidden">
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 overflow-hidden">
-              <span className="line-clamp-2 min-w-0 max-w-full break-words text-sm font-extrabold leading-tight tracking-wide sm:text-lg" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-0">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0">
+              <span className="min-w-0 max-w-full break-words text-sm font-extrabold leading-tight tracking-wide sm:text-lg" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 font-bold text-red-600" title="Há campos pendentes neste leito">*</span>}</span>
               {idadeCabecalho&&<span className={cn('shrink-0 text-[11px] font-bold leading-tight sm:text-sm',open?'text-primary-foreground/90':'text-muted-foreground')}>{idadeCabecalho}</span>}
             </span>
-            <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+            <span className={cn('break-words text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
               HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}{setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="ml-1 rounded bg-red-600 px-1 py-0.5 font-extrabold text-white">⚠ Preencher SAPS 3</span>}
             </span>
-            <span className={cn('line-clamp-3 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
-            <span className={cn('line-clamp-2 break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
+            <span className={cn('break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
+            <span className={cn('break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5">
             <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>

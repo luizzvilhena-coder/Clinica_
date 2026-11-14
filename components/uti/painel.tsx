@@ -7,7 +7,7 @@ import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X, Search } from 'lucide-react'
 import { loadLeito, removeLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, chaveMedicamentoPrescricao, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
@@ -29,6 +29,14 @@ import { PassagemEditavelButton } from './passagem-editavel-button'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
+const resumirItemIrPara=(texto:string)=>{
+  const chave=chaveMedicamentoPrescricao(texto)
+  if(!chave)return ''
+  const nome=chave.toLocaleLowerCase('pt-BR').replace(/(^|\s)\p{L}/gu,parte=>parte.toLocaleUpperCase('pt-BR'))
+  const inicio=/^\s*antibi[óo]tico\s*:/i.test(texto)?texto.match(/\(\s*in[ií]cio\s*:\s*([^)]*)\)/i)?.[1]:''
+  const vazao=texto.match(/(?:vaz[ãa]o\s*:\s*)?(\d+(?:[.,]\d+)?)\s*m[lL]\s*\/\s*h(?:ora)?\b/i)?.[1]
+  return nome+(inicio?' · '+inicio:'')+(vazao?' · '+vazao+' mL/h':'')
+}
 const TOPICOS_NAVEGACAO_P6=[
   {id:'1',nome:'Identificação'}, {id:'pediatria',nome:'Avaliação pediátrica'}, {id:'saps3',nome:'SAPS 3'}, {id:'18',nome:'Prontuário'},
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
@@ -435,6 +443,14 @@ export function Painel() {
         if(proximo!==atual)irParaLeito(proximo)
         return
       }
+      if (modoLeitos==='navegacao' && e.key==='Enter' && !navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (document.querySelector('[role="dialog"]')) return
+        if (alvo?.closest('button,a,summary,[role="button"]') && !alvo.closest('nav[aria-label="Selecionar paciente"]')) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        abrirTopicoLateral('1',undefined,true)
+        return
+      }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
         e.preventDefault()
@@ -448,7 +464,7 @@ export function Painel() {
     }
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
-  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta])
+  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta, modoLeitos])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   useEffect(()=>{
     let ativo=true
@@ -528,7 +544,7 @@ export function Painel() {
     const dark = savedTheme === 'dark'
     setDarkMode(dark)
     // O zoom inicial acompanha o dispositivo, sem herdar um valor antigo.
-    setEscala(window.matchMedia('(max-width: 639px)').matches ? 55 : window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
+    setEscala(window.matchMedia('(max-width: 639px)').matches ? 55 : /Android|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
@@ -723,7 +739,10 @@ export function Painel() {
     const botao=raiz?.querySelector<HTMLElement>(`[data-p6-nav-topic="${id}"]`)
     botao?.classList.add('p6-last-selected')
     const lateral=botao?.closest<HTMLElement>('aside[aria-label="Navegação dos tópicos"]')
-    if(lateral&&botao)lateral.scrollTo({top:Math.max(0,botao.offsetTop-lateral.offsetTop-lateral.clientHeight/2+botao.clientHeight/2),behavior:'smooth'})
+    if(lateral&&botao){
+      const deslocamento=botao.getBoundingClientRect().top-lateral.getBoundingClientRect().top-lateral.clientHeight/2+botao.clientHeight/2
+      lateral.scrollTo({top:Math.max(0,lateral.scrollTop+deslocamento),behavior:'smooth'})
+    }
     raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
   }
   useEffect(()=>{
@@ -740,7 +759,7 @@ export function Painel() {
     const botao=nav?.querySelector<HTMLElement>('[aria-pressed="true"]')
     if(nav&&botao)nav.scrollTo({left:Math.max(0,botao.offsetLeft-nav.offsetLeft-nav.clientWidth/2+botao.clientWidth/2),behavior:'smooth'})
   },[pesquisaTopicoAberta,leitoAtivo,leitoSelecionado])
-  const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao')=>{
+  const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao',focarTitulo=false)=>{
     setMobileLeitoView('topicos')
     const numero=leitoAtivo??leitoSelecionado??1
     if(leitoAtivo!==numero)setLeitoAtivo(numero)
@@ -766,7 +785,7 @@ export function Painel() {
         const topoVisivel=window.matchMedia('(max-width: 639px)').matches?barra+16:16
         const alvoTop=alvo.getBoundingClientRect().top+window.scrollY-topoVisivel
         window.scrollTo({top:Math.max(0,alvoTop),behavior:'smooth'})
-        window.setTimeout(()=>destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true}),120)
+        window.setTimeout(()=>{if(focarTitulo)alvo.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true});else destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true})},120)
       })
     },80)
   }
@@ -992,10 +1011,10 @@ export function Painel() {
                 </div>
               </div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
-                  <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — horários</b>
-                  {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>item.texto).filter(x=>x.trim());const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-2 lg:gap-x-10">
-                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((x,i)=><li key={i}>{x}{identificarAtbRenal(x)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(x)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
-                  </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações de horário</p>})()}
+                  <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — resumo</b>
+                  {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>({texto:item.texto,curto:resumirItemIrPara(item.texto)})).filter(item=>item.curto);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-2 lg:gap-x-10">
+                    {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((item,i)=><li key={i}>{item.curto}{identificarAtbRenal(item.texto)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(item.texto)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
+                  </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
                 </div>
 
                <div className="p6-resumo-condutas rounded-md border border-primary/30 bg-primary/5 p-2">
