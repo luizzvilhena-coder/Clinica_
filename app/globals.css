@@ -172,24 +172,12 @@
 /* Tipografia uniforme em toda a interface clínica, sem alterar dimensões dos campos. */
 .p6-nextpep-shell {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  font-size: 17.6px;
+  font-size: 16px;
   line-height: 1.45;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  /* Amplia apenas as fontes Tailwind; larguras, alturas e espaçamentos mantêm seus rem originais. */
-  --text-xs: .825rem; --text-xs--line-height: calc(1 / .825);
-  --text-sm: .9625rem; --text-sm--line-height: calc(1.25 / .9625);
-  --text-base: 1.1rem; --text-base--line-height: calc(1.5 / 1.1);
-  --text-lg: 1.2375rem; --text-lg--line-height: calc(1.75 / 1.2375);
-  --text-xl: 1.375rem; --text-xl--line-height: calc(1.75 / 1.375);
-  --text-2xl: 1.65rem; --text-2xl--line-height: calc(2 / 1.65);
-  --text-3xl: 2.0625rem; --text-3xl--line-height: calc(2.25 / 2.0625);
 }
 .p6-nextpep-shell :is(h1, h2, h3, h4, p, span, label, button, a, li, small) {
   font-family: inherit;
 }
-.p6-resumo-rx :is(ol, li) { font-size: 8px !important; line-height: 1.2 !important; }
-@media (min-width: 1024px) { .p6-resumo-rx :is(ol, li) { font-size: .75rem !important; } }
 .nextpep-clinical-section :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
   font-size: 16px !important;
   line-height: 1.35;
@@ -239,12 +227,12 @@
   font-weight: 900 !important;
 }
 .p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) {
-  animation: p6-last-open-pulse 2.8s ease-in-out infinite;
+  animation: p6-last-open-pulse 3.8s ease-in-out infinite;
 }
 
 @keyframes p6-last-open-pulse {
   0%,100% { box-shadow: 0 0 0 0 rgb(8 127 148 / 0); }
-  50% { box-shadow: 0 0 0 2px rgb(8 127 148 / 0.12); }
+  50% { box-shadow: 0 0 0 3px rgb(8 127 148 / 0.18); }
 }
 @media (prefers-reduced-motion: reduce) {
   .p6-nextpep-shell details[id*="-topico-"].p6-last-open:not([open]) { animation: none; }
@@ -266,7 +254,7 @@
   box-shadow: 0 0 0 2px rgb(220 38 38 / 0.10);
 }
 
-@media (max-width: 640px){.p6-nextpep-shell .p6-hydration-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.p6-nextpep-shell .p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.p6-nextpep-shell details[id*="-topico-"]{scroll-margin-top:11rem!important;}}
+@media (max-width: 640px){.p6-nextpep-shell .p6-hydration-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.p6-nextpep-shell .p6-vitals-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))!important;}.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))!important;}}
 .p6-nextpep-shell .p6-pastel-red{border-color:#f2b8bd!important;background:#fff1f2!important}.p6-nextpep-shell .p6-pastel-blue{border-color:#acd1ef!important;background:#eef7ff!important}
 
 /* AJUSTES FINAIS DE NAVEGAÇÃO P6 */
@@ -287,11 +275,11 @@
   width:1.15rem !important; height:1.15rem !important; flex:0 0 auto;
   stroke-width:1.8 !important; margin:0 .15rem 0 0 !important;
 }
-/* A faixa de destaque pertence apenas ao número, nunca ao título inteiro. */
-.p6-nextpep-shell details[id*="-topico-"] > summary > .p6-topic-topline {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
+.p6-nextpep-shell details[id*="-topico-"] > summary > span:first-child:not(.p6-topic-number) {
+  display:inline-flex !important; min-width:1.75rem !important; min-height:1.75rem !important;
+  align-items:center; justify-content:center; padding:.15rem .35rem !important;
+  border-radius:.35rem; background:rgb(8 127 148 / .08) !important;
+  font-size:.875rem !important; line-height:1.2 !important;
 }
 .p6-nextpep-shell details[id*="-topico-"] > summary > .p6-topic-number { font-size:1.25rem !important; line-height:1 !important; }
 .p6-nextpep-shell details[id*="-topico-"][open] > summary { box-shadow:inset 0 -2px 0 var(--p6-petroleo,#087f94) !important; }
@@ -317,11 +305,10 @@
 .p6-nextpep-shell .p6-topic-number{background:transparent!important;border:0!important;box-shadow:none!important}
 
 @keyframes p6-last-open-strong{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / .04),0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .14),0 0 8px 2px rgb(8 127 148 / .08)}}
-.p6-nextpep-shell details[id*="-topico-9"] summary,.p6-nextpep-shell details[id*="-topico-13"] summary{font-size:.875rem!important;font-weight:700!important}
 .p6-nextpep-shell details[id*="-topico-9"] summary~div,.p6-nextpep-shell details[id*="-topico-13"] summary~div{font-size:inherit}
 .p6-rx-skeleton{color:#087f94}
 @media (orientation:landscape) and (max-height:700px){
- .p6-nextpep-shell>header{height:auto!important}
+ .p6-nextpep-shell>header{height:52px!important}
  .p6-nextpep-shell>header>div{padding:.25rem .75rem!important}
  .p6-nextpep-shell>header h1{font-size:.95rem!important}
  .p6-nextpep-shell>header p{font-size:.55rem!important;line-height:1!important}
@@ -364,15 +351,15 @@
   letter-spacing: .02em !important;
 }
 .p6-nextpep-shell [data-leito-coluna] > article > h2 > button > span:nth-child(2) > span:last-child {
-  font-size: .65rem !important;
+  font-size: .74rem !important;
 }
 .p6-nextpep-shell [id^="leito-body-"] {
   padding: .65rem !important;
   font-size: .875rem !important;
   text-transform: none !important;
 }
-.p6-nextpep-shell [id^="leito-body-"] :is(label,p,button,span) { font-size: .82rem !important; }
-.p6-nextpep-shell [id^="leito-body-"] :is(input,select,textarea) { font-size: .9rem !important; }
+.p6-nextpep-shell [id^="leito-body-"] :is(label,p,button,span) { font-size: .9rem !important; }
+.p6-nextpep-shell [id^="leito-body-"] :is(input,select,textarea) { font-size: .96rem !important; }
 .p6-nextpep-shell [id^="leito-body-"] > div:has(> details[id*="-topico-"]) {
   max-width: none !important;
   gap: .35rem !important;
@@ -411,7 +398,7 @@
 }
 @media (max-width: 640px) {
   .p6-nextpep-shell [data-leito-coluna] > article > h2 > button { height: 56px !important; min-height: 56px !important; padding-inline: .5rem !important; }
-  .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary { font-size: .8rem !important; }
+  .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary { font-size: .9rem !important; }
   .p6-resumo-popup .grid > div { padding: .45rem !important; }
 }
 
@@ -424,7 +411,7 @@
   gap: .2rem !important;
 }
 .p6-nextpep-shell .p6-identificacao label > span {
-  font-size: .72rem !important;
+  font-size: .82rem !important;
   line-height: 1.05 !important;
 }
 .p6-nextpep-shell .p6-identificacao input,
@@ -432,7 +419,7 @@
   height: 1.85rem !important;
   min-height: 1.85rem !important;
   padding: .2rem .45rem !important;
-  font-size: .78rem !important;
+  font-size: .88rem !important;
 }
 .p6-nextpep-shell .p6-identificacao input[type="date"] + button {
   height: 1.85rem !important;
@@ -443,7 +430,7 @@
   min-height: 3rem !important;
   height: 3rem !important;
   padding: .35rem .45rem !important;
-  font-size: .78rem !important;
+  font-size: .88rem !important;
 }
 .p6-nextpep-shell .p6-identificacao > .grid,
 .p6-nextpep-shell .p6-identificacao > label + .grid {
@@ -455,20 +442,20 @@
   .p6-ir-para > section > div > .grid > button {
     min-height: 1.8rem !important;
     padding: .22rem .3rem !important;
-    font-size: .62rem !important;
+    font-size: .7rem !important;
     line-height: 1.05 !important;
   }
   .p6-ir-para [data-guia-leito] { padding: .3rem !important; }
   .p6-ir-para [data-guia-leito] h4 {
     margin-bottom: .25rem !important;
     padding-bottom: .25rem !important;
-    font-size: .68rem !important;
+    font-size: .78rem !important;
     line-height: 1.05 !important;
   }
   .p6-ir-para [data-guia-leito] label,
   .p6-ir-para [data-guia-leito] input,
   .p6-ir-para [data-guia-leito] select,
-  .p6-ir-para [data-guia-leito] textarea { font-size: .62rem !important; }
+  .p6-ir-para [data-guia-leito] textarea { font-size: .7rem !important; }
   .p6-ir-para [data-guia-leito] input,
   .p6-ir-para [data-guia-leito] select {
     min-height: 1.55rem !important;
@@ -481,7 +468,7 @@
     line-height: 1.1 !important;
   }
   .p6-ir-para [data-guia-topico="identificacao"] article { padding: .2rem !important; }
-  .p6-ir-para [data-guia-topico="identificacao"] article h4 { font-size: .62rem !important; }
+  .p6-ir-para [data-guia-topico="identificacao"] article h4 { font-size: .7rem !important; }
   .p6-ir-para .p6-ir-dispositivos > div.grid { gap: .25rem !important; }
   .p6-ir-para .p6-ir-dispositivos > div.grid > * {
     min-height: 2rem !important;
@@ -491,17 +478,13 @@
   }
 }
 
-/* Cabeçalho do paciente permanece abaixo do cabeçalho UTI + Tópicos/Resumo + leitos.
-   A altura é medida no painel a cada zoom/resize; nunca cobrir a navegação fixa. */
+/* O cabeçalho do leito aberto permanece logo abaixo do cabeçalho da UTI enquanto o conteúdo rola. */
 .p6-nextpep-shell .p6-leito-heading-active {
   position: sticky;
-  /* Cabeçalho fixo, encostado à base da barra Tópicos / Resumo e sem sombra flutuante.
-     --p6-aside-top já inclui 8px de folga usada pelas colunas laterais. */
-  top: calc(var(--p6-aside-top, 180px) - 8px);
-  z-index: 20;
+  top: clamp(3.5rem, 9vh, 6.25rem);
+  z-index: 45;
   background: var(--card);
-  box-shadow: none;
-  border-radius: 0;
+  box-shadow: 0 2px 8px rgb(15 70 80 / .12);
 }
 
 /* O histórico continua disponível, mas a barra inicial fica curta e legível. */
@@ -518,7 +501,7 @@
   min-height: 28px !important;
   height: 28px !important;
   padding: .2rem .5rem !important;
-  font-size: .7rem !important;
+  font-size: .8rem !important;
   line-height: 1 !important;
 }
 .p6-nextpep-shell [id^="leito-body-"] .p6-history-panel details {
@@ -608,20 +591,6 @@
   border-radius: .35rem;
   background: rgb(254 242 242 / .6);
 }
-.dark .p6-nextpep-shell .p6-pastel-red {
-  border-color: #7f3340 !important;
-  background: #291b27 !important;
-  color: #fce7eb;
-}
-.dark .p6-nextpep-shell .p6-dva-drug-card--active {
-  border-color: #f87171 !important;
-  background: #3a1823 !important;
-}
-.dark .p6-nextpep-shell .p6-dva-perfusion-field {
-  border-color: #7f3340;
-  background: #351e29;
-}
-.p6-nextpep-shell [data-p6-dva-drug] { min-width: 0; overflow-wrap: anywhere; }
 
 /* Barra inicial compacta: histórico e seletor de tópicos não podem ocupar a área do leito. */
 .p6-nextpep-shell [id^="leito-body-"] .p6-history-panel {
@@ -629,7 +598,7 @@
   line-height: 1.2 !important;
 }
 .p6-nextpep-shell [id^="leito-body-"] .p6-history-panel :is(button, a, select, span) {
-  font-size: .7rem !important;
+  font-size: .8rem !important;
   line-height: 1.2 !important;
 }
 .p6-nextpep-shell [id^="leito-body-"] .p6-history-panel :is(button, a) {
@@ -954,7 +923,7 @@
 .p6-nextpep-shell [role="alert"] { overflow-wrap:anywhere; }
 
 /* Foco discreto: acompanha o último tópico aberto ou fechado. */
-.p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation: p6-last-open-pulse 2.8s ease-in-out infinite !important; }
+.p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation: p6-last-open-pulse 3.8s ease-in-out infinite !important; }
 @media (prefers-reduced-motion: reduce) { .p6-nextpep-shell details[id*="-topico-"].p6-last-open { animation:none !important; } }
 .p6-nextpep-shell [data-p6-viewer="true"] [id^="leito-body-"] a { pointer-events:none; }
 
@@ -967,411 +936,84 @@
 }
 
 /* Compactação exclusiva do popup "Resumo do paciente" em celulares. */
+@media (min-width: 768px) and (orientation: landscape) {
+  .p6-resumo-popup .p6-resumo-content { overflow: hidden; padding-bottom: .25rem; }
+  .p6-resumo-popup .p6-resumo-sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    gap: .375rem;
+    height: 100%;
+    min-height: 0;
+  }
+  .p6-resumo-popup .p6-resumo-identity { grid-column: 1 / -1; min-height: 0; padding: .25rem .5rem; }
+  .p6-resumo-popup .p6-resumo-clinical-grid {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: .375rem;
+    min-height: 0;
+  }
+  .p6-resumo-popup .p6-resumo-clinical-grid > .p6-resumo-card,
+  .p6-resumo-popup .p6-resumo-sections > .p6-resumo-card,
+  .p6-resumo-popup .p6-resumo-condutas { min-width: 0; min-height: 0; overflow-y: auto; padding: .375rem !important; }
+  .p6-resumo-popup .p6-resumo-sections > .p6-resumo-card { grid-column: 2; grid-row: 2; }
+  .p6-resumo-popup .p6-resumo-condutas { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; }
+  .p6-resumo-popup .p6-resumo-condutas textarea { min-height: 4rem; height: 100%; max-height: none; resize: none; }
+  .p6-resumo-popup .p6-resumo-rx { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
 @media (max-width: 767px) {
   .p6-resumo-popup { padding: .375rem !important; padding-bottom: .75rem !important; }
   .p6-resumo-popup .p6-resumo-header { margin-bottom: .5rem; }
   .p6-resumo-popup .p6-resumo-header > div > b { font-size: 1rem; line-height: 1.2; }
-  .p6-resumo-popup .p6-resumo-header p { margin-top: .125rem; font-size: .6875rem; line-height: 1.25; }
+  .p6-resumo-popup .p6-resumo-header p { margin-top: .125rem; font-size: .78rem; line-height: 1.25; }
   .p6-resumo-popup .p6-resumo-header > button { width: 2rem; height: 2rem; flex-shrink: 0; }
   .p6-resumo-popup .p6-resumo-bed-nav { margin-bottom: .5rem; gap: .375rem !important; }
   .p6-resumo-popup .p6-resumo-bed-nav > button { width: 1.75rem; height: 2rem; }
   .p6-resumo-popup .p6-resumo-bed-nav .grid { gap: .25rem !important; }
   .p6-resumo-popup .p6-resumo-bed-nav .grid > button { height: 1.75rem; }
   .p6-resumo-popup .p6-resumo-sections > * + * { margin-top: .375rem !important; }
-  .p6-resumo-popup .p6-resumo-identity { padding: .375rem; font-size: .6875rem; line-height: 1.3; }
-  .p6-resumo-popup .p6-resumo-identity > div + div { margin-top: .125rem; font-size: .6875rem; }
+  .p6-resumo-popup .p6-resumo-identity { padding: .375rem; font-size: .78rem; line-height: 1.3; }
+  .p6-resumo-popup .p6-resumo-identity > div + div { margin-top: .125rem; font-size: .78rem; }
   .p6-resumo-popup .p6-resumo-clinical-grid { align-items: start; gap: .375rem !important; }
   .p6-resumo-popup .p6-resumo-clinical-grid > .p6-resumo-card,
   .p6-resumo-popup .p6-resumo-sections > .p6-resumo-card,
   .p6-resumo-popup .p6-resumo-condutas { padding: .375rem !important; }
   .p6-resumo-popup .p6-resumo-card > b { display: block; line-height: 1.25; }
-  .p6-resumo-popup .p6-resumo-labs { margin-top: .25rem; gap: .25rem .5rem !important; font-size: .6875rem; line-height: 1.25; }
+  .p6-resumo-popup .p6-resumo-labs { margin-top: .25rem; gap: .25rem .5rem !important; font-size: .78rem; line-height: 1.25; }
   .p6-resumo-popup .p6-resumo-labs > span { white-space: nowrap; }
   .p6-resumo-popup .p6-resumo-labs b:empty { display: none; }
   .p6-resumo-popup .p6-resumo-renal { margin-top: .375rem; padding: .25rem .375rem; line-height: 1.25; }
-  .p6-resumo-popup .p6-resumo-problems { margin-top: .25rem; font-size: .6875rem; line-height: 1.3; }
+  .p6-resumo-popup .p6-resumo-problems { margin-top: .25rem; font-size: .78rem; line-height: 1.3; }
   .p6-resumo-popup .p6-resumo-problems label { gap: .375rem; }
   .p6-resumo-popup .p6-resumo-problems input[type="checkbox"] { width: .875rem; height: .875rem; flex-shrink: 0; margin-top: .0625rem; }
   .p6-resumo-popup .p6-resumo-rx { margin-top: .25rem; column-gap: 1rem !important; }
-  .p6-resumo-popup .p6-resumo-rx ol { font-size: .6875rem; line-height: 1.3; }
+  .p6-resumo-popup .p6-resumo-rx ol { font-size: .78rem; line-height: 1.3; }
   .p6-resumo-popup .p6-resumo-rx li + li { margin-top: .1875rem; }
   .p6-resumo-popup .p6-resumo-condutas-header { margin-bottom: .375rem; flex-wrap: wrap; gap: .25rem; }
   .p6-resumo-popup .p6-resumo-condutas textarea { min-height: 5.25rem; height: 5.25rem; padding: .375rem; }
   .p6-resumo-popup .p6-resumo-go { height: 2.125rem; font-size: .75rem; }
 }
 
-
-/* Layout do prontuário dirigido pela largura real do leito (não pelo zoom/viewport).
-   A barra lateral pode reduzir a largura sem reduzir o breakpoint da janela. */
-.p6-nextpep-shell .p6-bed-responsive {
-  container-type:inline-size;
-  min-width:0;
-  max-width:100%;
-  overflow-x:clip;
+/* Cartões centrais acompanham a altura da linha sem cortar o nome. */
+.p6-nextpep-shell [id^="leito-body-"] > div:has(> details[id*="-topico-"]) { align-items:stretch; }
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"] > summary {
+  box-sizing:border-box; min-height:3rem !important;
+  align-content:center; gap:.25rem !important; padding:.35rem .5rem !important;
+  overflow:visible;
 }
-.p6-nextpep-shell .p6-bed-responsive .p6-history-panel,
-.p6-nextpep-shell .p6-bed-responsive .p6-history-panel > *,
-.p6-nextpep-shell .p6-bed-responsive .p6-import-clinical,
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid,
-.p6-nextpep-shell .p6-bed-responsive details,
-.p6-nextpep-shell .p6-bed-responsive article {
-  min-width:0;
-  max-width:100%;
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"]:not([open]) > summary { height:100%; }
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"] > summary svg {
+  width:1.15rem !important; height:1.15rem !important; margin-right:.1rem !important;
 }
-.p6-nextpep-shell .p6-bed-responsive :is(input,select,textarea) {
-  max-width:100%;
-  min-width:0;
+.p6-nextpep-shell [id^="leito-body-"] > div > details[id*="-topico-"] > summary > span:first-child {
+  min-width:1.5rem !important; margin-right:.1rem !important;
 }
-.p6-nextpep-shell .p6-bed-responsive :is(p,span,label,summary,strong,b) {
-  overflow-wrap:anywhere;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-patient-actions {
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:.5rem!important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-patient-actions > button {
-  display:flex!important;
-  flex-direction:row!important;
-  flex-wrap:wrap!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:.55rem!important;
-  height:auto!important;
-  min-height:64px!important;
-  padding:.75rem .5rem!important;
-  line-height:1.25!important;
-  font-size:.8rem!important;
-  white-space:normal!important;
-  text-align:center!important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-patient-actions > button svg {
-  flex:0 0 auto;
-  width:1.25rem;
-  height:1.25rem;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker {
-  flex-wrap:wrap!important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker select {
-  flex:1 1 220px!important;
-  width:auto!important;
-  height:auto!important;
-  min-height:44px!important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker button {
-  height:auto!important;
-  min-height:44px!important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-import-review-grid {
-  grid-template-columns:minmax(0,1fr);
-}
-@container (min-width: 740px) {
-  .p6-nextpep-shell .p6-bed-responsive .p6-patient-actions {
-    grid-template-columns:repeat(4,minmax(0,1fr));
-  }
-  .p6-nextpep-shell .p6-bed-responsive .p6-import-review-grid {
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-}
-@container (max-width: 650px) {
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
-    grid-template-columns:minmax(0,1fr)!important;
-  }
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details[open] {
-    grid-column:1/-1!important;
-  }
-}
-@container (min-width: 651px) and (max-width: 900px) {
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  }
-}
-@container (max-width: 470px) {
-  .p6-nextpep-shell .p6-bed-responsive .p6-history-patient-picker > * {
-    flex:1 1 100%!important;
-    width:100%!important;
-  }
-  .p6-nextpep-shell .p6-bed-responsive .p6-patient-actions > button {
-    min-height:72px!important;
-  }
-}
-
-/* Tópicos usam o número escolhido (1 a 4), sem restrições de container queries. */
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid{grid-template-columns:repeat(var(--p6-topic-count,2),minmax(0,1fr))!important;max-width:100%!important;overflow:visible!important;align-items:start}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details{min-width:0;overflow-wrap:anywhere}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid>details[open]{grid-column:1/-1!important}
-
-
-/* Cartões dos tópicos: a altura acompanha qualquer título em 1 a 4 colunas. */
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
-  align-items: stretch;
-  grid-auto-rows: 1fr;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid:has(> details[open]) {
-  grid-auto-rows: auto;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) {
-  height: auto;
-  min-height: 4.6rem;
-  overflow: visible;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) > summary {
-  height: 100%;
-  min-height: 4.6rem;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
-  padding: .45rem .55rem !important;
-  align-items: flex-start !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline {
-  display: grid !important;
-  grid-template-columns: 1.6rem 1.1rem minmax(0, 1fr) !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  align-items: start !important;
-  gap: .3rem !important;
-  padding: .18rem 0 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  text-align: left !important;
-  position: relative !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > :first-child {
-  grid-column: 1;
-  min-width: 1.5rem !important;
-  min-height: 1.5rem !important;
-  margin: 0 !important;
-  padding: .15rem .2rem !important;
-  border-radius: .35rem;
-  background: rgb(8 127 148 / .08) !important;
-  font-size: .875rem !important;
-  line-height: 1.2 !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-alert-slot {
-  display: block !important;
-  position: absolute !important;
-  top: -.22rem !important;
-  left: 1.22rem !important;
-  width: auto !important;
-  min-width: 0 !important;
-  height: auto !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  background: transparent !important;
-  line-height: 1 !important;
-  z-index: 1;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary > .p6-topic-topline > svg {
-  grid-column: 2;
-  width: 1.1rem !important;
-  height: 1.1rem !important;
-  margin: .18rem 0 0 !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-label {
-  grid-column: 3;
-  min-width: 0;
-  overflow-wrap: anywhere !important;
-  word-break: normal !important;
-  hyphens: none;
-  line-height: 1.2 !important;
-}
-.p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details[open] > summary {
-  min-height: 3.25rem;
-  height: auto;
-}
-
-/* No celular, preserve a leitura compacta: o seletor de 3/4 colunas é
-   útil em telas largas, mas deixa os cartões estreitos demais no telefone.
-   Uma coluna e linhas naturais evitam títulos letra-a-letra e o enorme
-   espaço vertical que aparecia na visualização móvel. */
-@container (max-width: 650px) {
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-    grid-auto-rows: auto !important;
-    align-items: start !important;
-    row-gap: .45rem !important;
-  }
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]),
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details:not([open]) > summary {
-    min-height: 4rem !important;
-    height: auto !important;
-  }
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary {
-    padding: .45rem .5rem !important;
-  }
-  .p6-nextpep-shell .p6-bed-responsive .p6-topics-grid > details > summary .p6-topic-label {
-    font-size: .78rem !important;
-    line-height: 1.22 !important;
-    overflow-wrap: break-word !important;
-    word-break: normal !important;
-  }
-}
-
-
-/* Controles: campos preservados; cabeçalhos distintos e recolhidos por padrão. */
-.p6-nextpep-shell .p6-vital-card { min-width:0; margin-top:.5rem; border:1px solid var(--vital-border); border-radius:.5rem; background:var(--background); }
-.p6-nextpep-shell .p6-vitals-form .p6-vital-card { margin-top:0; }
-.p6-nextpep-shell .p6-vital-azul { --vital-bg:#edf5ff; --vital-border:#adc9e8; --vital-text:#174572; }
-.p6-nextpep-shell .p6-vital-lilas { --vital-bg:#f2effb; --vital-border:#c7b8e5; --vital-text:#573d80; }
-.p6-nextpep-shell .p6-vital-ambar { --vital-bg:#fff6e5; --vital-border:#e5c78d; --vital-text:#775015; }
-.p6-nextpep-shell .p6-vital-turquesa { --vital-bg:#eaf7f4; --vital-border:#9acec3; --vital-text:#1d6055; }
-.p6-nextpep-shell .p6-vital-card > summary { display:flex; align-items:center; gap:.5rem; min-height:3rem; padding:.6rem .7rem; list-style:none; cursor:pointer; background:var(--vital-bg); color:var(--vital-text); border-radius:.5rem; font-size:.8rem; }
-.p6-nextpep-shell .p6-vital-card > summary::-webkit-details-marker { display:none; }
-.p6-nextpep-shell .p6-vital-icon,.p6-nextpep-shell .p6-vital-chevron { flex-shrink:0; }
-.p6-nextpep-shell .p6-vital-title { font-weight:700; flex:1; min-width:0; }
-.p6-nextpep-shell .p6-vital-value { max-width:48%; font-size:.75rem; text-align:right; overflow-wrap:anywhere; }
-.p6-nextpep-shell .p6-vital-card[open] > summary { border-radius:.5rem .5rem 0 0; border-bottom:1px solid var(--vital-border); }
-.p6-nextpep-shell .p6-vital-card[open] > summary .p6-vital-chevron { transform:rotate(90deg); }
-.p6-nextpep-shell .p6-vital-content { padding:.65rem; }
-.p6-nextpep-shell .p6-vital-card > .p6-vital-content { background:color-mix(in srgb,var(--vital-bg) 62%,var(--background)); color:var(--vital-text); border-radius:0 0 .5rem .5rem; }
-.p6-nextpep-shell .p6-vital-card > .p6-vital-content input:not([type="checkbox"]):not([type="radio"]),
-.p6-nextpep-shell .p6-vital-card > .p6-vital-content select,
-.p6-nextpep-shell .p6-vital-card > .p6-vital-content textarea { background:color-mix(in srgb,var(--vital-bg) 78%,var(--background)); border-color:color-mix(in srgb,var(--vital-border) 82%,transparent); color:var(--vital-text); }
-.p6-nextpep-shell .p6-vital-card > summary:focus-visible { outline:2px solid var(--vital-text); outline-offset:2px; }
-.dark .p6-nextpep-shell .p6-vital-card { --vital-bg:#203239; --vital-text:#e6edf0; }
-
-/* Tamanhos personalizados usados nas etiquetas e nos resumos clínicos. */
-.p6-nextpep-shell [class~="text-[8px]"] { font-size:8.8px; }
-.p6-nextpep-shell [class~="text-[9px]"] { font-size:9.9px; }
-.p6-nextpep-shell [class~="text-[10px]"] { font-size:11px; }
-.p6-nextpep-shell [class~="text-[11px]"] { font-size:12.1px; }
-.p6-nextpep-shell [class~="text-[12px]"] { font-size:13.2px; }
-.p6-nextpep-shell [class~="text-[14px]"] { font-size:15.4px; }
-
-
-/* P6: leitura estável dos sinais vitais e espaço proporcional da hidratação. */
-.p6-nextpep-shell .p6-vital-card > summary {
- display:grid;
- grid-template-columns:1.25rem minmax(0,1fr) 1rem;
- column-gap:.5rem;
- row-gap:.3rem;
- align-items:center;
-}
-.p6-nextpep-shell .p6-vital-icon { grid-column:1; grid-row:1; }
-.p6-nextpep-shell .p6-vital-title { grid-column:2; grid-row:1; flex:none; overflow-wrap:normal; word-break:normal; }
-.p6-nextpep-shell .p6-vital-chevron { grid-column:3; grid-row:1; }
-.p6-nextpep-shell .p6-vital-value { grid-column:2 / 4; grid-row:2; max-width:none; text-align:left; overflow-wrap:break-word; line-height:1.3; }
-.p6-nextpep-shell .p6-hydration-grid {
- grid-template-columns:minmax(100px,1.3fr) minmax(165px,2.8fr) minmax(76px,.9fr) minmax(76px,.9fr);
-}
-@media (max-width:640px) {
- .p6-nextpep-shell .p6-hydration-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1.7fr); }
-}
-
-/* Popup "Ir para leito": escala compacta proporcional à visualização
-   escolhida no P6 (ex.: 60%); não altera os tópicos do prontuário. */
-@media (max-width: 767px) {
-  .p6-resumo-popup { -webkit-text-size-adjust: 100%; }
-  .p6-resumo-popup .p6-resumo-header { margin-bottom: .25rem !important; }
-  .p6-resumo-popup .p6-resumo-header > div > b {
-    font-size: clamp(12px, calc(21px * var(--p6-resumo-escala, .6)), 17px) !important;
-  }
-  .p6-resumo-popup .p6-resumo-header p { font-size: 10px !important; line-height: 1.15 !important; }
-  .p6-resumo-popup .p6-resumo-bed-nav { margin-bottom: .25rem !important; }
-  .p6-resumo-popup .p6-resumo-sections {
-    font-size: clamp(10px, calc(18px * var(--p6-resumo-escala, .6)), 14px) !important;
-    line-height: 1.25 !important;
-  }
-  .p6-resumo-popup .p6-resumo-sections :is(p,li,label,span,strong) {
-    font-size: inherit !important;
-    line-height: inherit !important;
-  }
-  .p6-resumo-popup .p6-resumo-sections .p6-resumo-card > b,
-  .p6-resumo-popup .p6-resumo-condutas-header > b {
-    font-size: clamp(11px, calc(20px * var(--p6-resumo-escala, .6)), 15px) !important;
-    line-height: 1.15 !important;
-  }
-  .p6-resumo-popup .p6-resumo-identity,
-  .p6-resumo-popup .p6-resumo-problems,
-  .p6-resumo-popup .p6-resumo-labs,
-  .p6-resumo-popup .p6-resumo-rx ol { font-size: inherit !important; line-height: 1.25 !important; }
-  .p6-resumo-popup .p6-resumo-clinical-grid { gap: .25rem !important; }
-  .p6-resumo-popup .p6-resumo-condutas-header { margin-bottom: .25rem !important; gap: .2rem !important; }
-  .p6-resumo-popup .p6-resumo-condutas textarea {
-    font-size: clamp(11px, calc(19px * var(--p6-resumo-escala, .6)), 14px) !important;
-    line-height: 1.25 !important;
-    padding: .35rem !important;
-    min-height: 9rem !important;
-    height: min(32dvh, 17rem) !important;
-  }
-}
-
-/* P6: escala completa do resumo no celular, sem afetar o prontuário central.
-   Fontes, caixas, indicadores e navegação seguem o zoom escolhido (60% etc). */
-@media (max-width: 767px) {
-  .p6-resumo-popup .p6-resumo-header { gap: var(--p6-resumo-espaco) !important; margin-bottom: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-header > div > b { font-size: var(--p6-resumo-titulo) !important; line-height: 1.16 !important; }
-  .p6-resumo-popup .p6-resumo-header p { font-size: var(--p6-resumo-fonte) !important; line-height: 1.2 !important; }
-  .p6-resumo-popup .p6-resumo-bed-nav { gap: var(--p6-resumo-espaco) !important; margin-bottom: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-bed-nav .grid { gap: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-bed-nav .grid > button {
-    height: 1.5rem !important; min-height: 0 !important; padding: 0 !important;
-    font-size: var(--p6-resumo-fonte) !important; line-height: 1 !important;
-  }
-  .p6-resumo-popup .p6-resumo-bed-nav > button { width: 1.625rem !important; height: 1.625rem !important; font-size: var(--p6-resumo-titulo) !important; }
-  .p6-resumo-popup .p6-resumo-sections { font-size: var(--p6-resumo-fonte) !important; line-height: 1.22 !important; }
-  .p6-resumo-popup .p6-resumo-sections :is(div,p,li,label,span,strong,b) {
-    font-size: var(--p6-resumo-fonte) !important; line-height: 1.22 !important;
-  }
-  .p6-resumo-popup .p6-resumo-sections > * + * { margin-top: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-sections :is(.p6-resumo-card,.p6-resumo-condutas,.p6-resumo-identity) {
-    padding: var(--p6-resumo-padding) !important;
-  }
-  .p6-resumo-popup .p6-resumo-sections .p6-resumo-card > b,
-  .p6-resumo-popup .p6-resumo-condutas-header > b { font-size: var(--p6-resumo-titulo) !important; line-height: 1.16 !important; }
-  .p6-resumo-popup .p6-resumo-identity > div + div { margin-top: 2px !important; }
-  .p6-resumo-popup .p6-resumo-clinical-grid { gap: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-card > :is(p,div) { margin-top: 3px !important; }
-  .p6-resumo-popup .p6-resumo-labs { gap: 2px var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-labs > span { white-space: normal !important; }
-  .p6-resumo-popup .p6-resumo-labs b { padding: 0 2px !important; }
-  .p6-resumo-popup .p6-resumo-renal { margin-top: var(--p6-resumo-espaco) !important; padding: 3px var(--p6-resumo-padding) !important; }
-  .p6-resumo-popup .p6-resumo-problems { margin-top: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-problems label { gap: 4px !important; }
-  .p6-resumo-popup .p6-resumo-problems label + label { margin-top: 3px !important; }
-  .p6-resumo-popup .p6-resumo-problems input[type="checkbox"] {
-    width: 12px !important; height: 12px !important; min-width: 12px !important; min-height: 12px !important; flex-shrink: 0; margin-top: 1px !important;
-  }
-  .p6-resumo-popup .p6-resumo-rx { margin-top: var(--p6-resumo-espaco) !important; column-gap: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-rx ol { padding-left: 1rem !important; }
-  .p6-resumo-popup .p6-resumo-rx li + li { margin-top: 2px !important; }
-  .p6-resumo-popup .p6-resumo-condutas-header { gap: var(--p6-resumo-espaco) !important; margin-bottom: var(--p6-resumo-espaco) !important; }
-  .p6-resumo-popup .p6-resumo-condutas textarea {
-    font-size: var(--p6-resumo-fonte) !important;
-    line-height: 1.23 !important; padding: var(--p6-resumo-padding) !important;
-  }
-}
-
-/* Apenas Resumo do paciente no celular: títulos e prescrição mais compactos. */
-@media (max-width: 767px) {
-  .p6-resumo-popup .p6-resumo-sections .p6-resumo-card > b,
-  .p6-resumo-popup .p6-resumo-sections .p6-resumo-condutas-header > b {
-    font-size:var(--p6-resumo-titulo-card,10px) !important;
-    line-height:1.12 !important;
-    letter-spacing:0 !important;
-  }
-  .p6-resumo-popup .p6-resumo-rx { margin-top:2px !important; column-gap:4px !important; }
-  .p6-resumo-popup .p6-resumo-rx ol,
-  .p6-resumo-popup .p6-resumo-rx li {
-    font-size:var(--p6-resumo-rx-fonte,10px) !important;
-    line-height:1.16 !important;
-  }
-  .p6-resumo-popup .p6-resumo-rx ol { padding-left:12px !important; }
-  .p6-resumo-popup .p6-resumo-rx li + li { margin-top:1px !important; }
-  .p6-resumo-popup .p6-resumo-clinical-grid { gap:3px !important; }
-  .p6-resumo-popup .p6-resumo-card > :is(p,div) { margin-top:2px !important; }
-}
-
-/* P6: linhas de prescrição mais estreitas, mantendo opções detalhadas ao expandir. */
-.p6-nextpep-shell .p6-prescricao-item { gap:.25rem !important; padding:.18rem .32rem !important; line-height:1.12 !important; }
-.p6-nextpep-shell .p6-prescricao-item > span { font-size:.68rem !important; line-height:1.12 !important; }
-.p6-nextpep-shell .p6-prescricao-manual-item { gap:.25rem !important; padding:.22rem .35rem !important; line-height:1.15 !important; }
-.p6-nextpep-shell .p6-prescricao-manual-item input[role="combobox"] { height:2rem !important; min-height:2rem !important; padding:.15rem .4rem !important; }
-.p6-nextpep-shell .p6-prescricao-manual-item input[aria-label^="Complemento livre"] { height:2rem !important; min-height:2rem !important; }
-@media (max-width:640px) {
-  .p6-nextpep-shell .p6-identificacao-datas { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:.25rem !important; }
-  .p6-nextpep-shell .p6-identificacao-datas label > span { font-size:.62rem !important; line-height:1.05 !important; }
-  .p6-nextpep-shell .p6-identificacao-datas input[type="date"] { min-width:0 !important; font-size:.66rem !important; padding-inline:.15rem !important; }
-  .p6-nextpep-shell .p6-identificacao-datas input[type="date"] + button { font-size:.58rem !important; padding-inline:.2rem !important; }
+.p6-nextpep-shell aside[aria-label="Navegação dos tópicos"] [data-p6-nav-topic] {
+  box-sizing:border-box; height:auto !important; min-height:2.75rem !important;
+  align-items:center !important; padding:.35rem .55rem !important;
+  overflow:visible;
 }

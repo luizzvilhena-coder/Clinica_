@@ -16,7 +16,7 @@ export function PendenciasPopup({leito,onSelect,onClose,escala=100}:{leito:numbe
  if(!montado)return null
  return createPortal(<>
   <button type="button" aria-label="Fechar pendências e pareceres tocando fora" onClick={onClose} className="fixed inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[9997] cursor-default bg-black/40"/>
-  <aside aria-label="Pendências, pareceres e exames" className="fixed left-1/2 z-[9998] flex w-[calc(100vw-0.5rem)] max-w-none -translate-x-1/2 min-h-0 flex-col overflow-y-auto rounded-xl border-2 border-primary/30 bg-card p-1 shadow-2xl" style={{bottom:"calc(env(safe-area-inset-bottom) + 4.75rem)",height:"42dvh",maxHeight:"calc(100dvh - 6rem)"}}>
+  <aside aria-label="Pendências, pareceres e exames" className="fixed left-1/2 z-[9998] flex w-[calc(100vw-0.5rem)] max-w-none -translate-x-1/2 min-h-0 flex-col overflow-y-auto rounded-xl border-2 border-primary/30 bg-card p-1 shadow-2xl md:left-2 md:w-[min(50vw,700px)] md:translate-x-0" style={{top:"calc(env(safe-area-inset-top) + 2rem)",bottom:"calc(env(safe-area-inset-bottom) + 4.75rem)"}}>
     <div className="min-w-0" style={{zoom:`${escala}%`,width:`${10000/escala}%`}}>
     <header className="rounded-lg border border-primary/25 bg-primary/5 p-2">
       <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold leading-tight text-primary">Pendências, pareceres e exames</h2><p className="text-xs text-muted-foreground">Leito {String(leito).padStart(2,'0')}{s?.nomeCompleto?' · '+s.nomeCompleto:''}</p></div><button type="button" onClick={onClose} className="rounded-md border bg-background px-3 py-2 text-xs font-bold">Fechar</button></div>
@@ -35,3 +35,4 @@ export function PendenciasPopup({leito,onSelect,onClose,escala=100}:{leito:numbe
   </aside>
  </>,document.body)
 }
+
