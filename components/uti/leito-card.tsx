@@ -188,8 +188,14 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>(':scope > details[id*="-topico-"]'))
       const index=topics.indexOf(topic)
       if(index<0)return
-      const cols=topicosColunas
-      const delta=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='ArrowDown'?cols:-cols
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault()
+        e.stopPropagation()
+        const destino=Math.max(1,Math.min(10,numero+(e.key==='ArrowRight'?1:-1)))
+        if(destino!==numero)onJump?.(destino)
+        return
+      }
+      const delta=e.key==='ArrowDown'?1:-1
       const next=Math.max(0,Math.min(topics.length-1,index+delta))
       if(next===index)return
       e.preventDefault()
@@ -199,7 +205,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     }
     root.addEventListener('keydown',navegarTopicos,true)
     return()=>root.removeEventListener('keydown',navegarTopicos,true)
-  },[open,numero,topicosColunas])
+  },[open,numero,onJump])
   // Abrir um leito não deve reabrir automaticamente o último tópico usado.
   // A abertura de tópicos fica explícita pelo clique, Ir para ou navegação.
   useEffect(()=>{
