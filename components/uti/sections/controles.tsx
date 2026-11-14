@@ -155,6 +155,9 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
                 options={['Normais', 'Diarreicas', 'Sanguinolentas']}
               />
             </Field>
+            <Field label="Data da evacuação">
+              <TextInput type="date" value={s.p6Integracoes?.evacData||''} onChange={evacData=>set({p6Integracoes:{...s.p6Integracoes,evacData}})} />
+            </Field>
           </SubBox>
         )}
         {s.evac === 'nao' && (

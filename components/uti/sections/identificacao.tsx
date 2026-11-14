@@ -17,8 +17,9 @@ function idadePelaData(data: string): string {
 
 export function Identificacao({ s, set, update, hoje, espelho = false, pediatria = false }: SectionProps & {espelho?:boolean;pediatria?:boolean}) {
   return (
-    <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}><FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
+    <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}>
       <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
+      <FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-[minmax(0,1.45fr)_minmax(0,.7fr)_minmax(0,.85fr)_minmax(0,.85fr)] gap-1"}>
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>
         <Field label="Sexo"><SelectInput value={s.sexo} onChange={(v) => set({ sexo: v as 'Masculino' | 'Feminino' })} options={[{value:'Masculino',label:'M'},{value:'Feminino',label:'F'}]} /></Field>

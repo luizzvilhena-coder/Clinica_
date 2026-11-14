@@ -1031,3 +1031,15 @@
   align-items:center !important; padding:.35rem .55rem !important;
   overflow:visible;
 }
+
+/* Leitura dos títulos clínicos no tablet e no computador; celular preservado. */
+@media (min-width: 768px) {
+  .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary,
+  .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] details > summary,
+  .p6-nextpep-shell [id^="leito-body-"] details[id*="-topico-"] > summary .p6-topic-label {
+    font-size: .99rem !important;
+  }
+  .p6-nextpep-shell aside[aria-label="Navegação dos tópicos"] [data-p6-nav-topic] > span > span:first-child {
+    font-size: .9625rem !important;
+  }
+}

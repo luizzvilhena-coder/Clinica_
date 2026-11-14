@@ -185,15 +185,31 @@ function dataSalvamentoBr(v?:number|string){
  const instante=instanteSalvamento(v)
  return instante?new Date(instante).toLocaleDateString('pt-BR'):''
 }
+function numeroVital(v?:string){const n=Number((v||'').replace(',','.'));return v?.trim()&&Number.isFinite(n)?n:null}
+function avisosExtremos(tipo:'fc'|'glicemia'|'temperatura',min?:string,max?:string){
+ const menor=numeroVital(min),maior=numeroVital(max),avisos:string[]=[]
+ if(tipo==='fc'){if(menor!==null&&menor<60)avisos.push('mín.: bradicardia');if(maior!==null&&maior>100)avisos.push('máx.: taquicardia')}
+ if(tipo==='glicemia'){if(menor!==null&&menor<70)avisos.push('mín.: hipoglicemia');if(maior!==null&&maior>180)avisos.push('máx.: hiperglicemia')}
+ if(tipo==='temperatura'&&maior!==null&&maior>37.8)avisos.push('febril se medida axilar')
+ return avisos
+}
+function ValorSinal({rotulo,estado,min,max,unidade='',minPa,maxPa,avisos=[],exigeSelecao=false}:{rotulo:string;estado?:string;min?:string;max?:string;unidade?:string;minPa?:string;maxPa?:string;avisos?:string[];exigeSelecao?:boolean}){
+ const menor=minPa&&min?`${min}/${minPa}`:min
+ const maior=maxPa&&max?`${max}/${maxPa}`:max
+ const selecionado=Boolean(estado?.trim())
+ return <div className="min-h-0 min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium leading-snug text-muted-foreground">{rotulo}</p>{exigeSelecao&&selecionado&&<div aria-label="Classificação registrada" className="my-1 h-1 rounded-full bg-primary" />}{(selecionado||!(menor||maior))&&<p className="break-words text-[15px] font-bold leading-snug">{estado?.trim()||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
+}
+function faixaCurta(min?:string,max?:string,unidade=''){
+ return min||max?<span className="text-xs font-semibold"><span className="text-red-700 dark:text-red-300">↓ {min||'—'}{unidade}</span> <span className="text-emerald-700 dark:text-emerald-300">↑ {max||'—'}{unidade}</span></span>:null
+}
 export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpen=false,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;mobileOpen?:boolean;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
- const s=dados as DadosResumo|undefined|null
+ const s=dados as (DadosResumo&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;spo2Min?:string;spo2Max?:string;spo2Status?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;tempStatus?:string})|undefined|null
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
- const sinais:[string,string|undefined][]=[
-  ['PA',s?.pa&&((s as any).paManual||!/^normotens[oa]$/i.test(s.pa))?s.pa:undefined],['FC',s?.fc&&((s as any).fcManual||!/^normoc[aá]rdic[oa]$/i.test(s.fc))?s.fc:undefined],
-  ['Diurese',s?.svdDebito?s.svdDebito+' ml':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined],
-  ['Balanço hídrico',s?.balanco],['Temperatura',s?.temp],
-  ['Glicemia',s?.glicemiaValor||(s?.confirmacoes?.glicemia?s?.glicemia:undefined)]
- ]
+ const diurese=(s?.svdDebito||s?.p6Integracoes?.diureseMl)?(s?.svdDebito||s?.p6Integracoes?.diureseMl)+' mL':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined
+ const temperatura=s?.tempStatus||(s?.febreSim?'Febre':s?.hipotermiaSim?'Hipotermia':s?.temp)
+ const balanco=s?.balanco?.trim()
+ const bh=balanco&&/^\d+(?:[.,]\d+)?$/.test(balanco)?'+'+balanco:balanco||'—'
+ const periodo=s?.p6Integracoes?.diureseHoras
  const evolucaoResumo=montarResumoNarrativo(s)
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
@@ -202,7 +218,16 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">{sinais.map(([nome,valor])=><div key={nome} className="min-h-0 min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium leading-snug text-muted-foreground">{nome}</p><p className="break-words text-[15px] font-bold leading-snug">{valor?.trim()||'—'}</p></div>)}</div>
+    <div className="grid min-w-0 grid-cols-2 gap-1.5">
+     <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
+     <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
+     <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
+     <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">FR · SpO₂</p><p className="break-words text-[15px] font-bold">FR {s.fr||'—'} · SpO₂ {s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">DU · BH{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[15px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
+    </div>
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
    <CartaoLaboratorio s={s}/>
