@@ -200,6 +200,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       if(next===index)return
       e.preventDefault()
       topics.forEach((item,i)=>{item.open=i===next})
+      window.dispatchEvent(new CustomEvent('uti:topico-navegado',{detail:{numero,id:topics[next].id.split('-topico-')[1]}}))
       topics[next].querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
       topics[next].scrollIntoView({behavior:'smooth',block:'nearest'})
     }

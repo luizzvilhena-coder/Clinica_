@@ -935,6 +935,20 @@
   .p6-nextpep-shell aside[aria-label="Resumo clínico do leito no celular"] span { max-height:none!important; overflow:visible!important; overflow-wrap:anywhere!important; }
 }
 
+.p6-vitals-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.p6-vital-card { min-width:0; overflow:hidden; border:1px solid #9bb6df; border-radius:.9rem; background:#edf4ff; color:#24466d; }
+.p6-vital-card > summary { display:grid; grid-template-columns:1.6rem minmax(0,1fr) auto; grid-template-rows:auto auto; align-items:center; gap:.1rem .5rem; min-height:4.2rem; padding:.6rem .75rem; cursor:pointer; list-style:none; }
+.p6-vital-card > summary::-webkit-details-marker { display:none; }
+.p6-vital-icon { grid-row:1 / 3; display:flex; align-items:center; }
+.p6-vital-title { grid-column:2; font-weight:700; line-height:1.2; }
+.p6-vital-value { grid-column:2; grid-row:2; overflow-wrap:anywhere; font-size:.85rem; }
+.p6-vital-chevron { grid-column:3; grid-row:1 / 3; transition:transform .2s; }
+.p6-vital-card[open] .p6-vital-chevron { transform:rotate(90deg); }
+.p6-vital-content { padding:.5rem .75rem .75rem; border-top:1px solid currentColor; }
+.p6-vital-lilas { background:#f1efff; border-color:#b7a9e5; color:#574484; }
+.p6-vital-ambar { background:#fff5e1; border-color:#e7bd70; color:#765321; }
+.p6-vital-turquesa { background:#e7f8f6; border-color:#83c5bd; color:#205d5a; }
+
 /* Compactação exclusiva do popup "Resumo do paciente" em celulares. */
 @media (min-width: 768px) and (orientation: landscape) {
   .p6-resumo-popup .p6-resumo-content { overflow: hidden; padding-bottom: .25rem; }

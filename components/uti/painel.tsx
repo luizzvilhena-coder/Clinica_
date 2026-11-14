@@ -425,6 +425,16 @@ export function Painel() {
         else abrirNavegador()
         return
       }
+      if (!navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+        if (document.querySelector('[role="dialog"]')) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        const atual=leitoAtivo??leitoSelecionado??1
+        const proximo=Math.min(LEITOS.length,Math.max(1,atual+(e.key==='ArrowRight'?1:-1)))
+        if(proximo!==atual)irParaLeito(proximo)
+        return
+      }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
         e.preventDefault()
@@ -438,7 +448,7 @@ export function Painel() {
     }
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
-  }, [navegador, leitoSelecionado, leitoAtivo])
+  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   useEffect(()=>{
     let ativo=true
@@ -710,9 +720,26 @@ export function Painel() {
     setTopicoAtivo(id)
     const raiz=document.querySelector('.p6-nextpep-shell')
     raiz?.querySelectorAll('.p6-last-selected').forEach(el=>el.classList.remove('p6-last-selected'))
-    raiz?.querySelector(`[data-p6-nav-topic="${id}"]`)?.classList.add('p6-last-selected')
+    const botao=raiz?.querySelector<HTMLElement>(`[data-p6-nav-topic="${id}"]`)
+    botao?.classList.add('p6-last-selected')
+    const lateral=botao?.closest<HTMLElement>('aside[aria-label="Navegação dos tópicos"]')
+    if(lateral&&botao)lateral.scrollTo({top:Math.max(0,botao.offsetTop-lateral.offsetTop-lateral.clientHeight/2+botao.clientHeight/2),behavior:'smooth'})
     raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
   }
+  useEffect(()=>{
+    const aoNavegar=(event:Event)=>{
+      const detail=(event as CustomEvent<{numero:number;id:string}>).detail
+      if(detail?.numero&&detail.id)marcarTopicoVisual(detail.id,detail.numero)
+    }
+    window.addEventListener('uti:topico-navegado',aoNavegar)
+    return()=>window.removeEventListener('uti:topico-navegado',aoNavegar)
+  })
+  useEffect(()=>{
+    if(!pesquisaTopicoAberta)return
+    const nav=document.querySelector<HTMLElement>('[aria-label="Selecionar leito da pesquisa"]')
+    const botao=nav?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if(nav&&botao)nav.scrollTo({left:Math.max(0,botao.offsetLeft-nav.offsetLeft-nav.clientWidth/2+botao.clientWidth/2),behavior:'smooth'})
+  },[pesquisaTopicoAberta,leitoAtivo,leitoSelecionado])
   const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao')=>{
     setMobileLeitoView('topicos')
     const numero=leitoAtivo??leitoSelecionado??1
