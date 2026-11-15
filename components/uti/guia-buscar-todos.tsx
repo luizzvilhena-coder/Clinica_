@@ -1384,7 +1384,7 @@ export function GuiaBuscarTodos({
           </div>
 
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24">
+        <div className="p6-resumo-topicos-body min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24" style={{zoom:`${escala}%`,width:`${10000/escala}%`}}>
           {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
             {topics.map((t, i) => (
               <button
