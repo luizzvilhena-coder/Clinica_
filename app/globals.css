@@ -1045,6 +1045,12 @@
 }
 
 /* Ajustes restritos às prévias dos tópicos centrais e aos controles no celular. */
-@media(max-width:640px){.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.5rem!important}.p6-nextpep-shell .p6-lower-controls>*,.p6-nextpep-shell .p6-lower-controls input{min-width:0;width:100%}.p6-pendencias-content{zoom:normal!important;width:100%!important;overflow-wrap:anywhere}.p6-pendencias-content *{max-width:100%}}
+@media(max-width:640px){.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.5rem!important}.p6-nextpep-shell .p6-lower-controls>*,.p6-nextpep-shell .p6-lower-controls input{min-width:0;width:100%}.p6-vitals-summary{zoom:.8!important;width:125%!important;transform-origin:top left}.p6-pendencias-content{zoom:.8!important;width:125%!important;overflow-wrap:anywhere}.p6-pendencias-content *{max-width:100%}}
 .p6-topics-grid > details > summary .p6-topic-label{font-size:1.12rem!important}
 @media(min-width:768px){.p6-topics-grid > details > summary .p6-topic-label{font-size:1.11rem!important}}
+
+@media (max-width: 640px) {
+  .p6-resumo-popup { zoom: .8 !important; width: 125% !important; height: 125% !important; transform-origin: top left; }
+  .p6-resumo-popup .p6-resumo-labs { gap: .1rem .25rem !important; }
+  .p6-resumo-popup .p6-resumo-problems, .p6-resumo-popup .p6-resumo-rx { line-height: 1.15 !important; }
+}
