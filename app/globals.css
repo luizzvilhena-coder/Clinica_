@@ -1061,3 +1061,55 @@
 
 /* Tipografia coerente entre os quatro atalhos móveis e os tópicos do leito. */
 @media(max-width:640px){.p6-resumo-popup :is(p,li,label,span,input,textarea,select,button){font-size:14px!important;line-height:1.3!important}.p6-resumo-popup .p6-resumo-header b{font-size:16px!important}.p6-resumo-popup .p6-resumo-card>b,.p6-resumo-popup .p6-resumo-condutas-header b{font-size:14px!important}.p6-resumo-popup .p6-resumo-condutas textarea{font-size:14px!important;line-height:1.35!important;padding:.5rem!important}.p6-search-shortcut :is(p,li,label,span,input,button){font-size:14px!important;line-height:1.3!important}.p6-search-shortcut nav button span{font-size:12px!important}.p6-pendencias-content :is(p,li,label,span,input,textarea,select,button,summary){font-size:14px!important;line-height:1.3!important}.p6-pendencias-content h2{font-size:16px!important}.p6-ir-para .p6-ir-espelho :is(p,li,label,span,input,textarea,select,button,summary){font-size:24px!important;line-height:1.3!important}.p6-ir-para .p6-ir-espelho :is(h2,h3,strong){font-size:27px!important;line-height:1.25!important}}
+
+
+/* Atalhos móveis: mesma tipografia, cartões e espaçamento dos tópicos centrais. */
+@media (max-width: 767px) {
+  .p6-shortcut-panel {
+    --p6-shortcut-font: .875rem;
+    --p6-shortcut-title: 1rem;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important;
+    font-size: var(--p6-shortcut-font) !important;
+    line-height: 1.3 !important;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+  .p6-shortcut-panel :where(p, li, label, span, input, select, textarea, button, summary) {
+    font-size: var(--p6-shortcut-font) !important;
+    line-height: 1.3 !important;
+  }
+  .p6-shortcut-panel :where(h1, h2, h3, h4, b, strong) { line-height: 1.22 !important; }
+  .p6-shortcut-panel :where(input, select, textarea) {
+    min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important;
+  }
+  .p6-shortcut-panel :where(.rounded-md, .rounded-lg, .rounded-xl) { border-radius: .55rem !important; }
+  .p6-shortcut-panel :where(.space-y-1, .space-y-2, .space-y-3) > * + * { margin-top: .45rem !important; }
+  .p6-shortcut-panel :where(.gap-2, .gap-3, .gap-4) { gap: .45rem !important; }
+  .p6-ir-para .p6-ir-espelho,
+  .p6-ir-para .p6-shortcut-content {
+    zoom: 1 !important; width: 100% !important; max-width: 100% !important;
+    font-size: var(--p6-shortcut-font) !important;
+  }
+  .p6-ir-para .p6-shortcut-content :where(h1, h2, h3, h4) { font-size: var(--p6-shortcut-title) !important; }
+  .p6-resumo-topicos-dialog, .p6-resumo-popup, .p6-search-shortcut, .p6-pendencias-content {
+    box-sizing: border-box !important; width: 100% !important; max-width: 100% !important;
+  }
+  .p6-resumo-topicos-dialog > header h2,
+  .p6-resumo-popup .p6-resumo-header b,
+  .p6-search-shortcut h2,
+  .p6-pendencias-content h2 { font-size: var(--p6-shortcut-title) !important; }
+  .p6-resumo-topicos-dialog [data-guia-topico-botao],
+  .p6-resumo-topicos-dialog [data-guia-leito] > details > summary,
+  .p6-resumo-popup .p6-resumo-card,
+  .p6-search-shortcut button,
+  .p6-pendencias-content details > summary {
+    font-size: var(--p6-shortcut-font) !important; line-height: 1.3 !important;
+  }
+  .p6-pendencias-content { zoom: 1 !important; width: 100% !important; }
+  .p6-shortcut-nav-button { font-size: 11px !important; line-height: 1.1 !important; letter-spacing: 0 !important; }
+  .p6-shortcut-nav-button > span, .p6-shortcut-nav-button span {
+    font-size: 11px !important; line-height: 1.1 !important;
+  }
+  .p6-shortcut-nav-button span span { font-size: 9px !important; }
+  .p6-shortcut-nav-button svg { width: 1rem !important; height: 1rem !important; }
+}
