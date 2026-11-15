@@ -1330,15 +1330,22 @@ export function GuiaBuscarTodos({
         .p6-resumo-topicos-dialog .p6-ir-espelho :is(label,button,summary) {
           text-transform: uppercase;
         }
+        /* Portal fora do shell: trava os tamanhos-base e aplica o mesmo zoom do app
+           ao conteúdo inteiro, evitando que títulos internos mantenham fontes gigantes. */
+        .p6-resumo-topicos-dialog .p6-shortcut-content {
+          zoom: var(--p6-rt-scale, 1) !important;
+          width: var(--p6-rt-width, 100%) !important;
+          max-width: none !important;
+        }
+        .p6-resumo-topicos-dialog .p6-shortcut-content :where(*) {
+          font-size: 14px !important;
+          line-height: 1.25 !important;
+        }
+        .p6-resumo-topicos-dialog .p6-shortcut-content :is(h1,h2,h3,h4) {
+          font-size: 18px !important;
+          line-height: 1.2 !important;
+        }
         @media (max-width: 767px) {
-          /* A tipografia do resumo usa a mesma escala visual dos tópicos centrais.
-             O zoom global do shell não alcança este portal. */
-          .p6-resumo-topicos-dialog .p6-shortcut-content {
-            /* Mesmo zoom do tópico central, aplicado a todos os controles e cartões. */
-            zoom: var(--p6-rt-scale, 1) !important;
-            width: var(--p6-rt-width, 100%) !important;
-            max-width: none !important;
-          }
           .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-rt-title) !important; }
           .p6-resumo-topicos-dialog [data-guia-topico-botao],
           .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {

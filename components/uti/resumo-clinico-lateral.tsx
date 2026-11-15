@@ -127,7 +127,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   {(campos.length||temExtras)?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-0.5" role="region" aria-label="Dois últimos laboratórios salvos, agrupados por data" tabIndex={0}>
    <div className="min-w-max space-y-1.5 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
     {registros.map((item,indice)=><div key={item.date||indice} className="flex items-start gap-1.5 rounded border border-border/70 bg-card/30 p-1">
-      <div className="w-[4.75rem] shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-1 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
+      <div className="w-[5.5rem] shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-1 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1">
        {campos.map(key=>{
         const atual=valor(item as {values:Record<string,string|undefined>},key)
