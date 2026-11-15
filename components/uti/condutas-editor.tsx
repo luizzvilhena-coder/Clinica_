@@ -19,7 +19,7 @@ export function CondutasEditor({ value, onSave, compact = false }: { value: stri
   }, [draft])
 
   useEffect(() => {
-    timerRef.current = window.setTimeout(() => onSaveRef.current(draft), 350)
+    timerRef.current = window.setTimeout(() => onSaveRef.current(draft), 10000)
     return () => { if (timerRef.current !== null) window.clearTimeout(timerRef.current) }
   }, [draft])
 

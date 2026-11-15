@@ -1331,23 +1331,29 @@ export function GuiaBuscarTodos({
           text-transform: uppercase;
         }
         @media (max-width: 767px) {
+          /* A tipografia do resumo usa a mesma escala visual dos tópicos centrais.
+             O zoom global do shell não alcança este portal. */
           .p6-resumo-topicos-dialog,
           .p6-resumo-topicos-dialog .p6-shortcut-content {
-            font-size: 14px !important; line-height: 1.3 !important;
-            zoom: 1 !important; width: 100% !important;
+            font-size: var(--p6-rt-text) !important;
+            line-height: 1.25 !important;
+            zoom: 1 !important;
+            width: 100% !important;
           }
-          .p6-resumo-topicos-dialog :is(p, li, label, span, input, select, textarea, button, summary) {
-            font-size: 14px !important; line-height: 1.3 !important;
+          .p6-resumo-topicos-dialog .p6-shortcut-content :where(*) {
+            font-size: var(--p6-rt-text) !important;
+            line-height: 1.25 !important;
           }
-          .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-shortcut-title, 16px) !important; }
+          .p6-resumo-topicos-dialog .p6-shortcut-content :is(h1,h2,h3,h4) {
+            font-size: var(--p6-rt-title) !important;
+            line-height: 1.2 !important;
+          }
+          .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-rt-title) !important; }
           .p6-resumo-topicos-dialog [data-guia-topico-botao],
           .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
-            font-size: 14px !important; line-height: 1.3 !important;
+            font-size: var(--p6-rt-text) !important;
+            line-height: 1.25 !important;
           }
-        }
-        .p6-resumo-topicos-dialog footer button {
-          font-size: var(--p6-rt-text, 11px) !important;
-          line-height: 1.2 !important;
         }
       `}</style>
       <section
@@ -1362,9 +1368,9 @@ export function GuiaBuscarTodos({
           height: "calc(100dvh - 0.75rem)",
           maxWidth: "none",
           maxHeight: "none",
-          "--p6-rt-text": Math.max(9, Math.min(11, Math.round(13.5*escala/100)))+"px",
-          "--p6-rt-title": Math.max(11, Math.min(14, Math.round(17.1*escala/100)))+"px",
-          "--p6-rt-caption": Math.max(8, Math.min(10, Math.round(12.6*escala/100)))+"px",
+          "--p6-rt-text": Math.max(8, Math.round(14*escala/100))+"px",
+          "--p6-rt-title": Math.max(9, Math.round(16*escala/100))+"px",
+          "--p6-rt-caption": Math.max(7, Math.round(12*escala/100))+"px",
           "--p6-shortcut-font": `${Math.round(14*escala/100)}px`,
           "--p6-shortcut-title": `${Math.round(16*escala/100)}px`,
         } as CSSProperties}

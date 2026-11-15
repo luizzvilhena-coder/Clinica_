@@ -1008,7 +1008,10 @@
   .p6-resumo-popup .p6-resumo-rx ol { font-size: .78rem; line-height: 1.3; }
   .p6-resumo-popup .p6-resumo-rx li + li { margin-top: .1875rem; }
   .p6-resumo-popup .p6-resumo-condutas-header { margin-bottom: .375rem; flex-wrap: wrap; gap: .25rem; }
-  .p6-resumo-popup .p6-resumo-condutas textarea { min-height: 5.25rem; height: 5.25rem; padding: .375rem; }
+  .p6-resumo-popup .p6-resumo-condutas textarea {
+    min-height: 5.25rem; height: 5.25rem; padding: .375rem;
+    font-size: var(--p6-resumo-fonte) !important; line-height: 1.3 !important;
+  }
   .p6-resumo-popup .p6-resumo-go { height: 2.125rem; font-size: .75rem; }
 }
 
