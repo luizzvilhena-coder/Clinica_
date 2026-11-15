@@ -3,7 +3,7 @@ import type { LeitoState } from '@/lib/uti'
 export const LAB_FIELDS = [
   ['hb','HB',/\b(?:hemoglobina|hgb|hb)\b/i],
   ['ht','HT',/\b(?:hemat[oó]crito|hct|ht)\b/i],
-  ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco|leuc|wbc|gb)\b/i],
+  ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco|leu|leuc|wbc|gb)\b/i],
   ['plaquetas','PLAQ',/\b(?:plaquetas?|plaquetometria|plaq|plq|plt)\b/i],
   ['creat','CR',/\b(?:creatinina|creat|crea|cra|cre|cr)\b/i],
   // O resumo clínico costuma abreviar ureia como "U". O limite de palavra
@@ -96,12 +96,12 @@ export function parseLabText(text:string):LabValues {
   const result:LabValues={}
   const bruto=text.replace(/\u00a0/g,' ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
-  const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
+  const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
   const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''
   const brutoNumerico=easMatch?bruto.slice(0,easMatch.index)+bruto.slice(easMatch.index+trechoUrina.length):bruto
   const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
   const nomesLongos:Partial<Record<LabField,RegExp>>={
-    hb:/\b(?:hemoglobina|hgb|hb)\b/i,ht:/\b(?:hemat[oó]crito|hct|ht)\b/i,leuco:/\b(?:leuc[oó]citos?|leuco|leuc|wbc|gb)\b/i,plaquetas:/\b(?:plaquetas?|plaquetometria|plaq|plq|plt)\b/i,
+    hb:/\b(?:hemoglobina|hgb|hb)\b/i,ht:/\b(?:hemat[oó]crito|hct|ht)\b/i,leuco:/\b(?:leuc[oó]citos?|leuco|leu|leuc|wbc|gb)\b/i,plaquetas:/\b(?:plaquetas?|plaquetometria|plaq|plq|plt)\b/i,
     creat:/\b(?:creatinina|creat|crea|cra|cre|cr)\b/i,ureia:/\b(?:ureia|ur[eé]ia|ure|ur|u)\b/i,sodio:/s[oó]dio/i,potassio:/pot[aá]ssio/i,magnesio:/magn[eé]sio/i,
     pcr:/\b(?:prote[ií]na\s+c\s+reativa|pcr|crp)\b/i,tfg:/taxa\s+de\s+filtra[cç][aã]o\s+glomerular/i,
   }
