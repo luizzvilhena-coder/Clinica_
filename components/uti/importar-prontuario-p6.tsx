@@ -87,9 +87,11 @@ function novoId() {
 
 const ESPECIALIDADES_P6: Array<[RegExp,string]> = [
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/,'Cirurgia Torácica'],
+  [/\b(?:cirurg(?:ia|ica|ico|iao|a)\s+)?vascular\b/,'Vascular'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/,'Cirurgia Geral'],
   [/\bnefro(?:logia|logista|logo)?\b/,'Nefrologia'],
   [/\bcardio(?:logia|logista|logo)?\b/,'Cardiologia'],
+  [/\bneurocirurg(?:ia|iao|ica|ico)?\b/,'Neurocirurgia'],
   [/\bneuro(?:logia|logista|logo)?\b/,'Neurologia'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\b/,'Cirurgia Geral'],
   [/\binfecto(?:logia|logista|logo)?\b/,'Infectologia'],

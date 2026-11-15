@@ -27,6 +27,7 @@ export const LAB_FIELDS = [
   ['vpm','VPM',/\bvpm\b/i],
   ['pdw','PDW',/\bpdw\b/i],
   ['pcr','PCR',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
+  ['sorologias','SOROLOGIAS',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['tfg','TFG|TAXA\s+DE\s+FILTRA[CÇ][AÃ]O\s+GLOMERULAR/i',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
 ] as const
 
@@ -67,6 +68,19 @@ export function parseLabText(text:string):LabValues {
     if(match)result[key]=match[1]
   }
   const tokens=bruto.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
+  const sorologias:Array<[RegExp,string]>=[
+    [/\bhiv(?:\s*1\s*[/+&]?\s*2)?\b/i,'HIV'],
+    [/\bhbs?ag\b/i,'HBsAg'],[/\banti[- ]?hbs\b/i,'Anti-HBs'],[/\banti[- ]?hbc\b/i,'Anti-HBc'],
+    [/\banti[- ]?hcv\b/i,'Anti-HCV'],[/\bvdrl\b/i,'VDRL'],[/\bfta[- ]?abs\b/i,'FTA-ABS'],
+    [/\btoxoplasmose\b/i,'Toxoplasmose'],[/\bc(?:itomegalov[ií]rus|mv)\b/i,'CMV'],[/\bchagas\b/i,'Chagas']
+  ]
+  const sorologiaValores=sorologias.flatMap(([re,nome])=>{
+    const m=new RegExp(re.source,'i').exec(bruto); if(!m)return []
+    const fim=bruto.indexOf('\n',m.index)<0?bruto.length:bruto.indexOf('\n',m.index)
+    const trecho=bruto.slice(m.index,fim).trim()
+    return trecho?[nome+': '+trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim()||trecho]:[]
+  })
+  if(sorologiaValores.length)result.sorologias=[...new Set(sorologiaValores)].join(' · ')
   for(const token of tokens){
     for(const [key,,alias] of LAB_FIELDS){
       if(result[key])continue

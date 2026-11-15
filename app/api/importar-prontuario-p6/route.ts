@@ -14,9 +14,11 @@ const CAMPOS = new Set<string>([
 
 const ESPECIALIDADES = [
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/, 'Cirurgia Torácica'],
+  [/\b(?:cirurg(?:ia|ica|ico|iao|a)\s+)?vascular\b/, 'Vascular'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/, 'Cirurgia Geral'],
   [/\bnefro(?:logia|logista|logo)?\b/, 'Nefrologia'],
   [/\bcardio(?:logia|logista|logo)?\b/, 'Cardiologia'],
+  [/\bneurocirurg(?:ia|iao|ica|ico)?\b/, 'Neurocirurgia'],
   [/\bneuro(?:logia|logista|logo)?\b/, 'Neurologia'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\b/, 'Cirurgia Geral'],
   [/\binfecto(?:logia|logista|logo)?\b/, 'Infectologia'],
@@ -42,6 +44,47 @@ function pareceParecerEspecialista(value: string) {
   const normalized = value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
   return /\b(?:parecer|avaliacao|interconsulta|consultoria|acompanhamento|seguimento)\b/.test(normalized) ||
     /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(normalized)
+}
+
+const SOROLOGIAS_IMPORTACAO: Array<[RegExp,string]> = [
+  [/\bhiv(?:\s*1\s*[/+&]?\s*2)?\b/i,'HIV'],
+  [/\bhbs?ag\b|\bhepatite\s*b\b/i,'HBsAg'],
+  [/\banti[- ]?hbs\b|\bhepatite\s*b\s+anti[- ]?hbs\b/i,'Anti-HBs'],
+  [/\banti[- ]?hbc\b|\bhepatite\s*b\s+anti[- ]?hbc\b/i,'Anti-HBc'],
+  [/\banti[- ]?hcv\b|\bhepatite\s*c\b/i,'Anti-HCV'],
+  [/\bvdrl\b/i,'VDRL'],
+  [/\bfta[- ]?abs\b/i,'FTA-ABS'],
+  [/\btoxoplasmose\b/i,'Toxoplasmose'],
+  [/\bcitomegalov[ií]rus|\bcmv\b/i,'CMV'],
+  [/\bchagas\b|\bdoen[cç]a de chagas\b/i,'Chagas']
+]
+function extrairSorologias(texto:string, existentes:any[]) {
+  const saida:any[]=[]
+  for(const [padrao,nome] of SOROLOGIAS_IMPORTACAO){
+    const ja=existentes.some(item=>item.campo==='outrosLaboratorios'&&new RegExp(padrao.source,'i').test(String(item.valor||'')+' '+String(item.evidencia||'')))
+    if(ja)continue
+    const re=new RegExp(padrao.source,'ig')
+    const m=re.exec(texto)
+    if(!m)continue
+    const linha=texto.slice(Math.max(0,texto.lastIndexOf('\n',m.index)+1),Math.min(texto.length,texto.indexOf('\n',m.index)<0?texto.length:texto.indexOf('\n',m.index))).trim()
+    const contexto=linha||texto.slice(m.index,Math.min(texto.length,m.index+180)).trim()
+    const resultado=contexto.match(/(?:reagente|n[aã]o\s+reagente|positivo|negativo|indeterminado|detect[aá]vel|n[aã]o\s+detect[aá]vel|\+|\-)/i)?.[0]||''
+    saida.push({id:'sorologia-'+nome.toLowerCase().replace(/[^a-z0-9]+/g,'-'),campo:'outrosLaboratorios',valor:contexto.slice(0,1000),evidencia:contexto.slice(0,700),confianca:resultado?'alta':'media',origem:'detector-sorologia'})
+  }
+  return saida
+}
+
+function completarParecerDoOriginal(texto:string,evidencia:string,valor:string) {
+  const linha=evidencia.split(/\r?\n/).map(x=>x.trim()).find(x=>/\b(?:parecer|avaliacao|neuro|vascular|cirurg|nefro|cardio|infecto|pneumo)\b/i.test(x))
+  if(!linha)return valor
+  const inicio=texto.indexOf(linha)
+  if(inicio<0)return valor
+  const restante=texto.slice(inicio)
+  const proximo=/\n\s*(?:[-•#]\s*)?(?:HDA|ADMISS[AÃ]O|EVOLU[CÇ][AÃ]O|EXAME\s+F[IÍ]SICO|LABORAT[OÓ]RIO|EXAMES?\s+DE\s+IMAGEM|CONDUTAS?|METAS?|PEND[EÊ]NCIAS?|PARECER|AVALIA[CÇ][AÃ]O|SUPORTE\s+CL[IÍ]NICO|NEFRO|CARDIO|NEURO|CIRURGIA|VASCULAR|INFECTO)\b/i
+  const match=proximo.exec(restante.slice(linha.length))
+  const bloco=restante.slice(0,match?linha.length+match.index:restante.length).trim()
+  const base=textoNormalizado(valor)
+  return bloco.length>valor.length&&base.length>15&&textoNormalizado(bloco).includes(base.slice(0,Math.min(60,base.length)))?bloco:valor
 }
 
 function textoNormalizado(value:string) {
@@ -211,7 +254,7 @@ const campos = Array.from(CAMPOS).join(', ')
       return [{
         id: 'p6-' + index,
         campo,
-        valor: item.valor.slice(0, 10000),
+        valor: (campo === 'avaliacaoEspecialistaP6' ? completarParecerDoOriginal(texto, evidencia, item.valor) : item.valor).slice(0, 10000),
         evidencia: evidencia.slice(0, 700),
         confianca: ['alta','media','baixa'].includes(item.confianca) ? item.confianca : 'baixa',
         ...(data ? { data } : {}),
