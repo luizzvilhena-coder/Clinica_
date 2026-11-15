@@ -32,9 +32,7 @@ export function CondutasEditor({ value, onSave, compact = false }: { value: stri
   const change = (next: string) => {
     draftRef.current = next
     setDraft(next)
-    // Mantém o estado do pop-up e do tópico sincronizados imediatamente.
-    // O autosave do leito continua responsável por confirmar no banco.
-    onSaveRef.current(next)
+    // O salvamento é agrupado pelo temporizador para não rerenderizar todo o leito a cada tecla.
   }
   return <textarea
     aria-label="Condutas"
