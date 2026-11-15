@@ -1169,3 +1169,11 @@
   font-size: var(--p6-resumo-secao-titulo) !important;
   line-height: 1.2 !important;
 }
+
+
+/* Conteúdo clínico inteiro do popup usa a escala definida pelo zoom do painel. */
+.p6-resumo-popup .p6-resumo-sections,
+.p6-resumo-popup .p6-resumo-sections * {
+  font-size: var(--p6-resumo-conteudo-fonte) !important;
+  line-height: 1.3 !important;
+}
