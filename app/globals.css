@@ -1150,3 +1150,9 @@
   font-size: var(--p6-resumo-secao-titulo) !important;
   line-height: 1.2 !important;
 }
+
+/* O título da seção de condutas segue a mesma escala dos demais cartões do Ir para leito. */
+.p6-resumo-popup .p6-resumo-condutas-header > b {
+  font-size: var(--p6-resumo-secao-titulo) !important;
+  line-height: 1.2 !important;
+}
