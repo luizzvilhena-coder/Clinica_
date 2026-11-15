@@ -1113,3 +1113,48 @@
   .p6-shortcut-nav-button span span { font-size: 9px !important; }
   .p6-shortcut-nav-button svg { width: 1rem !important; height: 1rem !important; }
 }
+
+
+/* Última camada de normalização: todos os popups de atalho, sem exceção. */
+@media (max-width: 767px) {
+  .p6-shortcut-panel.p6-search-shortcut,
+  .p6-shortcut-panel.p6-pendencias-content,
+  .p6-shortcut-panel.p6-resumo-popup,
+  .p6-shortcut-panel.p6-resumo-topicos-dialog {
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+  }
+  .p6-shortcut-panel.p6-search-shortcut :is(p,li,label,span,input,select,textarea,button,summary),
+  .p6-shortcut-panel.p6-pendencias-content :is(p,li,label,span,input,select,textarea,button,summary),
+  .p6-shortcut-panel.p6-resumo-popup :is(p,li,label,span,input,select,textarea,button,summary),
+  .p6-shortcut-panel.p6-resumo-topicos-dialog :is(p,li,label,span,input,select,textarea,button,summary) {
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+  }
+  .p6-shortcut-panel.p6-search-shortcut :is(h1,h2,h3,h4),
+  .p6-shortcut-panel.p6-pendencias-content :is(h1,h2,h3,h4),
+  .p6-shortcut-panel.p6-resumo-popup :is(h1,h2,h3,h4),
+  .p6-shortcut-panel.p6-resumo-topicos-dialog :is(h1,h2,h3,h4) {
+    font-size: 16px !important;
+    line-height: 1.22 !important;
+  }
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-header > div > b,
+  .p6-shortcut-panel.p6-pendencias-content h2,
+  .p6-shortcut-panel.p6-search-shortcut h2,
+  .p6-shortcut-panel.p6-resumo-topicos-dialog > header h2 {
+    font-size: 16px !important;
+  }
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-card,
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-card * {
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+  }
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-card > b {
+    font-size: 14px !important;
+  }
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-rx,
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-condutas,
+  .p6-shortcut-panel.p6-resumo-popup .p6-resumo-condutas textarea {
+    font-size: 14px !important;
+  }
+}
