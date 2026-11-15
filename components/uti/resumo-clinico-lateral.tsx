@@ -125,19 +125,15 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[17.28px] font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[14.4px] text-muted-foreground">Demais exames →</span></div>
   {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-0.5" role="region" aria-label="Dois últimos laboratórios salvos, agrupados por data" tabIndex={0}>
    <div className="min-w-max space-y-1.5 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
-    {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-0 rounded border border-border/70 bg-card/30 px-0 py-0">
-      <div className="rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
-      <div className="grid grid-flow-col auto-cols-max gap-x-0">
-       {campos.map(key=><span key={key} className="font-bold text-foreground/75">{rotulo(key)}</span>)}
-      </div>
-      <div className="px-0 py-0 font-semibold text-muted-foreground">Valor</div>
-      <div className="grid grid-flow-col auto-cols-max gap-x-0">
+    {registros.map((item,indice)=><div key={item.date||indice} className="flex items-start gap-1.5 rounded border border-border/70 bg-card/30 p-1">
+      <div className="w-[3.65rem] shrink-0 rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1">
        {campos.map(key=>{
         const atual=valor(item as {values:Record<string,string|undefined>},key)
         const proximo=registros.slice(indice+1).find(registro=>!!valor(registro as {values:Record<string,string|undefined>},key))
         const anterior=proximo?valor(proximo as {values:Record<string,string|undefined>},key):''
         const tendencia=atual&&anterior?labTrend(atual,anterior):null
-        return <span key={key} className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{compacto(key,atual)}{tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}</span>
+        return <div key={key} className="flex shrink-0 flex-col whitespace-nowrap leading-tight"><span className="font-bold text-foreground/75">{rotulo(key)}</span><span className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{compacto(key,atual)}{tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}</span></div>
        })}
       </div>
      </div>)}
