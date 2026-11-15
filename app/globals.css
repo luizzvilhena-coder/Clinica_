@@ -1106,7 +1106,9 @@
     font-size: var(--p6-shortcut-font) !important; line-height: 1.3 !important;
   }
   .p6-pendencias-content { zoom: 1 !important; width: 100% !important; }
-  .p6-shortcut-nav-button { font-size: 11px !important; line-height: 1.1 !important; letter-spacing: 0 !important; }
+  .p6-shortcut-nav-button { font-size: 1.12rem !important; line-height: 1.05 !important; letter-spacing: 0 !important; }
+  .p6-shortcut-nav-button > span, .p6-shortcut-nav-button { font-weight: 700 !important; }
+  .p6-shortcut-nav-button span span { font-size: .75rem !important; line-height: 1 !important; }
   .p6-shortcut-nav-button > span, .p6-shortcut-nav-button span {
     font-size: 11px !important; line-height: 1.1 !important;
   }
