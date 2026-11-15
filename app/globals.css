@@ -1139,3 +1139,14 @@
 .p6-ir-para [data-guia-topico-botao]{font-size:11px!important;line-height:1.1!important}
 .p6-ir-para [data-guia-leito]>h4,.p6-ir-para [data-guia-topico]>div>h3{font-size:12px!important;line-height:1.15!important}
 }
+
+
+/* Ir para leito: reduzir apenas o cabeçalho do paciente e os títulos dos cartões. */
+.p6-resumo-popup .p6-resumo-identity > div:first-child {
+  font-size: var(--p6-resumo-identidade-titulo) !important;
+  line-height: 1.2 !important;
+}
+.p6-resumo-popup .p6-resumo-card > b {
+  font-size: var(--p6-resumo-secao-titulo) !important;
+  line-height: 1.2 !important;
+}
