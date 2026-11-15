@@ -922,13 +922,14 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
               {idadeCabecalho&&<span className={cn('shrink-0 text-[11px] font-bold leading-tight sm:text-sm',open?'text-primary-foreground/90':'text-muted-foreground')}>{idadeCabecalho}</span>}
             </span>
             <span className={cn('break-words text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}{setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="ml-1 rounded bg-red-600 px-1 py-0.5 font-extrabold text-white">⚠ Preencher SAPS 3</span>}
+              HD: {s.diag || 'Sem diagnóstico'}{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}
             </span>
             <span className={cn('break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
             <span className={cn('break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-0.5">
+          <span className="flex shrink-0 flex-col items-end gap-0.5">
             <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
+            {setor!=='Pediatria'&&sapsPendente&&<span role="alert" className="rounded bg-red-600 px-1 py-0.5 text-[9px] font-extrabold leading-tight text-white">⚠ Preencher SAPS 3</span>}
             {syncStatus==='erro'&&<button type="button" title={syncErro||'Falha ao salvar'} aria-label="Ver motivo da falha e tentar novamente" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white" onClick={()=>{window.alert('LEITO '+String(numero).padStart(2,'0')+' — NÃO SALVO\\n\\n'+(syncErro||'Falha de comunicação com o banco. Dados locais preservados.')+'\\n\\nO aplicativo tentará salvar novamente. Não feche esta aba.');void sincronizarLeito()}}>!</button>}
             {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
             {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}

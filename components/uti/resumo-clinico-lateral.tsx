@@ -85,7 +85,7 @@ function montarAtbPrevios(s?:DadosResumo|null){
  return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
 }
 function CartaoAtbPrevios({conteudo,onAbrir,mobile=false}:{conteudo?:string;onAbrir:()=>void;mobile?:boolean}){
- return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-xs font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-[11.4px] font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
 }
 function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;conteudo?:string;complemento?:string;mobile?:boolean}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
@@ -121,17 +121,17 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   return valor
  }
  const valor=(item:{values:Record<string,string|undefined>},key:string)=>key==='clcr'?clcr(item.values.creat):(item.values[key]||'')
- return <section className={"flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
-  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-xs font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[10px] text-muted-foreground">Demais exames →</span></div>
-  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-1" role="region" aria-label="Três últimos laboratórios salvos, agrupados por data" tabIndex={0}>
-   <div className="min-w-max space-y-1 text-[9px] leading-[1.15] tabular-nums sm:text-[10px]">
-    {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-1 rounded border border-border/70 bg-card/30 px-1 py-1">
-      <div className="rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[10px]">{dataBr(item.date)||'Atual'}</span></div>
-      <div className="grid grid-flow-col auto-cols-[minmax(2.15rem,max-content)] gap-x-1">
+ return <section className={"p6-lab-summary flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
+  <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[14.4px] font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[12px] text-muted-foreground">Demais exames →</span></div>
+  {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-0.5" role="region" aria-label="Dois últimos laboratórios salvos, agrupados por data" tabIndex={0}>
+   <div className="min-w-max space-y-0.5 text-[10.8px] leading-[1.1] tabular-nums sm:text-[12px]">
+    {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-0.5 rounded border border-border/70 bg-card/30 px-0.5 py-0.5">
+      <div className="rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
+      <div className="grid grid-flow-col auto-cols-[minmax(2.25rem,max-content)] gap-x-0.5">
        {campos.map(key=><span key={key} className="font-bold text-foreground/75">{rotulo(key)}</span>)}
       </div>
-      <div className="px-1 py-0.5 font-semibold text-muted-foreground">Valor</div>
-      <div className="grid grid-flow-col auto-cols-[minmax(2.15rem,max-content)] gap-x-1">
+      <div className="px-0.5 py-0.5 font-semibold text-muted-foreground">Valor</div>
+      <div className="grid grid-flow-col auto-cols-[minmax(2.25rem,max-content)] gap-x-0.5">
        {campos.map(key=>{
         const atual=valor(item as {values:Record<string,string|undefined>},key)
         const proximo=registros.slice(indice+1).find(registro=>!!valor(registro as {values:Record<string,string|undefined>},key))
@@ -197,10 +197,10 @@ function ValorSinal({rotulo,estado,min,max,unidade='',minPa,maxPa,avisos=[],exig
  const menor=minPa&&min?`${min}/${minPa}`:min
  const maior=maxPa&&max?`${max}/${maxPa}`:max
  const selecionado=Boolean(estado?.trim())
- return <div className="min-h-0 min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium leading-snug text-muted-foreground">{rotulo}</p>{exigeSelecao&&selecionado&&<div aria-label="Classificação registrada" className="my-1 h-1 rounded-full bg-primary" />}{(selecionado||!(menor||maior))&&<p className="break-words text-[15px] font-bold leading-snug">{estado?.trim()||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
+ return <div className="min-h-0 min-w-0 rounded border px-2 py-1"><p className="text-[11.4px] font-medium leading-snug text-muted-foreground">{rotulo}</p>{exigeSelecao&&selecionado&&<div aria-label="Classificação registrada" className="my-1 h-1 rounded-full bg-primary" />}{(selecionado||!(menor||maior))&&<p className="break-words text-[14.25px] font-bold leading-snug">{estado?.trim()||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
 }
 function faixaCurta(min?:string,max?:string,unidade=''){
- return min||max?<span className="text-xs font-semibold"><span className="text-red-700 dark:text-red-300">↓ {min||'—'}{unidade}</span> <span className="text-emerald-700 dark:text-emerald-300">↑ {max||'—'}{unidade}</span></span>:null
+ return min||max?<span className="text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {min||'—'}{unidade}</span> <span className="text-emerald-700 dark:text-emerald-300">↑ {max||'—'}{unidade}</span></span>:null
 }
 export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpen=false,onAbrirEvolucao,onAbrirControles,onAbrirAntibioticos}:{numero:number;dados?:LeitoState|null;dataSalvamento?:number;topo:number;mobileOpen?:boolean;onAbrirEvolucao:()=>void;onAbrirControles:()=>void;onAbrirAntibioticos:()=>void}){
  const s=dados as (DadosResumo&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;spo2Min?:string;spo2Max?:string;spo2Status?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;tempStatus?:string})|undefined|null
@@ -217,16 +217,16 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+   <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-w-0 grid-cols-2 gap-1.5">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
      <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
      <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">FR · SpO₂</p><p className="break-words text-[15px] font-bold">FR {s.fr||'—'} · SpO₂ {s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">DU · BH{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[15px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">FR · SpO₂</p><p className="break-words text-[14.25px] font-bold">FR {s.fr||'—'} · SpO₂ {s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">DU · BH{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
     </div>
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
@@ -239,16 +239,16 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <section className="flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+   <section className="flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-w-0 grid-cols-2 gap-1.5">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
      <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
      <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">FR · SpO₂</p><p className="break-words text-[15px] font-bold">FR {s.fr||'—'} · SpO₂ {s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">DU · BH{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[15px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">FR · SpO₂</p><p className="break-words text-[14.25px] font-bold">FR {s.fr||'—'} · SpO₂ {s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">DU · BH{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
     </div>
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
