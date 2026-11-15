@@ -127,11 +127,11 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
    <div className="min-w-max space-y-0 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
     {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-0 rounded border border-border/70 bg-card/30 px-0 py-0">
       <div className="rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
-      <div className="grid grid-flow-col auto-cols-[minmax(2.25rem,max-content)] gap-x-0">
+      <div className="grid grid-flow-col auto-cols-max gap-x-0">
        {campos.map(key=><span key={key} className="font-bold text-foreground/75">{rotulo(key)}</span>)}
       </div>
       <div className="px-0 py-0 font-semibold text-muted-foreground">Valor</div>
-      <div className="grid grid-flow-col auto-cols-[minmax(2.25rem,max-content)] gap-x-0.5">
+      <div className="grid grid-flow-col auto-cols-max gap-x-0">
        {campos.map(key=>{
         const atual=valor(item as {values:Record<string,string|undefined>},key)
         const proximo=registros.slice(indice+1).find(registro=>!!valor(registro as {values:Record<string,string|undefined>},key))
@@ -197,7 +197,7 @@ function ValorSinal({rotulo,estado,min,max,unidade='',minPa,maxPa,avisos=[],exig
  const menor=minPa&&min?`${min}/${minPa}`:min
  const maior=maxPa&&max?`${max}/${maxPa}`:max
  const selecionado=Boolean(estado?.trim())
- return <div className="min-h-0 min-w-0 rounded border px-2 py-1"><p className="text-[11.4px] font-medium leading-snug text-muted-foreground">{rotulo}</p>{exigeSelecao&&selecionado&&<div aria-label="Classificação registrada" className="my-1 h-1 rounded-full bg-primary" />}{(selecionado||!(menor||maior))&&<p className="break-words text-[14.25px] font-bold leading-snug">{estado?.trim()||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
+ return <div className="min-h-0 min-w-0 rounded border px-2 py-1"><p className="text-[11.4px] font-medium leading-snug text-muted-foreground">{rotulo}</p>{(selecionado||!(menor||maior))&&<p className="break-words text-[14.25px] font-bold leading-snug">{estado?.trim()||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
 }
 function faixaCurta(min?:string,max?:string,unidade=''){
  return min||max?<span className="text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {min||'—'}{unidade}</span> <span className="text-emerald-700 dark:text-emerald-300">↑ {max||'—'}{unidade}</span></span>:null
@@ -217,7 +217,7 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <section className="flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+   <section className="p6-vitals-summary flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-w-0 grid-cols-2 gap-1.5">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
@@ -239,7 +239,7 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <section className="flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+   <section className="p6-vitals-summary flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-w-0 grid-cols-2 gap-1.5">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
