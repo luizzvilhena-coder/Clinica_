@@ -44,9 +44,11 @@ export const LAB_FIELDS = [
   ['basofilos','BASO',/\b(?:bas[oó]filos|baso)\b/i],
   ['bastonetes','BAST',/\b(?:bastonetes|bast)\b/i],
   ['reticulocitos','RETIC',/\b(?:reticul[oó]citos|retic)\b/i],
-  ['haptoglobina','HAPTO',/\bhaptoglobina\b/i],
-  ['c3','C3',/\bc3\b/i],
-  ['c4','C4',/\bc4\b/i],
+  ['haptoglobina','HAPTO',/\b(?:haptoglobina|aptoglobina|hapto|hpt)\b/i],
+  ['c3','C3',/\b(?:c3|complemento\s*c3)\b/i],
+  ['c4','C4',/\b(?:c4|complemento\s*c4)\b/i],
+  ['fan','FAN',/\b(?:fan|fator\s+antinuclear|anticorpos\s+antinucleares|ana)\b/i],
+  ['fatorReumatoide','FR',/\b(?:fator\s+reumatoide|fator\s+reum[aá]tico|rheumatoid\s+factor)\b/i],
   ['ph','pH',/\bph\b/i],
   ['pco2','pCO2',/\bpco2\b/i],
   ['po2','pO2',/\bpo2\b/i],
@@ -72,7 +74,8 @@ export const LAB_FIELDS = [
 ] as const
 
 export type LabField = typeof LAB_FIELDS[number][0]
-export type LabValues = Partial<Record<LabField,string>>
+export type LabExtraValue = { nome:string; valor:string }
+export type LabValues = Partial<Record<LabField,string>> & { outrosExames?:LabExtraValue[] }
 export type LabSnapshot = { date:string; values:LabValues; text:string }
 
 export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }
@@ -137,6 +140,42 @@ export function parseLabText(text:string):LabValues {
       if(number)result[key]=number[1]
     }
   }
+  const fanTiter=/\b(?:fan|ana|fator\s+antinuclear|anticorpos\s+antinucleares)\s*[:=]?\s*(\d+\s*:\s*\d+)/i.exec(brutoNumerico)
+  if(fanTiter)result.fan=fanTiter[1].replace(/\s/g,'')
+  // Também captura exames fora da lista fixa quando o nome e o resultado aparecem juntos.
+  // Com ':'/'=' aceitamos o valor textual; sem separador exigimos um valor numérico ou qualitativo claro.
+  const qualitativos=/^(?:n[aã]o\s+reagente|reagente|positivo|negativo|indeterminado|detect[aá]vel|n[aã]o\s+detect[aá]vel|presente|ausente|inconclusivo|normal|alterado)(?:\s+(?:fraco|forte|homog[eê]neo|pontilhado|nuclear|citoplasm[aá]tico))?$/i
+  const extras=new Map<string,LabExtraValue>()
+  const metadados=/^(?:laborat[oó]rio|data|hora|paciente|resultado|refer[eê]ncia|valores? de refer[eê]ncia|m[eé]todo|material|amostra|m[eé]dico|prontu[aá]rio)$/i
+  const semAcentos=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()
+  for(const tokenOriginal of tokens){
+    const token=tokenOriginal.trim().replace(/^[-•*\s]+/,'')
+    if(!token)continue
+    let nome='',valor=''
+    const delimitado=/^(.{2,70}?)\s*[:=]\s*(.{1,120})$/.exec(token)
+    if(delimitado){
+      nome=delimitado[1].trim();valor=delimitado[2].trim()
+    }else{
+      const numerico=/^(.{2,70}?)\s+([<>≤≥]?\s*[+-]?\d+(?:[.,]\d+)?(?:\s*[A-Za-zµμ%]+(?:\s*\/\s*[A-Za-zµμ%]+)?)?)\s*$/.exec(token)
+      const qualitativo=/^(.{2,70}?)\s+(n[aã]o\s+reagente|reagente|positivo|negativo|indeterminado|detect[aá]vel|n[aã]o\s+detect[aá]vel|presente|ausente|inconclusivo|normal|alterado)(?:\s+(fraco|forte|homog[eê]neo|pontilhado|nuclear|citoplasm[aá]tico))?$/i.exec(token)
+      const par=numerico||qualitativo
+      if(!par)continue
+      nome=par[1].trim();valor=token.slice(par[1].length).trim()
+    }
+    nome=nome.replace(/\s+/g,' ').replace(/[.\-–—]+$/,'').trim()
+    valor=valor.replace(/\s+/g,' ').trim()
+    if(metadados.test(nome)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
+    if(!delimitado&&!/[0-9]/.test(valor)&&!qualitativos.test(valor))continue
+    const conhecido=LAB_FIELDS.find(([, , alias])=>{alias.lastIndex=0;return alias.test(nome)})
+    if(conhecido){
+      const key=conhecido[0]
+      if(!result[key])result[key]=valor
+      continue
+    }
+    const chave=semAcentos(nome)
+    if(chave&&!extras.has(chave))extras.set(chave,{nome:nome.toLocaleUpperCase('pt-BR'),valor})
+  }
+  if(extras.size)result.outrosExames=[...extras.values()]
   if(trechoUrina)result.eas=trechoUrina.slice(0,2000)
   return result
 }

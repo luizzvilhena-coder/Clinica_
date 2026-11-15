@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LAYOUTS } from '@/lib/formularios-layout-p6'
-import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, type PDFFont } from 'pdf-lib'
+import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, type PDFFont } from 'pdf-lib'
 
 export type ModeloHospitalar = 'antimicrobiano' | 'controlados' | 'sumarioAlta'
 type Campo = { nome: string; tipo: 'texto' | 'marcacao' }
@@ -144,6 +144,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const config = MODELOS[modelo]
   const layout = LAYOUTS[modelo]
   const [zoom,setZoom]=useState(100)
+  const [hospitalAntimicrobiano,setHospitalAntimicrobiano]=useState<'humberto'|'pinotti'>('humberto')
+  const catalogoFormulario=modelo==='controlados'?Array.from(new Set([...catalogo,'Haloperidol'])):catalogo
   const fonteRef=useRef<PDFFont|null>(null)
   const modeloRef=useRef<PDFDocument|null>(null)
   const [campoAtivo,setCampoAtivo]=useState('')
@@ -232,6 +234,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
         field.setFontSize(tamanhoCampo(field,texto,tamanhoBase,textoAtual=>fonte.widthOfTextAtSize(textoAtual,1)))
       }
       form.updateFieldAppearances(fonte)
+      if(modelo==='antimicrobiano'&&hospitalAntimicrobiano==='pinotti'){
+        const page=pdf.getPages()[0],fonteCabecalho=await pdf.embedFont(StandardFonts.HelveticaBold),altura=page.getHeight()
+        for(const x of [225,646]){
+          page.drawRectangle({x,y:altura-41,width:137,height:10,color:rgb(1,1,1)})
+          page.drawText('MÁRIO PINOTTI',{x:x+1,y:altura-38,size:7.5,font:fonteCabecalho,color:rgb(0,0,0)})
+        }
+      }
       const bytes = await pdf.save()
       const arquivo = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })
       const url = URL.createObjectURL(arquivo)
@@ -255,7 +264,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   }, {})
 
   return <div className="mt-3 rounded-lg border border-primary/30 p-3">
-    <h3 className="text-sm font-bold">{config.titulo} — HUMBERTO MARADEI PEREIRIA</h3>
+    <h3 className="text-sm font-bold">{config.titulo}{modelo==='antimicrobiano'?` — ${hospitalAntimicrobiano==='pinotti'?'MÁRIO PINOTTI':'Dr. HUMBERTO MARADEI PEREIRIA'}`:' — HUMBERTO MARADEI PEREIRIA'}</h3>
+    {modelo==='antimicrobiano'&&<label className="mt-2 inline-flex items-center gap-2 text-sm font-semibold">Cabeçalho do hospital<select aria-label="Hospital no formulário de antimicrobiano" className="rounded-md border bg-background px-2 py-1.5" value={hospitalAntimicrobiano} onChange={e=>setHospitalAntimicrobiano(e.target.value as 'humberto'|'pinotti')}><option value="humberto">Dr. Humberto Maradei Pereira</option><option value="pinotti">Mário Pinotti</option></select></label>}
     <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos ao lado ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
     <div className="mt-3 grid min-w-0 gap-3 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
     <div className="min-w-0">
@@ -272,13 +282,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
             <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => onChange(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
           </label>
           const med = campoMedicamento(campo.nome)
-          const encontrados = catalogo.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
+          const encontrados = catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
           return <div key={campo.nome} className="min-w-0"><label className="text-sm font-semibold">{tituloCampo(campo.nome, modelo)}
             <input className="mt-1 w-full rounded-md border bg-background px-2 py-2 text-base" value={valorCampo(campo.nome)} onChange={e => alterarCampo(campo.nome, e.target.value)} list={med?'p6-medicamentos-'+modelo:undefined} />
           </label>
           {med && <div className="mt-1 text-xs">
             {sugestoes.length>0 && <div className="mb-1 flex flex-wrap gap-1"><span className="w-full font-semibold">Registrados na prescrição:</span>{sugestoes.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 bg-primary/5 px-2 py-1 font-medium" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>}
-            <details className="rounded-md border bg-background p-2"><summary className="cursor-pointer font-semibold">Selecionar {modelo==='antimicrobiano'?'antimicrobiano':'medicação da sedação'} ({catalogo.length})</summary>
+            <details className="rounded-md border bg-background p-2"><summary className="cursor-pointer font-semibold">Selecionar {modelo==='antimicrobiano'?'antimicrobiano':'medicação da sedação'} ({catalogoFormulario.length})</summary>
               <input aria-label="Buscar nome da medicação" type="search" className="mt-2 w-full rounded border bg-background px-2 py-1.5 text-sm" value={buscas[campo.nome]||''} onChange={e=>setBuscas(anteriores=>({...anteriores,[campo.nome]:e.target.value}))} placeholder="Buscar pelo nome" />
               <div className="mt-2 flex max-h-48 flex-wrap gap-1 overflow-auto">{encontrados.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 px-2 py-1 text-left" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>
             </details>
@@ -294,6 +304,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       <div className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
         <div className="p6-formulario-documento relative shrink-0 bg-white text-black shadow" style={{width:layout.largura*escalaDocumento,height:layout.altura*escalaDocumento}}>
           <img src={'/formularios/'+modelo+'-original.png'} alt={config.titulo+' — modelo original'} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
+          {modelo==='antimicrobiano'&&hospitalAntimicrobiano==='pinotti'&&[225,646].map((x,i)=><div key={'hospital-overlay-'+i} aria-hidden="true" className="pointer-events-none absolute flex items-center overflow-hidden bg-white font-sans font-bold text-black" style={{left:x*escalaDocumento,top:31*escalaDocumento,width:137*escalaDocumento,height:10*escalaDocumento,fontSize:7.5*escalaDocumento,lineHeight:1,whiteSpace:'nowrap'}}>MÁRIO PINOTTI</div>)}
           {campos.length>0&&layout.campos.map((campo,i)=>{
             const base=modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11
             const texto=valorNoDocumento(campo.nome)
@@ -308,7 +319,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       <p className="text-xs text-muted-foreground">O nome do paciente é atualizado em todas as vias. Cada medicação dos controlados mantém seus próprios campos. O PDF baixado continua editável.</p>
     </section>
     </div>
-    {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogo.map(nome=><option key={nome} value={nome}/>)}</datalist>}
+    {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogoFormulario.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
       <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
