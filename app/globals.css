@@ -1156,3 +1156,16 @@
   font-size: var(--p6-resumo-secao-titulo) !important;
   line-height: 1.2 !important;
 }
+
+
+/* Ir para leito: corpo clínico de vitais e problemas usa a escala comum do painel. */
+.p6-resumo-popup .p6-resumo-vitals-values,
+.p6-resumo-popup .p6-resumo-problems {
+  font-size: var(--p6-resumo-conteudo-fonte) !important;
+  line-height: 1.35 !important;
+}
+/* O título de edição direta segue os demais títulos de seção, sem alterar o status ao lado. */
+.p6-resumo-popup .p6-resumo-condutas-header > b {
+  font-size: var(--p6-resumo-secao-titulo) !important;
+  line-height: 1.2 !important;
+}
