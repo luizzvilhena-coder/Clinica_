@@ -77,7 +77,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
   }
   const resumirLaboratorio=()=>{
     const valores=currentLab({...s,outrosLaboratorios:textoImportacao})
-    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','pcr','tfg','inr','tp','ttpa','tgo','tgp'] as const
+    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','pcr','tfg','inr','tp','ttpa','tgo','tgp','calcio','fosforo','cloro','bicarbonato','glicose','lactato','albumina','bilirrubinaTotal','bilirrubinaDireta','bilirrubinaIndireta','dhl','fosfataseAlcalina','gamaGt','amilase','lipase','eas','sorologias'] as const
     const detalhes=['vcm','hcm','chcm','rdw','vpm','pdw'] as const
     const campos=[...essenciais,...(detalhesResumo?detalhes:[])];
     const labels:Record<string,string>=Object.fromEntries(LAB_FIELDS.map(([key,label])=>[key,label]))

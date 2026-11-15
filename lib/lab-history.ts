@@ -9,25 +9,39 @@ export const LAB_FIELDS = [
   // O resumo clínico costuma abreviar ureia como "U". O limite de palavra
   // e a leitura do número seguinte evitam confundir a letra com unidades.
   ['ureia','UR',/\b(?:ureia|ur[eé]ia|ure|ur|u)\b/i],
-  ['sodio','NA',/\b(?:s[oó]dio|na)\b/i],
-  ['potassio','K',/\b(?:pot[aá]ssio|k)\b/i],
-  ['magnesio','MG',/\b(?:magn[eé]sio|mg)\b/i],
+  ['sodio','NA',/\b(?:s[oó]dio|na)(?:\s*\+)?\b/i],
+  ['potassio','K',/\b(?:pot[aá]ssio|k)(?:\s*\+)?\b/i],
+  ['magnesio','MG',/\b(?:magn[eé]sio|mg)(?=2\s*\+|\b)/i],
+  ['calcio','CA',/\b(?:c[aá]lcio(?:\s+(?:i[oô]nico|total))?|ca)(?=2\s*\+|\b)/i],
+  ['fosforo','P',/\b(?:f[oó]sforo|fosfato|po4|p)(?:\s*(?:3\s*)?[−-])?\b/i],
+  ['cloro','CL',/\b(?:cloro|cloreto|cl)(?:\s*[−-])?\b/i],
+  ['bicarbonato','HCO3',/\b(?:bicarbonato|bic|hco\s*3)(?:\s*[−-])?\b/i],
+  ['glicose','GLIC',/\b(?:glicose|glicemia|glic|gc)\b/i],
+  ['lactato','LAC',/\b(?:lactato|[aá]cido\s+l[aá]ctico|lac)\b/i],
+  ['albumina','ALB',/\b(?:albumina|alb)\b/i],
+  ['bilirrubinaTotal','BT',/\b(?:bilirrubina\s+total|bt)\b/i],
+  ['bilirrubinaDireta','BD',/\b(?:bilirrubina\s+direta|bd)\b/i],
+  ['bilirrubinaIndireta','BI',/\b(?:bilirrubina\s+indireta|bi)\b/i],
+  ['dhl','DHL',/\b(?:dhl|ldh|desidrogenase\s+l[aá]ctica)\b/i],
+  ['fosfataseAlcalina','FA',/\b(?:fosfatase\s+alcalina|fa)\b/i],
+  ['gamaGt','GGT',/\b(?:gama[ -]?gt|ggt)\b/i],
+  ['amilase','AMILASE',/\bamilase\b/i],
+  ['lipase','LIPASE',/\blipase\b/i],
+  ['pcr','PCR',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
+  ['eas','EAS',/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i],
+  ['sorologias','SOROLOGIAS',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['inr','INR',/\binr\b/i],
   ['tp','TP',/\btp\b/i],
   ['ttpa','TTPA',/\bttpa\b/i],
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
   ['pas','PAS',/\bpas\b/i],
-  ['amilase','AMILASE',/\bamilase\b/i],
-  ['gamaGt','GGT',/\b(?:gama\s*gt|gama-glutamil|ggt)\b/i],
   ['vcm','VCM',/\bvcm\b/i],
   ['hcm','HCM',/\bhcm\b/i],
   ['chcm','CHCM',/\bchcm\b/i],
   ['rdw','RDW',/\brdw\b/i],
   ['vpm','VPM',/\bvpm\b/i],
   ['pdw','PDW',/\bpdw\b/i],
-  ['pcr','PCR',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
-  ['sorologias','SOROLOGIAS',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['tfg','TFG|TAXA\s+DE\s+FILTRA[CÇ][AÃ]O\s+GLOMERULAR/i',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
 ] as const
 
@@ -52,6 +66,10 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
   const bruto=text.replace(/\u00a0/g,' ')
+  const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
+  const proximoExame=/\n\s*(?=(?:hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|ht|leuco|na\+?|k\+?|mg|ca|creatinina|ureia|pcr)\s*[:=\s])/i
+  const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''
+  const brutoNumerico=easMatch?bruto.slice(0,easMatch.index)+bruto.slice(easMatch.index+trechoUrina.length):bruto
   const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
   const nomesLongos:Partial<Record<LabField,RegExp>>={
     hb:/hemoglobina/i,ht:/hemat[oó]crito/i,leuco:/leuc[oó]citos?/i,plaquetas:/plaquetas?/i,
@@ -61,13 +79,14 @@ export function parseLabText(text:string):LabValues {
   // Laudos completos costumam colocar o resultado várias linhas abaixo do nome.
   // Primeiro tentamos o par "nome do exame -> primeiro número seguinte".
   for(const [key,,alias] of LAB_FIELDS){
+    if(key==='eas'||key==='sorologias')continue
     const fonte=(nomesLongos[key]||alias).source
-    const direto=new RegExp(`${fonte}\\s*(?:[:=.-]\\s*)?(${numero.source})`,'i').exec(bruto)
-    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.-]?\\s*(${numero.source})`,'i').exec(bruto)
+    const direto=new RegExp(`${fonte}\\s*(?:[:=.-]\\s*)?(${numero.source})`,'i').exec(brutoNumerico)
+    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.-]?\\s*(${numero.source})`,'i').exec(brutoNumerico)
     const match=direto||porResultado
     if(match)result[key]=match[1]
   }
-  const tokens=bruto.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
+  const tokens=brutoNumerico.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
   const sorologias:Array<[RegExp,string]>=[
     [/\bhiv(?:\s*1\s*[/+&]?\s*2)?\b/i,'HIV'],
     [/\bhbs?ag\b/i,'HBsAg'],[/\banti[- ]?hbs\b/i,'Anti-HBs'],[/\banti[- ]?hbc\b/i,'Anti-HBc'],
@@ -75,22 +94,24 @@ export function parseLabText(text:string):LabValues {
     [/\btoxoplasmose\b/i,'Toxoplasmose'],[/\bc(?:itomegalov[ií]rus|mv)\b/i,'CMV'],[/\bchagas\b/i,'Chagas']
   ]
   const sorologiaValores=sorologias.flatMap(([re,nome])=>{
-    const m=new RegExp(re.source,'i').exec(bruto); if(!m)return []
-    const fim=bruto.indexOf('\n',m.index)<0?bruto.length:bruto.indexOf('\n',m.index)
-    const trecho=bruto.slice(m.index,fim).trim()
+    const m=new RegExp(re.source,'i').exec(brutoNumerico); if(!m)return []
+    const fim=brutoNumerico.indexOf('\n',m.index)<0?brutoNumerico.length:brutoNumerico.indexOf('\n',m.index)
+    const trecho=brutoNumerico.slice(m.index,fim).trim()
     return trecho?[nome+': '+trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim()||trecho]:[]
   })
   if(sorologiaValores.length)result.sorologias=[...new Set(sorologiaValores)].join(' · ')
   for(const token of tokens){
+    if(/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.test(token))continue
     for(const [key,,alias] of LAB_FIELDS){
-      if(result[key])continue
+      if(result[key]||key==='eas'||key==='sorologias')continue
       const match=alias.exec(token)
       if(!match)continue
       const after=token.slice(match.index+match[0].length)
-      const number=/^\s*(?:[:=\-]\s*)?([+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?)/.exec(after)
+      const number=/^\s*(?:(?:\d\s*)?[+−-]+\s*)?(?:[:=]\s*)?([+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?)/.exec(after)
       if(number)result[key]=number[1]
     }
   }
+  if(trechoUrina)result.eas=trechoUrina.slice(0,2000)
   return result
 }
 export function currentLab(s:LeitoState):LabValues {
