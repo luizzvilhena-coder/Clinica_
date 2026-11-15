@@ -1333,20 +1333,11 @@ export function GuiaBuscarTodos({
         @media (max-width: 767px) {
           /* A tipografia do resumo usa a mesma escala visual dos tópicos centrais.
              O zoom global do shell não alcança este portal. */
-          .p6-resumo-topicos-dialog,
           .p6-resumo-topicos-dialog .p6-shortcut-content {
-            font-size: var(--p6-rt-text) !important;
-            line-height: 1.25 !important;
-            zoom: 1 !important;
-            width: 100% !important;
-          }
-          .p6-resumo-topicos-dialog .p6-shortcut-content :where(*) {
-            font-size: var(--p6-rt-text) !important;
-            line-height: 1.25 !important;
-          }
-          .p6-resumo-topicos-dialog .p6-shortcut-content :is(h1,h2,h3,h4) {
-            font-size: var(--p6-rt-title) !important;
-            line-height: 1.2 !important;
+            /* Mesmo zoom do tópico central, aplicado a todos os controles e cartões. */
+            zoom: var(--p6-rt-scale, 1) !important;
+            width: var(--p6-rt-width, 100%) !important;
+            max-width: none !important;
           }
           .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-rt-title) !important; }
           .p6-resumo-topicos-dialog [data-guia-topico-botao],
@@ -1373,6 +1364,8 @@ export function GuiaBuscarTodos({
           "--p6-rt-caption": Math.max(7, Math.round(12*escala/100))+"px",
           "--p6-shortcut-font": `${Math.round(14*escala/100)}px`,
           "--p6-shortcut-title": `${Math.round(16*escala/100)}px`,
+          "--p6-rt-scale": escala/100,
+          "--p6-rt-width": `${10000/escala}%`,
         } as CSSProperties}
         data-ir-para-fullscreen="true"
         onClick={(e) => e.stopPropagation()}

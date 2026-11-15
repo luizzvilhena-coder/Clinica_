@@ -205,6 +205,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
 
   async function gerarPdf() {
     if (!nomePaciente.trim()) { setMensagem('Preencha o nome completo em Identificação antes de gerar o PDF.'); return }
+    const visualizacao=window.open('', '_blank')
+    if(!visualizacao){setMensagem('Permita abrir uma nova aba para visualizar o documento.');return}
     setGerando(true)
     setMensagem('')
     try {
@@ -244,13 +246,11 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       const bytes = await pdf.save()
       const arquivo = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })
       const url = URL.createObjectURL(arquivo)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${modelo === 'sumarioAlta' ? 'sumario-de-alta' : modelo}-${nomePaciente.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`
-      link.click()
+      visualizacao.location.href=url
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      setMensagem('PDF editável gerado. Os campos que você preencheu também aparecem no arquivo.')
+      setMensagem('Documento aberto em nova aba. Imprima ou salve somente se precisar.')
     } catch (erro) {
+      visualizacao.close()
       setMensagem(erro instanceof Error ? erro.message : 'Erro ao gerar PDF.')
     } finally {
       setGerando(false)
