@@ -310,9 +310,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     let cancelled = false
     // Quando o painel já entregou o snapshot do Supabase, ele é a fonte
     // inicial. Não deixe um cache local antigo apagar o paciente na tela.
-    const pendingFromPreviousPage=localStorage.getItem('uti-painel:'+setor+':pending-'+numero)==='1'
+    const pendingFromPreviousPage=localStorage.getItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)==='1'
     const stored = !initialData || pendingFromPreviousPage ? loadLeito(numero) : null
-    const localModified = Number(localStorage.getItem('uti-painel:'+setor+':modified-'+numero)||stored?.savedAt||0)
+    const localModified = Number(localStorage.getItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)||stored?.savedAt||0)
     // A cópia local é somente recuperação offline. Se foi editada sem
     // sincronizar, deve ser reconciliada antes de qualquer gravação.
     const pendenteAnterior=pendingFromPreviousPage
@@ -338,9 +338,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           // Guardar a última cópia local antes de aceitar a troca de geração.
           try{const atual=stateRef.current;if(atual?.nomeCompleto?.trim())localStorage.setItem('uti-painel:resgate-'+numero,JSON.stringify({dados:atual,em:Date.now(),motivo:'geracao'}))}catch{}
           removeLeito(numero)
-          localStorage.removeItem('uti-painel:'+setor+':modified-'+numero)
-          localStorage.removeItem('uti-painel:'+setor+':pending-'+numero)
-          localStorage.removeItem('uti-painel:'+setor+':server-base-'+numero)
+          localStorage.removeItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)
+          localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
+          localStorage.removeItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
           dirtyRef.current=false
           editSeqRef.current++
           versionRef.current=0
@@ -359,7 +359,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             const remoto=normalizarLeito(remote?.dados)
             let base:LeitoState|null=initialData?normalizarLeito(initialData):null
             try {
-              const raw=localStorage.getItem('uti-painel:'+setor+':server-base-'+numero)
+              const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
               if(raw)base=normalizarLeito(JSON.parse(raw))
             }catch{}
             if(base && remote?.dados){
@@ -374,7 +374,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
               return
             }
             serverSnapshotRef.current=remoto
-            localStorage.setItem('uti-painel:'+setor+':server-base-'+numero,JSON.stringify(remoto))
+            localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(remoto))
             readyRef.current=true
             // A edição feita durante o carregamento pode agora ser gravada.
             setModifiedAt(prev=>Math.max(Date.now(),prev+1))
@@ -402,9 +402,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           setSavedAt(Number(remote.saved_at))
           setModifiedAt(remoteModified)
           saveLeito(numero,remoto,Number(remote.saved_at))
-          localStorage.setItem('uti-painel:'+setor+':modified-'+numero,String(remoteModified))
-          localStorage.setItem('uti-painel:'+setor+':server-base-'+numero,JSON.stringify(remoto))
-          localStorage.removeItem('uti-painel:'+setor+':pending-'+numero)
+          localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(remoteModified))
+          localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(remoto))
+          localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
           setSyncStatus('salvo')
         }else{
           versionRef.current=remoteVersion
@@ -417,9 +417,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
               setSyncErro('O banco retornou um leito vazio. Dados locais preservados para resgate; verifique o histórico antes de limpar.');setSyncStatus('erro');return
             }
             removeLeito(numero)
-            localStorage.removeItem('uti-painel:'+setor+':modified-'+numero)
-            localStorage.removeItem('uti-painel:'+setor+':pending-'+numero)
-            localStorage.removeItem('uti-painel:'+setor+':server-base-'+numero)
+            localStorage.removeItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)
+            localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
+            localStorage.removeItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
             const vazio=createLeito()
             setState(vazio);stateRef.current=vazio
             setSavedAt(null);setModifiedAt(0)
@@ -460,7 +460,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         let base=serverSnapshotRef.current
         if(!base){
           try{
-            const raw=localStorage.getItem('uti-painel:'+setor+':server-base-'+numero)
+            const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
             if(raw)base=normalizarLeito(JSON.parse(raw))
           }catch{}
         }
@@ -495,7 +495,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         throw Error('O banco não confirmou a gravação.')
       versionRef.current=Number(result.versao)
       serverSnapshotRef.current=snapshot
-      localStorage.setItem('uti-painel:'+setor+':server-base-'+numero,JSON.stringify(snapshot))
+      localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(snapshot))
       const hora=Date.now()
       setSavedAt(hora)
       retryRef.current=0
@@ -503,8 +503,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       setSyncErro('')
       if(seq===editSeqRef.current){
         dirtyRef.current=false
-        localStorage.removeItem('uti-painel:'+setor+':pending-'+numero)
-        localStorage.setItem('uti-painel:'+setor+':modified-'+numero,String(hora))
+        localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
+        localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(hora))
         setSyncStatus('salvo')
       }else setSyncStatus('pendente')
       return true
@@ -526,7 +526,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     if(savedAt===null||modifiedAt===0)return
     try{
       saveLeito(numero,s,savedAt)
-      localStorage.setItem('uti-painel:'+setor+':modified-'+numero,String(modifiedAt))
+      localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(modifiedAt))
     }catch{}
     if(!dirtyRef.current)return
     const timer=window.setTimeout(()=>{void sincronizarLeito()},500)
@@ -602,9 +602,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       const response=await fetch('/api/leito?'+qs.toString(),{method:'DELETE'})
       if(!response.ok){const body=await response.json().catch(()=>({}));throw Error((body?.error||'Não foi possível arquivar o paciente.')+' O leito não foi apagado.')}
       removeLeito(numero)
-      localStorage.removeItem('uti-painel:'+setor+':modified-'+numero)
-      localStorage.removeItem('uti-painel:'+setor+':pending-'+numero)
-      localStorage.removeItem('uti-painel:'+setor+':server-base-'+numero)
+      localStorage.removeItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)
+      localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
+      localStorage.removeItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
       setState(createLeito())
       stateRef.current=createLeito()
       setSavedAt(null)
@@ -620,7 +620,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
     // A alteração permanece recuperável mesmo ao trocar de preview.
-    try{localStorage.setItem('uti-painel:'+setor+':pending-'+numero,'1')}catch{}
+    try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     const atualizado=reconcileProblems(stateRef.current,fn(stateRef.current))
     stateRef.current=atualizado
     setState(atualizado)
