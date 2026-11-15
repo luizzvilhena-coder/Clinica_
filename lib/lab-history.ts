@@ -1,10 +1,10 @@
 import type { LeitoState } from '@/lib/uti'
 
 export const LAB_FIELDS = [
-  ['hb','HB',/\b(?:hemoglobina|hb)\b/i],
-  ['ht','HT',/\b(?:hemat[oó]crito|ht)\b/i],
-  ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco)\b/i],
-  ['plaquetas','PLAQ',/\b(?:plaquetas?|plaq)\b/i],
+  ['hb','HB',/\b(?:hemoglobina|hgb|hb)\b/i],
+  ['ht','HT',/\b(?:hemat[oó]crito|hct|ht)\b/i],
+  ['leuco','LEUCO',/\b(?:leuc[oó]citos?|leuco|leuc|wbc|gb)\b/i],
+  ['plaquetas','PLAQ',/\b(?:plaquetas?|plaquetometria|plaq|plq|plt)\b/i],
   ['creat','CR',/\b(?:creatinina|creat|crea|cra|cre|cr)\b/i],
   // O resumo clínico costuma abreviar ureia como "U". O limite de palavra
   // e a leitura do número seguinte evitam confundir a letra com unidades.
@@ -23,11 +23,11 @@ export const LAB_FIELDS = [
   ['bilirrubinaDireta','BD',/\b(?:bilirrubina\s+direta|bd)\b/i],
   ['bilirrubinaIndireta','BI',/\b(?:bilirrubina\s+indireta|bi)\b/i],
   ['dhl','DHL',/\b(?:dhl|ldh|desidrogenase\s+l[aá]ctica)\b/i],
-  ['fosfataseAlcalina','FA',/\b(?:fosfatase\s+alcalina|fa)\b/i],
-  ['gamaGt','GGT',/\b(?:gama[ -]?gt|ggt)\b/i],
+  ['fosfataseAlcalina','FA',/\b(?:fosfatase\s+alcalina|alk\s*phos|alp|fa)\b/i],
+  ['gamaGt','GGT',/\b(?:gama[ -]?gt|gama\s+glutamil\s+transferase|ggt)\b/i],
   ['amilase','AMILASE',/\bamilase\b/i],
   ['lipase','LIPASE',/\blipase\b/i],
-  ['pcr','PCR',/\b(?:pcr|prote[ií]na\s+c\s+reativa)\b/i],
+  ['pcr','PCR',/\b(?:pcr|crp|prote[ií]na\s+c\s+reativa)\b/i],
   ['eas','EAS',/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i],
   ['sorologias','SOROLOGIAS',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['inr','INR',/\binr\b/i],
@@ -36,6 +36,32 @@ export const LAB_FIELDS = [
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
   ['pas','PAS',/\bpas\b/i],
+  ['hemacias','HEMÁCIAS',/\b(?:hem[aá]cias|eritr[oó]citos|rbc)\b/i],
+  ['neutrofilos','NEUTRÓFILOS',/\b(?:neutr[oó]filos|neut)\b/i],
+  ['linfocitos','LINFÓCITOS',/\b(?:linf[oó]citos|linf)\b/i],
+  ['monocitos','MONÓCITOS',/\b(?:mon[oó]citos|mono)\b/i],
+  ['eosinofilos','EOSINÓFILOS',/\b(?:eosin[oó]filos|eos)\b/i],
+  ['basofilos','BASÓFILOS',/\b(?:bas[oó]filos|baso)\b/i],
+  ['bastonetes','BASTONETES',/\b(?:bastonetes|bast)\b/i],
+  ['reticulocitos','RETICULÓCITOS',/\b(?:reticul[oó]citos|retic)\b/i],
+  ['haptoglobina','HAPTOGLOBINA',/\bhaptoglobina\b/i],
+  ['c3','C3',/\bc3\b/i],
+  ['c4','C4',/\bc4\b/i],
+  ['ph','pH',/\bph\b/i],
+  ['pco2','pCO2',/\bpco2\b/i],
+  ['po2','pO2',/\bpo2\b/i],
+  ['baseExcess','BE',/\b(?:base\s+excess|excesso\s+de\s+base|be)\b/i],
+  ['troponina','TROP',/\b(?:(?:troponina|trop)(?:\s*[it])?)\b/i],
+  ['dDimero','D-DÍMERO',/\b(?:d[íi]-?d[íi]mero|d[ií]mero\s*d)\b/i],
+  ['procalcitonina','PCT',/\b(?:procalcitonina|pct)\b/i],
+  ['ferritina','FERRITINA',/\b(?:ferritina|ferritin)\b/i],
+  ['fibrinogenio','FIBRINOGÊNIO',/\b(?:fibrinog[eê]nio|fibrinogen)\b/i],
+  ['ckmb','CK-MB',/\b(?:ck[- ]?mb|c[kp]mb)\b/i],
+  ['ck','CK',/\b(?:ck|cpk|creatin[ao]?\s+fosfoquinase)\b/i],
+  ['tsh','TSH',/\btsh\b/i],
+  ['t4Livre','T4L',/\b(?:t4\s*(?:livre|l)|free\s*t4|ft4)\b/i],
+  ['hba1c','HBA1C',/\b(?:hba1c|hemoglobina\s+glicada)\b/i],
+  ['acidoUrico','ÁCIDO ÚRICO',/\b(?:[aá]cido\s+[uú]rico|uric\s+acid)\b/i],
   ['vcm','VCM',/\bvcm\b/i],
   ['hcm','HCM',/\bhcm\b/i],
   ['chcm','CHCM',/\bchcm\b/i],
@@ -67,22 +93,22 @@ export function parseLabText(text:string):LabValues {
   const result:LabValues={}
   const bruto=text.replace(/\u00a0/g,' ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
-  const proximoExame=/\n\s*(?=(?:hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|ht|leuco|na\+?|k\+?|mg|ca|creatinina|ureia|pcr)\s*[:=\s])/i
+  const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
   const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''
   const brutoNumerico=easMatch?bruto.slice(0,easMatch.index)+bruto.slice(easMatch.index+trechoUrina.length):bruto
   const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
   const nomesLongos:Partial<Record<LabField,RegExp>>={
-    hb:/hemoglobina/i,ht:/hemat[oó]crito/i,leuco:/leuc[oó]citos?/i,plaquetas:/plaquetas?/i,
+    hb:/\b(?:hemoglobina|hgb|hb)\b/i,ht:/\b(?:hemat[oó]crito|hct|ht)\b/i,leuco:/\b(?:leuc[oó]citos?|leuco|leuc|wbc|gb)\b/i,plaquetas:/\b(?:plaquetas?|plaquetometria|plaq|plq|plt)\b/i,
     creat:/\b(?:creatinina|creat|crea|cra|cre|cr)\b/i,ureia:/\b(?:ureia|ur[eé]ia|ure|ur|u)\b/i,sodio:/s[oó]dio/i,potassio:/pot[aá]ssio/i,magnesio:/magn[eé]sio/i,
-    pcr:/prote[ií]na\s+c\s+reativa/i,tfg:/taxa\s+de\s+filtra[cç][aã]o\s+glomerular/i,
+    pcr:/\b(?:prote[ií]na\s+c\s+reativa|pcr|crp)\b/i,tfg:/taxa\s+de\s+filtra[cç][aã]o\s+glomerular/i,
   }
   // Laudos completos costumam colocar o resultado várias linhas abaixo do nome.
   // Primeiro tentamos o par "nome do exame -> primeiro número seguinte".
   for(const [key,,alias] of LAB_FIELDS){
     if(key==='eas'||key==='sorologias')continue
     const fonte=(nomesLongos[key]||alias).source
-    const direto=new RegExp(`${fonte}\\s*(?:[:=.-]\\s*)?(${numero.source})`,'i').exec(brutoNumerico)
-    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.-]?\\s*(${numero.source})`,'i').exec(brutoNumerico)
+    const direto=new RegExp(`${fonte}\\s*(?:[:=.]\\s*)?(${numero.source})`,'i').exec(brutoNumerico)
+    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.]?\\s*(${numero.source})`,'i').exec(brutoNumerico)
     const match=direto||porResultado
     if(match)result[key]=match[1]
   }
@@ -96,7 +122,7 @@ export function parseLabText(text:string):LabValues {
   const sorologiaValores=sorologias.flatMap(([re,nome])=>{
     const m=new RegExp(re.source,'i').exec(brutoNumerico); if(!m)return []
     const fim=brutoNumerico.indexOf('\n',m.index)<0?brutoNumerico.length:brutoNumerico.indexOf('\n',m.index)
-    const trecho=brutoNumerico.slice(m.index,fim).trim()
+    const trecho=brutoNumerico.slice(m.index,fim).split(proximoExame)[0].replace(/[;|\s]+$/,'').trim()
     return trecho?[nome+': '+trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim()||trecho]:[]
   })
   if(sorologiaValores.length)result.sorologias=[...new Set(sorologiaValores)].join(' · ')

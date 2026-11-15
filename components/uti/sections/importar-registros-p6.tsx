@@ -25,9 +25,9 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
   setAviso('Confira cada registro antes de salvar. Datas sem ano usam '+hoje.slice(0,4)+'. Datas ausentes ou inválidas ficam em branco.')
  }
  const editar=(id:string,patch:Partial<Registro>)=>setRegistros(v=>v.map(a=>a.id===id?{...a,...patch}:a))
- const salvar=async()=>{
+ const salvar=async(selecao?:{ids:string[];hda:boolean})=>{
   if(salvando)return
-  const itens=registros.map(a=>({...a,nome:a.nome.trim(),texto:formatarTextoImportado(a.texto)})),textoHda=formatarTextoImportado(hda)
+  const itens=registros.filter(a=>!selecao||selecao.ids.includes(a.id)).map(a=>({...a,nome:a.nome.trim(),texto:formatarTextoImportado(a.texto)})),textoHda=selecao&&!selecao.hda?'':formatarTextoImportado(hda)
   if(itens.some(a=>!a.nome||!a.texto)){setAviso('Preencha o nome/setor e o texto de todos os registros, ou retire os blocos vazios.');return}
   if(!itens.length&&!textoHda){setAviso('Não há registros revisados para salvar.');return}
   setSalvando(true);setAviso('Salvando registros revisados...')
@@ -55,7 +55,12 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
     const st=dados as Estado
     return (!textoHda||st.hdaP6===textoHda)&&itens.every(a=>a.destino==='admissao'?(st.admissoesP6||[]).some(b=>igual(b.local,a.nome)&&b.data===a.data&&b.texto===a.texto):a.destino==='imagem'?(st.examesImagem||[]).some(b=>igual(b.tipo,a.nome)&&b.data===a.data&&b.laudo===a.texto):(st.avaliacoesEspecialistasP6||[]).some(b=>igual(b.especialidade,a.nome)&&b.data===a.data&&b.conduta===a.texto))
    })
-   if(ok){setAviso('Registros salvos e confirmados no banco. Cada item está no seu tópico.');setRegistros([]);setHda('');setOriginal('');setOutros('');setRevisao(false)}
+   if(ok){
+    const restantes=registros.filter(a=>!itens.some(b=>b.id===a.id)),hdaRestante=textoHda?'':hda
+    setAviso('Registros salvos e confirmados no banco. Cada item está no seu tópico.')
+    setRegistros(restantes);if(textoHda)setHda('')
+    if(!restantes.length&&!hdaRestante){setOriginal('');setOutros('');setRevisao(false)}
+   }
    else setAviso('Ainda não foi possível confirmar no banco. Mantenha esta aba e tente salvar novamente; a revisão foi preservada.')
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
@@ -66,7 +71,8 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
    <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
    <button type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
    {revisao&&<fieldset disabled={salvando} className="space-y-3">
-    {modo==='completo'&&<label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>}
+    <button type="button" className="rounded bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvar()}>{salvando?'SALVANDO...':'SALVAR TUDO'}</button>
+    {modo==='completo'&&<div className="space-y-2"><label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>{hda.trim()&&<button type="button" className="rounded border border-primary px-3 py-2 text-sm font-semibold text-primary" onClick={()=>void salvar({ids:[],hda:true})}>SALVAR SÓ HDA</button>}</div>}
     {registros.map((a,i)=><article key={a.id} className="space-y-2 rounded-lg border bg-muted/20 p-3">
      <strong>{i+1}. {rotulos[a.destino]} — {a.nome||'Identificação a confirmar'}</strong>
      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -75,10 +81,9 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
       <label>Data (opcional)<input className={campo} type="date" value={a.data} onChange={e=>editar(a.id,{data:e.target.value})}/></label>
      </div>
      <label className="block">Texto<textarea className={campo} rows={5} value={a.texto} onChange={e=>editar(a.id,{texto:e.target.value})}/></label>
-     <button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRegistros(v=>v.filter(b=>b.id!==a.id))}>Retirar da importação</button>
+     <div className="flex flex-wrap gap-2"><button type="button" className="rounded border border-primary px-3 py-1.5 text-xs font-semibold text-primary" onClick={()=>void salvar({ids:[a.id],hda:false})}>SALVAR ESTE REGISTRO</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRegistros(v=>v.filter(b=>b.id!==a.id))}>Retirar da importação</button></div>
     </article>)}
     <button type="button" className="rounded border px-3 py-2" onClick={()=>setRegistros(v=>[...v,{id:crypto.randomUUID(),destino:modo==='completo'?'admissao':modo,nome:'',data:'',texto:''}])}>+ Separar outro registro manualmente</button>
-    <button type="button" className="ml-2 rounded bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>void salvar()}>{salvando?'SALVANDO...':'SALVAR TODOS OS REGISTROS REVISADOS'}</button>
    </fieldset>}
    {outros&&<details className="rounded border p-2"><summary className="cursor-pointer font-semibold">Outros trechos — não serão salvos por este botão</summary><p className="whitespace-pre-wrap text-sm">{outros}</p></details>}
   </div>}

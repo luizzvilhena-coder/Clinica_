@@ -65,7 +65,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     const blocos=separarLaboratoriosPorData(textoImportacao,new Date().getFullYear())
     if(!blocos.length){setAviso('Cole o laboratório corrido antes de separar.');return}
     setBlocosImportados(blocos)
-    setAviso(blocos.length===1&&!blocos[0].date?'A data não foi identificada. Informe-a e confirme o bloco.':`${blocos.length} bloco(s) separado(s). Confira cada data e salve individualmente.`)
+    setAviso(blocos.length===1&&!blocos[0].date?'A data não foi identificada. Informe-a e confirme o bloco.':`${blocos.length} bloco(s) separado(s). Confira as datas e salve cada bloco ou todos de uma vez.`)
   }
   const editarBloco=(id:string,patch:Partial<LabImportBlock>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,values:patch.text!==undefined?currentLab({...s,outrosLaboratorios:patch.text} as LeitoState):b.values}:b))
   const salvarBloco=async(bloco:LabImportBlock)=>{
@@ -76,9 +76,21 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===formatarTextoImportado(bloco.text)&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
     if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));set({outrosLaboratorios:''})}
   }
+  const salvarTodosBlocos=async()=>{
+    if(salvando||!blocosImportados.length)return
+    if(blocosImportados.some(b=>!b.date)){setAviso('Informe a data de todos os blocos antes de salvar tudo.');return}
+    if(new Set(blocosImportados.map(b=>b.date)).size!==blocosImportados.length){setAviso('Há datas repetidas. Revise os blocos para não substituir um laboratório pelo outro.');return}
+    if(blocosImportados.some(b=>!Object.keys(b.values||{}).length)){setAviso('Há blocos sem valores reconhecidos. Revise antes de salvar tudo.');return}
+    const itens=blocosImportados.map(b=>({date:b.date,values:b.values,text:formatarTextoImportado(b.text)}))
+    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>!itens.some(b=>b.date===x.date)),...itens].sort((a,b)=>a.date.localeCompare(b.date))}))
+    try{
+      const ok=await confirmar(dados=>itens.every(b=>dados.labHistory?.some(x=>x.date===b.date&&x.text===b.text&&mesmoConteudo(x.values,b.values))),`${itens.length} LABORATÓRIO(S) SALVO(S) NO BANCO`)
+      if(ok){setBlocosImportados([]);set({outrosLaboratorios:''})}
+    }catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada; tente novamente.')}
+  }
   const resumirLaboratorio=()=>{
     const valores=currentLab({...s,outrosLaboratorios:textoImportacao})
-    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','pcr','tfg','inr','tp','ttpa','tgo','tgp','calcio','fosforo','cloro','bicarbonato','glicose','lactato','albumina','bilirrubinaTotal','bilirrubinaDireta','bilirrubinaIndireta','dhl','fosfataseAlcalina','gamaGt','amilase','lipase','eas','sorologias'] as const
+    const essenciais=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','magnesio','pcr','tfg','inr','tp','ttpa','tgo','tgp','calcio','fosforo','cloro','bicarbonato','glicose','lactato','albumina','bilirrubinaTotal','bilirrubinaDireta','bilirrubinaIndireta','dhl','fosfataseAlcalina','gamaGt','amilase','lipase','eas','sorologias','troponina','dDimero','procalcitonina','ferritina','fibrinogenio','ckmb','ck','tsh','t4Livre','hba1c','acidoUrico','hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','reticulocitos','haptoglobina','c3','c4','ph','pco2','po2','baseExcess'] as const
     const detalhes=['vcm','hcm','chcm','rdw','vpm','pdw'] as const
     const campos=[...essenciais,...(detalhesResumo?detalhes:[])];
     const labels:Record<string,string>=Object.fromEntries(LAB_FIELDS.map(([key,label])=>[key,label]))
@@ -166,10 +178,10 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
           <button type="button" disabled={!textoImportacao.trim()||salvando} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
           <button type="button" disabled={!textoImportacao.trim()||salvando} className="rounded border border-emerald-600 bg-emerald-600 px-3 py-2 font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
           <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
-          <span className="text-muted-foreground">Uma data vira um bloco; várias datas são separadas para confirmação individual.</span>
+          <span className="text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
         </div>
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
-          <strong className="text-xs">CONFIRME CADA LABORATÓRIO ANTES DE SALVAR</strong>
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
             <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).length} valores reconhecidos</span></div>
             <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
