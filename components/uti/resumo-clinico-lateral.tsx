@@ -94,7 +94,7 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;
  </section>
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
- const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3)
+ const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2)
  const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
  const ordem=['hb','ht','plaquetas','creat','clcr','ureia','sodio','potassio','magnesio','leuco','inr','tp','ttpa','tgo','tgp']
  const numero=(valor?:string)=>{
@@ -122,7 +122,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  }
  const valor=(item:{values:Record<string,string|undefined>},key:string)=>key==='clcr'?clcr(item.values.creat):(item.values[key]||'')
  return <section className={"flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
-  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-xs font-extrabold">Laboratório · últimos 3 salvos</h3><span className="text-[10px] text-muted-foreground">Demais exames →</span></div>
+  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-xs font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[10px] text-muted-foreground">Demais exames →</span></div>
   {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-1" role="region" aria-label="Três últimos laboratórios salvos, agrupados por data" tabIndex={0}>
    <div className="min-w-max space-y-1 text-[9px] leading-[1.15] tabular-nums sm:text-[10px]">
     {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-1 rounded border border-border/70 bg-card/30 px-1 py-1">
@@ -239,6 +239,19 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {String(numero).padStart(2,'0')} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <section className="flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={onAbrirControles}>Abrir</button></div>
+    <div className="grid min-w-0 grid-cols-2 gap-1.5">
+     <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
+     <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
+     <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
+     <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">FR · SpO₂</p><p className="break-words text-[15px] font-bold">FR {s.fr||'—'} · SpO₂ {s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">DU · BH{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[15px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
+     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-xs font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[15px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
+    </div>
+    <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
+   </section>
    <CartaoLaboratorio mobile s={s}/>
    <CartaoCulturas mobile s={s}/>
    <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>

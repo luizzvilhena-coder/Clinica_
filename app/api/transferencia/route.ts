@@ -8,7 +8,7 @@ export async function POST(req: Request) {
     const origemSetor=setorAtual(req), setorDestino=typeof destinoSetor==='string'?destinoSetor:origemSetor
     const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria']
     if(!setores.includes(setorDestino))return NextResponse.json({error:'Setor inválido'},{status:400})
-    if (![origem,destino].every((n) => Number.isInteger(n) && n >= 1 && n <= 10) || origem === destino || ![geracao,versaoOrigem,versaoDestino].every((n) => Number.isInteger(n) && n >= 0)) {
+    if (![origem,destino].every((n) => Number.isInteger(n) && n >= 1 && n <= 10) || (origem === destino && origemSetor === setorDestino) || ![geracao,versaoOrigem,versaoDestino].every((n) => Number.isInteger(n) && n >= 0)) {
       return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 })
     }
     if(origemSetor!=='UTI'||setorDestino!=='UTI'){

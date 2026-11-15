@@ -1043,3 +1043,8 @@
     font-size: .9625rem !important;
   }
 }
+
+/* Ajustes restritos às prévias dos tópicos centrais e aos controles no celular. */
+@media(max-width:640px){.p6-nextpep-shell .p6-lower-controls{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:.5rem!important}.p6-nextpep-shell .p6-lower-controls>*,.p6-nextpep-shell .p6-lower-controls input{min-width:0;width:100%}.p6-pendencias-content{zoom:normal!important;width:100%!important;overflow-wrap:anywhere}.p6-pendencias-content *{max-width:100%}}
+.p6-topics-grid > details > summary .p6-topic-label{font-size:1.12rem!important}
+@media(min-width:768px){.p6-topics-grid > details > summary .p6-topic-label{font-size:1.11rem!important}}

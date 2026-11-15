@@ -1,3 +1,4 @@
+import {setorAtual,historicoExtra} from '@/lib/setor-api'
 import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
@@ -17,6 +18,7 @@ function pacienteIgual(a:PatientData,b:PatientData,mesmoLeito=false){
 }
 
 export async function GET(req:NextRequest){
+ if(setorAtual(req)!=='UTI')return historicoExtra(req,setorAtual(req))
  try{
   const numero=Number(req.nextUrl.searchParams.get('numero'))
   if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400})
@@ -68,6 +70,7 @@ export async function GET(req:NextRequest){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
 }
 export async function POST(req:Request){
+ if(setorAtual(req)!=='UTI')return historicoExtra(req,setorAtual(req))
  try{
   const {numero,dados,hospital,data_plantao,turno}=await req.json()
   if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object')return NextResponse.json({error:'Registro inválido'},{status:400})
@@ -91,7 +94,7 @@ export async function DELETE(req:NextRequest){
   if(!expected)return NextResponse.json({error:'Senha administrativa não configurada'},{status:503})
   const hash=(value:string)=>Buffer.from(createHash('sha256').update(value).digest('hex'))
   if(!timingSafeEqual(hash(password),hash(expected)))return NextResponse.json({error:'Senha incorreta'},{status:403})
-  const {data,error}=await supabaseServer().from('uti_historico').delete().eq('id',id).eq('numero',numero).select('id')
+  const {data,error}=await supabaseServer().from(setorAtual(req)==='UTI'?'uti_historico':'p6_setor_historico').delete().eq('id',id).eq('numero',numero).eq(setorAtual(req)==='UTI'?'numero':'setor',setorAtual(req)==='UTI'?numero:setorAtual(req)).select('id')
   if(error)throw error
   if(!data?.length)return NextResponse.json({error:'Paciente não encontrado no histórico deste leito'},{status:404})
   return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
@@ -107,10 +110,10 @@ export async function PATCH(req:NextRequest){
   const hash=(v:string)=>Buffer.from(createHash('sha256').update(v).digest('hex'))
   if(!timingSafeEqual(hash(password),hash(expected)))return NextResponse.json({error:'Senha incorreta'},{status:403})
   const db=supabaseServer()
-  const {data,error}=await db.from('uti_historico').select('dados').eq('id',id).eq('numero',numero).maybeSingle()
+  const {data,error}=await db.from(setorAtual(req)==='UTI'?'uti_historico':'p6_setor_historico').select('dados').eq('id',id).eq('numero',numero).eq(setorAtual(req)==='UTI'?'numero':'setor',setorAtual(req)==='UTI'?numero:setorAtual(req)).maybeSingle()
   if(error)throw error
   if(!data)return NextResponse.json({error:'Registro não encontrado'},{status:404})
-  const {error:saveError}=await db.from('uti_historico').update({dados:{...data.dados,ocultoHistorico:ocultar}}).eq('id',id).eq('numero',numero)
+  const {error:saveError}=await db.from(setorAtual(req)==='UTI'?'uti_historico':'p6_setor_historico').update({dados:{...data.dados,ocultoHistorico:ocultar}}).eq('id',id).eq('numero',numero).eq(setorAtual(req)==='UTI'?'numero':'setor',setorAtual(req)==='UTI'?numero:setorAtual(req))
   if(saveError)throw saveError
   return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha ao alterar histórico'},{status:500})}
