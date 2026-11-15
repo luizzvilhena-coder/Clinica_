@@ -28,7 +28,8 @@ export function extrairHdaAdmissoes(texto:string,ano=new Date().getFullYear()):I
   const nome=normalizar(m[2]),prefixo=m[1],inicio=(m.index||0)+prefixo.length,linha=prefixo.includes('\n')||inicio===0,marcado=/[#•]/.test(prefixo),data=!!m[3],pontuado=/[:：–—-]/.test(m[4])
   const setor=new RegExp(`^(?:${setores})$`,'i').test(nome),ehImagem=new RegExp(`^(?:${imagem})$`,'i').test(m[2]),ehParecer=new RegExp(`^(?:${parecer})$`,'i').test(m[2]);
   const proximo=normalizado.slice((m.index||0)+m[0].length)
-  return setor?(marcado||data||linha&&(pontuado||proximo.startsWith('\n'))):ehImagem?(marcado||data||pontuado||linha&&/^\s*\n/.test(proximo)):ehParecer?(linha||marcado||data):(linha||marcado||pontuado||data)
+  const inicioBloco=linha||marcado||/[.;:!?]\s*$/.test(normalizado.slice(0,m.index||0))
+  return setor?(marcado||data||inicioBloco&&pontuado||linha&&proximo.startsWith('\n')):ehImagem?(marcado||data||inicioBloco&&pontuado||linha&&/^\s*\n/.test(proximo)):ehParecer?(linha||marcado||data):(linha||marcado||pontuado||data)
  })
  const vazio={hda:'',admissoes:[],imagens:[],especialistas:[],evolucao:'',exameFisico:''} as ImportacaoProntuario
  if(!encontrados.length)return raw.trim()?{...vazio,hda:raw.trim()}:null
