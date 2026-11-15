@@ -1330,6 +1330,21 @@ export function GuiaBuscarTodos({
         .p6-resumo-topicos-dialog .p6-ir-espelho :is(label,button,summary) {
           text-transform: uppercase;
         }
+        @media (max-width: 767px) {
+          .p6-resumo-topicos-dialog,
+          .p6-resumo-topicos-dialog .p6-shortcut-content {
+            font-size: 14px !important; line-height: 1.3 !important;
+            zoom: 1 !important; width: 100% !important;
+          }
+          .p6-resumo-topicos-dialog :is(p, li, label, span, input, select, textarea, button, summary) {
+            font-size: 14px !important; line-height: 1.3 !important;
+          }
+          .p6-resumo-topicos-dialog > header h2 { font-size: 16px !important; }
+          .p6-resumo-topicos-dialog [data-guia-topico-botao],
+          .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
+            font-size: 14px !important; line-height: 1.3 !important;
+          }
+        }
         .p6-resumo-topicos-dialog footer button {
           font-size: var(--p6-rt-text, 11px) !important;
           line-height: 1.2 !important;
@@ -1341,7 +1356,7 @@ export function GuiaBuscarTodos({
         role="dialog"
         aria-modal="true"
         aria-label="Resumo por tópico em todos os leitos"
-        className="p6-resumo-topicos-dialog relative flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
+        className="p6-shortcut-panel p6-resumo-topicos-dialog relative flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
         style={{
           width: "calc(100vw - 0.75rem)",
           height: "calc(100dvh - 0.75rem)",
@@ -1468,7 +1483,7 @@ export function GuiaBuscarTodos({
   {previa.split(/\s*·\s*/).filter(Boolean).map((parte,i)=><span key={i} className={"inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-tight "+(i%4===0?"border-sky-300 bg-sky-100 text-sky-900":i%4===1?"border-emerald-300 bg-emerald-100 text-emerald-900":i%4===2?"border-violet-300 bg-violet-100 text-violet-900":"border-amber-300 bg-amber-100 text-amber-900")}>{parte}</span>)}
 </div>
                         </summary>
-                        {s && (topico.id!=='prescricao' || leitoExpandido===n) && <div className="p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
+                        {s && (topico.id!=='prescricao' || leitoExpandido===n) && <div className="p6-shortcut-content p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
                       </details>
                     </article>
                   );
