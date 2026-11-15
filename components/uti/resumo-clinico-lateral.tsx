@@ -124,7 +124,7 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  return <section className={"p6-lab-summary flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
   <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[17.28px] font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[14.4px] text-muted-foreground">Demais exames →</span></div>
   {campos.length?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-0.5" role="region" aria-label="Dois últimos laboratórios salvos, agrupados por data" tabIndex={0}>
-   <div className="min-w-max space-y-0 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
+   <div className="min-w-max space-y-1.5 text-[12.96px] leading-[1] tabular-nums sm:text-[14.4px]">
     {registros.map((item,indice)=><div key={item.date||indice} className="grid grid-cols-[3.65rem_max-content] gap-x-0 rounded border border-border/70 bg-card/30 px-0 py-0">
       <div className="rounded bg-primary/10 px-1 py-0.5 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
       <div className="grid grid-flow-col auto-cols-max gap-x-0">
