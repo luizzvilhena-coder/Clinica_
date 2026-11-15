@@ -94,7 +94,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     const detalhes=['vcm','hcm','chcm','rdw','vpm','pdw'] as const
     const campos=[...essenciais,...(detalhesResumo?detalhes:[])];
     const labels:Record<string,string>=Object.fromEntries(LAB_FIELDS.map(([key,label])=>[key,label]))
-    const resumo=campos.filter(key=>valores[key]).map(key=>`${labels[key]||key.toUpperCase()} ${valores[key]}`).join(' | ')
+    const resumo=campos.filter(key=>valores[key]).map(key=>key==='sorologias'?valores[key]!:`${labels[key]||key.toUpperCase()} ${valores[key]}`).join(' | ')
     if(resumo)set({outrosLaboratorios:resumo});setAviso(resumo?'Resumo laboratorial gerado localmente, sem uso de API.':'Nenhum exame reconhecido para resumir.')
   }
 
@@ -186,7 +186,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
             <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).length} valores reconhecidos</span></div>
             <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
             <label className="block text-xs font-semibold">Texto deste bloco<TextArea value={bloco.text} onChange={text=>editarBloco(bloco.id,{text})} /></label>
-            <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{label} {bloco.values[key]}</span>)}</div>
+            <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{key==='sorologias'?bloco.values[key]:`${label} ${bloco.values[key]}`}</span>)}</div>
             <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA DATA</button>
           </article>)}
         </div>}

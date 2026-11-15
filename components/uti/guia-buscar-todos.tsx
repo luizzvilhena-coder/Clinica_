@@ -1009,8 +1009,8 @@ export function GuiaBuscarTodos({
       const parsed = currentLab(s);
       const latest = [...(s.labHistory || [])].sort((a, b) => b.date.localeCompare(a.date))[0];
       const values = { ...(latest?.values || {}), ...parsed };
-      const entries = LAB_FIELDS.filter(([key]) => values[key]).map(([key, label]) => ({ key, label, value: values[key]! }));
-      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p>{entries.length ? <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-4">{entries.map(item => <div key={item.key} className="flex items-center justify-between gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="font-bold">{item.label}</span><strong className="text-sm tabular-nums">{item.value}</strong></div>)}</div> : <p className="text-xs text-muted-foreground">Nenhum resultado preenchido.</p>}</div>;
+      const entries = LAB_FIELDS.filter(([key]) => values[key]).map(([key, label]) => ({ key, label:key==='sorologias'?'':label, value: values[key]! }));
+      return <div key={String(f.chave)} className="col-span-2 border border-border/80 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p>{entries.length ? <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-4">{entries.map(item => <div key={item.key} className="flex items-center justify-between gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="font-bold">{item.label||item.value}</span><strong className="text-sm tabular-nums">{item.label?item.value:''}</strong></div>)}</div> : <p className="text-xs text-muted-foreground">Nenhum resultado preenchido.</p>}</div>;
     }
     if (f.tipo === "infusoes") return renderInfusoes(n, s, f);
     if (f.tipo === "ventilador") return renderVentilador(n, s, f);

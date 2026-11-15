@@ -25,26 +25,26 @@ export const LAB_FIELDS = [
   ['dhl','DHL',/\b(?:dhl|ldh|desidrogenase\s+l[aá]ctica)\b/i],
   ['fosfataseAlcalina','FA',/\b(?:fosfatase\s+alcalina|alk\s*phos|alp|fa)\b/i],
   ['gamaGt','GGT',/\b(?:gama[ -]?gt|gama\s+glutamil\s+transferase|ggt)\b/i],
-  ['amilase','AMILASE',/\bamilase\b/i],
-  ['lipase','LIPASE',/\blipase\b/i],
+  ['amilase','AMIL',/\bamilase\b/i],
+  ['lipase','LIP',/\blipase\b/i],
   ['pcr','PCR',/\b(?:pcr|crp|prote[ií]na\s+c\s+reativa)\b/i],
   ['eas','EAS',/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i],
-  ['sorologias','SOROLOGIAS',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
+  ['sorologias','SORO',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['inr','INR',/\binr\b/i],
   ['tp','TP',/\btp\b/i],
   ['ttpa','TTPA',/\bttpa\b/i],
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
   ['pas','PAS',/\bpas\b/i],
-  ['hemacias','HEMÁCIAS',/\b(?:hem[aá]cias|eritr[oó]citos|rbc)\b/i],
-  ['neutrofilos','NEUTRÓFILOS',/\b(?:neutr[oó]filos|neut)\b/i],
-  ['linfocitos','LINFÓCITOS',/\b(?:linf[oó]citos|linf)\b/i],
-  ['monocitos','MONÓCITOS',/\b(?:mon[oó]citos|mono)\b/i],
-  ['eosinofilos','EOSINÓFILOS',/\b(?:eosin[oó]filos|eos)\b/i],
-  ['basofilos','BASÓFILOS',/\b(?:bas[oó]filos|baso)\b/i],
-  ['bastonetes','BASTONETES',/\b(?:bastonetes|bast)\b/i],
-  ['reticulocitos','RETICULÓCITOS',/\b(?:reticul[oó]citos|retic)\b/i],
-  ['haptoglobina','HAPTOGLOBINA',/\bhaptoglobina\b/i],
+  ['hemacias','HEM',/\b(?:hem[aá]cias|eritr[oó]citos|rbc)\b/i],
+  ['neutrofilos','NEUT',/\b(?:neutr[oó]filos|neut)\b/i],
+  ['linfocitos','LINF',/\b(?:linf[oó]citos|linf)\b/i],
+  ['monocitos','MON',/\b(?:mon[oó]citos|mono)\b/i],
+  ['eosinofilos','EOS',/\b(?:eosin[oó]filos|eos)\b/i],
+  ['basofilos','BASO',/\b(?:bas[oó]filos|baso)\b/i],
+  ['bastonetes','BAST',/\b(?:bastonetes|bast)\b/i],
+  ['reticulocitos','RETIC',/\b(?:reticul[oó]citos|retic)\b/i],
+  ['haptoglobina','HAPTO',/\bhaptoglobina\b/i],
   ['c3','C3',/\bc3\b/i],
   ['c4','C4',/\bc4\b/i],
   ['ph','pH',/\bph\b/i],
@@ -54,14 +54,14 @@ export const LAB_FIELDS = [
   ['troponina','TROP',/\b(?:(?:troponina|trop)(?:\s*[it])?)\b/i],
   ['dDimero','D-DÍMERO',/\b(?:d[íi]-?d[íi]mero|d[ií]mero\s*d)\b/i],
   ['procalcitonina','PCT',/\b(?:procalcitonina|pct)\b/i],
-  ['ferritina','FERRITINA',/\b(?:ferritina|ferritin)\b/i],
-  ['fibrinogenio','FIBRINOGÊNIO',/\b(?:fibrinog[eê]nio|fibrinogen)\b/i],
+  ['ferritina','FERR',/\b(?:ferritina|ferritin)\b/i],
+  ['fibrinogenio','FIB',/\b(?:fibrinog[eê]nio|fibrinogen)\b/i],
   ['ckmb','CK-MB',/\b(?:ck[- ]?mb|c[kp]mb)\b/i],
   ['ck','CK',/\b(?:ck|cpk|creatin[ao]?\s+fosfoquinase)\b/i],
   ['tsh','TSH',/\btsh\b/i],
   ['t4Livre','T4L',/\b(?:t4\s*(?:livre|l)|free\s*t4|ft4)\b/i],
   ['hba1c','HBA1C',/\b(?:hba1c|hemoglobina\s+glicada)\b/i],
-  ['acidoUrico','ÁCIDO ÚRICO',/\b(?:[aá]cido\s+[uú]rico|uric\s+acid)\b/i],
+  ['acidoUrico','AU',/\b(?:[aá]cido\s+[uú]rico|uric\s+acid)\b/i],
   ['vcm','VCM',/\bvcm\b/i],
   ['hcm','HCM',/\bhcm\b/i],
   ['chcm','CHCM',/\bchcm\b/i],
@@ -117,13 +117,13 @@ export function parseLabText(text:string):LabValues {
     [/\bhiv(?:\s*1\s*[/+&]?\s*2)?\b/i,'HIV'],
     [/\bhbs?ag\b/i,'HBsAg'],[/\banti[- ]?hbs\b/i,'Anti-HBs'],[/\banti[- ]?hbc\b/i,'Anti-HBc'],
     [/\banti[- ]?hcv\b/i,'Anti-HCV'],[/\bvdrl\b/i,'VDRL'],[/\bfta[- ]?abs\b/i,'FTA-ABS'],
-    [/\btoxoplasmose\b/i,'Toxoplasmose'],[/\bc(?:itomegalov[ií]rus|mv)\b/i,'CMV'],[/\bchagas\b/i,'Chagas']
+    [/\btoxoplasmose\b/i ,'TOXO'],[/\bc(?:itomegalov[ií]rus|mv)\b/i,'CMV'],[/\bchagas\b/i,'Chagas']
   ]
   const sorologiaValores=sorologias.flatMap(([re,nome])=>{
     const m=new RegExp(re.source,'i').exec(brutoNumerico); if(!m)return []
     const fim=brutoNumerico.indexOf('\n',m.index)<0?brutoNumerico.length:brutoNumerico.indexOf('\n',m.index)
-    const trecho=brutoNumerico.slice(m.index,fim).split(proximoExame)[0].replace(/[;|\s]+$/,'').trim()
-    return trecho?[nome+': '+trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim()||trecho]:[]
+    const trecho=brutoNumerico.slice(m.index,fim).split(proximoExame)[0].split(/[;|]/)[0].replace(/[;|\s]+$/,'').trim()
+    const resultado=trecho.slice(m[0].length).replace(/^\s*[:=\-]?\s*/,'').trim();return trecho?[resultado?`${nome} ${resultado}`:nome]:[]
   })
   if(sorologiaValores.length)result.sorologias=[...new Set(sorologiaValores)].join(' · ')
   for(const token of tokens){
