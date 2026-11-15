@@ -1010,7 +1010,7 @@
   .p6-resumo-popup .p6-resumo-condutas-header { margin-bottom: .375rem; flex-wrap: wrap; gap: .25rem; }
   .p6-resumo-popup .p6-resumo-condutas textarea {
     min-height: 5.25rem; height: 5.25rem; padding: .375rem;
-    font-size: var(--p6-resumo-fonte) !important; line-height: 1.3 !important;
+    font-size: var(--p6-resumo-condutas-fonte) !important; line-height: 1.3 !important;
   }
   .p6-resumo-popup .p6-resumo-go { height: 2.125rem; font-size: .75rem; }
 }
