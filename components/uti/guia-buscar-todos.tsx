@@ -1339,7 +1339,7 @@ export function GuiaBuscarTodos({
           .p6-resumo-topicos-dialog :is(p, li, label, span, input, select, textarea, button, summary) {
             font-size: 14px !important; line-height: 1.3 !important;
           }
-          .p6-resumo-topicos-dialog > header h2 { font-size: 16px !important; }
+          .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-shortcut-title, 16px) !important; }
           .p6-resumo-topicos-dialog [data-guia-topico-botao],
           .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
             font-size: 14px !important; line-height: 1.3 !important;
@@ -1365,6 +1365,8 @@ export function GuiaBuscarTodos({
           "--p6-rt-text": Math.max(9, Math.min(11, Math.round(13.5*escala/100)))+"px",
           "--p6-rt-title": Math.max(11, Math.min(14, Math.round(17.1*escala/100)))+"px",
           "--p6-rt-caption": Math.max(8, Math.min(10, Math.round(12.6*escala/100)))+"px",
+          "--p6-shortcut-font": `${Math.round(14*escala/100)}px`,
+          "--p6-shortcut-title": `${Math.round(16*escala/100)}px`,
         } as CSSProperties}
         data-ir-para-fullscreen="true"
         onClick={(e) => e.stopPropagation()}
