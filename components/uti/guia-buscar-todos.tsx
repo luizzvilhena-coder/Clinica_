@@ -574,12 +574,27 @@ export function GuiaBuscarTodos({
     }));
   };
   const renderEspelho = (n:number, s:LeitoState):ReactNode => {
+    const confirmarSalvamento:NonNullable<SectionProps['confirmarSalvamento']>=async confere=>{
+      const limite=Date.now()+18000
+      while(Date.now()<limite){
+        try{
+          const resposta=await fetch('/api/leito?numero='+n,{cache:'no-store'})
+          if(resposta.ok){
+            const banco=await resposta.json()
+            if(banco?.dados&&confere(banco.dados as LeitoState))return true
+          }
+        }catch{}
+        await new Promise<void>(resolve=>window.setTimeout(resolve,600))
+      }
+      return false
+    }
     const props:SectionProps={
       s,
       hoje,
       numero:n,
       hospital,
       profissional,
+      confirmarSalvamento,
       set:patch=>editarEspelho(n,atual=>({...atual,...patch})),
       update:fn=>editarEspelho(n,fn)
     };
@@ -594,86 +609,15 @@ export function GuiaBuscarTodos({
       case "especialistas":return <AvaliacaoPreviaEspecialistas {...props}/>;
       case "imagem":return <ExamesImagem {...props}/>;
       case "pendencias":return <Pendencias {...props}/>;
-      case "laboratorio":{
-        const labs=currentLab(s);
-        const ativas=Object.entries(s.culturas||{}).filter(([,c])=>c?.on);
-        const extras=(s.outrasCulturas||[]).filter(c=>c.texto?.trim());
-        const editarLab=(chave:string,rotulo:string,novo:string)=>{
-          // Valores estruturados permanecem compatíveis com o leitor original.
-          // Preservar texto e observações não reconhecidos, sem sobrescrever outros exames.
-          const campo=LAB_FIELDS.find(([key])=>key===chave);
-          if(!campo)return;
-          // Atualizar apenas o valor do analito no texto corrido: os demais
-          // exames e observações permanecem intocados.
-          const regex=new RegExp('('+campo[2].source+')\\s*[:=\\-]?\\s*[+-]?\\d+(?:[.,]\\d+)?','i');
-          editarEspelho(n,atual=>{
-            const texto=atual.outrosLaboratorios||'';
-            const entrada=novo.trim()?rotulo+' '+novo.trim():'';
-            const novoTexto=regex.test(texto)
-              ?texto.replace(regex,entrada)
-              :[texto.trim(),entrada].filter(Boolean).join('; ');
-            return {...atual,outrosLaboratorios:novoTexto,[chave]:novo};
-          });
-        };
-        const historicoLabs=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date));
-        const dataAtual=historicoLabs[0]?.date||'';
-        const dataAnterior=historicoLabs[1]?.date||'';
-        const ultimaAnterior=(key:keyof typeof labs)=>dataAtual?historicoLabs.find(x=>x.date<dataAtual&&x.values?.[key])?.values?.[key]:undefined;
-        const dataBR=(data:string)=>/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data;
-        const visiveis=LAB_FIELDS.filter(([key])=>Boolean(labs[key])||historicoLabs.some(h=>Boolean(h.values?.[key])));
-        return <div className="p6-ir-lab space-y-1.5">
-          <div data-guia-scroll-horizontal="true" className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-primary/20 bg-background" aria-label="Laboratório em tabela horizontal, deslize para ver mais exames">
-            <table className="border-collapse whitespace-nowrap text-left text-[11px]" style={{minWidth:Math.max(320,110+visiveis.length*88)+'px'}}>
-              <thead className="bg-primary/5 uppercase text-primary">
-                <tr><th className="sticky left-0 z-10 w-[86px] border-b border-r bg-card px-1.5 py-1 text-[10px]">Coleta</th>
-                  {visiveis.map(([chave,rotulo])=><th key={chave} scope="col" className="min-w-[85px] border-b border-border/70 px-2 py-1 text-center font-extrabold uppercase">{rotulo}</th>)}
-                  {!visiveis.length&&<th className="border-b px-2 py-1">Resultados</th>}
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-border/60">
-                  <th scope="row" className="sticky left-0 z-10 border-r border-border/60 bg-card px-1.5 py-1 align-middle text-[10px] font-bold">Atual{dataAtual?<span className="block text-[9px] font-normal text-muted-foreground">{dataBR(dataAtual)}</span>:null}</th>
-                  {visiveis.map(([chave,rotulo])=>{
-                    const valor=labs[chave]||'';
-                    const anterior=ultimaAnterior(chave);
-                    const trend=valor&&anterior?labTrend(valor,anterior):null;
-                    return <td key={chave} className="min-w-[85px] px-1.5 py-1 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <input aria-label={'Laboratório '+rotulo} className="h-7 w-[7ch] min-w-0 rounded border border-border/70 bg-card px-1 text-center text-xs tabular-nums" value={valor} onChange={e=>editarLab(chave,rotulo,e.target.value)} placeholder="—"/>
-                        <span aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'} className={'shrink-0 text-sm font-bold '+(trend==='up'?'text-emerald-600':trend==='down'?'text-red-600':'text-muted-foreground')}>{trend==='up'?'↑':trend==='down'?'↓':trend==='same'?'→':''}</span>
-                      </div>
-                    </td>;
-                  })}
-                  {!visiveis.length&&<td className="px-2 py-2 text-center text-[10px] text-muted-foreground">Nenhum exame registrado.</td>}
-                </tr>
-                {historicoLabs.length>1&&<tr>
-                  <th scope="row" className="sticky left-0 z-10 border-r border-border/60 bg-card px-1.5 py-1 text-[10px] font-bold">Anterior<span className="block text-[9px] font-normal text-muted-foreground">{dataBR(dataAnterior)}</span></th>
-                  {visiveis.map(([chave])=><td key={chave} className="px-1.5 py-1 text-center text-[11px] tabular-nums text-muted-foreground">{ultimaAnterior(chave)||'—'}</td>)}
-                </tr>}
-              </tbody>
-            </table>
-          </div>
-          {visiveis.length>3&&<p className="text-[9px] text-muted-foreground">Deslize a tabela para os lados para ver os demais exames.</p>}
-          <details className="rounded border border-border/70 p-1 text-[10px]"><summary className="cursor-pointer font-bold uppercase">Preencher outros analitos</summary>
-            <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
-              {LAB_FIELDS.filter(([key])=>!labs[key]).map(([key,label])=><label key={key} className="flex min-w-0 items-center gap-1 rounded border bg-background p-1 text-[10px]"><span className="min-w-0 shrink-0 font-bold">{label}</span><input aria-label={'Preencher '+label} className="h-6 min-w-0 flex-1 rounded border bg-card px-1" value={labs[key]||''} onChange={e=>editarLab(key,label,e.target.value)}/></label>)}
-            </div>
-          </details>
-          <details className="rounded border p-1 text-xs"><summary className="cursor-pointer font-semibold">Texto completo do laboratório / observações</summary>
-            <textarea rows={2} className="mt-1 w-full min-w-0 rounded border bg-background p-1 text-xs" value={s.outrosLaboratorios||''} onChange={e=>props.set({outrosLaboratorios:e.target.value})}/>
-          </details>
-          {(ativas.length>0||extras.length>0)&&<div className="space-y-1 rounded border border-teal-500/40 p-1">
-            <strong className="text-xs">Culturas registradas</strong>
-            {ativas.map(([tipo,c])=><div key={tipo} className="grid grid-cols-[minmax(0,.9fr)_minmax(0,1.5fr)] items-center gap-1 text-xs">
-              <b className="min-w-0 break-words">{tipo}</b>
-              <input aria-label={'Resultado da cultura '+tipo} className="h-7 min-w-0 rounded border bg-background px-1 text-xs" value={c.detalhe||''} onChange={e=>props.update(atual=>({...atual,culturas:{...atual.culturas,[tipo]:{...atual.culturas[tipo],detalhe:e.target.value}}}))} placeholder="Resultado / aguardando"/>
-            </div>)}
-            {extras.map((c,i)=><p key={i} className="break-words text-xs">{c.texto}{c.data?' · '+c.data:''}</p>)}
-          </div>}
-        </div>;
-      }
-      case "atb-atual":return <ProfilaxiasAtb {...props} part="atb-atual"/>;
-      case "atb-previo":return <ProfilaxiasAtb {...props} part="atb-previo"/>;
+      case "laboratorio":return <Laboratorio {...props}/>;
+      case "atb-atual":return <div className="space-y-2">
+        <button type="button" className="min-h-10 rounded-md border border-emerald-600 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900" disabled={s.atbs.length>=10} onClick={()=>props.set({atbSim:true,confirmacoes:{...s.confirmacoes,atb:true},atbs:[...s.atbs,emptyAtb()]})}>+ Adicionar antibiótico atual</button>
+        <ProfilaxiasAtb {...props} part="atb-atual"/>
+      </div>;
+      case "atb-previo":return <div className="space-y-2">
+        <button type="button" className="min-h-10 rounded-md border border-amber-600 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={s.atbsPrev.length>=10} onClick={()=>props.set({atbPrevSim:true,confirmacoes:{...s.confirmacoes,atbPrev:true},atbsPrev:[...s.atbsPrev,emptyAtb()]})}>+ Adicionar antibiótico prévio</button>
+        <ProfilaxiasAtb {...props} part="atb-previo"/>
+      </div>;
       case "profilaxias":return <ProfilaxiasAtb {...props} part="profilaxias"/>;
       // Usa exatamente o componente da prescrição do tópico principal,
       // com a mesma lista compacta e controles de edição que abrem sob demanda.

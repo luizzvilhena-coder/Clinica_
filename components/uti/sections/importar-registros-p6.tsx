@@ -2,6 +2,7 @@
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {extrairHdaAdmissoes} from '@/lib/importar-hda-admissoes'
+import {formatarTextoImportado} from '@/lib/formatar-texto-importado'
 import type {SectionProps} from '../types'
 
 type Destino='admissao'|'imagem'|'especialista'
@@ -15,18 +16,18 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
  const separar=()=>{
   const x=extrairHdaAdmissoes(original,Number(hoje.slice(0,4))||new Date().getFullYear())
   if(!x){setAviso('Cole o texto para separar.');return}
-  const itens:Registro[]=[...x.admissoes.map(a=>({id:crypto.randomUUID(),destino:'admissao' as const,nome:a.local,data:a.data,texto:a.texto})),...x.imagens.map(a=>({...a,id:crypto.randomUUID(),destino:'imagem' as const})),...x.especialistas.map(a=>({...a,id:crypto.randomUUID(),destino:'especialista' as const}))]
+  const itens:Registro[]=[...x.admissoes.map(a=>({id:crypto.randomUUID(),destino:'admissao' as const,nome:a.local,data:a.data,texto:formatarTextoImportado(a.texto)})),...x.imagens.map(a=>({...a,texto:formatarTextoImportado(a.texto),id:crypto.randomUUID(),destino:'imagem' as const})),...x.especialistas.map(a=>({...a,texto:formatarTextoImportado(a.texto),id:crypto.randomUUID(),destino:'especialista' as const}))]
   // O importador do prontuário é deliberadamente limitado a HDA e admissões.
   // Imagens e especialistas têm seus próprios importadores nos respectivos tópicos.
   const permitidos=modo==='completo'?itens.filter(a=>a.destino==='admissao'):itens.filter(a=>a.destino===modo)
-  setRegistros(permitidos);setHda(modo==='completo'?x.hda:'');setRevisao(true)
+  setRegistros(permitidos);setHda(modo==='completo'?formatarTextoImportado(x.hda):'');setRevisao(true)
   setOutros([x.evolucao?'EVOLUÇÃO:\n'+x.evolucao:'',x.exameFisico?'EXAME FÍSICO:\n'+x.exameFisico:'',modo!=='completo'&&x.hda?'TRECHO SEM DESTINO NESTE TÓPICO:\n'+x.hda:''].filter(Boolean).join('\n\n'))
   setAviso('Confira cada registro antes de salvar. Datas sem ano usam '+hoje.slice(0,4)+'. Datas ausentes ou inválidas ficam em branco.')
  }
  const editar=(id:string,patch:Partial<Registro>)=>setRegistros(v=>v.map(a=>a.id===id?{...a,...patch}:a))
  const salvar=async()=>{
   if(salvando)return
-  const itens=registros.map(a=>({...a,nome:a.nome.trim(),texto:a.texto.trim()})),textoHda=hda.trim()
+  const itens=registros.map(a=>({...a,nome:a.nome.trim(),texto:formatarTextoImportado(a.texto)})),textoHda=formatarTextoImportado(hda)
   if(itens.some(a=>!a.nome||!a.texto)){setAviso('Preencha o nome/setor e o texto de todos os registros, ou retire os blocos vazios.');return}
   if(!itens.length&&!textoHda){setAviso('Não há registros revisados para salvar.');return}
   setSalvando(true);setAviso('Salvando registros revisados...')

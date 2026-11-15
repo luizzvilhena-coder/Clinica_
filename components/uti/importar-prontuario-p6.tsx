@@ -4,6 +4,7 @@ import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type Leit
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
+import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 
 type Candidate = RevisaoInfusao & {
   id: string
@@ -218,7 +219,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   const selected=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=row.valor.trim(), date=isoDate(row.data)||textDate(value)
+    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?formatarTextoImportado(row.valor):row.valor.trim(), date=isoDate(row.data)||textDate(value)
     const complemento=aplicarComplementoClinico(next,key,value,{...row,data:date})
     if(complemento){Object.assign(next,complemento);continue}
     if (DATE_TARGETS.has(key)) { next[key]=isoDate(value)||date; continue }

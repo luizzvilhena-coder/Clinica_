@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { currentLab, LAB_FIELDS, previousLab, separarLaboratoriosPorData, type LabImportBlock } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
+import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
 import { AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextArea, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
@@ -71,8 +72,8 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     if(!bloco.date){setAviso('Informe a data deste bloco antes de salvar.');return}
     const values=bloco.values||{}
     if(!Object.keys(values).length){setAviso('Nenhum valor laboratorial foi reconhecido neste bloco. Confira o texto.');return}
-    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:bloco.text}].sort((a,b)=>a.date.localeCompare(b.date))}))
-    const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===bloco.text&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
+    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:formatarTextoImportado(bloco.text)}].sort((a,b)=>a.date.localeCompare(b.date))}))
+    const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===formatarTextoImportado(bloco.text)&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
     if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));set({outrosLaboratorios:''})}
   }
   const resumirLaboratorio=()=>{
