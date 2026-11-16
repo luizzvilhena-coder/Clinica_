@@ -906,7 +906,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           }}
           className={cn(
             'flex min-h-[72px] w-full min-w-0 items-start gap-2 px-2 py-3 text-left transition-colors sm:gap-3 sm:px-3',
-            open ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
+            open ? 'bg-primary text-primary-foreground' : 'rounded-lg',
+            !open && (numero % 2 === 1
+              ? 'bg-sky-100/80 hover:bg-sky-100 dark:bg-sky-950/70 dark:hover:bg-sky-950'
+              : 'bg-white hover:bg-slate-50 dark:bg-card dark:hover:bg-muted'),
           )}
           aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
         >
