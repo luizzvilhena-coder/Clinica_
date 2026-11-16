@@ -450,7 +450,7 @@ export function GuiaBuscarTodos({
     const onKey = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null;
       if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return;
-      if (alvo?.closest('button:not([data-guia-topico-botao])')) return;
+      if (e.key === "Enter" && dialogRef.current?.contains(alvo) && alvo?.closest('button:not([data-guia-topico-botao])')) return;
       if (e.key === "Enter") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -489,7 +489,7 @@ export function GuiaBuscarTodos({
           ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         return;
       }
-      const cols = 3;
+      const cols = topico.id === 'prescricao' && window.matchMedia('(min-width: 768px)').matches ? 2 : 1;
       const atual = leitoFoco - 1;
       const delta =
         e.key === "ArrowRight"
