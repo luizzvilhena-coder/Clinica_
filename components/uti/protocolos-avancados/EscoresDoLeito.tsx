@@ -398,6 +398,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
   const [aberto, setAberto] = useState(false)
   const [selecionado, setSelecionado] = useState('')
   const [busca, setBusca] = useState('')
+  const [todosAbertos, setTodosAbertos] = useState(false)
   const grupoEscores = tipo === 'escores'
   const titulo = grupoEscores ? 'Escores clínicos' : 'Critérios diagnósticos'
   const Icone = grupoEscores ? ChartNoAxesColumn : ListChecks
@@ -429,6 +430,10 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
           onChange={evento => setBusca(evento.target.value)} />
       </label>
+      <button type="button" className="rounded border px-2 py-1 text-sm"
+        onClick={() => { setTodosAbertos(atual => !atual); setSelecionado('') }}>
+        {todosAbertos ? 'Fechar todos' : 'Abrir todos'}
+      </button>
       {sugeridos.map(item => <div key={item.motivo} className="rounded border p-2">
         <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
         {item.nomes.map(nome => <button key={nome} type="button" className="mr-1 rounded border px-2 py-1"
@@ -437,11 +442,12 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
       {encontrados.length === 0 && <p role="status">Nenhum resultado para a busca.</p>}
       {encontrados.map(({ nome, score }) => {
         const selecionada = selecionado === nome
-        return <details key={nome} open={selecionada} className="rounded border" onToggle={evento => {
+        return <details key={nome} open={todosAbertos || selecionada} className="rounded border" onToggle={evento => {
           if (!evento.currentTarget.open) setSelecionado(atual => atual === nome ? '' : atual)
         }}>
           <summary className="cursor-pointer p-2 font-semibold" onClick={evento => {
             evento.preventDefault()
+            setTodosAbertos(false)
             setSelecionado(atual => atual === nome ? '' : nome)
           }}>{nome}</summary>
           {selecionada && (score
