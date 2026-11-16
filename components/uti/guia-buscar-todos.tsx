@@ -1332,18 +1332,11 @@ export function GuiaBuscarTodos({
         }
         /* Portal fora do shell: trava os tamanhos-base e aplica o mesmo zoom do app
            ao conteúdo inteiro, evitando que títulos internos mantenham fontes gigantes. */
+        /* O corpo do resumo já recebe o zoom global do P6. Os componentes espelhados
+           mantêm a tipografia original dos tópicos centrais, sem uma segunda escala. */
         .p6-resumo-topicos-dialog .p6-shortcut-content {
-          zoom: var(--p6-rt-scale, 1) !important;
-          width: var(--p6-rt-width, 100%) !important;
+          width: 100% !important;
           max-width: none !important;
-        }
-        .p6-resumo-topicos-dialog .p6-shortcut-content :where(*) {
-          font-size: 14px !important;
-          line-height: 1.25 !important;
-        }
-        .p6-resumo-topicos-dialog .p6-shortcut-content :is(h1,h2,h3,h4) {
-          font-size: 18px !important;
-          line-height: 1.2 !important;
         }
         @media (max-width: 767px) {
           .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-rt-title) !important; }

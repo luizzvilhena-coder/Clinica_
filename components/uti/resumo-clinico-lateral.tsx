@@ -7,8 +7,9 @@ import { lerCulturaImportada, resultadoCulturaDisponivel } from '@/lib/culturas-
 type RegistroEvolucao={data?:string;evolucao?:string;hda?:string;profissional?:string;turno?:string;salvoEm?:string}
 type RegistroAdmissao={data?:string;local?:string;texto?:string}
 type DadosResumo=LeitoState&{hdaP6?:string;admissoesP6?:RegistroAdmissao[];evolucoesEstruturadasP6?:RegistroEvolucao[];evolucoesClinicasP6?:{data?:string;texto?:string}[]}
-const dataBr=(v?:string)=>/^\d{4}-\d{2}-\d{2}/.test(v||'')?(v as string).slice(0,10).split('-').reverse().join('/'):v||''
-const texto=(v?:string)=>v?.trim()||'Nenhum registro salvo.'
+const dataBr=(entrada?:unknown)=>{const v=textoSeguro(entrada);return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10).split('-').reverse().join('/'):v}
+const textoSeguro=(v:unknown):string=>typeof v==='string'?v.trim():typeof v==='number'&&Number.isFinite(v)?String(v):''
+const texto=(v?:unknown)=>textoSeguro(v)||'Nenhum registro salvo.'
 const normalizar=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
 function cabecalhoSecao(linha:string){
  const m=linha.match(/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?([^:]{2,60}):(?:\s*(.*))?$/)
@@ -18,8 +19,9 @@ function cabecalhoSecao(linha:string){
 
  return conhecido?{norm,tail:m[2]||''}:null
 }
-function evolucaoDesdeProfilaxias(v?:string){
- if(!v?.trim())return undefined
+function evolucaoDesdeProfilaxias(entrada?:unknown){
+ const v=textoSeguro(entrada)
+ if(!v)return undefined
  const linhas=v.split(/\r?\n/)
  const inicioProfilaxias=linhas.findIndex(l=>/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?PROFILAXIAS?\b/i.test(l))
  const inicioFallback=linhas.findIndex(l=>/^\s*(?:[-•*]\s*)?(?:\d+[.)-]\s*)?(?:ATBS? PREVIOS?|ANTIBIOTICOS PREVIOS?|HDA|ADMISSAO|EVOLUCAO|CONDUTA)\b/i.test(l))
@@ -38,10 +40,11 @@ function evolucaoDesdeProfilaxias(v?:string){
  return saida.join('\n').replace(/\n{3,}/g,'\n\n').trim()||undefined
 }
 type BlocoResumo='atbPrev'|'hda'|'admissao'|'evolucao'|'conduta'|'ignorar'|'texto'
-function extrairBlocosResumo(v?:string):Record<BlocoResumo,string>{
+function extrairBlocosResumo(entrada?:unknown):Record<BlocoResumo,string>{
+ const v=textoSeguro(entrada)
  const saida:Record<BlocoResumo,string[]>={atbPrev:[],hda:[],admissao:[],evolucao:[],conduta:[],ignorar:[],texto:[]}
  let atual:BlocoResumo='texto'
- if(!v?.trim())return Object.fromEntries(Object.entries(saida).map(([k,linhas])=>[k,''])) as Record<BlocoResumo,string>
+ if(!v)return Object.fromEntries(Object.entries(saida).map(([k,linhas])=>[k,''])) as Record<BlocoResumo,string>
  for(const linha of v.split(/\r?\n/)){
   const secao=cabecalhoSecao(linha)
   if(secao){
@@ -62,12 +65,12 @@ function extrairBlocosResumo(v?:string):Record<BlocoResumo,string>{
 function montarResumoNarrativo(s?:DadosResumo|null){
  if(!s)return undefined
  const registro=s.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
- const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
+ const textoEvolucao=textoSeguro(registro?.evolucao)||textoSeguro(s.evolucoesClinicasP6?.at(-1)?.texto)
  const textoFiltrado=evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao
  const blocos=extrairBlocosResumo(textoFiltrado)
- const hda=(s.hdaP6?.trim()||registro?.hda?.trim()||blocos.hda||'').trim()
- const admissoesSalvas=(s.admissoesP6||[]).filter(item=>item.texto?.trim())
- const admissoes=(admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),item.local?.trim(),item.texto?.trim()].filter(Boolean).join(' · ')).join('\n'):blocos.admissao||'').trim()
+ const hda=(textoSeguro(s.hdaP6)||textoSeguro(registro?.hda)||blocos.hda||'').trim()
+ const admissoesSalvas=(Array.isArray(s.admissoesP6)?s.admissoesP6:[]).filter(item=>textoSeguro(item?.texto))
+ const admissoes=(admissoesSalvas.length?admissoesSalvas.map(item=>[dataBr(item.data),textoSeguro(item.local),textoSeguro(item.texto)].filter(Boolean).join(' · ')).join('\n'):blocos.admissao||'').trim()
  const evolucao=(blocos.evolucao||'').trim()
  const partes=[
   hda?'HDA:\n'+hda:'',
@@ -78,10 +81,10 @@ function montarResumoNarrativo(s?:DadosResumo|null){
 }
 function montarAtbPrevios(s?:DadosResumo|null){
  if(!s)return ''
- const salvos=(s.atbsPrev||[]).filter(item=>item.nome?.trim()).map(item=>[item.nome.trim(),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
+ const salvos=(Array.isArray(s.atbsPrev)?s.atbsPrev:[]).filter(item=>textoSeguro(item?.nome)).map(item=>[textoSeguro(item.nome),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
  if(salvos)return salvos
  const registro=s.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
- const textoEvolucao=registro?.evolucao?.trim()||s.evolucoesClinicasP6?.at(-1)?.texto?.trim()||''
+ const textoEvolucao=textoSeguro(registro?.evolucao)||textoSeguro(s.evolucoesClinicasP6?.at(-1)?.texto)
  return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
 }
 function CartaoAtbPrevios({conteudo,onAbrir,mobile=false}:{conteudo?:string;onAbrir:()=>void;mobile?:boolean}){
@@ -95,11 +98,12 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2)
- const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(item.text||''),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>v?.trim()))}})):[{date:'',values:currentLab(s),text:''}]
+ const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(textoSeguro(item.text)),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>typeof v==='string'||typeof v==='number').map(([k,v])=>[k,textoSeguro(v)]))}})):[{date:'',values:currentLab(s),text:''}]
  const ordem=['hb','ht','leuco','plaquetas','creat','clcr','ureia','sodio','potassio','magnesio','inr','tp','ttpa','tgo','tgp']
- const numero=(valor?:string)=>{
-  if(!valor?.trim())return null
-  const limpo=valor.trim().includes(',')?valor.trim().replace(/\./g,'').replace(',','.'):valor.trim()
+ const numero=(entrada?:unknown)=>{
+  const valor=textoSeguro(entrada)
+  if(!valor)return null
+  const limpo=valor.includes(',')?valor.replace(/\./g,'').replace(',','.'):valor
   const n=Number(limpo)
   return Number.isFinite(n)?n:null
  }
@@ -113,9 +117,10 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const campos=ordem.filter(tem)
  const temExtras=registros.some(item=>Boolean((item.values as {outrosExames?:{nome:string;valor:string}[]}).outrosExames?.length))
  const rotulo=(key:string)=>key==='clcr'?'ClCr':LAB_FIELDS.find(([campo])=>campo===key)?.[1]||key.toUpperCase()
- const compacto=(key:string,valor:string)=>{
+ const compacto=(key:string,entrada:unknown)=>{
+  const valor=textoSeguro(entrada)
   if(!valor)return '—'
-  if(/^(plaquetas|leuco)$/i.test(key)&&/^\d+[\d.,]*$/.test(valor.trim())){
+  if(/^(plaquetas|leuco)$/i.test(key)&&/^\d+[\d.,]*$/.test(valor)){
    const n=Number(valor.replace(/\./g,'').replace(',','.'))
    if(Number.isFinite(n)&&n>=1000)return Number((n/1000).toFixed(1)).toLocaleString('pt-BR')+'K'
   }
@@ -145,9 +150,10 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
 function culturasComResultado(s:LeitoState){
  const itens=Object.entries(s.culturas||{}).flatMap(([nome,c])=>{
   const registros:string[]=[]
-  const adicionar=(detalhe?:string,sensibilidade?:string,data?:string)=>{
-   const resultado=[detalhe?.trim(),sensibilidade?.trim()?`Sensibilidade: ${sensibilidade.trim()}`:''].filter(Boolean).join(' · ')
-    if(resultadoCulturaDisponivel(detalhe)||resultadoCulturaDisponivel(sensibilidade))registros.push(`${nome}${data?` · ${dataBr(data)}`:''}: ${resultado}`)
+  const adicionar=(detalhe?:unknown,sensibilidade?:unknown,data?:unknown)=>{
+   const detalheTexto=textoSeguro(detalhe),sensibilidadeTexto=textoSeguro(sensibilidade),dataTexto=textoSeguro(data)
+   const resultado=[detalheTexto,sensibilidadeTexto?`Sensibilidade: ${sensibilidadeTexto}`:''].filter(Boolean).join(' · ')
+    if(resultadoCulturaDisponivel(detalheTexto)||resultadoCulturaDisponivel(sensibilidadeTexto))registros.push(`${nome}${dataTexto?` · ${dataBr(dataTexto)}`:''}: ${resultado}`)
   }
   adicionar(c.detalhe,c.sensibilidade,c.resultadoData)
   for(const coleta of c.coletas||[])adicionar(coleta.detalhe,coleta.sensibilidade,coleta.resultadoData)
@@ -155,7 +161,7 @@ function culturasComResultado(s:LeitoState){
   return registros
  })
   for(const item of s.outrasCulturas||[]){
-   const texto=item.texto?.trim()
+   const texto=textoSeguro(item?.texto)
    if(!texto)continue
    const reconhecida=lerCulturaImportada(texto)
    if(!resultadoCulturaDisponivel(reconhecida.detalhe))continue
@@ -182,7 +188,7 @@ function dataSalvamentoBr(v?:number|string){
  const instante=instanteSalvamento(v)
  return instante?new Date(instante).toLocaleDateString('pt-BR'):''
 }
-function numeroVital(v?:string){const n=Number((v||'').replace(',','.'));return v?.trim()&&Number.isFinite(n)?n:null}
+function numeroVital(v?:unknown){const valor=textoSeguro(v),n=Number(valor.replace(',','.'));return valor&&Number.isFinite(n)?n:null}
 function avisosExtremos(tipo:'fc'|'glicemia'|'temperatura',min?:string,max?:string){
  const menor=numeroVital(min),maior=numeroVital(max),avisos:string[]=[]
  if(tipo==='fc'){if(menor!==null&&menor<60)avisos.push('mín.: bradicardia');if(maior!==null&&maior>100)avisos.push('máx.: taquicardia')}
@@ -190,11 +196,12 @@ function avisosExtremos(tipo:'fc'|'glicemia'|'temperatura',min?:string,max?:stri
  if(tipo==='temperatura'&&maior!==null&&maior>37.8)avisos.push('febril se medida axilar')
  return avisos
 }
-function ValorSinal({rotulo,estado,min,max,unidade='',minPa,maxPa,avisos=[],exigeSelecao=false}:{rotulo:string;estado?:string;min?:string;max?:string;unidade?:string;minPa?:string;maxPa?:string;avisos?:string[];exigeSelecao?:boolean}){
+function ValorSinal({rotulo,estado,min,max,unidade='',minPa,maxPa,avisos=[],exigeSelecao=false}:{rotulo:string;estado?:unknown;min?:string;max?:string;unidade?:string;minPa?:string;maxPa?:string;avisos?:string[];exigeSelecao?:boolean}){
  const menor=minPa&&min?`${min}/${minPa}`:min
  const maior=maxPa&&max?`${max}/${maxPa}`:max
- const selecionado=Boolean(estado?.trim())
- return <div className="min-h-0 min-w-0 rounded border px-2 py-1"><p className="text-[11.4px] font-medium leading-snug text-muted-foreground">{rotulo}</p>{(selecionado||!(menor||maior))&&<p className="break-words text-[14.25px] font-bold leading-snug">{estado?.trim()||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
+ const estadoTexto=textoSeguro(estado)
+ const selecionado=Boolean(estadoTexto)
+ return <div className="min-h-0 min-w-0 rounded border px-2 py-1"><p className="text-[11.4px] font-medium leading-snug text-muted-foreground">{rotulo}</p>{(selecionado||!(menor||maior))&&<p className="break-words text-[14.25px] font-bold leading-snug">{estadoTexto||'—'}</p>}{(menor||maior)&&<div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {menor||'—'}{unidade}</span><span className="text-emerald-700 dark:text-emerald-300">↑ {maior||'—'}{unidade}</span></div>}{avisos.length>0&&<p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{avisos.join(' · ')}</p>}</div>
 }
 function faixaCurta(min?:string,max?:string,unidade=''){
  return min||max?<span className="text-[11.4px] font-semibold"><span className="text-red-700 dark:text-red-300">↓ {min||'—'}{unidade}</span> <span className="text-emerald-700 dark:text-emerald-300">↑ {max||'—'}{unidade}</span></span>:null
@@ -204,7 +211,7 @@ export function ResumoClinicoLateral({numero,dados,dataSalvamento,topo,mobileOpe
  const evolucao=s?.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
  const diurese=(s?.svdDebito||s?.p6Integracoes?.diureseMl)?(s?.svdDebito||s?.p6Integracoes?.diureseMl)+' mL':s?.diureseSemSvd==='anurico'?'Anúrico':s?.diureseSemSvd==='fralda'?'Em fralda':undefined
  const temperatura=s?.tempStatus||(s?.febreSim?'Febre':s?.hipotermiaSim?'Hipotermia':s?.temp)
- const balanco=s?.balanco?.trim()
+ const balanco=textoSeguro(s?.balanco)
  const bh=balanco&&/^\d+(?:[.,]\d+)?$/.test(balanco)?'+'+balanco:balanco||'—'
  const periodo=s?.p6Integracoes?.diureseHoras
  const evolucaoResumo=montarResumoNarrativo(s)
