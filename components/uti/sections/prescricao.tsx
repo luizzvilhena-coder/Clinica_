@@ -33,7 +33,7 @@ function separarPrescricao(texto: string): string[] {
   const inicio = new RegExp('(?:^|\\s+)(?:'+alternativas+')(?=\\s|[:;,]|$)','g')
   const itens: string[] = []
   const adicionar = (trecho: string) => {
-    if (itens.length && /^(?:\[|[+(]|\b(?:ev|vo|im|sc|d\s*[1i]|in[ií]cio)\b)/i.test(trecho)) itens[itens.length-1] += " "+trecho
+    if (itens.length && /^(?:\[|[+(]|\b(?:ev|vo|im|sc|d\s*[01i]|in[ií]cio)\b)/i.test(trecho)) itens[itens.length-1] += " "+trecho
     else if(trecho) itens.push(trecho)
   }
   for (const bloco of texto.split(/[\r\n\t;]+| {2,}/).map(x=>x.trim()).filter(Boolean)) {
@@ -64,7 +64,7 @@ function sugerirDestino(texto: string): DestinoImportacao {
   return 'prescricao'
 }
 function inicioAntibiotico(texto: string, dataPrescricao: string) {
-  const data = normalImportacao(texto).match(/\b(?:d\s*[1i]|(?:data\s+de\s+)?inicio)\s*[:=–-]?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/)
+  const data = normalImportacao(texto).match(/\b(?:d\s*[01i]|(?:data\s+de\s+)?inicio)\s*[:=–-]?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/)
   if (!data) return ''
   const [,dia,mes,ano] = data
   const iso = (ano?.length===2 ? '20'+ano : ano || dataPrescricao.slice(0,4))+'-'+mes.padStart(2,'0')+'-'+dia.padStart(2,'0')
