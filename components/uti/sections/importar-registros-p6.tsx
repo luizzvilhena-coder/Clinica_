@@ -4,6 +4,8 @@ import type {LeitoState} from '@/lib/uti'
 import {extrairHdaAdmissoes,separarLaudosImagem} from '@/lib/importar-hda-admissoes'
 import {formatarTextoImportado} from '@/lib/formatar-texto-importado'
 import type {SectionProps} from '../types'
+import {lerAdmissaoRapida,type TrechoRapido} from '@/lib/admissao-rapida'
+import {ImportarProntuarioP6} from '../importar-prontuario-p6'
 
 type Destino='admissao'|'imagem'|'especialista'
 type Registro={id:string;destino:Destino;nome:string;data:string;texto:string}
@@ -11,8 +13,9 @@ type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaHistoricoP6?:{id:stri
 const rotulos={admissao:'Admissão',imagem:'Exame de imagem',especialista:'Avaliação de especialista'}
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
 const campo='mt-1 block w-full min-w-0 rounded border bg-background p-2 text-sm'
-export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='completo'}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{modo?:'completo'|'imagem'|'especialista'}){
+export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='completo'}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{s?:LeitoState;modo?:'completo'|'imagem'|'especialista'}){
  const [aberto,setAberto]=useState(false),[original,setOriginal]=useState(''),[hda,setHda]=useState(''),[registros,setRegistros]=useState<Registro[]>([]),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false),[revisao,setRevisao]=useState(false),[outros,setOutros]=useState('')
+ const [leituraCompleta,setLeituraCompleta]=useState<{texto:string;trechos:TrechoRapido[];tempoMs:number}|null>(null)
  const separar=()=>{
   const ano=Number(hoje.slice(0,4))||new Date().getFullYear()
   if(modo==='imagem'){
@@ -24,11 +27,19 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
    setAviso(reconhecidos.length?`${reconhecidos.length} exame(s) separado(s). Confira o título, a data e o laudo de cada um.`:'Nenhum título foi reconhecido. O texto está na revisão para você identificar o exame e, se necessário, separar outros registros.')
    return
   }
+  if(modo==='completo'&&s){
+   const inicio=performance.now()
+   const trechos=lerAdmissaoRapida(original,ano)
+   if(trechos.some(trecho=>['admissaoHospital','admissaoSetor','diag','culturasP6','evolucaoRascunhoP6'].includes(trecho.destino))){
+    setLeituraCompleta({texto:original,trechos,tempoMs:performance.now()-inicio})
+    setAviso('')
+    return
+   }
+  }
   const x=extrairHdaAdmissoes(original,ano)
   if(!x){setAviso('Cole o texto para separar.');return}
   const itens:Registro[]=[...x.admissoes.map(a=>({id:crypto.randomUUID(),destino:'admissao' as const,nome:a.local,data:a.data,texto:formatarTextoImportado(a.texto)})),...x.imagens.map(a=>({...a,texto:formatarTextoImportado(a.texto),id:crypto.randomUUID(),destino:'imagem' as const})),...x.especialistas.map(a=>({...a,texto:formatarTextoImportado(a.texto),id:crypto.randomUUID(),destino:'especialista' as const}))]
-  // O importador do prontuário é deliberadamente limitado a HDA e admissões.
-  // Imagens e especialistas têm seus próprios importadores nos respectivos tópicos.
+  // A revisão de HDA e admissões também aceita colagens curtas com títulos na mesma linha.
   const permitidos=modo==='completo'?itens.filter(a=>a.destino==='admissao'):itens.filter(a=>a.destino===modo)
   setRegistros(permitidos);setHda(modo==='completo'?formatarTextoImportado(x.hda):'');setRevisao(true)
   setOutros([x.evolucao?'EVOLUÇÃO:\n'+x.evolucao:'',x.exameFisico?'EXAME FÍSICO:\n'+x.exameFisico:'',modo!=='completo'&&x.hda?'TRECHO SEM DESTINO NESTE TÓPICO:\n'+x.hda:''].filter(Boolean).join('\n\n'))
@@ -74,10 +85,14 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
    else setAviso('Ainda não foi possível confirmar no banco. Mantenha esta aba e tente salvar novamente; a revisão foi preservada.')
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
- const titulo=modo==='completo'?'IMPORTAR HDA + ADMISSÕES':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
+ const titulo=modo==='completo'?'IMPORTAR HDA, ADMISSÕES OU EVOLUÇÃO COMPLETA':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
  return <section className="space-y-3 rounded-lg border border-primary/40 p-3">
   <button data-p6-import type="button" aria-expanded={aberto} className="rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
-  {aberto&&<div className="space-y-3">
+  {aberto&&s&&leituraCompleta&&<div className="space-y-2">
+   <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>setLeituraCompleta(null)}>Voltar ao texto colado</button>
+   <ImportarProntuarioP6 s={s} update={update} leituraInicial={leituraCompleta}/>
+  </div>}
+  {aberto&&!leituraCompleta&&<div className="space-y-3">
    <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
    <button data-p6-import type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
    {revisao&&<fieldset disabled={salvando} className="space-y-3">

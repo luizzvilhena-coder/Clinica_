@@ -729,7 +729,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         ? 'Os dados atuais serão arquivados antes de iniciar o novo prontuário.'
         : 'Este leito contém dados sem nome completo (como ' + (stateRef.current.iniciais?.trim() || 'um cadastro incompleto') + '). Ao continuar, esses dados serão substituídos SEM criar um registro fictício no histórico.'
       : 'O novo prontuário será iniciado neste leito.'
-    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + (nascimento ? nascimento.split('-').reverse().join('/') : 'Não informado · idade: ' + novoLido.idade) + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\n' + aviso)) return
+    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + (nascimento ? nascimento.split('-').reverse().join('/') : 'Não informado · idade: ' + novoLido.idade) + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + (novoLido.procedencia ? '\nProcedência: ' + novoLido.procedencia : '') + '\n\n' + aviso)) return
     if (pacienteNomeado) {
       await clear()
       if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) {
@@ -752,11 +752,12 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       idade: String(Math.max(0, idade)),
       diag: diagnostico.toLocaleUpperCase('pt-BR'),
       ...(novoLido.admissao?{admissaoHospital:novoLido.admissao}:{}),
+      ...(novoLido.procedencia?{procedencia:novoLido.procedencia}:{}),
       ...(novoLido.prontuario?{prontuario:novoLido.prontuario}:{}),
       ...(novoLido.sexo?{sexo:novoLido.sexo}:{}),
     }))
     setHistoricoAviso('SALVANDO NOVO PRONTUÁRIO NO BANCO...')
-    const confirmado = await confirmarSalvamento(dados => dados.nomeCompleto?.trim().toLocaleUpperCase('pt-BR')===nome.toLocaleUpperCase('pt-BR') && dados.dataNascimento===nascimento)
+    const confirmado = await confirmarSalvamento(dados => dados.nomeCompleto?.trim().toLocaleUpperCase('pt-BR')===nome.toLocaleUpperCase('pt-BR') && dados.dataNascimento===nascimento && (!novoLido.procedencia || dados.procedencia===novoLido.procedencia))
     if (!confirmado) {
       setHistoricoErro('O novo paciente está visível nesta aba, mas ainda não foi confirmado no banco. Preserve esta aba e tente salvar novamente.')
       setHistoricoAviso('NOVO PRONTUÁRIO PENDENTE DE SALVAMENTO')
@@ -1018,8 +1019,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </div>
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
-            <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão e diagnóstico."}/>
-            {novoLido.nome&&<p className="mt-2 text-xs text-muted-foreground">{novoLido.nome}{novoLido.idade&&' · '+novoLido.idade+' anos'}{novoLido.admissao&&' · DIH: '+novoLido.admissao.split('-').reverse().join('/')}{!novoLido.nascimento&&' · Nascimento não informado'}</p>}
+            <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão, diagnóstico e procedência."}/>
+            {novoLido.nome&&<p className="mt-2 text-xs text-muted-foreground">{novoLido.nome}{novoLido.idade&&' · '+novoLido.idade+' anos'}{novoLido.admissao&&' · DIH: '+novoLido.admissao.split('-').reverse().join('/')}{novoLido.procedencia&&' · Procedência: '+novoLido.procedencia}{!novoLido.nascimento&&' · Nascimento não informado'}</p>}
             <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(!nascimento&&!novoLido.idade)){window.alert('Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>Criar prontuário</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">

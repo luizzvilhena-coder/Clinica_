@@ -1,8 +1,8 @@
-export type DadosCadastroLocal = {nome:string;nascimento:string;diagnostico:string;admissao:string;idade:string;prontuario:string;sexo:''|'Masculino'|'Feminino'}
+export type DadosCadastroLocal = {nome:string;nascimento:string;diagnostico:string;admissao:string;procedencia:string;idade:string;prontuario:string;sexo:''|'Masculino'|'Feminino'}
 export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):DadosCadastroLocal {
  const linhas=texto.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)
  const campo=(labels:string[])=>{
-  const rx=new RegExp('^\\s*[-#•–—]*\\s*(?:'+labels.join('|')+')\\s*[:=\\-]\\s*(.+)$','i')
+  const rx=new RegExp('^\\s*(?:[-#•–—>*→⇒]\\s*)*(?:'+labels.join('|')+')\\s*[:=\\-]\\s*(.+)$','i')
   return linhas.map(x=>x.match(rx)?.[1]?.trim()||'').find(Boolean)||''
  }
  const data=(raw:string,anoPadrao?:number)=>{
@@ -49,6 +49,7 @@ export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):Dado
  const prontuario=prontuarioRotulado||candidatosNumero[0]||''
  const sexoBruto=campo(['sexo','g[eê]nero'])
  const sexo=/^m(?:asculino)?$/i.test(sexoBruto)?'Masculino':/^f(?:eminino)?$/i.test(sexoBruto)?'Feminino':''
- return {nome,nascimento,diagnostico,admissao,idade,prontuario,sexo}
+ const procedencia=campo(['proced[eê]ncia'])
+ return {nome,nascimento,diagnostico,admissao,procedencia,idade,prontuario,sexo}
 }
 

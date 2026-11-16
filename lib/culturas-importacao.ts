@@ -8,6 +8,11 @@ const TIPOS = [
   {nome:'Baciloscopia', padrao:/^baciloscopias?\b/i}
 ] as const
 
+export function separarTiposCulturaImportada(titulo:string):string[] {
+  const partes=titulo.trim().split(/\s+e\s+|\s*[+&/]\s*/i)
+  return partes.every(parte=>TIPOS.some(({padrao})=>padrao.exec(parte)?.[0]===parte))?partes:[]
+}
+
 export function resultadoCulturaDisponivel(texto?:string) {
   const valor=(texto||'').trim()
   return Boolean(valor&&!/^(?:(?:[-—–]|p\.?)\s*$|pendente\b|aguard(?:ando)?\b|em\s+(?:andamento|an[aá]lise)\b|sem\s+resultado\b|n[aã]o\s+liberad[oa]\b|solicitad[oa]\b|coletad[oa]\b)/i.test(valor))

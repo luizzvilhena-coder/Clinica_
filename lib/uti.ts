@@ -201,6 +201,7 @@ export type LeitoState = {
   antecedentes: string
   alergias: string
   reconciliacaoMedicamentosa?: string
+  procedencia?: string
 
   dietaVia: string
   dietaTipo?: string
@@ -418,6 +419,7 @@ export function createLeito(): LeitoState {
     dataIctus: '',
     antecedentes: '',
     alergias: '',
+    procedencia: '',
     dietaVia: '',
     dietaTipo: '',
     dietaVazao: '',

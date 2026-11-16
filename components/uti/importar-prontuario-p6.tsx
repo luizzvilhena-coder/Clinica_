@@ -4,7 +4,7 @@ import { ANTIBIOTICOS, nomeProfilaxiaAtual, reconcileProblems, type Atb, type De
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
-import { lerAdmissaoRapida, mesclarLaboratorioDatado } from '@/lib/admissao-rapida'
+import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 
 type Candidate = RevisaoInfusao & {
@@ -46,6 +46,7 @@ const DESTINOS = [
   ['dataIctus','Data do ictus'],
   ['antecedentes','Antecedentes'],
   ['alergias','Alergias'],
+  ['procedencia','Procedência'],
   ['reconciliacaoMedicamentosa','Reconciliação medicamentosa'],
   ['hdaP6','HDA'],
   ['admissaoRascunhoP6','Admissão — texto em rascunho'],
@@ -88,13 +89,14 @@ const KEYS = new Set<string>(DESTINOS.map(([key])=>key))
 const CAMPOS_TEXTO = new Set(['antecedentes','alergias','reconciliacaoMedicamentosa','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
 const BLOCOS = [
-  ['Identificação', ['nomeCompleto','dataNascimento','idade','sexo','peso','prontuario','diag','diagSecundaria','cid','antecedentes','alergias','reconciliacaoMedicamentosa','admissaoHospital','admissaoSetor','dataIctus']],
+  ['Identificação', ['nomeCompleto','dataNascimento','idade','sexo','peso','prontuario','diag','diagSecundaria','cid','antecedentes','alergias','procedencia','reconciliacaoMedicamentosa','admissaoHospital','admissaoSetor','dataIctus']],
   ['HDA e admissões', ['hdaP6','admissaoImportadaP6','admissaoRascunhoP6']],
   ['Evolução e exame físico', ['evolucaoRascunhoP6','exameFisicoP6']],
   ['Laboratório', ['laboratorioDatadoP6','outrosLaboratorios']],
   ['Culturas', ['culturasP6']],
   ['Imagens', ['exameImagemP6']],
   ['Pareceres', ['avaliacaoEspecialistaP6']],
+  ['Suporte respiratório', ['suporteRespiratorioP6']],
   ['Drogas vasoativas', ['vasoativoP6','dvaSituacaoP6']],
   ['Sedação', ['sedativoP6','sedacaoSituacaoP6']],
   ['Dispositivos', ['dispositivoAtivoP6','dispositivoRetiradoP6']],
@@ -405,19 +407,40 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   return next as LeitoState
 }
 
-export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
-  const [texto,setTexto]=useState('')
-  const [textoRevisado,setTextoRevisado]=useState('')
-  const textoRevisadoRef=useRef('')
-  const [rows,setRows]=useState<Candidate[]>([])
+type LeituraLocal = { texto:string; trechos:TrechoRapido[]; tempoMs:number }
+
+function sugestoesLocais(trechos:TrechoRapido[]):Candidate[] {
+  return trechos.map((trecho,index)=>({
+    ...trecho,
+    id:'local-'+index,
+    campo:labels[trecho.destino],
+    confianca:trecho.destino==='semDestino'?'baixa':'alta',
+    incluir:trecho.destino!=='semDestino',
+    modo:CAMPOS_TEXTO.has(trecho.destino)?'acrescentar':'substituir',
+    origem:'leitura-rapida',
+  }))
+}
+
+function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
+  const restantes=trechos.filter(trecho=>trecho.destino==='semDestino').length
+  const ms=tempoMs.toLocaleString('pt-BR',{maximumFractionDigits:1})
+  const revisao=restantes?' Trechos sem destino para revisão: '+restantes+'.':''
+  return 'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
+}
+
+export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal}) {
+  const [texto,setTexto]=useState(leituraInicial?.texto||'')
+  const [textoRevisado,setTextoRevisado]=useState(leituraInicial?.texto||'')
+  const textoRevisadoRef=useRef(leituraInicial?.texto||'')
+  const [rows,setRows]=useState<Candidate[]>(()=>leituraInicial?sugestoesLocais(leituraInicial.trechos):[])
   const [indice,setIndice]=useState(0)
   const [detalhado,setDetalhado]=useState(false)
   const [aplicadas,setAplicadas]=useState(0)
   const [descartadas,setDescartadas]=useState(0)
   const [busy,setBusy]=useState(false)
   const [erro,setErro]=useState('')
-  const [aviso,setAviso]=useState('')
-  const [aba,setAba]=useState<'texto'|'trechos'>('texto')
+  const [aviso,setAviso]=useState(()=>leituraInicial?avisoLeitura(leituraInicial):'')
+  const [aba,setAba]=useState<'texto'|'trechos'>(leituraInicial?'trechos':'texto')
   const [selecao,setSelecao]=useState<{inicio:number;fim:number}|null>(null)
   const [selecaoAlterada,setSelecaoAlterada]=useState(false)
   const [arrastandoAlca,setArrastandoAlca]=useState(false)
@@ -730,24 +753,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     atualizarTextoRevisado(texto)
     const inicioLeitura=performance.now()
     const trechos=lerAdmissaoRapida(texto)
-    const reconhecidos=trechos.filter(trecho=>trecho.destino!=='semDestino').length
-    if(reconhecidos){
-      const locais:Candidate[]=trechos.map((trecho,index)=>({
-        ...trecho,
-        id:'local-'+index,
-        campo:labels[trecho.destino],
-        confianca:trecho.destino==='semDestino'?'baixa':'alta',
-        incluir:trecho.destino!=='semDestino',
-        modo:CAMPOS_TEXTO.has(trecho.destino)?'acrescentar':'substituir',
-        origem:'leitura-rapida',
-      }))
-      const tempo=performance.now()-inicioLeitura
-      const ms=tempo.toLocaleString('pt-BR',{maximumFractionDigits:1})
-      const restantes=locais.length-reconhecidos
-      const revisao=restantes ? ' Trechos sem destino para revisão: '+restantes+'.' : ''
-      setRows(locais)
+    if(trechos.some(trecho=>trecho.destino!=='semDestino')){
+      setRows(sugestoesLocais(trechos))
       setAba('trechos')
-      setAviso('Leitura local em '+ms+' ms. Sugestões reconhecidas: '+reconhecidos+'.'+revisao)
+      setAviso(avisoLeitura({texto,trechos,tempoMs:performance.now()-inicioLeitura}))
       return
     }
     setBusy(true)
