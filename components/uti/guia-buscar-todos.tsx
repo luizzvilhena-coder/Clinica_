@@ -454,10 +454,9 @@ export function GuiaBuscarTodos({
       if (e.key === "Enter") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        const abrir = modoNavegacao === "topicos";
-        setTopicoSelecionado(abrir);
-        setLeitoExpandido(abrir ? leitoFoco : null);
-        setModoNavegacao(abrir ? "leitos" : "topicos");
+        setTopicoSelecionado(true);
+        setLeitoExpandido(leitoFoco);
+        setModoNavegacao("leitos");
         return;
       }
       if (e.key === "Escape") {
@@ -500,7 +499,7 @@ export function GuiaBuscarTodos({
             : e.key === "ArrowDown"
               ? cols
               : -cols;
-      const next = Math.min(9, Math.max(0, atual + delta)) + 1;
+      const next = Math.abs(delta) === 1 ? (atual + delta + 10) % 10 + 1 : Math.min(9, Math.max(0, atual + delta)) + 1;
       setLeitoFoco(next);
       document
         .querySelector<HTMLElement>(`[data-guia-leito="${next}"]`)
@@ -1292,6 +1291,11 @@ export function GuiaBuscarTodos({
           border-width: 0 1px 1px 0 !important;
           letter-spacing: .02em;
         }
+        .p6-resumo-topicos-dialog .p6-resumo-topicos-body [data-guia-topico-botao] {
+          font-size: .9rem !important;
+          min-height: 44px !important;
+          padding: .65rem .7rem !important;
+        }
         .p6-resumo-topicos-dialog [data-guia-leito] {
           border-width: 1px !important;
           border-radius: .4rem !important;
@@ -1380,7 +1384,7 @@ export function GuiaBuscarTodos({
               Resumo por tópico
             </h2>
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
-              Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: {modoNavegacao === "topicos" ? "ir aos leitos" : "voltar aos tópicos"}.
+              Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: abrir · Esc: voltar.
             </p>
           </div>
 
