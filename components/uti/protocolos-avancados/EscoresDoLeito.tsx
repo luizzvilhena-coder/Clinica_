@@ -11,6 +11,9 @@ import { escoresAvaliacao, pass } from './escores-avaliacao'
 import { apache2, saps2, crusade } from './escores-uti'
 import { escoresNumericos, type EscoreNumerico } from './escores-numericos'
 
+import { escoresComplementares, framingham } from './escores-complementares'
+import { criteriosComplementares, pan } from './criterios-complementares'
+
 const rockallClinico = [
   opcoes('idade','Idade',['<60 anos','60–79 anos','≥80 anos']),
   opcoes('choque','Estado hemodinâmico',['PAS ≥100 e FC <100','PAS ≥100 e FC ≥100','PAS <100']),
@@ -240,6 +243,7 @@ function escoreFa(variante:'CHA₂DS₂-VA'|'CHA₂DS₂-VASc'|'CHADS₂'):Score
   }
 }
 const escores: Instrumento[] = [
+  ...escoresComplementares, framingham,
   qsofa, bisap, abcd2, nihss, news2, ...escalasAdicionais,
   ...escoresPlantao, ...regrasPlantao, ...escoresNumericos, ...escoresAvaliacao, apache2, saps2, crusade,
   escoreFa('CHA₂DS₂-VA'), escoreFa('CHA₂DS₂-VASc'), escoreFa('CHADS₂'),
@@ -259,7 +263,7 @@ const escores: Instrumento[] = [
     ['HEART','TIMI UA/NSTEMI','Wells TEP','PESI completo','sPESI','PERC','Hunt-Hess','PPS — faixa funcional'].includes(score.name)),
 ]
 type Instrumento = ScoreDef | Regra | EscoreNumerico
-const criterios = [...criteriosAdicionais, ...regras, hepatiteAutoimune, triagemSono, ...criteriosPlantao]
+const criterios = [...criteriosAdicionais, ...regras, hepatiteAutoimune, triagemSono, ...criteriosPlantao, ...criteriosComplementares, pan]
 const nomeLight = 'Derrame pleural · critérios de Light'
 const normalizar = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const termos = (texto: string) => normalizar(texto).replace(/\bii\b/g, '2').match(/[a-z0-9]+/g) ?? []
@@ -399,7 +403,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
   const Icone = grupoEscores ? ChartNoAxesColumn : ListChecks
   const catalogo: { nome: string; score?: Instrumento }[] = (grupoEscores
     ? (pediatria ? [pram, pass] : escores)
-    : pediatria ? criterios.filter(criterio => criterio.name.startsWith('Doença de Kawasaki')) : criterios)
+    : pediatria ? criterios.filter(criterio => criterio.name.startsWith('Doença de Kawasaki') || criterio.name.startsWith('Febre reumática')) : criterios)
     .map(score => ({ nome: score.name, score }))
   if (!grupoEscores && !pediatria) catalogo.push({ nome: nomeLight })
   if (grupoEscores && hrefSaps) catalogo.push({ nome: 'SAPS 3' })
