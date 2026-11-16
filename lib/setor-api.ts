@@ -1,15 +1,26 @@
 import {NextResponse} from 'next/server'
 import {supabaseServer} from '@/lib/supabase-server'
-export const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria']
+import { setorP6 } from '@/lib/setores-p6'
+export { setores } from '@/lib/setores-p6'
 export const base='UTI'
-export function setorAtual(req:Request,query=false){
- const url=new URL(req.url)
- const cookie=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('app_setor_p6='))
- let s=base
- try{s=decodeURIComponent(cookie?.slice('app_setor_p6='.length)||base)}catch{}
- if(query&&url.searchParams.has('setor'))s=url.searchParams.get('setor')||base
- return setores.includes(s)?s:base
+export function setorSolicitado(req: Request) {
+  const url = new URL(req.url)
+  if (url.searchParams.has('setor')) return setorP6(url.searchParams.get('setor'))
+  try {
+    const origem = new URL(req.headers.get('referer') || '')
+    if (origem.origin === url.origin) return setorP6(origem.searchParams.get('setor'))
+  } catch {}
+  return null
 }
+
+export function setorAtual(req: Request, _query = false) {
+  const solicitado = setorSolicitado(req)
+  if (solicitado) return solicitado
+  const cookie = (req.headers.get('cookie') || '').split(';').map(x=>x.trim()).find(x=>x.startsWith('app_setor_p6='))
+  try { return setorP6(decodeURIComponent(cookie?.slice('app_setor_p6='.length) || '')) ?? base }
+  catch { return base }
+}
+
 const table='p6_setor_leitos',hist='p6_setor_historico',gen='uti_painel_estado'
 const resp=(x:unknown)=>NextResponse.json(x,{headers:{'Cache-Control':'no-store'}})
 const key=(d:any)=>{const n=String(d?.nomeCompleto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();const id=String(d?.dataNascimento||d?.prontuario||'').trim();return n&&id?n+'|'+id:''}
@@ -19,10 +30,10 @@ export async function leitoExtra(req:Request,setor:string){
  try{
  const db=supabaseServer(),url=new URL(req.url),g=await epoch(db)
  if(req.method==='GET'){
-  if(url.searchParams.get('todos')==='1'){const r=await db.from(table).select('numero,dados,saved_at,versao,updated_at').eq('setor',setor).order('numero');if(r.error)throw r.error;return resp({leitos:r.data||[],geracao:g})}
+  if(url.searchParams.get('todos')==='1'){const r=await db.from(table).select('numero,dados,saved_at,versao,updated_at').eq('setor',setor).neq('dados','{}').order('numero');if(r.error)throw r.error;return resp({leitos:r.data||[],geracao:g})}
   const n=Number(url.searchParams.get('numero'));if(!Number.isInteger(n)||n<1||n>10)return NextResponse.json({error:'Leito inválido'},{status:400})
   const r=await db.from(table).select('numero,dados,saved_at,versao,updated_at').eq('setor',setor).eq('numero',n).maybeSingle();if(r.error)throw r.error
-  return resp(r.data?{...r.data,geracao:g}:{numero:n,dados:null,saved_at:null,versao:0,updated_at:null,geracao:g})
+  return resp(r.data?{...r.data,dados:Object.keys(r.data.dados||{}).length?r.data.dados:null,geracao:g}:{numero:n,dados:null,saved_at:null,versao:0,updated_at:null,geracao:g})
  }
  if(req.method==='PUT'){
   const {numero,dados,savedAt,versao,geracao}=await req.json()
@@ -38,10 +49,17 @@ export async function leitoExtra(req:Request,setor:string){
   if(url.searchParams.get('todos')==='1')return NextResponse.json({error:'Encerre cada leito individualmente'},{status:400})
   const numero=Number(url.searchParams.get('numero'))
   if(!Number.isInteger(numero)||numero<1||numero>10||Number(url.searchParams.get('geracao'))!==g)return NextResponse.json({error:'Leito ou geração inválidos'},{status:409})
-  const r=await db.from(table).select('dados').eq('setor',setor).eq('numero',numero).maybeSingle();if(r.error)throw r.error
-  if(r.data?.dados)await archive(db,setor,numero,r.data.dados)
-  const del=await db.from(table).delete().eq('setor',setor).eq('numero',numero);if(del.error)throw del.error
-  return resp({ok:true,geracao:g})
+  const versao=Number(url.searchParams.get('versao'))
+  if(!Number.isSafeInteger(versao)||versao<1)return NextResponse.json({error:'Atualize o leito antes de liberá-lo.'},{status:409})
+  const atual=await db.from(table).select('dados').eq('setor',setor).eq('numero',numero).eq('versao',versao).maybeSingle()
+  if(atual.error)throw atual.error
+  if(!atual.data)return NextResponse.json({error:'O leito foi alterado. Atualize antes de liberá-lo.'},{status:409})
+  const {data,error}=await db.rpc('p6_limpar_leito_setor',{
+   p_setor:setor,p_numero:numero,p_versao:versao,p_geracao:g,p_paciente_chave:key(atual.data.dados)
+  })
+  if(error)throw error
+  if(!data?.ok)return NextResponse.json({error:'O leito foi alterado. Atualize antes de liberá-lo.'},{status:409})
+  return resp({ok:true,versao:data.versao,geracao:g})
  }
  return NextResponse.json({error:'Método inválido'},{status:405})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha no setor'},{status:500})}
@@ -54,6 +72,7 @@ export async function historicoExtra(req:Request,setor:string){
    if(!Number.isInteger(n)||n<1||n>10)return NextResponse.json({error:'Leito inválido'},{status:400})
    const r=await db.from(table).select('dados').eq('setor',setor).eq('numero',n).maybeSingle();if(r.error)throw r.error
    if(!r.data?.dados)return NextResponse.json({error:'Leito vazio'},{status:404})
+   if(key(b.dados)!==key(r.data.dados))return NextResponse.json({error:'O paciente do leito mudou. Atualize a aba.'},{status:409})
    await archive(db,setor,n,r.data.dados)
    const found=await db.from(hist).select('id').eq('setor',setor).eq('paciente_chave',key(r.data.dados)).maybeSingle()
    return resp({id:found.data?.id||null})

@@ -1,4 +1,5 @@
 'use client'
+import { rotaSetor, setorP6, setores } from '@/lib/setores-p6'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import type { JustificativaSaps3 } from '@/lib/uti'
 
@@ -295,7 +296,7 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
  })
  return {...dados,evolucoesEstruturadasP6} as LeitoState
 }
-export function Painel() {
+export function Painel({ setor }: { setor: string }) {
   const premium=usePremium()
   const carrosselRef = useRef<HTMLElement | null>(null)
   const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -310,7 +311,6 @@ export function Painel() {
   const [metaErro,setMetaErro]=useState(false)
   const [salvandoTudo,setSalvandoTudo]=useState(false)
   const [avisoSalvamento,setAvisoSalvamento]=useState('')
-  const [setor,setSetor] = useState('UTI')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [mostrarTodosMobile,setMostrarTodosMobile]=useState(false)
   useEffect(()=>{if(window.matchMedia('(max-width: 639px)').matches)setMostrarTodosMobile(true)},[])
@@ -495,7 +495,7 @@ export function Painel() {
     const carregarLeitos=async()=>{
       const revisaoAoIniciar=revisaoLocalRef.current
       try{
-        const response=await fetch('/api/leito?todos=1',{cache:'no-store'})
+        const response=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao carregar os leitos')
         const json=await response.json()
         if(!ativo)return
@@ -530,14 +530,14 @@ export function Painel() {
     }
   },[geracao,tentativaCarregamento])
   const [transferenciaOrigem, setTransferenciaOrigem] = useState('')
-  const [transferenciaSetorDestino,setTransferenciaSetorDestino]=useState('UTI')
+  const [transferenciaSetorDestino,setTransferenciaSetorDestino]=useState(setor)
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
   const [transferenciaErro, setTransferenciaErro] = useState('')
 
   useEffect(() => {
     let active = true
-    const check = () => fetch('/api/leito?numero=1',{cache:'no-store'}).then(r=>{if(active)setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active)setDbStatus('erro')})
+    const check = () => fetch(rotaSetor('/api/leito?numero=1',setor),{cache:'no-store'}).then(r=>{if(active)setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active)setDbStatus('erro')})
     check()
     const healthTimer = window.setInterval(check,30000)
     const atualizarRelogio=()=>{
@@ -560,10 +560,6 @@ export function Painel() {
     const modoInicial=window.matchMedia('(min-width: 768px)').matches?'vertical':'navegacao'
     setModoLeitos(modoInicial)
     localStorage.setItem('uti-painel:modo-leitos-v2',modoInicial)
-    const cookieSetor=document.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith('app_setor_p6='))?.split('=').slice(1).join('=')
-    const atualSetor=cookieSetor?decodeURIComponent(cookieSetor):'UTI'
-    setSetor(['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(atualSetor)?atualSetor:'UTI')
-    setTransferenciaSetorDestino(['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(atualSetor)?atualSetor:'UTI')
     const savedTheme = localStorage.getItem('uti-painel:theme')
     // Use light mode on first visit; respect an explicit dark choice afterwards.
     const dark = savedTheme === 'dark'
@@ -665,10 +661,10 @@ export function Painel() {
   }
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const alterarSetor = (valor: string) => {
-    if(!['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].includes(valor))return
+    if(!setorP6(valor))return
     document.cookie='app_setor_p6='+encodeURIComponent(valor)+'; path=/; max-age=31536000; samesite=lax'
     localStorage.setItem('uti-painel:setor',valor)
-    window.location.reload()
+    window.location.assign(rotaSetor('/',valor))
   }
 
   const hoje = hojeReal || plantao.data
@@ -680,17 +676,17 @@ export function Painel() {
     if (!window.confirm('Transferir o paciente do setor '+setor+', leito '+origem+', para '+transferenciaSetorDestino+', leito '+destino+'? O destino precisa estar vazio.')) return
     setTransferindo(true)
     try {
-      const [estado, a, b]=await Promise.all([fetch('/api/leito?numero=1',{cache:'no-store'}),fetch('/api/leito?numero='+origem,{cache:'no-store'}),fetch('/api/leito?numero='+destino+'&setor='+encodeURIComponent(transferenciaSetorDestino),{cache:'no-store'})])
+      const [estado, a, b]=await Promise.all([fetch(rotaSetor('/api/leito?numero=1',setor),{cache:'no-store'}),fetch(rotaSetor('/api/leito?numero='+origem,setor),{cache:'no-store'}),fetch('/api/leito?numero='+destino+'&setor='+encodeURIComponent(transferenciaSetorDestino),{cache:'no-store'})])
       if (!estado.ok || !a.ok || !b.ok) throw Error('Não foi possível consultar o banco.')
       const [g, origemAtual, destinoAtual]=await Promise.all([estado.json(),a.json(),b.json()])
       if (!origemAtual?.dados || Object.keys(origemAtual.dados).length===0) throw Error('Leito de origem vazio.')
       if (destinoAtual?.dados && Object.keys(destinoAtual.dados).length>0) throw Error('Leito de destino ocupado. Limpe-o antes de transferir.')
-      const response=await fetch('/api/transferencia',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origem,destino,geracao:Number(g.geracao),versaoOrigem:Number(origemAtual.versao)||0,versaoDestino:Number(destinoAtual?.versao)||0,destinoSetor:transferenciaSetorDestino})})
+      const response=await fetch(rotaSetor('/api/transferencia',setor),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origem,destino,geracao:Number(g.geracao),versaoOrigem:Number(origemAtual.versao)||0,versaoDestino:Number(destinoAtual?.versao)||0,destinoSetor:transferenciaSetorDestino})})
       const result=await response.json()
       if (!response.ok) throw Error(result.error||'Transferência não realizada.')
       // Recarrega os dois leitos a partir do Supabase, sem reutilizar dados locais antigos.
-      removeAllLeitos()
-      if(transferenciaSetorDestino!==setor){document.cookie='app_setor_p6='+encodeURIComponent(transferenciaSetorDestino)+'; path=/; max-age=31536000; samesite=lax';localStorage.setItem('uti-painel:setor',transferenciaSetorDestino);window.location.reload();return}
+      removeAllLeitos(setor)
+      if(transferenciaSetorDestino!==setor){alterarSetor(transferenciaSetorDestino);return}
       setLeitoAtivo(destino)
       setGeracao(v=>v+1)
       setTransferenciaOrigem('')
@@ -699,7 +695,7 @@ export function Painel() {
     finally {setTransferindo(false)}
   }
 
-  const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n)?.data ?? null
+  const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n,setor)?.data ?? null
   const abrirNavegador = () => {
     const destino = leitoAtivo ?? leitoSelecionado
     setLeitoSelecionado(destino)
@@ -853,7 +849,7 @@ export function Painel() {
     const mesmoLeito = leitoAtivo === n
     setLeitoAtivo(n)
     setLeitoSelecionado(n)
-    setIniciaisAtivas(estadosLeitos[n]?.iniciais ?? loadLeito(n)?.data?.iniciais ?? '')
+    setIniciaisAtivas(estadosLeitos[n]?.iniciais ?? loadLeito(n,setor)?.data?.iniciais ?? '')
     setNavegador(false)
     // O clique no número/atalho abre somente o leito, sem abrir tópico.
     window.setTimeout(() => {
@@ -884,6 +880,7 @@ export function Painel() {
               <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
               <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-8 min-w-[145px] max-w-[230px] rounded-md border border-white/60 bg-[#073b3b] px-2 text-xs font-extrabold text-white">
                 <option value="UTI">UTI — 10 leitos</option>
+                <option value="UTI 2">UTI 2 — 10 leitos</option>
                 <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
                 <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
                 <option value="Enfermaria">Enfermaria — 10 leitos</option>
@@ -907,7 +904,7 @@ export function Painel() {
     <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul")} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option></select>
     <select aria-label="Tamanho da interface" value={escala} onChange={e=>alterarEscala(Number(e.target.value))} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value={50}>50%</option><option className="text-slate-900" value={55}>55%</option><option className="text-slate-900" value={60}>60%</option><option className="text-slate-900" value={65}>65%</option><option className="text-slate-900" value={70}>70%</option><option className="text-slate-900" value={80}>80%</option><option className="text-slate-900" value={90}>90%</option><option className="text-slate-900" value={100}>100%</option><option className="text-slate-900" value={110}>110%</option><option className="text-slate-900" value={120}>120%</option><option className="text-slate-900" value={130}>130%</option><option className="text-slate-900" value={140}>140%</option><option className="text-slate-900" value={150}>150%</option></select>
     {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?"Salvando":"Salvar"}</button>}
-    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="Sala Vermelha">Vermelha</option><option className="text-slate-900" value="Sala Amarela">Amarela</option><option className="text-slate-900" value="Enfermaria">Enferm.</option><option className="text-slate-900" value="Pediatria">Pediatria</option></select>
+    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="UTI">UTI</option><option className="text-slate-900" value="UTI 2">UTI 2</option><option className="text-slate-900" value="Sala Vermelha">Vermelha</option><option className="text-slate-900" value="Sala Amarela">Amarela</option><option className="text-slate-900" value="Enfermaria">Enferm.</option><option className="text-slate-900" value="Pediatria">Pediatria</option></select>
     <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-0.5 text-[10px] font-bold text-white disabled:opacity-60">Sair</button>
   </div>
 </div>
@@ -931,14 +928,14 @@ export function Painel() {
           <div className="flex flex-wrap items-center gap-1.5">
             <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>setTransferenciaSetorDestino(e.target.value)}>{['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria'].map(x=><option key={x} value={x}>{x}</option>)}</select>
+            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>setTransferenciaSetorDestino(e.target.value)}>{setores.map(x=><option key={x} value={x}>{x}</option>)}</select>
             <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {n}</option>)}</select>
             <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
         </section>}
         {!somenteLeitura&&<ResgatarPaciente onResgatado={(destino,dados)=>{
-          removeLeito(destino)
+          removeLeito(destino,setor)
           localStorage.removeItem('uti-painel:modified-'+destino)
           localStorage.removeItem('uti-painel:pending-'+destino)
           localStorage.removeItem('uti-painel:server-base-'+destino)
@@ -970,7 +967,7 @@ export function Painel() {
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${String(n).padStart(2,'0')}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}`}>
-            <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_NAVEGACAO_P6.map(t=>[t.id,badgesTopicoSeguroP6(estadosLeitos[n],t.id,setor)]))} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x)?.data?.iniciais??'');if(next)requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
+            <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_NAVEGACAO_P6.map(t=>[t.id,badgesTopicoSeguroP6(estadosLeitos[n],t.id,setor)]))} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next)requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
           </div>
         ))}
@@ -986,7 +983,7 @@ export function Painel() {
           <button type="button" aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={()=>{setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="w-fit max-w-full h-10 whitespace-nowrap rounded-full border-2 border-primary bg-primary px-3 py-0 text-center text-xs font-extrabold leading-none text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="w-fit max-w-full h-10 whitespace-nowrap rounded-full border-2 border-primary bg-primary px-3 py-0 text-center text-xs font-extrabold leading-none text-primary-foreground shadow-xl">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button>
         </div>
-        {pendenciasAberto&&<AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup escala={escala} leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/></AtalhoErrorBoundary>}
+        {pendenciasAberto&&<AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup escala={escala} leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n,setor)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/></AtalhoErrorBoundary>}
         <GuiaPacientes aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         {buscarTodosAberta&&<AtalhoErrorBoundary nome="Resumo por tópico" onClose={()=>setBuscarTodosAberta(false)}><GuiaBuscarTodos aberta onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional} escala={escala}/></AtalhoErrorBoundary>}
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">ESC: fechar tópico aberto</span>

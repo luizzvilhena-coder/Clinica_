@@ -12,7 +12,7 @@ export async function middleware(req: NextRequest) {
     const token=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
     if (req.cookies.get('clinica_auth')?.value===token) return NextResponse.next()
   }
-  const url = req.nextUrl.clone(); url.pathname = '/login'; url.searchParams.set('next', pathname)
+  const url = req.nextUrl.clone(); url.pathname = '/login'; url.search = ''; url.searchParams.set('next', pathname + req.nextUrl.search)
   return NextResponse.redirect(url)
 }
 export const config = { matcher: ['/((?!.*\\..*).*)'] }

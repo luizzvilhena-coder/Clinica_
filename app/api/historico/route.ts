@@ -1,4 +1,4 @@
-import {setorAtual,historicoExtra} from '@/lib/setor-api'
+import {setorAtual,setorSolicitado,historicoExtra} from '@/lib/setor-api'
 import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
@@ -87,6 +87,7 @@ export async function POST(req:Request){
 }
 
 export async function DELETE(req:NextRequest){
+ if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para consultar ou gravar no histórico do setor correto.'},{status:409})
  try{
   const {numero,id,password}=await req.json().catch(()=>({}))
   if(!Number.isInteger(numero)||numero<1||numero>10||typeof id!=='string'||!id||typeof password!=='string')return NextResponse.json({error:'Dados inválidos'},{status:400})
@@ -102,6 +103,7 @@ export async function DELETE(req:NextRequest){
 }
 
 export async function PATCH(req:NextRequest){
+ if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para consultar ou gravar no histórico do setor correto.'},{status:409})
  try{
   const {numero,id,password,ocultar}=await req.json().catch(()=>({}))
   if(!Number.isInteger(numero)||numero<1||numero>10||typeof id!=='string'||!id||typeof password!=='string'||typeof ocultar!=='boolean')return NextResponse.json({error:'Dados inválidos'},{status:400})

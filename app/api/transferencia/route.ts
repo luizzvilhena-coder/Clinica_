@@ -1,13 +1,13 @@
-import {setorAtual} from '@/lib/setor-api'
+import {setorSolicitado} from '@/lib/setor-api'
+import { setorP6 } from '@/lib/setores-p6'
 import { NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 
 export async function POST(req: Request) {
   try {
     const { origem, destino, geracao, versaoOrigem, versaoDestino, destinoSetor } = await req.json()
-    const origemSetor=setorAtual(req), setorDestino=typeof destinoSetor==='string'?destinoSetor:origemSetor
-    const setores=['UTI','Sala Vermelha','Sala Amarela','Enfermaria','Pediatria']
-    if(!setores.includes(setorDestino))return NextResponse.json({error:'Setor inválido'},{status:400})
+    const origemSetor=setorSolicitado(req), setorDestino=destinoSetor==null?origemSetor:setorP6(destinoSetor)
+    if(!origemSetor||!setorDestino)return NextResponse.json({error:'Setor inválido'},{status:400})
     if (![origem,destino].every((n) => Number.isInteger(n) && n >= 1 && n <= 10) || (origem === destino && origemSetor === setorDestino) || ![geracao,versaoOrigem,versaoDestino].every((n) => Number.isInteger(n) && n >= 0)) {
       return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 })
     }

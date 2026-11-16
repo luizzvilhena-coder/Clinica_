@@ -1,12 +1,15 @@
+import { setorP6 } from '@/lib/setores-p6'
 import { createLeito, type LeitoState } from '@/lib/uti'
 
 type Stored = { data: LeitoState; savedAt: number }
 
-const keyFor = (numero: number) => { const setor=typeof localStorage!=='undefined'?(localStorage.getItem('uti-painel:setor')||'UTI'):'UTI';return setor==='UTI'?`uti-painel:leito-${numero}`:`uti-painel:${setor}:leito-${numero}` }
+const setorDaPagina = () => setorP6(new URLSearchParams(window.location.search).get('setor')) ?? 'UTI'
+const prefixoLeito = (setor: string) => setor === 'UTI' ? 'uti-painel:leito-' : 'uti-painel:' + setor + ':leito-'
+const keyFor = (numero: number, setor: string) => prefixoLeito(setor) + numero
 
-export function loadLeito(numero: number): Stored | null {
+export function loadLeito(numero: number, setor?: string): Stored | null {
   try {
-    const raw = localStorage.getItem(keyFor(numero))
+    const raw = localStorage.getItem(keyFor(numero, setor ?? setorDaPagina()))
     if (!raw) return null
     const parsed = JSON.parse(raw) as Stored
     if (typeof parsed.savedAt !== 'number' || !parsed.data || typeof parsed.data !== 'object') return null
@@ -60,24 +63,24 @@ export function savePlantao(p: Plantao) {
   } catch {}
 }
 
-export function saveLeito(numero: number, data: LeitoState, savedAt: number) {
+export function saveLeito(numero: number, data: LeitoState, savedAt: number, setor?: string) {
   try {
-    localStorage.setItem(keyFor(numero), JSON.stringify({ data, savedAt }))
+    localStorage.setItem(keyFor(numero, setor ?? setorDaPagina()), JSON.stringify({ data, savedAt }))
   } catch {
     // Storage full or blocked (e.g. private mode): keep working in memory.
   }
 }
 
-export function removeLeito(numero: number) {
+export function removeLeito(numero: number, setor?: string) {
   try {
-    localStorage.removeItem(keyFor(numero))
+    localStorage.removeItem(keyFor(numero, setor ?? setorDaPagina()))
   } catch {}
 }
 
-export function removeAllLeitos() {
+export function removeAllLeitos(setor?: string) {
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith('uti-painel:leito-') || k.startsWith('uti-painel:'+ (localStorage.getItem('uti-painel:setor')||'UTI') + ':leito-'))
+      .filter((k) => k.startsWith(prefixoLeito(setor ?? setorDaPagina())))
       .forEach((k) => localStorage.removeItem(k))
   } catch {}
 }
