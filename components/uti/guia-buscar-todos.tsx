@@ -456,6 +456,7 @@ export function GuiaBuscarTodos({
         e.stopImmediatePropagation();
         const abrir = modoNavegacao === "topicos";
         setTopicoSelecionado(abrir);
+        setLeitoExpandido(abrir ? leitoFoco : null);
         setModoNavegacao(abrir ? "leitos" : "topicos");
         return;
       }
