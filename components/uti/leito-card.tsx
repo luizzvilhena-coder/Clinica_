@@ -307,7 +307,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [novoNascimento,setNovoNascimento]=useState('')
   const [novoDiagnostico,setNovoDiagnostico]=useState('')
   const [novoTexto,setNovoTexto]=useState('')
-  const novoLido=lerCadastroLocal(novoTexto)
+  const novoLido=lerCadastroLocal(novoTexto, Number(hoje.slice(0,4)) || undefined)
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -685,10 +685,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const nome = nomeInformado.trim()
     const nascimentoBruto = nascimentoInformado.trim()
     const diagnostico = diagnosticoInformado.trim()
-    if (!nome || !nascimentoBruto) return
+    if (!nome || (!nascimentoBruto && !novoLido.idade)) return
     const nascimentoMatch = nascimentoBruto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
     const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoBruto
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00'))) {
+    if (nascimento && (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00')))) {
       window.alert('Data de nascimento inválida. Use DD/MM/AAAA ou AAAA-MM-DD.')
       return
     }
@@ -701,9 +701,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       }
     } catch {}
     const normalizar = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')
-    const duplicado = registros.some(registro => normalizar(registro.nomeCompleto || '') === normalizar(nome) && (registro.dataNascimento || '') === nascimento)
+    const duplicado = registros.some(registro => normalizar(registro.nomeCompleto || '') === normalizar(nome) && ((registro.dataNascimento || '') === nascimento || !registro.dataNascimento || !nascimento))
     if (duplicado) {
-      window.alert('Já existe um prontuário com este mesmo nome e data de nascimento. Use Consultar histórico para recuperar o paciente.')
+      window.alert('Já existe um prontuário com esta identificação ou com o mesmo nome e data de nascimento incompleta. Confira em Consultar histórico antes de cadastrar.')
       return
     }
     const ocupado = Boolean(stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim())
@@ -729,7 +729,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         ? 'Os dados atuais serão arquivados antes de iniciar o novo prontuário.'
         : 'Este leito contém dados sem nome completo (como ' + (stateRef.current.iniciais?.trim() || 'um cadastro incompleto') + '). Ao continuar, esses dados serão substituídos SEM criar um registro fictício no histórico.'
       : 'O novo prontuário será iniciado neste leito.'
-    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + nascimento.split('-').reverse().join('/') + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\n' + aviso)) return
+    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + (nascimento ? nascimento.split('-').reverse().join('/') : 'Não informado · idade: ' + novoLido.idade) + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + '\n\n' + aviso)) return
     if (pacienteNomeado) {
       await clear()
       if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) {
@@ -739,8 +739,11 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     }
     const hojeData = new Date()
     const nascimentoData = new Date(nascimento + 'T12:00:00')
-    let idade = hojeData.getFullYear() - nascimentoData.getFullYear()
-    if (hojeData.getMonth() < nascimentoData.getMonth() || (hojeData.getMonth() === nascimentoData.getMonth() && hojeData.getDate() < nascimentoData.getDate())) idade--
+    let idade = Number(novoLido.idade)
+    if(nascimento){
+      idade = hojeData.getFullYear() - nascimentoData.getFullYear()
+      if (hojeData.getMonth() < nascimentoData.getMonth() || (hojeData.getMonth() === nascimentoData.getMonth() && hojeData.getDate() < nascimentoData.getDate())) idade--
+    }
     update(() => ({
       ...createLeito(),
       nomeCompleto: nome.toLocaleUpperCase('pt-BR'),
@@ -1015,8 +1018,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           </div>
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
-            <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole aqui as informações básicas: nome, nascimento, admissão e diagnóstico."}/>
-            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||!nascimento){window.alert('Não identifiquei nome completo e data de nascimento. Confira o texto colado ou informe os dados com os rótulos Nome: e Nascimento:.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>Criar prontuário</button></div>
+            <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão e diagnóstico."}/>
+            {novoLido.nome&&<p className="mt-2 text-xs text-muted-foreground">{novoLido.nome}{novoLido.idade&&' · '+novoLido.idade+' anos'}{novoLido.admissao&&' · DIH: '+novoLido.admissao.split('-').reverse().join('/')}{!novoLido.nascimento&&' · Nascimento não informado'}</p>}
+            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(!nascimento&&!novoLido.idade)){window.alert('Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>Criar prontuário</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
             {historicoErro&&<p role="alert" className="mb-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}

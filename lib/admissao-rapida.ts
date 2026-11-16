@@ -165,9 +165,15 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
   const preambuloFim=cabecalhos[0]?.inicio??texto.length
   if(preambuloFim>0){
     const preambulo=texto.slice(0,preambuloFim)
-    const cadastro=lerCadastroLocal(preambulo)
-    if(cadastro.nome&&norm(preambulo.replace(prefixo,''))===norm(cadastro.nome))adicionar('nomeCompleto',cadastro.nome,0,preambuloFim)
-    else adicionar('semDestino',preambulo,0,preambuloFim)
+    const cadastro=lerCadastroLocal(preambulo,ano)
+    const linhas=preambulo.split(/\r?\n/).map(linha=>linha.replace(prefixo,'').trim()).filter(Boolean)
+    const primeira=linhas[0]||''
+    const restante=linhas.slice(1)
+    const idade=restante.length===1&&/^\d{1,3}\s+anos?$/i.test(restante[0])?cadastro.idade:''
+    if(cadastro.nome&&norm(primeira)===norm(cadastro.nome)&&(restante.length===0||idade)){
+      adicionar('nomeCompleto',cadastro.nome,0,preambuloFim)
+      if(idade)adicionar('idade',idade,0,preambuloFim)
+    }else adicionar('semDestino',preambulo,0,preambuloFim)
   }
   for(const [i,c] of cabecalhos.entries()){
     const fim=cabecalhos[i+1]?.inicio??texto.length
