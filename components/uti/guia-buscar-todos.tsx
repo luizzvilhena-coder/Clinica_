@@ -1043,7 +1043,7 @@ export function GuiaBuscarTodos({
   return createPortal(
     <div
       className={
-        "p6-ir-para " +
+        "p6-resumo-topicos-overlay " +
         (paleta === "azul" ? "p6-ir-para-azul " : "p6-ir-para-turquesa ") +
         "fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-1.5 sm:p-3"
       }
