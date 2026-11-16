@@ -1,58 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { NIHSS_ITEMS, SCORE_DEFS, type ScoreDef } from './escores-referencia'
 
-export type ScoreDef={name:string;description:string;items:{key:string;label:string;choices:{label:string;points:number}[]}[];meaning:(score:number)=>string;source:string};
-const pts=(labels:string[],values:number[])=>labels.map((label,i)=>({label,points:values[i]}));
-const binary=(key:string,label:string,value=1)=>({key,label,choices:pts(['Não','Sim'],[0,value])});
-export const SCORE_DEFS:Record<string,ScoreDef[]>={
- sca:[{name:'HEART',description:'História, ECG, idade, fatores de risco, troponina. Conferir percentil do ensaio.',source:'ACC/AHA ACS 2025',items:[{key:'history',label:'História',choices:pts(['Pouco suspeita','Moderada','Altamente suspeita'],[0,1,2])},{key:'ecg',label:'ECG',choices:pts(['Normal','Repolarização inespecífica','Desvio ST significativo'],[0,1,2])},{key:'age',label:'Idade',choices:pts(['<45 anos','45–64 anos','≥65 anos'],[0,1,2])},{key:'risk',label:'Fatores de risco',choices:pts(['Nenhum','1–2','≥3 ou doença aterosclerótica'],[0,1,2])},{key:'troponin',label:'Troponina / limite do ensaio',choices:pts(['≤ limite','1–3x limite','>3x limite'],[0,1,2])}],meaning:s=>s<=3?'Baixo risco no contexto validado':s<=6?'Risco intermediário':'Alto risco; avaliar abordagem intensiva'},
- {name:'TIMI UA/NSTEMI',description:'Estratificação prognóstica para SCA sem supra; não usar para excluir IAM com supra.',source:'ACC/AHA ACS 2025',items:[binary('age','Idade ≥65'),binary('risks','≥3 fatores clássicos de DAC'),binary('stenosis','Estenose coronariana conhecida ≥50%'),binary('st','Desvio ST ≥0,5 mm'),binary('angina','≥2 episódios anginosos/24h'),binary('asa','Uso de AAS nos últimos 7 dias'),binary('marker','Biomarcador positivo')],meaning:s=>s<=2?'TIMI 0–2':s<=4?'TIMI 3–4':'TIMI 5–7'},
- {name:'Killip-Kimball',description:'Classificação clínica na SCA; escolher após avaliação de congestão e perfusão.',source:'SBC Dor Torácica 2025',items:[{key:'classe',label:'Achado predominante',choices:pts(['I: sem sinais de insuficiência cardíaca','II: crepitações em <50% dos campos, B3 ou ingurgitamento jugular','III: edema agudo de pulmão','IV: choque cardiogênico'],[1,2,3,4])}],meaning:s=>'Killip classe '+s+'/IV'}],
- tep:[{name:'Wells TEP',description:'Modelo de dois níveis: >4 provável, ≤4 improvável. Dados não avaliados impedem total.',source:'ESC/ERS PE 2019',items:[binary('dvt','Sinais de TVP',3),binary('likely','TEP mais provável que diagnóstico alternativo',3),binary('heart','FC >100',1.5),binary('immob','Imobilização ≥3 dias ou cirurgia últimas 4 semanas',1.5),binary('prior','TVP/TEP prévio',1.5),binary('hemo','Hemoptise',1),binary('cancer','Neoplasia ativa',1)],meaning:s=>s>4?'TEP provável: exame de imagem conforme contexto':'TEP improvável: avaliar estratégia PERC/dímero D conforme contexto'},
- {name:'PESI completo',description:'11 variáveis originais, risco em classes I–V; idade em anos constitui o escore de base. A idade precisa ser preenchida.',source:'ESC/ERS 2019; Michigan Medicine VTE 2024',items:[{key:'age',label:'Idade (anos) — selecionar faixa exata',choices:Array.from({length:101},(_,i)=>({label:String(i+18)+' anos',points:i+18}))},{key:'male',label:'Sexo masculino',choices:pts(['Não','Sim'],[0,10])},binary('cancer','Neoplasia ativa',30),binary('chf','Insuficiência cardíaca',10),binary('lung','Doença pulmonar crônica',10),binary('hr','FC ≥110',20),binary('sbp','PAS <100',30),binary('rr','FR ≥30/min',20),binary('temp','Temperatura <36°C',20),binary('spo','SpO₂ <90%',20),binary('mental','Estado mental alterado',60)],meaning:s=>'PESI '+s+' pontos · classe '+(s<=65?'I (muito baixo)':s<=85?'II (baixo)':s<=105?'III (intermediário)':s<=125?'IV (alto)':'V (muito alto)')+'. Considerar estabilidade, VD e condições de alta.'},
- {name:'sPESI',description:'Prognóstico em TEP confirmado (0 vs ≥1).',source:'ESC/ERS PE 2019',items:[binary('age','Idade >80 anos'),binary('cancer','Câncer'),binary('cardio','Doença cardiopulmonar crônica'),binary('hr','FC ≥110 bpm'),binary('sbp','PAS <100 mmHg'),binary('spo','SpO₂ <90%')],meaning:s=>s===0?'sPESI 0: baixo risco no instrumento; outros critérios ainda necessários':'sPESI ≥1: maior risco prognóstico'},
- {name:'PERC',description:'Somente em suspeita de TEP com probabilidade clínica pré-teste baixa; não aplicar em alta probabilidade ou paciente instável.',source:'ESC/ERS PE 2019',items:[binary('idade','Idade ≥50 anos'),binary('fc','FC ≥100/min'),binary('spo','SpO₂ <95%'),binary('edema','Edema unilateral de membro inferior'),binary('hemoptise','Hemoptise'),binary('cirurgia','Cirurgia/trauma recente'),binary('trombo','TEP/TVP prévio'),binary('estrogenio','Uso de estrogênio')],meaning:s=>s===0?'Todos os critérios PERC negativos; somente se probabilidade clínica baixa e instrumento aplicável.':'PERC positivo: não usar para afastar TEP.'}],
- avc:[{name:'ICH Score',description:'Aplicável somente a hemorragia intraparenquimatosa espontânea. Não usar isoladamente para limitar cuidado.',source:'AHA/ASA ICH 2022',items:[{key:'gcs',label:'Glasgow',choices:pts(['13–15','5–12','3–4'],[0,1,2])},binary('age','Idade ≥80 anos'),binary('volume','Volume hematoma ≥30 mL'),binary('ivh','Extensão intraventricular'),binary('infra','Origem infratentorial')],meaning:s=>'ICH Score '+s+'/6. Indicador de gravidade; não determina limitação de tratamento.'},
- {name:'Hunt-Hess',description:'Classificação clínica da HSA aneurismática; considerar sedação, hidrocefalia e comorbidades na avaliação.',source:'AHA/ASA aSAH 2023',items:[{key:'grade',label:'Achado clínico predominante',choices:pts(['I: assintomático/cefaleia leve e rigidez discreta','II: cefaleia moderada/intensa, rigidez nucal, sem déficit maior (exceto paralisia de NC)','III: sonolência/confusão ou déficit focal leve','IV: estupor, hemiparesia moderada/grave, alterações vegetativas','V: coma profundo, rigidez descerebrada, aparência moribunda'],[1,2,3,4,5])}],meaning:s=>'Hunt-Hess grau '+s+'/V; considerar status clínico e imagem.'},
- {name:'WFNS',description:'HSA aneurismática: Glasgow e déficit motor.',source:'AHA/ASA aSAH 2023',items:[{key:'grade',label:'Categoria clínica',choices:pts(['GCS 15, sem déficit','GCS 13–14, sem déficit','GCS 13–14, com déficit','GCS 7–12','GCS 3–6'],[1,2,3,4,5])}],meaning:s=>'WFNS grau '+s+'/V'},
- {name:'Fisher modificado',description:'HSA: distribuição sanguínea na TC e sangue intraventricular.',source:'AHA/ASA aSAH 2023',items:[{key:'grade',label:'Sangue na TC',choices:pts(['Sem HSA ou IVH','HSA fina sem IVH','HSA fina com IVH','HSA espessa sem IVH','HSA espessa com IVH'],[0,1,2,3,4])}],meaning:s=>'Fisher modificado '+s+'/4'}],
- choque:[{name:'SCAI',description:'Choque cardiogênico: classificação clínica por evolução e necessidade de intervenção; não é soma de pontos.',source:'SCAI consensus 2022',items:[{key:'stage',label:'Estágio',choices:pts(['A: em risco','B: início','C: choque clássico','D: deteriorando','E: extremis'],[1,2,3,4,5])}],meaning:s=>['','A — risco','B — início','C — clássico','D — deterioração','E — extremis'][s]}],
- trauma:[{name:'Glasgow (adulto)',description:'Componentes observados; NT não deve virar pontuação zero.',source:'ATLS / GCS',items:[{key:'eye',label:'Abertura ocular',choices:pts(['Nenhuma','À dor','À voz','Espontânea'],[1,2,3,4])},{key:'verbal',label:'Resposta verbal',choices:pts(['Nenhuma','Sons','Palavras','Confuso','Orientado'],[1,2,3,4,5])},{key:'motor',label:'Resposta motora',choices:pts(['Nenhuma','Extensão','Flexão anormal','Retirada','Localiza','Obedece'],[1,2,3,4,5,6])}],meaning:s=>'Glasgow '+s+'/15'}],
- paliativos:[{name:'PPS — faixa funcional',description:'Classificar por perfil conjunto de deambulação, atividade, autocuidado, ingestão e consciência; seleção requer avaliação clínica de todas as dimensões.',source:'Palliative Performance Scale v2',items:[{key:'functional',label:'Descrição funcional compatível (após avaliar cinco dimensões)',choices:pts(['100%: totalmente ativo, ingestão e consciência normais','90%: plenamente ambulante; doença presente','80%: atividade com esforço, autocuidado preservado','70%: reduz trabalho/atividade, autocuidado preservado','60%: deambulação reduzida, ajuda ocasional','50%: principalmente sentado/deitado, assistência considerável','40%: principalmente acamado, assistência importante','30%: totalmente acamado, assistência total','20%: totalmente acamado, ingestão mínima','10%: totalmente acamado, cuidados orais apenas','0%: óbito'],[100,90,80,70,60,50,40,30,20,10,0])}],meaning:s=>'PPS '+s+'%. Não utilizar isoladamente para limitar intervenções.'},
- {name:'ESAS-r — intensidade dos sintomas',description:'Registrar cada sintoma individualmente de 0 a 10, sem inventar escore de decisão terapêutica.',source:'ESAS-r',items:['Dor','Cansaço','Sonolência','Náusea','Apetite reduzido','Dispneia','Depressão','Ansiedade','Mal-estar/bem-estar'].map((label,i)=>({key:'symptom'+i,label,choices:Array.from({length:11},(_,v)=>({label:String(v)+'/10',points:v}))})),meaning:s=>'Soma descritiva '+s+'/90 (a interpretação clínica é por sintoma, não pela soma)'}]
-};
-export type ScoreItem = {id:string;label:string;options:ReadonlyArray<{label:string;points:number}>};
-const NIHSS_ITEMS:ReadonlyArray<ScoreItem>=[
-{id:'loc',label:'1a. Consciência',options:[{label:'Alerta',points:0},{label:'Sonolento / desperta a estímulo leve',points:1},{label:'Requer estímulo repetido / doloroso',points:2},{label:'Coma / não responde',points:3}]},
-{id:'questions',label:'1b. Perguntas (idade, mês)',options:[{label:'Ambas corretas',points:0},{label:'Uma correta',points:1},{label:'Nenhuma correta',points:2}]},
-{id:'commands',label:'1c. Comandos',options:[{label:'Dois corretos',points:0},{label:'Um correto',points:1},{label:'Nenhum correto',points:2}]},
-{id:'gaze',label:'2. Melhor olhar',options:[{label:'Normal',points:0},{label:'Paralisia parcial',points:1},{label:'Desvio forçado / paresia total',points:2}]},
-{id:'visual',label:'3. Campos visuais',options:[{label:'Sem perda',points:0},{label:'Hemianopsia parcial',points:1},{label:'Hemianopsia completa',points:2},{label:'Hemianopsia bilateral',points:3}]},
-{id:'facial',label:'4. Paresia facial',options:[{label:'Normal',points:0},{label:'Leve',points:1},{label:'Parcial',points:2},{label:'Completa',points:3}]},
-{id:'armL',label:'5a. Braço esquerdo',options:[{label:'Sem queda',points:0},{label:'Queda',points:1},{label:'Algum esforço',points:2},{label:'Sem esforço antigravitacional',points:3},{label:'Sem movimento',points:4}]},
-{id:'armR',label:'5b. Braço direito',options:[{label:'Sem queda',points:0},{label:'Queda',points:1},{label:'Algum esforço',points:2},{label:'Sem esforço antigravitacional',points:3},{label:'Sem movimento',points:4}]},
-{id:'legL',label:'6a. Perna esquerda',options:[{label:'Sem queda',points:0},{label:'Queda',points:1},{label:'Algum esforço',points:2},{label:'Sem esforço antigravitacional',points:3},{label:'Sem movimento',points:4}]},
-{id:'legR',label:'6b. Perna direita',options:[{label:'Sem queda',points:0},{label:'Queda',points:1},{label:'Algum esforço',points:2},{label:'Sem esforço antigravitacional',points:3},{label:'Sem movimento',points:4}]},
-{id:'ataxia',label:'7. Ataxia de membros',options:[{label:'Ausente',points:0},{label:'Em um membro',points:1},{label:'Em dois membros',points:2}]},
-{id:'sensory',label:'8. Sensibilidade',options:[{label:'Normal',points:0},{label:'Redução leve/moderada',points:1},{label:'Perda grave/total',points:2}]},
-{id:'language',label:'9. Linguagem',options:[{label:'Sem afasia',points:0},{label:'Afasia leve/moderada',points:1},{label:'Afasia grave',points:2},{label:'Mutismo/afasia global',points:3}]},
-{id:'dysarthria',label:'10. Disartria',options:[{label:'Normal',points:0},{label:'Leve/moderada',points:1},{label:'Grave/ininteligível',points:2}]},
-{id:'neglect',label:'11. Extinção/desatenção',options:[{label:'Ausente',points:0},{label:'Uma modalidade',points:1},{label:'Múltiplas modalidades',points:2}]}
-];
+import { ChartNoAxesColumn, ListChecks } from 'lucide-react'
+import { binario, opcoes, pesos, fator, soma, type Regra } from './itens-escala'
+import { criteriosPlantao, triagemSono } from './criterios-plantao'
+import { escoresPlantao, regrasPlantao, pram } from './escores-plantao'
+import { escoresAvaliacao, pass } from './escores-avaliacao'
+import { apache2, saps2, crusade } from './escores-uti'
+import { escoresNumericos, type EscoreNumerico } from './escores-numericos'
 
-const binario = (label: string, i: number) => ({
-  key: String(i), label, choices: [{label:'Não', points:0}, {label:'Sim', points:1}],
-})
-const opcoes = (key:string,label:string,labels:string[])=>({
-  key,label,choices:labels.map((label,points)=>({label,points})),
-})
-const pesos = (key:string,label:string,alternativas:[string,number][])=>({
-  key,label,choices:alternativas.map(([label,points])=>({label,points})),
-})
-const fator = (key:string,label:string,pontos:number)=>pesos(key,label,[['Não',0],['Sim',pontos]])
-const soma = (name:string,description:string,source:string,items:ScoreDef['items'],meaning:ScoreDef['meaning']):ScoreDef=>
-  ({name,description,source,items,meaning})
 const rockallClinico = [
   opcoes('idade','Idade',['<60 anos','60–79 anos','≥80 anos']),
   opcoes('choque','Estado hemodinâmico',['PAS ≥100 e FC <100','PAS ≥100 e FC ≥100','PAS <100']),
@@ -126,7 +84,6 @@ const criteriosAdicionais:ScoreDef[] = [
       'PAS ≥130 ou PAD ≥85 mmHg, ou tratamento para hipertensão','Glicemia em jejum ≥100 mg/dL ou tratamento para hiperglicemia',
     ].map(binario),p=>p>=3?'Atinge três ou mais dos cinco critérios.':'Abaixo de três dos cinco critérios.'),
 ]
-type Regra = Omit<ScoreDef,'meaning'> & { interpretar:(pontos:number[])=>string }
 const regras:Regra[] = [
   {
     name:'SDRA · definição de Berlim 2012',
@@ -282,8 +239,9 @@ function escoreFa(variante:'CHA₂DS₂-VA'|'CHA₂DS₂-VASc'|'CHADS₂'):Score
       : 'Pontuação mais alta indica maior risco tromboembólico na população do modelo.',
   }
 }
-const escores = [
+const escores: Instrumento[] = [
   qsofa, bisap, abcd2, nihss, news2, ...escalasAdicionais,
+  ...escoresPlantao, ...regrasPlantao, ...escoresNumericos, ...escoresAvaliacao, apache2, saps2, crusade,
   escoreFa('CHA₂DS₂-VA'), escoreFa('CHA₂DS₂-VASc'), escoreFa('CHADS₂'),
   {
     name:'CURB-65', description:'Estratificação na avaliação inicial de pneumonia adquirida na comunidade em adultos.',
@@ -300,7 +258,17 @@ const escores = [
   ...['sca','tep','avc','paliativos'].flatMap(grupo=>SCORE_DEFS[grupo]).filter(score=>
     ['HEART','TIMI UA/NSTEMI','Wells TEP','PESI completo','sPESI','PERC','Hunt-Hess','PPS — faixa funcional'].includes(score.name)),
 ]
-const normalizar = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+type Instrumento = ScoreDef | Regra | EscoreNumerico
+const criterios = [...criteriosAdicionais, ...regras, hepatiteAutoimune, triagemSono, ...criteriosPlantao]
+const nomeLight = 'Derrame pleural · critérios de Light'
+const normalizar = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const termos = (texto: string) => normalizar(texto).replace(/\bii\b/g, '2').match(/[a-z0-9]+/g) ?? []
+const corresponde = (nome: string, busca: string) => {
+  const palavras = termos(nome)
+  const completo = palavras.join('')
+  return termos(busca).every(parte => palavras.some(palavra => palavra.startsWith(parte)) ||
+    (/\d/.test(parte) && completo.includes(parte)))
+}
 const contextos = [
   { termo:/\bfibrilacao atrial\b/, nomes:['CHA₂DS₂-VA'], motivo:'Menção a fibrilação atrial' },
   { termo:/\b(?:avc isquemico|acidente vascular cerebral isquemico)\b/, nomes:['NIHSS'], motivo:'Menção a AVC isquêmico' },
@@ -311,11 +279,22 @@ const contextos = [
   { termo:/\b(?:hsa|hemorragia subaracnoidea)\b/, nomes:['Hunt-Hess'], motivo:'Menção a hemorragia subaracnoidea' },
 ]
 
+function FonteInstrumento({ fonte }: { fonte: string }) {
+  const doi = fonte.match(/\bdoi:\s*(10\.[0-9]+\/[^\s]+)$/i)?.[1]
+  const id = fonte.match(/\bPMID\s+(\d+)/i)?.[1]
+  const url = doi ? 'https://doi.org/' + doi : id ? 'https://pubmed.ncbi.nlm.nih.gov/' + id + '/' : ''
+  return <p className="text-muted-foreground">{url
+    ? <a className="underline" href={url} target="_blank" rel="noreferrer">{fonte}</a>
+    : fonte}</p>
+}
+
 function Calculadora({score}:{score:ScoreDef|Regra}) {
   const [respostas,setRespostas]=useState<Record<string,string>>({})
   const itens = score.items.map(item=>({
     ...item, escolha: respostas[item.key] ? item.choices[Number(respostas[item.key])-1] : undefined,
   }))
+  const selecionados = itens.map(item => item.escolha?.points)
+  const parcial = 'parcial' in score ? score.parcial?.(selecionados) : undefined
   const faltam=itens.filter(item=>!item.escolha)
   const saturacao=itens.find(item=>item.key==='spo')?.escolha?.label??''
   const oxigenio=itens.find(item=>item.key==='oxigenio')?.escolha?.points
@@ -328,34 +307,36 @@ function Calculadora({score}:{score:ScoreDef|Regra}) {
     <p>{score.description}</p>
     <div className="grid gap-2 sm:grid-cols-2">{itens.map(item=><label key={item.key}>
       {item.label}
-      <select className="block w-full rounded border bg-background p-2" value={respostas[item.key]??''}
-        onChange={e=>setRespostas({...respostas,[item.key]:e.target.value})}>
+      <select className="block w-full min-w-0 rounded border bg-background p-2" value={respostas[item.key]??''}
+        onChange={e=>setRespostas(atuais=>({...atuais,[item.key]:e.target.value}))}>
         <option value="">Não avaliado</option>
-        {item.choices.map((opcao,i)=><option key={i} value={i+1}>{opcao.label} ({opcao.points})</option>)}
+        {item.choices.map((opcao,i)=><option key={i} value={i+1}>{opcao.label}{'interpretar' in score ? '' : ' ('+opcao.points+')'}</option>)}
       </select>
     </label>)}</div>
-    <div aria-live="polite">{faltam.length ? <p>Falta avaliar {faltam.map(item=>item.label).join(', ')}.</p> : newsInconsistente ? <p>Confira se a faixa de SpO₂ corresponde ao uso de oxigênio informado.</p> : <>
-      {'interpretar' in score ? <p>{score.interpretar(itens.map(item=>item.escolha?.points??0))}</p> : <>
+    <div aria-live="polite">{parcial ? <p>{parcial}</p> : faltam.length ? <p>Falta avaliar {faltam.map(item=>item.label).join(', ')}.</p> : newsInconsistente ? <p>Confira se a faixa de SpO₂ corresponde ao uso de oxigênio informado.</p> : <>
+      {'interpretar' in score ? <p>{score.interpretar(selecionados.map(pontos => pontos ?? 0))}</p> : <>
         <p>{itens.map(item=>item.escolha?.points).join(' + ')} = {total}</p>
         <p>{score.meaning(total)}</p>
       </>}
     </>}</div>
-    <p className="text-muted-foreground">{score.source}</p>
+    <FonteInstrumento fonte={score.source} />
   </div>
 }
 
 function CriteriosDeLight() {
   const [valores,setValores]=useState<string[]>(['','','','',''])
-  const medidas=valores.map(valor=>Number(valor.trim().replace(',','.')))
+  const medidas=valores.map(valor=>{
+    const texto=valor.trim().replace(',','.')
+    return /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(texto) ? Number(texto) : NaN
+  })
   const valido=valores.every((valor,i)=>valor.trim()&&Number.isFinite(medidas[i])&&medidas[i]>=0)
     && medidas[1]>0 && medidas[3]>0 && medidas[4]>0
   const [prot,protS,ldh,ldhS,limite]=medidas
   const exsudato=prot/protS>0.5 || ldh/ldhS>0.6 || ldh>limite*2/3
-  return <details className="rounded border p-2">
-    <summary className="cursor-pointer p-2 font-semibold">Derrame pleural · critérios de Light</summary>
+  return <div className="space-y-2 px-3 pb-3">
     <div className="grid gap-2 sm:grid-cols-2">
       {['Proteína pleural (g/dL)','Proteína sérica (g/dL)','LDH pleural (U/L)','LDH sérica (U/L)','Limite superior de LDH sérica do laboratório (U/L)'].map((label,i)=>
-        <label key={label}>{label}<input inputMode="decimal" className="block w-full rounded border bg-background p-2"
+        <label key={label}>{label}<input inputMode="decimal" className="block w-full min-w-0 rounded border bg-background p-2"
           value={valores[i]} onChange={e=>setValores(atuais=>atuais.map((valor,j)=>i===j?e.target.value:valor))}/></label>)}
     </div>
     <div aria-live="polite">{valido?<ul className="space-y-1 p-2">
@@ -365,48 +346,117 @@ function CriteriosDeLight() {
       <li>{exsudato?'Pelo menos um critério presente: exsudato pelos critérios de Light.':'Nenhum critério presente: transudato pelos critérios de Light.'}</li>
     </ul>:<p>Preencha os cinco valores, com denominadores maiores que zero.</p>}</div>
     <a className="underline" href="https://thorax.bmj.com/content/78/Suppl_3/s1" target="_blank" rel="noreferrer">British Thoracic Society, 2023</a>
+  </div>
+}
+
+function CalculadoraNumerica({ score }: { score: EscoreNumerico }) {
+  const [respostas, setRespostas] = useState<Record<number, string>>({})
+  const valores = score.campos.map((campo, index) => {
+    const texto = (respostas[index] ?? '').trim().replace(',', '.')
+    if (!/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(texto)) return undefined
+    const valor = Number(texto)
+    if ('opcoes' in campo) return campo.opcoes.some(opcao => opcao.valor === valor) ? valor : undefined
+    if (!Number.isFinite(valor) || valor < (campo.min ?? 0) || valor > (campo.max ?? Infinity) ||
+        (campo.inteiro && !Number.isInteger(valor))) return undefined
+    return valor
+  })
+
+  return <div className="space-y-2 px-3 pb-3">
+    <p>{score.description}</p>
+    <div className="grid gap-2 sm:grid-cols-2">{score.campos.map((campo, index) => {
+      const props = {
+        className: 'block w-full min-w-0 rounded border bg-background p-2',
+        value: respostas[index] ?? '',
+        onChange: (evento: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+          setRespostas(atuais => ({ ...atuais, [index]: evento.target.value })),
+      }
+      return <label key={campo.label}>{campo.label}
+        {'opcoes' in campo
+          ? <select {...props}><option value="">Não avaliado</option>{campo.opcoes.map(opcao =>
+            <option key={opcao.valor} value={opcao.valor}>{opcao.label}</option>)}</select>
+          : <input {...props} inputMode={campo.inteiro ? 'numeric' : 'decimal'} />}
+      </label>
+    })}</div>
+    <p aria-live="polite">{valores.every(valor => valor !== undefined)
+      ? score.calcular(valores)
+      : 'Preencha todos os campos com valores válidos.'}</p>
+    <FonteInstrumento fonte={score.source} />
+  </div>
+}
+
+function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
+  numero: number
+  tipo: 'escores' | 'criterios'
+  contexto: string
+  pediatria: boolean
+  hrefSaps: boolean
+}) {
+  const [aberto, setAberto] = useState(false)
+  const [selecionado, setSelecionado] = useState('')
+  const [busca, setBusca] = useState('')
+  const grupoEscores = tipo === 'escores'
+  const titulo = grupoEscores ? 'Escores clínicos' : 'Critérios diagnósticos'
+  const Icone = grupoEscores ? ChartNoAxesColumn : ListChecks
+  const catalogo: { nome: string; score?: Instrumento }[] = (grupoEscores
+    ? (pediatria ? [pram, pass] : escores)
+    : pediatria ? criterios.filter(criterio => criterio.name.startsWith('Doença de Kawasaki')) : criterios)
+    .map(score => ({ nome: score.name, score }))
+  if (!grupoEscores && !pediatria) catalogo.push({ nome: nomeLight })
+  if (grupoEscores && hrefSaps) catalogo.push({ nome: 'SAPS 3' })
+  const encontrados = catalogo
+    .filter(item => corresponde(item.nome, busca))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const sugeridos = grupoEscores && !pediatria ? contextos.filter(item => item.termo.test(normalizar(contexto))) : []
+
+  return <details id={`leito-${numero}-topico-${tipo}`}
+    className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"
+    onToggle={evento => setAberto(evento.currentTarget.open)}>
+    <summary className="cursor-pointer px-3 py-3 text-base font-semibold">
+      <span className="p6-topic-topline">
+        <span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary" aria-hidden="true">
+          {String(numero).padStart(2, '0')}
+        </span>
+        <Icone aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block shrink-0 align-text-bottom" />
+        <span className="p6-topic-label">{titulo}</span>
+      </span>
+    </summary>
+    {aberto && <div className="space-y-2 px-3 pb-3">
+      <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
+        <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
+          onChange={evento => setBusca(evento.target.value)} />
+      </label>
+      {sugeridos.map(item => <div key={item.motivo} className="rounded border p-2">
+        <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
+        {item.nomes.map(nome => <button key={nome} type="button" className="mr-1 rounded border px-2 py-1"
+          onClick={() => { setBusca(''); setSelecionado(nome) }}>Avaliar {nome}</button>)}
+      </div>)}
+      {encontrados.length === 0 && <p role="status">Nenhum resultado para a busca.</p>}
+      {encontrados.map(({ nome, score }) => {
+        const selecionada = selecionado === nome
+        return <details key={nome} open={selecionada} className="rounded border" onToggle={evento => {
+          if (!evento.currentTarget.open) setSelecionado(atual => atual === nome ? '' : atual)
+        }}>
+          <summary className="cursor-pointer p-2 font-semibold" onClick={evento => {
+            evento.preventDefault()
+            setSelecionado(atual => atual === nome ? '' : nome)
+          }}>{nome}</summary>
+          {selecionada && (score
+            ? 'campos' in score ? <CalculadoraNumerica score={score} /> : <Calculadora score={score} />
+            : nome === nomeLight ? <CriteriosDeLight /> : <button type="button" className="m-2 rounded border p-2"
+              onClick={() => document.querySelector<HTMLElement>(`#leito-${numero}-topico-saps3 > summary`)?.click()}>
+              Abrir calculadora SAPS 3 do leito
+            </button>)}
+        </details>
+      })}
+    </div>}
   </details>
 }
 
-export function EscoresDoLeito({contexto}:{contexto:string}) {
-  const [aberto,setAberto]=useState(false)
-  const [selecionado,setSelecionado]=useState('')
-  const [busca,setBusca]=useState('')
-  return <div className="min-w-0 space-y-2">
-    {contextos.filter(item=>item.termo.test(normalizar(contexto))).map(item=><div key={item.motivo} className="rounded border p-2">
-      <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
-      {item.nomes.map(nome=><button key={nome} type="button" className="rounded border px-2 py-1" onClick={()=>{
-        setBusca('');setAberto(true);setSelecionado(nome)
-      }}>Avaliar {nome}</button>)}
-    </div>)}
-    <details open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="rounded-lg border p-2">
-      <summary className="cursor-pointer p-2 font-semibold">Escores clínicos</summary>
-      <label className="block p-2">Buscar escore
-        <input className="block w-full rounded border bg-background p-2" value={busca} onChange={e=>setBusca(e.target.value)}/>
-      </label>
-      {escores.filter(score=>normalizar(score.name).includes(normalizar(busca))).map(score=><details key={score.name}
-        open={selecionado===score.name} className="my-1 rounded border">
-        <summary className="cursor-pointer p-2 font-semibold" onClick={e=>{
-          e.preventDefault();setSelecionado(anterior=>anterior===score.name?'':score.name)
-        }}>{score.name}</summary>
-        {selecionado===score.name&&<Calculadora score={score}/>}
-      </details>)}
-    </details>
-    <details className="rounded-lg border p-2">
-      <summary className="cursor-pointer p-2 font-semibold">Critérios diagnósticos</summary>
-      <CriteriosDeLight/>
-      {criteriosAdicionais.map(criterio=><details key={criterio.name} className="mt-2 rounded border p-2">
-        <summary className="cursor-pointer p-2 font-semibold">{criterio.name}</summary>
-        <Calculadora score={criterio}/>
-      </details>)}
-      {regras.map(criterio=><details key={criterio.name} className="mt-2 rounded border p-2">
-        <summary className="cursor-pointer p-2 font-semibold">{criterio.name}</summary>
-        <Calculadora score={criterio}/>
-      </details>)}
-      <details className="mt-2 rounded border p-2">
-        <summary className="cursor-pointer p-2 font-semibold">{hepatiteAutoimune.name}</summary>
-        <Calculadora score={hepatiteAutoimune}/>
-      </details>
-    </details>
-  </div>
+export function EscoresDoLeito({ contexto, numero, setor }: { contexto: string; numero: number; setor: string }) {
+  const pediatria = setor === 'Pediatria'
+  const props = { contexto, numero, pediatria, hrefSaps: !pediatria && setor !== 'Enfermaria' }
+  return <>
+    <TopicoInstrumentos {...props} tipo="escores" />
+    <TopicoInstrumentos {...props} tipo="criterios" />
+  </>
 }

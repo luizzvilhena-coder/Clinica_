@@ -45,13 +45,15 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'},
   {id:'17',nome:'Exames de Imagem'}, {id:'12',nome:'Problemas Ativos'},
   {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de Especialistas'},
-  {id:'14',nome:'Condutas'}, {id:'10',nome:'Prescrição'}, {id:'15',nome:'Metas / plano de cuidado'}, {id:'protocolos',nome:'Protocolos clínicos'},
+  {id:'14',nome:'Condutas'}, {id:'10',nome:'Prescrição'}, {id:'15',nome:'Metas / plano de cuidado'}, {id:'escores',nome:'Escores clínicos'}, {id:'criterios',nome:'Critérios diagnósticos'}, {id:'protocolos',nome:'Protocolos clínicos'},
   {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
 ] as const
 
 const BUSCA_TOPICOS_P6 = [
   { id: 'pediatria', label: 'Avaliação pediátrica', aliases: 'pediatria pat criança vacina apgar peso cálculo medicamento' },
   { id: 'saps3', label: 'SAPS 3', aliases: 'saps score gravidade' },
+  { id: 'escores', label: 'Escores clínicos', aliases: 'score escalas calculadoras' },
+  { id: 'criterios', label: 'Critérios diagnósticos', aliases: 'classificação critérios diagnósticos' },
   { id: '18', label: 'Prontuário', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
   { id: '2', label: 'Suporte de O₂ e VM', aliases: 'oxigênio o2 o₂ ventilação vm iot tqt' },
   { id: '3', label: 'Sedação e neurologia', aliases: 'sedação sedoanalgesia analgesia rass bps glasgow neurologia' },
@@ -1045,10 +1047,3 @@ export function Painel() {
     </div>
   )
 }
-
-
-
-
-
-
-
