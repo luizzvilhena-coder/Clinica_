@@ -1,4 +1,6 @@
 'use client'
+import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
+import type { JustificativaSaps3 } from '@/lib/uti'
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -582,11 +584,21 @@ export function Painel() {
 
 
   // Envia um único pedido para cada leito, esperando confirmação real.
-  const salvarTudo=async():Promise<boolean>=>{
+  const salvarTudo=async(acao:'salvar'|'sair'='salvar'):Promise<boolean>=>{
     if(salvandoTudo)return false
     setSalvandoTudo(true)
-    setAvisoSalvamento('Confirmando todos os leitos no banco...')
+    setAvisoSalvamento('')
     try{
+      const registros: Record<number,{justificativa:JustificativaSaps3;identidade:string}>={}
+      for(const numero of LEITOS){
+        const dados=estadosLeitos[numero]
+        if(!dados||!sapsRequerJustificativa(dados,setor))continue
+        const escolha=await perguntarSaps(numero,profissional,acao)
+        if(escolha.tipo==='abrir'){abrirSapsDoLeito(numero);return false}
+        if(escolha.tipo==='cancelar')return false
+        registros[numero]={justificativa:escolha.registro,identidade:identidadeSaps(dados)}
+      }
+      setAvisoSalvamento('Confirmando todos os leitos no banco...')
       const resultados=await Promise.all(LEITOS.map(numero=>new Promise<boolean>(resolve=>{
         let finalizado=false
         const timeout=window.setTimeout(()=>{
@@ -594,6 +606,7 @@ export function Painel() {
         },26000)
         window.dispatchEvent(new CustomEvent('uti:salvar-tudo',{detail:{
           numero,
+          ...registros[numero],
           concluir:(ok:boolean)=>{
             if(finalizado)return
             finalizado=true
@@ -615,6 +628,7 @@ export function Painel() {
     }finally{setSalvandoTudo(false)}
   }
   const sair=async()=>{
+    if(!somenteLeitura&&LEITOS.some(numero=>sapsRequerJustificativa(estadosLeitos[numero],setor))&&!(await salvarTudo('sair')))return
     try{
       const r=await fetch('/api/auth',{method:'DELETE',cache:'no-store'})
       if(!r.ok)throw Error('Não foi possível encerrar a sessão')
@@ -787,6 +801,11 @@ export function Painel() {
       })
     },80)
   }
+  useEffect(()=>{
+    const abrir=(evento:Event)=>abrirTopicoLateral('saps3',undefined,true,(evento as CustomEvent<number>).detail)
+    window.addEventListener('uti:abrir-saps3',abrir)
+    return ()=>window.removeEventListener('uti:abrir-saps3',abrir)
+  })
   const resultadosPesquisaTopico = (() => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
     const permitido=(id:string)=>setor==='Pediatria'?id!=='saps3':id!=='pediatria'
@@ -945,8 +964,8 @@ export function Painel() {
           {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {String(leitoAtivo).padStart(2,'0')}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>setor==='Enfermaria'? !['saps3','4','protocolos','pediatria'].includes(t.id) : setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoSeguroP6(estadosLeitos[leitoAtivo],t.id,setor);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
 
         <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
-        {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.filter(n=>modoLeitos!=='navegacao'||leitoAtivo===null||n===leitoAtivo||mostrarTodosMobile).map((n) => (
-          <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((mostrarTodosMobile&&leitoAtivo!==null&&leitoAtivo!==n?'hidden sm:block ':'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+        {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
+          <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${String(n).padStart(2,'0')}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}`}>
             <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_NAVEGACAO_P6.map(t=>[t.id,badgesTopicoSeguroP6(estadosLeitos[n],t.id,setor)]))} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x)?.data?.iniciais??'');if(next)requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>

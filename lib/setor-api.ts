@@ -62,7 +62,6 @@ export async function historicoExtra(req:Request,setor:string){
   const id=url.searchParams.get('id')
   if(id){const r=await db.from(hist).select('dados,salvo_em').eq('setor',setor).eq('id',id).maybeSingle();if(r.error)throw r.error;if(!r.data)return NextResponse.json({error:'Prontuário não encontrado'},{status:404});return resp({dados:r.data.dados,origem:'historico_recente',salvo_em:r.data.salvo_em})}
   const r=await db.from(hist).select('id,numero,dados,salvo_em').eq('setor',setor).order('salvo_em',{ascending:false}).limit(200);if(r.error)throw r.error
-  return resp((r.data||[]).map((x:any)=>({id:x.id,numero:x.numero,nomeCompleto:String(x.dados?.nomeCompleto||''),iniciais:String(x.dados?.iniciais||''),dataNascimento:String(x.dados?.dataNascimento||''),prontuario:String(x.dados?.prontuario||''),idade:String(x.dados?.idade||''),salvo_em:x.salvo_em,hospital:'',data_plantao:'',turno:''})))
+  return resp((r.data||[]).map((x:any)=>({id:x.id,numero:x.numero,saps3Justificativas:Array.isArray(x.dados?.saps3Justificativas)?x.dados.saps3Justificativas:[],nomeCompleto:String(x.dados?.nomeCompleto||''),iniciais:String(x.dados?.iniciais||''),dataNascimento:String(x.dados?.dataNascimento||''),prontuario:String(x.dados?.prontuario||''),idade:String(x.dados?.idade||''),salvo_em:x.salvo_em,hospital:'',data_plantao:'',turno:''})))
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico do setor'},{status:500})}
 }
-

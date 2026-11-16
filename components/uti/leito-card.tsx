@@ -22,6 +22,8 @@ import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
+import type { JustificativaSaps3 } from '@/lib/uti'
+import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
@@ -577,15 +579,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     return false
   },[numero,savedAt,hospital,hoje,turno])
 
-  useEffect(()=>{
-    const listener=(event:Event)=>{
-      const detalhe=(event as CustomEvent<{numero:number;concluir:(ok:boolean)=>void}>).detail
-      if(!detalhe||detalhe.numero!==numero||typeof detalhe.concluir!=='function')return
-      void confirmarLeitoNoBanco().then(detalhe.concluir).catch(()=>detalhe.concluir(false))
-    }
-    window.addEventListener('uti:salvar-tudo',listener)
-    return()=>window.removeEventListener('uti:salvar-tudo',listener)
-  },[numero,confirmarLeitoNoBanco])
 
   useEffect(()=>{if(!readyRef.current&&!dirtyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s,salvoEm:savedAt}}))},[numero,s,savedAt])
   const clear = useCallback(async () => {
@@ -634,6 +627,22 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     editSeqRef.current++
     setSyncStatus('pendente')
   }, [numero])
+  const adicionarJustificativa = useCallback((registro: JustificativaSaps3)=>{
+    update(dados=>({...dados,saps3Justificativas:[...(dados.saps3Justificativas||[]),registro]}))
+  },[update])
+  useEffect(()=>{
+    const listener=(event:Event)=>{
+      const detalhe=(event as CustomEvent<{numero:number;concluir:(ok:boolean)=>void;justificativa?:JustificativaSaps3;identidade?:string}>).detail
+      if(!detalhe||detalhe.numero!==numero||typeof detalhe.concluir!=='function')return
+      if(detalhe.justificativa){
+        if(detalhe.identidade!==identidadeSaps(stateRef.current)){detalhe.concluir(false);return}
+        adicionarJustificativa(detalhe.justificativa)
+      }
+      void confirmarLeitoNoBanco().then(detalhe.concluir).catch(()=>detalhe.concluir(false))
+    }
+    window.addEventListener('uti:salvar-tudo',listener)
+    return()=>window.removeEventListener('uti:salvar-tudo',listener)
+  },[numero,confirmarLeitoNoBanco,adicionarJustificativa])
   const confirmarSalvamento = useCallback(async (confere:(dados:LeitoState)=>boolean):Promise<boolean>=>{
     const limite=Date.now()+18000
     while(Date.now()<limite){
@@ -811,14 +820,28 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     catch(e){setHistoricoErro(e instanceof Error?e.message:'Histórico indisponível')}
     finally{setHistoricoCarregando(false)}
   }
+  const confirmarSaps=async(acao:'salvar'|'limpar')=>{
+    const dados=stateRef.current
+    if(!sapsRequerJustificativa(dados,setor))return true
+    const escolha=await perguntarSaps(numero,profissional,acao)
+    if(escolha.tipo==='abrir'){abrirSapsDoLeito(numero);return false}
+    if(escolha.tipo==='cancelar'||identidadeSaps(dados)!==identidadeSaps(stateRef.current))return false
+    adicionarJustificativa(escolha.registro)
+    if(acao==='limpar'&&!(await confirmarSalvamento(atual=>atual.saps3Justificativas?.some(j=>j.id===escolha.registro.id)===true))){
+      setHistoricoErro('A justificativa ainda não foi confirmada no banco. O leito foi preservado.')
+      return false
+    }
+    return true
+  }
   const arquivar=async()=>{
     setHistoricoErro('');setHistoricoAviso('')
     if(!s.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de salvar.');return}
     setArquivando(true)
     try{
+      if(!(await confirmarSaps('salvar')))return
       if(!(await confirmarLeitoNoBanco()))
         throw Error('A alteração mais recente ainda não foi confirmada no Supabase')
-      const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:s,hospital,data_plantao:hoje,turno})})
+      const r=await fetch('/api/historico',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,hospital,data_plantao:hoje,turno})})
       if(!r.ok){const body=await r.json().catch(()=>({}));throw Error(body?.error||'Não foi possível salvar no histórico')}
       await listarHistorico()
       setHistoricoAviso('PRONTUÁRIO SALVO NO HISTÓRICO DO BANCO')
@@ -967,7 +990,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
             <button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>
             <button type="button" disabled={historicoCarregando} onClick={() => { if(acaoPainel==='historico'){setAcaoPainel(null);return} setAcaoPainel('historico');void consultarHistorico() }} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-600/30 bg-sky-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Consultar histórico</span></button>
-            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6M10 17h6"/></svg><span>Admissão completa</span></button>
+            <button data-p6-import type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700"><span>Admissão completa</span></button>
           </div>
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
@@ -1036,7 +1059,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         <button
           type="button"
           onClick={() => {
-            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void clear()
+            if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void confirmarSaps('limpar').then(ok=>{if(ok)void clear()})
           }}
           className="mx-auto flex h-11 w-full items-center justify-center gap-2 rounded-md border-2 border-red-600 bg-red-50 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
         >

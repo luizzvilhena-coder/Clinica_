@@ -747,7 +747,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
       {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
         <p className="text-xs font-semibold">Texto corrido completo</p>
         <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
-        <button type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+        <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
       </section>}
 
       {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
@@ -813,6 +813,3 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     </div>
   </div>
 }
-
-
-

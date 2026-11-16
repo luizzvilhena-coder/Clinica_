@@ -76,10 +76,10 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
  }
  const titulo=modo==='completo'?'IMPORTAR HDA + ADMISSÕES':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
  return <section className="space-y-3 rounded-lg border border-primary/40 p-3">
-  <button type="button" aria-expanded={aberto} className="rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
+  <button data-p6-import type="button" aria-expanded={aberto} className="rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
   {aberto&&<div className="space-y-3">
    <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
-   <button type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
+   <button data-p6-import type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
    {revisao&&<fieldset disabled={salvando} className="space-y-3">
     <button type="button" className="rounded bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvar()}>{salvando?'SALVANDO...':'SALVAR TUDO'}</button>
     {modo==='completo'&&<div className="space-y-2"><label className="block font-semibold">HDA<textarea className={campo} rows={5} value={hda} onChange={e=>setHda(e.target.value)}/></label>{hda.trim()&&<button type="button" className="rounded border border-primary px-3 py-2 text-sm font-semibold text-primary" onClick={()=>void salvar({ids:[],hda:true})}>SALVAR SÓ HDA</button>}</div>}

@@ -2,7 +2,9 @@
 import {useEffect,useState} from 'react'
 import {useParams} from 'next/navigation'
 import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
-type Item={id:string;nomeCompleto:string;iniciais:string;dataNascimento:string;hospital:string;data_plantao:string;turno:string;ocultoHistorico:boolean;salvo_em?:string}
+import type { JustificativaSaps3 } from '@/lib/uti'
+
+type Item={saps3Justificativas?:JustificativaSaps3[];id:string;nomeCompleto:string;iniciais:string;dataNascimento:string;hospital:string;data_plantao:string;turno:string;ocultoHistorico:boolean;salvo_em?:string}
 export default function HistoricoLeito(){
  const params=useParams()
  const numero=Number(params.numero)
@@ -38,7 +40,7 @@ export default function HistoricoLeito(){
    <summary className="cursor-pointer text-sm font-semibold">{grupo.paciente.nomeCompleto||grupo.paciente.iniciais||'Paciente sem nome'}<span className="block text-xs font-normal text-muted-foreground">Nascimento: {grupo.paciente.dataNascimento||'Não informado'} · {grupo.versoes.length} versão(ões)</span></summary>
    <div className="mt-2 space-y-2">{grupo.versoes.map(h=><label key={h.id} className="flex items-start gap-3 rounded border p-2 text-sm">
     <input type="checkbox" className="mt-1" checked={selected.includes(h.id)} onChange={e=>setSelected(v=>e.target.checked?[...v,h.id]:v.filter(id=>id!==h.id))}/>
-    <span className="flex-1">Registro: {h.data_plantao||'Sem data'} · {h.turno||'Turno não informado'}<span className="block text-xs text-muted-foreground">{h.hospital||'Hospital não informado'}{h.salvo_em?' · salvo em '+new Date(h.salvo_em).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</span>{h.ocultoHistorico&&<strong className="text-xs text-amber-600">Retirado das opções de recuperação</strong>}</span>
+    <span className="flex-1">Registro: {h.data_plantao||'Sem data'} · {h.turno||'Turno não informado'}<span className="block text-xs text-muted-foreground">{h.hospital||'Hospital não informado'}{h.salvo_em?' · salvo em '+new Date(h.salvo_em).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</span>{h.saps3Justificativas?.map(j=><span key={j.id} className="mt-1 block text-xs"><b>SAPS 3 · {j.profissional}</b> · {new Date(j.dataHora).toLocaleString('pt-BR',{timeZone:'America/Belem'})}<span className="block whitespace-pre-wrap">{j.texto}</span></span>)}{h.ocultoHistorico&&<strong className="text-xs text-amber-600">Retirado das opções de recuperação</strong>}</span>
    </label>)}</div>
   </details>)}</div>
   {!items.length&&<p>Nenhum paciente no histórico deste leito.</p>}
@@ -50,4 +52,3 @@ export default function HistoricoLeito(){
   {busy&&<p>Processando...</p>}{error&&<p role="alert" className="text-red-600">{error}</p>}
  </main>
 }
-

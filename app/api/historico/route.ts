@@ -66,7 +66,7 @@ export async function GET(req:NextRequest){
     const chave = chavePaciente(linha.dados || {}) || 'registro:' + linha.id
     if (!unicos.has(chave)) unicos.set(chave, linha)
   }
-  return NextResponse.json(Array.from(unicos.values()).map(({dados,...item}: any)=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),prontuario:String(dados?.prontuario||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
+  return NextResponse.json(Array.from(unicos.values()).map(({dados,...item}: any)=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,saps3Justificativas:Array.isArray(dados?.saps3Justificativas)?dados.saps3Justificativas:[],idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),prontuario:String(dados?.prontuario||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
 }
 export async function POST(req:Request){
@@ -118,4 +118,3 @@ export async function PATCH(req:NextRequest){
   return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha ao alterar histórico'},{status:500})}
 }
-

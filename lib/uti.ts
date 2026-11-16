@@ -150,7 +150,10 @@ export type PediatriaPAT = { appearance:string; breathing:string; circulation:st
 export type PediatriaVacina = { nome:string; idade:string; status:'confirmada'|'atrasada'|'nao_aplicada'|'nao_informada' }
 export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:string; concentracaoMgMl:string; volumeFinalMl:string; diluente:string; tempoMin:string; resultadoMl:string; observacoes:string; doseMg?:string; ampolaMl?:string; concentracaoFinalMgMl?:string; via?:string; perfilId?:string; apresentacaoId?:string }
 
+export type JustificativaSaps3 = { id: string; profissional: string; texto: string; dataHora: string; acao: 'salvar' | 'limpar' | 'sair' }
+
 export type LeitoState = {
+  saps3Justificativas?: JustificativaSaps3[]
  pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
  pediatricPAT?: PediatriaPAT
   pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; prematuridadeSemanas?:string; prematuridadeMotivo?:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string }
@@ -1118,9 +1121,3 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
-
-
-
-
-
-

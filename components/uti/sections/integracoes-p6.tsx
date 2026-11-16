@@ -69,9 +69,9 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
   <details className="mt-2 rounded border p-2">
-   <summary className="cursor-pointer font-semibold">Importar dispositivos</summary>
+   <summary data-p6-import className="cursor-pointer font-semibold">Importar dispositivos</summary>
    <textarea className={inp} aria-label="Texto dos dispositivos" value={textoImportado} onChange={e=>setTextoImportado(e.target.value)} placeholder="AVP em MSD 15/11; SNG 14/11" />
-   <button type="button" className="rounded border px-2 py-1" onClick={()=>setRevisaoImportada(lerDispositivos(textoImportado,hoje))}>Separar para revisão</button>
+   <button data-p6-import type="button" className="rounded border px-2 py-1" onClick={()=>setRevisaoImportada(lerDispositivos(textoImportado,hoje))}>Separar para revisão</button>
    {revisaoImportada.map(item=><div key={item.id} className="mt-2 grid gap-1 sm:grid-cols-4">
     <Campo nome="Dispositivo" valor={item.nome} onChange={nome=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,nome}:r))}/>
     <Campo nome="Data" type="date" valor={item.data} onChange={data=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,data}:r))}/>
@@ -148,4 +148,3 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <p className="text-[10px] text-muted-foreground">KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
  </div>
 }
-
