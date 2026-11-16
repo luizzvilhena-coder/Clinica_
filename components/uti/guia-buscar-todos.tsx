@@ -1321,6 +1321,16 @@ export function GuiaBuscarTodos({
           font-size: 9px !important;
           line-height: 1.26 !important;
         }
+        /* Mesmo contexto e colunas do tópico central, com filhos que podem encolher. */
+        .p6-resumo-topicos-dialog .p6-ir-espelho,
+        .p6-resumo-topicos-dialog .p6-ir-espelho :is(.grid, .flex, section, fieldset, label) {
+          min-width: 0;
+          max-width: 100%;
+          box-sizing: border-box;
+        }
+        .p6-resumo-topicos-dialog .p6-ir-espelho .grid > * { min-width: 0; max-width: 100%; }
+        .p6-resumo-topicos-dialog .p6-ir-espelho :is(input, select, textarea) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+        .p6-resumo-topicos-dialog .p6-ir-espelho .p6-hydration-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         /* Conteúdo clínico preserva rótulos e tipografia dos tópicos centrais. */
         /* O corpo do resumo recebe uma única vez o zoom global do P6. */
         .p6-resumo-topicos-dialog .p6-shortcut-content {
@@ -1372,7 +1382,7 @@ export function GuiaBuscarTodos({
           </div>
 
         </header>
-        <div className="p6-resumo-topicos-body min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24" style={{zoom:`${escala}%`,width:`${10000/escala}%`}}>
+        <div className="p6-resumo-topicos-body min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24" style={{zoom:`${escala}%`,width:`${10000/escala}%`}}>
           {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
             {topics.map((t, i) => (
               <button
@@ -1473,7 +1483,7 @@ export function GuiaBuscarTodos({
   {previa.split(/\s*·\s*/).filter(Boolean).map((parte,i)=><span key={i} className={"inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-tight "+(i%4===0?"border-sky-300 bg-sky-100 text-sky-900":i%4===1?"border-emerald-300 bg-emerald-100 text-emerald-900":i%4===2?"border-violet-300 bg-violet-100 text-violet-900":"border-amber-300 bg-amber-100 text-amber-900")}>{parte}</span>)}
 </div>
                         </summary>
-                        {s && (topico.id!=='prescricao' || leitoExpandido===n) && <div className="p6-shortcut-content p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
+                        {s && (topico.id!=='prescricao' || leitoExpandido===n) && <div className="p6-nextpep-shell p6-shortcut-content p6-ir-espelho mt-1 min-w-0 w-full [&_.p6-clinical-section]:w-full">{renderEspelho(n, s)}</div>}
                       </details>
                     </article>
                   );
