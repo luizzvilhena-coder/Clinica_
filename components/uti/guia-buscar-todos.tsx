@@ -1276,8 +1276,6 @@ export function GuiaBuscarTodos({
            As transformações de maiúsculas são exclusivamente visuais. */
         .p6-resumo-topicos-dialog {
           font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-          font-size: var(--p6-rt-text, 10px);
-          line-height: 1.25;
           -webkit-text-size-adjust: 100%;
           text-size-adjust: 100%;
         }
@@ -1323,17 +1321,8 @@ export function GuiaBuscarTodos({
           font-size: 9px !important;
           line-height: 1.26 !important;
         }
-        .p6-resumo-topicos-dialog [data-guia-topico] > div > h3,
-        .p6-resumo-topicos-dialog [data-guia-topico] h4 {
-          text-transform: uppercase;
-        }
-        .p6-resumo-topicos-dialog .p6-ir-espelho :is(label,button,summary) {
-          text-transform: uppercase;
-        }
-        /* Portal fora do shell: trava os tamanhos-base e aplica o mesmo zoom do app
-           ao conteúdo inteiro, evitando que títulos internos mantenham fontes gigantes. */
-        /* O corpo do resumo já recebe o zoom global do P6. Os componentes espelhados
-           mantêm a tipografia original dos tópicos centrais, sem uma segunda escala. */
+        /* Conteúdo clínico preserva rótulos e tipografia dos tópicos centrais. */
+        /* O corpo do resumo recebe uma única vez o zoom global do P6. */
         .p6-resumo-topicos-dialog .p6-shortcut-content {
           width: 100% !important;
           max-width: none !important;

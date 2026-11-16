@@ -549,7 +549,7 @@ export function Painel() {
     const dark = savedTheme === 'dark'
     setDarkMode(dark)
     // O zoom inicial acompanha o dispositivo, sem herdar um valor antigo.
-    setEscala(window.matchMedia('(max-width: 639px)').matches ? 60 : /Android|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1023px)').matches ? 80 : 100)
+    setEscala(window.matchMedia('(max-width: 639px)').matches ? 60 : /Android|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1023px)').matches ? 80 : 90)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
     return () => { active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
