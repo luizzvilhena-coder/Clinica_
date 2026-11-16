@@ -77,6 +77,7 @@ const DESTINOS = [
   ['prescManualP6','Prescrição — item em texto'],
   ['pendOutrasTexto','Pendência — texto'],
   ['pendenciasP6','Lista de pendências'],
+  ['problemasAtivosP6','Lista de problemas ativos'],
   ['condutasP6','Conduta / procedimento'],
   ['metasP6','Meta / objetivo'],
   ['desfechoP6','Desfecho'],
@@ -96,8 +97,10 @@ const BLOCOS = [
   ['Pareceres', ['avaliacaoEspecialistaP6']],
   ['Drogas vasoativas', ['vasoativoP6','dvaSituacaoP6']],
   ['Sedação', ['sedativoP6','sedacaoSituacaoP6']],
+  ['Dispositivos', ['dispositivoAtivoP6','dispositivoRetiradoP6']],
   ['Dieta e profilaxias', ['dietaVia','dietaTipo','dietaVazao','tevTxt','lamgTxt']],
   ['Antibióticos', ['atbAtualP6','atbPrevioP6']],
+  ['Problemas ativos', ['problemasAtivosP6']],
   ['Condutas', ['condutasP6']],
   ['Metas', ['metasP6']],
   ['Pendências', ['pendenciasP6','pendOutrasTexto']],
@@ -270,6 +273,13 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     }
     if (key==='laboratorioDatadoP6') {
       if(date)next.labHistory=mesclarLaboratorioDatado(next.labHistory||[],date,value)
+      continue
+    }
+    if (key==='problemasAtivosP6') {
+      const atuais=next.p6Problemas||[]
+      const itens=new Map(value.split(/[\n;]+/).map(x=>x.trim().replace(/^(?:[-–—•]|\d+[.)])\s+/,'')).filter(Boolean).map(x=>[norm(x),x]))
+      const novos=[...itens].filter(([chave])=>!atuais.some(x=>norm(x.nome)===chave)).map(([,nome])=>({id:novoId(),nome,detalhe:'',status:'Ativo'}))
+      if(novos.length)next.p6Problemas=[...atuais,...novos]
       continue
     }
     if (key==='pendenciasP6') {
@@ -887,7 +897,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
           const campo=labels[row.destino]||row.campo
           const contexto=[row.local,row.tipoImagem,row.especialidade,row.data?.split('-').reverse().join('/')].filter(Boolean).join(' · ')
           const inf=['vasoativoP6','sedativoP6'].includes(row.destino)?lerInfusaoImportada(row.destino,row.valor,row):null
-          const temData=['laboratorioDatadoP6','admissaoImportadaP6','culturasP6','exameImagemP6','avaliacaoEspecialistaP6','exameFisicoP6'].includes(row.destino)
+          const temData=['laboratorioDatadoP6','admissaoImportadaP6','culturasP6','exameImagemP6','avaliacaoEspecialistaP6','exameFisicoP6','dispositivoAtivoP6','dispositivoRetiradoP6','atbAtualP6','atbPrevioP6'].includes(row.destino)
           return <div key={row.id} className="space-y-2 rounded border bg-background p-2">
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 size-4 shrink-0" checked={row.incluir} disabled={row.destino==='semDestino'} onChange={e=>patch(row.id,{incluir:e.target.checked})}/>

@@ -122,7 +122,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const bruto=text.replace(/\u00a0/g,' ')
+  const bruto=text.replace(/\u00a0/g,' ').replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
   const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
   const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''

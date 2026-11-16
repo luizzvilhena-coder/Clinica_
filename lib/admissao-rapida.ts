@@ -32,11 +32,12 @@ const titulos: Record<string, string> = {
   cd:'condutasP6', 'c.d':'condutasP6', conduta:'condutasP6', condutas:'condutasP6',
   evolucao:'evolucaoRascunhoP6', 'evolucao clinica':'evolucaoRascunhoP6', 'evolucao diaria':'evolucaoRascunhoP6',
   'evolucao sala vermelha':'evolucaoRascunhoP6', 'evolucao da sala vermelha':'evolucaoRascunhoP6',
-  'atb em uso':'atbAtualP6', 'atb atual':'atbAtualP6', 'atb previo':'atbPrevioP6', 'atb previos':'atbPrevioP6',
+  atb:'atbAtualP6', 'atb em uso':'atbAtualP6', 'atb atual':'atbAtualP6', 'atb previo':'atbPrevioP6', 'atb previos':'atbPrevioP6', 'atbs previos':'atbPrevioP6',
+  dispositivos:'grupo-dispositivos', 'dispositivos em uso':'grupo-dispositivos',
   'exames complementares':'semDestino', 'procedencia':'semDestino',
   'reconciliacao medicamentosa':'reconciliacaoMedicamentosa',
   'conciliacao medicamentosa':'reconciliacaoMedicamentosa',
-  'problema ativo':'semDestino', 'problemas ativos':'semDestino',
+  'problema ativo':'problemasAtivosP6', 'problemas ativos':'problemasAtivosP6',
   lab:'laboratorio', labs:'laboratorio', laboratorio:'laboratorio', laboratorios:'laboratorio', 'exames laboratoriais':'laboratorio',
   imagem:'imagens', imagens:'imagens', 'exame de imagem':'imagens', 'exames de imagem':'imagens',
   avaliacao:'especialistas', avaliacoes:'especialistas', parecer:'especialistas', pareceres:'especialistas',
@@ -55,6 +56,7 @@ const especialidades: Record<string, string> = {
   nefro:'Nefrologia', nefrologia:'Nefrologia', cardio:'Cardiologia', cardiologia:'Cardiologia',
   neuro:'Neurologia', neurologia:'Neurologia', neurocirurgia:'Neurocirurgia', infecto:'Infectologia', infectologia:'Infectologia',
   pneumo:'Pneumologia', pneumologia:'Pneumologia', cirurgia:'Cirurgia Geral', 'cirurgia geral':'Cirurgia Geral',
+  cirurgica:'Cirurgia Geral', cirugica:'Cirurgia Geral',
   vascular:'Vascular', 'cirurgia vascular':'Vascular', 'cirurgia toracica':'Cirurgia Torácica',
   uro:'Urologia', urologia:'Urologia', ortopedia:'Ortopedia', hematologia:'Hematologia', oncologia:'Oncologia',
   gastroenterologia:'Gastroenterologia', endocrinologia:'Endocrinologia', psiquiatria:'Psiquiatria',
@@ -68,6 +70,8 @@ const identidade = new Set(['nomeCompleto','dataNascimento','admissaoHospital','
 const inlineIdentidade = /[ \t|;]+(?=(?:D\.?N\.?|DHI|DIH|nasc(?:imento)?\.?|data de nascimento|prontu[aá]rio|registro|sexo|idade|peso|nome(?: completo)?(?: do paciente)?|paciente|HD|diagn[oó]stico)[ \t]*[:：=])/i
 const inlineProfilaxia = /[;|]+\s*(?=(?:TEV|LAMG)\s*[:：=–—-])/i
 const recebemData = new Set(['admissao','laboratorio','imagens','imagem','parecer','exameFisicoP6','culturasP6','grupo-culturas','especialistas'])
+const titulosEspacados = new Map(Object.keys(titulos).map(titulo=>[titulo.replace(/\s+/g,''),titulo]))
+const setorComData = /^(CTI|UTI(?: ADULTO)?|SV|SA|SALA VERMELHA|SALA AMARELA|ENFERMARIA)\s*[:–—-]?\s*\(?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)?(?:\s+(\d{1,2}:\d{2})(?:\s*(?:h|horas?))?)?\s*(?::|[-–—]|$)\s*([\s\S]*)$/i
 
 function dataISO(texto: string, ano: number) {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
@@ -82,7 +86,8 @@ function dataISO(texto: string, ano: number) {
 }
 
 function reconhecerTitulo(titulo: string): { destino: string; detalhe?: string } | null {
-  const chave = norm(titulo.replace(/\.$/,''))
+  const normalizado = norm(titulo.replace(/\.$/,''))
+  const chave = /^(?:[a-z] )+[a-z]$/.test(normalizado)?titulosEspacados.get(normalizado.replaceAll(' ',''))||normalizado:normalizado
   if (Object.hasOwn(titulos,chave)) return { destino:titulos[chave] }
   const esp = especialidades[chave.replace(/^(?:avaliacao|parecer|especialidade|especialista)(?:\s+(?:de|da|do))?\s+/,'')]
   if (esp) return { destino:'parecer', detalhe:esp }
@@ -94,7 +99,7 @@ function reconhecerTitulo(titulo: string): { destino: string; detalhe?: string }
 }
 
 function lerCabecalho(linha: string, ano: number) {
-  const simples = linha.replace(prefixo,'').trim()
+  const simples = linha.replace(prefixo,'').replace(/^nota\s*:\s*(?=atbs?\s+pr[eé]vios?\b)/i,'').trim()
   if(!simples)return null
   const bracket = /^\[([^\]]{1,110})\](.*)$/.exec(simples)
   const ponto = /^(H\.?D\.?A|H\.?D|E\.?F|C\.?D|LAB)\.[ \t]+(.*)$/i.exec(simples)
@@ -140,6 +145,15 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
     saida.push({destino,valor:valor.trim(),evidencia:texto.slice(inicio,fim).trim(),inicio,fim,...extra})
   }
   const cadastrar=(destino:string,valor:string,inicio:number,fim:number)=>{
+    if(destino==='nomeCompleto'){
+      const m=/^(.+?)\s*\(\s*(\d{1,2}[/.]\d{1,2}[/.]\d{2,4}|\d{4}-\d{2}-\d{2})\s*\)\s*(?:,?\s*(\d{1,3})\s+anos?)?\s*$/i.exec(valor)
+      if(m){
+        adicionar(destino,m[1],inicio,fim)
+        cadastrar('dataNascimento',m[2],inicio,fim)
+        if(m[3])adicionar('idade',m[3],inicio,fim)
+        return
+      }
+    }
     if(destino==='dataNascimento'||destino==='admissaoHospital'){
       const m=dataCabecalho.exec(valor)
       const data=m&&(destino==='admissaoHospital'||m[1].includes('-')||m[1].split(/[/.]/).length===3)?dataISO(m[1],ano):''
@@ -174,6 +188,11 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       continue
     }
     if(c.destino==='admissao'){
+      const setor=setorComData.exec(corpo)
+      if(setor){
+        add('admissaoImportadaP6',setor[3]?[setor[3],setor[4]].filter(Boolean).join(' — '):setor[4],{local:localAdmissao(setor[1]),data:dataISO(setor[2],ano)})
+        continue
+      }
       const local=localAdmissao(c.titulo)
       if(c.data&&norm(c.titulo)==='sv'&&(!corpo||/^\(?\d{1,2}:\d{2}(?:[ \t]*(?:h|horas?))?\)?$/i.test(corpo))){
         add('admissaoSetor',c.data)
@@ -192,6 +211,18 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       for(const b of blocos){
         const valores=Object.keys(b.values).length>0
         add(valores?(b.date?'laboratorioDatadoP6':'outrosLaboratorios'):'semDestino',b.text,{data:b.date})
+      }
+      continue
+    }
+    if(c.destino==='atbAtualP6'||c.destino==='atbPrevioP6'||c.destino==='grupo-dispositivos'){
+      const destino=c.destino==='grupo-dispositivos'?'dispositivoAtivoP6':c.destino
+      for(const bruto of corpo.split(/[;|\n]+/)){
+        const valor=bruto.trim()
+        if(!valor||valor==='/')continue
+        const data=/\(\s*(?:D\s*\.?\s*I\.?\s*:\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)/i.exec(valor)
+        const iso=data?dataISO(data[1],ano):''
+        const texto=iso?valor.replace(data![0],'').trim():valor
+        add(destino,destino==='atbAtualP6'||destino==='atbPrevioP6'?texto.replace(/\bcefrtiaxona\b/i,'Ceftriaxona'):texto,{data:iso})
       }
       continue
     }
