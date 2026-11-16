@@ -1342,7 +1342,7 @@ export function GuiaBuscarTodos({
         role="dialog"
         aria-modal="true"
         aria-label="Resumo por tópico em todos os leitos"
-        className="p6-shortcut-panel p6-resumo-topicos-dialog relative flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
+        className="p6-resumo-topicos-dialog relative flex h-[calc(100dvh-0.75rem)] max-h-[calc(100dvh-0.75rem)] w-[calc(100vw-0.75rem)] max-w-none flex-col overflow-hidden rounded-xl border border-primary/30 bg-card shadow-2xl"
         style={{
           width: "calc(100vw - 0.75rem)",
           height: "calc(100dvh - 0.75rem)",
