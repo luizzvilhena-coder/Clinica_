@@ -1,4 +1,5 @@
 'use client'
+import { nomeSetorP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
@@ -185,7 +186,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
  const posPcr=!!s.probOverride?.pospcr
  const posPcrData=s.pcrData?dataExt(s.pcrData):''
  const posPcrLinha=posPcr?['Pós-PCR',posPcrData?'em '+posPcrData:'',s.pcrHora?'às '+s.pcrHora:'',s.pcrCiclos?'· '+s.pcrCiclos+' ciclos':''].filter(Boolean).join(' '):''
- return `<section class="leito"><h2>Leito ${String(n).padStart(2,'0')}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
+ return `<section class="leito"><h2>Leito ${rotuloLeitoP6(setor,n)}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria,posPcr?'Pós-PCR'+(posPcrData?' · '+posPcrData:''):''].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
  <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}${posPcrLinha?`<b>Pós-PCR</b><p>${e(posPcrLinha)}</p>`:''}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
  <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p>${vitais.length?`<b>Sinais vitais do leito</b>${ul(vitais)}`:''}<b>Sinais vitais</b><p>TABELA MANUAL</p></div>
@@ -195,7 +196,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
 }
 export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
 export async function montarPassagem(hoje:string,setor:string,premium=false,editavel=false):Promise<PassagemEditavel>{
- const resposta=await fetch('/api/leito?todos=1',{cache:'no-store'})
+ const resposta=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
  if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')
  const payload=await resposta.json()
  if(!Array.isArray(payload.leitos))throw new Error('Lista de leitos indisponível no banco.')
@@ -215,11 +216,11 @@ export async function montarPassagem(hoje:string,setor:string,premium=false,edit
     }
     return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
    })
-   return {title:('Leito '+String(i+1).padStart(2,'0')+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
+   return {title:('Leito '+rotuloLeitoP6(setor,i+1)+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
   }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
   return beds
 }
-export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+setor.toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}
+export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=false}:{plantao:Plantao;hoje:string;hospital:string;setor:string;premium?:boolean}){
  const gerar=async()=>{
   try{

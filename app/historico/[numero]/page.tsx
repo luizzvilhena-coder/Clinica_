@@ -1,4 +1,5 @@
 'use client'
+import { rotaSetor, setorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
 import {useEffect,useState} from 'react'
 import {useParams} from 'next/navigation'
 import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
@@ -8,23 +9,26 @@ type Item={saps3Justificativas?:JustificativaSaps3[];id:string;nomeCompleto:stri
 export default function HistoricoLeito(){
  const params=useParams()
  const numero=Number(params.numero)
+ const [setor,setSetor]=useState<string|null>(null)
+ useEffect(()=>setSetor(setorP6(new URLSearchParams(window.location.search).get('setor'))??'UTI'),[])
  const [items,setItems]=useState<Item[]>([])
  const pacientes=agruparPacientesHistorico(items)
  const [selected,setSelected]=useState<string[]>([])
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
- const load=async()=>{const r=await fetch('/api/historico?numero='+numero+'&admin=1',{cache:'no-store'});if(!r.ok)throw Error('Não foi possível consultar histórico');setItems(await r.json())}
- useEffect(()=>{if(Number.isInteger(numero)&&numero>=1&&numero<=10)void load().catch(e=>setError(String(e)))},[numero])
+ const load=async()=>{if(!setor)return;const r=await fetch(rotaSetor('/api/historico?numero='+numero+'&admin=1',setor),{cache:'no-store'});if(!r.ok)throw Error('Não foi possível consultar histórico');setItems(await r.json())}
+ useEffect(()=>{if(setor&&Number.isInteger(numero)&&numero>=1&&numero<=10)void load().catch(e=>setError(String(e)))},[numero,setor])
  const act=async(action:'hide'|'delete'|'restore')=>{
+  if(!setor)return
   if(!selected.length)return
   const password=window.prompt('Informe a senha de entrada do Clínica P6')
   if(password===null)return
   const label=action==='delete'?'APAGAR PERMANENTEMENTE':action==='hide'?'retirar das opções de recuperação':'restaurar nas opções de recuperação'
-  if(!window.confirm('Deseja '+label+' '+selected.length+' registro(s) do leito '+numero+'?'+(action==='delete'?' Esta ação não poderá ser desfeita.':'')))return
+  if(!window.confirm('Deseja '+label+' '+selected.length+' registro(s) do leito '+rotuloLeitoP6(setor,numero)+'?'+(action==='delete'?' Esta ação não poderá ser desfeita.':'')))return
   setBusy(true);setError('')
   try{
    for(const id of selected){
-    const r=await fetch('/api/historico',{method:action==='delete'?'DELETE':'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({numero,id,password,ocultar:action==='hide'})})
+    const r=await fetch(rotaSetor('/api/historico',setor),{method:action==='delete'?'DELETE':'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({numero,id,password,ocultar:action==='hide'})})
     if(!r.ok){const data=await r.json().catch(()=>({}));throw Error(data.error||'Operação não realizada')}
    }
    setSelected([]);await load()
@@ -33,8 +37,8 @@ export default function HistoricoLeito(){
  }
  if(!Number.isInteger(numero)||numero<1||numero>10)return <main className="p-5">Leito inválido</main>
  return <main className="mx-auto max-w-3xl space-y-4 p-4 text-foreground">
-  <a href="/" className="inline-block rounded border px-3 py-2 text-sm">← Voltar ao painel</a>
-  <h1 className="text-xl font-bold">Histórico do Leito {String(numero).padStart(2,'0')}</h1>
+  <a href={setor?rotaSetor("/",setor):"/"} className="inline-block rounded border px-3 py-2 text-sm">← Voltar ao painel</a>
+  <h1 className="text-xl font-bold">Histórico do Leito {setor?rotuloLeitoP6(setor,numero):''}</h1>
   <p className="text-sm text-muted-foreground">Cada paciente aparece uma vez quando nome completo e nascimento conferem. Abra o paciente para ver suas versões. As ações abaixo afetam somente os registros selecionados.</p>
   <div className="space-y-2">{pacientes.map(grupo=><details key={grupo.chave} className="rounded-lg border p-3">
    <summary className="cursor-pointer text-sm font-semibold">{grupo.paciente.nomeCompleto||grupo.paciente.iniciais||'Paciente sem nome'}<span className="block text-xs font-normal text-muted-foreground">Nascimento: {grupo.paciente.dataNascimento||'Não informado'} · {grupo.versoes.length} versão(ões)</span></summary>

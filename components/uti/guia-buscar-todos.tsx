@@ -1,4 +1,5 @@
 "use client";
+import { rotaSetor, rotuloLeitoP6 } from "@/lib/setores-p6";
 
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
@@ -364,6 +365,7 @@ export function GuiaBuscarTodos({
   hospital = "",
   profissional = "",
   escala = 100,
+  setor = "UTI",
 }: {
   aberta: boolean;
   onFechar: () => void;
@@ -373,6 +375,7 @@ export function GuiaBuscarTodos({
   hospital?: string;
   profissional?: string;
   escala?: number;
+  setor?: string;
 }) {
   const [dados, setDados] = useState<Record<number, LeitoState>>(estados),
     [topico, setTopico] = useState<Topic>(TOPICS[0]),
@@ -514,7 +517,7 @@ export function GuiaBuscarTodos({
     const revisaoAoIniciar = revisaoLocalRef.current;
     setCarregando(true);
     setErro("");
-    fetch("/api/leito?todos=1", { cache: "no-store" })
+    fetch(rotaSetor("/api/leito?todos=1",setor), { cache: "no-store" })
       .then(async (r) => {
         if (!r.ok) throw Error("Não foi possível carregar os leitos");
         return await r.json();
@@ -580,7 +583,7 @@ export function GuiaBuscarTodos({
       const limite=Date.now()+18000
       while(Date.now()<limite){
         try{
-          const resposta=await fetch('/api/leito?numero='+n,{cache:'no-store'})
+          const resposta=await fetch(rotaSetor('/api/leito?numero='+n,setor),{cache:'no-store'})
           if(resposta.ok){
             const banco=await resposta.json()
             if(banco?.dados&&confere(banco.dados as LeitoState))return true
@@ -1442,7 +1445,7 @@ export function GuiaBuscarTodos({
                   </span>
                 </h3>
                 <span className="text-[9px] text-muted-foreground">
-                  {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{String(leitoFoco).padStart(2, "0")} · Componentes originais do P6
+                  {modoNavegacao === "leitos" ? "Navegando leitos · " : "Leito em foco: "}{rotuloLeitoP6(setor,leitoFoco)} · Componentes originais do P6
                 </span>
               </div>
               <div data-guia-topico={topico.id} className={topico.id==='prescricao'?'grid grid-cols-1 gap-2 md:grid-cols-2':'grid grid-cols-1 gap-1.5'}>
@@ -1474,14 +1477,14 @@ export function GuiaBuscarTodos({
                       }
                     >
                       <div className="p6-ir-leito-cabecalho">
-                        <span className="p6-ir-leito-numero-esquerda" aria-label={`Leito ${String(n).padStart(2, "0")}`}>
-                          {String(n).padStart(2, "0")}
+                        <span className="p6-ir-leito-numero-esquerda" aria-label={`Leito ${rotuloLeitoP6(setor,n)}`}>
+                          {rotuloLeitoP6(setor,n)}
                         </span>
                         <h4 className="mb-1 truncate rounded-sm border-b border-current/20 bg-background/75 px-1 py-1 text-xs font-extrabold uppercase tracking-wide sm:text-sm">
                           {s?.nomeCompleto || s?.iniciais || "Leito livre"}
                         </h4>
                         <span className="p6-ir-leito-numero-direita" aria-hidden="true">
-                          {String(n).padStart(2, "0")}
+                          {rotuloLeitoP6(setor,n)}
                         </span>
                       </div>
                       <details key={topico.id+'-'+n} open={leitoExpandido===n} className="min-w-0">

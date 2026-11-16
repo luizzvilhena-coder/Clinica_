@@ -1,4 +1,5 @@
 'use client'
+import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
 
 import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, infusaoAtiva, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
@@ -239,22 +240,22 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   return concordancia(sections.join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:') + '.',s.sexo)
 }
 
-export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number) {
-  downloadTextPdf('evolucao-modelo-corrido-leito-'+numero+'-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+String(numero).padStart(2,'0'),[
-    {heading:'LEITO '+String(numero).padStart(2,'0')+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data)]},
+export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number, setor='UTI') {
+  downloadTextPdf('evolucao-modelo-corrido-leito-'+rotuloLeitoP6(setor,numero)+'-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+rotuloLeitoP6(setor,numero),[
+    {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data)]},
   ])
 }
 
-export function EvolucaoPlantaoButton({ plantao, states, premium }: { plantao: Plantao; states: Record<number,LeitoState>; premium: boolean }) {
+export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }: { plantao: Plantao; states: Record<number,LeitoState>; premium: boolean; setor?:string }) {
   const gerar = () => {
     const sections=Array.from({length:10},(_,index)=>{
       const numero=index+1
-      const data=states[numero]||loadLeito(numero)?.data
+      const data=states[numero]||loadLeito(numero,setor)?.data
       if(!data||!String(data.nomeCompleto||data.iniciais||data.diag||'').trim())return null
-      return {heading:'LEITO '+String(numero).padStart(2,'0')+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
+      return {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
     }).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
-    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES UTI - '+(plantao.turno||'PLANTÃO'),sections)
+    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO'),sections)
   }
 
   if (!premium) return null
