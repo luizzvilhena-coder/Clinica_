@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {Activity,ChevronDown,ClipboardList,PenLine,PersonStanding} from 'lucide-react'
 import {ImportarRegistrosP6} from './importar-registros-p6'
 import {extrairHdaAdmissoes as extrair} from '@/lib/importar-hda-admissoes'
 import {plantaoAtual,formatarDataHoraRegistro} from '@/lib/plantao-atual'
@@ -252,13 +253,25 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  }
  const area='mt-1 block w-full rounded-md border bg-background p-2 text-sm'
  const botaoSalvar='rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 font-extrabold text-white shadow-md disabled:cursor-wait disabled:opacity-60'
+ const botaoSecao='flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm font-extrabold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+ const secoes=[
+  {id:'pediatrico',titulo:'ANTECEDENTES PEDIÁTRICOS',Icone:ClipboardList,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
+  {id:'hda',titulo:'HDA E ADMISSÕES',Icone:ClipboardList,normal:'border-sky-300 bg-sky-100 text-sky-950 hover:bg-sky-200 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900',ativa:'border-sky-800 bg-sky-800 text-white',mostrar:true},
+  {id:'exame',titulo:'EXAME FÍSICO',Icone:PersonStanding,normal:'border-blue-300 bg-blue-100 text-blue-950 hover:bg-blue-200 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100 dark:hover:bg-blue-900',ativa:'border-blue-800 bg-blue-800 text-white',mostrar:true},
+  {id:'crescimento',titulo:'CURVAS DE CRESCIMENTO',Icone:Activity,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
+  {id:'evolucao',titulo:'EVOLUÇÃO',Icone:PenLine,normal:'border-indigo-300 bg-indigo-100 text-indigo-950 hover:bg-indigo-200 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100 dark:hover:bg-indigo-900',ativa:'border-indigo-800 bg-indigo-800 text-white',mostrar:true},
+ ] as const
  return <div className="space-y-3 px-2 pb-2 text-sm">
-  <div className={'grid w-full gap-2 '+(pediatria?'grid-cols-2 sm:grid-cols-5':'grid-cols-3')} aria-label="Seções do prontuário">
-   {pediatria&&<button type="button" aria-pressed={aba==='pediatrico'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='pediatrico'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='pediatrico'?null:'pediatrico')}>ANTECEDENTES PEDIÁTRICOS</button>}
-   <button type="button" aria-pressed={aba==='hda'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='hda'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='hda'?null:'hda')}>HDA E ADMISSÕES</button>
-   <button type="button" aria-pressed={aba==='exame'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='exame'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='exame'?null:'exame')}>EXAME FÍSICO</button>
-   {pediatria&&<button type="button" aria-pressed={aba==='crescimento'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='crescimento'?'bg-primary text-primary-foreground':'')} onClick={()=>setAba(aba==='crescimento'?null:'crescimento')}>CURVAS DE CRESCIMENTO</button>}
-   <button type="button" aria-pressed={aba==='evolucao'} className={'min-h-12 min-w-0 flex-1 rounded-lg border px-4 py-3 text-sm font-extrabold '+(aba==='evolucao'?'bg-primary text-primary-foreground':'')} onClick={abrirEvolucao}>EVOLUÇÃO</button>
+  <div className="grid w-full grid-cols-1 gap-2" role="group" aria-label="Seções do prontuário">
+   {secoes.filter(secao=>secao.mostrar).map(({id,titulo,Icone,normal,ativa})=>{
+    const aberta=aba===id
+    return <button key={id} type="button" aria-pressed={aberta} className={botaoSecao+' '+(aberta?ativa:normal)}
+      onClick={id==='evolucao'?abrirEvolucao:()=>setAba(aberta?null:id)}>
+     <Icone size={20} aria-hidden="true" className="shrink-0" />
+     <span className="min-w-0 flex-1 break-words">{titulo}</span>
+     <ChevronDown size={16} aria-hidden="true" className={'shrink-0 transition-transform motion-reduce:transition-none'+(aberta?' rotate-180':'')} />
+    </button>
+   })}
   </div>
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
   {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
@@ -285,7 +298,3 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   {aviso&&<p role={erroSave?"alert":"status"} className={"rounded-md border p-2 text-sm font-bold "+(erroSave?"border-red-600 bg-red-50 text-red-800":"border-emerald-600/40 bg-emerald-50 text-emerald-900")}>{aviso}</p>}
  </div>
 }
-
-
-
-
