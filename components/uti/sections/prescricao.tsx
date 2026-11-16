@@ -12,7 +12,7 @@ import type { LeitoState } from '@/lib/uti'
 
 const destinosImportacao = {
   prescricao: 'Só prescrição', atb: 'Antibióticos', tev: 'Profilaxia TEV',
-  lamg: 'Profilaxia LAMG', dieta: 'Dieta', hidratacao: 'Hidratação EV',
+  lamg: 'Profilaxia LAMG', dieta: 'Dieta', hidratacao: 'Hidratação EV', agua: 'Água filtrada oral/gavagem',
   sedacao: 'Sedação', dva: 'Drogas vasoativas',
 } as const
 type DestinoImportacao = keyof typeof destinosImportacao
@@ -27,7 +27,7 @@ const reconhecerNome = (texto: string, nomes: readonly string[]) => [...nomes].s
 function separarPrescricao(texto: string): string[] {
   const nomes = [...MEDICAMENTOS, ...ANTIBIOTICOS, ...DVAS.map(d=>d.n), ...SEDATIVOS.map(d=>d.n),
     'Dieta', 'SF 0,9%', 'SF 0.9%', 'Soro fisiológico', 'Ringer lactato', 'Ringer',
-    'Hidratação EV', 'Hidratação venosa', 'Heparina', 'Enoxa', 'Clexane', 'Tramal', 'Nitroprussiato']
+    'Hidratação EV', 'Hidratação venosa', 'Água filtrada', 'SF', 'Heparina', 'Enoxa', 'Clexane', 'Tramal', 'Nitroprussiato']
   const alternativas = [...new Set(nomes.map(normalImportacao))].sort((a,b)=>b.length-a.length)
     .map(nome=>nome.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&')).join('|')
   const inicio = new RegExp('(?:^|\\s+)(?:'+alternativas+')(?=\\s|[:;,]|$)','g')
@@ -56,8 +56,9 @@ function sugerirDestino(texto: string): DestinoImportacao {
   if (reconhecerNome(texto, ANTIBIOTICOS)) return 'atb'
   if (/^(?:heparina|enoxaparina|clexane|enoxa)\b/.test(linha)) return 'tev'
   if (/^(?:omeprazol|pantoprazol)\b/.test(linha)) return 'lamg'
+  if (/^agua filtrada\b/.test(linha)) return 'agua'
   if (/^dieta\b/.test(linha)) return 'dieta'
-  if (/^(?:hidratacao (?:ev|venosa)|ringer(?: lactato)?|soro fisiologico|sf 0[,.]9)\b/.test(linha)) return 'hidratacao'
+  if (/^(?:hidratacao (?:ev|venosa)|ringer(?: lactato)?|soro fisiologico|sf)\b/.test(linha)) return 'hidratacao'
   if (reconhecerNome(texto, DVAS.flatMap(d=>[d.n,d.k,...(d.k==='nipride'?['nitroprussiato']:[])]))) return 'dva'
   if (/^(?:propofol|midazolam|fentanil|precedex|dexmedetomidina|cetamina|ketamina)\b/.test(linha)) return 'sedacao'
   return 'prescricao'
@@ -98,9 +99,50 @@ function aplicarItensImportados(st: LeitoState, itens: {texto:string;destino:Des
       const dieta = linha.replace(/^dieta\s*[:–-]?\s*/i,'').trim()
       if(dieta){next.dietaVia=/^zero\b/i.test(dieta)?'Zero':dieta;continue}
     }
-    if (destino==='hidratacao' && !next.hidroVia) {
-      const solucao = linha.replace(/^hidrata[cç][aã]o\s+(?:ev|venosa)\s*[:–-]?\s*/i,'').split(/\s+\d+\s*(?:ml|l)\b/i)[0].trim()
-      if (solucao) {next.hidroVia='venosa';next.hidroVenosaSol=solucao;next.hidroSol=solucao;continue}
+    if (destino==='hidratacao' || destino==='agua') {
+      const velocidade = linha.match(/(\d+(?:[.,]\d+)?)\s*m[lL]\s*(?:\/\s*|por\s+)?h(?:ora)?\b/i)?.[1] || ''
+      const volume = linha.match(/(\d+(?:[.,]\d+)?)\s*ml\b(?!\s*(?:\/\s*|por\s+)?h(?:ora)?\b)/i)?.[1] || ''
+      const horas = linha.match(/\b(\d+(?:[.,]\d+)?)\s*(?:h?\s*\/\s*\1\s*h|em\s+\1\s*(?:h|horas?)|h(?=\s+de\s+\1))/i)?.[1]
+        || linha.match(/(?:a cada|de)\s+(\d+(?:[.,]\d+)?)\s*(?:h|horas?)\b/i)?.[1] || ''
+      const h = Number(horas.replace(',','.'))
+      const total = volume && h>0 ? String(Number((Number(volume.replace(',','.'))*24/h).toFixed(2))) : ''
+      const oral = destino==='agua'
+      const temEv = next.hidroVia==='venosa'||next.hidroVia==='ambas'
+      const temOral = next.hidroVia==='oral_gavagem'||next.hidroVia==='ambas'
+      if ((oral && temOral) || (!oral && temEv)) { manuais.push(texto); continue }
+      if (oral) {
+        if (temEv) {
+          next.hidroVenosaSol=next.hidroSol
+          next.hidroVenosaVol=next.hidroVol
+          next.hidroVenosaMlH=next.hidroMlH
+          next.hidroVia='ambas'
+        } else {
+          next.hidroVia='oral_gavagem'
+          next.hidroSol='Água filtrada'
+          next.hidroDoseMl=volume
+          next.hidroIntervaloH=horas
+        }
+        next.hidroOralSol='Água filtrada'
+        next.hidroOralDoseMl=volume
+        next.hidroOralIntervaloH=horas
+      } else {
+        const solucao = linha.replace(/^hidrata[cç][aã]o\s+(?:ev|venosa)\s*[:–-]?\s*/i,'').split(/\s+\d+(?:[.,]\d+)?\s*ml\b/i)[0].trim()
+        if (!solucao) { manuais.push(texto); continue }
+        if (temOral) {
+          next.hidroOralSol=next.hidroSol
+          next.hidroOralDoseMl=next.hidroDoseMl
+          next.hidroOralIntervaloH=next.hidroIntervaloH
+          next.hidroVia='ambas'
+        } else next.hidroVia='venosa'
+        next.hidroSol=solucao
+        next.hidroVol=total
+        next.hidroMlH=velocidade
+        next.hidroVenosaSol=solucao
+        next.hidroVenosaVol=total
+        next.hidroVenosaMlH=velocidade
+        if (volume && !total) manuais.push(texto)
+      }
+      continue
     }
     if (destino==='dva') {
       const droga = DVAS.find(d=>reconhecerNome(linha,[d.n,d.k,...(d.k==='nipride'?['Nitroprussiato']:[])]))
