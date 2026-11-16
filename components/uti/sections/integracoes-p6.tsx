@@ -16,6 +16,31 @@ const grupos:Record<string,string[]> = {
  'Feridas e curativos':['Ferida operatória','Lesão por pressão','Ferida traumática','Queimadura','Enxerto cutâneo','Curativo simples','Curativo compressivo','Curativo por pressão negativa','Curativo de acesso vascular'],
  'Outros suportes':['Balão intra-aórtico','Impella','Marca-passo provisório','Marca-passo definitivo','Fixador externo','Órtese','Imobilização','Outro']
 }
+const normalizarDispositivo = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+function lerDispositivos(texto:string, hoje:string): Registro[] {
+ const aliases: Record<string,string> = {
+   'avp':'Acesso periférico', 'acesso venoso periferico':'Acesso periférico',
+   'cateter venoso central':'CVC', 'sonda vesical de demora':'SVD',
+   'sonda nasogastrica':'SNG', 'sonda nasoenteral':'SNE',
+   'tubo orotraqueal':'TOT', 'cateter duplo lumen':'Cateter de hemodiálise',
+   'cdl':'Cateter de hemodiálise', 'p ai':'Cateter arterial', 'pai':'Cateter arterial',
+ }
+ for(const nome of Object.values(grupos).flat()) aliases[normalizarDispositivo(nome)]=nome
+ const padrao=Object.keys(aliases).sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&')).join('|')
+ return texto.split(/[\n;|]+/).flatMap(bloco=>{
+   const normal=normalizarDispositivo(bloco)
+   const marcas=[...normal.matchAll(new RegExp('\\b(?:'+padrao+')\\b','g'))]
+   if(!marcas.length) return bloco.trim()?[{id:crypto.randomUUID(),nome:bloco.trim(),data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}]:[]
+   return marcas.map((m,i)=>{
+     const detalhe=bloco.slice(m.index!+m[0].length,marcas[i+1]?.index).trim()
+     const data=detalhe.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/)
+     const ano=data?.[3]?.length===2?'20'+data[3]:data?.[3]||hoje.slice(0,4)
+     const iso=data?ano+'-'+data[2].padStart(2,'0')+'-'+data[1].padStart(2,'0'):''
+     const dia=new Date(iso+'T00:00:00Z')
+     return {id:crypto.randomUUID(),nome:aliases[m[0]],data:Number.isFinite(dia.valueOf())&&dia.toISOString().slice(0,10)===iso?iso:'',local:detalhe.replace(data?.[0]||'','').replace(/^[\s,:–(-]+|[\s,;)/-]+$/g,''),debito:'',aspecto:'',revisao:'',justificativa:''}
+   })
+ })
+}
 const categoriaDoRegistro=(nome:string)=>Object.keys(grupos).find(grupo=>grupos[grupo].some(item=>{const termo=item.toLocaleLowerCase('pt-BR'),valor=nome.trim().toLocaleLowerCase('pt-BR');return valor===termo||valor.startsWith(termo+' ')||valor.startsWith(termo+' —')}))||'Outros suportes'
 const inp='w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs'
 const lbl='block text-[10px] text-muted-foreground mb-1'
@@ -32,6 +57,8 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
   const [grupo,setGrupo]=useState('Cateteres e acessos vasculares')
  const [nome,setNome]=useState('CVC')
  const [expandido,setExpandido]=useState('')
+ const [textoImportado,setTextoImportado]=useState('')
+ const [revisaoImportada,setRevisaoImportada]=useState<Registro[]>([])
  const registros=x.dispositivos||[]
  const ativos=registros.filter(r=>!r.retirado)
  const atualizar=(id:string,p:Partial<Registro>)=>patch({dispositivos:registros.map(r=>r.id===id?{...r,...p}:r)})
@@ -41,6 +68,26 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
+  <details className="mt-2 rounded border p-2">
+   <summary className="cursor-pointer font-semibold">Importar dispositivos</summary>
+   <textarea className={inp} aria-label="Texto dos dispositivos" value={textoImportado} onChange={e=>setTextoImportado(e.target.value)} placeholder="AVP em MSD 15/11; SNG 14/11" />
+   <button type="button" className="rounded border px-2 py-1" onClick={()=>setRevisaoImportada(lerDispositivos(textoImportado,hoje))}>Separar para revisão</button>
+   {revisaoImportada.map(item=><div key={item.id} className="mt-2 grid gap-1 sm:grid-cols-4">
+    <Campo nome="Dispositivo" valor={item.nome} onChange={nome=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,nome}:r))}/>
+    <Campo nome="Data" type="date" valor={item.data} onChange={data=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,data}:r))}/>
+    <Campo nome="Local / detalhe" valor={item.local} onChange={local=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,local}:r))}/>
+    <button type="button" onClick={()=>setRevisaoImportada(lista=>lista.filter(r=>r.id!==item.id))}>Retirar</button>
+   </div>)}
+   {!!revisaoImportada.length&&<button type="button" className="mt-2 rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>{
+     const novos=[...registros]
+     for(const item of revisaoImportada) {
+       if(item.nome.trim()&&!novos.some(r=>!r.retirado&&normalizarDispositivo(r.nome.trim())===normalizarDispositivo(item.nome.trim())&&r.data===item.data&&normalizarDispositivo(r.local.trim())===normalizarDispositivo(item.local.trim()))) novos.push(item)
+     }
+     patch({dispositivos:novos})
+     setTextoImportado('')
+     setRevisaoImportada([])
+   }}>Confirmar dispositivos revisados</button>}
+  </details>
   <div className="mt-2 grid grid-cols-2 items-end gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome(grupos[v]?.[0]||'')}}/>
   <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
