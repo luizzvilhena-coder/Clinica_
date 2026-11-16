@@ -46,6 +46,7 @@ const DESTINOS = [
   ['dataIctus','Data do ictus'],
   ['antecedentes','Antecedentes'],
   ['alergias','Alergias'],
+  ['reconciliacaoMedicamentosa','Reconciliação medicamentosa'],
   ['hdaP6','HDA'],
   ['admissaoRascunhoP6','Admissão — texto em rascunho'],
   ['admissaoImportadaP6','Admissão por setor'],
@@ -83,10 +84,10 @@ const DESTINOS = [
 ] as const
 const labels = Object.fromEntries(DESTINOS) as Record<string,string>
 const KEYS = new Set<string>(DESTINOS.map(([key])=>key))
-const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
+const CAMPOS_TEXTO = new Set(['antecedentes','alergias','reconciliacaoMedicamentosa','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
 const BLOCOS = [
-  ['Identificação', ['nomeCompleto','dataNascimento','idade','sexo','peso','prontuario','diag','diagSecundaria','cid','antecedentes','alergias','admissaoHospital','admissaoSetor','dataIctus']],
+  ['Identificação', ['nomeCompleto','dataNascimento','idade','sexo','peso','prontuario','diag','diagSecundaria','cid','antecedentes','alergias','reconciliacaoMedicamentosa','admissaoHospital','admissaoSetor','dataIctus']],
   ['HDA e admissões', ['hdaP6','admissaoImportadaP6','admissaoRascunhoP6']],
   ['Evolução e exame físico', ['evolucaoRascunhoP6','exameFisicoP6']],
   ['Laboratório', ['laboratorioDatadoP6','outrosLaboratorios']],

@@ -45,6 +45,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
       <div className="grid grid-cols-2 gap-1.5 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
         <Field label="Antecedentes pessoais"><TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
         <Field label="Alergias"><TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
+        <div className="col-span-2"><Field label="Reconciliação medicamentosa"><TextArea value={s.reconciliacaoMedicamentosa ?? ''} onChange={(reconciliacaoMedicamentosa) => set({ reconciliacaoMedicamentosa })} placeholder="Medicações, doses e horários de uso..." /></Field></div>
       </div>
     </div>
   )

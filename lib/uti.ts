@@ -200,6 +200,7 @@ export type LeitoState = {
   dataIctus: string
   antecedentes: string
   alergias: string
+  reconciliacaoMedicamentosa?: string
 
   dietaVia: string
   dietaTipo?: string
