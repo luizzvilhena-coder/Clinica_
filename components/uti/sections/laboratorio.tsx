@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { currentLab, LAB_FIELDS, previousLab, separarLaboratoriosPorData, type LabImportBlock } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, previousLab, parseLabText, separarLaboratoriosPorData, type LabImportBlock } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
@@ -67,7 +67,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     setBlocosImportados(blocos)
     setAviso(blocos.length===1&&!blocos[0].date?'A data não foi identificada. Informe-a e confirme o bloco.':`${blocos.length} bloco(s) separado(s). Confira as datas e salve cada bloco ou todos de uma vez.`)
   }
-  const editarBloco=(id:string,patch:Partial<LabImportBlock>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,values:patch.text!==undefined?currentLab({...s,outrosLaboratorios:patch.text} as LeitoState):b.values}:b))
+  const editarBloco=(id:string,patch:Partial<LabImportBlock>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,values:patch.text!==undefined?parseLabText(patch.text):b.values}:b))
   const salvarBloco=async(bloco:LabImportBlock)=>{
     if(!bloco.date){setAviso('Informe a data deste bloco antes de salvar.');return}
     const values=bloco.values||{}
@@ -200,5 +200,3 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
     </Section>
   )
 }
-
-

@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
-import {extrairHdaAdmissoes} from '@/lib/importar-hda-admissoes'
+import {extrairHdaAdmissoes,separarLaudosImagem} from '@/lib/importar-hda-admissoes'
 import {formatarTextoImportado} from '@/lib/formatar-texto-importado'
 import type {SectionProps} from '../types'
 
@@ -14,7 +14,17 @@ const campo='mt-1 block w-full min-w-0 rounded border bg-background p-2 text-sm'
 export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='completo'}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{modo?:'completo'|'imagem'|'especialista'}){
  const [aberto,setAberto]=useState(false),[original,setOriginal]=useState(''),[hda,setHda]=useState(''),[registros,setRegistros]=useState<Registro[]>([]),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false),[revisao,setRevisao]=useState(false),[outros,setOutros]=useState('')
  const separar=()=>{
-  const x=extrairHdaAdmissoes(original,Number(hoje.slice(0,4))||new Date().getFullYear())
+  const ano=Number(hoje.slice(0,4))||new Date().getFullYear()
+  if(modo==='imagem'){
+   const {imagens,restante}=separarLaudosImagem(original,ano)
+   const reconhecidos=imagens.map(a=>({...a,id:crypto.randomUUID(),destino:'imagem' as const}))
+   setRegistros(reconhecidos.length?reconhecidos:[{id:crypto.randomUUID(),destino:'imagem',nome:'',data:'',texto:original.trim()}])
+   setOutros(reconhecidos.length?restante:'')
+   setRevisao(true)
+   setAviso(reconhecidos.length?`${reconhecidos.length} exame(s) separado(s). Confira o título, a data e o laudo de cada um.`:'Nenhum título foi reconhecido. O texto está na revisão para você identificar o exame e, se necessário, separar outros registros.')
+   return
+  }
+  const x=extrairHdaAdmissoes(original,ano)
   if(!x){setAviso('Cole o texto para separar.');return}
   const itens:Registro[]=[...x.admissoes.map(a=>({id:crypto.randomUUID(),destino:'admissao' as const,nome:a.local,data:a.data,texto:formatarTextoImportado(a.texto)})),...x.imagens.map(a=>({...a,texto:formatarTextoImportado(a.texto),id:crypto.randomUUID(),destino:'imagem' as const})),...x.especialistas.map(a=>({...a,texto:formatarTextoImportado(a.texto),id:crypto.randomUUID(),destino:'especialista' as const}))]
   // O importador do prontuário é deliberadamente limitado a HDA e admissões.
@@ -27,7 +37,7 @@ export function ImportarRegistrosP6({update,confirmarSalvamento,hoje,modo='compl
  const editar=(id:string,patch:Partial<Registro>)=>setRegistros(v=>v.map(a=>a.id===id?{...a,...patch}:a))
  const salvar=async(selecao?:{ids:string[];hda:boolean})=>{
   if(salvando)return
-  const itens=registros.filter(a=>!selecao||selecao.ids.includes(a.id)).map(a=>({...a,nome:a.nome.trim(),texto:formatarTextoImportado(a.texto)})),textoHda=selecao&&!selecao.hda?'':formatarTextoImportado(hda)
+  const itens=registros.filter(a=>!selecao||selecao.ids.includes(a.id)).map(a=>({...a,nome:a.nome.trim(),texto:a.destino==='imagem'?a.texto.trim():formatarTextoImportado(a.texto)})),textoHda=selecao&&!selecao.hda?'':formatarTextoImportado(hda)
   if(itens.some(a=>!a.nome||!a.texto)){setAviso('Preencha o nome/setor e o texto de todos os registros, ou retire os blocos vazios.');return}
   if(!itens.length&&!textoHda){setAviso('Não há registros revisados para salvar.');return}
   setSalvando(true);setAviso('Salvando registros revisados...')

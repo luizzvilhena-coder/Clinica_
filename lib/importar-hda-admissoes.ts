@@ -46,3 +46,44 @@ export function extrairHdaAdmissoes(texto:string,ano=new Date().getFullYear()):I
  return out
 }
 
+/** Lê laudos no importador de imagem, preservando o texto de cada exame. */
+export function separarLaudosImagem(texto:string,ano=new Date().getFullYear()):{imagens:RegistroImportado[];restante:string} {
+ const raw=texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').trim()
+ const imagens:RegistroImportado[]=[]
+ const modalidade=String.raw`(?:ANGIO[- ]?(?:TC|RM)|ANGIOTOMOGRAFIA|TC|TOMOGRAFIA(?: COMPUTADORIZADA)?|RX|RAIO[- ]?X|RADIOGRAFIA|RM|RESSON[AÂ]NCIA(?: MAGN[EÉ]TICA)?|USG|US|ULTRASSOM|ULTRASSONOGRAFIA|ECOCARDIOGRAMA|ECOTT|ECOTE|DOPPLER|MAMOGRAFIA|CINTILOGRAFIA|PET[- /]?CT)`
+ const data=String.raw`\d{1,2}[ \t]*(?:[/.\-]|DO|DE)[ \t]*\d{1,2}(?:[ \t]*[/.\-][ \t]*(?:\d{4}|\d{2}))?(?!\d|[/.]\d)`
+ const dataEnvolvida=String.raw`[\[(]?[ \t]*(${data})[ \t]*[\])]?[ \t]*`
+ const inicio=String.raw`^[ \t]*(?:(?:[#>*•\-–—]|\d+[.)])[ \t]*)*`
+ const tituloExame=String.raw`${modalidade}(?![\p{L}\d])[^:\n;：]{0,100}?`
+ const comData=new RegExp(String.raw`(${inicio}|[;|][ \t]*|[ \t]+)(${tituloExame})[ \t]*(?:[:：–—-][ \t]*)?${dataEnvolvida}(?:[:：–—-]|(?=\n|$))`,'gimu')
+ const comDataNaLinha=new RegExp(String.raw`${inicio}(${tituloExame})[ \t]*(?:[:：–—-][ \t]*)?[\[(][ \t]*(${data})[ \t]*[\])][ \t]*(?:[:：–—-][ \t]*)?`,'gimu')
+ const dataPrimeiro=new RegExp(String.raw`${inicio}${dataEnvolvida}(?:[:：–—-][ \t]*)?(${tituloExame})(?:[ \t]*[:：–—][ \t]*|(?=\n|$))`,'gimu')
+ const semData=new RegExp(String.raw`${inicio}(${tituloExame})(?:[ \t]*[:：][ \t]*|[ \t]+[–—-][ \t]+|(?=\n|$))`,'gimu')
+ const dataProximaLinha=new RegExp(String.raw`^\n[ \t\n]*(?:DATA(?:[ \t]+DO[ \t]+EXAME)?[ \t]*[:：]?[ \t]*)?${dataEnvolvida}(?:[:：–—-][ \t]*|(?=\n|$))`,'iu')
+ const nomeExame=(v:string)=>v.trim().replace(/[ \t]+/g,' ')
+   .replace(/^TOMOGRAFIA(?: COMPUTADORIZADA)?\b/i,'TC')
+   .replace(/[ \t:：–—-]+$/,'')
+ const cabecalhos=[
+  ...Array.from(raw.matchAll(comData),m=>({inicio:m.index,fim:m.index+m[0].length,nome:nomeExame(m[2]),data:dataISO(m[3],ano)})),
+  ...Array.from(raw.matchAll(comDataNaLinha),m=>({inicio:m.index,fim:m.index+m[0].length,nome:nomeExame(m[1]),data:dataISO(m[2],ano)})),
+  ...Array.from(raw.matchAll(dataPrimeiro),m=>({inicio:m.index,fim:m.index+m[0].length,nome:nomeExame(m[2]),data:dataISO(m[1],ano)})),
+ ]
+ for(const m of raw.matchAll(semData)){
+  const fim=m.index+m[0].length
+  if(cabecalhos.some(h=>h.inicio<fim&&h.fim>m.index))continue
+  const dataAbaixo=dataProximaLinha.exec(raw.slice(fim))
+  cabecalhos.push({inicio:m.index,fim:fim+(dataAbaixo?.[0].length||0),nome:nomeExame(m[1]),data:dataISO(dataAbaixo?.[1]||'',ano)})
+ }
+ cabecalhos.sort((a,b)=>a.inicio-b.inicio||b.fim-a.fim)
+ // Pode haver mais de um padrão correspondente ao mesmo cabeçalho.
+ const blocos:typeof cabecalhos=[]
+ for(const cabecalho of cabecalhos){
+  if(cabecalho.inicio>=(blocos.at(-1)?.fim??0))blocos.push(cabecalho)
+ }
+ const restante=raw.slice(0,blocos[0]?.inicio??raw.length).trim()
+ for(const [i,bloco] of blocos.entries()){
+  const corpo=raw.slice(bloco.fim,blocos[i+1]?.inicio??raw.length).trim()
+  imagens.push({nome:bloco.nome,data:bloco.data,texto:corpo})
+ }
+ return {imagens,restante}
+}

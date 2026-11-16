@@ -24,9 +24,9 @@ export const LAB_FIELDS = [
   ['bilirrubinaIndireta','BI',/\b(?:bilirrubina\s+indireta|bi)\b/i],
   ['dhl','DHL',/\b(?:dhl|ldh|desidrogenase\s+l[aá]ctica)\b/i],
   ['fosfataseAlcalina','FA',/\b(?:fosfatase\s+alcalina|alk\s*phos|alp|fa)\b/i],
-  ['gamaGt','GGT',/\b(?:gama[ -]?gt|gama\s+glutamil\s+transferase|ggt)\b/i],
-  ['amilase','AMIL',/\bamilase\b/i],
-  ['lipase','LIP',/\blipase\b/i],
+  ['gamaGt','GGT',/\b(?:gam[am]a[ -]?gt|gama\s+glutamil\s+transferase|ggt)\b/i],
+  ['amilase','AMIL',/\b(?:amilase|amil)\b/i],
+  ['lipase','LIP',/\b(?:lipase|lip)\b/i],
   ['pcr','PCR',/\b(?:pcr|crp|prote[ií]na\s+c\s+reativa)\b/i],
   ['eas','EAS',/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i],
   ['sorologias','SORO',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
@@ -82,14 +82,42 @@ export type LabImportBlock = { id:string; date:string; text:string; values:LabVa
 
 /** Divide um laboratório corrido em blocos por data, sem usar IA. */
 export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear()):LabImportBlock[] {
-  const raw=text.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').trim()
+  const raw=text.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').trim()
   if(!raw)return []
-  // A data pode aparecer em qualquer ponto do texto corrido, não apenas no início de uma linha.
-  const dateRe=/(^|[\s;|])(?:EXAME\s*)?(\d{1,2})\s*(?:[\/.\-]|DO|DE)\s*(\d{1,2})(?:\s*(?:[\/.\-])\s*(\d{2,4}))?\s*(?=[:\-–—]|\b)/gim
-  const encontrados=[...raw.matchAll(dateRe)]
-  const iso=(m:RegExpMatchArray)=>{const y=m[4]?(m[4].length===2?2000+Number(m[4]):Number(m[4])):ano;const d=String(Number(m[2])).padStart(2,'0'),mo=String(Number(m[3])).padStart(2,'0');const dt=new Date(Date.UTC(y,Number(m[3])-1,Number(m[2])));return dt.getUTCFullYear()===y&&dt.getUTCMonth()===Number(m[3])-1&&dt.getUTCDate()===Number(m[2])?`${y}-${mo}-${d}`:''}
-  if(!encontrados.length)return [{id:crypto.randomUUID(),date:'',text:raw,values:parseLabText(raw)}]
-  return encontrados.map((m,i)=>{const inicio=(m.index||0),fim=encontrados[i+1]?.index??raw.length;const trecho=raw.slice(inicio,fim).trim();return {id:crypto.randomUUID(),date:iso(m),text:trecho,values:parseLabText(trecho)}}).filter(x=>x.text)
+  const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|COLETA)`
+  const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*[/.\-][ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`
+  const cabecalho=new RegExp(
+    String.raw`(^|[;|][ \t]*|[ \t]+)([ \t]*(?:[-•#*>][ \t]*)*(?:${rotulo}[ \t]*[:：–—-]?\s*)?[\[(]?[ \t]*)${data}[ \t]*[\])]?(?:[ \t]*[:：,–—-])?(?=[ \t\n]|$|[a-zÀ-ÿ])`,
+    'gim',
+  )
+  const blocos:LabImportBlock[]=[]
+  const datas=[...raw.matchAll(cabecalho)].flatMap(m=>{
+    const [,limite,marca,dia,mes,anoTexto]=m
+    // Exige contexto de cabeçalho para distinguir datas com ponto de decimais.
+    const marcado=Boolean(marca.trim())
+    if(!marcado&&!m[0].includes('/')&&!anoTexto&&!/[:：–—-]$/.test(m[0]))return []
+    const a=anoTexto?(anoTexto.length===2?2000+Number(anoTexto):Number(anoTexto)):ano
+    const d=new Date(Date.UTC(a,Number(mes)-1,Number(dia)))
+    const valida=d.getUTCFullYear()===a&&d.getUTCMonth()===Number(mes)-1&&d.getUTCDate()===Number(dia)
+    if(!valida&&!marcado&&/^[ \t]+$/.test(limite))return []
+    return [{inicio:m.index+limite.length,fim:m.index+m[0].length,date:valida?d.toISOString().slice(0,10):''}]
+  })
+  const adicionar=(date:string,text:string,values:LabValues)=>{
+    if(text.trim())blocos.push({id:crypto.randomUUID(),date,text:text.trim(),values})
+  }
+  if(!datas.length){
+    adicionar('',raw,parseLabText(raw))
+    return blocos
+  }
+  const anterior=raw.slice(0,datas[0].inicio).trim()
+  const valoresAnteriores=parseLabText(anterior)
+  if(Object.keys(valoresAnteriores).length)adicionar('',anterior,valoresAnteriores)
+  for(const [i,data] of datas.entries()){
+    const fim=datas[i+1]?.inicio??raw.length
+    const resultados=raw.slice(data.fim,fim).trim()
+    if(resultados)adicionar(data.date,raw.slice(data.inicio,fim),parseLabText(resultados))
+  }
+  return blocos
 }
 
 export function parseLabText(text:string):LabValues {
@@ -201,4 +229,3 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
-
