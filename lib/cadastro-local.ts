@@ -31,7 +31,11 @@ export function lerCadastroLocal(texto:string):DadosCadastroLocal {
  const cid=aposNascimento.match(/(?:^|[\s,;])([A-Z][0-9]{2}(?:\.[0-9A-Z]+)?)\b/i)
  const antesCid=cid?aposNascimento.slice(0,cid.index):''
  const clinico=antesCid.match(/([\p{L}À-ÿ]{3,}(?:[\s-]+[\p{L}À-ÿ]{3,}){0,8})\s*$/u)?.[1]?.trim()||''
- const diagnostico=diagRotulado||clinico||(cid?.[1]?.toUpperCase()==='J46'?'Estado de mal asmático':'')
+ const rotuloDiagnostico=/^\s*(?:#|[-•])?\s*(?:diagn[oó]sticos?(?:\s+(?:inicial|principal|de\s+admiss[aã]o))?|hip[oó]teses?\s+diagn[oó]sticas?|diag\.?|dx|hd)\s*(?:[:=–—-]\s*|$)/i
+ const indiceDiagnostico=linhas.findIndex(linha=>rotuloDiagnostico.test(linha))
+ const diagnosticoEmBloco=indiceDiagnostico<0?'':linhas[indiceDiagnostico].replace(rotuloDiagnostico,'').trim()||
+   linhas[indiceDiagnostico+1]?.match(/^\s*(?:[-•]\s*)?([^:=]+)$/)?.[1]?.trim()||''
+ const diagnostico=diagRotulado||diagnosticoEmBloco||clinico||(cid?.[1]?.toUpperCase()==='J46'?'Estado de mal asmático':'')
  const prontuarioRotulado=campo(['prontu[aá]rio','registro','n[úu]mero\\s+do\\s+prontu[aá]rio'])
  // Prontuário solto com 6-12 dígitos após nome/nascimento, sem transformar em data.
  const candidatosNumero=[...texto.matchAll(/\b\d{6,12}(?:[.-]\d)?\b/g)].map(x=>x[0])
