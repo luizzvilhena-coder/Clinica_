@@ -398,11 +398,13 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       <div className="min-w-0 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950/25 dark:text-rose-100"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <SelectInput value={nomeProfilaxiaAtual(s.tevTxt,'tev')} onChange={(tevTxt)=>set({ tevTxt })} placeholder="Selecione o medicamento" options={['Enoxaparina','Heparina não fracionada']} />
       </YesNo>
+      {s.tevTxt.trim()&&s.tevTxt.trim()!==nomeProfilaxiaAtual(s.tevTxt,'tev')&&<p className="whitespace-pre-wrap break-words text-sm">{s.tevTxt}</p>}
       {s.tevSim&&/enoxaparina/i.test(nomeProfilaxiaAtual(s.tevTxt,'tev'))&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr na prescrição. Ajuste renal não é automático.</Alert>}</div>
 
       <div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
         <SelectInput value={nomeProfilaxiaAtual(s.lamgTxt,'lamg')} onChange={(lamgTxt)=>set({ lamgTxt })} placeholder="Selecione o medicamento" options={['Omeprazol','Pantoprazol','Famotidina']} />
       </YesNo>
+      {s.lamgTxt.trim()&&s.lamgTxt.trim()!==nomeProfilaxiaAtual(s.lamgTxt,'lamg')&&<p className="whitespace-pre-wrap break-words text-sm">{s.lamgTxt}</p>}
       {s.lamgSim&&/famotidina/i.test(nomeProfilaxiaAtual(s.lamgTxt,'lamg'))&&<Alert tone="warning">Famotidina: avaliar ajuste conforme função renal.</Alert>}</div>
 
       </div>

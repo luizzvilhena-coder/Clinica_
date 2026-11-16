@@ -276,6 +276,11 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
   {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
   {aba==='hda'&&<div className="space-y-3 rounded-md border p-3">
+   {st.hdaP6&&<div className="space-y-2 rounded-md border bg-muted/20 p-2">
+    <p className="font-semibold">HDA registrada</p>
+    <p className="whitespace-pre-wrap break-words">{st.hdaP6}</p>
+    <button type="button" className="rounded border px-2 py-1" onClick={()=>editarHda(st.hdaP6||'')}>Carregar para edição</button>
+   </div>}
    <label className="block font-semibold">HDA<AutoGrowTextarea className={area} value={hda} onChange={editarHda} placeholder="História da doença atual"/></label>
    <div className="flex flex-wrap gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarHda()}>{salvando?'SALVANDO...':'💾 SALVAR HDA'}</button><button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>setHistoricoHdaAberto(v=>!v)}>CONSULTAR HISTÓRICO DA HDA ({(st.hdaHistoricoP6||[]).length})</button></div>
    {historicoHdaAberto&&<div className="max-h-64 space-y-2 overflow-y-auto rounded-md border p-2">{(st.hdaHistoricoP6||[]).length?(st.hdaHistoricoP6||[]).slice().reverse().map(item=><article key={item.id} className="rounded border p-2"><strong>{fmt(item.data)}</strong><p className="whitespace-pre-wrap">{item.texto}</p><div className="mt-1 flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>editarHda(item.texto)}>CARREGAR PARA EDIÇÃO</button><button type="button" disabled={salvando} className="rounded border border-red-500/60 px-2 py-1 font-semibold text-red-700 disabled:opacity-50 dark:text-red-300" onClick={()=>void excluirRegistro('hda',item.id,item.data,item.texto)}>EXCLUIR ESTE REGISTRO</button></div></article>):st.hdaP6?<p className="whitespace-pre-wrap">{st.hdaP6}</p>:<p>Nenhuma HDA salva no banco.</p>}</div>}

@@ -860,7 +860,11 @@ const NOMES_PROFILAXIA_P6={tev:['Enoxaparina','Heparina não fracionada'],lamg:[
 export function nomeProfilaxiaAtual(valor:string,tipo:'tev'|'lamg'){
  const limpo=String(valor||'').replace(/^\s*PROFILAXIA\s+(?:TEV|LAMG)\s*:\s*/i,'').trim()
  const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
- return NOMES_PROFILAXIA_P6[tipo].find(nome=>normal(limpo).startsWith(normal(nome)))||limpo.split(/\s+[—–-]\s+/)[0].replace(/\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ui|g)\b.*$/i,'').trim()
+ const texto=normal(limpo)
+ const encontrados=NOMES_PROFILAXIA_P6[tipo].filter(nome=>new RegExp('\\b'+normal(nome)+'\\b').test(texto))
+ if(encontrados.length===1)return encontrados[0]
+ if(tipo==='tev'&&!encontrados.length&&/\b(?:hnf|heparina)\b/.test(texto)&&!/\bheparina\s+(?:de\s+)?(?:baixo peso|fracionada|sodica)/.test(texto))return 'Heparina não fracionada'
+ return limpo.split(/\s+[—–-]\s+/)[0].replace(/\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ui|g)\b.*$/i,'').trim()
 }
 
 export function prescricaoAuto(s: LeitoState): string[] {

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
+import { ANTIBIOTICOS, nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
@@ -291,8 +291,26 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       if(key==='atbAtualP6')next.atbSim=true;else next.atbPrevSim=true
       continue
     }
-    if (key==='tevTxt') { next.tevTxt=value; next.tevSim=!/\b(?:nao indicad[oa]|contraindicad[oa]|sem profilaxia|suspens[ao])\b/.test(norm(value)); continue }
-    if (key==='lamgTxt') { next.lamgTxt=value; next.lamgSim=!/\b(?:nao indicad[oa]|contraindicad[oa]|sem profilaxia|suspens[ao])\b/.test(norm(value)); continue }
+    if (key==='tevTxt'||key==='lamgTxt') {
+      const tipo=key==='tevTxt'?'tev':'lamg'
+      const negativo=/\b(?:nao (?:indicad[oa]|usar|prescrever|administrar)|contraindicad[oa]|sem (?:profilaxia|uso|heparina|enoxaparina|omeprazol)|suspens[ao]|suspend[ea]r)\b/.test(norm(value))
+      next[key]=value
+      next[tipo==='tev'?'tevSim':'lamgSim']=!negativo&&['Enoxaparina','Heparina não fracionada','Omeprazol','Pantoprazol','Famotidina'].includes(nomeProfilaxiaAtual(value,tipo))
+      continue
+    }
+    if (key==='hdaP6') {
+      const anterior=String(next.hdaP6||'')
+      const jaImportado=anterior===value||anterior.endsWith('\n\n'+value)
+      const texto=jaImportado?anterior:appendText(anterior,value,row.modo)
+      const historico=(next.hdaHistoricoP6||[]) as {id:string;data:string;texto:string}[]
+      if(historico.at(-1)?.texto!==texto){
+        const registradaEm=new Date().toLocaleDateString('sv-SE')
+        next.hdaDataP6=registradaEm
+        next.hdaHistoricoP6=[...historico,{id:novoId(),data:registradaEm,texto}]
+      }
+      next.hdaP6=texto
+      continue
+    }
     if (key==='metasP6') {
       const atuais=(next.metas||[]).filter(Boolean), itens=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
       next.metas=[...atuais,...itens.filter(x=>!atuais.some(y=>norm(x)===norm(y)))]
