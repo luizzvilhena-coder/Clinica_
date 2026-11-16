@@ -1,6 +1,7 @@
 import { lerCadastroLocal } from './cadastro-local'
 import { parseLabText, separarLaboratoriosPorData, type LabSnapshot } from './lab-history'
 import { separarLaudosImagem } from './importar-hda-admissoes'
+import { lerCulturaImportada } from './culturas-importacao'
 
 export type TrechoRapido = {
   destino: string
@@ -19,15 +20,21 @@ const titulos: Record<string, string> = {
   'identificacao':'identificacao', 'dados do paciente':'identificacao', paciente:'nomeCompleto',
   nome:'nomeCompleto', 'nome completo':'nomeCompleto', 'nome do paciente':'nomeCompleto',
   dn:'dataNascimento', 'd.n':'dataNascimento', nasc:'dataNascimento', nascimento:'dataNascimento', 'data de nascimento':'dataNascimento',
+  dhi:'admissaoHospital', dih:'admissaoHospital',
+  'data de internacao hospitalar':'admissaoHospital', 'data de admissao hospitalar':'admissaoHospital',
   prontuario:'prontuario', registro:'prontuario', idade:'idade', sexo:'sexo', peso:'peso',
   hd:'diag', 'h.d':'diag', diagnostico:'diag', 'diagnostico principal':'diag', 'hipotese diagnostica':'diag', cid:'cid',
-  hda:'hdaP6', 'h.d.a':'hdaP6', 'historia da doenca atual':'hdaP6', antecedentes:'antecedentes', alergias:'alergias',
+  hda:'hdaP6', 'h.d.a':'hdaP6', 'historia da doenca atual':'hdaP6', antecedentes:'antecedentes', amp:'antecedentes', alergias:'alergias',
   admissao:'admissao', admissoes:'grupo-admissao', 'admissao hospitalar':'admissao', 'admissao no setor':'admissao',
   sv:'admissao', sa:'admissao', uti:'admissao', 'uti adulto':'admissao', cti:'admissao', 'sala vermelha':'admissao', 'sala amarela':'admissao',
   enfermaria:'admissao', ps:'admissao', 'pronto-socorro':'admissao', 'pronto socorro':'admissao',
   f:'exameFisicoP6', ef:'exameFisicoP6', 'e.f':'exameFisicoP6', 'exame fisico':'exameFisicoP6',
   cd:'condutasP6', 'c.d':'condutasP6', conduta:'condutasP6', condutas:'condutasP6',
   evolucao:'evolucaoRascunhoP6', 'evolucao clinica':'evolucaoRascunhoP6', 'evolucao diaria':'evolucaoRascunhoP6',
+  'evolucao sala vermelha':'evolucaoRascunhoP6', 'evolucao da sala vermelha':'evolucaoRascunhoP6',
+  'atb em uso':'atbAtualP6', 'atb atual':'atbAtualP6', 'atb previo':'atbPrevioP6', 'atb previos':'atbPrevioP6',
+  'exames complementares':'semDestino', 'procedencia':'semDestino', 'reconciliacao medicamentosa':'semDestino',
+  'problema ativo':'semDestino', 'problemas ativos':'semDestino',
   lab:'laboratorio', labs:'laboratorio', laboratorio:'laboratorio', laboratorios:'laboratorio', 'exames laboratoriais':'laboratorio',
   imagem:'imagens', imagens:'imagens', 'exame de imagem':'imagens', 'exames de imagem':'imagens',
   avaliacao:'especialistas', avaliacoes:'especialistas', parecer:'especialistas', pareceres:'especialistas',
@@ -38,7 +45,8 @@ const titulos: Record<string, string> = {
   dieta:'dietaVia', 'via da dieta':'dietaVia', 'tipo de dieta':'dietaTipo', 'vazao da dieta':'dietaVazao',
   profilaxias:'profilaxias', profilaxia:'profilaxias', tev:'tevTxt', 'profilaxia tev':'tevTxt', 'profilaxia de tev':'tevTxt',
   lamg:'lamgTxt', 'profilaxia lamg':'lamgTxt', 'profilaxia de lamg':'lamgTxt',
-  culturas:'culturasP6', cultura:'culturasP6',
+  culturas:'grupo-culturas', cultura:'grupo-culturas',
+  dva:'drogasVasoativas', 'drogas vasoativas':'drogasVasoativas', 'droga vasoativa':'drogasVasoativas', 'vasoativos':'drogasVasoativas',
   prescricao:'semDestino', prescricoes:'semDestino', medicacoes:'semDestino',
 }
 const especialidades: Record<string, string> = {
@@ -54,10 +62,10 @@ const modalidades = /^(?:angio[- ]?(?:tc|rm)|angiotomografia|tc|tomografia|rx|ra
 const dataCabecalho = /(?:[\[(]\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)(?:\s*[\])])?(?=$|[\t :：–—>→-])/
 const prefixo = /^(?:[ \t]*(?:[#>*•·‹«»→⇒↳➜▪–—<-]|\d+[.)](?=[ \t])))*[ \t]*/u
 const separador = /^[ \t]*(?:[:：=→⇒>]|[-–—]+(?=[ \t]|$))[ \t]*/
-const identidade = new Set(['nomeCompleto','dataNascimento','prontuario','sexo','idade','peso','diag','cid'])
-const inlineIdentidade = /[ \t|;]+(?=(?:D\.?N\.?|nasc(?:imento)?\.?|data de nascimento|prontu[aá]rio|registro|sexo|idade|peso|nome(?: completo)?(?: do paciente)?|paciente|HD|diagn[oó]stico)[ \t]*[:：=])/i
+const identidade = new Set(['nomeCompleto','dataNascimento','admissaoHospital','prontuario','sexo','idade','peso','diag','cid'])
+const inlineIdentidade = /[ \t|;]+(?=(?:D\.?N\.?|DHI|DIH|nasc(?:imento)?\.?|data de nascimento|prontu[aá]rio|registro|sexo|idade|peso|nome(?: completo)?(?: do paciente)?|paciente|HD|diagn[oó]stico)[ \t]*[:：=])/i
 const inlineProfilaxia = /[;|]+\s*(?=(?:TEV|LAMG)\s*[:：=–—-])/i
-const recebemData = new Set(['admissao','laboratorio','imagens','imagem','parecer','exameFisicoP6','culturasP6','especialistas'])
+const recebemData = new Set(['admissao','laboratorio','imagens','imagem','parecer','exameFisicoP6','culturasP6','grupo-culturas','especialistas'])
 
 function dataISO(texto: string, ano: number) {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
@@ -76,7 +84,9 @@ function reconhecerTitulo(titulo: string): { destino: string; detalhe?: string }
   if (Object.hasOwn(titulos,chave)) return { destino:titulos[chave] }
   const esp = especialidades[chave.replace(/^(?:avaliacao|parecer|especialidade|especialista)(?:\s+(?:de|da|do))?\s+/,'')]
   if (esp) return { destino:'parecer', detalhe:esp }
-  if (/^admissao\s+(?:(?:na|no)\s+)?(?:sv|sa|uti(?: adulto)?|cti|ps|pronto[ -]socorro|enfermaria|sala (?:vermelha|amarela))$/.test(chave)) return {destino:'admissao'}
+  const cultura=lerCulturaImportada(titulo)
+  if (cultura.tipo && !cultura.detalhe) return {destino:'culturasP6'}
+  if (/^admissao\s+(?:(?:na|no)\s+)?(?:sv|sa|uti(?: adulto)?|cti|ps|pronto[ -]socorro|enfermaria|grande sala|sala (?:vermelha|amarela))$/.test(chave)) return {destino:'admissao'}
   if (modalidades.test(chave) && titulo.length<=90 && !/[.;?!]$/.test(titulo) && !/\b(?:evidenciou|mostrou|demonstrou|com achados|sem alteracoes|apresenta|sugere)\b/.test(chave)) return {destino:'imagem',detalhe:titulo.trim()}
   return null
 }
@@ -99,12 +109,12 @@ function lerCabecalho(linha: string, ano: number) {
     const titulo=(dtRotulo?(dtRotulo.index===0?rotulo.slice(dtRotulo[0].length):rotulo.slice(0,dtRotulo.index)):rotulo).replace(prefixo,'').replace(/[\s:–—-]+$/,'')
     const tipo=reconhecerTitulo(titulo)
     if(!tipo)continue
-    let valor=resto.replace(separador,'').trim()
+    let valor=/^[-–—]$/.test(resto.trim())?resto.trim():resto.replace(separador,'').trim()
     const dtInicio=dataCabecalho.exec(valor)
     const fonteData=dtRotulo?.[1]||(dtInicio?.index===0?dtInicio[1]:'')
     const data=recebemData.has(tipo.destino)&&fonteData?dataISO(fonteData,ano):''
     if(data&&dtInicio?.index===0)valor=valor.slice(dtInicio[0].length).replace(separador,'').trim()
-    if(tipo.destino==='dataNascimento'&&dtRotulo)valor=(dtRotulo[1]+' '+valor).trim()
+    if((tipo.destino==='dataNascimento'||tipo.destino==='admissaoHospital')&&dtRotulo)valor=(dtRotulo[1]+' '+valor).trim()
     return {...tipo,titulo,valor,data}
   }
   if(bracket||(/^[ \t]*[#<>→⇒]/.test(linha)&&explicito))return {destino:'semDestino',titulo:'Trecho sem destino',valor:simples,data:''}
@@ -115,8 +125,11 @@ function localAdmissao(titulo:string) {
   return ({sv:'Sala Vermelha',sa:'Sala Amarela',ps:'Pronto-socorro',uti:'UTI',cti:'CTI',hospitalar:'Hospitalar',setor:'Setor'} as Record<string,string>)[norm(nome)]||nome
 }
 export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear()): TrechoRapido[] {
+  let secaoAnterior=''
   const cabecalhos=Array.from(texto.matchAll(/[^\r\n]+/g),m=>{
     const l=lerCabecalho(m[0],ano)
+    if(l?.destino==='parecer'&&secaoAnterior==='exameFisicoP6'&&norm(l.titulo)==='neuro'&&!l.data)return null
+    if(l)secaoAnterior=l.destino
     return l?{...l,inicio:m.index,aposLinha:m.index+m[0].length}:null
   }).filter(x=>x!==null)
   const saida: TrechoRapido[]=[]
@@ -125,10 +138,10 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
     saida.push({destino,valor:valor.trim(),evidencia:texto.slice(inicio,fim).trim(),inicio,fim,...extra})
   }
   const cadastrar=(destino:string,valor:string,inicio:number,fim:number)=>{
-    if(destino==='dataNascimento'){
+    if(destino==='dataNascimento'||destino==='admissaoHospital'){
       const m=dataCabecalho.exec(valor)
-      const data=m&&(m[1].includes('-')||m[1].split(/[/.]/).length===3)?dataISO(m[1],ano):''
-      adicionar(data?'dataNascimento':'semDestino',data||valor,inicio,fim)
+      const data=m&&(destino==='admissaoHospital'||m[1].includes('-')||m[1].split(/[/.]/).length===3)?dataISO(m[1],ano):''
+      adicionar(data?destino:'semDestino',data||valor,inicio,fim)
       return
     }
     adicionar(destino,valor,inicio,fim)
@@ -160,6 +173,10 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
     }
     if(c.destino==='admissao'){
       const local=localAdmissao(c.titulo)
+      if(c.data&&norm(c.titulo)==='sv'&&(!corpo||/^\(?\d{1,2}:\d{2}(?:[ \t]*(?:h|horas?))?\)?$/i.test(corpo))){
+        add('admissaoSetor',c.data)
+        continue
+      }
       if(c.data&&(local==='Hospitalar'||local==='Setor')){
         add(local==='Hospitalar'?'admissaoHospital':'admissaoSetor',c.data)
         if(!corpo)continue
@@ -177,6 +194,17 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       continue
     }
     if(c.destino==='imagem'){add('exameImagemP6',corpo,{tipoImagem:c.detalhe,data:c.data});continue}
+    if(c.destino==='culturasP6'){
+      add('culturasP6',[c.titulo,corpo].filter(Boolean).join(': '),{data:c.data})
+      continue
+    }
+    if(c.destino==='grupo-culturas'){add('culturasP6',corpo,{data:c.data});continue}
+    if(c.destino==='drogasVasoativas'){
+      const drogas=corpo.split(/[\n;]+/).map(linha=>linha.replace(prefixo,'').trim()).filter(Boolean)
+      const semUso=drogas.length===1&&/^(?:sem(?:\s+(?:dva|vasoativos?|drogas? vasoativas?))?|nao|ausente|stop|suspens[ao])[.!]?$/i.test(norm(drogas[0]))
+      for(const droga of drogas)add(semUso?'dvaSituacaoP6':'vasoativoP6',droga)
+      continue
+    }
     if(c.destino==='imagens'){
       const resultado=separarLaudosImagem(corpo,ano)
       for(const imagem of resultado.imagens)add('exameImagemP6',imagem.texto,{tipoImagem:imagem.nome,data:imagem.data||c.data})
@@ -213,7 +241,8 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       continue
     }
     if(c.destino==='grupo-admissao'){add('semDestino');continue}
-    add(c.destino,corpo,{data:c.data})
+    if(c.destino==='semDestino'&&corpo&&c.titulo!=='Trecho sem destino')add(c.destino,c.titulo+': '+corpo)
+    else add(c.destino,corpo,{data:c.data})
   }
   return saida
 }

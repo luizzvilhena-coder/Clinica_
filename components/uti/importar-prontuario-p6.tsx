@@ -85,6 +85,39 @@ const labels = Object.fromEntries(DESTINOS) as Record<string,string>
 const KEYS = new Set<string>(DESTINOS.map(([key])=>key))
 const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
+const BLOCOS = [
+  ['Identificação', ['nomeCompleto','dataNascimento','idade','sexo','peso','prontuario','diag','diagSecundaria','cid','antecedentes','alergias','admissaoHospital','admissaoSetor','dataIctus']],
+  ['HDA e admissões', ['hdaP6','admissaoImportadaP6','admissaoRascunhoP6']],
+  ['Evolução e exame físico', ['evolucaoRascunhoP6','exameFisicoP6']],
+  ['Laboratório', ['laboratorioDatadoP6','outrosLaboratorios']],
+  ['Culturas', ['culturasP6']],
+  ['Imagens', ['exameImagemP6']],
+  ['Pareceres', ['avaliacaoEspecialistaP6']],
+  ['Drogas vasoativas', ['vasoativoP6','dvaSituacaoP6']],
+  ['Sedação', ['sedativoP6','sedacaoSituacaoP6']],
+  ['Dieta e profilaxias', ['dietaVia','dietaTipo','dietaVazao','tevTxt','lamgTxt']],
+  ['Antibióticos', ['atbAtualP6','atbPrevioP6']],
+  ['Condutas', ['condutasP6']],
+  ['Metas', ['metasP6']],
+  ['Pendências', ['pendenciasP6','pendOutrasTexto']],
+] as const
+const blocoPorDestino = new Map<string,string>(BLOCOS.flatMap(([bloco, destinos])=>destinos.map(destino=>[destino,bloco] as const)))
+const ordemBlocos = [...BLOCOS.map(([bloco])=>bloco),'Outros campos','Trechos sem destino']
+function agruparSugestoes(rows:Candidate[]) {
+  const grupos = new Map<string,Candidate[]>()
+  for(const row of rows){
+    if(row.aplicada||row.descartada)continue
+    const bloco = row.destino==='semDestino'?'Trechos sem destino':blocoPorDestino.get(row.destino)||'Outros campos'
+    const existentes=grupos.get(bloco)
+    if(existentes)existentes.push(row)
+    else grupos.set(bloco,[row])
+  }
+  return ordemBlocos.flatMap(titulo=>{
+    const itens=grupos.get(titulo)
+    return itens?[{titulo,itens}]:[]
+  })
+}
+
 function norm(v:unknown) { return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
 function novoId() {
   if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID()
@@ -349,6 +382,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   const textoRevisadoRef=useRef('')
   const [rows,setRows]=useState<Candidate[]>([])
   const [indice,setIndice]=useState(0)
+  const [detalhado,setDetalhado]=useState(false)
   const [aplicadas,setAplicadas]=useState(0)
   const [descartadas,setDescartadas]=useState(0)
   const [busy,setBusy]=useState(false)
@@ -437,6 +471,8 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   }
   const aplicacoesRef=useRef<Map<string,AppliedSnapshot>>(new Map())
   const atual=rows[indice]
+  const blocos=agruparSugestoes(rows)
+  const bloco=blocos[0]
   function atualizarTextoRevisado(value:string) {
     textoRevisadoRef.current=value
     setTextoRevisado(value)
@@ -659,6 +695,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setAviso(anterior?.aplicada?'Aplicação anterior desfeita. Corrija o trecho e aplique novamente.':anterior?.descartada?'Sugestão descartada reaberta para revisão.':'Voltando à sugestão anterior.')
   }
   async function interpretar() {
+    setDetalhado(false)
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
@@ -721,6 +758,44 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar o prontuário. Nada foi aplicado.')}
     finally{setBusy(false)}
   }
+  function confirmarBloco(pular=false) {
+    if(!bloco)return
+    const itens=pular?[]:bloco.itens.filter(row=>row.incluir&&row.destino!=='semDestino')
+    if(!itens.length&&!pular)return
+    const preparados:Candidate[]=[]
+    for(const row of itens){
+      const campo=labels[row.destino]||row.campo
+      const valor=row.valor.trim()
+      if(!valor){setErro('Revise o conteúdo de '+campo+'.');return}
+      if(DATE_TARGETS.has(row.destino)&&!isoDate(valor)){
+        setErro('Revise a data de '+campo+'.');return
+      }
+      if(row.destino==='laboratorioDatadoP6'){
+        const data=isoDate(row.data)
+        if(!data){setErro('Informe a data da coleta no bloco de laboratório.');return}
+        if(!mesclarLaboratorioDatado([],data,valor).length){setErro('Revise o laboratório de '+data+'. Nenhum resultado foi reconhecido.');return}
+      }
+      const especialidade=resolverEspecialidade(row.especialidade,row.evidencia,valor)
+      if(row.destino==='avaliacaoEspecialistaP6'&&!especialidade){
+        setErro('Informe a especialidade do parecer.');return
+      }
+      preparados.push({...row,valor,especialidade})
+    }
+    try{
+      if(preparados.length)update(prev=>applyRows(prev,preparados))
+    }catch(error){
+      const detalhe=error instanceof Error?error.message:'Confira os campos selecionados.'
+      setErro('O bloco '+bloco.titulo+' não foi aplicado. '+detalhe)
+      return
+    }
+    const todosIds=new Set(bloco.itens.map(row=>row.id))
+    const aplicadosIds=new Set(preparados.map(row=>row.id))
+    setRows(prev=>prev.map(row=>todosIds.has(row.id)?{...row,aplicada:aplicadosIds.has(row.id),descartada:!aplicadosIds.has(row.id)}:row))
+    setAplicadas(n=>n+preparados.length)
+    setDescartadas(n=>n+bloco.itens.length-preparados.length)
+    setErro('')
+    setAviso(preparados.length?bloco.titulo+' aplicado ao leito.':bloco.titulo+' pulado.')
+  }
   function aplicarAtual() {
     if(!atual)return
     const range=selecaoRef.current
@@ -772,10 +847,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
   return <div data-p6-importar-admissao className="p6-import-clinical min-w-0 w-full rounded border p-2">
     <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
     <div className="mt-2 space-y-2">
-      <p className="text-xs text-muted-foreground">Cole o texto inteiro, confira os trechos reconhecidos, ajuste o recorte original se necessário e só então escolha onde aplicar. Nenhum dado entra no leito sem confirmação.</p>
+      <p className="text-xs text-muted-foreground">Cole o texto, confira os campos já selecionados e confirme um bloco de cada vez.</p>
       <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">
         {botaoAba('texto','Texto original','1')}
-        {botaoAba('trechos','Revisar trechos','2')}
+        {botaoAba('trechos',detalhado?'Revisar trechos':'Revisar blocos','2')}
       </div>
       {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
       {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
@@ -786,7 +861,49 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
       </section>}
 
-      {aba==='trechos'&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
+      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setDetalhado(v=>!v)}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button>}
+      {aba==='trechos'&&!detalhado&&bloco&&<section key={bloco.titulo} role="tabpanel" aria-label={bloco.titulo} className="space-y-3 rounded border bg-muted/20 p-3">
+        <div><h3 className="font-semibold">{bloco.titulo}</h3><p className="text-xs text-muted-foreground">{blocos.length} {blocos.length===1?'bloco restante':'blocos restantes'}</p></div>
+        {bloco.itens.map(row=>{
+          const campo=labels[row.destino]||row.campo
+          const contexto=[row.local,row.tipoImagem,row.especialidade,row.data?.split('-').reverse().join('/')].filter(Boolean).join(' · ')
+          const inf=['vasoativoP6','sedativoP6'].includes(row.destino)?lerInfusaoImportada(row.destino,row.valor,row):null
+          const temData=['laboratorioDatadoP6','admissaoImportadaP6','culturasP6','exameImagemP6','avaliacaoEspecialistaP6','exameFisicoP6'].includes(row.destino)
+          return <div key={row.id} className="space-y-2 rounded border bg-background p-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1 size-4 shrink-0" checked={row.incluir} disabled={row.destino==='semDestino'} onChange={e=>patch(row.id,{incluir:e.target.checked})}/>
+              <span className="min-w-0"><b>{campo}{contexto?' · '+contexto:''}</b><span className="block whitespace-pre-wrap break-words">{row.valor}</span></span>
+            </label>
+            {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
+              {inf.concentracao&&<span>Concentração {inf.concentracao} {inf.unidade}. </span>}
+              {inf.vazao&&<span>Vazão {inf.vazao} mL/h. </span>}
+              {inf.situacao==='revisar'&&<label className="block">Situação da infusão<select className="ml-2 rounded border bg-background p-1" value={inf.situacao} onChange={e=>patch(row.id,{situacao:e.target.value})}><option value="revisar">Selecione a situação</option><option value="emuso">Em uso</option><option value="suspenso">Suspensa</option></select></label>}
+              {inf.situacao!=='revisar'&&<span>{inf.situacao==='emuso'?'Em uso':'Suspensa'}.</span>}
+            </div>}
+            <details className="text-xs">
+              <summary className="cursor-pointer">Editar campo</summary>
+              <div className="mt-2 space-y-2">
+                {row.destino==='semDestino'&&<label className="block">Destino<select className="block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+                <label className="block">Conteúdo<textarea className="block w-full rounded border bg-background p-2" rows={3} value={row.valor} onChange={e=>patch(row.id,{valor:e.target.value})}/></label>
+                {temData&&<label className="block">Data<input type="date" className="block rounded border bg-background p-2" value={isoDate(row.data)||''} onChange={e=>patch(row.id,{data:e.target.value})}/></label>}
+                {row.destino==='admissaoImportadaP6'&&<label className="block">Setor<input className="block w-full rounded border bg-background p-2" value={row.local||''} onChange={e=>patch(row.id,{local:e.target.value})}/></label>}
+                {row.destino==='exameImagemP6'&&<label className="block">Exame<input className="block w-full rounded border bg-background p-2" value={row.tipoImagem||''} onChange={e=>patch(row.id,{tipoImagem:e.target.value})}/></label>}
+                {row.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="block w-full rounded border bg-background p-2" value={row.especialidade||''} onChange={e=>patch(row.id,{especialidade:e.target.value})}/></label>}
+                {inf&&<label className="block">Situação da infusão<select className="block rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(row.id,{situacao:e.target.value})}><option value="revisar">Selecione a situação</option><option value="emuso">Em uso</option><option value="suspenso">Suspensa</option></select></label>}
+              </div>
+            </details>
+          </div>
+        })}
+        <div className="sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-2">
+          <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" disabled={!bloco.itens.some(row=>row.incluir&&row.destino!=='semDestino')} onClick={()=>confirmarBloco()}>Aplicar {bloco.titulo} e avançar</button>
+          <button type="button" className="rounded border px-3 py-2" onClick={()=>confirmarBloco(true)}>Pular bloco</button>
+        </div>
+      </section>}
+      {aba==='trechos'&&!detalhado&&rows.length>0&&!bloco&&<section role="tabpanel" aria-label="Importação concluída" className="rounded border p-3">
+        <b>Revisão concluída</b><p>{aplicadas} sugestões aplicadas · {descartadas} puladas.</p>
+      </section>}
+
+      {aba==='trechos'&&detalhado&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><b className="text-sm">{atual.campo}</b><p className="text-muted-foreground">Trecho {indice+1} de {rows.length} · confiança {atual.confianca}</p></div>
           <div className="flex flex-wrap gap-2">
@@ -840,7 +957,7 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         </div>
       </section>}
 
-      {rows.length>0&&!atual&&<section role="tabpanel" aria-label="Importação concluída" className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
+      {aba==='trechos'&&detalhado&&rows.length>0&&!atual&&<section role="tabpanel" aria-label="Importação concluída" className="space-y-2 rounded border bg-muted/30 p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2"><b>Revisão concluída</b><button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à última sugestão para corrigir</button></div>
         <p>{aplicadas} aplicada(s) · {descartadas} descartada(s). O texto integral de origem continua salvo na primeira etapa.</p>
         <details className="rounded border bg-background p-2">
