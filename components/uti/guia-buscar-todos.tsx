@@ -454,7 +454,9 @@ export function GuiaBuscarTodos({
       if (e.key === "Enter") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        setModoNavegacao(atual => atual === "topicos" ? "leitos" : "topicos");
+        const abrir = modoNavegacao === "topicos";
+        setTopicoSelecionado(abrir);
+        setModoNavegacao(abrir ? "leitos" : "topicos");
         return;
       }
       if (e.key === "Escape") {
@@ -470,7 +472,7 @@ export function GuiaBuscarTodos({
       e.preventDefault();
       e.stopImmediatePropagation();
       if (modoNavegacao === "topicos") {
-        const cols = 3;
+        const cols = 1;
         const atual = topicoFoco;
         const delta =
           e.key === "ArrowRight"
