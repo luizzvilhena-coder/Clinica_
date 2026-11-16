@@ -26,6 +26,7 @@ type DocumentosP6State = {
   apacExameSelecionado?: PersistedProcedure & { grupo?: string }
   competencia?: string
   formulariosHospitalares?: { pacienteChave: string; rascunhos: Partial<Record<ModeloHospitalar, Record<string, string>>> }
+  formulariosAnexos?: { pacienteChave: string; rascunhos: Partial<Record<ModeloAnexoP6, Record<string, string>>> }
   formulariosImagem?: { pacienteChave: string; rascunhos: Partial<Record<'AIH'|'APAC', { campos:Record<string,string>; marcas:FormMark[] }>> }
 }
 function documentosState(s: LeitoState): DocumentosP6State {
@@ -324,8 +325,89 @@ function ModeloOficialEditavel({
   </section>
 }
 
+type ModeloAnexoP6 = 'FEC'|'TAN'
+type CampoAnexoP6 = {key:string;label:string;area?:boolean;page:number;x:number;y:number;w:number;h?:number}
+const CAMPOS_ANEXO_P6:Record<ModeloAnexoP6,CampoAnexoP6[]> = {
+ FEC:[
+  {key:'dataObito',label:'Data do óbito',page:1,x:.225,y:.108,w:.15},{key:'horaObito',label:'Horário do óbito',page:1,x:.50,y:.108,w:.12},
+  {key:'localObito',label:'Local da ocorrência do óbito',page:1,x:.33,y:.145,w:.60},{key:'localCorpo',label:'Local onde o corpo se encontra',page:1,x:.33,y:.178,w:.60},
+  {key:'enderecoObito',label:'Endereço do óbito',page:1,x:.37,y:.209,w:.37},{key:'municipioObito',label:'Município',page:1,x:.82,y:.209,w:.13},
+  {key:'nome',label:'Nome do cadáver',page:1,x:.24,y:.258,w:.47},{key:'sexo',label:'Sexo (M/F)',page:1,x:.76,y:.258,w:.13},
+  {key:'cpf',label:'CPF',page:1,x:.16,y:.292,w:.21},{key:'rg',label:'RG',page:1,x:.46,y:.292,w:.13},{key:'sus',label:'Cartão SUS',page:1,x:.71,y:.292,w:.24},
+  {key:'nascimento',label:'Data de nascimento',page:1,x:.22,y:.326,w:.12},{key:'idade',label:'Idade',page:1,x:.40,y:.326,w:.06},
+  {key:'ocupacao',label:'Ocupação',page:1,x:.59,y:.389,w:.35},{key:'escolaridade',label:'Escolaridade',page:1,x:.22,y:.418,w:.33},
+  {key:'mae',label:'Filiação: mãe',page:1,x:.22,y:.449,w:.33},{key:'pai',label:'Pai',page:1,x:.59,y:.449,w:.35},
+  {key:'endereco',label:'Endereço residencial',page:1,x:.22,y:.485,w:.33},{key:'numero',label:'Nº',page:1,x:.56,y:.485,w:.05},
+  {key:'complemento',label:'Complemento',page:1,x:.70,y:.485,w:.23},{key:'cep',label:'CEP',page:1,x:.16,y:.519,w:.12},
+  {key:'municipioUf',label:'Município/UF',page:1,x:.38,y:.519,w:.25},{key:'bairro',label:'Bairro/Distrito',page:1,x:.70,y:.519,w:.23},
+  {key:'informacoesDoenca',label:'Doenças/medicações/álcool/tabaco',area:true,page:2,x:.13,y:.09,w:.82,h:.25},
+  {key:'doencasFamilia',label:'Doenças em familiares',area:true,page:2,x:.13,y:.385,w:.82,h:.27},
+  {key:'examesPendentes',label:'Exames laboratoriais coletados ou pendentes',area:true,page:2,x:.13,y:.69,w:.82,h:.24},
+  {key:'estabelecimento',label:'Estabelecimento',page:3,x:.30,y:.13,w:.59},{key:'dataAdmissao',label:'Data de admissão',page:3,x:.38,y:.18,w:.16},
+  {key:'horaAdmissao',label:'Hora da admissão',page:3,x:.74,y:.18,w:.16},{key:'quadroClinico',label:'Quadro clínico ao chegar',area:true,page:3,x:.13,y:.28,w:.78,h:.32},
+  {key:'historiaClinica',label:'História clínica/cirúrgica',area:true,page:3,x:.13,y:.64,w:.78,h:.27},
+  {key:'causaObito',label:'Possível causa determinante do óbito',area:true,page:4,x:.14,y:.09,w:.80,h:.15},
+  {key:'causasConsequentes',label:'Causas consequentes',area:true,page:4,x:.13,y:.27,w:.81,h:.17},
+  {key:'causasAssociadas',label:'Causas associadas',area:true,page:4,x:.13,y:.47,w:.81,h:.17},
+  {key:'dataEncaminhamento',label:'Data do encaminhamento',page:4,x:.30,y:.68,w:.13},{key:'horaEncaminhamento',label:'Horário',page:4,x:.50,y:.68,w:.10},
+  {key:'crm',label:'CRM',page:4,x:.73,y:.68,w:.13},{key:'medico',label:'Médico responsável',page:4,x:.40,y:.72,w:.50},
+  {key:'especialidade',label:'Especialização',page:4,x:.30,y:.76,w:.64},{key:'telefone',label:'Telefone de contato',page:4,x:.25,y:.81,w:.20},
+  {key:'assinatura',label:'Assinatura',page:4,x:.21,y:.85,w:.50}
+ ],
+ TAN:[
+  {key:'nome',label:'Nome do falecido',page:2,x:.20,y:.071,w:.48},{key:'sexo',label:'Sexo (M/F)',page:2,x:.73,y:.071,w:.10},
+  {key:'nascimento',label:'Data de nascimento',page:2,x:.20,y:.115,w:.15},{key:'idade',label:'Idade',page:2,x:.40,y:.115,w:.06},
+  {key:'ocupacao',label:'Ocupação',page:2,x:.20,y:.17,w:.67},{key:'escolaridade',label:'Escolaridade',page:2,x:.24,y:.215,w:.34},
+  {key:'mae',label:'Filiação: mãe',page:2,x:.23,y:.27,w:.32},{key:'pai',label:'Pai',page:2,x:.58,y:.27,w:.32},
+  {key:'endereco',label:'Endereço',page:2,x:.20,y:.32,w:.35},{key:'numero',label:'Nº',page:2,x:.58,y:.32,w:.05},{key:'complemento',label:'Complemento',page:2,x:.72,y:.32,w:.18},
+  {key:'cep',label:'CEP',page:2,x:.15,y:.37,w:.12},{key:'municipio',label:'Município',page:2,x:.34,y:.37,w:.16},{key:'bairro',label:'Bairro',page:2,x:.56,y:.37,w:.16},{key:'uf',label:'UF',page:2,x:.78,y:.37,w:.06},
+  {key:'dataAdmissao',label:'Data de internação',page:2,x:.31,y:.42,w:.14},{key:'prontuario',label:'Nº do prontuário',page:2,x:.54,y:.42,w:.23},
+  {key:'dataObito',label:'Data do óbito',page:2,x:.20,y:.46,w:.15},{key:'horaObito',label:'Hora do óbito',page:2,x:.49,y:.46,w:.09},
+  {key:'responsavel',label:'Familiar/responsável',page:2,x:.20,y:.51,w:.48},{key:'idadeResponsavel',label:'Idade',page:2,x:.78,y:.51,w:.08},
+  {key:'rgResponsavel',label:'RG',page:2,x:.20,y:.55,w:.15},{key:'parentesco',label:'Grau de parentesco',page:2,x:.45,y:.55,w:.45},
+  {key:'enderecoResponsavel',label:'Endereço do responsável',page:2,x:.20,y:.59,w:.62},{key:'numeroResponsavel',label:'Nº',page:2,x:.86,y:.59,w:.05},
+  {key:'complementoResponsavel',label:'Complemento',page:2,x:.20,y:.63,w:.43},{key:'telefone',label:'Telefone',page:2,x:.72,y:.63,w:.18},
+  {key:'cidadeAssinatura',label:'Belém',page:2,x:.14,y:.79,w:.25},{key:'dataAssinatura',label:'Data da autorização',page:2,x:.40,y:.79,w:.33},
+  {key:'nome',label:'Nome na autorização',page:1,x:.13,y:.93,w:.75}
+ ]
+}
+function htmlSeguroAnexoP6(texto:string){return texto.replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]||char))}
+function FormularioAnexoEditavelP6({tipo,numero,nomePaciente,idadePaciente,dataNascimento,sexo,diagnostico,prontuario,dataAdmissao,hospital,profissional,hda,valores,onChange,onSave,onClose,salvando,aviso}:{tipo:ModeloAnexoP6;numero:number;nomePaciente:string;idadePaciente:string;dataNascimento:string;sexo:string;diagnostico:string;prontuario:string;dataAdmissao:string;hospital:string;profissional:string;hda:string;valores:Record<string,string>;onChange:(key:string,value:string)=>void;onSave:(values:Record<string,string>)=>void;onClose:()=>void;salvando:boolean;aviso:string}){
+ const campos=CAMPOS_ANEXO_P6[tipo]
+ const paginas=tipo==='FEC'?4:2
+ const defaults:Record<string,string>=tipo==='FEC'?{nome:nomePaciente,nascimento:dataNascimento,idade:idadePaciente,sexo:sexo,estabelecimento:hospital,prontuario:prontuario,dataAdmissao:dataAdmissao,quadroClinico:diagnostico,historiaClinica:hda,medico:profissional}:{nome:nomePaciente,nascimento:dataNascimento,idade:idadePaciente,sexo:sexo,dataAdmissao:dataAdmissao,prontuario:prontuario,responsavel:''}
+ const value=(key:string)=>Object.prototype.hasOwnProperty.call(valores,key)?valores[key]:(defaults[key]||'')
+ const preview=()=>{
+   const win=window.open('','_blank');if(!win)return
+   const pages=Array.from({length:paginas},(_,i)=>i+1).map(page=>{
+    const img=window.location.origin+(tipo==='FEC'?'/documentos/fec-'+page+'.jpg':'/documentos/tan-'+page+'.jpg')
+    const overlays=campos.filter(field=>field.page===page&&value(field.key).trim()).map(field=>'<div class="overlay" style="left:'+field.x*100+'%;top:'+field.y*100+'%;width:'+field.w*100+'%;'+(field.h?'height:'+field.h*100+'%;':'')+'">'+htmlSeguroAnexoP6(value(field.key)).replace(/\n/g,'<br>')+'</div>').join('')
+    return '<section class="page"><img src="'+img+'">'+overlays+'</section>'
+   }).join('')
+   win.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+tipo+' — Leito '+String(numero).padStart(2,'0')+'</title><style>*{box-sizing:border-box}body{margin:0;background:#e8edf4;font:14px Arial,sans-serif}.toolbar{position:sticky;top:0;padding:10px;background:#125da8;color:#fff;display:flex;justify-content:space-between;align-items:center}.toolbar button{font:inherit;padding:8px 14px;border:0;border-radius:7px}.page{position:relative;width:min(100vw,210mm);aspect-ratio:911/1288;margin:12px auto;background:#fff;page-break-after:always}.page img{position:absolute;inset:0;width:100%;height:100%}.overlay{position:absolute;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(5px,1.05vw,10px);line-height:1.15;color:#111;font-weight:500}@media print{body{background:#fff}.toolbar{display:none}.page{width:100%;margin:0;box-shadow:none}@page{size:A4 portrait;margin:0}}</style></head><body><header class="toolbar"><strong>'+tipo+' — Leito '+String(numero).padStart(2,'0')+'</strong><button onclick="window.print()">Imprimir / salvar como PDF</button></header>'+pages+'</body></html>')
+   win.document.close()
+ }
+ const grupo=tipo==='FEC'?[
+  ['Identificação e óbito',['nome','dataObito','horaObito','localObito','localCorpo','enderecoObito','municipioObito','sexo','cpf','rg','sus','nascimento','idade','ocupacao','escolaridade','mae','pai','endereco','numero','complemento','cep','municipioUf','bairro']],
+  ['Informações clínicas',['informacoesDoenca','doencasFamilia','examesPendentes','estabelecimento','dataAdmissao','horaAdmissao','quadroClinico','historiaClinica']],
+  ['Causa e médico responsável',['causaObito','causasConsequentes','causasAssociadas','dataEncaminhamento','horaEncaminhamento','crm','medico','especialidade','telefone','assinatura']]
+ ] as Array<[string,string[]]>:[
+  ['Dados do falecido',['nome','sexo','nascimento','idade','ocupacao','escolaridade','mae','pai','endereco','numero','complemento','cep','municipio','bairro','uf','dataAdmissao','prontuario','dataObito','horaObito']],
+  ['Familiar / responsável e autorização',['responsavel','idadeResponsavel','rgResponsavel','parentesco','enderecoResponsavel','numeroResponsavel','complementoResponsavel','telefone','cidadeAssinatura','dataAssinatura']]
+ ] as Array<[string,string[]]>
+ const long=new Set(['informacoesDoenca','doencasFamilia','examesPendentes','quadroClinico','historiaClinica','causaObito','causasConsequentes','causasAssociadas','assinatura'])
+ const labels=new Map(campos.map(x=>[x.key,x.label]))
+ return <section className="mt-3 space-y-3 rounded-lg border bg-card p-3">
+  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{tipo==='FEC'?'Formulário de Encaminhamento de Cadáver':'Termo de Autorização de Necrópsia'} — preenchível</h3><p className="text-xs text-muted-foreground">Leito {String(numero).padStart(2,'0')} · dados do paciente pré-preenchidos; revise os campos antes de gerar.</p></div><button type="button" className="rounded border px-3 py-2 text-xs" onClick={onClose}>Voltar aos documentos</button></div>
+  {grupo.map(([titulo,keys])=><fieldset key={titulo} className="grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-2"><legend className="px-1 text-sm font-bold">{titulo}</legend>{keys.map(key=>{const label=labels.get(key)||key;return <label key={key} className={'text-xs font-semibold '+(long.has(key)?'sm:col-span-2':'')}>{label}{long.has(key)?<textarea className="mt-1 min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm font-normal" value={value(key)} onChange={e=>onChange(key,e.target.value)}/>:<input className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm font-normal" value={value(key)} onChange={e=>onChange(key,e.target.value)}/>}</label>})}</fieldset>)}
+  <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={salvando} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>onSave({...defaults,...valores})}>{salvando?'Salvando…':'Salvar rascunho no leito'}</button><button type="button" className="rounded-md border px-4 py-2 text-sm font-bold" onClick={preview}>Gerar prévia preenchida</button>{aviso&&<span className="text-xs font-semibold">{aviso}</span>}</div>
+ </section>
+}
+
+
 export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero, hoje, hospital='', profissional='' }: Props) {
   const [type,setType]=useState<'AIH'|'APAC'|ModeloHospitalar>('antimicrobiano')
+  const [anexoSelecionado,setAnexoSelecionado]=useState<ModeloAnexoP6|null>(null)
   const [salvandoFormulario,setSalvandoFormulario]=useState(false)
   const [avisoFormulario,setAvisoFormulario]=useState('')
   const [overrides,setOverrides]=useState<Record<'AIH'|'APAC',Record<string,string>>>({AIH:{},APAC:{}})
@@ -335,14 +417,27 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
   const [rascunhos,setRascunhos]=useState<Partial<Record<ModeloHospitalar,Record<string,string>>>>(
     persisted.formulariosHospitalares?.pacienteChave===pacienteChave ? persisted.formulariosHospitalares.rascunhos : {}
   )
+  const [rascunhosAnexo,setRascunhosAnexo]=useState<Partial<Record<ModeloAnexoP6,Record<string,string>>>>(
+    persisted.formulariosAnexos?.pacienteChave===pacienteChave ? persisted.formulariosAnexos.rascunhos : {}
+  )
   useEffect(()=>{
     const novos=documentosState(s).formulariosHospitalares
     setRascunhos(novos?.pacienteChave===pacienteChave ? novos.rascunhos : {})
+    const novosAnexos=documentosState(s).formulariosAnexos
+    setRascunhosAnexo(novosAnexos?.pacienteChave===pacienteChave ? novosAnexos.rascunhos : {})
+    setAnexoSelecionado(null)
   // Troca de paciente no mesmo leito; o rascunho anterior nunca migra automaticamente.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[pacienteChave])
   const ehModeloHospitalar=(item:typeof type):item is ModeloHospitalar=>item!=='AIH'&&item!=='APAC'
   const alterarFormulario=(modelo:ModeloHospitalar,nome:string,valorNovo:string)=>setRascunhos(anteriores=>({...anteriores,[modelo]:{...anteriores[modelo],[nome]:valorNovo}}))
+  const salvarAnexo=async(tipo:ModeloAnexoP6,campos:Record<string,string>)=>{
+    const snapshot={...campos},novos={...rascunhosAnexo,[tipo]:snapshot}
+    setRascunhosAnexo(novos);setSalvandoFormulario(true);setAvisoFormulario('SALVANDO NO BANCO...')
+    persistDocument({formulariosAnexos:{pacienteChave,rascunhos:novos}})
+    const confirmou=await confirmarSalvamento(dados=>{const gravado=documentosState(dados).formulariosAnexos;return gravado?.pacienteChave===pacienteChave&&mesmoConteudo(gravado.rascunhos[tipo]||{},snapshot)})
+    setSalvandoFormulario(false);setAvisoFormulario(confirmou?'RASCUNHO SALVO NO BANCO':'RASCUNHO AINDA NÃO CONFIRMADO NO BANCO. MANTENHA ESTA ABA ABERTA E TENTE NOVAMENTE.')
+  }
   const salvarFormulario=async(campos:Record<string,string>)=>{
     if(!ehModeloHospitalar(type))return
     const modelo=type, snapshot={...campos},novos={...rascunhos,[modelo]:snapshot}
@@ -417,8 +512,8 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
   const normalizarBuscaProcedimento=(texto:string)=>texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]+/g,'');
   const apacFiltrados=apacCatalogo.filter(item=>{const termo=normalizarBuscaProcedimento(apacBusca);return !termo||normalizarBuscaProcedimento(item.codigo).includes(termo)||normalizarBuscaProcedimento(item.nome).includes(termo)})
   const area='mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm'
-  return <section className="mb-3 rounded-lg border border-border bg-card p-3"><div className="text-sm font-bold">DOCUMENTOS DO PRONTUÁRIO</div><p className="mt-1 text-xs text-muted-foreground">Os modelos geram a visualização em uma nova aba. Imprimir ou salvar é opcional.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="rounded-md border border-sky-600/40 px-3 py-2 text-xs font-semibold" onClick={()=>window.open('/documentos/fec-atual.html','_blank','noopener,noreferrer')}>FEC — formulário de encaminhamento</button><button type="button" className="rounded-md border border-sky-600/40 px-3 py-2 text-xs font-semibold" onClick={()=>window.open('/documentos/tan.html','_blank','noopener,noreferrer')}>TAN — termo de autorização</button>{([['antimicrobiano','Antimicrobiano'],['controlados','Controlados'],['sumarioAlta','Sumário de alta']] as const).map(([modelo,rotulo])=><button key={modelo} type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type===modelo?'bg-primary text-primary-foreground':'')} onClick={()=>setType(modelo)}>{rotulo}</button>)}<button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='AIH'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('AIH')}>Pesquisar CID e procedimento</button><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='APAC'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('APAC')}>Pesquisar procedimento APAC</button></div>
-    {ehModeloHospitalar(type) ? <FormularioHospitalarP6 key={type+':'+pacienteChave} modelo={type} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataHoje={formatDateBR(hoje)} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} setor={`UTI — LEITO ${String(numero).padStart(2,'0')}`} sugestoes={type==='antimicrobiano'?nomesAtuais(s,ANTIBIOTICOS):type==='controlados'?nomesAtuais(s,SEDATIVOS.slice(0,6).map(item=>item.n)):[]} catalogo={type==='antimicrobiano'?ANTIBIOTICOS:type==='controlados'?SEDATIVOS.slice(0,6).map(item=>item.n):[]} dadosAutomaticos={dadosHospitalares[type]} valores={rascunhos[type]||{}} onChange={(nome,valorNovo)=>alterarFormulario(type,nome,valorNovo)} onSave={campos=>void salvarFormulario(campos)} salvando={salvandoFormulario} avisoSalvamento={avisoFormulario}/> : <>
+  return <section className="mb-3 rounded-lg border border-border bg-card p-3"><div className="text-sm font-bold">DOCUMENTOS DO PRONTUÁRIO</div><p className="mt-1 text-xs text-muted-foreground">Os modelos geram a visualização em uma nova aba. Imprimir ou salvar é opcional.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="rounded-md border border-sky-600/40 px-3 py-2 text-xs font-semibold" onClick={()=>{setAvisoFormulario('');setAnexoSelecionado('FEC')}}>FEC — formulário de encaminhamento</button><button type="button" className="rounded-md border border-sky-600/40 px-3 py-2 text-xs font-semibold" onClick={()=>{setAvisoFormulario('');setAnexoSelecionado('TAN')}}>TAN — termo de autorização</button>{([['antimicrobiano','Antimicrobiano'],['controlados','Controlados'],['sumarioAlta','Sumário de alta']] as const).map(([modelo,rotulo])=><button key={modelo} type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type===modelo?'bg-primary text-primary-foreground':'')} onClick={()=>setType(modelo)}>{rotulo}</button>)}<button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='AIH'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('AIH')}>Pesquisar CID e procedimento</button><button type="button" className={'rounded-md border px-3 py-2 text-xs font-semibold '+(type==='APAC'?'bg-primary text-primary-foreground':'')} onClick={()=>setType('APAC')}>Pesquisar procedimento APAC</button></div>
+    {anexoSelecionado ? <FormularioAnexoEditavelP6 tipo={anexoSelecionado} numero={numero} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataNascimento={formatDateBR(value(s,'dataNascimento'))} sexo={value(s,'sexo')} diagnostico={value(s,'diag')} prontuario={value(s,'prontuario')} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} hospital={hospital} profissional={profissional} hda={value(s,'hdaP6')||value(s,'hda')} valores={rascunhosAnexo[anexoSelecionado]||{}} onChange={(key,v)=>setRascunhosAnexo(old=>({...old,[anexoSelecionado]:{...old[anexoSelecionado],[key]:v}}))} onSave={valores=>void salvarAnexo(anexoSelecionado,valores)} onClose={()=>setAnexoSelecionado(null)} salvando={salvandoFormulario} aviso={avisoFormulario}/> : ehModeloHospitalar(type) ? <FormularioHospitalarP6 key={type+':'+pacienteChave} modelo={type} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataHoje={formatDateBR(hoje)} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} setor={`UTI — LEITO ${String(numero).padStart(2,'0')}`} sugestoes={type==='antimicrobiano'?nomesAtuais(s,ANTIBIOTICOS):type==='controlados'?nomesAtuais(s,SEDATIVOS.slice(0,6).map(item=>item.n)):[]} catalogo={type==='antimicrobiano'?ANTIBIOTICOS:type==='controlados'?SEDATIVOS.slice(0,6).map(item=>item.n):[]} dadosAutomaticos={dadosHospitalares[type]} valores={rascunhos[type]||{}} onChange={(nome,valorNovo)=>alterarFormulario(type,nome,valorNovo)} onSave={campos=>void salvarFormulario(campos)} salvando={salvandoFormulario} avisoSalvamento={avisoFormulario}/> : <>
     {type==='AIH'?<><div className="relative mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">CID-10<input className={area} value={cidQuery} onChange={e=>{cidRequestRef.current++;setCidQuery(e.target.value);setCidInfo({procedimentos:[],mensagem:'Selecione um CID para carregar os procedimentos relacionados.'});setOverrides(prev=>({...prev,AIH:{...prev.AIH,cidPrincipal:e.target.value,codigoProcedimento:'',procedimento:''}}))}} placeholder="Digite código ou descrição do CID" autoComplete="off"/>{cidSuggestions.length>0&&<div className="absolute z-30 mt-1 max-h-60 w-[calc(50%-0.25rem)] overflow-auto rounded-md border bg-popover shadow-lg" role="listbox" aria-label="Sugestões de CID-10">{cidSuggestions.map(item=><button key={item.codigo} type="button" role="option" aria-selected={false} className="block w-full border-b px-3 py-2 text-left text-sm hover:bg-accent" onClick={()=>selecionarCid(item)}><strong>{item.codigo}</strong> — {item.nome}</button>)}</div>}</label><label className="text-xs font-semibold">Código do procedimento<input className={area} value={values.codigoProcedimento||''} onChange={e=>{setField('codigoProcedimento',e.target.value);setField('procedimento',e.target.value);persistDocument({aihProcedimentoCodigo:e.target.value,aihProcedimentoNome:e.target.value})}} placeholder="Selecione na lista relacionada ou digite"/></label></div><div className="mt-2 rounded-md border border-teal-700/30 bg-teal-50/60 p-3 text-sm dark:bg-teal-950/20"><div className="font-bold">PROCEDIMENTOS COMPATÍVEIS COM O CID PRINCIPAL {cidInfo.descricao?'— '+(values.cidPrincipal||'') :''}</div>{cidInfo.descricao&&<p className="mt-1 font-semibold">{cidInfo.descricao}</p>}{(cidInfo.subcids||[]).length>0&&<div className="mt-3 border-t border-teal-700/30 pt-2"><strong className="text-sm">CIDs MAIS ESPECÍFICOS DA MESMA CATEGORIA</strong><p className="mt-1 text-xs">Os procedimentos abaixo pertencem a cada subcódigo. Selecione o CID específico para conferir os procedimentos relacionados.</p><div className="mt-2 max-h-72 space-y-1.5 overflow-auto">{cidInfo.subcids!.map(sub=><button key={sub.codigo} type="button" className="block w-full rounded border bg-background px-2 py-2 text-left text-xs hover:bg-accent" onClick={()=>selecionarCid(sub)}><strong>{sub.codigo} — {sub.nome}</strong><span className="mt-0.5 block">{sub.procedimentos.slice(0,2).map(proc=>proc.codigo+' — '+proc.nome).join(' | ')}</span></button>)}</div></div>}{cidInfo.procedimentos.length>0&&<p className="mt-3 text-xs font-semibold">PROCEDIMENTOS VINCULADOS DIRETAMENTE AO CID SELECIONADO</p>}{cidInfo.procedimentos.length>0?<div className="mt-2 max-h-64 space-y-1 overflow-auto">{cidInfo.procedimentos.map(item=><button key={item.codigo} type="button" className="block w-full rounded border bg-background px-2 py-1.5 text-left text-sm font-semibold" onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}</button>)}</div>:<p className="mt-1 text-sm">{cidInfo.mensagem||'Digite e selecione um CID para ver os procedimentos relacionados.'}</p>}<p className="mt-2 text-xs text-muted-foreground">Vínculos do CID como principal no SIGTAP, competência {competencia||'incluída no catálogo'}. Vínculos secundários não aparecem nesta pesquisa.</p></div></>:<div className="mt-2 rounded-md border border-indigo-700/30 bg-indigo-50/60 p-3 text-sm dark:bg-indigo-950/20"><div className="font-bold">PROCEDIMENTOS SIGTAP — BUSCA POR CÓDIGO OU NOME</div><p className="mt-1 text-xs text-muted-foreground">Consulte qualquer grupo do catálogo; a elegibilidade para APAC depende do instrumento de registro na competência vigente.</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px]"><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={apacBusca} onChange={e=>setApacBusca(e.target.value)} placeholder="Ex.: TOMOGRAFIA DE ABDÔMEN"/><input className="rounded-md border bg-background px-2 py-1.5 text-sm" value={competencia} onChange={e=>{setCompetencia(e.target.value);persistDocument({competencia:e.target.value})}} placeholder="Competência AAAAMM"/></div><div className="mt-2 max-h-64 space-y-1 overflow-auto">{apacFiltrados.slice(0,80).map((item:ApacExameSus)=><button key={item.codigo} type="button" className={'block w-full rounded border px-2 py-1.5 text-left text-sm '+(persisted.apacExameSelecionado?.codigo===item.codigo?'border-primary bg-primary/10 font-bold':'bg-background')} onClick={()=>selecionarProcedimento(item)}>{item.codigo} — {item.nome}<span className="ml-2 text-xs text-muted-foreground">[{item.grupo}]</span></button>)}</div><p className="mt-2 text-[11px] text-muted-foreground">O catálogo de referência pode não refletir a competência mensal atual. Confira o instrumento APAC no SIGTAP antes de usar o código.</p></div>}
     </>}</section>
 }
