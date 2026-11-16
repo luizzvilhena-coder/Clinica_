@@ -398,9 +398,11 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
   const [aberto, setAberto] = useState(false)
   const [selecionado, setSelecionado] = useState('')
   const [busca, setBusca] = useState('')
-  const [todosAbertos, setTodosAbertos] = useState(false)
+  const [listaAberta, setListaAberta] = useState(false)
   const grupoEscores = tipo === 'escores'
   const titulo = grupoEscores ? 'Escores clínicos' : 'Critérios diagnósticos'
+  const buscando = busca.trim().length > 0
+  const mostrarLista = buscando || listaAberta
   const Icone = grupoEscores ? ChartNoAxesColumn : ListChecks
   const catalogo: { nome: string; score?: Instrumento }[] = (grupoEscores
     ? (pediatria ? [pram, pass] : escores)
@@ -415,7 +417,16 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
 
   return <details id={`leito-${numero}-topico-${tipo}`}
     className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"
-    onToggle={evento => setAberto(evento.currentTarget.open)}>
+    onToggle={evento => {
+      if (evento.target !== evento.currentTarget) return
+      const aberto = evento.currentTarget.open
+      setAberto(aberto)
+      if (!aberto) {
+        setListaAberta(false)
+        setBusca('')
+        setSelecionado('')
+      }
+    }}>
     <summary className="cursor-pointer px-3 py-3 text-base font-semibold">
       <span className="p6-topic-topline">
         <span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary" aria-hidden="true">
@@ -428,36 +439,45 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
     {aberto && <div className="space-y-2 px-3 pb-3">
       <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
-          onChange={evento => setBusca(evento.target.value)} />
+          onChange={evento => {
+            setBusca(evento.target.value)
+            setListaAberta(false)
+            setSelecionado('')
+          }} />
       </label>
-      <button type="button" className="rounded border px-2 py-1 text-sm"
-        onClick={() => { setTodosAbertos(atual => !atual); setSelecionado('') }}>
-        {todosAbertos ? 'Fechar todos' : 'Abrir todos'}
-      </button>
-      {sugeridos.map(item => <div key={item.motivo} className="rounded border p-2">
-        <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
-        {item.nomes.map(nome => <button key={nome} type="button" className="mr-1 rounded border px-2 py-1"
-          onClick={() => { setBusca(''); setSelecionado(nome) }}>Avaliar {nome}</button>)}
-      </div>)}
-      {encontrados.length === 0 && <p role="status">Nenhum resultado para a busca.</p>}
-      {encontrados.map(({ nome, score }) => {
-        const selecionada = selecionado === nome
-        return <details key={nome} open={todosAbertos || selecionada} className="rounded border" onToggle={evento => {
-          if (!evento.currentTarget.open) setSelecionado(atual => atual === nome ? '' : atual)
+      <button type="button" aria-expanded={listaAberta}
+        className="w-full rounded border bg-background px-2 py-2 text-left font-semibold"
+        onClick={() => {
+          setBusca('')
+          setListaAberta(atual => !atual)
+          setSelecionado('')
         }}>
-          <summary className="cursor-pointer p-2 font-semibold" onClick={evento => {
-            evento.preventDefault()
-            setTodosAbertos(false)
-            setSelecionado(atual => atual === nome ? '' : nome)
-          }}>{nome}</summary>
-          {selecionada && (score
-            ? 'campos' in score ? <CalculadoraNumerica score={score} /> : <Calculadora score={score} />
-            : nome === nomeLight ? <CriteriosDeLight /> : <button type="button" className="m-2 rounded border p-2"
-              onClick={() => document.querySelector<HTMLElement>(`#leito-${numero}-topico-saps3 > summary`)?.click()}>
-              Abrir calculadora SAPS 3 do leito
-            </button>)}
-        </details>
-      })}
+        <span aria-hidden="true" className="mr-2">{listaAberta ? '▾' : '▸'}</span>
+        {grupoEscores ? 'Todos os escores' : 'Todos os critérios'}
+      </button>
+      {mostrarLista && <div className="space-y-2">
+        {!buscando && sugeridos.map(item => <div key={item.motivo} className="rounded border p-2">
+          <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
+          {item.nomes.map(nome => <button key={nome} type="button" className="mr-1 rounded border px-2 py-1"
+            onClick={() => { setBusca(''); setSelecionado(nome) }}>Avaliar {nome}</button>)}
+        </div>)}
+        {buscando && encontrados.length === 0 && <p role="status">Nenhum resultado para a busca.</p>}
+        {encontrados.map(({ nome, score }) => {
+          const selecionada = selecionado === nome
+          return <details key={nome} open={selecionada} className="rounded border">
+            <summary className="cursor-pointer p-2 font-semibold" onClick={evento => {
+              evento.preventDefault()
+              setSelecionado(atual => atual === nome ? '' : nome)
+            }}>{nome}</summary>
+            {selecionada && (score
+              ? 'campos' in score ? <CalculadoraNumerica score={score} /> : <Calculadora score={score} />
+              : nome === nomeLight ? <CriteriosDeLight /> : <button type="button" className="m-2 rounded border p-2"
+                onClick={() => document.querySelector<HTMLElement>(`#leito-${numero}-topico-saps3 > summary`)?.click()}>
+                Abrir calculadora SAPS 3 do leito
+              </button>)}
+          </details>
+        })}
+      </div>}
     </div>}
   </details>
 }
