@@ -446,12 +446,15 @@ export function Painel() {
         if(proximo!==atual)irParaLeito(proximo)
         return
       }
-      if (modoLeitos==='navegacao' && e.key==='Enter' && !navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key==='Enter' && !navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (document.querySelector('[role="dialog"]')) return
-        if (alvo?.closest('button,a,summary,[role="button"]') && !alvo.closest('nav[aria-label="Selecionar paciente"]')) return
+        const controle = alvo?.closest('button,a,summary,[role="button"]')
+        const cabecalhoLeito = controle?.matches('[data-leito-coluna] > article > h2 > button')
+        const seletorLeito = alvo?.closest('nav[aria-label="Selecionar paciente"]')
+        if (controle && !cabecalhoLeito && !seletorLeito) return
         e.preventDefault()
         e.stopImmediatePropagation()
-        abrirTopicoLateral('1',undefined,true)
+        abrirTopicoLateral('1',undefined,true,cabecalhoLeito ? Number(controle?.closest<HTMLElement>('[data-leito-coluna]')?.dataset.leitoColuna) : undefined)
         return
       }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
@@ -764,9 +767,9 @@ export function Painel() {
     const botao=nav?.querySelector<HTMLElement>('[aria-pressed="true"]')
     if(nav&&botao)nav.scrollTo({left:Math.max(0,botao.offsetLeft-nav.offsetLeft-nav.clientWidth/2+botao.clientWidth/2),behavior:'smooth'})
   },[pesquisaTopicoAberta,leitoAtivo,leitoSelecionado])
-  const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao',focarTitulo=false)=>{
+  const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao',focarTitulo=false,leitoAlvo?:number)=>{
     setMobileLeitoView('topicos')
-    const numero=leitoAtivo??leitoSelecionado??1
+    const numero=leitoAlvo??leitoAtivo??leitoSelecionado??1
     if(leitoAtivo!==numero)setLeitoAtivo(numero)
     marcarTopicoVisual(id,numero)
     window.setTimeout(()=>{
