@@ -448,17 +448,6 @@ export function Painel() {
         if(proximo!==atual)irParaLeito(proximo)
         return
       }
-      if (e.key==='Enter' && !navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta && !e.altKey && !e.ctrlKey && !e.metaKey) {
-        if (document.querySelector('[role="dialog"]')) return
-        const controle = alvo?.closest('button,a,summary,[role="button"]')
-        const cabecalhoLeito = controle?.matches('[data-leito-coluna] > article > h2 > button')
-        const seletorLeito = alvo?.closest('nav[aria-label="Selecionar paciente"]')
-        if (controle && !cabecalhoLeito && !seletorLeito) return
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        abrirTopicoLateral('1',undefined,true,cabecalhoLeito ? Number(controle?.closest<HTMLElement>('[data-leito-coluna]')?.dataset.leitoColuna) : undefined)
-        return
-      }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
         e.preventDefault()
