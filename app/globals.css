@@ -358,8 +358,8 @@
   font-size: .875rem !important;
   text-transform: none !important;
 }
-.p6-nextpep-shell [id^="leito-body-"] :is(label,p,button,span) { font-size: .9rem !important; }
-.p6-nextpep-shell [id^="leito-body-"] :is(input,select,textarea) { font-size: .96rem !important; }
+:is(.p6-nextpep-shell [id^="leito-body-"], .p6-resumo-topicos-dialog .p6-ir-espelho) :is(label,p,button,span) { font-size: .9rem !important; }
+:is(.p6-nextpep-shell [id^="leito-body-"], .p6-resumo-topicos-dialog .p6-ir-espelho) :is(input,select,textarea) { font-size: .96rem !important; }
 .p6-nextpep-shell [id^="leito-body-"] > div:has(> details[id*="-topico-"]) {
   max-width: none !important;
   gap: .35rem !important;
