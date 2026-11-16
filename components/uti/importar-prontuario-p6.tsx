@@ -4,6 +4,7 @@ import { ANTIBIOTICOS, reconcileProblems, type Atb, type DesfechoTipo, type Leit
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
+import { lerAdmissaoRapida, mesclarLaboratorioDatado } from '@/lib/admissao-rapida'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 
 type Candidate = RevisaoInfusao & {
@@ -19,6 +20,7 @@ type Candidate = RevisaoInfusao & {
   dataRetirada?: string
   local?: string
   especialidade?: string
+  tipoImagem?: string
   hora?: string
   tipoDesfecho?: string
   origem?: string
@@ -46,9 +48,11 @@ const DESTINOS = [
   ['alergias','Alergias'],
   ['hdaP6','HDA'],
   ['admissaoRascunhoP6','Admissão — texto em rascunho'],
+  ['admissaoImportadaP6','Admissão por setor'],
   ['evolucaoRascunhoP6','Evolução de hoje — texto em rascunho'],
   ['exameFisicoP6','Exame físico'],
   ['outrosLaboratorios','Laboratório corrido'],
+  ['laboratorioDatadoP6','Laboratório por data'],
   ['exameImagemP6','Exame de imagem'],
   ['culturasP6','Cultura'],
   ['tevTxt','Profilaxia TEV'],
@@ -71,13 +75,14 @@ const DESTINOS = [
   ['balanco','Balanço hídrico'],
   ['prescManualP6','Prescrição — item em texto'],
   ['pendOutrasTexto','Pendência — texto'],
+  ['pendenciasP6','Lista de pendências'],
   ['condutasP6','Conduta / procedimento'],
   ['metasP6','Meta / objetivo'],
   ['desfechoP6','Desfecho'],
   ['avaliacaoEspecialistaP6','Avaliações de especialistas'],
 ] as const
 const labels = Object.fromEntries(DESTINOS) as Record<string,string>
-const KEYS = new Set(DESTINOS.map(([key])=>key))
+const KEYS = new Set<string>(DESTINOS.map(([key])=>key))
 const CAMPOS_TEXTO = new Set(['antecedentes','alergias','hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','outrosLaboratorios','pendOutrasTexto','metasP6'])
 const DATE_TARGETS = new Set(['dataNascimento','admissaoHospital','admissaoSetor','dataIctus'])
 function norm(v:unknown) { return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR') }
@@ -216,15 +221,35 @@ function mergeAtbs(list:Atb[], raw:string, data?:string) {
 }
 function applyRows(prev:LeitoState, rows:Candidate[]) {
   const next={...prev} as LeitoState&Record<string,any>
+  const camposLivres:Record<string,unknown>=next
   const selected=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?formatarTextoImportado(row.valor):row.valor.trim(), date=isoDate(row.data)||textDate(value)
+    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?formatarTextoImportado(row.valor):row.valor.trim(), date=isoDate(row.data)||(row.origem==='leitura-rapida'?'':textDate(value))
+    if (key==='admissaoImportadaP6') {
+      const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
+      const local=row.local?.trim()||'Admissão'
+      if(!atuais.some(x=>norm(x.local)===norm(local)&&x.data===date&&norm(x.texto)===norm(value))) {
+        next.admissoesP6=[...atuais,{id:novoId(),local,data:date,texto:value}]
+      }
+      continue
+    }
+    if (key==='laboratorioDatadoP6') {
+      if(date)next.labHistory=mesclarLaboratorioDatado(next.labHistory||[],date,value)
+      continue
+    }
+    if (key==='pendenciasP6') {
+      const atuais=next.p6Pendencias||[]
+      const itens=new Map(value.split(/[\n;]+/).map(x=>x.trim().replace(/^(?:[-–—•]|\d+[.)])\s+/,'')).filter(Boolean).map(x=>[norm(x),x]))
+      const novas=[...itens].filter(([chave])=>!atuais.some(x=>norm(x.nome)===chave)).map(([,nome])=>({id:novoId(),nome,detalhe:'',prazo:'',status:'Pendente'}))
+      if(novas.length)next.p6Pendencias=[...atuais,...novas]
+      continue
+    }
     const complemento=aplicarComplementoClinico(next,key,value,{...row,data:date})
     if(complemento){Object.assign(next,complemento);continue}
     if (DATE_TARGETS.has(key)) { next[key]=isoDate(value)||date; continue }
-    if (key==='sexo') { const sx=norm(value); next.sexo=/^(m|masculino|homem)$/.test(sx)?'Masculino':/^(f|feminino|mulher)$/.test(sx)?'Feminino':value; continue }
-    if (key==='hidroVia') { const via=norm(value); next.hidroVia=/mista|ambas|oral.*venosa|venosa.*oral/.test(via)?'ambas':/venosa|endovenosa|intravenosa|ev|iv/.test(via)?'venosa':/oral|gavagem|sonda|sng|sne/.test(via)?'oral_gavagem':value; continue }
+    if (key==='sexo') { const sx=norm(value); camposLivres.sexo=/^(m|masculino|homem)$/.test(sx)?'Masculino':/^(f|feminino|mulher)$/.test(sx)?'Feminino':value; continue }
+    if (key==='hidroVia') { const via=norm(value); camposLivres.hidroVia=/mista|ambas|oral.*venosa|venosa.*oral/.test(via)?'ambas':/venosa|endovenosa|intravenosa|ev|iv/.test(via)?'venosa':/oral|gavagem|sonda|sng|sne/.test(via)?'oral_gavagem':value; continue }
     if (key==='atbAtualP6'||key==='atbPrevioP6') {
       if(/^(?:[-—–]|nenhum|nenhuma|nao|sem(?: antibioticos?)?)$/i.test(norm(value))){if(key==='atbAtualP6')next.atbSim=false;else next.atbPrevSim=false;continue}
       if(key==='atbAtualP6') next.atbs=mergeAtbs(next.atbs||[],value,date)
@@ -237,6 +262,10 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     if (key==='metasP6') {
       const atuais=(next.metas||[]).filter(Boolean), itens=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
       next.metas=[...atuais,...itens.filter(x=>!atuais.some(y=>norm(x)===norm(y)))]
+      const planos=next.metasHistoricoP6||[]
+      const descricoes=new Map(itens.map(x=>x.replace(/^(?:[-–—•]|\d+[.)])\s+/,'')).filter(Boolean).map(x=>[norm(x),x]))
+      const novos=[...descricoes].filter(([chave])=>!planos.some(x=>norm(x.descricao)===chave)).map(([,descricao])=>({id:novoId(),descricao,data:date,alcancada:false,status:'Planejada' as const}))
+      if(novos.length)next.metasHistoricoP6=[...planos,...novos]
       continue
     }
     if (key==='desfechoP6') {
@@ -247,7 +276,10 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     }
     if (key==='exameImagemP6') {
       const atuais=next.examesImagem||[]
-      if(!atuais.some((x:any)=>x.data===date&&norm(x.laudo)===norm(value)))next.examesImagem=[...atuais,{id:novoId(),tipo:(value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'),data:date,laudo:value,solicitado:false}]
+      const tipo=row.tipoImagem?.trim()||value.match(/\b(RX|TC|TOMOGRAFIA|ULTRASSOM|USG|RESSONÂNCIA|RM)\b/i)?.[0]||'Exame importado'
+      if(!atuais.some(x=>x.data===date&&norm(x.tipo)===norm(tipo)&&norm(x.laudo)===norm(value))) {
+        next.examesImagem=[...atuais,{id:novoId(),tipo,data:date,laudo:value,solicitado:false}]
+      }
       continue
     }
     if (key==='culturasP6') {
@@ -309,22 +341,6 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     }
   }
   return next as LeitoState
-}
-
-function reconhecerSecoesLocais(texto:string):Array<{destino:string;campo:string;valor:string;inicio:number;fim:number}> {
-  // Aceita # HDA., HDA:, CTI 08/11 e títulos completos em linhas separadas.
-  const marcador=/^[ \t]*#?[ \t]*(HDA|H\.D\.A\.?|HD|H\.D\.?|CD|C\.D\.?|CONDUTA(?:S)?|F|E\.F\.?|EXAME F[IÍ]SICO|CTI|UTI|SV|SA|SALA VERMELHA|ADMISS[AÃ]O(?:[ \t]+(?:HOSPITALAR|NO SETOR|CTI|UTI|SV|SA))?|EVOLU[CÇ][AÃ]O|PARECER(?:[ \t]+DE[ \t]+ESPECIALISTA)?|AVALIA[CÇ][AÃ]O(?:[ \t]+DE[ \t]+ESPECIALISTAS?)?)[ \t]*(?:(?:[:：.\-–—])[ \t]*|(?=\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?[ \t]*(?:$|[:\-–—])))(?=[^\n]*)/gim
-  const marcadores=[...texto.matchAll(marcador)]
-  return marcadores.map((m,i)=>{
-    const chave=m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\./g,'').trim()
-    const inicio=m.index||0,fim=marcadores[i+1]?.index??texto.length
-    const valor=texto.slice(inicio+m[0].length,fim).trim()
-    const destino=/^(HDA|HD)$/.test(chave)?'hdaP6':/^(CD|CONDUTA|CONDUTAS)$/.test(chave)?'condutasP6':
-      /^(F|EF|EXAME FISICO)$/.test(chave)?'exameFisicoP6':
-      /^(CTI|UTI|SV|SA|SALA VERMELHA|ADMISSAO)/.test(chave)?'admissaoRascunhoP6':
-      chave==='EVOLUCAO'?'evolucaoRascunhoP6':'avaliacaoEspecialistaP6'
-    return {destino,campo:m[1].trim(),valor:destino==='admissaoRascunhoP6'?m[1].trim()+': '+valor:valor,inicio,fim}
-  }).filter(s=>s.valor.trim())
 }
 
 export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>) {
@@ -646,11 +662,26 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
-    const secoesLocais=reconhecerSecoesLocais(texto)
-    if(secoesLocais.length){
-      setRows(secoesLocais.map((secao,index)=>({id:'local-'+index,campo:secao.campo,destino:secao.destino,valor:secao.valor,evidencia:secao.valor,confianca:'alta',incluir:true,modo:'acrescentar',inicio:secao.inicio,fim:secao.fim} as Candidate)))
+    const inicioLeitura=performance.now()
+    const trechos=lerAdmissaoRapida(texto)
+    const reconhecidos=trechos.filter(trecho=>trecho.destino!=='semDestino').length
+    if(reconhecidos){
+      const locais:Candidate[]=trechos.map((trecho,index)=>({
+        ...trecho,
+        id:'local-'+index,
+        campo:labels[trecho.destino],
+        confianca:trecho.destino==='semDestino'?'baixa':'alta',
+        incluir:trecho.destino!=='semDestino',
+        modo:CAMPOS_TEXTO.has(trecho.destino)?'acrescentar':'substituir',
+        origem:'leitura-rapida',
+      }))
+      const tempo=performance.now()-inicioLeitura
+      const ms=tempo.toLocaleString('pt-BR',{maximumFractionDigits:1})
+      const restantes=locais.length-reconhecidos
+      const revisao=restantes ? ' Trechos sem destino para revisão: '+restantes+'.' : ''
+      setRows(locais)
       setAba('trechos')
-      setAviso('Títulos reconhecidos localmente. Revise os trechos antes de aplicar.')
+      setAviso('Leitura local em '+ms+' ms. Sugestões reconhecidas: '+reconhecidos+'.'+revisao)
       return
     }
     setBusy(true)
@@ -698,6 +729,11 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
     aplicarEspelhoPendente()
     if(!item.valor.trim()){setErro('Selecione ou escreva o conteúdo antes de aplicar.');return}
     if(item.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
+    if(item.destino==='laboratorioDatadoP6'){
+      const data=isoDate(item.data)
+      if(!data){setErro('Informe a data da coleta antes de aplicar ao histórico do laboratório.');return}
+      if(!mesclarLaboratorioDatado([],data,item.valor).length){setErro('Nenhum resultado laboratorial foi reconhecido neste trecho.');return}
+    }
     if(DATE_TARGETS.has(item.destino)&&!isoDate(item.valor)){
       setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
       return
@@ -783,8 +819,10 @@ export function ImportarProntuarioP6({s,update}:Pick<SectionProps,'s'|'update'>)
         {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
+        {atual.destino==='admissaoImportadaP6'&&<label className="block">Setor da admissão<input className="mt-1 w-full rounded border bg-background p-2" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})}/></label>}
+        {atual.destino==='exameImagemP6'&&<label className="block">Nome do exame<input className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoImagem||''} onChange={e=>patch(atual.id,{tipoImagem:e.target.value})}/></label>}
         {atual.destino==='culturasP6'&&<p className="rounded border bg-background p-2">Tipo reconhecido: <b>{lerCulturaImportada(atual.valor).tipo||'Outra cultura'}</b>. Confira o trecho e a data antes de aplicar.</p>}
-        {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6')&&<div className="grid grid-cols-2 gap-2">
+        {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6'||atual.destino==='admissaoImportadaP6'||atual.destino==='laboratorioDatadoP6'||atual.destino==='exameFisicoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
           {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}

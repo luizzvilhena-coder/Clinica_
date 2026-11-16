@@ -1,0 +1,231 @@
+import { lerCadastroLocal } from './cadastro-local'
+import { parseLabText, separarLaboratoriosPorData, type LabSnapshot } from './lab-history'
+import { separarLaudosImagem } from './importar-hda-admissoes'
+
+export type TrechoRapido = {
+  destino: string
+  valor: string
+  evidencia: string
+  inicio: number
+  fim: number
+  data?: string
+  local?: string
+  especialidade?: string
+  tipoImagem?: string
+}
+
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
+const titulos: Record<string, string> = {
+  'identificacao':'identificacao', 'dados do paciente':'identificacao', paciente:'nomeCompleto',
+  nome:'nomeCompleto', 'nome completo':'nomeCompleto', 'nome do paciente':'nomeCompleto',
+  dn:'dataNascimento', 'd.n':'dataNascimento', nasc:'dataNascimento', nascimento:'dataNascimento', 'data de nascimento':'dataNascimento',
+  prontuario:'prontuario', registro:'prontuario', idade:'idade', sexo:'sexo', peso:'peso',
+  hd:'diag', 'h.d':'diag', diagnostico:'diag', 'diagnostico principal':'diag', 'hipotese diagnostica':'diag', cid:'cid',
+  hda:'hdaP6', 'h.d.a':'hdaP6', 'historia da doenca atual':'hdaP6', antecedentes:'antecedentes', alergias:'alergias',
+  admissao:'admissao', admissoes:'grupo-admissao', 'admissao hospitalar':'admissao', 'admissao no setor':'admissao',
+  sv:'admissao', sa:'admissao', uti:'admissao', 'uti adulto':'admissao', cti:'admissao', 'sala vermelha':'admissao', 'sala amarela':'admissao',
+  enfermaria:'admissao', ps:'admissao', 'pronto-socorro':'admissao', 'pronto socorro':'admissao',
+  f:'exameFisicoP6', ef:'exameFisicoP6', 'e.f':'exameFisicoP6', 'exame fisico':'exameFisicoP6',
+  cd:'condutasP6', 'c.d':'condutasP6', conduta:'condutasP6', condutas:'condutasP6',
+  evolucao:'evolucaoRascunhoP6', 'evolucao clinica':'evolucaoRascunhoP6', 'evolucao diaria':'evolucaoRascunhoP6',
+  lab:'laboratorio', labs:'laboratorio', laboratorio:'laboratorio', laboratorios:'laboratorio', 'exames laboratoriais':'laboratorio',
+  imagem:'imagens', imagens:'imagens', 'exame de imagem':'imagens', 'exames de imagem':'imagens',
+  avaliacao:'especialistas', avaliacoes:'especialistas', parecer:'especialistas', pareceres:'especialistas',
+  especialidades:'especialistas', especialistas:'especialistas', 'avaliacoes de especialistas':'especialistas',
+  'avaliacao de especialista':'especialistas', 'pareceres de especialistas':'especialistas', 'parecer de especialista':'especialistas',
+  meta:'metasP6', metas:'metasP6', objetivo:'metasP6', objetivos:'metasP6', 'plano de cuidado':'metasP6',
+  pendencia:'pendenciasP6', pendencias:'pendenciasP6', 'pendencias do plantao':'pendenciasP6',
+  dieta:'dietaVia', 'via da dieta':'dietaVia', 'tipo de dieta':'dietaTipo', 'vazao da dieta':'dietaVazao',
+  profilaxias:'profilaxias', profilaxia:'profilaxias', tev:'tevTxt', 'profilaxia tev':'tevTxt', 'profilaxia de tev':'tevTxt',
+  lamg:'lamgTxt', 'profilaxia lamg':'lamgTxt', 'profilaxia de lamg':'lamgTxt',
+  culturas:'culturasP6', cultura:'culturasP6',
+  prescricao:'semDestino', prescricoes:'semDestino', medicacoes:'semDestino',
+}
+const especialidades: Record<string, string> = {
+  nefro:'Nefrologia', nefrologia:'Nefrologia', cardio:'Cardiologia', cardiologia:'Cardiologia',
+  neuro:'Neurologia', neurologia:'Neurologia', neurocirurgia:'Neurocirurgia', infecto:'Infectologia', infectologia:'Infectologia',
+  pneumo:'Pneumologia', pneumologia:'Pneumologia', cirurgia:'Cirurgia Geral', 'cirurgia geral':'Cirurgia Geral',
+  vascular:'Vascular', 'cirurgia vascular':'Vascular', 'cirurgia toracica':'Cirurgia Torácica',
+  uro:'Urologia', urologia:'Urologia', ortopedia:'Ortopedia', hematologia:'Hematologia', oncologia:'Oncologia',
+  gastroenterologia:'Gastroenterologia', endocrinologia:'Endocrinologia', psiquiatria:'Psiquiatria',
+  nutricao:'Nutrição', fisioterapia:'Fisioterapia', fonoaudiologia:'Fonoaudiologia', 'cuidados paliativos':'Cuidados Paliativos',
+}
+const modalidades = /^(?:angio[- ]?(?:tc|rm)|angiotomografia|tc|tomografia|rx|raio[- ]?x|radiografia|rm|ressonancia|usg|ultrassom|ultrassonografia|ecocardiograma|ecott|ecote|doppler|pet[- ]?ct|cintilografia)(?:\s|$)/
+const dataCabecalho = /(?:[\[(]\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)(?:\s*[\])])?(?=$|[\t :：–—>→-])/
+const prefixo = /^(?:[ \t]*(?:[#>*•·‹«»→⇒↳➜▪–—<-]|\d+[.)](?=[ \t])))*[ \t]*/u
+const separador = /^[ \t]*(?:[:：=→⇒>]|[-–—]+(?=[ \t]|$))[ \t]*/
+const identidade = new Set(['nomeCompleto','dataNascimento','prontuario','sexo','idade','peso','diag','cid'])
+const inlineIdentidade = /[ \t|;]+(?=(?:D\.?N\.?|nasc(?:imento)?\.?|data de nascimento|prontu[aá]rio|registro|sexo|idade|peso|nome(?: completo)?(?: do paciente)?|paciente|HD|diagn[oó]stico)[ \t]*[:：=])/i
+const inlineProfilaxia = /[;|]+\s*(?=(?:TEV|LAMG)\s*[:：=–—-])/i
+const recebemData = new Set(['admissao','laboratorio','imagens','imagem','parecer','exameFisicoP6','culturasP6','especialistas'])
+
+function dataISO(texto: string, ano: number) {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
+  const br = /^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?$/.exec(texto)
+  if (!iso && !br) return ''
+  const breve = Number(br?.[3] || ano)
+  const year = iso ? +iso[1] : breve < 100 ? (breve >= 50 ? 1900 : 2000) + breve : breve
+  const month = iso ? +iso[2] : +br![2]
+  const day = iso ? +iso[3] : +br![1]
+  const d = new Date(Date.UTC(year,month-1,day))
+  return d.getUTCFullYear()===year && d.getUTCMonth()===month-1 && d.getUTCDate()===day ? d.toISOString().slice(0,10) : ''
+}
+
+function reconhecerTitulo(titulo: string): { destino: string; detalhe?: string } | null {
+  const chave = norm(titulo.replace(/\.$/,''))
+  if (Object.hasOwn(titulos,chave)) return { destino:titulos[chave] }
+  const esp = especialidades[chave.replace(/^(?:avaliacao|parecer|especialidade|especialista)(?:\s+(?:de|da|do))?\s+/,'')]
+  if (esp) return { destino:'parecer', detalhe:esp }
+  if (/^admissao\s+(?:(?:na|no)\s+)?(?:sv|sa|uti(?: adulto)?|cti|ps|pronto[ -]socorro|enfermaria|sala (?:vermelha|amarela))$/.test(chave)) return {destino:'admissao'}
+  if (modalidades.test(chave) && titulo.length<=90 && !/[.;?!]$/.test(titulo) && !/\b(?:evidenciou|mostrou|demonstrou|com achados|sem alteracoes|apresenta|sugere)\b/.test(chave)) return {destino:'imagem',detalhe:titulo.trim()}
+  return null
+}
+
+function lerCabecalho(linha: string, ano: number) {
+  const simples = linha.replace(prefixo,'').trim()
+  if(!simples)return null
+  const bracket = /^\[([^\]]{1,110})\](.*)$/.exec(simples)
+  const ponto = /^(H\.?D\.?A|H\.?D|E\.?F|C\.?D|LAB)\.[ \t]+(.*)$/i.exec(simples)
+  const explicito = /^(.{1,100}?)(?:[ \t]*[:：=→⇒><][ \t]*|[ \t]+[-–—][ \t]*)(.*)$/.exec(simples)
+  const datado = dataCabecalho.exec(simples)
+  const opcoes: Array<[string,string]> = []
+  if(bracket)opcoes.push([bracket[1],bracket[2]])
+  if(explicito)opcoes.push([explicito[1],explicito[2]])
+  if(ponto)opcoes.push([ponto[1],ponto[2]])
+  if(datado&&datado.index>0)opcoes.push([simples.slice(0,datado.index),simples.slice(datado.index)])
+  opcoes.push([simples,''])
+  for(const [rotulo,resto] of opcoes){
+    const dtRotulo=dataCabecalho.exec(rotulo)
+    const titulo=(dtRotulo?(dtRotulo.index===0?rotulo.slice(dtRotulo[0].length):rotulo.slice(0,dtRotulo.index)):rotulo).replace(prefixo,'').replace(/[\s:–—-]+$/,'')
+    const tipo=reconhecerTitulo(titulo)
+    if(!tipo)continue
+    let valor=resto.replace(separador,'').trim()
+    const dtInicio=dataCabecalho.exec(valor)
+    const fonteData=dtRotulo?.[1]||(dtInicio?.index===0?dtInicio[1]:'')
+    const data=recebemData.has(tipo.destino)&&fonteData?dataISO(fonteData,ano):''
+    if(data&&dtInicio?.index===0)valor=valor.slice(dtInicio[0].length).replace(separador,'').trim()
+    if(tipo.destino==='dataNascimento'&&dtRotulo)valor=(dtRotulo[1]+' '+valor).trim()
+    return {...tipo,titulo,valor,data}
+  }
+  if(bracket||(/^[ \t]*[#<>→⇒]/.test(linha)&&explicito))return {destino:'semDestino',titulo:'Trecho sem destino',valor:simples,data:''}
+  return null
+}
+function localAdmissao(titulo:string) {
+  const nome=titulo.replace(/^admiss[aã]o(?:\s+(?:no|na))?\s*/i,'').trim()
+  return ({sv:'Sala Vermelha',sa:'Sala Amarela',ps:'Pronto-socorro',uti:'UTI',cti:'CTI',hospitalar:'Hospitalar',setor:'Setor'} as Record<string,string>)[norm(nome)]||nome
+}
+export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear()): TrechoRapido[] {
+  const cabecalhos=Array.from(texto.matchAll(/[^\r\n]+/g),m=>{
+    const l=lerCabecalho(m[0],ano)
+    return l?{...l,inicio:m.index,aposLinha:m.index+m[0].length}:null
+  }).filter(x=>x!==null)
+  const saida: TrechoRapido[]=[]
+  const adicionar=(destino:string,valor:string,inicio:number,fim:number,extra:Partial<TrechoRapido>={})=>{
+    if(!valor.trim())return
+    saida.push({destino,valor:valor.trim(),evidencia:texto.slice(inicio,fim).trim(),inicio,fim,...extra})
+  }
+  const cadastrar=(destino:string,valor:string,inicio:number,fim:number)=>{
+    if(destino==='dataNascimento'){
+      const m=dataCabecalho.exec(valor)
+      const data=m&&(m[1].includes('-')||m[1].split(/[/.]/).length===3)?dataISO(m[1],ano):''
+      adicionar(data?'dataNascimento':'semDestino',data||valor,inicio,fim)
+      return
+    }
+    adicionar(destino,valor,inicio,fim)
+  }
+  const preambuloFim=cabecalhos[0]?.inicio??texto.length
+  if(preambuloFim>0){
+    const preambulo=texto.slice(0,preambuloFim)
+    const cadastro=lerCadastroLocal(preambulo)
+    if(cadastro.nome&&norm(preambulo.replace(prefixo,''))===norm(cadastro.nome))adicionar('nomeCompleto',cadastro.nome,0,preambuloFim)
+    else adicionar('semDestino',preambulo,0,preambuloFim)
+  }
+  for(const [i,c] of cabecalhos.entries()){
+    const fim=cabecalhos[i+1]?.inicio??texto.length
+    const corpo=[c.valor,texto.slice(c.aposLinha,fim).trim()].filter(Boolean).join('\n')
+    const add=(destino:string,valor=corpo,extra:Partial<TrechoRapido>={})=>adicionar(destino,valor,c.inicio,fim,extra)
+    if(identidade.has(c.destino)||c.destino==='identificacao'){
+      const partes=corpo.split(inlineIdentidade)
+      if(c.destino!=='identificacao')cadastrar(c.destino,partes.shift()||'',c.inicio,fim)
+      for(const parte of partes){
+        const campo=lerCabecalho(parte,ano)
+        if(campo&&identidade.has(campo.destino))cadastrar(campo.destino,campo.valor,c.inicio,fim)
+        else if(c.destino==='identificacao'&&partes.length===1){
+          const dados=lerCadastroLocal(parte)
+          if(dados.nome&&norm(parte)===norm(dados.nome))add('nomeCompleto',dados.nome)
+          else add('semDestino',parte)
+        }else add('semDestino',parte)
+      }
+      continue
+    }
+    if(c.destino==='admissao'){
+      const local=localAdmissao(c.titulo)
+      if(c.data&&(local==='Hospitalar'||local==='Setor')){
+        add(local==='Hospitalar'?'admissaoHospital':'admissaoSetor',c.data)
+        if(!corpo)continue
+      }
+      add(local?'admissaoImportadaP6':'admissaoRascunhoP6',corpo,{local,data:c.data});continue
+    }
+    if(c.destino==='laboratorio'){
+      const coletado=c.data?c.data.split('-').reverse().join('/')+': '+corpo:corpo
+      const blocos=separarLaboratoriosPorData(coletado,ano)
+      if(!blocos.length)add('semDestino')
+      for(const b of blocos){
+        const valores=Object.keys(b.values).length>0
+        add(valores?(b.date?'laboratorioDatadoP6':'outrosLaboratorios'):'semDestino',b.text,{data:b.date})
+      }
+      continue
+    }
+    if(c.destino==='imagem'){add('exameImagemP6',corpo,{tipoImagem:c.detalhe,data:c.data});continue}
+    if(c.destino==='imagens'){
+      const resultado=separarLaudosImagem(corpo,ano)
+      for(const imagem of resultado.imagens)add('exameImagemP6',imagem.texto,{tipoImagem:imagem.nome,data:imagem.data||c.data})
+      add('semDestino',resultado.restante);continue
+    }
+    if(c.destino==='parecer'){add('avaliacaoEspecialistaP6',corpo,{especialidade:c.detalhe,data:c.data});continue}
+    if(c.destino==='tevTxt'||c.destino==='lamgTxt'){
+      const [primeiro,...outros]=corpo.split(inlineProfilaxia)
+      add(c.destino,primeiro)
+      for(const outro of outros){
+        const campo=lerCabecalho(outro,ano)
+        if(campo&&(campo.destino==='tevTxt'||campo.destino==='lamgTxt'))add(campo.destino,campo.valor)
+        else add('semDestino',outro)
+      }
+      continue
+    }
+    if(c.destino==='profilaxias'){
+      const pares=[...corpo.matchAll(/(?:^|[;\n|])\s*(?:[-•]\s*)?(TEV|LAMG)\s*[:=–—-]\s*([^;\n|]+)/gi)]
+      for(const p of pares)add(p[1].toUpperCase()==='TEV'?'tevTxt':'lamgTxt',p[2])
+      add('semDestino',corpo.replace(/(?:^|[;\n|])\s*(?:[-•]\s*)?(?:TEV|LAMG)\s*[:=–—-]\s*[^;\n|]+/gi,'').replace(/^[\s;|]+/,''));continue
+    }
+    if(c.destino==='dietaVia'){
+      const vazao=/\b(\d+(?:[.,]\d+)?)\s*mL\s*\/\s*h(?:ora)?\b/i.exec(corpo)
+      if(vazao&&!corpo.slice(vazao.index+vazao[0].length).trim()){
+        const via=corpo.slice(0,vazao.index).trim().replace(/[\s,;–—-]+$/,'')
+        if(via){add('dietaVia',via);add('dietaVazao',vazao[1]);continue}
+      }
+    }
+    if(c.destino==='especialistas'){
+      const [primeira,...resto]=corpo.split('\n')
+      const parecer=lerCabecalho(primeira,ano)
+      if(parecer?.destino==='parecer')add('avaliacaoEspecialistaP6',[parecer.valor,...resto].filter(Boolean).join('\n'),{especialidade:parecer.detalhe,data:parecer.data||c.data})
+      else add('semDestino')
+      continue
+    }
+    if(c.destino==='grupo-admissao'){add('semDestino');continue}
+    add(c.destino,corpo,{data:c.data})
+  }
+  return saida
+}
+
+export function mesclarLaboratorioDatado(historico: LabSnapshot[], data: string, texto: string) {
+  const blocos=separarLaboratoriosPorData(texto,Number(data.slice(0,4)))
+  const bloco=blocos.find(b=>b.date===data)||(blocos.length===1?blocos[0]:undefined)
+  const values=bloco?.values||parseLabText(texto)
+  if(!Object.keys(values).length)return historico
+  const anterior=historico.find(x=>x.date===data)
+  const textoFinal=anterior?.text?.includes(texto)?anterior.text:[anterior?.text,texto].filter(Boolean).join('\n')
+  const extras=[...(anterior?.values.outrosExames||[]),...(values.outrosExames||[])]
+  const outrosExames=[...new Map(extras.map(x=>[norm(x.nome),x])).values()]
+  return [...historico.filter(x=>x.date!==data),{date:data,text:textoFinal,values:{...anterior?.values,...values,...(outrosExames.length?{outrosExames}:{})}}].sort((a,b)=>a.date.localeCompare(b.date))
+}
