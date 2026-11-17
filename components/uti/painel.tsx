@@ -72,6 +72,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '6', label: 'Dieta e hidratação', aliases: 'dieta hidratação solução ev volume oral balanço' },
   { id: '7', label: 'Sinais vitais', aliases: 'sinais vital fc frequência cardíaca pa pressão fr temperatura sat spo2 glicemia diurese' },
   { id: '8', label: 'Laboratório e culturas', aliases: 'laboratório lab hemograma hb ht leuc plaqueta creatinina cr ureia ur u sódio na potássio k pcr cultura' },
+  { id: 'culturas', label: 'Culturas', aliases: 'cultura hemocultura urocultura' },
   { id: 'gasometria', label: 'Gasometria', aliases: 'gaso ph pco2 paco2 po2 bicarbonato hco3 base excesso' },
   { id: '9', label: 'Profilaxias', aliases: 'profilaxia tev lamg' },
   { id: '21', label: 'Antibióticos atuais e prévios', aliases: 'atb antibiótico antibióticos atuais prévios' },
@@ -111,7 +112,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
     const prioritarios=BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id))
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
     const candidatos=[...prioritarios,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.some(id=>id===item.id))]
-      .filter(item=>permitido(item.id))
+      .filter(item=>permitido(item.id) && (!(item.id==='culturas') || window.matchMedia('(max-width: 1023px)').matches))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()
   const abrirResultadoPesquisa = (id: string) => {
@@ -122,7 +123,8 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
         : termo.includes('evol') ? 'evolucao' as const
         : undefined
       : undefined
-    onAbrir(id, subtopico)
+    const destino=id==='8'&&termo.includes('cultur')&&window.matchMedia('(max-width: 1023px)').matches?'culturas':id
+    onAbrir(destino, subtopico)
   }
   return createPortal(
     <div className="p6-shortcut-panel p6-search-shortcut fixed left-1/2 z-[9999] flex w-[min(96vw,640px)] min-h-0 flex-col overflow-hidden rounded-xl border-2 border-primary/40 bg-card p-3 shadow-2xl" style={{top:"50%",height:"min(78dvh, 780px)",maxHeight:"calc(100dvh - 2rem)",transform:"translate(-50%, -50%)","--p6-shortcut-font":`${Math.round(14*escala/100)}px`,"--p6-shortcut-title":`${Math.round(16*escala/100)}px`} as CSSProperties}>
@@ -947,7 +949,33 @@ export function Painel({ setor }: { setor: string }) {
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
-      <style>{`        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
+      <style>{`
+        @media (max-width:1023px){
+          .p6-leito-heading > .p6-cabecalho-compacto{min-height:48px!important;align-items:center!important;padding-block:.5rem!important}
+          .p6-topics-grid.p6-grupos-mobile{grid-template-columns:minmax(0,1fr)!important}
+          .p6-grupos-mobile > details{order:40}
+          .p6-grupos-mobile > details[id$="-topico-1"]{order:0}
+          .p6-grupos-mobile > details[id$="-topico-18"]{order:1}
+          .p6-grupos-mobile > [data-grupo-botao="exames"]{order:10}
+          .p6-grupos-mobile > [data-grupo-botao="plano"]{order:20}
+          .p6-grupos-mobile > details[data-mobile-grupo]{display:none;border-inline-start:3px solid rgb(14 116 144 / .45)}
+          .p6-grupos-mobile > details[data-mobile-grupo] > summary{padding-block:.55rem}
+          .p6-grupos-mobile > details[data-mobile-grupo] > summary .p6-topic-topline > span:first-child{display:none}
+          .p6-grupos-mobile[data-grupo-mobile="exames"] > details[data-mobile-grupo="exames"],
+          .p6-grupos-mobile:has(> details[data-mobile-grupo="exames"][open]) > details[data-mobile-grupo="exames"],
+          .p6-grupos-mobile[data-grupo-mobile="plano"] > details[data-mobile-grupo="plano"],
+          .p6-grupos-mobile:has(> details[data-mobile-grupo="plano"][open]) > details[data-mobile-grupo="plano"]{display:block}
+          .p6-grupos-mobile > details[id$="-topico-8"]{order:11}
+          .p6-grupos-mobile > details[id$="-topico-culturas"]{order:12}
+          .p6-grupos-mobile > details[id$="-topico-gasometria"]{order:13}
+          .p6-grupos-mobile > details[id$="-topico-17"]{order:14}
+          .p6-grupos-mobile > details[id$="-topico-12"]{order:21}
+          .p6-grupos-mobile > details[id$="-topico-13"]{order:22}
+          .p6-grupos-mobile > details[id$="-topico-14"]{order:23}
+          .p6-grupos-mobile > details[id$="-topico-15"]{order:24}
+          .p6-grupos-mobile > details[id$="-topico-11"]{order:25}
+        }
+        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
         @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
         .p6-nextpep-shell aside[aria-label="Navegação dos tópicos"],.p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]{top:var(--p6-aside-top)!important;height:calc(var(--p6-effective-height) - var(--p6-aside-top) - 8px)!important;max-height:none!important}
@@ -1084,10 +1112,10 @@ export function Painel({ setor }: { setor: string }) {
           {atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ir para leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={(navegador?leitoSelecionado:leitoAtivo)===n} onClick={()=>{if(navegador)selecionarResumo(n);else irParaLeito(n)}} className={`flex h-[52px] min-w-0 items-center justify-center rounded-full border border-primary/40 text-xs font-bold tabular-nums ${(navegador?leitoSelecionado:leitoAtivo)===n?"bg-primary text-primary-foreground":"bg-card text-primary"}`}>{rotuloLeitoP6(setor,n)}</button>)}
         </nav>
         <nav aria-label="Ações rápidas do leito" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
-          <button type="button" aria-keyshortcuts="Alt+X" aria-label="Pendências, imagens e pareceres" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-1.5 font-bold leading-tight text-primary-foreground"><span className="inline-block text-center font-semibold leading-[1.05]">Pendências Imagens<br/>Pareceres <span className="ml-0.5 align-baseline font-medium opacity-80">Alt+X</span></span></button>
-          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Resumo por tópico (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Resumo por<br/>tópico<br/><span className="opacity-80">Alt+CapsLock</span></button>
-          <button type="button" aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={()=>{setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>Pesquisar<br/><span className="opacity-80">Alt+C</span></button>
-          <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="p6-shortcut-nav-button min-w-8 h-14 min-h-14 rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Ir para leito<br/><span className="opacity-80">Alt+Shift</span></button>
+          <button type="button" aria-keyshortcuts="Alt+X" aria-label="Pendências, imagens e pareceres" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-1.5 font-bold leading-tight text-primary-foreground">Pendências</button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir todos os leitos por tópico (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Todos os leitos<br/>por tópico</button>
+          <button type="button" aria-keyshortcuts="Alt+C" title="Buscar neste leito (Alt+C)" onClick={()=>{setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>Buscar neste leito</button>
+          <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir resumo do leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="p6-shortcut-nav-button min-w-8 h-14 min-h-14 rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Resumo do leito</button>
         </nav>
         {popupMounted && navegador && <AtalhoErrorBoundary nome="Ir para leito" onClose={()=>setNavegador(false)}>{createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()}>

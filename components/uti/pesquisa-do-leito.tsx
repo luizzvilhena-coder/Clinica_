@@ -28,6 +28,7 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
   const termos = normalizar(busca.trim()).split(/\s+/).filter(Boolean)
   const topicos = termos.length
     ? Array.from(document.getElementById(bodyId)?.querySelectorAll<HTMLDetailsElement>('details[id^="leito-' + numero + '-topico-"]') ?? []).flatMap(card => {
+        if (card.dataset.mobileOnly === 'true') return []
         const titulo = card.querySelector(':scope > summary')?.textContent?.trim()
         if (!titulo) return []
         const campos = Array.from(card.querySelectorAll('label, input[aria-label], textarea[aria-label]'), campo =>

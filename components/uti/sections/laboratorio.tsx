@@ -37,7 +37,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 ]
 const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProps) {
+export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [aviso,setAviso]=useState('')
@@ -95,9 +95,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
   }
 
   return (
-    <Section index={3} title="Laboratório e Culturas">
-      <details className="order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3">
-        <summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>
+    <Section index={3} title={parte==='culturas'?'Culturas':'Laboratório e Culturas'}>
+            <details open={parte==='culturas'?true:undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'max-lg:hidden':'')}>
+        <summary className={parte==='culturas'?'hidden':'cursor-pointer text-base font-extrabold'}>Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_180px] text-xs font-semibold">Qual cultura?
@@ -157,8 +157,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
           {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
         </div>
       </details>
-
-
+      {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
         <strong className="block text-sm text-primary">Laboratórios recentes</strong>
         <div className="flex flex-wrap items-end gap-2">
@@ -193,6 +192,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento }: SectionProp
 
 
 
+      </>}
     </Section>
   )
 }
