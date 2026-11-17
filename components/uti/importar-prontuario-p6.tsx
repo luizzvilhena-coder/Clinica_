@@ -6,6 +6,7 @@ import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
 import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
+import { atualizarGasometrias, lerGasometria, interpretarGasometria } from '@/lib/gasometria'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { camposIdentificacaoProntuario, identificacaoDivergente } from '@/lib/identidade-prontuario'
 
@@ -57,6 +58,7 @@ const DESTINOS = [
   ['exameFisicoP6','Exame físico'],
   ['outrosLaboratorios','Laboratório corrido'],
   ['laboratorioDatadoP6','Laboratório por data'],
+  ['gasometriaP6','Gasometria'],
   ['exameImagemP6','Exame de imagem'],
   ['culturasP6','Cultura'],
   ['tevTxt','Profilaxia TEV'],
@@ -95,6 +97,7 @@ const BLOCOS = [
   ['HDA e admissões', ['hdaP6','admissaoImportadaP6','admissaoRascunhoP6']],
   ['Evolução e exame físico', ['evolucaoRascunhoP6','exameFisicoP6']],
   ['Laboratório', ['laboratorioDatadoP6','outrosLaboratorios']],
+  ['Gasometria', ['gasometriaP6']],
   ['Culturas', ['culturasP6']],
   ['Imagens', ['exameImagemP6']],
   [TITULO_ESPECIALISTAS_P6, ['avaliacaoEspecialistaP6']],
@@ -282,6 +285,12 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       if(!atuais.some(x=>norm(x.local)===norm(local)&&x.data===date&&norm(x.texto)===norm(value))) {
         next.admissoesP6=[...atuais,{id:novoId(),local,data:date,texto:value}]
       }
+      continue
+    }
+    if (key==='gasometriaP6') {
+      const gas=lerGasometria(value)
+      if(!Object.values(gas.valores).some(Boolean))throw Error('Confira os valores da gasometria.')
+      Object.assign(next,atualizarGasometrias(next,[{...gas,data:date||gas.data}]))
       continue
     }
     if (key==='laboratorioDatadoP6') {
@@ -921,12 +930,13 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
           const campo=labels[row.destino]||row.campo
           const contexto=[row.local,row.tipoImagem,row.especialidade,row.data?.split('-').reverse().join('/')].filter(Boolean).join(' · ')
           const inf=['vasoativoP6','sedativoP6'].includes(row.destino)?lerInfusaoImportada(row.destino,row.valor,row):null
-          const temData=['laboratorioDatadoP6','admissaoImportadaP6','culturasP6','exameImagemP6','avaliacaoEspecialistaP6','exameFisicoP6','dispositivoAtivoP6','dispositivoRetiradoP6','atbAtualP6','atbPrevioP6'].includes(row.destino)
+          const temData=['gasometriaP6','laboratorioDatadoP6','admissaoImportadaP6','culturasP6','exameImagemP6','avaliacaoEspecialistaP6','exameFisicoP6','dispositivoAtivoP6','dispositivoRetiradoP6','atbAtualP6','atbPrevioP6'].includes(row.destino)
           return <div key={row.id} className="space-y-2 rounded border bg-background p-2">
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 size-4 shrink-0" checked={row.incluir} disabled={row.destino==='semDestino'} onChange={e=>patch(row.id,{incluir:e.target.checked})}/>
               <span className="min-w-0"><b>{campo}{contexto?' · '+contexto:''}</b><span className="block whitespace-pre-wrap break-words">{row.valor}</span></span>
             </label>
+            {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
             {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
               {inf.concentracao&&<span>Concentração {inf.concentracao} {inf.unidade}. </span>}
               {inf.vazao&&<span>Vazão {inf.vazao} mL/h. </span>}
@@ -992,7 +1002,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
         {atual.destino==='admissaoImportadaP6'&&<label className="block">Setor da admissão<input className="mt-1 w-full rounded border bg-background p-2" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})}/></label>}
         {atual.destino==='exameImagemP6'&&<label className="block">Nome do exame<input className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoImagem||''} onChange={e=>patch(atual.id,{tipoImagem:e.target.value})}/></label>}
         {atual.destino==='culturasP6'&&<p className="rounded border bg-background p-2">Tipo reconhecido: <b>{lerCulturaImportada(atual.valor).tipo||'Outra cultura'}</b>. Confira o trecho e a data antes de aplicar.</p>}
-        {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6'||atual.destino==='admissaoImportadaP6'||atual.destino==='laboratorioDatadoP6'||atual.destino==='exameFisicoP6')&&<div className="grid grid-cols-2 gap-2">
+        {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6'||atual.destino==='admissaoImportadaP6'||atual.destino==='gasometriaP6'||atual.destino==='laboratorioDatadoP6'||atual.destino==='exameFisicoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
           {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}

@@ -1,3 +1,4 @@
+import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
 import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
@@ -335,7 +336,9 @@ export type LeitoState = {
   ureia: string
   sodio: string
   potassio: string
-  gaso: { ph: string; pco2: string; po2: string; hco3: string; be: string }
+  gaso: MedidasGasometria
+  gasometriasP6?: Array<GasometriaImportada & { id: string }>
+  gasometriaAtualP6?: { data: string; tipo: TipoGasometria }
   rxSim: boolean
   rxData: string
   rxAchados: string
@@ -708,7 +711,7 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     febre: s.febreSim || (s.temp !== '' && num(s.temp) > 37.8),
     hipotermia: !!s.hipotermiaSim || (s.temp !== '' && num(s.temp) < 35),
     leuco: num(s.leuco) > 11000,
-    dhel: (s.sodio !== '' && (num(s.sodio) < 135 || num(s.sodio) > 145)) || (s.potassio !== '' && (num(s.potassio) < 3.5 || num(s.potassio) > 5.1)) || (s.magnesio !== '' && (num(s.magnesio) < 1.7 || num(s.magnesio) > 2.4)) || (s.gaso.ph !== '' && (num(s.gaso.ph) < 7.35 || num(s.gaso.ph) > 7.45)) || (s.gaso.pco2 !== '' && (num(s.gaso.pco2) < 35 || num(s.gaso.pco2) > 45)) || (s.gaso.hco3 !== '' && (num(s.gaso.hco3) < 22 || num(s.gaso.hco3) > 26)),
+    dhel: (s.sodio !== '' && (num(s.sodio) < 135 || num(s.sodio) > 145)) || (s.potassio !== '' && (num(s.potassio) < 3.5 || num(s.potassio) > 5.1)) || (s.magnesio !== '' && (num(s.magnesio) < 1.7 || num(s.magnesio) > 2.4)) || ((!s.gasometriaAtualP6 || s.gasometriaAtualP6.tipo === 'arterial') && ((s.gaso.ph !== '' && (num(s.gaso.ph) < 7.35 || num(s.gaso.ph) > 7.45)) || (s.gaso.pco2 !== '' && (num(s.gaso.pco2) < 35 || num(s.gaso.pco2) > 45)) || (s.gaso.hco3 !== '' && (num(s.gaso.hco3) < 22 || num(s.gaso.hco3) > 26)))),
     dist_hemato: s.hb !== '' && num(s.hb) < 12,
     coagulacao: (s.inr !== '' && num(s.inr) > 1.2) || (s.tp !== '' && num(s.tp) > 14) || (s.ttpa !== '' && num(s.ttpa) > 40),
     ritmo: /taquicárdic|bradicárdic/i.test(s.fc),
@@ -740,9 +743,11 @@ export function detalheLaboratorialProblema(s: LeitoState, k: ProbKey): string {
     add(s.sodio,135,145,'Hiponatremia','Hipernatremia','mEq/L')
     add(s.potassio,3.5,5.1,'Hipocalemia','Hipercalemia','mEq/L')
     add(s.magnesio,1.7,2.4,'Hipomagnesemia','Hipermagnesemia','mg/dL')
-    add(s.gaso.ph,7.35,7.45,'pH baixo','pH elevado','')
-    add(s.gaso.pco2,35,45,'pCO2 baixo','pCO2 elevado','mmHg')
-    add(s.gaso.hco3,22,26,'HCO3 baixo','HCO3 elevado','mEq/L')
+    if (!s.gasometriaAtualP6 || s.gasometriaAtualP6.tipo === 'arterial') {
+      add(s.gaso.ph,7.35,7.45,'pH baixo','pH elevado','')
+      add(s.gaso.pco2,35,45,'pCO2 baixo','pCO2 elevado','mmHg')
+      add(s.gaso.hco3,22,26,'HCO3 baixo','HCO3 elevado','mEq/L')
+    }
   }
   if (k === 'leuco' && valid(s.leuco) && n(s.leuco) > 11000) { const prev=previousLab(s.labHistory||[],(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date||new Date().toISOString().slice(0,10),'leuco'); const trend=labTrend(s.leuco,prev);out.push(`Leucócitos ${s.leuco}/mm³`+(trend==='up'?' — em ascensão':trend==='down'?' — em redução':trend==='same'?' — estável':'')) }
   if (k === 'coagulacao') {

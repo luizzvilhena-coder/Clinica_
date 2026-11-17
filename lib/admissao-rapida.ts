@@ -1,3 +1,4 @@
+import { lerGasometria, separarGasometrias } from './gasometria'
 import { lerCadastroLocal } from './cadastro-local'
 import { parseLabText, separarLaboratoriosPorData, type LabSnapshot } from './lab-history'
 import { separarLaudosImagem } from './importar-hda-admissoes'
@@ -42,6 +43,7 @@ const titulos: Record<string, string> = {
   'conciliacao medicamentosa':'reconciliacaoMedicamentosa',
   'problema ativo':'problemasAtivosP6', 'problemas ativos':'problemasAtivosP6',
   lab:'laboratorio', labs:'laboratorio', laboratorio:'laboratorio', laboratorios:'laboratorio', 'exames laboratoriais':'laboratorio',
+  gaso:'gasometriaP6', gasometria:'gasometriaP6', 'gasometria arterial':'gasometriaP6', 'gasometria venosa':'gasometriaP6', 'gasometria capilar':'gasometriaP6',
   imagem:'imagens', imagens:'imagens', 'exame de imagem':'imagens', 'exames de imagem':'imagens',
   avaliacao:'especialistas', avaliacoes:'especialistas', parecer:'especialistas', pareceres:'especialistas',
   especialidades:'especialistas', especialistas:'especialistas', 'avaliacoes de especialistas':'especialistas',
@@ -81,7 +83,7 @@ const datasIdentidade = new Set(['dataNascimento','admissaoHospital','admissaoSe
 const identidade = new Set([...datasIdentidade,'nomeCompleto','prontuario','sexo','idade','peso','diag','cid'])
 const inlineIdentidade = /(?:[ \t|;]+|[ \t]*\/\/[ \t]*)(?=(?:D\.?N\.?|(?:DIH|DHI)(?:[ \t]*\/[ \t]*[a-z0-9-]+)?|DIU|DI(?:\s+|\s*\/\s*)(?:(?:EM|NA|NO)\s+)?(?:UTI|CTI)|data de (?:interna[cç][aã]o|admiss[aã]o) na uti|nasc(?:imento)?\.?|data de nascimento|prontu[aá]rio|registro|sexo|idade|peso|nome(?: completo)?(?: do paciente)?|paciente|HD|diagn[oó]stico)[ \t]*[:：=])/i
 const inlineProfilaxia = /[;|]+\s*(?=(?:TEV|LAMG)\s*[:：=–—-])/i
-const recebemData = new Set(['admissao','laboratorio','imagens','imagem','parecer','exameFisicoP6','culturasP6','grupo-culturas','especialistas'])
+const recebemData = new Set(['admissao','laboratorio','gasometriaP6','imagens','imagem','parecer','exameFisicoP6','culturasP6','grupo-culturas','especialistas'])
 const titulosEspacados = new Map(Object.keys(titulos).map(titulo=>[titulo.replace(/\s+/g,''),titulo]))
 const setorComData = /^(CTI|UTI(?: ADULTO)?|SV|SA|SALA VERMELHA|SALA AMARELA|ENFERMARIA)\s*[:–—-]?\s*\(?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)?(?:\s+(\d{1,2}:\d{2})(?:\s*(?:h|horas?))?)?\s*(?::|[-–—]|$)\s*([\s\S]*)$/i
 
@@ -244,10 +246,24 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       }
       add(local?'admissaoImportadaP6':'admissaoRascunhoP6',corpo,{local,data:c.data});continue
     }
+    if(c.destino==='gasometriaP6'){
+      const textoGas=c.titulo+': '+corpo
+      const {gasometrias,restante}=separarGasometrias(textoGas,ano)
+      for(const gas of gasometrias)add('gasometriaP6',gas.texto,{data:gas.data||c.data})
+      if(!gasometrias.length && Object.values(lerGasometria(textoGas,ano).valores).some(Boolean))add('gasometriaP6',textoGas,{data:c.data})
+      else if(!gasometrias.length)add('semDestino',textoGas)
+      else if(restante.replace(/[\s/;|]+/g,'')){
+        const labs=separarLaboratoriosPorData(restante,ano)
+        for(const b of labs)add(Object.keys(b.values).length?(b.date||c.data?'laboratorioDatadoP6':'outrosLaboratorios'):'semDestino',b.text,{data:b.date||c.data})
+      }
+      continue
+    }
     if(c.destino==='laboratorio'){
       const coletado=c.data?c.data.split('-').reverse().join('/')+': '+corpo:corpo
-      const blocos=separarLaboratoriosPorData(coletado,ano)
-      if(!blocos.length)add('semDestino')
+      const {gasometrias,restante}=separarGasometrias(coletado,ano)
+      for(const gas of gasometrias)add('gasometriaP6',gas.texto,{data:gas.data||c.data})
+      const blocos=separarLaboratoriosPorData(restante,ano)
+      if(!blocos.length&&!gasometrias.length)add('semDestino')
       for(const b of blocos){
         const valores=Object.keys(b.values).length>0
         add(valores?(b.date?'laboratorioDatadoP6':'outrosLaboratorios'):'semDestino',b.text,{data:b.date})

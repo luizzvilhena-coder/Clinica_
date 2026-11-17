@@ -1,4 +1,5 @@
 import type { LeitoState } from '@/lib/uti'
+import { separarGasometrias } from './gasometria'
 
 export const LAB_FIELDS = [
   ['hb','HB',/\b(?:hemoglobina|hgb|hb)\b/i],
@@ -31,15 +32,15 @@ export const LAB_FIELDS = [
   ['eas','EAS',/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i],
   ['sorologias','SORO',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['inr','INR',/\binr\b/i],
-  ['tp','TP',/\btp\b/i],
+  ['tp','TP',/\b(?:tp|tap|tempo de protrombina)\b/i],
   ['ttpa','TTPA',/\bttpa\b/i],
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
   ['pas','PAS',/\bpas\b/i],
-  ['hemacias','HEM',/\b(?:hem[aá]cias|eritr[oó]citos|rbc)\b/i],
+  ['hemacias','HEM',/\b(?:hem[aá]cias|eritr[oó]citos|rbc|hem)\b/i],
   ['neutrofilos','NEUT',/\b(?:neutr[oó]filos|neut)\b/i],
   ['linfocitos','LINF',/\b(?:linf[oó]citos|linf)\b/i],
-  ['monocitos','MON',/\b(?:mon[oó]citos|mono)\b/i],
+  ['monocitos','MON',/\b(?:mon[oó]citos|mono|mon)\b/i],
   ['eosinofilos','EOS',/\b(?:eosin[oó]filos|eos)\b/i],
   ['basofilos','BASO',/\b(?:bas[oó]filos|baso)\b/i],
   ['bastonetes','BAST',/\b(?:bastonetes|bast)\b/i],
@@ -70,7 +71,7 @@ export const LAB_FIELDS = [
   ['rdw','RDW',/\brdw\b/i],
   ['vpm','VPM',/\bvpm\b/i],
   ['pdw','PDW',/\bpdw\b/i],
-  ['tfg','TFG|TAXA\s+DE\s+FILTRA[CÇ][AÃ]O\s+GLOMERULAR/i',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
+  ['tfg','TFG',/\b(?:tfg|taxa\s+de\s+filtra[cç][aã]o\s+glomerular)\b/i],
 ] as const
 
 export type LabField = typeof LAB_FIELDS[number][0]
@@ -80,9 +81,35 @@ export type LabSnapshot = { date:string; values:LabValues; text:string }
 
 export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }
 
+const detalhesHemograma = new Set<LabField>([
+  'hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','vcm','hcm','chcm','rdw','vpm','pdw',
+])
+const marcadoresGasometria = new Set<LabField>(['ph','pco2','po2','baseExcess'])
+
+export function resumirValoresLaboratorio(valores: LabValues, incluirDetalhes: boolean) {
+  const campos=LAB_FIELDS.filter(([k])=>valores[k]&&!marcadoresGasometria.has(k)&&(incluirDetalhes||!detalhesHemograma.has(k)))
+  const values: LabValues={}
+  const text=campos.map(([k,label])=>{
+    values[k]=valores[k]
+    return k==='sorologias'||k==='eas'?valores[k]:label+' '+valores[k]
+  }).join(' | ')
+  return {values,text}
+}
+
+function limparMetadadosLaboratorio(texto: string) {
+  return texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').split('\n').map(linha=>
+    linha.split('|').map(trecho=>trecho.trim()).filter(trecho=>{
+      if(!trecho)return false
+      if(/\b(?:www\.|https?:\/\/|[\w.-]+@[\w.-]+|endere[cç]o|cnpj|cep|bairro|respons[aá]vel t[eé]cnico|assinad[oa] eletronicamente|raz[aã]o social)\b/i.test(trecho))return false
+      if(/^(?:paciente|nascimento|idade|prontu[aá]rio|solicitante|m[eé]dico|unidade|protocolo|cpf|p[aá]gina|emitido|liberado|impress[aã]o|refer[eê]ncia|valores? de refer[eê]ncia|m[eé]todo|material|amostra|observa[cç][oõ]es?|rua|avenida|travessa|rodovia|contato|telefone)(?:\s|[:.=])/i.test(trecho))return false
+      return true
+    }).join(' | ')
+  ).join('\n').trim()
+}
+
 /** Divide um laboratório corrido em blocos por data, sem usar IA. */
 export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear()):LabImportBlock[] {
-  const raw=text.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').trim()
+  const raw=limparMetadadosLaboratorio(separarGasometrias(text,ano).restante)
   if(!raw)return []
   const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|COLETA)`
   const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*[/.\-][ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`
@@ -122,7 +149,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const bruto=text.replace(/\u00a0/g,' ').replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
+  const bruto=limparMetadadosLaboratorio(separarGasometrias(text).restante).replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
   const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
   const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''

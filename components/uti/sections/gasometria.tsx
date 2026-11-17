@@ -1,0 +1,103 @@
+'use client'
+import { useState } from 'react'
+import { atualizarGasometrias, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, separarGasometrias, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
+import type { SectionProps } from '../types'
+
+const TIPOS: Array<[TipoGasometria,string]> = [['','Tipo não informado'],['arterial','Arterial'],['venosa','Venosa'],['capilar','Capilar']]
+
+export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSalvo }: Pick<SectionProps,'update'|'confirmarSalvamento'> & {
+  coletas: GasometriaImportada[]; onSalvo: () => void
+}) {
+  const [itens,setItens]=useState(coletas)
+  const [aviso,setAviso]=useState('')
+  const [salvando,setSalvando]=useState(false)
+  const patch=(i:number,alteracao:Partial<GasometriaImportada>)=>setItens(prev=>prev.map((item,j)=>j===i?{...item,...alteracao}:item))
+  async function salvar(){
+    if(salvando)return
+    const regulares=itens.every(item=>CAMPOS_GASOMETRIA.every(([k])=>{
+      const v=item.valores[k].trim()
+      if(!v)return true
+      if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(v))return false
+      const n=Number(v.replace(',','.'))
+      return Number.isFinite(n)&&(k==='be'||n>=0)&&(k!=='ph'||n<=14)
+    }))
+    if(!regulares){setAviso('Confira os números e as unidades das coletas.');return}
+    setSalvando(true)
+    setAviso('')
+    try{
+      update(s=>atualizarGasometrias(s,itens))
+      const confirmou=await confirmarSalvamento?.(s=>itens.every(item=>
+        s.gasometriasP6?.some(registro=>registro.data===item.data&&registro.tipo===item.tipo
+          &&CAMPOS_GASOMETRIA.every(([k])=>registro.valores[k]===item.valores[k]))
+      ))
+      if(confirmou)onSalvo()
+      else setAviso('O banco ainda não confirmou a gravação. A revisão continua disponível.')
+    }catch{
+      setAviso('Falha ao confirmar no banco. A revisão continua disponível.')
+    }finally{setSalvando(false)}
+  }
+  return <div className="space-y-2 rounded-lg border border-primary/40 p-3">
+    <b>Revisar gasometrias</b>
+    {itens.map((item,i)=><article key={i} className="space-y-2 rounded border p-2 text-sm">
+      <div className="flex flex-wrap gap-2">
+        <label>Tipo de amostra <select className="rounded border bg-background p-1" value={item.tipo}
+          onChange={e=>patch(i,{tipo:e.target.value as TipoGasometria})}>
+          {TIPOS.map(([valor,label])=><option key={valor} value={valor}>{label}</option>)}
+        </select></label>
+        <label>Data da coleta <input className="rounded border bg-background p-1" type="date" value={item.data}
+          onChange={e=>patch(i,{data:e.target.value})}/></label>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {CAMPOS_GASOMETRIA.map(([k,label])=><label key={k} className="min-w-0">
+          {label}<input className="block w-full rounded border bg-background p-1" inputMode="decimal" value={item.valores[k]}
+          onChange={e=>patch(i,{valores:{...item.valores,[k]:e.target.value}})}/>
+        </label>)}
+      </div>
+      <p className="rounded bg-muted p-2">{interpretarGasometria(item)}</p>
+      <details><summary className="cursor-pointer">Texto original da coleta</summary><p className="whitespace-pre-wrap">{item.texto}</p></details>
+    </article>)}
+    <button type="button" disabled={salvando||itens.some(item=>!Object.values(item.valores).some(Boolean))} onClick={()=>void salvar()}
+      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
+      {salvando?'Salvando...':'Confirmar gasometrias'}
+    </button>
+    {aviso&&<p role="status">{aviso}</p>}
+  </div>
+}
+
+export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProps) {
+  const [texto,setTexto]=useState('')
+  const [revisao,setRevisao]=useState<GasometriaImportada[]>([])
+  const [aviso,setAviso]=useState('')
+  const ano=Number(hoje.slice(0,4))||new Date().getFullYear()
+  function ler(){
+    const separadas=separarGasometrias(texto,ano).gasometrias
+    const avulsa=lerGasometria(texto,ano)
+    const reconhecidas=separadas.length?separadas:Object.values(avulsa.valores).some(Boolean)?[avulsa]:[]
+    setRevisao(reconhecidas)
+    setAviso(reconhecidas.length?'':'Não encontrei valores identificados de gasometria no texto.')
+  }
+  return <div className="space-y-3 p-3">
+    {Object.values(s.gaso).some(Boolean)&&<div className="space-y-1 rounded border bg-muted/30 p-2 text-sm">
+      <b>Gasometria atual</b>
+      <p>{[s.gasometriaAtualP6?.tipo,s.gasometriaAtualP6?.data.split('-').reverse().join('/')].filter(Boolean).join(' · ')}</p>
+      <p>{CAMPOS_GASOMETRIA.filter(([k])=>s.gaso[k]).map(([k,label])=>label+' '+s.gaso[k]).join(' · ')}</p>
+      <p>{interpretarGasometria({tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso})}</p>
+    </div>}
+    <label className="block text-sm font-semibold">Laudo ou valores de gasometria
+      <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={4} value={texto} onChange={e=>{setTexto(e.target.value);setRevisao([]);setAviso('')}}
+        placeholder="Gasometria arterial (16/11): pH 7,40 | PCO₂ 40 | HCO₃⁻ 24"/>
+    </label>
+    <button data-p6-import type="button" disabled={!texto.trim()} onClick={ler}
+      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Ler gasometria</button>
+    {revisao.length>0&&<RevisaoGasometrias coletas={revisao} update={update} confirmarSalvamento={confirmarSalvamento}
+      onSalvo={()=>{setRevisao([]);setTexto('');setAviso('Gasometria salva e confirmada no banco.')}}/>}
+    {aviso&&<p role="status">{aviso}</p>}
+    {Boolean(s.gasometriasP6?.length)&&<details className="rounded border p-2 text-sm">
+      <summary className="cursor-pointer font-semibold">Histórico de gasometrias ({s.gasometriasP6?.length})</summary>
+      {s.gasometriasP6?.slice().reverse().map(item=><div key={item.id} className="border-t py-1">
+        <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'} · {item.tipo||'Tipo não informado'}</b>
+        <p>{CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · ')}</p>
+      </div>)}
+    </details>}
+  </div>
+}
