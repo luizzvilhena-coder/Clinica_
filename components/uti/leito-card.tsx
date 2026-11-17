@@ -29,6 +29,7 @@ import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
 import { lerCadastroLocal } from '@/lib/cadastro-local'
+import { identificacaoDivergente } from '@/lib/identidade-prontuario'
 import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
 import {alertasTopicosP6} from './pendencias-alertas-p6'
@@ -638,8 +639,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
     // A alteração permanece recuperável mesmo ao trocar de preview.
-    try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     const atualizado=reconcileProblems(stateRef.current,fn(stateRef.current))
+    try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     stateRef.current=atualizado
     setState(atualizado)
     setSavedAt((prev) => prev ?? Date.now())
@@ -682,9 +683,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
   const iniciarNovoPaciente = async (nomeInformado:string,nascimentoInformado:string,diagnosticoInformado:string) => {
-    const nome = nomeInformado.trim()
+    const nome = nomeInformado.trim().toLocaleUpperCase('pt-BR')
     const nascimentoBruto = nascimentoInformado.trim()
-    const diagnostico = diagnosticoInformado.trim()
+    const diagnostico = diagnosticoInformado.trim().toLocaleUpperCase('pt-BR')
     if (!nome || (!nascimentoBruto && !novoLido.idade)) return
     const nascimentoMatch = nascimentoBruto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
     const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoBruto
@@ -692,79 +693,97 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       window.alert('Data de nascimento inválida. Use DD/MM/AAAA ou AAAA-MM-DD.')
       return
     }
-    let registros = historico
+    if (generationRef.current === null || !readyRef.current) {
+      window.alert('Aguarde a conexão com o banco para conferir o leito.')
+      return
+    }
+
+    const identidade = { nomeCompleto: nome, dataNascimento: nascimento, prontuario: novoLido.prontuario }
+    const avisoOutroPaciente = 'O leito já tem um prontuário com outra identificação. Use outro leito ou transfira o paciente atual antes de cadastrar.'
+    const atual = stateRef.current
+    if (identificacaoDivergente(atual, identidade)) {
+      window.alert(avisoOutroPaciente)
+      return
+    }
     try {
-      const resposta = await fetch(rotaSetor('/api/historico?numero=' + numero,setor), { cache: 'no-store' })
-      if (resposta.ok) {
-        const dados = await resposta.json()
-        if (Array.isArray(dados)) registros = dados
+      const resposta = await fetch(rotaSetor('/api/leito?numero=' + numero, setor), { cache:'no-store' })
+      if (!resposta.ok) throw Error('Não foi possível conferir o leito no banco.')
+      const remoto = await resposta.json()
+      if (remoto.dados && identificacaoDivergente(remoto.dados, identidade)) throw Error(avisoOutroPaciente)
+      if (Number(remoto.geracao) !== generationRef.current || Number(remoto.versao || 0) !== versionRef.current) {
+        throw Error('O leito mudou no banco. Confira o prontuário atual e tente novamente.')
       }
-    } catch {}
-    const normalizar = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')
-    const duplicado = registros.some(registro => normalizar(registro.nomeCompleto || '') === normalizar(nome) && ((registro.dataNascimento || '') === nascimento || !registro.dataNascimento || !nascimento))
-    if (duplicado) {
-      window.alert('Já existe um prontuário com esta identificação ou com o mesmo nome e data de nascimento incompleta. Confira em Consultar histórico antes de cadastrar.')
+    } catch (erro) {
+      window.alert(erro instanceof Error ? erro.message : 'Não foi possível conferir o leito no banco.')
       return
     }
-    const ocupado = Boolean(stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim())
-    const pacienteNomeado = Boolean(stateRef.current.nomeCompleto?.trim())
-    if (generationRef.current===null || !readyRef.current) {
-      window.alert('Aguarde a conexão com o banco antes de iniciar outro prontuário.')
-      return
-    }
-    if (!pacienteNomeado) {
+
+    const atualizando = Boolean(atual.nomeCompleto?.trim())
+    if (!atualizando) {
+      let registros = historico
       try {
-        const resposta = await fetch(rotaSetor('/api/leito?numero=' + numero,setor), {cache:'no-store'})
-        if (!resposta.ok) throw Error('Não foi possível conferir o leito no banco.')
-        const remoto = await resposta.json()
-        if (Number(remoto.geracao)!==generationRef.current || Number(remoto.versao||0)!==versionRef.current || remoto.dados?.nomeCompleto?.trim())
-          throw Error('O leito mudou no banco. Atualize a página antes de criar outro paciente.')
-      } catch (erro) {
-        window.alert(erro instanceof Error ? erro.message : 'Não foi possível conferir o leito no banco.')
+        const resposta = await fetch(rotaSetor('/api/historico?numero=' + numero, setor), { cache:'no-store' })
+        if (resposta.ok) {
+          const dados = await resposta.json()
+          if (Array.isArray(dados)) registros = dados
+        }
+      } catch {}
+      const duplicado = registros.some(registro =>
+        Boolean(registro.nomeCompleto) && !identificacaoDivergente(
+          { nomeCompleto: registro.nomeCompleto, dataNascimento: registro.dataNascimento }, identidade
+        )
+      )
+      if (duplicado) {
+        window.alert('Já existe um prontuário com esta identificação no histórico. Confira em Consultar histórico.')
         return
       }
     }
-    const aviso = ocupado
-      ? pacienteNomeado
-        ? 'Os dados atuais serão arquivados antes de iniciar o novo prontuário.'
-        : 'Este leito contém dados sem nome completo (como ' + (stateRef.current.iniciais?.trim() || 'um cadastro incompleto') + '). Ao continuar, esses dados serão substituídos SEM criar um registro fictício no histórico.'
-      : 'O novo prontuário será iniciado neste leito.'
-    if (!window.confirm('Confirmar novo paciente?\n\nNome: ' + nome + '\nNascimento: ' + (nascimento ? nascimento.split('-').reverse().join('/') : 'Não informado · idade: ' + novoLido.idade) + '\nDiagnóstico: ' + (diagnostico || 'Não informado') + (novoLido.procedencia ? '\nProcedência: ' + novoLido.procedencia : '') + '\n\n' + aviso)) return
-    if (pacienteNomeado) {
-      await clear()
-      if (stateRef.current.nomeCompleto?.trim() || stateRef.current.iniciais?.trim() || stateRef.current.diag?.trim()) {
-        window.alert('O paciente anterior não foi arquivado. Nenhum dado foi substituído. Verifique o nome completo, o desfecho e a conexão com o banco antes de tentar novamente.')
-        return
-      }
+
+    const titulo = atualizando ? 'Atualizar identificação do paciente neste leito?' : 'Confirmar a identificação do paciente neste leito?'
+    if (!window.confirm(titulo + '\n\nNome: ' + nome
+      + '\nNascimento: ' + (nascimento ? nascimento.split('-').reverse().join('/') : 'Não informado · idade: ' + novoLido.idade)
+      + (diagnostico ? '\nDiagnóstico: ' + diagnostico : '')
+      + (novoLido.procedencia ? '\nProcedência: ' + novoLido.procedencia : '')
+      + '\n\nOs dados já preenchidos no leito serão preservados. Confirme que pertencem a este paciente.')) return
+
+    const antesDeAtualizar = stateRef.current
+    if (identificacaoDivergente(antesDeAtualizar, identidade)) {
+      window.alert(avisoOutroPaciente)
+      return
     }
+    const dataNascimento = nascimento || antesDeAtualizar.dataNascimento
     const hojeData = new Date()
-    const nascimentoData = new Date(nascimento + 'T12:00:00')
+    const nascimentoData = new Date(dataNascimento + 'T12:00:00')
     let idade = Number(novoLido.idade)
-    if(nascimento){
+    if (!Number.isNaN(nascimentoData.getTime())) {
       idade = hojeData.getFullYear() - nascimentoData.getFullYear()
-      if (hojeData.getMonth() < nascimentoData.getMonth() || (hojeData.getMonth() === nascimentoData.getMonth() && hojeData.getDate() < nascimentoData.getDate())) idade--
+      if (hojeData.getMonth() < nascimentoData.getMonth()
+        || (hojeData.getMonth() === nascimentoData.getMonth() && hojeData.getDate() < nascimentoData.getDate())) idade--
     }
-    update(() => ({
-      ...createLeito(),
-      nomeCompleto: nome.toLocaleUpperCase('pt-BR'),
-      iniciais: nome.split(/\s+/).slice(0, 2).map(parte => parte[0]).join('').toLocaleUpperCase('pt-BR'),
-      dataNascimento: nascimento,
+    const campos: Partial<LeitoState> = {
+      nomeCompleto: nome,
+      iniciais: antesDeAtualizar.iniciais || nome.split(/\s+/).slice(0,2).map(parte=>parte[0]).join(''),
+      ...(dataNascimento ? { dataNascimento } : {}),
       idade: String(Math.max(0, idade)),
-      diag: diagnostico.toLocaleUpperCase('pt-BR'),
-      ...(novoLido.admissao?{admissaoHospital:novoLido.admissao}:{}),
-      ...(novoLido.procedencia?{procedencia:novoLido.procedencia}:{}),
-      ...(novoLido.prontuario?{prontuario:novoLido.prontuario}:{}),
-      ...(novoLido.sexo?{sexo:novoLido.sexo}:{}),
-    }))
-    setHistoricoAviso('SALVANDO NOVO PRONTUÁRIO NO BANCO...')
-    const confirmado = await confirmarSalvamento(dados => dados.nomeCompleto?.trim().toLocaleUpperCase('pt-BR')===nome.toLocaleUpperCase('pt-BR') && dados.dataNascimento===nascimento && (!novoLido.procedencia || dados.procedencia===novoLido.procedencia))
+      ...(diagnostico ? { diag: diagnostico } : {}),
+      ...(novoLido.admissao && (!antesDeAtualizar.admissaoHospital || novoLido.admissaoExplicita)
+        ? { admissaoHospital: novoLido.admissao } : {}),
+      ...(novoLido.procedencia ? { procedencia: novoLido.procedencia } : {}),
+      ...(novoLido.prontuario ? { prontuario: novoLido.prontuario } : {}),
+      ...(novoLido.sexo ? { sexo: novoLido.sexo } : {}),
+    }
+    update(prev => ({ ...prev, ...campos }))
+    setHistoricoAviso('SALVANDO IDENTIFICAÇÃO NO BANCO...')
+    const confirmado = await confirmarSalvamento(dados =>
+      Object.entries(campos).every(([campo,valor]) => dados[campo as keyof LeitoState] === valor)
+    )
     if (!confirmado) {
-      setHistoricoErro('O novo paciente está visível nesta aba, mas ainda não foi confirmado no banco. Preserve esta aba e tente salvar novamente.')
-      setHistoricoAviso('NOVO PRONTUÁRIO PENDENTE DE SALVAMENTO')
+      setHistoricoErro('A identificação está visível nesta aba e ainda aguarda confirmação no banco.')
+      setHistoricoAviso('IDENTIFICAÇÃO PENDENTE DE SALVAMENTO')
       return
     }
     setHistoricoErro('')
-    setHistoricoAviso('NOVO PRONTUÁRIO SALVO NO BANCO')
+    setHistoricoAviso('IDENTIFICAÇÃO SALVA NO BANCO')
     setAcaoPainel(null);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('');setNovoTexto('')
     document.getElementById('leito-' + numero + '-topico-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -1021,7 +1040,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
             <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão, diagnóstico e procedência."}/>
             {novoLido.nome&&<p className="mt-2 text-xs text-muted-foreground">{novoLido.nome}{novoLido.idade&&' · '+novoLido.idade+' anos'}{novoLido.admissao&&' · DIH: '+novoLido.admissao.split('-').reverse().join('/')}{novoLido.procedencia&&' · Procedência: '+novoLido.procedencia}{!novoLido.nascimento&&' · Nascimento não informado'}</p>}
-            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(!nascimento&&!novoLido.idade)){window.alert('Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>Criar prontuário</button></div>
+            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(!nascimento&&!novoLido.idade)){window.alert('Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
             {historicoErro&&<p role="alert" className="mb-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}

@@ -30,7 +30,7 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
   if(modo==='completo'&&s){
    const inicio=performance.now()
    const trechos=lerAdmissaoRapida(original,ano)
-   if(trechos.some(trecho=>['admissaoHospital','admissaoSetor','diag','culturasP6','evolucaoRascunhoP6'].includes(trecho.destino))){
+   if(trechos.some(trecho=>['nomeCompleto','dataNascimento','prontuario','admissaoHospital','admissaoSetor','diag','culturasP6','evolucaoRascunhoP6'].includes(trecho.destino))){
     setLeituraCompleta({texto:original,trechos,tempoMs:performance.now()-inicio})
     setAviso('')
     return

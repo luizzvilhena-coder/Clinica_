@@ -1,4 +1,4 @@
-export type DadosCadastroLocal = {nome:string;nascimento:string;diagnostico:string;admissao:string;procedencia:string;idade:string;prontuario:string;sexo:''|'Masculino'|'Feminino'}
+export type DadosCadastroLocal = {nome:string;nascimento:string;diagnostico:string;admissao:string;admissaoExplicita:string;procedencia:string;idade:string;prontuario:string;sexo:''|'Masculino'|'Feminino'}
 export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):DadosCadastroLocal {
  const linhas=texto.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)
  const campo=(labels:string[])=>{
@@ -21,7 +21,8 @@ export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):Dado
  const achados=[...texto.matchAll(/\b(?:\d{1,2}[/.\\-]\d{1,2}[/.\\-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g)].map(m=>({pos:m.index||0,raw:m[0],iso:data(m[0])})).filter(x=>x.iso)
  const nascimento=data(campo(['data\\s+de\\s+nascimento','nascimento','nasc\\.?','dn','d\\.n\\.']))||
    achados.find(x=>!/(?:\bdi[hh]?|\bdhi|admiss[aã]o|interna[cç][aã]o)\s*[:=-].*$/i.test(texto.slice(0,x.pos).split(/\r?\n/).at(-1)||'')&&ano-Number(x.iso.slice(0,4))>=12&&ano-Number(x.iso.slice(0,4))<=120)?.iso||''
- const admissao=data(campo(['data\\s+de\\s+(?:admiss[aã]o|interna[cç][aã]o)(?:\\s+hospitalar)?','admiss[aã]o(?:\\s+hospitalar|\\s+no\\s+hospital)?','di[hh]','dhi']),ano)||
+ const admissaoExplicita=data(campo(['data\\s+de\\s+(?:admiss[aã]o|interna[cç][aã]o)(?:\\s+hospitalar)?','admiss[aã]o(?:\\s+hospitalar|\\s+no\\s+hospital)?','di[hh]','dhi']),ano)
+ const admissao=admissaoExplicita||
    achados.find(x=>x.iso!==nascimento&&Number(x.iso.slice(0,4))>=ano-5&&Number(x.iso.slice(0,4))<=ano)?.iso||''
  const nomeRotulado=campo(['nome(?:\\s+completo)?','paciente'])
  const primeiro=linhas[0]||''
@@ -50,6 +51,6 @@ export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):Dado
  const sexoBruto=campo(['sexo','g[eê]nero'])
  const sexo=/^m(?:asculino)?$/i.test(sexoBruto)?'Masculino':/^f(?:eminino)?$/i.test(sexoBruto)?'Feminino':''
  const procedencia=campo(['proced[eê]ncia'])
- return {nome,nascimento,diagnostico,admissao,procedencia,idade,prontuario,sexo}
+ return {nome,nascimento,diagnostico,admissao,admissaoExplicita,procedencia,idade,prontuario,sexo}
 }
 

@@ -9,7 +9,7 @@ import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import { Activity, Moon, Sun, X, Search } from 'lucide-react'
-import { loadLeito, removeLeito, removeAllLeitos, savePlantao, type Plantao } from '@/lib/leito-storage'
+import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, chaveMedicamentoPrescricao, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
@@ -534,6 +534,8 @@ export function Painel({ setor }: { setor: string }) {
   const [transferenciaDestino, setTransferenciaDestino] = useState('')
   const [transferindo, setTransferindo] = useState(false)
   const [transferenciaErro, setTransferenciaErro] = useState('')
+  const [transferenciaAviso, setTransferenciaAviso] = useState('')
+  const [revisoesTransferencia, setRevisoesTransferencia] = useState<Record<number, number>>({})
 
   useEffect(() => {
     let active = true
@@ -670,29 +672,98 @@ export function Painel({ setor }: { setor: string }) {
   const hoje = hojeReal || plantao.data
 
   const transferir = async () => {
-    const origem=Number(transferenciaOrigem), destino=Number(transferenciaDestino)
+    if (transferindo) return
+    const origem = Number(transferenciaOrigem)
+    const destino = Number(transferenciaDestino)
+    const setorDestino = transferenciaSetorDestino
     setTransferenciaErro('')
-    if (!origem || !destino || (origem===destino&&setor===transferenciaSetorDestino)) { setTransferenciaErro('Selecione leitos diferentes.'); return }
-    if (!window.confirm('Transferir o paciente do setor '+nomeSetorP6(setor)+', leito '+rotuloLeitoP6(setor,origem)+', para '+nomeSetorP6(transferenciaSetorDestino)+', leito '+rotuloLeitoP6(transferenciaSetorDestino,destino)+'? O destino precisa estar vazio.')) return
+    setTransferenciaAviso('')
+    if (!origem || !destino || (origem === destino && setor === setorDestino)) {
+      setTransferenciaErro('Selecione leitos diferentes.')
+      return
+    }
+
+    const locais = [
+      { setor, numero: origem },
+      { setor: setorDestino, numero: destino },
+    ].map(item => ({ ...item, prefixo: item.setor === 'UTI' ? 'uti-painel:' : 'uti-painel:' + item.setor + ':' }))
+    const temPendente = (local: typeof locais[number]) => localStorage.getItem(local.prefixo + 'pending-' + local.numero) === '1'
+    const rotulo = (local: typeof locais[number]) => nomeSetorP6(local.setor) + ', leito ' + rotuloLeitoP6(local.setor, local.numero)
+    const nome = (dados: LeitoState) => dados.nomeCompleto?.trim() || dados.iniciais?.trim() || 'Prontuário sem nome'
     setTransferindo(true)
     try {
-      const [estado, a, b]=await Promise.all([fetch(rotaSetor('/api/leito?numero=1',setor),{cache:'no-store'}),fetch(rotaSetor('/api/leito?numero='+origem,setor),{cache:'no-store'}),fetch('/api/leito?numero='+destino+'&setor='+encodeURIComponent(transferenciaSetorDestino),{cache:'no-store'})])
-      if (!estado.ok || !a.ok || !b.ok) throw Error('Não foi possível consultar o banco.')
-      const [g, origemAtual, destinoAtual]=await Promise.all([estado.json(),a.json(),b.json()])
-      if (!origemAtual?.dados || Object.keys(origemAtual.dados).length===0) throw Error('Leito de origem vazio.')
-      if (destinoAtual?.dados && Object.keys(destinoAtual.dados).length>0) throw Error('Leito de destino ocupado. Limpe-o antes de transferir.')
-      const response=await fetch(rotaSetor('/api/transferencia',setor),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origem,destino,geracao:Number(g.geracao),versaoOrigem:Number(origemAtual.versao)||0,versaoDestino:Number(destinoAtual?.versao)||0,destinoSetor:transferenciaSetorDestino})})
-      const result=await response.json()
-      if (!response.ok) throw Error(result.error||'Transferência não realizada.')
-      // Recarrega os dois leitos a partir do Supabase, sem reutilizar dados locais antigos.
-      removeAllLeitos(setor)
-      if(transferenciaSetorDestino!==setor){alterarSetor(transferenciaSetorDestino);return}
+      const respostas = await Promise.all(locais.map(local =>
+        fetch(rotaSetor('/api/leito?numero=' + local.numero, local.setor), { cache: 'no-store' })
+      ))
+      if (respostas.some(r => !r.ok)) throw Error('Não foi possível consultar os dois leitos.')
+      const [origemAtual, destinoAtual] = await Promise.all(respostas.map(r => r.json()))
+      const geracaoBanco = Number(origemAtual.geracao)
+      const versaoOrigem = Number(origemAtual.versao)
+      const versaoDestino = Number(destinoAtual.versao)
+      if (![geracaoBanco, versaoOrigem, versaoDestino].every(Number.isSafeInteger)
+        || geracaoBanco !== Number(destinoAtual.geracao)) {
+        throw Error('O painel mudou durante a consulta. Tente novamente.')
+      }
+      if (!origemAtual.dados || !Object.keys(origemAtual.dados).length) throw Error('Leito de origem vazio.')
+      const troca = Boolean(destinoAtual.dados && Object.keys(destinoAtual.dados).length)
+      const pendente = locais.find(temPendente)
+      if (pendente) throw Error('Há alterações pendentes em ' + rotulo(pendente) + '. Salve o prontuário e tente novamente.')
+
+      const ida = nome(origemAtual.dados) + ' → ' + rotulo(locais[1])
+      const mensagem = troca
+        ? 'O leito de destino está ocupado. Confirma a troca dos dois prontuários?\n\n'
+          + ida + '\n' + nome(destinoAtual.dados) + ' → ' + rotulo(locais[0])
+        : 'Confirma a transferência de ' + rotulo(locais[0]) + '?\n\n' + ida
+      if (!window.confirm(mensagem)) return
+
+      const response = await fetch(rotaSetor('/api/transferencia', setor), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ origem, destino, geracao: geracaoBanco, versaoOrigem, versaoDestino, destinoSetor: setorDestino, troca }),
+      })
+      const result = await response.json()
+      if (response.status === 409) throw Error('Um dos leitos mudou depois da consulta. Confira os pacientes e tente novamente.')
+      if (!response.ok || result.ok !== true) throw Error('Não foi possível confirmar a operação. Consulte os dois leitos antes de tentar novamente.')
+
+      for (const local of locais) {
+        if (temPendente(local)) continue
+        removeLeito(local.numero, local.setor)
+        localStorage.removeItem(local.prefixo + 'modified-' + local.numero)
+        localStorage.removeItem(local.prefixo + 'server-base-' + local.numero)
+      }
+      if (setorDestino !== setor) {
+        alterarSetor(setorDestino)
+        return
+      }
+
+      revisaoLeitoRef.current[origem] = ++revisaoLocalRef.current
+      revisaoLeitoRef.current[destino] = ++revisaoLocalRef.current
+      setEstadosLeitos(prev => {
+        const next = { ...prev, [destino]: origemAtual.dados }
+        if (troca) next[origem] = destinoAtual.dados
+        else delete next[origem]
+        return next
+      })
+      setDatasSalvamentoLeitos(prev => {
+        const next = { ...prev, [destino]: Number(origemAtual.saved_at) }
+        if (troca) next[origem] = Number(destinoAtual.saved_at)
+        else delete next[origem]
+        return next
+      })
+      setRevisoesTransferencia(prev => ({
+        ...prev, [origem]: (prev[origem] ?? 0) + 1, [destino]: (prev[destino] ?? 0) + 1,
+      }))
       setLeitoAtivo(destino)
-      setGeracao(v=>v+1)
+      setLeitoSelecionado(destino)
+      setResumo(origemAtual.dados)
       setTransferenciaOrigem('')
       setTransferenciaDestino('')
-    } catch(e) {setTransferenciaErro(e instanceof Error?e.message:'Falha na transferência')}
-    finally {setTransferindo(false)}
+      setTransferenciaAviso(troca ? 'Prontuários trocados entre os leitos.' : 'Prontuário transferido.')
+    } catch (e) {
+      setTransferenciaErro(e instanceof Error ? e.message : 'Falha na operação.')
+    } finally {
+      setTransferindo(false)
+    }
   }
 
   const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n,setor)?.data ?? null
@@ -924,16 +995,17 @@ export function Painel({ setor }: { setor: string }) {
             {iaFerramenta&&estadosLeitos[iaLeito]&&<div className="mt-2">{iaFerramenta==='gemini'?<ExportacaoIaClinica key={'gemini-'+iaLeito} s={estadosLeitos[iaLeito]}/>:<DiscussaoChatgpt key={'chatgpt-'+iaLeito} s={estadosLeitos[iaLeito]}/>}</div>}
           </section>}
         {!somenteLeitura&&<section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
-          <h2 className="mb-1 text-xs font-bold">Transferir paciente entre leitos e setores</h2>
-          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Destino vazio; aguarde a sincronização antes de transferir.</p>
+          <h2 className="mb-1 text-xs font-bold">Transferir ou trocar pacientes entre leitos</h2>
+          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Se o destino estiver ocupado, você poderá confirmar a troca dos dois prontuários.</p>
           <div className="flex flex-wrap items-center gap-1.5">
             <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>setTransferenciaSetorDestino(e.target.value)}>{setores.map(x=><option key={x} value={x}>{nomeSetorP6(x)}</option>)}</select>
+            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>{setTransferenciaSetorDestino(e.target.value);setTransferenciaDestino('')}}>{setores.map(x=><option key={x} value={x}>{nomeSetorP6(x)}</option>)}</select>
             <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(transferenciaSetorDestino,n)}</option>)}</select>
-            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Transferindo...':'Confirmar transferência'}</button>
+            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Consultando leitos...':'Revisar transferência ou troca'}</button>
           </div>
           {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
+          {transferenciaAviso&&<p role="status" className="mt-2 text-xs">{transferenciaAviso}</p>}
         </section>}
         {!somenteLeitura&&<ResgatarPaciente onResgatado={(destino,dados)=>{
           removeLeito(destino,setor)
@@ -967,7 +1039,7 @@ export function Painel({ setor }: { setor: string }) {
         <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
-          <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}`}>
+          <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>
             <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_NAVEGACAO_P6.map(t=>[t.id,badgesTopicoSeguroP6(estadosLeitos[n],t.id,setor)]))} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next)requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
           </div>

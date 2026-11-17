@@ -6,6 +6,7 @@ import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drog
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
 import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
+import { camposIdentificacaoProntuario, identificacaoDivergente } from '@/lib/identidade-prontuario'
 
 type Candidate = RevisaoInfusao & {
   id: string
@@ -258,6 +259,15 @@ function mergeAtbs(list:Atb[], raw:string, data?:string) {
   for(const item of added)if(!out.some(old=>norm(old.nome)===norm(item.nome)&&old.data===item.data))out.push(item)
   return out.length?out:[{nome:'',data:'',conc:'',vazao:''}]
 }
+function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[]) {
+  for (const campo of camposIdentificacaoProntuario) {
+    const candidatos = rows.filter(row => row.destino === campo || row.campo === labels[campo])
+    if (candidatos.some(row => identificacaoDivergente(prev, { [campo]:row.valor }))) {
+      throw Error('A identificação do texto diverge do paciente neste leito. Confira o nome, o nascimento e o prontuário antes de importar.')
+    }
+  }
+}
+
 function applyRows(prev:LeitoState, rows:Candidate[]) {
   const next={...prev} as LeitoState&Record<string,any>
   const camposLivres:Record<string,unknown>=next
@@ -820,7 +830,10 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
       preparados.push({...row,valor,especialidade})
     }
     try{
-      if(preparados.length)update(prev=>applyRows(prev,preparados))
+      if(preparados.length)update(prev=>{
+        conferirIdentidadeDaImportacao(prev,rows)
+        return applyRows(prev,preparados)
+      })
     }catch(error){
       const detalhe=error instanceof Error?error.message:'Confira os campos selecionados.'
       setErro('O bloco '+bloco.titulo+' não foi aplicado. '+detalhe)
@@ -859,6 +872,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
     try{
       let registro:AppliedSnapshot|null=null
       update(prev=>{
+        conferirIdentidadeDaImportacao(prev,rows.map(row=>row.id===item.id?item:row))
         const before=copyLeito(prev)
         const next=applyRows(prev,[{...item,especialidade,incluir:true}])
         registro={before,after:copyLeito(reconcileProblems(prev,next))}
