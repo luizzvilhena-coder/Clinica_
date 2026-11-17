@@ -72,12 +72,12 @@ function resumoTopico(s:LeitoState, topico:Topic):string {
   }
   if(id==='controles'){
     const snap=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)||b.data.localeCompare(a.data))[0]
-    const nums=(campo:'fcAfericoes'|'frAfericoes'|'spo2Afericoes'|'tempAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
-    const fc=faixaPreview(nums('fcAfericoes')),fr=faixaPreview(nums('frAfericoes')),spo=faixaPreview(nums('spo2Afericoes')),temp=faixaPreview(nums('tempAfericoes'))
+    const nums=(campo:'fcAfericoes'|'spo2Afericoes'|'tempAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
+    const fc=faixaPreview(nums('fcAfericoes')),spo=faixaPreview(nums('spo2Afericoes')),temp=faixaPreview(nums('tempAfericoes'))
     const pas=faixaPreview((snap?.paAfericoes||[]).map(x=>Number(x.pas)).filter(Number.isFinite)),pad=faixaPreview((snap?.paAfericoes||[]).map(x=>Number(x.pad)).filter(Number.isFinite))
     const pa=pas&&pad?'PA '+pas+'/'+pad:(s.pa?'PA '+s.pa:'')
     const du=s.svdDebito||s.p6Integracoes?.diureseMl||'',tempo=s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''
-    return [fc?'FC '+fc:(s.fc||''),pa,fr?'FR '+fr:(s.fr?'FR '+s.fr:''),spo?'SpO₂ '+spo:(s.spo2?'SpO₂ '+s.spo2:''),temp?'T '+temp+' °C':(s.temp?'T '+s.temp+' °C':''),du?'DU '+du+tempo:'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado'
+    return [fc?'FC '+fc:(s.fc||''),pa,spo?'SpO₂ '+spo:(s.spo2?'SpO₂ '+s.spo2:''),temp?'T '+temp+' °C':(s.temp?'T '+s.temp+' °C':''),du?'DU '+du+tempo:'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR')||'Não informado'
   }
   if(id==='dieta')return previaDieta(s).join(' · ')||'Não informado'
   if(id==='gasometria')return previaGasometria(s)
@@ -157,7 +157,6 @@ const TOPICS: Topic[] = [
   T("controles", "Controles e sinais vitais", [
     { label: "Frequência cardíaca", chave: "fc", tipo: "select" },
     { label: "Pressão arterial", chave: "pa", tipo: "select" },
-    { label: "Frequência respiratória", chave: "fr" },
     { label: "Temperatura máxima", chave: "temp" },
     { label: "Saturação", chave: "spo2" },
     { label: "Classificação da glicemia", chave: "glicemia", tipo: "select" },

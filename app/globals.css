@@ -1410,3 +1410,56 @@ html[data-p6-dispositivo="tablet"] nav[aria-label="Selecionar paciente"],
 html[data-p6-dispositivo="tablet"] [data-p6-seletor-leito] {
   padding-block: .25rem;
 }
+
+/* Os cabeçalhos recolhidos acomodam os dois campos na mesma linha quando cabem. */
+@media (min-width: 768px) {
+  .p6-leito-heading:not(.p6-leito-heading-active) .p6-leito-detalhes {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: .65rem;
+  }
+  .p6-leito-heading:not(.p6-leito-heading-active) .p6-leito-detalhes > span[title=""] {
+    display: none;
+  }
+}
+html[data-p6-dispositivo="tablet"] .p6-leito-heading:not(.p6-leito-heading-active) .p6-leito-detalhes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .65rem;
+}
+html[data-p6-dispositivo="tablet"] .p6-leito-heading:not(.p6-leito-heading-active) .p6-leito-detalhes > span[title=""] {
+  display: none;
+}
+.p6-leito-detalhes > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.p6-controles-grade-area { container: grade-sinais / inline-size; }
+.p6-nextpep-shell .p6-grade-sinais.p6-vitals-form {
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: stretch;
+  gap: .4rem !important;
+}
+.p6-grade-sinais > .p6-vital-card[open] { grid-column: 1 / -1; }
+@container grade-sinais (min-width: 22rem) {
+  .p6-nextpep-shell .p6-grade-sinais.p6-vitals-form { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@container grade-sinais (min-width: 32rem) {
+  .p6-nextpep-shell .p6-grade-sinais.p6-vitals-form { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+@container grade-sinais (min-width: 43rem) {
+  .p6-nextpep-shell .p6-grade-sinais.p6-vitals-form { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+}
+@container grade-sinais (min-width: 32rem) {
+  .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details[data-topico-leito][id$="-topico-7"][open] .p6-grade-sinais > .p6-vital-card:not([open]) > summary {
+    height: 100%;
+    padding: .35rem .25rem !important;
+    align-content: center;
+  }
+  .p6-grade-sinais > .p6-vital-card:not([open]) > summary .p6-vital-title {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+}

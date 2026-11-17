@@ -1,19 +1,18 @@
 'use client'
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
-import { HeartPulse, Gauge, Thermometer, Wind, Activity, Droplets, ChevronRight } from 'lucide-react'
+import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
 import { FotoClinica } from '../foto-clinica'
 import { FotosSinaisVitais } from '../fotos-sinais-vitais'
 import { IntegracoesP6 } from './integracoes-p6'
-import { Terapias } from './terapias'
-import { Field, Grid, Section, SelectInput, Segmented, SubBox, TextInput, YesNo } from '../form'
+import { Field, Section, SelectInput, Segmented, SubBox, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 import type { ControleSnapshotP6, LeituraControleP6, LeituraPressaoP6 } from '@/lib/uti'
 import {faixaPediatrica,compararFaixa} from '@/lib/pediatria-vitais'
 
-type VitalKey='diurese'|'fc'|'pa'|'fr'|'spo2'|'temp'|'glicemia'
-const VITAIS:{key:VitalKey;label:string;unit:string;principal?:boolean}[]=[{key:'diurese',label:'Diurese por intervalo',unit:'mL',principal:true},{key:'fc',label:'Frequência cardíaca',unit:'bpm',principal:true},{key:'pa',label:'PAM',unit:'mmHg',principal:true},{key:'fr',label:'Frequência respiratória',unit:'irpm'},{key:'spo2',label:'SpO₂',unit:'%'},{key:'temp',label:'Temperatura',unit:'°C'},{key:'glicemia',label:'Glicemia',unit:'mg/dL'}]
+type VitalKey='diurese'|'fc'|'pa'|'spo2'|'temp'|'glicemia'
+const VITAIS:{key:VitalKey;label:string;unit:string;principal?:boolean}[]=[{key:'diurese',label:'Diurese por intervalo',unit:'mL',principal:true},{key:'fc',label:'Frequência cardíaca',unit:'bpm',principal:true},{key:'pa',label:'PAM',unit:'mmHg',principal:true},{key:'spo2',label:'SpO₂',unit:'%'},{key:'temp',label:'Temperatura',unit:'°C'},{key:'glicemia',label:'Glicemia',unit:'mg/dL'}]
 type PontoVital={label:string;valor:number;pas?:number;pad?:number}
-function leituras(snapshot:ControleSnapshotP6,key:VitalKey):LeituraControleP6[]|LeituraPressaoP6[]{return key==='diurese'?snapshot.diureseAfericoes||[]:key==='fc'?snapshot.fcAfericoes||[]:key==='fr'?snapshot.frAfericoes||[]:key==='spo2'?snapshot.spo2Afericoes||[]:key==='temp'?snapshot.tempAfericoes||[]:key==='glicemia'?snapshot.glicemiaAfericoes||[]:snapshot.paAfericoes||[]}
+function leituras(snapshot:ControleSnapshotP6,key:VitalKey):LeituraControleP6[]|LeituraPressaoP6[]{return key==='diurese'?snapshot.diureseAfericoes||[]:key==='fc'?snapshot.fcAfericoes||[]:key==='spo2'?snapshot.spo2Afericoes||[]:key==='temp'?snapshot.tempAfericoes||[]:key==='glicemia'?snapshot.glicemiaAfericoes||[]:snapshot.paAfericoes||[]}
 function serieVital(snapshots:ControleSnapshotP6[],key:VitalKey):PontoVital[]{return snapshots.flatMap(snapshot=>{const readings=leituras(snapshot,key);return readings.map((reading,index)=>{const data=snapshot.data?.slice(5).split('-').reverse().join('/')||'Foto';const hora='hora' in reading?reading.hora:'';const label=hora?`${data} ${hora}`:`${data}${readings.length>1?' · '+(index+1):' · foto'}`;return key==='pa'?{label,valor:(reading as LeituraPressaoP6).pas,pas:(reading as LeituraPressaoP6).pas,pad:(reading as LeituraPressaoP6).pad}:{label,valor:(reading as LeituraControleP6).valor}})}).slice(-48)}
 function displayRange(snapshot:ControleSnapshotP6,key:VitalKey){const readings=leituras(snapshot,key);if(!readings.length)return '—';if(key==='pa'){const pa=readings as LeituraPressaoP6[];const pas=pa.map(x=>x.pas),pad=pa.map(x=>x.pad);return `${Math.min(...pas)}–${Math.max(...pas)}/${Math.min(...pad)}–${Math.max(...pad)}`}const values=(readings as LeituraControleP6[]).map(x=>x.valor);return Math.min(...values)===Math.max(...values)?String(values[0]):`${Math.min(...values)}–${Math.max(...values)}`}
 function GraficoVital({snapshots,metric}:{snapshots:ControleSnapshotP6[];metric:VitalKey}){const pontos=serieVital(snapshots,metric);if(!pontos.length)return <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed px-3 text-center text-[11px] text-muted-foreground">Envie e confirme uma foto de controles para preencher este gráfico.</div>;const values=pontos.flatMap(p=>metric==='pa'?[p.pas||0,p.pad||0]:[p.valor]);const min=Math.min(...values),max=Math.max(...values),span=max-min||1;const width=340,height=144,left=24,right=10,top=14,bottom=30,xAt=(i:number)=>left+(pontos.length===1?(width-left-right)/2:i*(width-left-right)/(pontos.length-1)),yAt=(v:number)=>top+(max-v)*(height-top-bottom)/span;const path=(key:'valor'|'pas'|'pad')=>pontos.map((p,i)=>`${i?'L':'M'}${xAt(i)},${yAt((p[key]??0))}`).join(' ');const labelEvery=Math.max(1,Math.ceil(pontos.length/6));return <div className="rounded-lg border bg-background p-1.5"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${VITAIS.find(x=>x.key===metric)?.label} oscilações nas últimas fotos confirmadas`} className="h-32 w-full"><title>{VITAIS.find(x=>x.key===metric)?.label} — cada ponto é uma aferição reconhecida na foto</title>{[0,1,2].map(i=>{const y=top+i*(height-top-bottom)/2;return <line key={i} x1={left} x2={width-right} y1={y} y2={y} stroke="currentColor" opacity=".13" strokeDasharray="3 4"/>})}{metric==='pa'?<><path d={path('pas')} fill="none" stroke="#0e8278" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/><path d={path('pad')} fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>{pontos.map((p,i)=><g key={i}><circle cx={xAt(i)} cy={yAt(p.pas||0)} r="2.5" fill="#0e8278"/><circle cx={xAt(i)} cy={yAt(p.pad||0)} r="2.2" fill="#3b82f6"/></g>)}</>:<><path d={path('valor')} fill="none" stroke="#0e8278" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>{pontos.map((p,i)=><circle key={i} cx={xAt(i)} cy={yAt(p.valor)} r="2.6" fill="#0e8278"/>)}</>}{pontos.map((p,i)=>(i%labelEvery===0||i===pontos.length-1)?<text key={i} x={xAt(i)} y={height-6} textAnchor="middle" fontSize="8" fill="currentColor" opacity=".75">{p.label.slice(-8)}</text>:null)}</svg><div className="flex items-center justify-between gap-2 px-2 pb-1 text-[9px] text-muted-foreground"><span>{min}–{max} {VITAIS.find(x=>x.key===metric)?.unit}</span>{metric==='pa'&&<span className="flex gap-3"><span className="text-teal-700">● PAS</span><span className="text-blue-600">● PAD</span></span>}</div></div>}
@@ -58,9 +57,9 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
   const faixa=pediatria?faixaPediatrica(s):null
   return (
     <Section index={2} title="Controles Clínicos"><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero}/><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
-      {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-3"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div><div>FR {faixa.fr.join('–')} irpm · {compararFaixa(s.fr,faixa.fr)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
+      {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-2"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
       <GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]} />
-      <div className="p6-vitals-form grid grid-cols-2 gap-2 items-start [&>*]:min-w-0">
+      <div className="p6-controles-grade-area"><div className="p6-grade-sinais p6-vitals-form grid gap-2">
         <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
@@ -90,15 +89,6 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
 
         <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="ambar" resumo={s.temp?s.temp+' °C':''}><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Normotermia':''} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></ControleCard>
 
-        <ControleCard titulo="Frequência respiratória" icone={<Wind size={18}/>} tom="lilas" resumo={s.fr?s.fr+' irpm':''}>
-          <div className="mt-2 space-y-1">
-            <Field label="Classificação">
-              <SelectInput value={(s as any).frStatus||''} onChange={frStatus=>set({frStatus} as any)} placeholder="Selecione..." options={['Eupneico','Taquipneico','Bradipneico','Respiração irregular']} />
-            </Field>
-            <TextInput type="number" value={s.fr} onChange={fr=>set({fr})} placeholder="Frequência (irpm)" aria-label="Frequência respiratória" />
-          </div>
-        </ControleCard>
-
         <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="lilas" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
@@ -127,12 +117,10 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
             </div>
           </div>
         </ControleCard>
-      </div>
 
-      <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="turquesa" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
+        <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="turquesa" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
 
-      <div className="p6-lower-controls grid grid-cols-1 items-start gap-2 [&>*]:min-w-0">
-      <ControleCard titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="azul" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div></ControleCard>
+        <ControleCard titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="azul" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div></ControleCard>
         <ControleCard titulo="Evacuações" icone={<Activity size={18}/>} tom="lilas" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
         <Segmented
           label="Evacuações"
@@ -167,7 +155,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
           </SubBox>
         )}
         </ControleCard>
-      </div>
+      </div></div>
     </Section>
   )
 }

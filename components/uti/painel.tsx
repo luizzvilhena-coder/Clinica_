@@ -65,7 +65,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '4', label: 'Drogas vasoativas', aliases: 'dva noradrenalina vasopressina choque vasoativa' },
   { id: '5', label: 'Cateteres e dispositivos', aliases: 'cateter cvc sng svd dreno dispositivo' },
   { id: '6', label: 'Dieta e hidratação', aliases: 'dieta hidratação solução ev volume oral balanço' },
-  { id: '7', label: 'Sinais vitais', aliases: 'sinais vital fc frequência cardíaca pa pressão fr temperatura sat spo2 glicemia diurese' },
+  { id: '7', label: 'Sinais vitais', aliases: 'sinais vital fc frequência cardíaca pa pressão temperatura sat spo2 glicemia diurese' },
   { id: '8', label: 'Laboratório e culturas', aliases: 'laboratório lab hemograma hb ht leuc plaqueta creatinina cr ureia ur u sódio na potássio k pcr cultura' },
   { id: 'culturas', label: 'Culturas', aliases: 'cultura hemocultura urocultura' },
   { id: 'gasometria', label: 'Gasometria', aliases: 'gaso ph pco2 paco2 po2 bicarbonato hco3 base excesso' },
@@ -164,14 +164,13 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
  }
  if(id==='7'){
   const snap=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)||b.data.localeCompare(a.data))[0]
-  const nums=(campo:'fcAfericoes'|'frAfericoes'|'spo2Afericoes'|'tempAfericoes'|'glicemiaAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
+  const nums=(campo:'fcAfericoes'|'spo2Afericoes'|'tempAfericoes'|'glicemiaAfericoes')=>(snap?.[campo]||[]).map(x=>Number(x.valor)).filter(Number.isFinite)
   const faixa=(xs:number[])=>xs.length?(Math.min(...xs)===Math.max(...xs)?String(xs[0]):Math.min(...xs)+'–'+Math.max(...xs)):''
   const pa=snap?.paAfericoes||[],pas=pa.map(x=>x.pas).filter(Number.isFinite),pad=pa.map(x=>x.pad).filter(Number.isFinite)
   const out:BadgeClinicaP6[]=[]
-  const fc=faixa(nums('fcAfericoes')),fr=faixa(nums('frAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
+  const fc=faixa(nums('fcAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
   if(fc||s.fc)out.push({label:fc||s.fc,kind:'controles'})
   if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:s.pa,kind:'controles'})
-  if(fr||s.fr)out.push({label:'FR '+(fr||s.fr),kind:'controles'})
   if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
   if(temp||s.temp)out.push({label:'T '+(temp||s.temp),kind:'controles'})
   if(glicemia||s.glicemiaValor)out.push({label:'Glicemia '+(glicemia||s.glicemiaValor),kind:'controles'})
