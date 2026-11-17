@@ -10,7 +10,7 @@ import {ImportarProntuarioP6} from '../importar-prontuario-p6'
 type Destino='admissao'|'imagem'|'especialista'
 type Registro={id:string;destino:Destino;nome:string;data:string;texto:string}
 type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaHistoricoP6?:{id:string;data:string;texto:string}[];admissoesP6?:{id:string;local:string;data:string;texto:string}[]}
-const rotulos={admissao:'Admissão',imagem:'Exame de imagem',especialista:'Avaliação de especialista'}
+const rotulos={admissao:'Admissão',imagem:'Exame de imagem',especialista:'Avaliação / interconsulta'}
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
 const campo='mt-1 block w-full min-w-0 rounded border bg-background p-2 text-sm'
 export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='completo'}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{s?:LeitoState;modo?:'completo'|'imagem'|'especialista'}){
@@ -27,10 +27,23 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
    setAviso(reconhecidos.length?`${reconhecidos.length} exame(s) separado(s). Confira o título, a data e o laudo de cada um.`:'Nenhum título foi reconhecido. O texto está na revisão para você identificar o exame e, se necessário, separar outros registros.')
    return
   }
+  if(modo==='especialista'&&/\binterconsultas?\b/i.test(original)){
+   const trechos=lerAdmissaoRapida(original,ano)
+   const pareceres=trechos.filter(trecho=>trecho.destino==='avaliacaoEspecialistaP6'&&trecho.especialidade)
+   if(pareceres.length){
+    setRegistros(pareceres.map(trecho=>({
+     id:crypto.randomUUID(),destino:'especialista',nome:trecho.especialidade||'',data:trecho.data||'',texto:formatarTextoImportado(trecho.valor)
+    })))
+    setOutros(trechos.filter(trecho=>trecho.destino==='semDestino').map(trecho=>trecho.evidencia).join('\n\n'))
+    setRevisao(true)
+    setAviso('Confira a especialidade, a data e o texto de cada interconsulta.')
+    return
+   }
+  }
   if(modo==='completo'&&s){
    const inicio=performance.now()
    const trechos=lerAdmissaoRapida(original,ano)
-   if(trechos.some(trecho=>['nomeCompleto','dataNascimento','prontuario','admissaoHospital','admissaoSetor','diag','culturasP6','evolucaoRascunhoP6'].includes(trecho.destino))){
+   if(trechos.some(trecho=>['nomeCompleto','dataNascimento','prontuario','admissaoHospital','admissaoSetor','diag','culturasP6','evolucaoRascunhoP6','avaliacaoEspecialistaP6'].includes(trecho.destino))){
     setLeituraCompleta({texto:original,trechos,tempoMs:performance.now()-inicio})
     setAviso('')
     return
@@ -85,7 +98,7 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
    else setAviso('Ainda não foi possível confirmar no banco. Mantenha esta aba e tente salvar novamente; a revisão foi preservada.')
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
- const titulo=modo==='completo'?'IMPORTAR HDA, ADMISSÕES OU EVOLUÇÃO COMPLETA':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR VÁRIAS AVALIAÇÕES'
+ const titulo=modo==='completo'?'IMPORTAR HDA, ADMISSÕES OU EVOLUÇÃO COMPLETA':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR AVALIAÇÕES E INTERCONSULTAS'
  return <section className="space-y-3 rounded-lg border border-primary/40 p-3">
   <button data-p6-import type="button" aria-expanded={aberto} className="rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
   {aberto&&s&&leituraCompleta&&<div className="space-y-2">
@@ -93,7 +106,7 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
    <ImportarProntuarioP6 s={s} update={update} leituraInicial={leituraCompleta}/>
   </div>}
   {aberto&&!leituraCompleta&&<div className="space-y-3">
-   <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'Nefrologia 07/11: ... Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
+   <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'INTERCONSULTAS:\n- Nefrologia 07/11: ...\n- Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>
    <button data-p6-import type="button" disabled={salvando||!original.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={separar}>SEPARAR PARA REVISÃO</button>
    {revisao&&<fieldset disabled={salvando} className="space-y-3">
     <button type="button" className="rounded bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvar()}>{salvando?'SALVANDO...':'SALVAR TUDO'}</button>

@@ -1,4 +1,5 @@
 'use client'
+import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6, setores, setorP6 } from '@/lib/setores-p6'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import type { JustificativaSaps3 } from '@/lib/uti'
@@ -47,7 +48,7 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e Culturas'},
   {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'},
   {id:'17',nome:'Exames de Imagem'}, {id:'12',nome:'Problemas Ativos'},
-  {id:'13',nome:'Pendências'}, {id:'11',nome:'Avaliações de Especialistas'},
+  {id:'13',nome:'Pendências'}, {id:'11',nome:TITULO_ESPECIALISTAS_P6},
   {id:'14',nome:'Condutas'}, {id:'10',nome:'Prescrição'}, {id:'15',nome:'Metas / plano de cuidado'}, {id:'escores',nome:'Escores clínicos'}, {id:'criterios',nome:'Critérios diagnósticos'}, {id:'protocolos',nome:'Protocolos clínicos'},
   {id:'16',nome:'Desfecho'}, {id:'20',nome:'Documentos do prontuário'}
 ] as const
@@ -70,7 +71,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '21', label: 'Antibióticos atuais e prévios', aliases: 'atb antibiótico antibióticos atuais prévios' },
   { id: '10', label: 'Prescrição', aliases: 'prescrição medicamento remédio' },
   { id: '17', label: 'Exames de imagem', aliases: 'imagem rx raio x radiografia tc tomografia tomografia computadorizada ultrassom us ressonância' },
-  { id: '11', label: 'Avaliações de especialistas', aliases: 'especialista parecer nefro cardio neuro cirurgia vascular' },
+  { id: '11', label: TITULO_ESPECIALISTAS_P6, aliases: 'especialista interconsulta parecer nefro cardio neuro cirurgia vascular' },
   { id: '12', label: 'Problemas ativos', aliases: 'problemas ativos diagnóstico' },
   { id: '13', label: 'Pendências', aliases: 'pendência pendências exames aguardando resultado parecer' },
   { id: '14', label: 'Condutas', aliases: 'conduta plano ação' },

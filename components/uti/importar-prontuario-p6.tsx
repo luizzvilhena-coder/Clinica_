@@ -1,4 +1,5 @@
 'use client'
+import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ANTIBIOTICOS, nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import type { SectionProps } from './types'
@@ -83,7 +84,7 @@ const DESTINOS = [
   ['condutasP6','Conduta / procedimento'],
   ['metasP6','Meta / objetivo'],
   ['desfechoP6','Desfecho'],
-  ['avaliacaoEspecialistaP6','Avaliações de especialistas'],
+  ['avaliacaoEspecialistaP6',TITULO_ESPECIALISTAS_P6],
 ] as const
 const labels = Object.fromEntries(DESTINOS) as Record<string,string>
 const KEYS = new Set<string>(DESTINOS.map(([key])=>key))
@@ -96,7 +97,7 @@ const BLOCOS = [
   ['Laboratório', ['laboratorioDatadoP6','outrosLaboratorios']],
   ['Culturas', ['culturasP6']],
   ['Imagens', ['exameImagemP6']],
-  ['Pareceres', ['avaliacaoEspecialistaP6']],
+  [TITULO_ESPECIALISTAS_P6, ['avaliacaoEspecialistaP6']],
   ['Suporte respiratório', ['suporteRespiratorioP6']],
   ['Drogas vasoativas', ['vasoativoP6','dvaSituacaoP6']],
   ['Sedação', ['sedativoP6','sedacaoSituacaoP6']],
@@ -161,7 +162,7 @@ function resolverEspecialidade(explicita:string|undefined,...fontes:(string|unde
 }
 function pareceParecerEspecialista(...fontes:string[]) {
   const texto=norm(fontes.join(' '))
-  return /\b(?:parecer|avaliacao|interconsulta|consultoria|acompanhamento|seguimento)\b/.test(texto)||
+  return /\b(?:parecer|avaliacao|interconsultas?|consultoria|acompanhamento|seguimento)\b/.test(texto)||
     /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(texto)
 }
 function isoDate(raw?:string) {
@@ -782,7 +783,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
         const target=KEYS.has(campo)?campo:'semDestino'
         const destino=target==='semDestino'&&especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':target
         const range=localizarTrecho(texto,valor,evidencia)
-        return {id:String(item.id||('sugestao-'+index)),campo:item.origem==='detector-dispositivo'?'Dispositivo detectado — confirme a situação':labels[campo]||(destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||''),origem:String(item.origem||''),inicio:range?.inicio,fim:range?.fim} as Candidate
+        return {id:String(item.id||('sugestao-'+index)),campo:item.origem==='detector-dispositivo'?'Dispositivo detectado — confirme a situação':labels[campo]||(destino==='avaliacaoEspecialistaP6'?TITULO_ESPECIALISTAS_P6:'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||''),origem:String(item.origem||''),inicio:range?.inicio,fim:range?.fim} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
       const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>{
         const valor=String(typeof item==='string'?item:item.texto||'')
@@ -790,7 +791,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
         const especialidade=inferirEspecialidade(evidencia,valor)
         const destino=especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':'semDestino'
         const range=localizarTrecho(texto,valor,evidencia)
-        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?'Avaliações de especialistas':'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar',inicio:range?.inicio,fim:range?.fim} as Candidate
+        return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?TITULO_ESPECIALISTAS_P6:'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar',inicio:range?.inicio,fim:range?.fim} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
       const all=[...parsed,...unknown].sort((a,b)=>(a.inicio??Number.MAX_SAFE_INTEGER)-(b.inicio??Number.MAX_SAFE_INTEGER))
       if(!all.length){

@@ -8,7 +8,7 @@ const regioes='CR[AÂ]NIO|T[OÓ]RAX|ABD[OÔ]ME(?:N)?(?: TOTAL)?|PELVE|COLUNA(?: 
 const imagem=`(?:TC|TOMOGRAFIA(?: COMPUTADORIZADA)?|RX|RADIOGRAFIA|RM|RESSON[AÂ]NCIA|USG|ULTRASSONOGRAFIA|ECOCARDIOGRAMA|DOPPLER)(?:[ \\t]+(?:DE[ \\t]+)?(?:${regioes}))?`
 const especialidade='NEFROLOGIA|NEFRO|CARDIOLOGIA|CARDIO|NEUROCIRURGIA|NEUROLOGIA|NEURO|VASCULAR|INFECTOLOGIA|INFECTO|PNEUMOLOGIA|PNEUMO|CIRURGIA(?: GERAL| VASCULAR| TOR[AÁ]CICA| CARD[IÍ]ACA)?|CIR[UÚ]RGICA|NUTRI[CÇ][AÃ]O|FISIOTERAPIA|FONOAUDIOLOGIA|GASTROENTEROLOGIA|ENDOCRINOLOGIA|ORTOPEDIA|UROLOGIA|HEMATOLOGIA|ONCOLOGIA|PSIQUIATRIA|CUIDADOS PALIATIVOS'
 const parecer=`(?:(?:AVALIA[CÇ][AÃ]O|PARECER)(?:[ \\t]+D[AO])?[ \\t]+)?(?:${especialidade})`
-const titulo=`H\\.?\\s*D\\.?\\s*A\\.?|HIST[OÓ]RIA DA DOEN[CÇ]A ATUAL|ADMISS[AÃ]O(?:[ \\t]+(?:NO?\\s+|NA\\s+)?(?:${setores}|HOSPITALAR))?|${setores}|${imagem}|${parecer}|EVOLU[CÇ][AÃ]O(?:[ \\t]+(?:CL[IÍ]NICA|DI[AÁ]RIA))?|EXAME[ \\t]+F[IÍ]SICO|E\\.F\\.?`
+const titulo=`H\\.?\\s*D\\.?\\s*A\\.?|HIST[OÓ]RIA DA DOEN[CÇ]A ATUAL|ADMISS[AÃ]O(?:[ \\t]+(?:(?:NO?|NA|EM)[ \\t]+)?(?:${setores}|HOSPITALAR))?|${setores}|${imagem}|${parecer}|EVOLU[CÇ][AÃ]O(?:[ \\t]+(?:CL[IÍ]NICA|DI[AÁ]RIA))?|EXAME[ \\t]+F[IÍ]SICO|E\\.F\\.?`
 const normalizar=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
 function dataISO(valor:string,ano:number){
  const v=valor.replace(/\s*(?:DO|DE)\s*/gi,'/').replace(/\s/g,'')
@@ -16,7 +16,7 @@ function dataISO(valor:string,ano:number){
  const a=m[3]?(m[3].length===2?2000+Number(m[3]):Number(m[3])):ano,d=new Date(Date.UTC(a,Number(m[2])-1,Number(m[1])))
  return d.getUTCFullYear()===a&&d.getUTCMonth()===Number(m[2])-1&&d.getUTCDate()===Number(m[1])?`${a}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''
 }
-function setorLocal(nome:string){let x=nome.replace(/^ADMISSAO\s*/,'').replace(/^(?:NO|NA|N)\s+/,'');return x==='SV'?'SALA VERMELHA':x==='SA'?'SALA AMARELA':x==='HOSPITALAR'?'HOSPITAL':x}
+function setorLocal(nome:string){let x=nome.replace(/^ADMISSAO\s*/,'').replace(/^(?:NO|NA|N|EM)\s+/,'');return x==='SV'?'SALA VERMELHA':x==='SA'?'SALA AMARELA':x==='HOSPITALAR'?'HOSPITAL':x}
 export function extrairHdaAdmissoes(texto:string,ano=new Date().getFullYear()):ImportacaoProntuario|null{
  const raw=texto.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
  // Aceita títulos em linha, após #/colchetes e formatos como [08/11 CTI].

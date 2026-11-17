@@ -37,7 +37,7 @@ const titulos: Record<string, string> = {
   'evolucao sala vermelha':'evolucaoRascunhoP6', 'evolucao da sala vermelha':'evolucaoRascunhoP6',
   atb:'atbAtualP6', 'atb em uso':'atbAtualP6', 'atb atual':'atbAtualP6', 'atb previo':'atbPrevioP6', 'atb previos':'atbPrevioP6', 'atbs previos':'atbPrevioP6',
   dispositivos:'grupo-dispositivos', 'dispositivos em uso':'grupo-dispositivos',
-  'exames complementares':'semDestino', procedencia:'procedencia',
+  exames:'semDestino', 'exames complementares':'semDestino', procedencia:'procedencia',
   'reconciliacao medicamentosa':'reconciliacaoMedicamentosa',
   'conciliacao medicamentosa':'reconciliacaoMedicamentosa',
   'problema ativo':'problemasAtivosP6', 'problemas ativos':'problemasAtivosP6',
@@ -45,6 +45,8 @@ const titulos: Record<string, string> = {
   imagem:'imagens', imagens:'imagens', 'exame de imagem':'imagens', 'exames de imagem':'imagens',
   avaliacao:'especialistas', avaliacoes:'especialistas', parecer:'especialistas', pareceres:'especialistas',
   especialidades:'especialistas', especialistas:'especialistas', 'avaliacoes de especialistas':'especialistas',
+  interconsulta:'especialistas', interconsultas:'especialistas',
+  'avaliacao de especialistas':'especialistas', 'avaliacao de especialistas / interconsultas':'especialistas',
   'avaliacao de especialista':'especialistas', 'pareceres de especialistas':'especialistas', 'parecer de especialista':'especialistas',
   meta:'metasP6', metas:'metasP6', objetivo:'metasP6', objetivos:'metasP6', 'plano de cuidado':'metasP6',
   pendencia:'pendenciasP6', pendencias:'pendenciasP6', 'pendencias do plantao':'pendenciasP6',
@@ -58,14 +60,18 @@ const titulos: Record<string, string> = {
   prescricao:'semDestino', prescricoes:'semDestino', medicacoes:'semDestino',
 }
 const especialidades: Record<string, string> = {
-  nefro:'Nefrologia', nefrologia:'Nefrologia', cardio:'Cardiologia', cardiologia:'Cardiologia',
-  neuro:'Neurologia', neurologia:'Neurologia', neurocirurgia:'Neurocirurgia', infecto:'Infectologia', infectologia:'Infectologia',
+  nefro:'Nefrologia', nefrologia:'Nefrologia', nefrologista:'Nefrologia',
+  cardio:'Cardiologia', cardiologia:'Cardiologia', cardiologista:'Cardiologia',
+  neuro:'Neurologia', neurologia:'Neurologia', neurologista:'Neurologia', neurocirurgia:'Neurocirurgia',
+  infecto:'Infectologia', infectologia:'Infectologia', infectologista:'Infectologia',
   pneumo:'Pneumologia', pneumologia:'Pneumologia', cirurgia:'Cirurgia Geral', 'cirurgia geral':'Cirurgia Geral',
   cirurgica:'Cirurgia Geral', cirugica:'Cirurgia Geral',
   vascular:'Vascular', 'cirurgia vascular':'Vascular', 'cirurgia toracica':'Cirurgia Torácica',
   uro:'Urologia', urologia:'Urologia', ortopedia:'Ortopedia', hematologia:'Hematologia', oncologia:'Oncologia',
   gastroenterologia:'Gastroenterologia', endocrinologia:'Endocrinologia', psiquiatria:'Psiquiatria',
   nutricao:'Nutrição', fisioterapia:'Fisioterapia', fonoaudiologia:'Fonoaudiologia', 'cuidados paliativos':'Cuidados Paliativos',
+  dermatologia:'Dermatologia', oftalmologia:'Oftalmologia', otorrinolaringologia:'Otorrinolaringologia',
+  reumatologia:'Reumatologia', geriatria:'Geriatria', hepatologia:'Hepatologia',
 }
 const modalidades = /^(?:angio[- ]?(?:tc|rm)|angiotomografia|tc|tomografia|rx|raio[- ]?x|radiografia|rm|ressonancia|usg|ultrassom|ultrassonografia|ecocardiograma|ecott|ecote|doppler|pet[- ]?ct|cintilografia)(?:\s|$)/
 const dataCabecalho = /(?:[\[(]\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)(?:\s*[\])])?(?=$|[\t :：–—>→-])/
@@ -92,15 +98,18 @@ function dataISO(texto: string, ano: number) {
 }
 
 function reconhecerTitulo(titulo: string): { destino: string; detalhe?: string } | null {
-  const normalizado = norm(titulo.replace(/\.$/,''))
+  const normalizado = norm(titulo.replace(/[.#\s]+$/,''))
   const chave = /^(?:[a-z] )+[a-z]$/.test(normalizado)?titulosEspacados.get(normalizado.replaceAll(' ',''))||normalizado:normalizado
   if (Object.hasOwn(titulos,chave)) return { destino:titulos[chave] }
+  if (/^(?:comorbidades?|(?:a\.?m\.?p|a\.?p\.?p|antecedentes(?: (?:pessoais|patologicos))?)(?:\s*(?:[\/|]+|e|\()\s*comorbidades?\)?)?)$/.test(chave)) {
+    return {destino:'antecedentes'}
+  }
   if (/^(?:dih|dhi)\s*\/\s*[a-z][a-z0-9-]*$/.test(chave)) return {destino:'admissaoHospital'}
   if (/^evolucao(?: medica)?\s+(?:diurn[oa]|noturn[oa])$/.test(chave)) return {destino:'evolucaoRascunhoP6'}
-  const esp = especialidades[chave.replace(/^(?:avaliacao|parecer|especialidade|especialista)(?:\s+(?:de|da|do))?\s+/,'')]
-  if (esp) return { destino:'parecer', detalhe:esp }
+  const especialidade = chave.replace(/^(?:avaliacao|parecer|especialidade|especialista|interconsultas?)(?:\s+(?:de|da|do|com|para|a))?\s+/,'')
+  if (Object.hasOwn(especialidades,especialidade)) return { destino:'parecer', detalhe:especialidades[especialidade] }
   if (separarTiposCulturaImportada(titulo).length) return {destino:'culturasP6'}
-  if (/^admissao\s+(?:(?:na|no)\s+)?(?:sv|sa|uti(?: adulto)?|cti|ps|pronto[ -]socorro|enfermaria|grande sala|sala (?:vermelha|amarela))$/.test(chave)) return {destino:'admissao'}
+  if (/^admissao\s+(?:(?:na|no|em)\s+)?(?:sv|sa|uti(?: adulto)?|cti|ps|pronto[ -]socorro|enfermaria|grande sala|sala (?:vermelha|amarela))$/.test(chave)) return {destino:'admissao'}
   if (modalidades.test(chave) && titulo.length<=90 && !/[.;?!]$/.test(titulo) && !/\b(?:evidenciou|mostrou|demonstrou|com achados|sem alteracoes|apresenta|sugere)\b/.test(chave)) return {destino:'imagem',detalhe:titulo.trim()}
   return null
 }
@@ -135,7 +144,7 @@ function lerCabecalho(linha: string, ano: number) {
   return null
 }
 function localAdmissao(titulo:string) {
-  const nome=titulo.replace(/^admiss[aã]o(?:\s+(?:no|na))?\s*/i,'').trim()
+  const nome=titulo.replace(/^admiss[aã]o(?:\s+(?:no|na|em))?\s*/i,'').trim()
   return ({sv:'Sala Vermelha',sa:'Sala Amarela',ps:'Pronto-socorro',uti:'UTI',cti:'CTI',hospitalar:'Hospitalar',setor:'Setor'} as Record<string,string>)[norm(nome)]||nome
 }
 export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear()): TrechoRapido[] {
@@ -144,9 +153,10 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
   const tituloDaNota=primeiraLinha&&/^[ \t]*#+[ \t]*evolu[cç][aã]o\b/i.test(primeiraLinha[0])?primeiraLinha:null
   const dataDaNota=tituloDaNota&&/(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{2,4})(?=[ \t#]*$)/.exec(tituloDaNota[0])
   if(dataDaNota)ano=Number(dataISO(dataDaNota[0],ano).slice(0,4))||ano
+  const notaTemCabecalho=Boolean(tituloDaNota&&dataDaNota&&!tituloDaNota[0].includes(':'))
   let secaoAnterior=''
   const cabecalhos=linhas.map(m=>{
-    if(m===tituloDaNota&&dataDaNota&&!m[0].includes(':'))return null
+    if(m===tituloDaNota&&notaTemCabecalho)return null
     const l=lerCabecalho(m[0],ano)
     if(l?.destino==='parecer'&&secaoAnterior==='exameFisicoP6'&&/^(?:neuro|cardio)$/.test(norm(l.titulo))&&!l.data)return null
     if(l)secaoAnterior=l.destino
@@ -175,20 +185,24 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
     }
     adicionar(destino,valor,inicio,fim)
   }
+  const preambuloInicio=notaTemCabecalho&&tituloDaNota?tituloDaNota.index+tituloDaNota[0].length:0
   const preambuloFim=cabecalhos[0]?.inicio??texto.length
-  if(preambuloFim>0){
-    const preambulo=texto.slice(0,preambuloFim)
+  if(preambuloFim>preambuloInicio){
+    const preambulo=texto.slice(preambuloInicio,preambuloFim)
     const cadastro=lerCadastroLocal(preambulo,ano)
     const linhas=preambulo.split(/\r?\n/).map(linha=>linha.replace(prefixo,'').trim()).filter(Boolean)
     const primeira=linhas[0]||''
     const restante=linhas.slice(1)
     const idade=restante.length===1&&/^\d{1,3}\s+anos?$/i.test(restante[0])?cadastro.idade:''
     if(cadastro.nome&&norm(primeira)===norm(cadastro.nome)&&(restante.length===0||idade)){
-      adicionar('nomeCompleto',cadastro.nome,0,preambuloFim)
-      if(idade)adicionar('idade',idade,0,preambuloFim)
-    }else adicionar('semDestino',preambulo,0,preambuloFim)
+      adicionar('nomeCompleto',cadastro.nome,preambuloInicio,preambuloFim)
+      if(idade)adicionar('idade',idade,preambuloInicio,preambuloFim)
+    }else adicionar('semDestino',preambulo,preambuloInicio,preambuloFim)
   }
+  let dataGrupoEspecialistas=''
   for(const [i,c] of cabecalhos.entries()){
+    if(c.destino==='especialistas')dataGrupoEspecialistas=c.data
+    else if(c.destino!=='parecer')dataGrupoEspecialistas=''
     const fim=cabecalhos[i+1]?.inicio??texto.length
     const corpo=[c.valor,texto.slice(c.aposLinha,fim).trim()].filter(Boolean).join('\n')
     const add=(destino:string,valor=corpo,extra:Partial<TrechoRapido>={})=>adicionar(destino,valor,c.inicio,fim,extra)
@@ -274,7 +288,7 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       for(const imagem of resultado.imagens)add('exameImagemP6',imagem.texto,{tipoImagem:imagem.nome,data:imagem.data||c.data})
       add('semDestino',resultado.restante);continue
     }
-    if(c.destino==='parecer'){add('avaliacaoEspecialistaP6',corpo,{especialidade:c.detalhe,data:c.data});continue}
+    if(c.destino==='parecer'){add('avaliacaoEspecialistaP6',corpo,{especialidade:c.detalhe,data:c.data||dataGrupoEspecialistas});continue}
     if(c.destino==='tevTxt'||c.destino==='lamgTxt'){
       const [primeiro,...outros]=corpo.split(inlineProfilaxia)
       add(c.destino,primeiro)

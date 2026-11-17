@@ -1,4 +1,5 @@
 "use client";
+import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { rotaSetor, rotuloLeitoP6 } from "@/lib/setores-p6";
 
 import { createPortal } from "react-dom";
@@ -179,7 +180,7 @@ const TOPICS: Topic[] = [
     { label: "TEV e proteção gástrica", chave: "tevTxt", tipo: "profilaxia" },
     { label: "Profilaxia mecânica", chave: "lamgTxt", tipo: "select" },
   ]),
-  T("especialistas", "Avaliações de especialistas", []),
+  T("especialistas", TITULO_ESPECIALISTAS_P6, []),
   T("imagem", "Exames de imagem", []),
   T("pendencias", "Pendências", []),
   T("prescricao", "Prescrição", [

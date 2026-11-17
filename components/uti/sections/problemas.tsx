@@ -1,3 +1,4 @@
+import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {ImportarRegistrosP6} from './importar-registros-p6'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -55,7 +56,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
   },[avaliacoes,edit])
   const abrirNova=()=>{if(!esp)return;setEdit({id:`p6-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,especialidade:esp});setRascunho({data:'',conduta:'',solicitacao:''})}
   const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEsp(registro.especialidade);setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
-  return <Section index={6} title="Avaliações de especialistas">
+  return <Section index={6} title={TITULO_ESPECIALISTAS_P6}>
     <ImportarRegistrosP6 modo="especialista" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -74,7 +75,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
         {(avaliacoes.some(item=>item.id===edit.id)||edit.legado)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const atual=edit;update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];const detalhes={...(st.avaliacaoPreviaDetalhes||{})};if(atual.legado)delete detalhes[atual.especialidade];return {...st,avaliacoesEspecialistasP6:extras.filter(item=>item.id!==atual.id),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:detalhes,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+atual.especialidade)} as LeitoState});setEdit(null)}}>Excluir</button>}</div>
         {erroSalvar&&<p role="alert" className="text-xs font-semibold text-destructive">{erroSalvar}</p>}
       </div>}
-      <p className="text-[10px] text-muted-foreground">Somente avaliações realizadas. Registre solicitações e avaliações pendentes em Pendências.</p>
+      <p className="text-[10px] text-muted-foreground">Registre aqui avaliações e interconsultas realizadas. Use Pendências para solicitações que aguardam avaliação.</p>
     </div>
   </Section>
 }
