@@ -33,6 +33,11 @@ import { PassagemEditavelButton } from './passagem-editavel-button'
 import { EvolucaoPlantaoButton } from './evolucao-plantao'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
+function navegarLeito(leitos: readonly number[], atual: number, direcao: -1 | 1) {
+  return direcao === 1
+    ? leitos.find(n => n > atual) ?? leitos[0]
+    : [...leitos].reverse().find(n => n < atual) ?? leitos.at(-1)!
+}
 const resumirItemIrPara=(texto:string)=>{
   const chave=chaveMedicamentoPrescricao(texto)
   if(!chave)return ''
@@ -382,6 +387,9 @@ export function Painel({ setor }: { setor: string }) {
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
+  const leitosIdentificados=LEITOS.filter(n=>Boolean(estadosLeitos[n]?.nomeCompleto?.trim()))
+  const leitosNavegacao=leitosIdentificados.length?leitosIdentificados:LEITOS
+  const atalhosMoveis=navegador?leitosNavegacao:LEITOS
   const [datasSalvamentoLeitos,setDatasSalvamentoLeitos]=useState<Record<number,number>>({})
   const [leitosCarregados,setLeitosCarregados]=useState(false)
   const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
@@ -472,8 +480,8 @@ export function Painel({ setor }: { setor: string }) {
         if (document.querySelector('[role="dialog"]')) return
         e.preventDefault()
         e.stopImmediatePropagation()
-        const atual=leitoAtivo??leitoSelecionado??1
-        const proximo=e.key==='ArrowRight' ? (atual % LEITOS.length)+1 : ((atual+LEITOS.length-2)%LEITOS.length)+1
+        const atual=leitoAtivo??leitoSelecionado??0
+        const proximo=navegarLeito(leitosNavegacao,atual,e.key==='ArrowRight'?1:-1)
         if(proximo!==atual)irParaLeito(proximo)
         return
       }
@@ -484,13 +492,16 @@ export function Painel({ setor }: { setor: string }) {
         const atual = leitoSelecionado ?? leitoAtivo ?? 1
         const colunas = window.matchMedia('(min-width: 1024px)').matches ? 10 : 5
         const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? colunas : -colunas
-        const proximo = e.key === 'ArrowRight' ? (atual % LEITOS.length) + 1 : e.key === 'ArrowLeft' ? ((atual+LEITOS.length-2)%LEITOS.length)+1 : Math.min(LEITOS.length, Math.max(1, atual + delta))
+        const indice=leitosNavegacao.indexOf(atual)
+        const proximo = e.key==='ArrowRight'||e.key==='ArrowLeft'||indice<0
+          ? navegarLeito(leitosNavegacao,atual,delta>0?1:-1)
+          : leitosNavegacao[Math.max(0,Math.min(leitosNavegacao.length-1,indice+delta))]
         if (proximo !== atual) selecionarResumo(proximo)
       }
     }
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
-  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta, modoLeitos])
+  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta, modoLeitos, estadosLeitos])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;startTransition(()=>{setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)})};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
   useEffect(()=>{
     let ativo=true
@@ -770,7 +781,8 @@ export function Painel({ setor }: { setor: string }) {
 
   const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n,setor)?.data ?? null
   const abrirNavegador = () => {
-    const destino = leitoAtivo ?? leitoSelecionado
+    const atual = leitoAtivo ?? leitoSelecionado
+    const destino = atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]
     setLeitoSelecionado(destino)
     setResumo(destino===null ? null : dadosLeito(destino))
     setNavegador(true)
@@ -1068,8 +1080,8 @@ export function Painel({ setor }: { setor: string }) {
             onClose={()=>setPesquisaTopicoAberta(false)} onLeito={n=>{setLeitoAtivo(n);setLeitoSelecionado(n)}}
             onAbrir={(id,subtopico)=>{setPesquisaTopicoAberta(false);abrirTopicoLateral(id,subtopico)}}/>
         </AtalhoErrorBoundary>}
-        <nav aria-label="Atalhos dos leitos" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+4.8rem)] z-[10001] grid grid-cols-10 gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
-          {LEITOS.map(n=><button key={n} type="button" aria-label={`Ir para leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={(navegador?leitoSelecionado:leitoAtivo)===n} onClick={()=>{if(navegador)selecionarResumo(n);else irParaLeito(n)}} className={`flex h-[52px] min-w-0 items-center justify-center rounded-full border border-primary/40 text-xs font-bold tabular-nums ${(navegador?leitoSelecionado:leitoAtivo)===n?"bg-primary text-primary-foreground":"bg-card text-primary"}`}>{rotuloLeitoP6(setor,n)}</button>)}
+        <nav aria-label="Atalhos dos leitos" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+4.8rem)] z-[10001] grid gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden" style={{gridTemplateColumns:`repeat(${atalhosMoveis.length}, minmax(0, 1fr))`}}>
+          {atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ir para leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={(navegador?leitoSelecionado:leitoAtivo)===n} onClick={()=>{if(navegador)selecionarResumo(n);else irParaLeito(n)}} className={`flex h-[52px] min-w-0 items-center justify-center rounded-full border border-primary/40 text-xs font-bold tabular-nums ${(navegador?leitoSelecionado:leitoAtivo)===n?"bg-primary text-primary-foreground":"bg-card text-primary"}`}>{rotuloLeitoP6(setor,n)}</button>)}
         </nav>
         <nav aria-label="Ações rápidas do leito" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
           <button type="button" aria-keyshortcuts="Alt+X" aria-label="Pendências, imagens e pareceres" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 rounded-full bg-primary px-1 py-1.5 font-bold leading-tight text-primary-foreground"><span className="inline-block text-center font-semibold leading-[1.05]">Pendências Imagens<br/>Pareceres <span className="ml-0.5 align-baseline font-medium opacity-80">Alt+X</span></span></button>
@@ -1080,9 +1092,9 @@ export function Painel({ setor }: { setor: string }) {
         {popupMounted && navegador && <AtalhoErrorBoundary nome="Ir para leito" onClose={()=>setNavegador(false)}>{createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()}>
             <div className="p6-resumo-header mb-1 flex shrink-0 items-center gap-2">
-              <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" onClick={()=>selecionarResumo(((leitoSelecionado||1)+LEITOS.length-2)%LEITOS.length+1)}>←</button>
+              <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,-1))}>←</button>
               <div className="min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Navegue pelas setas ou pelos leitos abaixo.</p></div>
-              <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitoSelecionado===LEITOS.length} onClick={()=>selecionarResumo(Math.min(LEITOS.length,(leitoSelecionado??0)+1))}>→</button>
+              <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,1))}>→</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar resumo do paciente" className="flex size-9 shrink-0 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
