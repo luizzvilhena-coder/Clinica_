@@ -255,7 +255,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
       <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
-        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica{glasgowTotal(s)!==null?' · Glasgow '+glasgowTotal(s)+(s.glasgowVerbal==='T'?'T':'/15'):''}{!s.rass&&glasgowTotal(s)===null?' · Não informado':''}</summary>
+        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica{glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{!s.rass&&glasgowTotal(s)===null?' · Não informado':''}</summary>
         {s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
         <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
