@@ -40,6 +40,8 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
     : []
   const abrirTopico = (card: HTMLDetailsElement) => {
     const resumo = card.querySelector<HTMLElement>(':scope > summary')
+    const pai = card.parentElement?.closest<HTMLDetailsElement>('details[data-topico-leito]')
+    if (pai) pai.open = true
     if (!card.open) resumo?.click()
     resumo?.focus({ preventScroll: true })
     card.scrollIntoView({ behavior: 'smooth', block: 'start' })

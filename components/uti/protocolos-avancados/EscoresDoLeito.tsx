@@ -1,4 +1,5 @@
 'use client'
+import type { ReactNode } from 'react'
 
 import { useState } from 'react'
 import { NIHSS_ITEMS, SCORE_DEFS, type ScoreDef } from './escores-referencia'
@@ -388,12 +389,15 @@ function CalculadoraNumerica({ score }: { score: EscoreNumerico }) {
   </div>
 }
 
-function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
+function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posicao, sapsPendente, fichaSaps }: {
   numero: number
   tipo: 'escores' | 'criterios'
   contexto: string
   pediatria: boolean
   hrefSaps: boolean
+  posicao: number
+  sapsPendente?: boolean
+  fichaSaps?: ReactNode
 }) {
   const [aberto, setAberto] = useState(false)
   const [selecionado, setSelecionado] = useState('')
@@ -415,7 +419,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   const sugeridos = grupoEscores && !pediatria ? contextos.filter(item => item.termo.test(normalizar(contexto))) : []
 
-  return <details id={`leito-${numero}-topico-${tipo}`}
+  return <details data-topico-leito="true" data-posicao-topico="escore" style={{order:posicao+(tipo==='escores'?0:1)}} id={`leito-${numero}-topico-${tipo}`}
     className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"
     onToggle={evento => {
       if (evento.target !== evento.currentTarget) return
@@ -434,8 +438,10 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
         </span>
         <Icone aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block shrink-0 align-text-bottom" />
         <span className="p6-topic-label">{titulo}</span>
+        {grupoEscores&&hrefSaps&&sapsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Falta preencher o SAPS 3</span>}
       </span>
     </summary>
+    {grupoEscores&&fichaSaps&&<div className="px-3 pb-2">{fichaSaps}</div>}
     {aberto && <div className="space-y-2 px-3 pb-3">
       <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
@@ -472,7 +478,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
             {selecionada && (score
               ? 'campos' in score ? <CalculadoraNumerica score={score} /> : <Calculadora score={score} />
               : nome === nomeLight ? <CriteriosDeLight /> : <button type="button" className="m-2 rounded border p-2"
-                onClick={() => document.querySelector<HTMLElement>(`#leito-${numero}-topico-saps3 > summary`)?.click()}>
+                onClick={() => { const ficha=document.getElementById(`leito-${numero}-topico-saps3`) as HTMLDetailsElement|null; if(ficha){ficha.open=true;ficha.scrollIntoView({block:'nearest'})} }}>
                 Abrir calculadora SAPS 3 do leito
               </button>)}
           </details>
@@ -482,11 +488,11 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps }: {
   </details>
 }
 
-export function EscoresDoLeito({ contexto, numero, setor }: { contexto: string; numero: number; setor: string }) {
+export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPendente, fichaSaps }: { contexto: string; numero: number; setor: string; posicao?: number; sapsPendente?: boolean; fichaSaps?: ReactNode }) {
   const pediatria = setor === 'Pediatria'
-  const props = { contexto, numero, pediatria, hrefSaps: !pediatria && setor !== 'Enfermaria' }
+  const props = { contexto, numero, pediatria, posicao, hrefSaps: !pediatria && setor !== 'Enfermaria' }
   return <>
-    <TopicoInstrumentos {...props} tipo="escores" />
+    <TopicoInstrumentos {...props} tipo="escores" sapsPendente={sapsPendente} fichaSaps={fichaSaps} />
     <TopicoInstrumentos {...props} tipo="criterios" />
   </>
 }
