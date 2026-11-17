@@ -1377,3 +1377,10 @@ summary[data-p6-import] {
   [data-p6-paineis-leito="true"] [id^="leito-body-"] .p6-previa-compacta { display: none; }
   [data-p6-paineis-leito="true"] > aside[aria-label="Resumo clínico do leito em tela compacta"] { grid-column: 1 / -1; }
 }
+
+.p6-topics-grid :is(summary,.p6-grupo-cabecalho):focus-visible,
+[data-p6-pesquisar-neste-leito]:focus-visible,
+[data-p6-pesquisa-global]:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}

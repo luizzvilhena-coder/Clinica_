@@ -227,9 +227,11 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   },[s])
   useEffect(()=>{
     const fecharEmCascata=(e:KeyboardEvent)=>{
-      if(e.key!=='Escape'||!open)return
+      if(e.key!=='Escape'||!open||e.defaultPrevented)return
       const root=rootRef.current
-      if(!root||(!root.contains(e.target as Node)&&!root.contains(document.activeElement)))return
+      const alvo=e.target instanceof Element ? e.target : document.activeElement
+      if(!root||!root.contains(alvo))return
+      if(alvo?.closest('[data-p6-pesquisa-inline], [data-p6-cabecalho-leito], .p6-grupo-cabecalho, details[data-topico-leito] > summary'))return
       e.preventDefault()
       e.stopPropagation()
       if(seletorTopicos){setSeletorTopicos(false);return}
@@ -247,41 +249,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     window.addEventListener('keydown',fecharEmCascata,true)
     return()=>window.removeEventListener('keydown',fecharEmCascata,true)
   },[open,seletorTopicos,active,onToggle,numero])
-  useEffect(()=>{
-    const root=rootRef.current
-    if(!root)return
-    const navegarTopicos=(e:KeyboardEvent)=>{
-      if(!open||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
-      const alvo=e.target as HTMLElement|null
-      const summary=alvo?.closest('summary') as HTMLElement|null
-      const topic=summary?.parentElement as HTMLDetailsElement|null
-      if(!summary||!topic?.id.startsWith('leito-'+numero+'-topico-'))return
-      const grid=topic.closest(".p6-topics-grid")
-      if(!grid)return
-      const topics=Array.from(grid.querySelectorAll<HTMLDetailsElement>('details[data-posicao-topico]'))
-        .filter(item=>item.getClientRects().length>0)
-        .sort((a,b)=>Number(getComputedStyle(a).order)-Number(getComputedStyle(b).order))
-      const index=topics.indexOf(topic)
-      if(index<0)return
-      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-        e.preventDefault()
-        e.stopPropagation()
-        const destino=Math.max(1,Math.min(10,numero+(e.key==='ArrowRight'?1:-1)))
-        if(destino!==numero)onJump?.(destino)
-        return
-      }
-      const delta=e.key==='ArrowDown'?1:-1
-      const next=Math.max(0,Math.min(topics.length-1,index+delta))
-      if(next===index)return
-      e.preventDefault()
-      topics.forEach((item,i)=>{item.open=i===next})
-      window.dispatchEvent(new CustomEvent('uti:topico-navegado',{detail:{numero,id:topics[next].id.split('-topico-')[1]}}))
-      topics[next].querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
-      topics[next].scrollIntoView({behavior:'smooth',block:'nearest'})
-    }
-    root.addEventListener('keydown',navegarTopicos,true)
-    return()=>root.removeEventListener('keydown',navegarTopicos,true)
-  },[open,numero,onJump])
   // Abrir um leito não deve reabrir automaticamente o último tópico usado.
   // A abertura de tópicos fica explícita pelo clique, Ir para ou navegação.
   useEffect(()=>{
@@ -303,50 +270,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     }
     root.addEventListener('toggle',aoAbrir,true)
     return()=>root.removeEventListener('toggle',aoAbrir,true)
-  },[open,numero])
-  useEffect(()=>{
-    const root=rootRef.current
-    if(!root)return
-    const campos=(topic:HTMLDetailsElement)=>{
-      const summary=topic.querySelector<HTMLElement>(':scope > summary')
-      return Array.from(topic.querySelectorAll<HTMLElement>(':scope > summary,button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter(el=>el===summary||el.getClientRects().length>0)
-    }
-    const navegarCampos=(e:KeyboardEvent)=>{
-      if(!open||e.key!=='Tab')return
-      const alvo=e.target as HTMLElement|null
-      const topic=alvo?.closest(`details[id^="leito-${numero}-topico-"]`) as HTMLDetailsElement|null
-      if(!topic||!root.contains(topic))return
-      const topics=Array.from(root.querySelectorAll<HTMLDetailsElement>(`details[id^="leito-${numero}-topico-"]`))
-      const index=topics.indexOf(topic)
-      if(index<0)return
-      if(!topic.open){
-        topic.open=true
-        if(!e.shiftKey){
-          e.preventDefault()
-          window.requestAnimationFrame(()=>{const primeiro=campos(topic)[1]||campos(topic)[0];primeiro?.focus({preventScroll:true})})
-        }
-        return
-      }
-      const lista=campos(topic)
-      const pos=alvo?lista.indexOf(alvo):-1
-      if(pos<0)return
-      const saindoFrente=!e.shiftKey&&pos===lista.length-1
-      const saindoTras=e.shiftKey&&pos===0
-      if(!saindoFrente&&!saindoTras)return
-      const next=index+(e.shiftKey?-1:1)
-      if(next<0||next>=topics.length)return
-      e.preventDefault()
-      topics.forEach((item,i)=>{item.open=i===next})
-      const destino=topics[next]
-      destino.scrollIntoView({behavior:'smooth',block:'nearest'})
-      window.requestAnimationFrame(()=>{
-        const destinoCampos=campos(destino)
-        const primeiro=e.shiftKey?destinoCampos[destinoCampos.length-1]:destinoCampos[1]||destinoCampos[0]
-        primeiro?.focus({preventScroll:true})
-      })
-    }
-    root.addEventListener('keydown',navegarCampos,true)
-    return()=>root.removeEventListener('keydown',navegarCampos,true)
   },[open,numero])
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;prontuario?:string;idade:string;hospital:string;data_plantao:string;turno:string;salvo_em?:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
@@ -1021,8 +944,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
         <button
           type="button"
           aria-expanded={open}
+          data-p6-cabecalho-leito
           aria-controls={bodyId}
           onClick={(event)=>{
+            event.currentTarget.focus({preventScroll:true})
             if((event.target as HTMLElement).closest('[data-leito-numero]')){
               if(onJump) onJump(numero)
               else toggle()

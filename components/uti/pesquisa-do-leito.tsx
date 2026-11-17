@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -9,21 +9,7 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
   const [busca, setBusca] = useState('')
   const input = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    const abrir = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return
-      if (!window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches) return
-      if (document.querySelector('[role="dialog"], #p6-pesquisa-topico')) return
-      const alvo = event.target instanceof HTMLElement ? event.target : null
-      const cabecalho = alvo?.closest('button')?.getAttribute('aria-controls') === bodyId
-      if (!cabecalho && alvo?.closest('input, textarea, select, button, a, summary, [contenteditable], [role="button"]')) return
-      event.preventDefault()
-      setExpandida(true)
-      requestAnimationFrame(() => { input.current?.focus(); input.current?.select() })
-    }
-    window.addEventListener('keydown', abrir)
-    return () => window.removeEventListener('keydown', abrir)
-  }, [bodyId])
+  const botao = useRef<HTMLButtonElement>(null)
 
   const termos = normalizar(busca.trim()).split(/\s+/).filter(Boolean)
   const topicos = termos.length
@@ -44,11 +30,18 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
     if (pai) pai.open = true
     if (!card.open) resumo?.click()
     resumo?.focus({ preventScroll: true })
-    card.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setExpandida(false)
   }
 
-  return <section className="hidden px-3 pt-2 lg:block" aria-label="Pesquisa do leito">
-    <button type="button" aria-expanded={expandida} aria-keyshortcuts="Enter"
+  return <section data-p6-pesquisa-inline className="hidden px-3 pt-2 md:block" aria-label="Pesquisa do leito"
+    onKeyDown={event=>{
+      if(event.key!=='Escape'||!expandida)return
+      event.preventDefault()
+      event.stopPropagation()
+      setExpandida(false)
+      botao.current?.focus({preventScroll:true})
+    }}>
+    <button ref={botao} data-p6-pesquisar-neste-leito type="button" aria-expanded={expandida}
       className="w-full rounded-lg border border-primary/35 bg-primary/5 px-3 py-2 text-left font-semibold"
       onClick={() => {
         setExpandida(!expandida)
@@ -59,7 +52,6 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
         placeholder="Buscar tópico ou informação..."
         value={busca} onChange={event => setBusca(event.target.value)}
         onKeyDown={event => {
-          if (event.key === 'Escape') { event.stopPropagation(); setExpandida(false) }
           if (event.key === 'Enter' && topicos.length) { event.preventDefault(); abrirTopico(topicos[0].card) }
         }}
         className="w-full rounded border bg-background p-2" />
