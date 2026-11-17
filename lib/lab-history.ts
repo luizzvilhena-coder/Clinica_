@@ -101,17 +101,17 @@ function limparMetadadosLaboratorio(texto: string) {
     linha.split('|').map(trecho=>trecho.trim()).filter(trecho=>{
       if(!trecho)return false
       if(/\b(?:www\.|https?:\/\/|[\w.-]+@[\w.-]+|endere[cç]o|cnpj|cep|bairro|respons[aá]vel t[eé]cnico|assinad[oa] eletronicamente|raz[aã]o social)\b/i.test(trecho))return false
-      if(/^(?:paciente|nascimento|idade|prontu[aá]rio|solicitante|m[eé]dico|unidade|protocolo|cpf|p[aá]gina|emitido|liberado|impress[aã]o|refer[eê]ncia|valores? de refer[eê]ncia|m[eé]todo|material|amostra|observa[cç][oõ]es?|rua|avenida|travessa|rodovia|contato|telefone)(?:\s|[:.=])/i.test(trecho))return false
+      if(/^(?:paciente|nascimento|idade|prontu[aá]rio|solicitante|m[eé]dico|unidade|protocolo|cpf|p[aá]gina|emitido|liberado|impress[aã]o|refer[eê]ncia|valores? de refer[eê]ncia|m[eé]todo|material|amostra|observa[cç][oõ]es?|rua|avenida|travessa|rodovia|contato|telefone|acesse|data (?:da? |de )?(?:emiss[aã]o|libera[cç][aã]o|cadastro|atendimento|nascimento|impress[aã]o|assinatura))(?:\s|[:.=])/i.test(trecho))return false
       return true
     }).join(' | ')
   ).join('\n').trim()
 }
 
 /** Divide um laboratório corrido em blocos por data, sem usar IA. */
-export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear()):LabImportBlock[] {
+export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear(),soColetas=false):LabImportBlock[] {
   const raw=limparMetadadosLaboratorio(separarGasometrias(text,ano).restante)
   if(!raw)return []
-  const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|COLETA)`
+  const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|(?:DATA(?:[ \t]+E[ \t]+HORA)?[ \t]+(?:DA|DE)[ \t]+)?COLETA|COLETAD[OA][ \t]+EM)`
   const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*[/.\-][ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`
   const cabecalho=new RegExp(
     String.raw`(^|[;|][ \t]*|[ \t]+)([ \t]*(?:[-•#*>][ \t]*)*(?:${rotulo}[ \t]*[:：–—-]?\s*)?[\[(]?[ \t]*)${data}[ \t]*[\])]?(?:[ \t]*[:：,–—-])?(?=[ \t\n]|$|[a-zÀ-ÿ])`,
@@ -122,15 +122,29 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
     const [,limite,marca,dia,mes,anoTexto]=m
     // Exige contexto de cabeçalho para distinguir datas com ponto de decimais.
     const marcado=Boolean(marca.trim())
+    if(soColetas){
+      const coleta=new RegExp(rotulo,'i').test(marca)
+      const inicioDaLinha=/^[ \t]*$/.test(raw.slice(raw.lastIndexOf('\n',m.index-1)+1,m.index))
+      const dataDemarcada=/[\[(]/.test(marca)||/[:：]$/.test(m[0].trim())
+      const finalDaLinha=/^[ \t]*(?:\n|$)/.test(raw.slice(m.index+m[0].length))
+      const depois=raw.slice(m.index+m[0].length).trimStart()
+      const segueResultado=LAB_FIELDS.some(([, , pattern])=>pattern.exec(depois)?.index===0)
+      if(!coleta&&!(inicioDaLinha&&(dataDemarcada||segueResultado||finalDaLinha)))return []
+    }
     if(!marcado&&!m[0].includes('/')&&!anoTexto&&!/[:：–—-]$/.test(m[0]))return []
     const a=anoTexto?(anoTexto.length===2?2000+Number(anoTexto):Number(anoTexto)):ano
     const d=new Date(Date.UTC(a,Number(mes)-1,Number(dia)))
     const valida=d.getUTCFullYear()===a&&d.getUTCMonth()===Number(mes)-1&&d.getUTCDate()===Number(dia)
-    if(!valida&&!marcado&&/^[ \t]+$/.test(limite))return []
+    if(!valida&&(soColetas||!marcado&&/^[ \t]+$/.test(limite)))return []
     return [{inicio:m.index+limite.length,fim:m.index+m[0].length,date:valida?d.toISOString().slice(0,10):''}]
   })
   const adicionar=(date:string,text:string,values:LabValues)=>{
-    if(text.trim())blocos.push({id:crypto.randomUUID(),date,text:text.trim(),values})
+    if(!text.trim()||(soColetas&&!Object.keys(values).some(k=>k!=='outrosExames')))return
+    const anterior=soColetas&&date?blocos.find(b=>b.date===date):undefined
+    if(anterior){
+      anterior.text+='\n\n'+text.trim()
+      anterior.values={...anterior.values,...values}
+    }else blocos.push({id:crypto.randomUUID(),date,text:text.trim(),values})
   }
   if(!datas.length){
     adicionar('',raw,parseLabText(raw))
