@@ -8,6 +8,7 @@ import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-imp
 import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
 import { atualizarGasometrias, lerGasometria, interpretarGasometria } from '@/lib/gasometria'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
+import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { camposIdentificacaoProntuario, identificacaoDivergente } from '@/lib/identidade-prontuario'
 
 type Candidate = RevisaoInfusao & {
@@ -450,6 +451,7 @@ function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
 
 export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal}) {
   const [texto,setTexto]=useState(leituraInicial?.texto||'')
+  const importacaoAtualRef=useRef(novoId())
   const [textoRevisado,setTextoRevisado]=useState(leituraInicial?.texto||'')
   const textoRevisadoRef=useRef(leituraInicial?.texto||'')
   const [rows,setRows]=useState<Candidate[]>(()=>leituraInicial?sugestoesLocais(leituraInicial.trechos):[])
@@ -766,7 +768,15 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
     setErro('')
     setAviso(anterior?.aplicada?'Aplicação anterior desfeita. Corrija o trecho e aplique novamente.':anterior?.descartada?'Sugestão descartada reaberta para revisão.':'Voltando à sugestão anterior.')
   }
+  function guardarFonteImportada(proximo:LeitoState):LeitoState {
+    // Arquiva exatamente o texto colado, não os fragmentos ou uma versão limpa.
+    if(!texto.trim())return proximo
+    const anteriores=proximo.importacoesOriginaisP6||[]
+    if(anteriores.some(registro=>registro.id===importacaoAtualRef.current))return proximo
+    return {...proximo,importacoesOriginaisP6:[...anteriores,{id:importacaoAtualRef.current,importadoEm:new Date().toISOString(),texto}]}
+  }
   async function interpretar() {
+    importacaoAtualRef.current=novoId()
     setDetalhado(false)
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
@@ -842,7 +852,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
     try{
       if(preparados.length)update(prev=>{
         conferirIdentidadeDaImportacao(prev,rows)
-        return applyRows(prev,preparados)
+        return guardarFonteImportada(applyRows(prev,preparados))
       })
     }catch(error){
       const detalhe=error instanceof Error?error.message:'Confira os campos selecionados.'
@@ -884,7 +894,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
       update(prev=>{
         conferirIdentidadeDaImportacao(prev,rows.map(row=>row.id===item.id?item:row))
         const before=copyLeito(prev)
-        const next=applyRows(prev,[{...item,especialidade,incluir:true}])
+        const next=guardarFonteImportada(applyRows(prev,[{...item,especialidade,incluir:true}]))
         registro={before,after:copyLeito(reconcileProblems(prev,next))}
         return next
       })
@@ -908,6 +918,10 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
   }
   return <div data-p6-importar-admissao className="p6-import-clinical min-w-0 w-full rounded border p-2">
     <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
+    <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onDelete={id=>{
+      if(!window.confirm('Excluir somente esta cópia do texto original? Os campos já importados permanecerão no prontuário.'))return
+      update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
+    }}/>
     <div className="mt-2 space-y-2">
       <p className="text-xs text-muted-foreground">Cole o texto, confira os campos já selecionados e confirme um bloco de cada vez.</p>
       <div role="tablist" aria-label="Etapas da importação" className="flex flex-wrap gap-1 rounded-md border bg-muted/30 p-1">

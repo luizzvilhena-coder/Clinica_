@@ -153,7 +153,11 @@ export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:str
 
 export type JustificativaSaps3 = { id: string; profissional: string; texto: string; dataHora: string; acao: 'salvar' | 'limpar' | 'sair' }
 
+export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
+
 export type LeitoState = {
+  /** Cópias integrais dos textos colados e efetivamente aplicados ao prontuário. */
+  importacoesOriginaisP6?: ImportacaoOriginalP6[]
   saps3Justificativas?: JustificativaSaps3[]
  pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
  pediatricPAT?: PediatriaPAT
