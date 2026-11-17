@@ -1078,8 +1078,8 @@ export function GuiaBuscarTodos({
           .p6-ir-para [data-guia-leito] {overflow: hidden;}
           .p6-ir-para .p6-ir-espelho {overflow-x: clip;}
           .p6-ir-para .p6-ir-espelho * {min-width: 0; box-sizing: border-box;}
-          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="number"] {padding-inline: 2px; font-size: 11px;}
-          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="date"] {padding-inline: 1px; font-size: 10px;}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="number"] {padding-inline: 2px; font-size: calc(11px * var(--p6-fator-fonte, 1));}
+          .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho input[type="date"] {padding-inline: 1px; font-size: calc(10px * var(--p6-fator-fonte, 1));}
           .p6-ir-para .p6-ir-espelho .p6-identificacao-espelho label {overflow-wrap: anywhere;}
           .p6-ir-para [data-guia-topico="sedacao"] .p6-ir-espelho .grid-cols-1 > * {max-width: 100%;}
           .p6-ir-para .p6-ir-espelho textarea {max-width: 100%; resize: vertical;}
@@ -1227,7 +1227,7 @@ export function GuiaBuscarTodos({
           .p6-ir-para [data-guia-topico-botao] {
             min-height: 27px;
             padding: 3px 5px;
-            font-size: 10px;
+            font-size: calc(10px * var(--p6-fator-fonte, 1));
             line-height: 1.1;
           }
           .p6-ir-para .p6-ir-espelho .space-y-3 > * + *,
@@ -1243,7 +1243,7 @@ export function GuiaBuscarTodos({
             padding: 1px;
           }
           .p6-ir-para [data-guia-leito] > h4 {
-            font-size: 6px;
+            font-size: calc(6px * var(--p6-fator-fonte, 1));
             line-height: 1.1;
             padding: 2px;
             margin-bottom: 2px;
@@ -1277,7 +1277,7 @@ export function GuiaBuscarTodos({
             border-radius: 4px;
             background: var(--primary);
             color: var(--primary-foreground);
-            font-size: 26px !important;
+            font-size: calc(26px * var(--p6-fator-fonte, 1)) !important;
             font-weight: 900;
             line-height: 1 !important;
             padding: 2px 4px;
@@ -1291,18 +1291,18 @@ export function GuiaBuscarTodos({
           -webkit-text-size-adjust: 100%;
           text-size-adjust: 100%;
         }
-        .p6-resumo-topicos-dialog > header h2 {font-size: var(--p6-rt-title, 12px) !important; line-height: 1.16 !important;}
-        .p6-resumo-topicos-dialog > header p {font-size: var(--p6-rt-caption, 9px) !important; line-height: 1.2 !important;}
-        .p6-resumo-topicos-dialog > header button {font-size: var(--p6-rt-caption, 9px) !important;}
+        .p6-resumo-topicos-dialog > header h2 {font-size: calc(var(--p6-rt-title, 12px) * var(--p6-fator-fonte, 1)) !important; line-height: 1.16 !important;}
+        .p6-resumo-topicos-dialog > header p {font-size: calc(var(--p6-rt-caption, 9px) * var(--p6-fator-fonte, 1)) !important; line-height: 1.2 !important;}
+        .p6-resumo-topicos-dialog > header button {font-size: calc(var(--p6-rt-caption, 9px) * var(--p6-fator-fonte, 1)) !important;}
         .p6-resumo-topicos-dialog [data-guia-topico-botao] {
-          font-size: var(--p6-rt-text, 10px) !important;
+          font-size: calc(var(--p6-rt-text, 10px) * var(--p6-fator-fonte, 1)) !important;
           min-height: 29px !important;
           padding: 5px 9px !important;
           border-width: 0 1px 1px 0 !important;
           letter-spacing: .02em;
         }
         .p6-resumo-topicos-dialog .p6-resumo-topicos-body [data-guia-topico-botao] {
-          font-size: .9rem !important;
+          font-size: calc(.9rem * var(--p6-fator-fonte, 1)) !important;
           min-height: 44px !important;
           padding: .65rem .7rem !important;
         }
@@ -1312,7 +1312,7 @@ export function GuiaBuscarTodos({
           padding: 3px !important;
         }
         .p6-resumo-topicos-dialog [data-guia-leito] > .p6-ir-leito-cabecalho > h4 {
-          font-size: 9px !important;
+          font-size: calc(9px * var(--p6-fator-fonte, 1)) !important;
           line-height: 1.15 !important;
           padding: 2px 3px !important;
           text-transform: uppercase;
@@ -1322,12 +1322,12 @@ export function GuiaBuscarTodos({
         .p6-resumo-topicos-dialog .p6-ir-leito-numero-direita {
           width: 27px !important;
           height: 21px !important;
-          font-size: 12px !important;
+          font-size: calc(12px * var(--p6-fator-fonte, 1)) !important;
           font-weight: 800 !important;
           border-radius: 4px !important;
         }
         .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
-          font-size: 10px !important;
+          font-size: calc(10px * var(--p6-fator-fonte, 1)) !important;
           line-height: 1.28 !important;
           padding: 4px 6px !important;
           text-transform: uppercase;
@@ -1335,7 +1335,7 @@ export function GuiaBuscarTodos({
           overflow-wrap: anywhere;
         }
         .p6-resumo-topicos-dialog [data-guia-leito] > details > summary[data-preview-long="true"] {
-          font-size: 9px !important;
+          font-size: calc(9px * var(--p6-fator-fonte, 1)) !important;
           line-height: 1.26 !important;
         }
         /* Mesmo contexto e colunas do tópico central, com filhos que podem encolher. */
@@ -1355,10 +1355,10 @@ export function GuiaBuscarTodos({
           max-width: none !important;
         }
         @media (max-width: 767px) {
-          .p6-resumo-topicos-dialog > header h2 { font-size: var(--p6-rt-title) !important; }
+          .p6-resumo-topicos-dialog > header h2 { font-size: calc(var(--p6-rt-title) * var(--p6-fator-fonte, 1)) !important; }
           .p6-resumo-topicos-dialog [data-guia-topico-botao],
           .p6-resumo-topicos-dialog [data-guia-leito] > details > summary {
-            font-size: var(--p6-rt-text) !important;
+            font-size: calc(var(--p6-rt-text) * var(--p6-fator-fonte, 1)) !important;
             line-height: 1.25 !important;
           }
         }

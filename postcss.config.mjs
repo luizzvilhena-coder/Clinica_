@@ -2,7 +2,7 @@
 const config = {
   plugins: {
     '@tailwindcss/postcss': {},
+    './postcss-fontes-tablet.cjs': true,
   },
 }
-
 export default config

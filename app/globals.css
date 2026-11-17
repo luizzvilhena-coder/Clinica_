@@ -1384,3 +1384,14 @@ summary[data-p6-import] {
   outline: 2px solid #2563eb;
   outline-offset: -2px;
 }
+
+html[data-p6-dispositivo="tablet"] {
+  --p6-fator-fonte: 1.1;
+}
+html[data-p6-dispositivo="tablet"] body {
+  font-size: 1rem;
+}
+aside:is([aria-label="Resumo clínico do leito"], [aria-label="Resumo clínico do leito em tela compacta"]) {
+  --p6-fator-fonte: 1;
+  font-size: 1rem;
+}
