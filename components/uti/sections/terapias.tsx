@@ -169,13 +169,13 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
   return (
     <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"Drogas vasoativas",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
-      {part==="dieta"&&<><div className="grid grid-cols-2 gap-1.5 items-end">
+      {part==="dieta"&&<details className="mb-2"><summary>Dieta</summary><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><TextInput value={s.dietaVia} onChange={(dietaVia)=>set({dietaVia})} placeholder="Ex.: Enteral, oral, líquido-pastosa, zero" /></Field>
         <Field label="Tipo de dieta"><TextInput value={s.dietaTipo??''} onChange={(dietaTipo)=>set({dietaTipo})} placeholder="Ex.: HAS, DM, nefropata" /></Field>
       </div>
-      {s.dietaVia&&s.dietaVia.toLocaleLowerCase('pt-BR')!=='zero'&&<Field label="Vazão da dieta (mL/h)"><TextInput type="number" min={0} value={s.dietaVazao??''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex.: 40" /></Field>}</>}
+      {s.dietaVia&&s.dietaVia.toLocaleLowerCase('pt-BR')!=='zero'&&<Field label="Vazão da dieta (mL/h)"><TextInput type="number" min={0} value={s.dietaVazao??''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex.: 40" /></Field>}</details>}
 
-      {part==="dieta"&&!pediatria&&<div className="p6-hydration-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
+      {part==="dieta"&&<details><summary>Hidratação</summary>{!pediatria&&<div className="p6-hydration-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}
@@ -214,7 +214,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
 
 
-      {part==="dieta"&&<details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details>}
+      <details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details></details>}
       {part==="dva"&&<div className="space-y-2 rounded-md border p6-pastel-red p-2">
         <div className="grid grid-cols-1 gap-2 items-start sm:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)] [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" pending={!s.confirmacoes?.dva} value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim,confirmacoes:{...s.confirmacoes,dva:true}} as any)}/>

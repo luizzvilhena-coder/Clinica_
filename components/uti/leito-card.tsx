@@ -119,6 +119,28 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
   const rootRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const grid = rootRef.current?.querySelector<HTMLElement>('.p6-grupos-mobile')
+    if (!grid) return
+    const mobile = window.matchMedia('(max-width: 1023px)')
+    const alternar = () => {
+      const cards = Array.from(grid.querySelectorAll<HTMLElement>(':scope > details[data-topico-leito], :scope > .p6-grupo-card'))
+      cards.forEach(card => delete card.dataset.tomCard)
+      if (!mobile.matches) return
+      cards.filter(card => getComputedStyle(card).display !== 'none')
+        .sort((a, b) => Number(getComputedStyle(a).order) - Number(getComputedStyle(b).order))
+        .forEach((card, index) => { card.dataset.tomCard = index % 2 === 0 ? 'azul' : 'branco' })
+    }
+    alternar()
+    const observer = new MutationObserver(alternar)
+    observer.observe(grid, {childList:true})
+    mobile.addEventListener('change', alternar)
+    return () => {
+      observer.disconnect()
+      mobile.removeEventListener('change', alternar)
+    }
+  }, [open, setor])
   const touchStartRef = useRef<{x:number;y:number}|null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)

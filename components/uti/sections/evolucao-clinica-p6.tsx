@@ -286,7 +286,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   <div className="grid w-full grid-cols-1 gap-2" role="group" aria-label="Seções do prontuário">
    {secoes.filter(secao=>secao.mostrar).map(({id,titulo,Icone,normal,ativa})=>{
     const aberta=aba===id
-    return <button key={id} type="button" aria-pressed={aberta} className={botaoSecao+' '+(aberta?ativa:normal)}
+    return <button key={id} type="button" aria-pressed={aberta} className={'p6-subtopico-prontuario '+botaoSecao+' '+(aberta?ativa:normal)}
       onClick={id==='evolucao'?abrirEvolucao:()=>setAba(aberta?null:id)}>
      <Icone size={20} aria-hidden="true" className="shrink-0" />
      <span className="min-w-0 flex-1 break-words">{titulo}</span>
