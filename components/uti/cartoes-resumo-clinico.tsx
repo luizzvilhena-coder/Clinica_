@@ -52,3 +52,10 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
     </dl>
   </section>
 }
+
+export function PreviasCompactas({ itens }: { itens: { label: string }[] }) {
+  if (!itens.length) return null
+  return <span className="p6-previa-compacta">
+    {itens.map((item, i) => <span key={i}>{item.label}</span>)}
+  </span>
+}
