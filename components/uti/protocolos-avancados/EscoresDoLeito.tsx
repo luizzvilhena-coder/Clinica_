@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { NIHSS_ITEMS, SCORE_DEFS, type ScoreDef } from './escores-referencia'
 
-import { ChartNoAxesColumn, ListChecks } from 'lucide-react'
+import { ChartNoAxesColumn, Check } from 'lucide-react'
 import { binario, opcoes, pesos, fator, soma, type Regra } from './itens-escala'
 import { criteriosPlantao, triagemSono } from './criterios-plantao'
 import { escoresPlantao, regrasPlantao, pram } from './escores-plantao'
@@ -407,7 +407,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
   const titulo = grupoEscores ? 'Escores clínicos' : 'Critérios diagnósticos'
   const buscando = busca.trim().length > 0
   const mostrarLista = buscando || listaAberta
-  const Icone = grupoEscores ? ChartNoAxesColumn : ListChecks
+  const Icone = grupoEscores ? ChartNoAxesColumn : Check
   const catalogo: { nome: string; score?: Instrumento }[] = (grupoEscores
     ? (pediatria ? [pram, pass] : escores)
     : pediatria ? criterios.filter(criterio => criterio.name.startsWith('Doença de Kawasaki') || criterio.name.startsWith('Febre reumática')) : criterios)
@@ -485,6 +485,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         })}
       </div>}
     </div>}
+    {aberto && <button type="button" className="p6-card-retrair mt-2 rounded border px-3 py-2 text-xs" onClick={evento => { const card = evento.currentTarget.closest<HTMLDetailsElement>("details"); if(card) card.open=false }}>↑ Retrair tópico</button>}
   </details>
 }
 

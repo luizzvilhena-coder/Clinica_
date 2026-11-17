@@ -129,7 +129,6 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
         </ControleCard>
       </div>
 
-      {(s.fcManual||s.paManual)&&<button type="button" className="text-xs underline" onClick={()=>set({fcManual:false,paManual:false})}>Permitir atualização automática na próxima foto</button>}
       <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="turquesa" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
 
       <div className="p6-lower-controls grid grid-cols-1 items-start gap-2 [&>*]:min-w-0">
