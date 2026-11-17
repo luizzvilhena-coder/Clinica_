@@ -113,33 +113,39 @@ const mudouPaciente = (base?: Partial<LeitoState> | null, atual?: Partial<LeitoS
     base?.prontuario&&atual?.prontuario&&base.prontuario!==atual.prontuario)
 }
 
+let rolagemLeito = 0
+
+export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true) {
+  cancelAnimationFrame(rolagemLeito)
+  rolagemLeito = requestAnimationFrame(() => {
+    rolagemLeito = requestAnimationFrame(() => {
+      if (!alvo.isConnected || !alvo.getClientRects().length) return
+      const cartao = alvo.closest('article[id^="leito-"]')
+      const painel = cartao?.parentElement?.closest('.p6-nextpep-shell')
+      const topo = painel?.querySelector<HTMLElement>(':scope > .p6-header')
+      const barra = painel?.querySelector<HTMLElement>('[data-p6-barra-leitos]')
+      const leito = incluirCabecalho ? cartao
+        ?.querySelector<HTMLElement>(':scope > .p6-leito-heading-active') : null
+      const altura = (elemento?: HTMLElement | null) => elemento?.getBoundingClientRect().height ?? 0
+      const limite = altura(topo) + altura(barra) + altura(leito) + (leito ? 16 : 8)
+      const destino = Math.max(0, window.scrollY + alvo.getBoundingClientRect().top - limite)
+      if (Math.abs(destino - window.scrollY) > 3) window.scrollTo({top:destino,behavior:'instant'})
+    })
+  })
+}
+
 export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries }: { mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [grupoMobile,setGrupoMobile]=useState<'exames'|'plano'|'suporte'|null>(null)
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
   const rootRef = useRef<HTMLElement | null>(null)
-  function posicionarTopico(cabecalho: HTMLElement) {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (!cabecalho.isConnected || !cabecalho.getClientRects().length) return
-      const barras = Array.from(document.querySelectorAll<HTMLElement>('.p6-header, .sticky, .p6-leito-heading-active'))
-        .filter(barra => {
-          const posicao = getComputedStyle(barra).position
-          return (posicao === 'sticky' || posicao === 'fixed') &&
-            (barra.contains(cabecalho) || barra.getBoundingClientRect().top < window.innerHeight / 2)
-        })
-      const limite = Math.max(0, ...barras.map(barra => barra.getBoundingClientRect().bottom)) + 12
-      const distancia = cabecalho.getBoundingClientRect().top - limite
-      if (Math.abs(distancia) > 3) window.scrollBy({top: distancia, behavior: 'instant'})
-    }))
-  }
-
   function botaoRetrairTopico() {
     return <button type="button" className="p6-card-retrair" onClick={evento => {
       const topico = evento.currentTarget.closest<HTMLDetailsElement>('details[data-topico-leito]')
       const titulo = topico?.querySelector<HTMLElement>(':scope > summary')
       if (topico) topico.open = false
-      if (titulo) posicionarTopico(titulo)
+      if (titulo) posicionarNoLeito(titulo)
     }}>↑ Retrair tópico</button>
   }
 
@@ -285,6 +291,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const root=rootRef.current
     root?.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{details.open=false})
     root?.querySelectorAll<HTMLDetailsElement>('#leito-'+numero+'-topico-saps3 details').forEach(details=>{details.open=false})
+    setGrupoMobile(null)
+    if (root) posicionarNoLeito(root, false)
   },[open])
   useEffect(()=>{
     const root=rootRef.current
@@ -292,12 +300,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const aoAbrir=(e:Event)=>{
       const topic=e.target
       if(!(topic instanceof HTMLDetailsElement)||!topic.open||!topic.id.startsWith(`leito-${numero}-topico-`))return
-      window.requestAnimationFrame(()=>{
-        const cabecalho=document.querySelector<HTMLElement>('.p6-header')?.getBoundingClientRect().bottom??0
-        const barra=document.querySelector<HTMLElement>('nav[aria-label="Selecionar paciente"]')?.getBoundingClientRect().bottom??0
-        const topo=window.scrollY+topic.getBoundingClientRect().top-Math.max(cabecalho,barra)-16
-        window.scrollTo({top:Math.max(0,topo),behavior:'smooth'})
-      })
+      posicionarNoLeito(topic)
     }
     root.addEventListener('toggle',aoAbrir,true)
     return()=>root.removeEventListener('toggle',aoAbrir,true)
@@ -1093,7 +1096,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
             grid.querySelectorAll('.p6-last-open').forEach(card => card.classList.remove('p6-last-open'))
             grupo.closest('.p6-grupo-card')?.classList.add('p6-last-open')
-            posicionarTopico(grupo)
+            posicionarNoLeito(grupo)
             return
           }
           const titulo = target.closest<HTMLElement>('summary')
@@ -1101,6 +1104,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           if (!titulo || !(topico instanceof HTMLDetailsElement) || topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })
+            posicionarNoLeito(titulo)
             return
           }
           if (!topico.dataset.mobileGrupo && topico.parentElement === grid) setGrupoMobile(null)
@@ -1110,7 +1114,6 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             if (card !== topico && !card.contains(topico) && card.open) card.open = false
           })
           grid.querySelectorAll('[data-p6-fechar-origem]').forEach(node => node.remove())
-          posicionarTopico(titulo)
         }} data-grupo-mobile={grupoMobile??undefined} data-topic-columns={topicosColunas} style={{"--p6-topic-count":topicosColunas} as CSSProperties} className={cn("p6-topics-grid p6-grupos-mobile lg:!grid-cols-1 mx-auto grid w-full min-w-0 max-w-none gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
 
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="exames" data-expandido={grupoMobile==='exames'} style={{'--posicao-topico':41} as CSSProperties}>
@@ -1151,7 +1154,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
                 secao?.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
                 setGrupoMobile(null)
                 const titulo = secao?.querySelector<HTMLElement>('.p6-grupo-cabecalho')
-                if (titulo) posicionarTopico(titulo)
+                if (titulo) posicionarNoLeito(titulo)
               }}>↑ Retrair tópico</button>}</div>
           </section>
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="plano" data-expandido={grupoMobile==='plano'} style={{'--posicao-topico':201} as CSSProperties}>
@@ -1178,7 +1181,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
                 secao?.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
                 setGrupoMobile(null)
                 const titulo = secao?.querySelector<HTMLElement>('.p6-grupo-cabecalho')
-                if (titulo) posicionarTopico(titulo)
+                if (titulo) posicionarNoLeito(titulo)
               }}>↑ Retrair tópico</button>}</div>
           </section>
           <details data-topico-leito="true" data-posicao-topico="10" data-faixa-topico="false" style={{'--posicao-topico':10} as CSSProperties} id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Identificação</span></span></summary><div className="px-1 pb-2">        <div className="p6-history-panel w-full min-w-0 mb-2 rounded-md border p-2 text-xs">
@@ -1247,7 +1250,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
                 secao?.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
                 setGrupoMobile(null)
                 const titulo = secao?.querySelector<HTMLElement>('.p6-grupo-cabecalho')
-                if (titulo) posicionarTopico(titulo)
+                if (titulo) posicionarNoLeito(titulo)
               }}>↑ Retrair tópico</button>}</div>
           </section>
           <details data-topico-leito="true" data-posicao-topico="90" data-faixa-topico="false" style={{'--posicao-topico':90} as CSSProperties} id={`leito-${numero}-topico-6`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><Droplets aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Dieta e Hidratação{previaCompacta('6')}</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Hidratação" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-6') as HTMLDetailsElement|null;if(el)el.open=false}}><Terapias {...sectionProps} part="dieta" pediatria={setor==='Pediatria'} /></AtalhoErrorBoundary>{setor==="Pediatria"&&<AtalhoErrorBoundary inline nome="Hidratação" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-6') as HTMLDetailsElement|null;if(el)el.open=false}}><PediatriaHidratacao s={s} update={update} readonly={somenteLeitura}/></AtalhoErrorBoundary>}</div>{botaoRetrairTopico()}</details>
