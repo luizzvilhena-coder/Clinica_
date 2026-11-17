@@ -29,6 +29,7 @@ import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativ
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
+import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { lerCadastroLocal } from '@/lib/cadastro-local'
 import { identificacaoDivergente } from '@/lib/identidade-prontuario'
 import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
@@ -1046,6 +1047,10 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(!nascimento&&!novoLido.idade)){window.alert('Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
+            <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onDelete={id=>{
+              if(!window.confirm('Excluir esta importação original? Os dados do prontuário continuarão intactos.'))return
+              update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
+            }}/>
             {historicoErro&&<p role="alert" className="mb-1 rounded border border-red-500/50 p-2 text-destructive">{historicoErro}</p>}
             {historicoAviso&&<p role="status" className="mb-1 rounded border border-emerald-600 p-2 font-bold text-emerald-800">{historicoAviso}</p>}
             <details data-p6-historico-pacientes open className="rounded-md border bg-background p-2">
