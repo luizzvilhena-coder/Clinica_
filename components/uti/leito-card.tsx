@@ -1,6 +1,6 @@
 'use client'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
-import { setorTemPrescricaoP6, numeroFisicoLeito, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
+import { setorTemPrescricaoP6, numeroFisicoLeito, rotaSetor, rotuloLeitoP6, setorP6 } from '@/lib/setores-p6'
 
 import { PesquisaDoLeito } from './pesquisa-do-leito'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from 'react'
@@ -334,9 +334,13 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [acaoPainel,setAcaoPainel]=useState<'novo'|'historico'|'admissao'|null>(null)
   const [novoNome,setNovoNome]=useState('')
   const [novoNascimento,setNovoNascimento]=useState('')
+  const [novaIdade,setNovaIdade]=useState('')
+  const idadeIdentifica = /^UTI 2(?: - |$)/.test(setorP6(setor))
   const [novoDiagnostico,setNovoDiagnostico]=useState('')
   const [novoTexto,setNovoTexto]=useState('')
   const novoLido=lerCadastroLocal(novoTexto, Number(hoje.slice(0,4)) || undefined)
+  const idadeCadastro = (novaIdade || novoLido.idade || '').trim()
+  const idadeValida = /^\d{1,3}$/.test(idadeCadastro) && Number(idadeCadastro) <= 130
 
   const [syncStatus, setSyncStatus] = useState<'carregando'|'salvo'|'pendente'|'erro'>('carregando')
   const [modifiedAt, setModifiedAt] = useState(0)
@@ -714,7 +718,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const nome = nomeInformado.trim().toLocaleUpperCase('pt-BR')
     const nascimentoBruto = nascimentoInformado.trim()
     const diagnostico = diagnosticoInformado.trim().toLocaleUpperCase('pt-BR')
-    if (!nome || (!nascimentoBruto && !novoLido.idade)) return
+    if (!nome || (idadeIdentifica ? !idadeValida : (!nascimentoBruto && !novoLido.idade))) return
     const nascimentoMatch = nascimentoBruto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
     const nascimento = nascimentoMatch ? nascimentoMatch[3] + '-' + nascimentoMatch[2] + '-' + nascimentoMatch[1] : nascimentoBruto
     if (nascimento && (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || Number.isNaN(Date.parse(nascimento + 'T12:00:00')))) {
@@ -782,8 +786,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const dataNascimento = nascimento || antesDeAtualizar.dataNascimento
     const hojeData = new Date()
     const nascimentoData = new Date(dataNascimento + 'T12:00:00')
-    let idade = Number(novoLido.idade)
-    if (!Number.isNaN(nascimentoData.getTime())) {
+    let idade = Number(idadeIdentifica ? idadeCadastro : novoLido.idade)
+    if (!idadeIdentifica && !Number.isNaN(nascimentoData.getTime())) {
       idade = hojeData.getFullYear() - nascimentoData.getFullYear()
       if (hojeData.getMonth() < nascimentoData.getMonth()
         || (hojeData.getMonth() === nascimentoData.getMonth() && hojeData.getDate() < nascimentoData.getDate())) idade--
@@ -812,7 +816,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     }
     setHistoricoErro('')
     setHistoricoAviso('IDENTIFICAÇÃO SALVA NO BANCO')
-    setAcaoPainel(null);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('');setNovoTexto('')
+    setAcaoPainel(null);setNovoNome('');setNovoNascimento('');setNovaIdade('');setNovoDiagnostico('');setNovoTexto('')
     document.getElementById('leito-' + numero + '-topico-1')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
@@ -908,6 +912,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const arquivar=async()=>{
     setHistoricoErro('');setHistoricoAviso('')
     if(!s.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de salvar.');return}
+    if(idadeIdentifica && !/^\d{1,3}$/.test(s.idade?.trim()||'')){setHistoricoErro('Informe a idade em anos antes de salvar.');return}
     setArquivando(true)
     try{
       if(!(await confirmarSaps('salvar')))return
@@ -1124,8 +1129,9 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
             <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão, diagnóstico e procedência."}/>
+            {idadeIdentifica&&<label className="mt-2 block text-sm">Idade em anos<input type="number" inputMode="numeric" min={0} max={130} step={1} value={novaIdade || novoLido.idade || ''} onChange={e=>setNovaIdade(e.target.value)} className="mt-1 block w-full rounded border bg-background p-2"/></label>}
             {novoLido.nome&&<p className="mt-2 text-xs text-muted-foreground">{novoLido.nome}{novoLido.idade&&' · '+novoLido.idade+' anos'}{novoLido.admissao&&' · DIH: '+novoLido.admissao.split('-').reverse().join('/')}{novoLido.procedencia&&' · Procedência: '+novoLido.procedencia}{!novoLido.nascimento&&' · Nascimento não informado'}</p>}
-            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(!nascimento&&!novoLido.idade)){window.alert('Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
+            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(idadeIdentifica ? !idadeValida : (!nascimento&&!novoLido.idade))){window.alert(idadeIdentifica?'Informe o nome completo e a idade em anos.':'Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
             <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onDelete={id=>{

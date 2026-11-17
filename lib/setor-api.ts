@@ -23,9 +23,9 @@ export function setorAtual(req: Request, _query = false) {
 
 const table='p6_setor_leitos',hist='p6_setor_historico',gen='uti_painel_estado'
 const resp=(x:unknown)=>NextResponse.json(x,{headers:{'Cache-Control':'no-store'}})
-const key=(d:any)=>{const n=String(d?.nomeCompleto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();const id=String(d?.dataNascimento||d?.prontuario||'').trim();return n&&id?n+'|'+id:''}
+const key=(d:any,setor:string)=>{const n=String(d?.nomeCompleto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();const idade=String(d?.idade??'').trim();const id=/^UTI 2(?: - |$)/.test(setor)?(/^\d{1,3}$/.test(idade)&&Number(idade)<=130?'idade:'+Number(idade):''):String(d?.dataNascimento||d?.prontuario||'').trim();return n&&id?n+'|'+id:''}
 async function epoch(db:ReturnType<typeof supabaseServer>){const r=await db.from(gen).select('geracao').eq('id',1).single();if(r.error)throw r.error;return Number(r.data.geracao)}
-async function archive(db:ReturnType<typeof supabaseServer>,setor:string,numero:number,dados:any){const paciente_chave=key(dados);if(!paciente_chave)return;const r=await db.from(hist).upsert({setor,numero,paciente_chave,dados,salvo_em:new Date().toISOString()},{onConflict:'setor,paciente_chave'});if(r.error)throw r.error}
+async function archive(db:ReturnType<typeof supabaseServer>,setor:string,numero:number,dados:any){const paciente_chave=key(dados,setor);if(!paciente_chave)return;const r=await db.from(hist).upsert({setor,numero,paciente_chave,dados,salvo_em:new Date().toISOString()},{onConflict:'setor,paciente_chave'});if(r.error)throw r.error}
 export async function leitoExtra(req:Request,setor:string){
  try{
  const db=supabaseServer(),url=new URL(req.url),g=await epoch(db)
@@ -55,7 +55,7 @@ export async function leitoExtra(req:Request,setor:string){
   if(atual.error)throw atual.error
   if(!atual.data)return NextResponse.json({error:'O leito foi alterado. Atualize antes de liberá-lo.'},{status:409})
   const {data,error}=await db.rpc('p6_limpar_leito_setor',{
-   p_setor:setor,p_numero:numero,p_versao:versao,p_geracao:g,p_paciente_chave:key(atual.data.dados)
+   p_setor:setor,p_numero:numero,p_versao:versao,p_geracao:g,p_paciente_chave:key(atual.data.dados,setor)
   })
   if(error)throw error
   if(!data?.ok)return NextResponse.json({error:'O leito foi alterado. Atualize antes de liberá-lo.'},{status:409})
@@ -72,9 +72,10 @@ export async function historicoExtra(req:Request,setor:string){
    if(!Number.isInteger(n)||n<1||n>10)return NextResponse.json({error:'Leito inválido'},{status:400})
    const r=await db.from(table).select('dados').eq('setor',setor).eq('numero',n).maybeSingle();if(r.error)throw r.error
    if(!r.data?.dados)return NextResponse.json({error:'Leito vazio'},{status:404})
-   if(key(b.dados)!==key(r.data.dados))return NextResponse.json({error:'O paciente do leito mudou. Atualize a aba.'},{status:409})
+   if(/^UTI 2(?: - |$)/.test(setor)&&!key(r.data.dados,setor))return NextResponse.json({error:'Informe o nome completo e a idade em anos.'},{status:400})
+   if(key(b.dados,setor)!==key(r.data.dados,setor))return NextResponse.json({error:'O paciente do leito mudou. Atualize a aba.'},{status:409})
    await archive(db,setor,n,r.data.dados)
-   const found=await db.from(hist).select('id').eq('setor',setor).eq('paciente_chave',key(r.data.dados)).maybeSingle()
+   const found=await db.from(hist).select('id').eq('setor',setor).eq('paciente_chave',key(r.data.dados,setor)).maybeSingle()
    return resp({id:found.data?.id||null})
   }
   if(req.method!=='GET'||!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Solicitação inválida'},{status:400})
