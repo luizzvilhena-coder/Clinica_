@@ -1091,6 +1091,8 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
           if (grupo) {
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
+            grid.querySelectorAll('.p6-last-open').forEach(card => card.classList.remove('p6-last-open'))
+            grupo.closest('.p6-grupo-card')?.classList.add('p6-last-open')
             posicionarTopico(grupo)
             return
           }
@@ -1102,6 +1104,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
             return
           }
           if (!topico.dataset.mobileGrupo && topico.parentElement === grid) setGrupoMobile(null)
+          grid.querySelectorAll('.p6-grupo-card.p6-last-open').forEach(card => card.classList.remove('p6-last-open'))
           grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito]').forEach(card => {
             card.classList.toggle('p6-last-open', card === topico)
             if (card !== topico && !card.contains(topico) && card.open) card.open = false
