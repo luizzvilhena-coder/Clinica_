@@ -967,19 +967,37 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile > details[id$="-topico-1"]{order:-30}
             .p6-grupos-mobile > details[id$="-topico-18"]{order:-20}
             .p6-grupos-mobile > .p6-grupo-card[data-grupo-card="exames"]{order:-10}
+            .p6-grupos-mobile > .p6-grupo-card[data-grupo-card="suporte"]{order:0}
 
+            .p6-grupos-mobile{overflow-anchor:none}
+            .p6-grupos-mobile > details[data-topico-leito],.p6-grupos-mobile > .p6-grupo-card{scroll-margin-top:10rem}
+            .p6-grupos-mobile > details[data-topico-leito],.p6-grupos-mobile > .p6-grupo-card{background:#fff;color:#172554;border-color:#bfdbfe}
+            .p6-grupos-mobile > details[data-faixa-topico="true"],.p6-grupos-mobile > .p6-grupo-card[data-grupo-card="exames"],.p6-grupos-mobile > .p6-grupo-card[data-grupo-card="plano"]{background:#eff6ff;color:#172554;border-color:#93c5fd}
+            .p6-grupos-mobile > details[data-topico-leito] > summary{display:flex;align-items:center;gap:.5rem;font-size:1rem;font-weight:600;color:inherit}
+            .p6-grupos-mobile > details[data-topico-leito] > summary > .p6-topic-topline{flex:1;min-width:0}
+            .p6-grupos-mobile > details[data-topico-leito] > summary:after{content:'';width:.55rem;height:.55rem;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
+            .p6-grupos-mobile > details[data-topico-leito][open] > summary:after{transform:rotate(225deg)}
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho{font-size:1rem;font-weight:600;color:inherit}
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho .p6-card-seta{transition:transform .2s}
+            .p6-grupo-subtopicos > details > summary > .p6-subtopico-seta{display:none}
+            .dark .p6-grupos-mobile > details[data-topico-leito],.dark .p6-grupos-mobile > .p6-grupo-card{background:#172554;color:#eff6ff;border-color:#3b82f6}
+            .dark .p6-grupos-mobile > details[data-faixa-topico="true"],.dark .p6-grupos-mobile > .p6-grupo-card[data-grupo-card="exames"],.dark .p6-grupos-mobile > .p6-grupo-card[data-grupo-card="plano"]{background:#1e3a8a;color:#fff;border-color:#60a5fa}
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho .p6-topic-label,
+            .p6-grupos-mobile .p6-grupo-subtopicos > details > summary .p6-topic-label{font-size:1.12rem!important;font-weight:600!important}
+            .p6-grupos-mobile > details[data-topico-leito][open] > summary{color:inherit!important;background:transparent!important}
+            .p6-grupos-mobile > details[data-topico-leito][open] > summary .p6-topic-label{color:inherit!important}
             .p6-grupo-cabecalho{display:flex;align-items:center;gap:.5rem}
             .p6-grupo-cabecalho > .p6-topic-topline{flex:1;min-width:0}
             .p6-grupo-subtopicos{display:none}
             .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos,
             .p6-grupo-card:has(> .p6-grupo-subtopicos > details[open]) > .p6-grupo-subtopicos{display:grid;gap:.5rem;padding:0 .5rem .5rem}
             .p6-grupo-subtopicos > details{order:0!important;background:transparent;border:0}
-            .p6-grupo-subtopicos > details > summary{display:flex;align-items:center;min-height:3rem;gap:.75rem;padding:.625rem .875rem;border:1px solid #7dd3fc;border-radius:.5rem;background:#e0f2fe;color:#082f49;font-size:.875rem;font-weight:800;letter-spacing:.025em;text-transform:uppercase;cursor:pointer;list-style:none}
+            .p6-grupo-subtopicos > details > summary{display:flex;align-items:center;min-height:3rem;gap:.75rem;padding:.625rem .875rem;border:1px solid #7dd3fc;border-radius:.5rem;background:#e0f2fe;color:#082f49;font-size:1rem;font-weight:600;letter-spacing:normal;text-transform:none;cursor:pointer;list-style:none}
             .p6-grupo-subtopicos > details:nth-child(3n+2) > summary{border-color:#93c5fd;background:#dbeafe;color:#172554}
             .p6-grupo-subtopicos > details:nth-child(3n) > summary{border-color:#a5b4fc;background:#e0e7ff;color:#1e1b4b}
-            .p6-grupo-subtopicos > details[open] > summary{border-color:#075985;background:#075985;color:white}
-            .p6-grupo-subtopicos > details:nth-child(3n+2)[open] > summary{border-color:#1e40af;background:#1e40af}
-            .p6-grupo-subtopicos > details:nth-child(3n)[open] > summary{border-color:#3730a3;background:#3730a3}
+            .p6-grupo-subtopicos > details[open] > summary{border-color:#0284c7!important;background:#e0f2fe!important;color:#082f49!important}
+            .p6-grupo-subtopicos > details:nth-child(3n+2)[open] > summary{border-color:#2563eb!important;background:#dbeafe!important;color:#172554!important}
+            .p6-grupo-subtopicos > details:nth-child(3n)[open] > summary{border-color:#6366f1!important;background:#e0e7ff!important;color:#1e1b4b!important}
             .dark .p6-grupo-subtopicos > details:not([open]) > summary{border-color:#075985;background:#082f49;color:#e0f2fe}
             .dark .p6-grupo-subtopicos > details:nth-child(3n+2):not([open]) > summary{border-color:#1e40af;background:#172554;color:#dbeafe}
             .dark .p6-grupo-subtopicos > details:nth-child(3n):not([open]) > summary{border-color:#3730a3;background:#1e1b4b;color:#e0e7ff}
@@ -988,6 +1006,8 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupo-subtopicos > details > summary > .p6-topic-topline > span:first-child:not(.p6-topic-label){display:none}
             .p6-grupo-subtopicos > details > summary svg:not(.p6-subtopico-seta){color:inherit!important}
             .p6-grupo-subtopicos > details[open] > summary > .p6-subtopico-seta{transform:rotate(180deg)}
+            .p6-grupo-subtopicos > details[open] > summary svg,.p6-grupo-subtopicos > details[open] > summary .p6-topic-label{color:inherit!important}
+            .p6-grupo-subtopicos > details[open] > summary svg,.p6-grupo-subtopicos > details[open] > summary .p6-topic-label{color:inherit!important}
             .p6-grupo-subtopicos > details[open] > :not(summary){margin-top:.5rem}
 
           }
@@ -1183,3 +1203,4 @@ export function Painel({ setor }: { setor: string }) {
     </div>
   )
 }
+
