@@ -3,7 +3,7 @@ import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
-import { AirVent, RefreshCcw } from 'lucide-react'
+import { AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X } from 'lucide-react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   ANTIBIOTICOS,
@@ -169,13 +169,13 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
   return (
     <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"Drogas vasoativas",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
-      {part==="dieta"&&<details className="mb-2"><summary>Dieta</summary><div className="grid grid-cols-2 gap-1.5 items-end">
+      {part==="dieta"&&<details className="mb-2"><summary><UtensilsCrossed aria-hidden="true" className="p6-subtopico-icone"/>Dieta</summary><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><TextInput value={s.dietaVia} onChange={(dietaVia)=>set({dietaVia})} placeholder="Ex.: Enteral, oral, líquido-pastosa, zero" /></Field>
         <Field label="Tipo de dieta"><TextInput value={s.dietaTipo??''} onChange={(dietaTipo)=>set({dietaTipo})} placeholder="Ex.: HAS, DM, nefropata" /></Field>
       </div>
       {s.dietaVia&&s.dietaVia.toLocaleLowerCase('pt-BR')!=='zero'&&<Field label="Vazão da dieta (mL/h)"><TextInput type="number" min={0} value={s.dietaVazao??''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex.: 40" /></Field>}</details>}
 
-      {part==="dieta"&&<details><summary>Hidratação</summary>{!pediatria&&<div className="p6-hydration-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
+      {part==="dieta"&&<details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Hidratação</summary>{!pediatria&&<div className="p6-hydration-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}
@@ -395,13 +395,13 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       {(part==='tudo'||part==='profilaxias')&&<>
 
       <div className="grid grid-cols-1 gap-2">
-      <details><summary>Profilaxia TEV</summary><div className="min-w-0 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950/25 dark:text-rose-100"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+      <details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia TEV</summary><div className="min-w-0 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950/25 dark:text-rose-100"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <SelectInput value={nomeProfilaxiaAtual(s.tevTxt,'tev')} onChange={(tevTxt)=>set({ tevTxt })} placeholder="Selecione o medicamento" options={['Enoxaparina','Heparina não fracionada']} />
       </YesNo>
       {s.tevTxt.trim()&&s.tevTxt.trim()!==nomeProfilaxiaAtual(s.tevTxt,'tev')&&<p className="whitespace-pre-wrap break-words text-sm">{s.tevTxt}</p>}
       {s.tevSim&&/enoxaparina/i.test(nomeProfilaxiaAtual(s.tevTxt,'tev'))&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr na prescrição. Ajuste renal não é automático.</Alert>}</div></details>
 
-      <details><summary>Profilaxia LAMG</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
+      <details><summary><Pill aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia LAMG</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
         <SelectInput value={nomeProfilaxiaAtual(s.lamgTxt,'lamg')} onChange={(lamgTxt)=>set({ lamgTxt })} placeholder="Selecione o medicamento" options={['Omeprazol','Pantoprazol','Famotidina']} />
       </YesNo>
       {s.lamgTxt.trim()&&s.lamgTxt.trim()!==nomeProfilaxiaAtual(s.lamgTxt,'lamg')&&<p className="whitespace-pre-wrap break-words text-sm">{s.lamgTxt}</p>}
@@ -411,7 +411,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-emerald-500/60 bg-emerald-50/70 p-2 dark:bg-emerald-950/25">
-          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200">Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(' · ')||'sem registro':'não'}</summary>
+          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200"><Bug aria-hidden="true" className="p6-subtopico-icone"/>Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome.split(' — ')[0],a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2">{selecionandoAtb&&<div className="mb-2 space-y-2 rounded border border-border p-2">
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">Marque apenas os antibióticos que deseja encerrar. Os outros permanecerão atuais.</p>
@@ -426,9 +426,9 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
         </details>}
-        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" /></details>}
+        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary><Clock aria-hidden="true" className="p6-subtopico-icone"/>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" /></details>}
         {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-amber-500/60 bg-amber-50/70 p-2 dark:bg-amber-950/25">
-          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
+          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200"><span className="p6-subtopico-icone" aria-hidden="true"><Skull size={14}/><X size={8} className="absolute -bottom-0.5 -right-0.5 rounded bg-background"/></span>Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(atbsPrev)=>set({atbsPrev})}/>
           </YesNo></div>

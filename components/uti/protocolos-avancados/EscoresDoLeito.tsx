@@ -442,7 +442,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
       </span>
     </summary>
     {grupoEscores&&fichaSaps&&<div className="px-3 pb-2">{fichaSaps}</div>}
-    {aberto && <div className="space-y-2 px-3 pb-3">
+    {aberto && <div className="p6-lista-escores space-y-2 px-3 pb-3">
       <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
           onChange={evento => {
@@ -471,10 +471,10 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         {encontrados.map(({ nome, score }) => {
           const selecionada = selecionado === nome
           return <details key={nome} open={selecionada} className="rounded border">
-            <summary className="cursor-pointer p-2 font-semibold" onClick={evento => {
+            <summary className="p6-item-escore cursor-pointer p-2" onClick={evento => {
               evento.preventDefault()
               setSelecionado(atual => atual === nome ? '' : nome)
-            }}>{nome}</summary>
+            }}><Icone aria-hidden="true" className="p6-subtopico-icone"/>{nome}</summary>
             {selecionada && (score
               ? 'campos' in score ? <CalculadoraNumerica score={score} /> : <Calculadora score={score} />
               : nome === nomeLight ? <CriteriosDeLight /> : <button type="button" className="m-2 rounded border p-2"
