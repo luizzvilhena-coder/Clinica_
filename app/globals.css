@@ -1386,12 +1386,27 @@ summary[data-p6-import] {
 }
 
 html[data-p6-dispositivo="tablet"] {
-  --p6-fator-fonte: 1.1;
+  --p6-fator-fonte: 1.21;
 }
 html[data-p6-dispositivo="tablet"] body {
   font-size: 1rem;
 }
-aside:is([aria-label="Resumo clínico do leito"], [aria-label="Resumo clínico do leito em tela compacta"]) {
-  --p6-fator-fonte: 1;
+/* Mantém a escala anterior nos cabeçalhos e nos seletores de leitos. */
+html[data-p6-dispositivo="tablet"] :is(.p6-nextpep-shell > header, .p6-leito-heading, nav[aria-label="Selecionar paciente"], nav[aria-label="Atalhos dos leitos"], aside[aria-label^="Resumo clínico do leito"]) {
+  --p6-fator-fonte: 1.1;
   font-size: 1rem;
+}
+html[data-p6-dispositivo="tablet"] .p6-nextpep-shell [data-leito-coluna] > article:has(> h2 > button[aria-expanded="false"]) {
+  min-height: 0;
+}
+html[data-p6-dispositivo="tablet"] .p6-nextpep-shell [data-leito-coluna] > article > h2 > button[aria-expanded="false"] {
+  min-height: 3rem !important;
+  padding-block: .2rem !important;
+}
+html[data-p6-dispositivo="tablet"] .p6-cabecalho-compacto[aria-expanded="false"] > span:nth-child(2) > span[title=""] {
+  display: none;
+}
+html[data-p6-dispositivo="tablet"] nav[aria-label="Selecionar paciente"],
+html[data-p6-dispositivo="tablet"] [data-p6-seletor-leito] {
+  padding-block: .25rem;
 }
