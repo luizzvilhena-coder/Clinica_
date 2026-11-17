@@ -53,7 +53,7 @@ const TOPICOS_NAVEGACAO_P6=[
   {id:'1',nome:'Identificação'}, {id:'pediatria',nome:'Avaliação pediátrica'}, {id:'18',nome:'Prontuário'},
   {id:'2',nome:'Suporte de O₂ e VM'}, {id:'3',nome:'Sedação e neurologia'},
   {id:'4',nome:'Drogas vasoativas'}, {id:'5',nome:'Cateteres, Dispositivos e Cuidados especiais'}, {id:'6',nome:'Dieta e Hidratação'},
-  {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório e Culturas'}, {id:'gasometria',nome:'Gasometria'},
+  {id:'7',nome:'Sinais vitais'}, {id:'8',nome:'Laboratório'}, {id:'gasometria',nome:'Gasometria'},
   {id:'9',nome:'Profilaxias'}, {id:'21',nome:'Antibióticos'},
   {id:'17',nome:'Exames de Imagem'}, {id:'12',nome:'Problemas Ativos'},
   {id:'13',nome:'Pendências'}, {id:'11',nome:TITULO_ESPECIALISTAS_P6},
@@ -118,7 +118,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
     const gasometria=gasometriaPesquisa?BUSCA_TOPICOS_P6.find(item=>item.id==='gasometria'):undefined
     const primeiros=gasometria?[gasometria,...prioritarios]:prioritarios
     const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!primeiros.some(primeiro=>primeiro.id===item.id))]
-      .filter(item=>permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)) && (!(item.id==='culturas') || window.matchMedia('(max-width: 1023px)').matches))
+      .filter(item=>permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()
   const abrirResultadoPesquisa = (id: string) => {
@@ -129,7 +129,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
         : termo.includes('evol') ? 'evolucao' as const
         : undefined
       : undefined
-    const destino=id==='8'&&termo.includes('cultur')&&window.matchMedia('(max-width: 1023px)').matches?'culturas':id
+    const destino=id==='8'&&termo.includes('cultur')?'culturas':id
     onAbrir(destino, subtopico)
   }
   return createPortal(
@@ -948,14 +948,12 @@ export function Painel({ setor }: { setor: string }) {
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`
 
-          .p6-grupo-card{display:contents}
-          .p6-grupo-subtopicos{display:contents}
-          .p6-grupo-cabecalho{display:none}
           .p6-grupos-mobile details[data-posicao-topico]{order:var(--posicao-topico)}
           .p6-grupos-mobile details[data-faixa-topico="true"]{background-color:rgb(100 116 139 / .09)}
           @media (max-width:1023px){
             .p6-cabecalho-compacto{min-height:48px!important;align-items:center!important;padding-block:.5rem!important}
             .p6-topics-grid.p6-grupos-mobile{grid-template-columns:minmax(0,1fr)!important}
+          }
             .p6-grupo-card{display:block;order:var(--posicao-topico)}
             .p6-grupos-mobile > details[id$="-topico-1"]{order:-30}
             .p6-grupos-mobile > details[id$="-topico-18"]{order:-20}
@@ -1055,7 +1053,6 @@ export function Painel({ setor }: { setor: string }) {
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(.p6-grupo-subtopicos > details > summary, details[data-topico-leito]:not([id$="-topico-1"]):not([id$="-topico-16"]):not([id$="-topico-20"]) > :not(summary) details:not([data-topico-leito]) > summary, button.p6-subtopico-prontuario) > svg:last-child:not(.p6-subtopico-icone){position:absolute;right:.75rem}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(.p6-lower-controls,.p6-vital-controls){grid-template-columns:minmax(0,1fr)!important}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(.p6-vital-card,.p6-lower-controls > details){border:0!important;background:transparent!important;box-shadow:none!important}
-          }
         @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
         @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
@@ -1151,15 +1148,15 @@ export function Painel({ setor }: { setor: string }) {
             <span className="block text-sm">LEITO {rotuloLeitoP6(setor,n)}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
           </button>)}
           </nav>
-          {modoLeitos==='navegacao'&&leitoAtivo!==null&&<div className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 bg-card p-1 xl:hidden" role="tablist" aria-label="Visualização do leito">
+          {modoLeitos==='navegacao'&&leitoAtivo!==null&&<div className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 bg-card p-1 lg:hidden" role="tablist" aria-label="Visualização do leito">
             <button type="button" role="tab" aria-selected={mobileLeitoView==='topicos'} onClick={()=>setMobileLeitoView('topicos')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='topicos'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Tópicos</button>
             <button type="button" role="tab" aria-selected={mobileLeitoView==='resumo'} onClick={()=>setMobileLeitoView('resumo')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='resumo'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Resumo</button>
           </div>}
         </div>}
-                <div onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
+                <div onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' lg:grid-cols-[minmax(150px,20fr)_minmax(0,54fr)_minmax(185px,26fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
           {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>t.id!=='10'||setorTemPrescricaoP6(setor)).filter(t=>setor==='Enfermaria'? !['saps3','4','protocolos','pediatria'].includes(t.id) : setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoSeguroP6(estadosLeitos[leitoAtivo],t.id,setor);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
 
-        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
+        <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden lg:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>

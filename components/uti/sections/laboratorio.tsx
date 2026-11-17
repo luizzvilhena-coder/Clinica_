@@ -96,7 +96,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
 
   return (
     <Section index={3} title={parte==='culturas'?'Culturas':'Laboratório e Culturas'}>
-            <details open={parte==='culturas'?true:undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'max-lg:hidden':'')}>
+            <details open={parte==='culturas'?true:undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         <summary className={parte==='culturas'?'hidden':'cursor-pointer text-base font-extrabold'}>Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap items-end gap-2">
