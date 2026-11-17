@@ -1,7 +1,7 @@
 'use client'
 import { leitoTemDados } from '@/lib/leito-tem-dados'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
-import { gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6, setores, setorP6 } from '@/lib/setores-p6'
+import { setorTemPrescricaoP6, gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6, setores, setorP6 } from '@/lib/setores-p6'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import type { JustificativaSaps3 } from '@/lib/uti'
 
@@ -113,7 +113,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
     const prioritarios=BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id))
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
     const candidatos=[...prioritarios,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.some(id=>id===item.id))]
-      .filter(item=>permitido(item.id) && (!(item.id==='culturas') || window.matchMedia('(max-width: 1023px)').matches))
+      .filter(item=>permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)) && (!(item.id==='culturas') || window.matchMedia('(max-width: 1023px)').matches))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()
   const abrirResultadoPesquisa = (id: string) => {
@@ -967,13 +967,29 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile > details[id$="-topico-1"]{order:-30}
             .p6-grupos-mobile > details[id$="-topico-18"]{order:-20}
             .p6-grupos-mobile > .p6-grupo-card[data-grupo-card="exames"]{order:-10}
-            .p6-grupo-cabecalho{display:flex}
+
+            .p6-grupo-cabecalho{display:flex;align-items:center;gap:.5rem}
+            .p6-grupo-cabecalho > .p6-topic-topline{flex:1;min-width:0}
             .p6-grupo-subtopicos{display:none}
             .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos,
-            .p6-grupo-card:has(> .p6-grupo-subtopicos > details[open]) > .p6-grupo-subtopicos{display:grid;gap:.375rem;padding:0 .5rem .5rem}
-            .p6-grupo-subtopicos > details{order:0!important;background-color:var(--background);border-inline-start:3px solid rgb(14 116 144 / .45)}
-            .p6-grupo-subtopicos > details > summary{padding-block:.55rem}
-            .p6-grupo-subtopicos > details > summary .p6-topic-topline > span:first-child{display:none}
+            .p6-grupo-card:has(> .p6-grupo-subtopicos > details[open]) > .p6-grupo-subtopicos{display:grid;gap:.5rem;padding:0 .5rem .5rem}
+            .p6-grupo-subtopicos > details{order:0!important;background:transparent;border:0}
+            .p6-grupo-subtopicos > details > summary{display:flex;align-items:center;min-height:3rem;gap:.75rem;padding:.625rem .875rem;border:1px solid #7dd3fc;border-radius:.5rem;background:#e0f2fe;color:#082f49;font-size:.875rem;font-weight:800;letter-spacing:.025em;text-transform:uppercase;cursor:pointer;list-style:none}
+            .p6-grupo-subtopicos > details:nth-child(3n+2) > summary{border-color:#93c5fd;background:#dbeafe;color:#172554}
+            .p6-grupo-subtopicos > details:nth-child(3n) > summary{border-color:#a5b4fc;background:#e0e7ff;color:#1e1b4b}
+            .p6-grupo-subtopicos > details[open] > summary{border-color:#075985;background:#075985;color:white}
+            .p6-grupo-subtopicos > details:nth-child(3n+2)[open] > summary{border-color:#1e40af;background:#1e40af}
+            .p6-grupo-subtopicos > details:nth-child(3n)[open] > summary{border-color:#3730a3;background:#3730a3}
+            .dark .p6-grupo-subtopicos > details:not([open]) > summary{border-color:#075985;background:#082f49;color:#e0f2fe}
+            .dark .p6-grupo-subtopicos > details:nth-child(3n+2):not([open]) > summary{border-color:#1e40af;background:#172554;color:#dbeafe}
+            .dark .p6-grupo-subtopicos > details:nth-child(3n):not([open]) > summary{border-color:#3730a3;background:#1e1b4b;color:#e0e7ff}
+            .p6-grupo-subtopicos > details > summary::-webkit-details-marker{display:none}
+            .p6-grupo-subtopicos > details > summary > .p6-topic-topline{display:flex;flex:1;min-width:0;align-items:center}
+            .p6-grupo-subtopicos > details > summary > .p6-topic-topline > span:first-child:not(.p6-topic-label){display:none}
+            .p6-grupo-subtopicos > details > summary svg:not(.p6-subtopico-seta){color:inherit!important}
+            .p6-grupo-subtopicos > details[open] > summary > .p6-subtopico-seta{transform:rotate(180deg)}
+            .p6-grupo-subtopicos > details[open] > :not(summary){margin-top:.5rem}
+
           }
         @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
@@ -1076,7 +1092,7 @@ export function Painel({ setor }: { setor: string }) {
           </div>}
         </div>}
                 <div onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' lg:grid-cols-[minmax(190px,20.24fr)_minmax(0,79.76fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
-          {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>setor==='Enfermaria'? !['saps3','4','protocolos','pediatria'].includes(t.id) : setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoSeguroP6(estadosLeitos[leitoAtivo],t.id,setor);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
+          {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos" style={{top:alturaCabecalho+alturaBarraLeitos+8,height:`calc(100dvh - ${alturaCabecalho+alturaBarraLeitos+16}px)`}} className="sticky hidden min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex"><p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}</p>{TOPICOS_NAVEGACAO_P6.filter(t=>t.id!=='10'||setorTemPrescricaoP6(setor)).filter(t=>setor==='Enfermaria'? !['saps3','4','protocolos','pediatria'].includes(t.id) : setor==='Pediatria'?t.id!=='saps3':t.id!=='pediatria').map(t=>{const badges=badgesTopicoSeguroP6(estadosLeitos[leitoAtivo],t.id,setor);return <button type="button" key={t.id} data-p6-nav-topic={t.id} onClick={()=>abrirTopicoLateral(t.id)} className={`flex min-h-11 w-full shrink-0 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-left text-[14px] leading-snug font-semibold ${topicoAtivo===t.id?'p6-last-selected border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}><span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-2"><span className="min-w-0">{t.nome}</span>{badges.map((badge,i)=><span key={t.id+'-'+i} className={`inline-flex max-w-full whitespace-normal break-words rounded border px-2 py-1 text-[12px] font-semibold leading-tight ${CORES_BADGES_P6[badge.kind]}`}>{badge.label}</span>)}</span></button>})}</aside>}
 
         <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{if(modoLeitos!=='navegacao')return;const sum=(e.target as HTMLElement).closest('summary');const details=sum?.parentElement as HTMLDetailsElement|null;if(details?.id.startsWith('leito-'+(leitoAtivo??leitoSelecionado??1)+'-topico-')){const id=details.id.split('-topico-')[1].split('-')[0];marcarTopicoVisual(id,leitoAtivo??leitoSelecionado??1)}}} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden xl:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
@@ -1140,12 +1156,12 @@ export function Painel({ setor }: { setor: string }) {
                   </div>
                 </div>
               </div>
-                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
+                {setorTemPrescricaoP6(setor)&&                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Prescrição — resumo</b>
                   {(()=>{const itens=prescricaoVisualAtual(resumo).map(item=>({texto:item.texto,curto:resumirItemIrPara(item.texto)})).filter(item=>item.curto);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((item,i)=><li key={i}>{item.curto}{identificarAtbRenal(item.texto)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(item.texto)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
-                </div>
+                </div>}
 
                <div className="p6-resumo-condutas rounded-md border border-primary/30 bg-primary/5 p-2">
                 <div className="p6-resumo-condutas-header mb-2 flex items-center justify-between gap-2"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] lg:text-sm text-muted-foreground">Salva no leito automaticamente</span></div>

@@ -1,6 +1,6 @@
 "use client";
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
-import { rotaSetor, rotuloLeitoP6 } from "@/lib/setores-p6";
+import { setorTemPrescricaoP6, rotaSetor, rotuloLeitoP6 } from "@/lib/setores-p6";
 
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
@@ -448,7 +448,7 @@ export function GuiaBuscarTodos({
     window.addEventListener("uti:leito-state-updated", onState);
     return () => window.removeEventListener("uti:leito-state-updated", onState);
   }, [aberta]);
-  const topics = TOPICS;
+  const topics = setorTemPrescricaoP6(setor) ? TOPICS : TOPICS.filter(t => t.id !== 'prescricao');
   useEffect(() => {
     if (!aberta) return;
     const onKey = (e: KeyboardEvent) => {

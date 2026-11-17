@@ -1,5 +1,5 @@
 'use client'
-import { rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
+import { setorTemPrescricaoP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 
 import { useEffect, useMemo, useState } from 'react'
 import type { Atb, LeitoState } from '@/lib/uti'
@@ -46,7 +46,7 @@ export function GuiaPacientes({aberta,onFechar,estados,setor='UTI'}:{setor?:stri
  const [erro,setErro]=useState('')
  useEffect(()=>{setDados(prev=>({...prev,...estados}))},[estados])
  useEffect(()=>{if(!aberta)return;let ativa=true;setCarregando(true);setErro('');Promise.all(Array.from({length:10},(_,i)=>i+1).map(async numero=>{const response=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'});if(!response.ok)throw Error('Não foi possível carregar o leito '+numero);const json=await response.json();return [numero,json.dados as LeitoState|undefined] as const})).then(rows=>{if(!ativa)return;setDados(prev=>{const next={...prev};for(const [n,d] of rows)if(d)next[n]=d;return next})}).catch(e=>{if(ativa)setErro(e instanceof Error?e.message:'Falha ao carregar os leitos')}).finally(()=>{if(ativa)setCarregando(false)});return()=>{ativa=false}},[aberta])
- const encontrados=useMemo(()=>{const q=norm(busca.trim());return CAMPOS.filter(x=>!q||norm(x.titulo+' '+x.grupo).includes(q))},[busca])
+ const encontrados=useMemo(()=>{const q=norm(busca.trim());return CAMPOS.filter(x=>(x.grupo!=='Prescrição'||setorTemPrescricaoP6(setor))&&(!q||norm(x.titulo+' '+x.grupo).includes(q)))},[busca,setor])
  const gravar=(numero:number,chave:keyof LeitoState,valor:unknown)=>{setDados(prev=>({...prev,[numero]:{...prev[numero],[chave]:valor} as LeitoState}));window.dispatchEvent(new CustomEvent('uti:guia-editar-leito',{detail:{numero,chave,valor}}))}
  if(!aberta)return null
  return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-2" onClick={onFechar}><section role="dialog" aria-modal="true" aria-label="Buscar dados dos pacientes" className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border bg-card shadow-2xl" onClick={e=>e.stopPropagation()}>

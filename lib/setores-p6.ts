@@ -36,3 +36,7 @@ export function setorP6(valor: unknown): SetorP6 | null {
 export function rotaSetor(caminho: string, setor: string) {
   return caminho + (caminho.includes('?') ? '&' : '?') + 'setor=' + encodeURIComponent(setor)
 }
+
+export function setorTemPrescricaoP6(setor: string) {
+  return setorP6(setor) !== 'UTI 2' && !gruposUti2.some(grupo => grupo.setor === setor)
+}
