@@ -1,4 +1,4 @@
-import { AvaliacaoProfilaxiasP6 } from './avaliacao-profilaxias-p6'
+
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
@@ -393,19 +393,19 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
   return (
     <Section index={4} title={part==='profilaxias'?'Profilaxias':part==='atb'?'Antibióticos':part==='atb-atual'?'Antibióticos atuais':'Profilaxias e Antibióticos'}>
       {(part==='tudo'||part==='profilaxias')&&<>
-      <AvaliacaoProfilaxiasP6 s={s} update={update}/>
-      <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
-      <div className="min-w-0 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950/25 dark:text-rose-100"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
+
+      <div className="grid grid-cols-1 gap-2">
+      <details><summary>Profilaxia TEV</summary><div className="min-w-0 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950/25 dark:text-rose-100"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
         <SelectInput value={nomeProfilaxiaAtual(s.tevTxt,'tev')} onChange={(tevTxt)=>set({ tevTxt })} placeholder="Selecione o medicamento" options={['Enoxaparina','Heparina não fracionada']} />
       </YesNo>
       {s.tevTxt.trim()&&s.tevTxt.trim()!==nomeProfilaxiaAtual(s.tevTxt,'tev')&&<p className="whitespace-pre-wrap break-words text-sm">{s.tevTxt}</p>}
-      {s.tevSim&&/enoxaparina/i.test(nomeProfilaxiaAtual(s.tevTxt,'tev'))&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr na prescrição. Ajuste renal não é automático.</Alert>}</div>
+      {s.tevSim&&/enoxaparina/i.test(nomeProfilaxiaAtual(s.tevTxt,'tev'))&&<Alert tone="warning">Conferir dose, indicação, peso e ClCr na prescrição. Ajuste renal não é automático.</Alert>}</div></details>
 
-      <div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
+      <details><summary>Profilaxia LAMG</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
         <SelectInput value={nomeProfilaxiaAtual(s.lamgTxt,'lamg')} onChange={(lamgTxt)=>set({ lamgTxt })} placeholder="Selecione o medicamento" options={['Omeprazol','Pantoprazol','Famotidina']} />
       </YesNo>
       {s.lamgTxt.trim()&&s.lamgTxt.trim()!==nomeProfilaxiaAtual(s.lamgTxt,'lamg')&&<p className="whitespace-pre-wrap break-words text-sm">{s.lamgTxt}</p>}
-      {s.lamgSim&&/famotidina/i.test(nomeProfilaxiaAtual(s.lamgTxt,'lamg'))&&<Alert tone="warning">Famotidina: avaliar ajuste conforme função renal.</Alert>}</div>
+      {s.lamgSim&&/famotidina/i.test(nomeProfilaxiaAtual(s.lamgTxt,'lamg'))&&<Alert tone="warning">Famotidina: avaliar ajuste conforme função renal.</Alert>}</div></details>
 
       </div>
       </>}
@@ -426,7 +426,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo' }: SectionP
             <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(atbs)=>set({atbs})}/>
           </YesNo></div>
         </details>}
-        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" />}
+        {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={()=>{}} hoje={hoje} part="atb" /></details>}
         {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border-2 border-amber-500/60 bg-amber-50/70 p-2 dark:bg-amber-950/25">
           <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200">Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>a.nome).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>

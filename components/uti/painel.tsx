@@ -1001,6 +1001,13 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile details[data-topico-leito] > summary .p6-topic-topline > svg[stroke]{stroke:currentColor}
             .p6-grupos-mobile :is(details[data-topico-leito] > summary,.p6-grupo-cabecalho) .p6-topic-topline > span:first-child:not(.p6-topic-label):not(.p6-topic-alert-slot){display:none!important}
             .p6-grupos-mobile details[data-topico-leito] > summary .p6-topic-label > .inline-flex{display:none}
+            .p6-grupos-mobile details[data-topico-leito]:not([id$='-topico-1']):not([id$='-topico-16']):not([id$='-topico-20'])[open] > summary .p6-topic-topline{background:none!important;border:0!important;box-shadow:none!important;outline:0}
+            .p6-grupos-mobile details[data-topico-leito]:not([id$='-topico-1']):not([id$='-topico-16']):not([id$='-topico-20'])[open] > summary .p6-topic-label{background:none!important;box-shadow:none!important}
+            .p6-grupo-subtopicos > details > summary .p6-topic-topline{justify-content:center!important;text-align:center!important}
+            .p6-grupos-mobile details[data-topico-leito]:not([id$='-topico-1']):not([id$='-topico-16']):not([id$='-topico-20']) > :not(summary) details:not([data-topico-leito]) > summary{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.35rem;text-align:center;padding:.625rem 1rem;min-height:3rem;border:1px solid #93c5fd;border-radius:.5rem;background:#e0f2fe!important;color:#082f49!important;font-size:.95rem!important;font-weight:600!important;list-style:none}
+            .p6-grupos-mobile details[data-topico-leito]:not([id$='-topico-1']):not([id$='-topico-16']):not([id$='-topico-20']) > :not(summary) details:not([data-topico-leito]) > summary::-webkit-details-marker{display:none}
+            .p6-grupos-mobile details[data-topico-leito]:not([id$='-topico-1']):not([id$='-topico-16']):not([id$='-topico-20']) > :not(summary) details:not([data-topico-leito]) > summary::after{content:'';margin-left:.4rem;width:.45rem;height:.45rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+            .p6-grupos-mobile details[data-topico-leito]:not([id$='-topico-1']):not([id$='-topico-16']):not([id$='-topico-20']) > :not(summary) details:not([data-topico-leito])[open] > summary::after{transform:rotate(225deg)}
             .p6-grupo-subtopicos{display:none}
             .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos,
             .p6-grupo-card:has(> .p6-grupo-subtopicos > details[open]) > .p6-grupo-subtopicos{display:grid;gap:.5rem;padding:0 .5rem .5rem}
