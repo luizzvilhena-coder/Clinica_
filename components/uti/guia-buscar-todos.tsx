@@ -1385,7 +1385,7 @@ export function GuiaBuscarTodos({
         <header className="flex items-center justify-between gap-2 border-b border-primary/25 bg-primary/5 px-2.5 py-1.5 sm:px-4 sm:py-2">
           <div className="min-w-0">
             <h2 className="text-sm font-extrabold uppercase tracking-wide leading-tight text-primary">
-              Resumo por tópico
+              Todos os leitos por tópico
             </h2>
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
               Setas: {modoNavegacao === "topicos" ? "tópicos" : "leitos"} · Enter: abrir · Esc: voltar.
@@ -1394,7 +1394,7 @@ export function GuiaBuscarTodos({
 
         </header>
         <div className="p6-resumo-topicos-body min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-1 pt-1 pb-24 sm:px-1.5 sm:pt-1.5 sm:pb-24" style={{zoom:escala/100, width:"auto", alignSelf:"stretch"}}>
-          {!topicoSelecionado && <div className="grid grid-cols-1 gap-0 overflow-hidden rounded-lg border-l border-t border-border/70">
+          {!topicoSelecionado && <div className="p6-atalho-topicos-lista grid grid-cols-1 gap-2">
             {topics.map((t, i) => (
               <button
                 key={t.id}
