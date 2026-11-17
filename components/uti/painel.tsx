@@ -996,6 +996,11 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile > details[data-topico-leito] > summary .p6-topic-number{font-size:.75rem!important;min-width:1.75rem;margin-right:.5rem;padding:.125rem .375rem;border-radius:.25rem;background:rgb(59 130 246 / .1)}
 
             .p6-grupo-cabecalho > .p6-topic-topline{flex:1;min-width:0}
+            .p6-grupos-mobile :is(details[data-topico-leito] > summary,.p6-grupo-cabecalho) .p6-topic-label{font-size:1rem!important;font-weight:500!important;letter-spacing:normal!important;text-transform:none!important}
+            .p6-grupos-mobile :is(details[data-topico-leito] > summary,.p6-grupo-cabecalho) .p6-topic-topline > svg{width:1rem;height:1rem;color:var(--primary)!important}
+            .p6-grupos-mobile details[data-topico-leito] > summary .p6-topic-topline > svg[stroke]{stroke:currentColor}
+            .p6-grupos-mobile :is(details[data-topico-leito] > summary,.p6-grupo-cabecalho) .p6-topic-topline > span:first-child:not(.p6-topic-label):not(.p6-topic-alert-slot){display:none!important}
+            .p6-grupos-mobile details[data-topico-leito] > summary .p6-topic-label > .inline-flex{display:none}
             .p6-grupo-subtopicos{display:none}
             .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos,
             .p6-grupo-card:has(> .p6-grupo-subtopicos > details[open]) > .p6-grupo-subtopicos{display:grid;gap:.5rem;padding:0 .5rem .5rem}
