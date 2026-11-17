@@ -231,7 +231,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       const root=rootRef.current
       const alvo=e.target instanceof Element ? e.target : document.activeElement
       if(!root||!root.contains(alvo))return
-      if(alvo?.closest('[data-p6-pesquisa-inline], [data-p6-cabecalho-leito], .p6-grupo-cabecalho, details[data-topico-leito] > summary'))return
+      if(alvo?.closest('[role="combobox"][aria-expanded="true"], [data-p6-pesquisa-inline], [data-p6-cabecalho-leito], .p6-grupo-cabecalho, details[data-topico-leito] > summary'))return
       e.preventDefault()
       e.stopPropagation()
       if(seletorTopicos){setSeletorTopicos(false);return}

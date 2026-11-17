@@ -20,7 +20,7 @@ import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
-import { alvosTecladoLeito, indiceAlvoTeclado } from './teclado-leito'
+import { alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ExportacaoIaClinica } from './exportacao-ia-clinica'
@@ -114,6 +114,16 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
       .filter(item=>permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()
+  const listaPesquisaRef=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const lista=listaPesquisaRef.current
+    const item=lista?.querySelector<HTMLElement>('[data-p6-resultado-ativo="true"]')
+    if(!lista||!item)return
+    if(item.offsetTop<lista.scrollTop)lista.scrollTop=item.offsetTop
+    else if(item.offsetTop+item.offsetHeight>lista.scrollTop+lista.clientHeight){
+      lista.scrollTop=item.offsetTop+item.offsetHeight-lista.clientHeight
+    }
+  },[pesquisaIndice,pesquisaTopico,leitoAtivo])
   const abrirResultadoPesquisa = (id: string) => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
     const subtopico = id === '18'
@@ -129,7 +139,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
     <div role="dialog" aria-modal="true" aria-label="Pesquisar tópicos do leito" className="p6-shortcut-panel p6-search-shortcut fixed left-1/2 z-[9999] flex w-[min(96vw,640px)] min-h-0 flex-col overflow-hidden rounded-xl border-2 border-primary/40 bg-card p-3 shadow-2xl" style={{top:"50%",height:"min(78dvh, 780px)",maxHeight:"calc(100dvh - 2rem)",transform:"translate(-50%, -50%)","--p6-shortcut-font":`${Math.round(14*escala/100)}px`,"--p6-shortcut-title":`${Math.round(16*escala/100)}px`} as CSSProperties}>
           <div className="mb-2 flex items-center gap-1"><button type="button" aria-label="Leito anterior na pesquisa" onClick={()=>{const n=((leitoAtivo??leitoSelecionado??1)+LEITOS.length-2)%LEITOS.length+1;onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">←</button><nav aria-label="Selecionar leito da pesquisa" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">{LEITOS.map(n=><button type="button" key={n} aria-pressed={leitoAtivo===n} onClick={()=>{onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className={`min-w-[95px] shrink-0 rounded border px-2 py-1 text-left text-[11px] ${leitoAtivo===n?"border-primary bg-primary text-primary-foreground":"bg-background"}`}><b className="block">Leito {rotuloLeitoP6(setor,n)}</b><span className="block truncate">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||"Livre"}</span></button>)}</nav><button type="button" aria-label="Próximo leito na pesquisa" onClick={()=>{const n=((leitoAtivo??leitoSelecionado??1)%LEITOS.length)+1;onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">→</button></div><div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" ref={campoRef} autoComplete="off" value={pesquisaTopico} onChange={e=>{setPesquisaTopico(e.target.value);setPesquisaIndice(0)}} onKeyDown={e=>{if(e.nativeEvent.isComposing)return;if(e.key==='Escape'){onClose()}else if(e.key==='ArrowLeft'&&!pesquisaTopico){e.preventDefault();const n=((leitoAtivo??leitoSelecionado??1)+LEITOS.length-2)%LEITOS.length+1;onLeito(n)}else if(e.key==='ArrowRight'&&!pesquisaTopico){e.preventDefault();const n=((leitoAtivo??leitoSelecionado??1)%LEITOS.length)+1;onLeito(n)}else if(e.key==='ArrowDown'){e.preventDefault();setPesquisaIndice(i=>resultadosPesquisaTopico.length?Math.min(i+1,resultadosPesquisaTopico.length-1):0)}else if(e.key==='ArrowUp'){e.preventDefault();setPesquisaIndice(i=>Math.max(i-1,0))}else if(e.key==='Enter'&&resultadosPesquisaTopico[pesquisaIndice]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[pesquisaIndice].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{onClose()}} className="rounded-md border px-2 py-1">×</button></div>
           <p className="mt-1.5 text-[11px] leading-tight text-muted-foreground">Selecione o paciente acima. ←/→ alterna leitos; ↑/↓ escolhe o tópico.</p>
-          <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} data-p6-resultado-ativo={index===pesquisaIndice} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}><span className="min-w-0">{item.label}{item.id==='gasometria'&&gasometriaPesquisa&&<span className="mt-0.5 block break-words text-xs font-normal tabular-nums">{gasometriaPesquisa}</span>}</span></button>)}</div>
+          <div ref={listaPesquisaRef} className="relative mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} data-p6-resultado-ativo={index===pesquisaIndice} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}><span className="min-w-0">{item.label}{item.id==='gasometria'&&gasometriaPesquisa&&<span className="mt-0.5 block break-words text-xs font-normal tabular-nums">{gasometriaPesquisa}</span>}</span></button>)}</div>
           <p className="mt-2 text-[10px] text-muted-foreground">←/→ leitos · ↑/↓ tópicos · Enter abre · Esc fecha</p>
         </div>,
     document.body
@@ -301,6 +311,7 @@ export function Painel({ setor }: { setor: string }) {
   const [iaFerramenta,setIaFerramenta]=useState<'gemini'|'chatgpt'|null>(null)
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
   const [topicoAtivo,setTopicoAtivo]=useState<string>('')
+  const pausarAcompanhamentoAte = useRef(0)
   useEffect(()=>setTopicoAtivo(''),[leitoAtivo])
   const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
   const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
@@ -410,7 +421,10 @@ export function Painel({ setor }: { setor: string }) {
     const atalhos = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
-      if (alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]') && !atalhoGlobal) return
+      const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
+      if (e.isComposing) return
+      if (alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]') &&
+          !atalhoGlobal && !navegacaoVertical && e.key!=='Tab') return
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'c') {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -468,39 +482,38 @@ export function Painel({ setor }: { setor: string }) {
             document.querySelectorAll<HTMLElement>('[data-p6-pesquisa-global]'),
           ).find(botao=>botao.getClientRects().length) ?? null
           const itens = alvosTecladoLeito(leito, pesquisa)
-          const origem = foco.closest('button,summary')
-          const lateral = origem?.closest<HTMLElement>('[data-p6-nav-topic]')?.dataset.p6NavTopic
-          const atual = itens.findIndex(item=>item===origem || !!lateral && (
-            item.parentElement?.id===`leito-${leitoAtivo}-topico-${lateral}` ||
-            item.closest<HTMLElement>('[data-grupo-card]')?.dataset.grupoCard===lateral
-          ))
-          const cabecalho = (!!origem?.hasAttribute('data-p6-cabecalho-leito') && leito.contains(origem)) ||
+          const origem = foco.closest<HTMLElement>('button,summary,input,select,textarea,a[href],[contenteditable="true"],[tabindex]')
+          const lateral = origem?.dataset.p6NavTopic
+          const atual = itens.findIndex(item=>item===origem || !!lateral &&
+            item.matches('summary,.p6-grupo-cabecalho') && idTopicoLeito(item,leitoAtivo)===lateral)
+          const cabecalho = foco===document.body ||
+            (!!origem?.hasAttribute('data-p6-cabecalho-leito') && leito.contains(origem)) ||
             origem?.getAttribute('data-p6-seletor-leito')===String(leitoAtivo)
-          if ((cabecalho || atual >= 0) && !(origem===local && local?.getAttribute('aria-expanded')==='true')) {
-            e.preventDefault()
-            e.stopImmediatePropagation()
+          if (cabecalho || atual >= 0) {
             if (e.key==='Escape') {
+              const titulo = origem?.matches('details[data-posicao-topico] > summary, .p6-grupo-cabecalho, [data-p6-nav-topic]')
+              if ((!cabecalho && !titulo && origem!==pesquisa) ||
+                  (origem===local && local?.getAttribute('aria-expanded')==='true')) return
+              e.preventDefault()
+              e.stopImmediatePropagation()
               setLeitoAtivo(null)
               setTopicoAtivo('')
-              const botao = document.querySelector<HTMLElement>(`[data-p6-seletor-leito="${leitoAtivo}"]`) ||
-                leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')
+              const seletor = document.querySelector<HTMLElement>(`[data-p6-seletor-leito="${leitoAtivo}"]`)
+              const botao = seletor?.getClientRects().length ? seletor : leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')
               requestAnimationFrame(()=>botao?.focus({preventScroll:true}))
-            } else if (e.key==='Tab') {
-              const proximo=navegarLeito(leitosNavegacao,leitoAtivo,e.shiftKey?-1:1)
-              setMobileLeitoView('topicos')
-              irParaLeito(proximo)
-              requestAnimationFrame(()=>document.querySelector<HTMLElement>(
-                `#leito-${proximo} [data-p6-cabecalho-leito]`,
-              )?.focus({preventScroll:true}))
-            } else if (itens.length) {
-              const destino = itens[indiceAlvoTeclado(atual,itens.length,e.key==='ArrowDown'?1:-1,!!pesquisa)]
-              destino?.focus({preventScroll:true})
-              if (destino && destino !== pesquisa) {
-                const rect=destino.getBoundingClientRect()
-                const cabecalho=leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')?.getBoundingClientRect()
-                if (rect.top<(cabecalho?.bottom??0) || rect.bottom>window.innerHeight-90) posicionarNoLeito(destino)
-              }
+              return
             }
+            if (!itens.length || (navegacaoVertical && setaDentroDoCampo(foco,e.key))) return
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            const sentido = e.key==='ArrowUp' || (e.key==='Tab' && e.shiftKey) ? -1 : 1
+            const destino = itens[indiceAlvoTeclado(atual,itens.length,sentido,e.key==='ArrowDown' && !!pesquisa)]
+            pausarAcompanhamentoAte.current=Date.now()+350
+            setTopicoAtivo(idTopicoLeito(destino,leitoAtivo))
+            destino.focus({preventScroll:true})
+            const rect=destino.getBoundingClientRect()
+            const topoDoLeito=leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')?.getBoundingClientRect().bottom??0
+            if (leito.contains(destino) && (rect.top<topoDoLeito || rect.bottom>window.innerHeight-90)) posicionarNoLeito(destino)
             return
           }
         }
@@ -512,7 +525,13 @@ export function Painel({ setor }: { setor: string }) {
         e.stopImmediatePropagation()
         const atual=leitoAtivo??leitoSelecionado??0
         const proximo=navegarLeito(leitosNavegacao,atual,e.key==='ArrowRight'?1:-1)
-        if(proximo!==atual)irParaLeito(proximo)
+        if(proximo!==atual){
+          setMobileLeitoView('topicos')
+          irParaLeito(proximo)
+          requestAnimationFrame(()=>document.querySelector<HTMLElement>(
+            `#leito-${proximo} [data-p6-cabecalho-leito]`,
+          )?.focus({preventScroll:true}))
+        }
         return
       }
       if (navegador && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
@@ -892,13 +911,6 @@ export function Painel({ setor }: { setor: string }) {
     setTopicoAtivo(id)
     const raiz=document.querySelector('.p6-nextpep-shell')
     raiz?.querySelectorAll('.p6-last-selected').forEach(el=>el.classList.remove('p6-last-selected'))
-    const botao=raiz?.querySelector<HTMLElement>(`[data-p6-nav-topic="${id}"]`)
-    botao?.classList.add('p6-last-selected')
-    const lateral=botao?.closest<HTMLElement>('aside[aria-label="Navegação dos tópicos"]')
-    if(lateral&&botao){
-      const deslocamento=botao.getBoundingClientRect().top-lateral.getBoundingClientRect().top-lateral.clientHeight/2+botao.clientHeight/2
-      lateral.scrollTo({top:Math.max(0,lateral.scrollTop+deslocamento),behavior:'smooth'})
-    }
     raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
   }
   useEffect(()=>{
@@ -909,6 +921,50 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('uti:topico-navegado',aoNavegar)
     return()=>window.removeEventListener('uti:topico-navegado',aoNavegar)
   })
+  useEffect(()=>{
+    if(!topicoAtivo||leitoAtivo===null)return
+    const lateral=document.querySelector<HTMLElement>('aside[aria-label="Navegação dos tópicos"]')
+    const item=lateral?.querySelector<HTMLElement>(`[data-p6-nav-topic="${topicoAtivo}"]`)
+    if(!lateral||!item?.getClientRects().length)return
+    const area=lateral.getBoundingClientRect(), botao=item.getBoundingClientRect()
+    const dist=botao.top<area.top ? botao.top-area.top : botao.bottom>area.bottom ? botao.bottom-area.bottom : 0
+    if(dist)lateral.scrollBy({top:dist/(area.height/lateral.offsetHeight||1),behavior:'instant'})
+  },[topicoAtivo,leitoAtivo])
+  useEffect(()=>{
+    if(leitoAtivo===null || !['navegacao','vertical'].includes(modoLeitos))return
+    let frame=0
+    const seguir=()=>{
+      if(Date.now()<pausarAcompanhamentoAte.current)return
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(()=>{
+        if(Date.now()<pausarAcompanhamentoAte.current || document.querySelector('[role="dialog"]'))return
+        const leito=document.getElementById(`leito-${leitoAtivo}`)
+        if(!leito)return
+        const topo=leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')?.getBoundingClientRect().bottom??0
+        const titulos=alvosTecladoLeito(leito,null,false)
+          .map(item=>({item,rect:item.getBoundingClientRect()}))
+          .sort((a,b)=>a.rect.top-b.rect.top)
+        const candidatos=titulos.filter(({rect})=>rect.top<window.innerHeight-55)
+        if(!candidatos.length)return
+        const emLeitura=candidatos.filter(({rect})=>rect.top<=topo+24).at(-1)??candidatos[0]
+        const id=idTopicoLeito(emLeitura.item,leitoAtivo)
+        if(id)setTopicoAtivo(id)
+      })
+    }
+    const rolandoManualmente=(e:Event)=>{
+      if(e.target instanceof Element && e.target.closest('aside, [role="dialog"]'))return
+      pausarAcompanhamentoAte.current=0
+    }
+    window.addEventListener('scroll',seguir,{passive:true})
+    window.addEventListener('wheel',rolandoManualmente,{passive:true})
+    window.addEventListener('touchmove',rolandoManualmente,{passive:true})
+    return()=>{
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll',seguir)
+      window.removeEventListener('wheel',rolandoManualmente)
+      window.removeEventListener('touchmove',rolandoManualmente)
+    }
+  },[leitoAtivo,modoLeitos])
   useEffect(()=>{
     if(!pesquisaTopicoAberta)return
     const nav=document.querySelector<HTMLElement>('[aria-label="Selecionar leito da pesquisa"]')
@@ -1235,7 +1291,7 @@ export function Painel({ setor }: { setor: string }) {
         {pendenciasAberto&&<AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup setor={setor} escala={escala} leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n,setor)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/></AtalhoErrorBoundary>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         {buscarTodosAberta&&<AtalhoErrorBoundary nome="Resumo por tópico" onClose={()=>setBuscarTodosAberta(false)}><GuiaBuscarTodos setor={setor} aberta onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional} escala={escala}/></AtalhoErrorBoundary>}
-        <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓: cards · Enter: abrir · Tab: próximo leito · Esc: voltar</span>
+        <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}
         {pesquisaTopicoAberta&&<AtalhoErrorBoundary nome="Pesquisa" onClose={fecharPesquisa}>
           <PesquisaTopicosPainel leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}
