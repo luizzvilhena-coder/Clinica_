@@ -1283,3 +1283,40 @@ summary[data-p6-import] {
     animation:none!important;outline:1px solid #60a5fa;outline-offset:-2px
   }
 }
+
+.p6-previa-compacta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-top: .25rem;
+  font-family: inherit;
+  font-size: .83em;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.p6-previa-compacta > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid #bfdbfe;
+  border-radius: .35rem;
+  padding: .125rem .4rem;
+  background: #dbeafe;
+  color: #172554;
+}
+[data-faixa-topico="true"] > summary .p6-previa-compacta > span,
+[data-tom-card="azul"] > summary .p6-previa-compacta > span {
+  background: #fff;
+}
+[data-tom-card="branco"] > summary .p6-previa-compacta > span {
+  background: #dbeafe;
+}
+.dark .p6-previa-compacta > span,
+.dark [data-tom-card="branco"] > summary .p6-previa-compacta > span {
+  border-color: #3b82f6;
+  background: #1e3a5f;
+  color: #eff6ff;
+}
+.dark [data-faixa-topico="true"] > summary .p6-previa-compacta > span,
+.dark [data-tom-card="azul"] > summary .p6-previa-compacta > span {
+  background: #172554;
+}

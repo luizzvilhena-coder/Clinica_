@@ -1,4 +1,5 @@
 'use client'
+import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 
 import type { LeitoState } from '@/lib/uti'
@@ -222,6 +223,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <ResumoSuportes s={s}/>
    <section className="p6-vitals-summary flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-w-0 grid-cols-2 gap-1.5">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
@@ -236,6 +238,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
    <CartaoLaboratorio s={s}/>
+   <ResumoGasometria s={s} className="shrink-0 rounded-md border bg-background p-2"/>
    <CartaoCulturas s={s}/>
    <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
@@ -244,6 +247,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <ResumoSuportes s={s}/>
    <section className="p6-vitals-summary flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
     <div className="grid min-w-0 grid-cols-2 gap-1.5">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
@@ -258,6 +262,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
     <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
    </section>
    <CartaoLaboratorio mobile s={s}/>
+   <ResumoGasometria s={s} className="shrink-0 rounded-md border bg-background p-2"/>
    <CartaoCulturas mobile s={s}/>
    <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}

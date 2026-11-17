@@ -1,4 +1,6 @@
 'use client'
+import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
+import { ResumoGasometria } from './cartoes-resumo-clinico'
 import { leitoTemDados } from '@/lib/leito-tem-dados'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { setorTemPrescricaoP6, gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6, setores, setorP6 } from '@/lib/setores-p6'
@@ -107,12 +109,15 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
   useEffect(()=>{
     if(window.matchMedia('(pointer: fine)').matches)campoRef.current?.focus()
   },[])
+  const gasometriaPesquisa = previaGasometria(estadosLeitos[leitoAtivo ?? leitoSelecionado ?? 1])
   const resultadosPesquisaTopico = (() => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
     const permitido=(id:string)=>setor==='Pediatria'?id!=='saps3':id!=='pediatria'
     const prioritarios=BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id))
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
-    const candidatos=[...prioritarios,...BUSCA_TOPICOS_P6.filter(item=>!BUSCA_PRIORITARIOS_P6.some(id=>id===item.id))]
+    const gasometria=gasometriaPesquisa?BUSCA_TOPICOS_P6.find(item=>item.id==='gasometria'):undefined
+    const primeiros=gasometria?[gasometria,...prioritarios]:prioritarios
+    const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!primeiros.some(primeiro=>primeiro.id===item.id))]
       .filter(item=>permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)) && (!(item.id==='culturas') || window.matchMedia('(max-width: 1023px)').matches))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()
@@ -131,7 +136,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
     <div className="p6-shortcut-panel p6-search-shortcut fixed left-1/2 z-[9999] flex w-[min(96vw,640px)] min-h-0 flex-col overflow-hidden rounded-xl border-2 border-primary/40 bg-card p-3 shadow-2xl" style={{top:"50%",height:"min(78dvh, 780px)",maxHeight:"calc(100dvh - 2rem)",transform:"translate(-50%, -50%)","--p6-shortcut-font":`${Math.round(14*escala/100)}px`,"--p6-shortcut-title":`${Math.round(16*escala/100)}px`} as CSSProperties}>
           <div className="mb-2 flex items-center gap-1"><button type="button" aria-label="Leito anterior na pesquisa" onClick={()=>{const n=((leitoAtivo??leitoSelecionado??1)+LEITOS.length-2)%LEITOS.length+1;onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">←</button><nav aria-label="Selecionar leito da pesquisa" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">{LEITOS.map(n=><button type="button" key={n} aria-pressed={leitoAtivo===n} onClick={()=>{onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className={`min-w-[95px] shrink-0 rounded border px-2 py-1 text-left text-[11px] ${leitoAtivo===n?"border-primary bg-primary text-primary-foreground":"bg-background"}`}><b className="block">Leito {rotuloLeitoP6(setor,n)}</b><span className="block truncate">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||"Livre"}</span></button>)}</nav><button type="button" aria-label="Próximo leito na pesquisa" onClick={()=>{const n=((leitoAtivo??leitoSelecionado??1)%LEITOS.length)+1;onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">→</button></div><div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" ref={campoRef} autoComplete="off" value={pesquisaTopico} onChange={e=>{setPesquisaTopico(e.target.value);setPesquisaIndice(0)}} onKeyDown={e=>{if(e.nativeEvent.isComposing)return;if(e.key==='Escape'){onClose()}else if(e.key==='ArrowLeft'&&!pesquisaTopico){e.preventDefault();const n=((leitoAtivo??leitoSelecionado??1)+LEITOS.length-2)%LEITOS.length+1;onLeito(n)}else if(e.key==='ArrowRight'&&!pesquisaTopico){e.preventDefault();const n=((leitoAtivo??leitoSelecionado??1)%LEITOS.length)+1;onLeito(n)}else if(e.key==='ArrowDown'){e.preventDefault();setPesquisaIndice(i=>resultadosPesquisaTopico.length?Math.min(i+1,resultadosPesquisaTopico.length-1):0)}else if(e.key==='ArrowUp'){e.preventDefault();setPesquisaIndice(i=>Math.max(i-1,0))}else if(e.key==='Enter'&&resultadosPesquisaTopico[pesquisaIndice]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[pesquisaIndice].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{onClose()}} className="rounded-md border px-2 py-1">×</button></div>
           <p className="mt-1.5 text-[11px] leading-tight text-muted-foreground">Selecione o paciente acima. ←/→ alterna leitos; ↑/↓ escolhe o tópico.</p>
-          <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} data-p6-resultado-ativo={index===pesquisaIndice} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}>{item.label}</button>)}</div>
+          <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} data-p6-resultado-ativo={index===pesquisaIndice} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}><span className="min-w-0">{item.label}{item.id==='gasometria'&&gasometriaPesquisa&&<span className="mt-0.5 block break-words text-xs font-normal tabular-nums">{gasometriaPesquisa}</span>}</span></button>)}</div>
           <p className="mt-2 text-[10px] text-muted-foreground">←/→ leitos · ↑/↓ tópicos · Enter abre · Esc fecha</p>
         </div>,
     document.body
@@ -204,10 +209,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const valores=ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,8).map(key=>String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs]);const extras=(labs.outrosExames||[]).slice(0,4).map(x=>x.nome+' '+x.valor);const coleta=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;return valores.length||extras.length?[{label:[coleta?dataAtbP6(coleta):'',...valores,...extras].filter(Boolean).join(' | '),kind:'laboratorio' as const}]:[]
  }
  if(id==='17')return (s.examesImagem||[]).filter(x=>x?.tipo?.trim()||x?.laudo?.trim()).slice(-4).map(x=>({label:[x.tipo||'Imagem',x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'imagem' as const}))
- if(id==='11'){
-  const atuais=(s.avaliacoesEspecialistasP6||[]).filter(x=>x.especialidade?.trim()).slice(-4)
-  return atuais.map(x=>({label:[x.especialidade,x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'especialista' as const}))
- }
+ if(id==='11')return previasEspecialistas(s).map(label=>({label,kind:'especialista' as const}))
  if(id==='12'){
   const auto=computeAutoProblems(s)
   const compactar=(item:typeof PROBLEMAS[number],detalhe:string)=>{
@@ -267,18 +269,9 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const label=vm?`Ventilação mecânica · ${via}${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Interface==='tqt'?`Traqueostomia · suporte de O₂${s.o2Litros?.trim()?' · '+s.o2Litros+' L/min':''}`:s.o2Litros?.trim()&&['MNR','Cateter Nasal','Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?`${via} · suporte de O₂ · ${s.o2Litros} L/min${s.o2FiO2&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?` · FiO₂ ${s.o2FiO2}%`:''}`:via
   return [{label,kind:'oxigenio' as const}]
  }
- if(id==='6'){
-  const itens:BadgeClinicaP6[]=[]
-  if(s.dietaVia?.trim())itens.push({label:s.dietaVia.trim(),kind:'dieta'})
-  const hidratacao=s.hidroVia==='oral_gavagem'?'Hidratação oral':s.hidroVia==='venosa'?'Hidratação venosa':s.hidroVia==='ambas'?'Hidratação mista':''
-  if(hidratacao)itens.push({label:hidratacao,kind:'dieta'})
-  return itens
- }
- if(id==='9')return [{label:s.tevSim?'TEV ☑️':'TEV ✖',kind:s.tevSim?'profilaxiaSim' as const:'profilaxiaNao' as const},{label:s.lamgSim?'LAMG ☑️':'LAMG ✖',kind:s.lamgSim?'profilaxiaSim' as const:'profilaxiaNao' as const}]
- if(id==='21'){
-  const atuais=(s.atbs||[]).filter(x=>!!x.nome?.trim()).map(x=>({label:[x.nome.trim(),dataAtbP6(x.data)].filter(Boolean).join(' · '),kind:'atb' as const}))
-  return atuais
- }
+ if(id==='6')return previaDieta(s).map(label=>({label,kind:'dieta' as const}))
+ if(id==='9')return previaProfilaxias(s).map(label=>({label,kind:label.endsWith('+')?'profilaxiaSim' as const:'profilaxiaNao' as const}))
+ if(id==='21')return previaAntibioticosAtuais(s).map(label=>({label,kind:'atb' as const}))
  return []
 }
 
@@ -1220,6 +1213,7 @@ export function Painel({ setor }: { setor: string }) {
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="p6-resumo-vitals-values mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>DU</b> {resumo.svdDebito?`${resumo.svdDebito} ml${resumo.p6Integracoes?.diureseHoras?` / ${resumo.p6Integracoes.diureseHoras}h`:''}`:resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}{resumo.confirmacoes?.hd&&resumo.hdSim&&<span> · <b>HD</b> {resumo.hdTxt?.trim()||'Sim'}</span>}{resumo.confirmacoes?.evac&&<span> · <b>Evac</b> {resumo.evac==='sim'?'✓ '+(resumo.evacAspecto||''):(resumo.evac==='nao'?'✕ '+(resumo.evacUltima||''):'—')}</span>}</p></div>
               <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-1 flex flex-wrap gap-x-0.5 gap-y-0.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>!['vcm','hcm','chcm','rdw','vpm','pdw','hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','reticulocitos'].includes(key)&&(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key} className="inline-flex items-center gap-0.5 border-r border-border/60 pr-1 last:border-0 last:pr-0">{key==='sorologias'?values[key]:`${label} ${values[key]}`} <b className={trend==='up'?'ml-0.5 text-xs font-semibold leading-none text-emerald-600 dark:text-emerald-400':trend==='down'?'ml-0.5 text-xs font-semibold leading-none text-red-600 dark:text-red-400':'ml-0.5 text-xs font-medium leading-none text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p></div>
+                <ResumoGasometria s={resumo} className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"/>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4">
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas ativos</b>
                   <div className="p6-resumo-problems mt-1 space-y-0.5 text-xs lg:text-sm">

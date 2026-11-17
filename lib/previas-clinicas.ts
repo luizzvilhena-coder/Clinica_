@@ -1,0 +1,91 @@
+import { separarGasometrias } from './gasometria'
+import { parseLabText } from './lab-history'
+import type { LeitoState } from './uti'
+
+const camposGasometria = [
+  ['ph', 'pH', 'ph'],
+  ['pco2', 'PCO₂', 'pco2'],
+  ['po2', 'PO₂', 'po2'],
+  ['hco3', 'HCO₃⁻', 'bicarbonato'],
+  ['be', 'BE', 'baseExcess'],
+] as const
+
+type Coleta = { data: string; tipo?: string; valores: Partial<LeitoState['gaso']> }
+
+function formatarData(data?: string) {
+  return data?.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, '$3/$2/$1') || ''
+}
+
+export function previaGasometria(s?: LeitoState) {
+  if (!s) return ''
+  const laboratorios = (s.labHistory || []).filter(lab => lab?.date).sort((a,b) => b.date.localeCompare(a.date))
+  const coletas: Coleta[] = []
+  for (const coleta of [...(s.gasometriasP6 || [])].reverse()) coletas.push(coleta)
+  if (s.gaso) coletas.push({ data: s.gasometriaAtualP6?.data || '', tipo: s.gasometriaAtualP6?.tipo, valores: s.gaso })
+  for (const lab of laboratorios) {
+    const gasometrias = separarGasometrias(lab.text || '', Number(lab.date.slice(0,4)) || undefined).gasometrias
+    for (const coleta of gasometrias.reverse()) coletas.push({ ...coleta, data: coleta.data || lab.date })
+    if (gasometrias.length) continue
+    const valoresLab = { ...parseLabText(lab.text || ''), ...lab.values }
+    // Bicarbonato isolado também pode pertencer à bioquímica.
+    if (!(valoresLab.ph || valoresLab.pco2 || valoresLab.po2 || valoresLab.baseExcess)) continue
+    coletas.push({
+      data: lab.date,
+      valores: Object.fromEntries(camposGasometria.map(([campo,,chave]) => [campo,valoresLab[chave]])),
+    })
+  }
+  const comValores = (coleta: Coleta) => camposGasometria.some(([campo]) => coleta.valores?.[campo]?.trim())
+  const candidatas = coletas.filter(comValores)
+  const ultimaDataLab = laboratorios[0]?.date
+  const escolhida = (ultimaDataLab && candidatas.find(coleta => coleta.data === ultimaDataLab))
+    || candidatas.sort((a,b) => b.data.localeCompare(a.data))[0]
+  if (!escolhida) return ''
+  const medidas = camposGasometria.flatMap(([campo,rotulo]) => {
+    const valor = escolhida.valores[campo]?.trim()
+    return valor ? [rotulo + ' ' + valor] : []
+  })
+  return [formatarData(escolhida.data), escolhida.tipo, ...medidas].filter(Boolean).join(' · ')
+}
+
+export function previasEspecialistas(s: LeitoState) {
+  const legadas = Object.entries(s.avaliacaoPreviaEspecialistas || {})
+    .filter(([,avaliado]) => avaliado)
+    .map(([especialidade]) => ({ especialidade, data: s.avaliacaoPreviaDetalhes?.[especialidade]?.data }))
+  const registros = [...(s.avaliacoesEspecialistasP6 || []), ...legadas]
+    .filter(registro => registro.especialidade?.trim())
+    .sort((a,b) => chaveData(b.data).localeCompare(chaveData(a.data)))
+  const unicas = new Map<string,string>()
+  for (const { especialidade, data } of registros) {
+    const nome = especialidade.trim().replace(/\s+/g, ' ')
+    const chave = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
+    if (!unicas.has(chave)) unicas.set(chave, [nome, formatarData(data)].filter(Boolean).join(' — '))
+  }
+  return [...unicas.values()]
+}
+
+function chaveData(data = '') {
+  return data.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1')
+}
+
+export function previaDieta(s: LeitoState) {
+  const hidratacao = {
+    venosa: 'Hidratação venosa',
+    oral_gavagem: 'Hidratação oral/gavagem',
+    ambas: 'Hidratação mista',
+    '': '',
+  }[s.hidroVia]
+  const dieta = [s.dietaVia?.trim(), s.dietaTipo?.trim()].filter(Boolean).join(' · ')
+  return [dieta, hidratacao].filter(Boolean)
+}
+
+export function previaProfilaxias(s: LeitoState) {
+  return [s.tevSim ? 'TEV +' : 'TEV ×', s.lamgSim ? 'LAMG +' : 'LAMG ×']
+}
+
+export function previaAntibioticosAtuais(s: LeitoState) {
+  if (s.confirmacoes?.atb && !s.atbSim) return []
+  return (s.atbs || []).flatMap(item => {
+    const nome = item.nome?.split(' — ')[0].trim()
+    return nome ? [[nome, formatarData(item.data)].filter(Boolean).join(' — ')] : []
+  })
+}
