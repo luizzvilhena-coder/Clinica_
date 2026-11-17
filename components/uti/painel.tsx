@@ -987,6 +987,14 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile > details[data-topico-leito][open] > summary{color:inherit!important;background:transparent!important}
             .p6-grupos-mobile > details[data-topico-leito][open] > summary .p6-topic-label{color:inherit!important}
             .p6-grupo-cabecalho{display:flex;align-items:center;gap:.5rem}
+            .p6-grupos-mobile > details[data-topico-leito] > summary,
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:.5rem!important;text-align:left!important;min-height:3rem!important;padding:.75rem!important}
+            .p6-grupos-mobile > details[data-topico-leito] > summary > .p6-topic-topline,
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho > .p6-topic-topline{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex:1!important;min-width:0!important;text-align:left!important;margin:0!important}
+            .p6-grupos-mobile > details[data-topico-leito] > summary .p6-topic-label,
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho .p6-topic-label{font-size:1.12rem!important;font-weight:600!important;text-align:left!important;justify-content:flex-start!important;margin-inline:0!important}
+            .p6-grupos-mobile > details[data-topico-leito] > summary .p6-topic-number{font-size:.75rem!important;min-width:1.75rem;margin-right:.5rem;padding:.125rem .375rem;border-radius:.25rem;background:rgb(59 130 246 / .1)}
+
             .p6-grupo-cabecalho > .p6-topic-topline{flex:1;min-width:0}
             .p6-grupo-subtopicos{display:none}
             .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos,
