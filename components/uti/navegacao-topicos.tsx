@@ -78,7 +78,14 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
         aria-current={ativo === item.id ? 'true' : undefined}
         aria-expanded={grupo ? expandido : undefined}
         aria-controls={grupo ? filhosId : undefined}
-        onClick={() => grupo ? alternarGrupo(item.id) : abrir(item.id)}>
+        onClick={evento => {
+          if((evento.target as Element).closest('[data-p6-previa-copiavel]')){
+            evento.preventDefault()
+            return
+          }
+          if(grupo)alternarGrupo(item.id)
+          else abrir(item.id)
+        }}>
         <item.Icone aria-hidden="true" className="size-4 shrink-0 text-primary"/>
         <span className="min-w-0 flex-1">
           {item.nome}

@@ -1,4 +1,5 @@
 'use client'
+import { useHistoricoCards } from './historico-cards'
 import { PreviasCompactas } from './cartoes-resumo-clinico'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { setorTemPrescricaoP6, numeroFisicoLeito, rotaSetor, rotuloLeitoP6, setorP6 } from '@/lib/setores-p6'
@@ -141,6 +142,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const [localOpen, setLocalOpen] = useState(false)
   const open = active ?? localOpen
   const rootRef = useRef<HTMLElement | null>(null)
+  useHistoricoCards(rootRef, open, numero)
   function botaoRetrairTopico() {
     return <button type="button" className="p6-card-retrair" onClick={evento => {
       const topico = evento.currentTarget.closest<HTMLDetailsElement>('details[data-topico-leito]')
@@ -177,7 +179,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const toggle = () => active === undefined ? setLocalOpen((o) => !o) : onToggle?.(numero)
   const previaCompacta=(id:string)=><PreviasCompactas itens={mobileTopicSummaries?.[id]||[]}/>
   const mobileBadges=(id:string)=>{const items=mobileTopicSummaries?.[id]||[];const colors:Record<string,string>={sedacao:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100',dva:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100',dispositivos:'border-yellow-300 bg-yellow-100 text-yellow-950 dark:border-yellow-700 dark:bg-yellow-950/70 dark:text-yellow-100',dieta:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',atb:'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',oxigenio:'border-cyan-300 bg-cyan-100 text-cyan-950 dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100',
- controles:'border-rose-300 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-100', laboratorio:'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100', imagem:'border-sky-300 bg-sky-100 text-sky-950 dark:border-sky-700 dark:bg-sky-950/70 dark:text-sky-100', especialista:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100', problema:'border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100', pendencia:'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100', prescricao:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100'};return items.length?<span className="ml-2 inline-flex max-w-full flex-wrap gap-1 align-middle lg:hidden">{items.map((item,i)=><span key={id+'-mobile-summary-'+i} className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${colors[item.kind]||'border-primary/30 bg-primary/10 text-primary'}`}>{item.label}</span>)}</span>:<span className="ml-2 text-xs font-normal italic text-muted-foreground lg:hidden">Aguardando...</span>}
+ controles:'border-rose-300 bg-rose-100 text-rose-950 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-100', laboratorio:'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100', imagem:'border-sky-300 bg-sky-100 text-sky-950 dark:border-sky-700 dark:bg-sky-950/70 dark:text-sky-100', especialista:'border-violet-300 bg-violet-100 text-violet-950 dark:border-violet-700 dark:bg-violet-950/70 dark:text-violet-100', problema:'border-orange-300 bg-orange-100 text-orange-950 dark:border-orange-700 dark:bg-orange-950/70 dark:text-orange-100', pendencia:'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100', prescricao:'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100',saps:'border-primary/30 bg-primary/10 text-primary dark:border-primary/50 dark:bg-primary/20 dark:text-primary-foreground',profilaxiaSim:'border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100',profilaxiaNao:'border-red-300 bg-red-100 text-red-950 dark:border-red-700 dark:bg-red-950/70 dark:text-red-100'};return items.length?<span data-p6-previa-copiavel className="ml-2 inline-flex max-w-full flex-wrap gap-1 align-middle lg:hidden">{items.map((item,i)=><span key={id+'-mobile-summary-'+i} className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${colors[item.kind]||'border-primary/30 bg-primary/10 text-primary'}`}>{item.label}</span>)}</span>:<span className="ml-2 text-xs font-normal italic text-muted-foreground lg:hidden">Aguardando...</span>}
   const closeCascade = useCallback(() => {
     if (!open) return
     if (seletorTopicos) { setSeletorTopicos(false); return }
@@ -1015,6 +1017,11 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
+          if(target.closest('[data-p6-previa-copiavel]')){
+            evento.preventDefault()
+            evento.stopPropagation()
+            return
+          }
           const grid = evento.currentTarget
           const grupo = target.closest<HTMLButtonElement>('button.p6-grupo-cabecalho')
           if (grupo) {

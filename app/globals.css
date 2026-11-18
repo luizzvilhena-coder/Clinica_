@@ -1463,3 +1463,10 @@ html[data-p6-dispositivo="tablet"] .p6-leito-heading:not(.p6-leito-heading-activ
     overflow-wrap: anywhere;
   }
 }
+
+[data-p6-previa-copiavel], [data-p6-previa-copiavel] * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+  cursor: text;
+}
