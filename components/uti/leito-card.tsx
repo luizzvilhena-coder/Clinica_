@@ -437,7 +437,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       }catch(e){if(!cancelled){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
     }
     void pull()
-    const poll=window.setInterval(()=>{void pull()},1500)
+    const poll=window.setInterval(()=>{if(document.visibilityState==='visible')void pull()},12000)
     const onFocus=()=>{void pull()}
     window.addEventListener('focus',onFocus)
     document.addEventListener('visibilitychange',onFocus)
@@ -526,27 +526,44 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     }finally{
       sendingRef.current=false
       // Reagendar imediatamente só se houve uma nova edição durante a requisição.
-      // Falhas comuns aguardam o intervalo de 4 s, evitando um loop de PUTs.
+      // Falhas comuns aguardam a próxima tentativa automática.
       if(dirtyRef.current && seq!==editSeqRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
     }
   },[numero,hospital,hoje,turno,setor])
 
   useEffect(()=>{
     if(savedAt===null||modifiedAt===0)return
-    try{
-      saveLeito(numero,s,savedAt,setor)
-      localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(modifiedAt))
-    }catch{}
-    if(!dirtyRef.current)return
-    const timer=window.setTimeout(()=>{void sincronizarLeito()},500)
-    return()=>window.clearTimeout(timer)
-  },[numero,s,savedAt,modifiedAt,sincronizarLeito])
+    const persistirLocal=()=>{
+      try{
+        saveLeito(numero,stateRef.current,savedAt,setor)
+        localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(modifiedAt))
+      }catch{}
+    }
+    const localTimer=window.setTimeout(persistirLocal,300)
+    const aoSair=()=>{persistirLocal()}
+    const aoOcultar=()=>{if(document.visibilityState==='hidden')persistirLocal()}
+    window.addEventListener('pagehide',aoSair)
+    document.addEventListener('visibilitychange',aoOcultar)
+    const remotoTimer=dirtyRef.current?window.setTimeout(()=>{void sincronizarLeito()},3000):undefined
+    return()=>{
+      window.clearTimeout(localTimer)
+      window.clearTimeout(remotoTimer)
+      window.removeEventListener('pagehide',aoSair)
+      document.removeEventListener('visibilitychange',aoOcultar)
+    }
+  },[numero,s,savedAt,modifiedAt,sincronizarLeito,setor])
+
+  useEffect(()=>{
+    return ()=>{
+      if(dirtyRef.current)saveLeito(numero,stateRef.current,Date.now(),setor)
+    }
+  },[numero,setor])
 
   useEffect(()=>{
     if(!dirtyRef.current)return
     const retry=window.setInterval(()=>{
       if(dirtyRef.current&&!sendingRef.current)void sincronizarLeito()
-    },4000)
+    },15000)
     return()=>window.clearInterval(retry)
   },[numero,modifiedAt,savedAt,sincronizarLeito])
 
@@ -555,7 +572,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
     const limite=Date.now()+21000
     while(Date.now()<limite){
       if(dirtyRef.current && readyRef.current && !sendingRef.current)
-        setModifiedAt(prev=>Math.max(Date.now(),prev+1))
+        await sincronizarLeito()
       if(readyRef.current && !dirtyRef.current && !sendingRef.current){
         try{
           const response=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
@@ -580,10 +597,16 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
       await new Promise<void>(resolve=>window.setTimeout(resolve,650))
     }
     return false
-  },[numero,savedAt,hospital,hoje,turno,setor])
+  },[numero,savedAt,hospital,hoje,turno,setor,sincronizarLeito])
 
 
-  useEffect(()=>{if(!readyRef.current&&!dirtyRef.current)return;window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:s,salvoEm:savedAt}}))},[numero,s,savedAt])
+  useEffect(()=>{
+    if(!readyRef.current&&!dirtyRef.current)return
+    const timer=window.setTimeout(()=>window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{
+      detail:{numero,dados:stateRef.current,salvoEm:savedAt}
+    })),200)
+    return()=>window.clearTimeout(timer)
+  },[numero,s,savedAt])
   const clear = useCallback(async () => {
     if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
     if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
