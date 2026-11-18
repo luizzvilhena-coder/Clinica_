@@ -1,41 +1,71 @@
 'use client'
-import {useEffect,useState} from 'react'
-import type {DocumentoEvolucoesEditaveis} from '@/lib/abrir-evolucoes-editaveis'
+import {useEffect,useRef,useState} from 'react'
+import {abrirUltimaEvolucaoEditavel,buscarCopiasLocaisEvolucoes,consultarUltimasEvolucoes,salvarUltimasEvolucoes} from '@/lib/abrir-evolucoes-editaveis'
+import {documentoEvolucoesValido,setorDocumentoEvolucoes,type DocumentoEvolucoesEditaveis} from '@/lib/documento-evolucoes'
 import {baixarEvolucoesPorLeitoPdf} from '@/lib/pdf-evolucoes-por-leito'
 
 export default function EvolucoesEditaveisPage(){
  const [doc,setDoc]=useState<DocumentoEvolucoesEditaveis|null>(null)
- const [chave,setChave]=useState(''),[status,setStatus]=useState(''),[gerando,setGerando]=useState(false)
+ const [chave,setChave]=useState(''),[setor,setSetor]=useState('UTI'),[status,setStatus]=useState(''),[ocupado,setOcupado]=useState(false)
+ const [copias,setCopias]=useState<ReturnType<typeof buscarCopiasLocaisEvolucoes>>([])
+ const revisaoRef=useRef<number|null>(null),edicaoRef=useRef(0),ocupadoRef=useRef(false)
  useEffect(()=>{
-  const key=new URLSearchParams(window.location.search).get('chave')||''
-  if(!key.startsWith('p6-evolucoes-editaveis-')){setStatus('Abra as evoluções pelo botão da área premium.');return}
-  setChave(key)
-  try{
-   const raw=localStorage.getItem(key),dados=raw?JSON.parse(raw):null
-   if(!dados||typeof dados.titulo!=='string'||typeof dados.arquivo!=='string'||!Array.isArray(dados.secoes)||!dados.secoes.length||!dados.secoes.every((s:{titulo?:unknown;texto?:unknown})=>s&&typeof s.titulo==='string'&&typeof s.texto==='string'))throw Error()
-   setDoc(dados)
-  }catch{setStatus('Não foi possível abrir esta cópia. Gere novamente pelo painel.')}
+  let ativo=true
+  const iniciar=async()=>{
+   const params=new URLSearchParams(window.location.search),key=params.get('chave')||''
+   let contexto=params.get('setor')||'UTI',semente:DocumentoEvolucoesEditaveis|null=null
+   if(key.startsWith('p6-evolucoes-editaveis-')){
+    try{const dado=JSON.parse(localStorage.getItem(key)||'null');if(documentoEvolucoesValido(dado)){semente=dado;contexto=params.get('setor')||setorDocumentoEvolucoes(dado);setDoc(dado);setChave(key)}}catch{}
+   }
+   setSetor(contexto)
+   try{
+    const ultima=await consultarUltimasEvolucoes(contexto)
+    if(!ativo)return
+    revisaoRef.current=ultima.revisao
+    if(semente)return
+    if(ultima.documento){
+     setDoc(ultima.documento);setStatus('Última edição salva'+(ultima.atualizado_em?' em '+new Date(ultima.atualizado_em).toLocaleString('pt-BR'):'')+' carregada. Você pode continuar editando.')
+     const novaChave='p6-evolucoes-editaveis-recuperada-'+encodeURIComponent(contexto);setChave(novaChave)
+     try{localStorage.setItem(novaChave,JSON.stringify(ultima.documento))}catch{}
+    }else{
+     const locais=buscarCopiasLocaisEvolucoes(contexto);setCopias(locais)
+     setStatus(locais.length?'Não há edição salva no banco ainda. Você pode recuperar uma cópia deste navegador abaixo.':'Nenhuma edição salva ainda. Gere as evoluções na área premium e clique em Salvar alterações.')
+    }
+   }catch(e){if(ativo){setStatus((e instanceof Error?e.message:'Não foi possível carregar a última edição.')+(semente?' Sua cópia continua aberta.':''));if(!semente)setCopias(buscarCopiasLocaisEvolucoes(contexto))}}
+  }
+  void iniciar()
+  return()=>{ativo=false}
  },[])
- const alterar=(proximo:DocumentoEvolucoesEditaveis)=>{setDoc(proximo);setStatus('Alterações não salvas')}
- const salvar=()=>{
+ const alterar=(proximo:DocumentoEvolucoesEditaveis)=>{edicaoRef.current++;setDoc(proximo);setStatus('Alterações não salvas')}
+ const salvar=async()=>{
   if(!doc)return false
-  try{localStorage.setItem(chave,JSON.stringify(doc));setStatus('Alterações salvas neste navegador.');return true}
-  catch{setStatus('Não foi possível salvar a cópia neste navegador.');return false}
+  const snapshot={...doc,setor},edicao=edicaoRef.current
+  try{localStorage.setItem(chave,JSON.stringify(snapshot))}catch{}
+  try{
+   if(revisaoRef.current===null)revisaoRef.current=(await consultarUltimasEvolucoes(setor)).revisao
+   const resultado=await salvarUltimasEvolucoes(setor,snapshot,revisaoRef.current)
+   revisaoRef.current=resultado.revisao
+   setStatus(edicao===edicaoRef.current?'Última edição salva. Disponível para reabrir e editar também em outro dispositivo.':'Edição anterior salva. Há novas alterações nesta tela para salvar.')
+   return true
+  }catch(e){setStatus((e instanceof Error?e.message:'Não foi possível salvar no banco.')+' A edição continua nesta tela; não foi confirmada como última salva.');return false}
  }
- const pdf=async()=>{
-  if(!doc||gerando)return
-  setGerando(true)
-  const salvo=salvar()
-  try{await baixarEvolucoesPorLeitoPdf(doc);setStatus(salvo?'Cópia salva e PDF editável gerado.':'PDF editável gerado. A cópia não pôde ser salva neste navegador.')}
-  catch{setStatus('Não foi possível gerar o PDF. Suas edições continuam nesta tela.')}
-  finally{setGerando(false)}
+ const executar=async(gerarPdf=false)=>{
+  if(!doc||ocupadoRef.current)return
+  ocupadoRef.current=true;setOcupado(true)
+  const edicaoAoGerar=edicaoRef.current
+  try{
+   const confirmado=await salvar()
+   if(gerarPdf){await baixarEvolucoesPorLeitoPdf(doc);if(confirmado)setStatus(edicaoAoGerar===edicaoRef.current?'Última edição salva e PDF editável gerado.':'PDF gerado com a edição salva. Há novas alterações nesta tela para salvar.')}
+  }catch{setStatus('Não foi possível gerar o PDF. Suas edições continuam nesta tela.')}
+  finally{ocupadoRef.current=false;setOcupado(false)}
  }
- if(!doc)return <main className="p-6">{status||'Abrindo evoluções…'}</main>
+ if(!doc)return <main className="p-6"><p role="status">{status||'Abrindo evoluções…'}</p>{copias.length>0&&<div className="mt-4 space-y-2"><p className="text-sm">Cópias locais anteriores — escolha a que deseja recuperar e depois salve.</p>{copias.map((c,i)=><button key={c.chave} type="button" onClick={()=>{setDoc(c.documento);setChave(c.chave);setStatus('Cópia local recuperada. Clique em Salvar alterações para deixá-la disponível como última salva.')}} className="block rounded border p-3 text-left text-sm">Recuperar cópia {i+1}: {c.documento.titulo}</button>)}</div>}</main>
  return <main className="min-h-dvh bg-slate-100 p-3 text-slate-900">
   <header className="sticky top-0 z-10 mx-auto mb-3 flex max-w-4xl flex-wrap items-center gap-2 rounded-lg bg-white p-3 shadow">
    <strong className="mr-auto">EVOLUÇÕES POR LEITO — EDITÁVEL</strong>
-   <button type="button" onClick={salvar} className="rounded border px-3 py-2 text-sm font-semibold">Salvar alterações</button>
-   <button type="button" onClick={()=>void pdf()} disabled={gerando} className="rounded bg-blue-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{gerando?'Gerando…':'Salvar e gerar PDF editável'}</button>
+   <button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="rounded border px-3 py-2 text-sm font-semibold">Abrir última edição salva</button>
+   <button type="button" onClick={()=>void executar()} disabled={ocupado} className="rounded border px-3 py-2 text-sm font-semibold disabled:opacity-50">{ocupado?'Salvando…':'Salvar alterações'}</button>
+   <button type="button" onClick={()=>void executar(true)} disabled={ocupado} className="rounded bg-blue-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Salvar e gerar PDF editável</button>
    <p role="status" className="w-full text-xs">{status}</p>
   </header>
   <div className="mx-auto max-w-4xl space-y-3">
@@ -44,7 +74,7 @@ export default function EvolucoesEditaveisPage(){
     <input aria-label={`Identificação da evolução ${i+1}`} value={secao.titulo} onChange={event=>alterar({...doc,secoes:doc.secoes.map((s,j)=>j===i?{...s,titulo:event.target.value}:s)})} className="mb-2 w-full rounded bg-blue-50 p-2 font-bold"/>
     <textarea aria-label={`Texto da evolução ${i+1}`} value={secao.texto} onChange={event=>alterar({...doc,secoes:doc.secoes.map((s,j)=>j===i?{...s,texto:event.target.value}:s)})} rows={12} className="w-full resize-y rounded border p-3 text-sm leading-relaxed"/>
    </section>)}
-   <p className="pb-4 text-xs text-slate-600">Edição desta cópia. Os prontuários dos leitos permanecem preservados.</p>
+   <p className="pb-4 text-xs text-slate-600">Use Salvar alterações para recuperar esta edição depois. A cópia editável é salva separadamente dos prontuários dos leitos.</p>
   </div>
  </main>
 }

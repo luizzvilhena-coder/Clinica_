@@ -5,7 +5,7 @@ import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, infusaoAtiva, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
-import { abrirEvolucoesEditaveis } from '@/lib/abrir-evolucoes-editaveis'
+import { abrirEvolucoesEditaveis, abrirUltimaEvolucaoEditavel } from '@/lib/abrir-evolucoes-editaveis'
 
 function esc(value: string) {
   return String(value || '').replace(/[&<>"']/g, (char) => {
@@ -256,12 +256,13 @@ export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }:
       return {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
     }).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
-    abrirEvolucoesEditaveis('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO'),sections)
+    abrirEvolucoesEditaveis('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO'),sections,setor)
   }
 
   if (!premium) return null
 
   return (
+    <div className="flex flex-wrap gap-2">
     <button
       type="button"
       onClick={gerar}
@@ -270,6 +271,8 @@ export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }:
       <FileDown className="size-4" />
       PDF de evoluções por leito
     </button>
+    <button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="min-h-11 rounded-md border border-primary/40 px-3 py-2 text-sm font-semibold text-primary">Abrir última edição salva</button>
+    </div>
   )
 }
 
