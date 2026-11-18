@@ -5,6 +5,7 @@ import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, infusaoAtiva, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadTextPdf } from '@/lib/pdf-download'
+import { abrirEvolucoesEditaveis } from '@/lib/abrir-evolucoes-editaveis'
 
 function esc(value: string) {
   return String(value || '').replace(/[&<>"']/g, (char) => {
@@ -255,7 +256,7 @@ export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }:
       return {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
     }).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
-    downloadTextPdf('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO'),sections)
+    abrirEvolucoesEditaveis('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO'),sections)
   }
 
   if (!premium) return null
