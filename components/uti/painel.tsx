@@ -587,7 +587,7 @@ export function Painel({ setor }: { setor: string }) {
           const next= painelMudou ? {} : {...prev}
           for(const row of linhasLeitos){
             if(!painelMudou&&revisaoLeitoRef.current[row.numero]>revisaoAoIniciar)continue
-            if(Number.isInteger(row.numero)&&row.dados&&typeof row.dados==='object'&&Object.keys(row.dados).length>0)next[row.numero]=row.dados
+            if(Number.isInteger(row.numero)){if(row.dados&&typeof row.dados==='object'&&Object.keys(row.dados).length>0)next[row.numero]=row.dados;else delete next[row.numero]}
           }
           return next
         })

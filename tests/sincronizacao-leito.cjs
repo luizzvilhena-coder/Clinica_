@@ -1,0 +1,107 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ts=require('typescript');
+const compile=(src,name)=>ts.transpileModule(src,{fileName:name,reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+function load(repo,name){const src=fs.readFileSync(repo+'/lib/'+name+'.ts','utf8'),module={exports:{}};vm.runInNewContext(compile(src,name+'.ts'),{module,exports:module.exports,require:p=>load(repo,p.replace('./',''))});return module.exports;}
+const clone=x=>JSON.parse(JSON.stringify(x));
+const patient=(n='TESTE A')=>({nomeCompleto:n,dataNascimento:'1970-01-01',prontuario:n,diag:'Teste',fc:'80',pa:'120',saps3Justificativas:[],desfecho:{tipo:'Alta',data:'2026-11-18',hora:'12:00'}});
+const vazio=()=>({nomeCompleto:'',dataNascimento:'',prontuario:'',diag:'',fc:'',pa:'',saps3Justificativas:[],desfecho:{tipo:'',data:'',hora:''}});
+function harness(repo,db,local=db.dados){
+ const src=fs.readFileSync(repo+'/components/uti/leito-card.tsx','utf8');
+ const trecho=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
+ const effect=trecho('  useEffect(() => {\n    let cancelled=false','  const sincronizarLeito');
+ let script=trecho('  const receberSnapshot =','  useEffect(() => {\n    let cancelled=false')+effect+trecho('  const sincronizarLeito','\n  useEffect(()=>{\n    if(savedAt===null');
+ script+=trecho('  const clear =','  const update =')+trecho('  const update =','  useEffect(()=>{\n    const listener=');
+ // includes adicionarJustificativa, excludes unrelated component hooks
+ script+=trecho('  const confirmarSalvamento =','  const set =')+trecho('  const confirmarSaps=','  const arquivar=');
+ const state={dados:clone(local||vazio()),status:'',error:'',modified:0,savedAt:1,archived:[],puts:0,deletes:0};
+ const ref=x=>({current:x}),storage=new Map(),events={},effects=[];
+ const ctx={...load(repo,'sincronizacao-leito'),...load(repo,'mesclar-alteracoes-leito'),...load(repo,'confirmar-salvamento'),
+  stateRef:ref(state.dados),serverSnapshotRef:ref(clone(local||vazio())),versionRef:ref(db.versao),generationRef:ref(db.geracao),
+  readyRef:ref(true),dirtyRef:ref(false),sendingRef:ref(false),limpandoRef:ref(false),revisaoLimpezaRef:ref(0),cacheRestauradoRef:ref(false),recuperarSubstituindoRef:ref(false),editSeqRef:ref(0),retryRef:ref(0),
+  numero:1,setor:'UTI',hospital:'teste',hoje:'2026-11-18',turno:'Diurno',profissional:'Teste',savedAt:1,initialData:clone(local),
+  createLeito:vazio,normalizarLeito:d=>({...vazio(),...(d||{})}),reconcileProblems:(base,d)=>d,
+  useCallback:f=>f,useEffect:f=>effects.push(f),setState:d=>state.dados=d,
+  setSyncStatus:s=>state.status=s,setSyncErro:e=>state.error=e,setHistoricoErro:e=>state.error=e,setLimpezaAviso:e=>state.aviso=e,
+  setLimpando:()=>{},desfechoCompletoParaLimpeza:()=>true,
+  setSavedAt:x=>state.savedAt=typeof x==='function'?x(state.savedAt):x,setModifiedAt:x=>state.modified=typeof x==='function'?x(state.modified):x,
+  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+  saveLeito:(n,d,t)=>storage.set('dados',clone(d)),removeLeito:()=>storage.delete('dados'),
+  sincronizarCamposTexto:()=>{},rotaSetor:x=>x,listarHistorico:async()=>{},
+  document:{visibilityState:'visible',addEventListener:(e,f)=>events[e]=f,removeEventListener:()=>{}},
+  window:{setTimeout:f=>setTimeout(f,0),setInterval:f=>{events.poll=f;return 1},clearInterval:()=>{},addEventListener:(e,f)=>events[e]=f,removeEventListener:()=>{}},
+  sapsRequerJustificativa:()=>true,identidadeSaps:d=>d.nomeCompleto,perguntarSaps:async()=>({tipo:'justificar',registro:{id:'JUST-TESTE',texto:'Justificativa de teste'}}),abrirSapsDoLeito:()=>{},
+  URLSearchParams,Date,Blob,console,
+  fetch:async(url,opts={})=>{
+   const method=opts.method||'GET';
+   const response=(body,status=200)=>({ok:status===200,status,json:async()=>clone(body)});
+   if(method==='GET'){
+    const body=clone(db);
+    if(state.delayRead){const delay=state.delayRead;state.delayRead=null;await delay;}
+    return response(body);
+   }
+   if(method==='PUT'){
+    state.puts++;const b=JSON.parse(opts.body);
+    if(b.versao!==db.versao||b.geracao!==db.geracao)return response({error:'conflito'},409);
+    db.dados=b.dados;db.versao++;db.saved_at=Date.now();return response({ok:true,versao:db.versao,geracao:db.geracao});
+   }
+   if(method==='DELETE'){
+    state.deletes++;
+    if(state.onDelete){const fn=state.onDelete;state.onDelete=null;fn(db);}
+    const q=new URLSearchParams(url.split('?')[1]);
+    if(Number(q.get('versao'))!==db.versao)return response({error:'conflito'},409);
+    state.archived.push(clone(db.dados));db.dados=null;db.versao++;return response({ok:true,versao:db.versao,geracao:db.geracao});
+   }
+   throw Error('request inesperado');
+  },
+ };
+ vm.createContext(ctx);vm.runInContext(compile(script+'\nglobalThis.api={receberSnapshot,sincronizarLeito,clear,update,confirmarSaps};','hooks.ts'),ctx);
+ return {ctx,state,storage,events,effects,api:ctx.api,db};
+}
+(async()=>{
+for(const repo of [require('node:path').resolve(__dirname,'..')]){
+ let db={dados:patient(),versao:9,geracao:1},h=harness(repo,db);
+ // Telefone atualiza e o PC recebe todos os campos.
+ db.dados.fc='110';db.versao++;
+ h.api.receberSnapshot(db);assert.equal(h.state.dados.fc,'110');
+ // A limpeza remota prevalece mesmo com edição local pendente, sem ressuscitar cache.
+ h.api.update(d=>({...d,pa:'100'}));db.dados=null;db.versao++;
+ h.api.receberSnapshot(db);assert.equal(h.state.dados.nomeCompleto,'');assert.equal(h.ctx.dirtyRef.current,false);assert.equal(h.storage.has('uti-painel:resgate-1'),true);
+ // Cache antigo com conflito recebe o conteúdo remoto e conserva campos independentes.
+ const base=patient(),local={...base,fc:'90',pa:'100'},remote={...base,fc:'115'};
+ const result=load(repo,'sincronizacao-leito').reconciliarSnapshot(base,local,remote,true,false,true);
+ assert.equal(result.dados.fc,'115');assert.equal(result.dados.pa,'100');
+ // SAPS -> gravar justificativa -> arquivar versão atual -> liberar.
+ db={dados:patient(),versao:2,geracao:1};h=harness(repo,db);
+ db.dados.fc='125';db.versao=7;
+ assert.equal(await h.api.confirmarSaps('limpar'),true);
+ await h.api.clear();assert.equal(h.state.error,'');assert.equal(db.dados,null);assert.equal(h.state.archived[0].fc,'125');assert.equal(h.state.archived[0].saps3Justificativas[0].id,'JUST-TESTE');assert.equal(h.state.dados.nomeCompleto,'');
+ // Nova admissão no leito limpo usa versão da limpeza, sem colisão com versão zero.
+ h.api.update(()=>patient('TESTE B'));assert.equal(await h.api.sincronizarLeito(),true);assert.equal(db.dados.nomeCompleto,'TESTE B');
+ // Exclusão com versão antiga atualiza automaticamente, sem sobrescrever o telefone.
+ db={dados:patient(),versao:2,geracao:1};h=harness(repo,db);db.dados.pa='90';db.versao=12;
+ await h.api.clear();assert.equal(h.state.archived[0].pa,'90');assert.equal(h.state.puts,0);
+ // Outra edição entre GET e DELETE provoca nova leitura e preserva a última versão.
+ db={dados:patient(),versao:2,geracao:1};h=harness(repo,db);h.state.onDelete=d=>{d.versao++;d.dados.fc='140'};
+ await h.api.clear();assert.equal(h.state.deletes,2);assert.equal(h.state.archived[0].fc,'140');
+ // Se o paciente mudou na corrida, nenhuma exclusão do novo paciente é feita.
+ db={dados:patient(),versao:2,geracao:1};h=harness(repo,db);h.state.onDelete=d=>{d.versao++;d.dados=patient('TESTE B')};
+ await h.api.clear();assert.equal(db.dados.nomeCompleto,'TESTE B');assert.equal(h.state.archived.length,0);assert.equal(h.state.dados.nomeCompleto,'TESTE B');
+ // A sincronização de cache velho nunca escreve por cima de outro paciente/geração.
+ db={dados:patient('TESTE B'),versao:12,geracao:2};h=harness(repo,db,patient());h.ctx.generationRef.current=1;h.ctx.dirtyRef.current=true;
+ assert.equal(await h.api.sincronizarLeito(),false);assert.equal(h.state.puts,0);assert.equal(h.state.dados.nomeCompleto,'TESTE B');assert.equal(h.ctx.dirtyRef.current,false);
+ // Leito recriado por uma versão antiga do aplicativo pode ter versão menor.
+ db={dados:patient('TESTE B'),versao:1,geracao:1};h=harness(repo,db,patient());h.ctx.versionRef.current=20;
+ h.effects[0]();await new Promise(r=>setImmediate(r));assert.equal(h.state.dados.nomeCompleto,'TESTE B');
+ // Retornar ao PC com edição antiga recebe a alteração posterior do celular.
+ db={dados:patient(),versao:2,geracao:1};h=harness(repo,db);h.effects[0]();await new Promise(r=>setImmediate(r));
+ h.api.update(d=>({...d,fc:'85'}));db.dados.fc='130';db.versao++;h.events.focus();await new Promise(r=>setImmediate(r));assert.equal(h.state.dados.fc,'130');
+ // Cache órfão sem base não pode ressuscitar um paciente já liberado.
+ const orfao=load(repo,'sincronizacao-leito').reconciliarSnapshot(null,patient(),vazio(),true,false,true);assert.equal(orfao.pendente,false);assert.equal(orfao.dados.nomeCompleto,'');
+ // Resposta iniciada antes da limpeza chega depois e deve ser ignorada.
+ db={dados:patient(),versao:2,geracao:1};h=harness(repo,db);
+ let release;h.state.delayRead=new Promise(r=>release=r);h.effects[0]();
+ await h.api.clear();release();await new Promise(r=>setImmediate(r));
+ assert.equal(h.state.dados.nomeCompleto,'');assert.equal(db.dados,null);
+ console.log(repo+': 12 cenários de regressão passaram');
+}
+})().catch(e=>{console.error(e);process.exitCode=1});

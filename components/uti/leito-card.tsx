@@ -25,6 +25,7 @@ import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6 } from './documentos-prontuario-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
+import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
 import type { JustificativaSaps3 } from '@/lib/uti'
@@ -103,17 +104,6 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
   if(value===null||typeof value!=='object'||Array.isArray(value))(merged as any)[key]=(base as any)[key]
  }
  return merged
-}
-
-const leitoOcupado = (dados?: Partial<LeitoState> | null) => Boolean(dados && [dados.nomeCompleto,dados.iniciais,dados.diag].some(v=>v?.trim()))
-const mudouPaciente = (base?: Partial<LeitoState> | null, atual?: Partial<LeitoState> | null) => {
-  if (!leitoOcupado(base)) return leitoOcupado(atual)
-  if (!leitoOcupado(atual)) return true
-  const texto=(v?:string)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ')
-  const nomeA=texto(base?.nomeCompleto), nomeB=texto(atual?.nomeCompleto)
-  if(nomeA!==nomeB || (!nomeA && (texto(base?.iniciais)!==texto(atual?.iniciais)||texto(base?.diag)!==texto(atual?.diag))))return true
-  return Boolean(base?.dataNascimento&&atual?.dataNascimento&&base.dataNascimento!==atual.dataNascimento ||
-    base?.prontuario&&atual?.prontuario&&base.prontuario!==atual.prontuario)
 }
 
 let rolagemLeito = 0
@@ -293,6 +283,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const pacientesHistorico=agruparPacientesHistorico(historico)
   const pacienteHistorico=pacientesHistorico.find(grupo=>grupo.versoes.some(v=>v.id===historicoId))
   const [historicoErro,setHistoricoErro]=useState('')
+  const [limpezaAviso,setLimpezaAviso]=useState('')
+  const [limpando,setLimpando]=useState(false)
   const [historicoAviso,setHistoricoAviso]=useState('')
   const [arquivando,setArquivando]=useState(false)
   const [acaoPainel,setAcaoPainel]=useState<'novo'|'historico'|'admissao'|null>(null)
@@ -312,6 +304,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const serverSnapshotRef = useRef<LeitoState|null>(null)
   const generationRef = useRef<number|null>(null)
   const sendingRef = useRef(false)
+  const limpandoRef = useRef(false)
+  const revisaoLimpezaRef = useRef(0)
   const readyRef = useRef(false)
   const retryRef = useRef(0)
   const recuperarSubstituindoRef = useRef(false)
@@ -319,150 +313,92 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const editSeqRef = useRef(0)
   const dirtyRef = useRef(false)
   const stateRef = useRef(s)
-  stateRef.current = s
+  const cacheRestauradoRef = useRef(false)
+
+  const receberSnapshot = useCallback((remote:{dados?:Partial<LeitoState>|null;versao:number;geracao:number;saved_at?:number|null;updated_at?:string|null}, preservarEdicoes=true) => {
+    const remoto=normalizarLeito(remote.dados)
+    const resultado=reconciliarSnapshot(serverSnapshotRef.current,stateRef.current,remoto,
+      preservarEdicoes&&dirtyRef.current,generationRef.current!==null&&generationRef.current!==Number(remote.geracao),cacheRestauradoRef.current)
+    const storageKey=(chave:string)=>(setor==='UTI'?'uti-painel:'+chave+'-':'uti-painel:'+setor+':'+chave+'-')+numero
+    try{
+      if(resultado.resgatar&&leitoOcupado(stateRef.current))localStorage.setItem(storageKey('resgate'),JSON.stringify({dados:stateRef.current,em:Date.now(),motivo:'atualizacao_remota'}))
+      if(resultado.pendente)localStorage.setItem(storageKey('pending'),'1')
+      else localStorage.removeItem(storageKey('pending'))
+      localStorage.setItem(storageKey('server-base'),JSON.stringify(remoto))
+    }catch{}
+    generationRef.current=Number(remote.geracao)
+    versionRef.current=Number(remote.versao)||0
+    serverSnapshotRef.current=remoto
+    readyRef.current=true
+    dirtyRef.current=resultado.pendente
+    cacheRestauradoRef.current=false
+    recuperarSubstituindoRef.current=false
+    editSeqRef.current++
+    stateRef.current=resultado.dados
+    setState(resultado.dados)
+    const salvoEm=remote.dados?Number(remote.saved_at)||Date.now():resultado.pendente?Date.now():null
+    setSavedAt(salvoEm)
+    if(salvoEm!==null)saveLeito(numero,resultado.dados,salvoEm,setor)
+    else removeLeito(numero,setor)
+    if(resultado.pendente)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
+    else{
+      const modificado=remote.updated_at?new Date(remote.updated_at).getTime():salvoEm||0
+      setModifiedAt(modificado)
+      try{if(modificado)localStorage.setItem(storageKey('modified'),String(modificado));else localStorage.removeItem(storageKey('modified'))}catch{}
+    }
+    setSyncErro('')
+    setSyncStatus(resultado.pendente?'pendente':'salvo')
+  },[numero,setor])
 
   useEffect(() => {
-    let cancelled = false
-    // Quando o painel já entregou o snapshot do Supabase, ele é a fonte
-    // inicial. Não deixe um cache local antigo apagar o paciente na tela.
+    let cancelled=false,consultando=false
     const pendingFromPreviousPage=localStorage.getItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)==='1'
-    const stored = !initialData || pendingFromPreviousPage ? loadLeito(numero,setor) : null
-    const localModified = Number(localStorage.getItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)||stored?.savedAt||0)
-    // A cópia local é somente recuperação offline. Se foi editada sem
-    // sincronizar, deve ser reconciliada antes de qualquer gravação.
-    const pendenteAnterior=pendingFromPreviousPage
+    const stored=pendingFromPreviousPage?loadLeito(numero,setor):null
     if(stored){
       const local=normalizarLeito(stored.data)
-      setState(local);stateRef.current=local
-      setSavedAt(stored.savedAt);setModifiedAt(localModified)
-      if(pendenteAnterior){dirtyRef.current=true;setSyncStatus('pendente')}
+      stateRef.current=local;setState(local)
+      setSavedAt(stored.savedAt)
+      setModifiedAt(stored.savedAt)
+      dirtyRef.current=true;cacheRestauradoRef.current=true
+      setSyncStatus('pendente')
     }
-    const pull = async () => {
-      // A primeira consulta ainda precisa obter versão e geração quando o
-      // usuário edita um leito que já apareceu pelo snapshot inicial/cache.
-      if(readyRef.current && (dirtyRef.current || sendingRef.current))return
-      try {
+    // Um cache pendente só pode ser reconciliado com a base que o originou.
+    // O snapshot inicial do painel pode já pertencer a outro paciente.
+    try{
+      const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
+      serverSnapshotRef.current=pendingFromPreviousPage?(raw?normalizarLeito(JSON.parse(raw)):null):initialData?normalizarLeito(initialData):null
+    }catch{serverSnapshotRef.current=null}
+    const pull=async()=>{
+      if(cancelled||consultando||limpandoRef.current||sendingRef.current)return
+      consultando=true
+      const revisao=revisaoLimpezaRef.current
+      const versaoAoIniciar=versionRef.current,geracaoAoIniciar=generationRef.current
+      try{
         const response=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
         if(!response.ok)throw Error('Falha ao consultar Supabase')
         const remote=await response.json()
-        if(cancelled)return
-        if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
-          // Não descartar os dados do médico enquanto ainda há alterações pendentes.
-          if(dirtyRef.current){setSyncStatus('erro');return}
-          generationRef.current=Number(remote.geracao)
-          // Guardar a última cópia local antes de aceitar a troca de geração.
-          try{const atual=stateRef.current;if(atual?.nomeCompleto?.trim())localStorage.setItem((setor==='UTI'?'uti-painel:resgate-':'uti-painel:'+setor+':resgate-')+numero,JSON.stringify({dados:atual,em:Date.now(),motivo:'geracao'}))}catch{}
-          removeLeito(numero,setor)
-          localStorage.removeItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)
-          localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
-          localStorage.removeItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
-          dirtyRef.current=false
-          editSeqRef.current++
-          versionRef.current=Number(remote?.versao)||0
-          serverSnapshotRef.current=normalizarLeito(remote?.dados)
-          setState(normalizarLeito(remote?.dados))
-          setSavedAt(remote?.dados?Number(remote.saved_at):null)
-          setModifiedAt(remote?.dados?Date.now():0)
-          setSyncStatus('salvo')
-          return
-        }
-        generationRef.current=Number(remote.geracao)
-        if(cancelled)return
-        if(dirtyRef.current || sendingRef.current){
-          if(!readyRef.current){
-
-            const remoto=normalizarLeito(remote?.dados)
-            let base:LeitoState|null=initialData?normalizarLeito(initialData):null
-            try {
-              const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
-              if(raw)base=normalizarLeito(JSON.parse(raw))
-            }catch{}
-            if ((base && mudouPaciente(base,remote?.dados)) || (!base && remote?.dados)) {
-              setSyncErro('O paciente deste leito mudou. As alterações locais foram preservadas.')
-              setSyncStatus('erro')
-              return
-            }
-            versionRef.current=Number(remote?.versao)||0
-            if(base && remote?.dados){
-              // Só republicar campos modificados localmente desde a última
-              // versão confirmada, preservando mudanças de outros dispositivos.
-              const merged=mesclarAlteracoesLocais(base,stateRef.current,remoto)
-              stateRef.current=merged
-              setState(merged)
-            }else if(remote?.dados){
-              // Se não existe base para reconciliar, não sobrescrever o banco.
-              setSyncStatus('erro')
-              return
-            }
-            serverSnapshotRef.current=remoto
-            localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(remoto))
-            readyRef.current=true
-            // A edição feita durante o carregamento pode agora ser gravada.
-            setModifiedAt(prev=>Math.max(Date.now(),prev+1))
-          }
-          return
-        }
-        const remoteModified=remote?.updated_at?new Date(remote.updated_at).getTime():Number(remote?.saved_at||0)
-        const remoteVersion=Number(remote?.versao)||0
-        // A versão do servidor é a fonte de verdade. Nunca republique automaticamente
-        // um cache antigo de outro dispositivo sobre uma versão mais recente.
-        // Consultas de polling podem terminar fora de ordem. Uma resposta
-        // antiga não pode desfazer uma prescrição já gravada em versão maior.
-        if(readyRef.current && remoteVersion<=versionRef.current)return
-        readyRef.current=true
-        // Quando não há edição local pendente, o servidor é a fonte de verdade.
-        // O cache pode conter uma cópia antiga (inclusive vazia) e não deve
-        // impedir que os tópicos do leito sejam preenchidos com o banco.
-        if(remote?.dados && !dirtyRef.current && !sendingRef.current){
-          versionRef.current=Number(remote.versao)||0
-          const remoto=normalizarLeito(remote.dados)
-          serverSnapshotRef.current=remoto
-          try{const anterior=stateRef.current;if(anterior?.nomeCompleto?.trim()&&JSON.stringify(anterior)!==JSON.stringify(remoto))localStorage.setItem((setor==='UTI'?'uti-painel:resgate-':'uti-painel:'+setor+':resgate-')+numero,JSON.stringify({dados:anterior,em:Date.now(),motivo:'atualizacao_remota'}))}catch{}
-          setState(remoto)
-          stateRef.current=remoto
-          setSavedAt(Number(remote.saved_at))
-          setModifiedAt(remoteModified)
-          saveLeito(numero,remoto,Number(remote.saved_at),setor)
-          localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(remoteModified))
-          localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(remoto))
-          localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
-          setSyncStatus('salvo')
-        }else{
-          versionRef.current=remoteVersion
-          serverSnapshotRef.current=normalizarLeito(remote?.dados)
-          // Servidor vazio não autoriza ressuscitar um registro do cache.
-          if(!remote?.dados && !dirtyRef.current){
-            // Uma resposta vazia não deve destruir a última cópia de um paciente.
-            if(stateRef.current?.nomeCompleto?.trim()){
-              try{localStorage.setItem((setor==='UTI'?'uti-painel:resgate-':'uti-painel:'+setor+':resgate-')+numero,JSON.stringify({dados:stateRef.current,em:Date.now(),motivo:'servidor_vazio'}))}catch{}
-              setSyncErro('O banco retornou um leito vazio. Dados locais preservados para resgate; verifique o histórico antes de limpar.');setSyncStatus('erro');return
-            }
-            removeLeito(numero,setor)
-            localStorage.removeItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)
-            localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
-            localStorage.removeItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
-            const vazio=createLeito()
-            setState(vazio);stateRef.current=vazio
-            setSavedAt(null);setModifiedAt(0)
-          }
-          setSyncStatus('salvo')
-        }
-      }catch(e){if(!cancelled){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
+        if(cancelled||sendingRef.current||limpandoRef.current||revisao!==revisaoLimpezaRef.current||versaoAoIniciar!==versionRef.current||geracaoAoIniciar!==generationRef.current)return
+        if(!Number.isSafeInteger(remote.versao)||!Number.isSafeInteger(remote.geracao))throw Error('Resposta incompleta ao sincronizar o leito')
+        const mesmaGeracao=generationRef.current===Number(remote.geracao)
+        if(readyRef.current&&mesmaGeracao&&remote.dados&&remote.versao<=versionRef.current&&!mudouPaciente(serverSnapshotRef.current,remote.dados))return
+        if(readyRef.current&&mesmaGeracao&&!remote.dados&&remote.versao===versionRef.current&&!dirtyRef.current&&!leitoOcupado(stateRef.current))return
+        receberSnapshot(remote)
+      }catch(e){if(!cancelled&&revisao===revisaoLimpezaRef.current){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
+      finally{consultando=false}
     }
     void pull()
     const poll=window.setInterval(()=>{if(document.visibilityState==='visible')void pull()},12000)
-    const onFocus=()=>{void pull()}
+    const onFocus=()=>{if(document.visibilityState==='visible'){if(dirtyRef.current)cacheRestauradoRef.current=true;void pull()}}
     window.addEventListener('focus',onFocus)
+    window.addEventListener('online',onFocus)
     document.addEventListener('visibilitychange',onFocus)
-    return ()=>{cancelled=true;window.clearInterval(poll);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}
-  },[numero,setor])
+    return()=>{cancelled=true;window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);document.removeEventListener('visibilitychange',onFocus)}
+  },[numero,setor,receberSnapshot])
 
-  // O mesmo caminho salva autosave, HDA, admissões, exame e recuperação.
-  // Consulta a versão real antes do PUT, preservando os dados não sincronizados.
-  const sincronizarLeito = useCallback(async ():Promise<boolean>=>{
+  const sincronizarLeito = useCallback(async (duranteLimpeza=false):Promise<boolean>=>{
     sincronizarCamposTexto()
     if(!dirtyRef.current)return true
-    if(sendingRef.current)return false
+    if(sendingRef.current||limpandoRef.current&&!duranteLimpeza)return false
     sendingRef.current=true
     let seq=editSeqRef.current
     try{
@@ -471,37 +407,33 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       const remote=await leitura.json()
       if(!Number.isInteger(Number(remote?.geracao))||!Number.isInteger(Number(remote?.versao)))
         throw Error('Resposta incompleta do banco; nenhuma substituição realizada.')
-      if(generationRef.current!==null && generationRef.current!==Number(remote.geracao))
-        throw Error('Painel foi reiniciado em outra aba. A cópia local foi preservada; não sobrescrever o banco.')
+      if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
+        receberSnapshot(remote,false)
+        return false
+      }
       generationRef.current=Number(remote.geracao)
       if(seq!==editSeqRef.current)return false
       const versao=Number(remote.versao)
       const remoto=normalizarLeito(remote.dados)
-      let base=serverSnapshotRef.current
-      if(!base){
-        try{
-          const raw=localStorage.getItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
-          if(raw)base=normalizarLeito(JSON.parse(raw))
-        }catch{}
+      const base=serverSnapshotRef.current
+      if((base&&mudouPaciente(base,remote.dados))||(!base&&leitoOcupado(remote.dados))){
+        receberSnapshot(remote,false)
+        return false
       }
-      if(mudouPaciente(base,remote?.dados)){
-        throw Error('O paciente deste leito mudou. As alterações locais foram preservadas e o prontuário atual não foi sobrescrito.')
-      }
-      if(recuperarSubstituindoRef.current && leitoOcupado(remote?.dados) && mudouPaciente(stateRef.current,remote?.dados)){
+      if(recuperarSubstituindoRef.current&&leitoOcupado(remote.dados)&&mudouPaciente(stateRef.current,remote.dados))
         throw Error('Libere o leito ocupado antes de recuperar outro paciente.')
-      }
-      if(!recuperarSubstituindoRef.current && versao!==versionRef.current && remote?.dados && base){
-        const mesclado=mesclarAlteracoesLocais(base,stateRef.current,remoto)
-        stateRef.current=mesclado
-        setState(mesclado)
+      if(!recuperarSubstituindoRef.current&&base&&versao!==versionRef.current){
+        const mesclado=mesclarAlteracoesLocais(base,stateRef.current,remoto,cacheRestauradoRef.current)
+        stateRef.current=mesclado;setState(mesclado)
         seq=++editSeqRef.current
       }
+      cacheRestauradoRef.current=false
       versionRef.current=versao
       serverSnapshotRef.current=remoto
       readyRef.current=true
       const snapshot=stateRef.current
       const gravacao=await fetch(rotaSetor('/api/leito',setor),{
-        method:'PUT',headers:{'content-type':'application/json'},
+        method:'PUT',keepalive:document.visibilityState==='hidden'&&new Blob([JSON.stringify(snapshot)]).size<50000,headers:{'content-type':'application/json'},
         body:JSON.stringify({numero,dados:snapshot,savedAt:Date.now(),versao,geracao:generationRef.current,hospital,data:hoje,turno})
       })
       if(!gravacao.ok){
@@ -543,7 +475,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       // Falhas comuns aguardam a próxima tentativa automática.
       if(dirtyRef.current && seq!==editSeqRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
     }
-  },[numero,hospital,hoje,turno,setor])
+  },[numero,hospital,hoje,turno,setor,receberSnapshot])
 
   useEffect(()=>{
     if(savedAt===null||modifiedAt===0)return
@@ -554,8 +486,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       }catch{}
     }
     const localTimer=window.setTimeout(persistirLocal,300)
-    const aoSair=()=>{persistirLocal()}
-    const aoOcultar=()=>{if(document.visibilityState==='hidden')persistirLocal()}
+    const aoSair=()=>{persistirLocal();if(dirtyRef.current)void sincronizarLeito()}
+    const aoOcultar=()=>{if(document.visibilityState==='hidden'){persistirLocal();if(dirtyRef.current)void sincronizarLeito()}}
     window.addEventListener('pagehide',aoSair)
     document.addEventListener('visibilitychange',aoOcultar)
     const remotoTimer=dirtyRef.current?window.setTimeout(()=>{void sincronizarLeito()},3000):undefined
@@ -622,42 +554,52 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return()=>window.clearTimeout(timer)
   },[numero,s,savedAt])
   const clear = useCallback(async () => {
-    if(!stateRef.current.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de limpar o leito.');return}
-    if(generationRef.current===null || !readyRef.current){setHistoricoErro('Aguarde a conexão com o banco antes de limpar.');return}
-    setHistoricoErro('')
-    setSyncStatus('pendente')
+    sincronizarCamposTexto()
+    if(limpandoRef.current)return
+    if(!stateRef.current.nomeCompleto?.trim()){setLimpezaAviso('Informe o nome completo antes de limpar o leito.');return}
+    if(generationRef.current===null||!readyRef.current){setLimpezaAviso('Aguarde a conexão com o banco antes de limpar.');return}
+    const paciente=stateRef.current
+    limpandoRef.current=true
+    revisaoLimpezaRef.current++
+    setLimpando(true);setLimpezaAviso('Arquivando o paciente…')
+    setHistoricoErro('');setSyncStatus('pendente')
     try{
-      // Grava qualquer edição pendente antes de arquivar.
-      if(dirtyRef.current){
-        const save=await fetch(rotaSetor('/api/leito',setor),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({numero,dados:stateRef.current,savedAt:savedAt??Date.now(),versao:versionRef.current,geracao:generationRef.current,hospital,data:hoje,turno})})
-        if(!save.ok)throw Error('Não foi possível salvar os dados atuais. O leito não foi apagado.')
-        const result=await save.json()
-        if(!result?.ok||!Number.isSafeInteger(Number(result.versao)))throw Error('O banco não confirmou os dados antes de liberar o leito.')
-        versionRef.current=Number(result.versao)
-        dirtyRef.current=false
+      const limite=Date.now()+12000
+      while(sendingRef.current&&Date.now()<limite)await new Promise<void>(resolve=>window.setTimeout(resolve,150))
+      if(sendingRef.current)throw Error('O salvamento anterior ainda está em andamento. Tente novamente em instantes.')
+      for(let tentativa=0;tentativa<3;tentativa++){
+        if(dirtyRef.current&&!(await sincronizarLeito(true)))throw Error('Não foi possível confirmar os dados atuais. Confira o leito atualizado antes de liberá-lo.')
+        const leitura=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
+        if(!leitura.ok)throw Error('Não foi possível conferir o leito antes de liberar.')
+        const remoto=await leitura.json()
+        if(!remoto.dados){receberSnapshot(remoto,false);return}
+        if(Number(remoto.geracao)!==generationRef.current||mudouPaciente(paciente,remoto.dados)){
+          receberSnapshot(remoto,false)
+          throw Error('O paciente deste leito mudou em outro dispositivo. O prontuário atual foi atualizado; confira antes de liberar.')
+        }
+        if(dirtyRef.current)continue
+        const qs=new URLSearchParams({numero:String(numero),versao:String(remoto.versao),geracao:String(remoto.geracao),hospital,data:hoje,turno})
+        const response=await fetch(rotaSetor('/api/leito?'+qs.toString(),setor),{method:'DELETE'})
+        const liberado=await response.json().catch(()=>({}))
+        if(response.status===409)continue
+        if(!response.ok||liberado.ok!==true)throw Error(liberado.error||'Não foi possível confirmar a liberação do leito.')
+        receberSnapshot({dados:null,versao:Number(liberado.versao)||0,geracao:Number(liberado.geracao)||Number(remoto.geracao)},false)
+        setLimpezaAviso('Leito liberado. Limpeza confirmada no banco.')
+        try{await listarHistorico()}catch{setHistoricoErro('Leito liberado. Não foi possível atualizar a lista do histórico agora.')}
+        return
       }
-      const qs=new URLSearchParams({numero:String(numero),versao:String(versionRef.current),geracao:String(generationRef.current),hospital,data:hoje,turno})
-      const response=await fetch(rotaSetor('/api/leito?'+qs.toString(),setor),{method:'DELETE'})
-      const liberado=await response.json().catch(()=>({}))
-      if(!response.ok||liberado?.ok!==true)throw Error(liberado?.error||'Não foi possível confirmar a liberação do leito.')
-      removeLeito(numero,setor)
-      localStorage.removeItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero)
-      localStorage.removeItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero)
-      localStorage.removeItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero)
-      setState(createLeito())
-      stateRef.current=createLeito()
-      setSavedAt(null)
-      setModifiedAt(0)
-      versionRef.current=Number(liberado.versao)||0
-      serverSnapshotRef.current=null
-      dirtyRef.current=false
-      editSeqRef.current++
-      setSyncStatus('salvo')
-      await listarHistorico()
-    }catch(e){setSyncStatus('erro');setHistoricoErro(e instanceof Error?e.message:'Falha ao limpar leito')}
-  }, [numero,hospital,hoje,turno,savedAt,setor])
+      throw Error('O leito continua sendo editado em outro dispositivo. Aguarde a sincronização e tente novamente.')
+    }catch(e){setSyncStatus('erro');setLimpezaAviso(e instanceof Error?e.message:'Falha ao limpar leito')}
+    finally{
+      revisaoLimpezaRef.current++
+      limpandoRef.current=false
+      setLimpando(false)
+    }
+  },[numero,hospital,hoje,turno,sincronizarLeito,receberSnapshot,setor])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
+    if(limpandoRef.current)return
+    setLimpezaAviso('')
     // A alteração permanece recuperável mesmo ao trocar de preview.
     const atualizado=reconcileProblems(stateRef.current,fn(stateRef.current))
     if(!dirtyRef.current)try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
@@ -893,6 +835,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     adicionarJustificativa(escolha.registro)
     if(acao==='limpar'&&!(await confirmarSalvamento(atual=>atual.saps3Justificativas?.some(j=>j.id===escolha.registro.id)===true))){
       setHistoricoErro('A justificativa ainda não foi confirmada no banco. O leito foi preservado.')
+      setLimpezaAviso('Não foi possível confirmar a justificativa no banco. Aguarde a conexão e tente novamente.')
       return false
     }
     return true
@@ -1273,14 +1216,16 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         </div>
         <button
           type="button"
+          disabled={limpando}
           onClick={() => {
             if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void confirmarSaps('limpar').then(ok=>{if(ok)void clear()})
           }}
           className="mx-auto flex h-11 w-full items-center justify-center gap-2 rounded-md border-2 border-red-600 bg-red-50 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
-          Limpar leito
+          {limpando?'Limpando…':'Limpar leito'}
         </button>
+        {limpezaAviso&&<p role="status" className="mt-2 rounded border bg-muted p-2 text-sm">{limpezaAviso}</p>}
       </fieldset>
     </article>
   )
