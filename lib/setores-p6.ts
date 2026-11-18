@@ -25,7 +25,8 @@ export function numeroFisicoLeito(setor: string, numero: number): number {
 }
 
 export function rotuloLeitoP6(setor: string, numero: number): string {
-  return String(numeroFisicoLeito(setor, numero)).padStart(2, '0')
+  const fisico = numeroFisicoLeito(setor, numero)
+  return String(fisico >= 300 && fisico < 400 ? fisico - 300 : fisico).padStart(2, '0')
 }
 
 export function setorP6(valor: unknown): SetorP6 | null {

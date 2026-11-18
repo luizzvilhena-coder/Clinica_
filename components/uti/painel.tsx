@@ -1251,8 +1251,8 @@ export function Painel({ setor }: { setor: string }) {
         </div></div>}
         {(modoLeitos==='navegacao'||modoLeitos==='vertical')&&<div ref={barraLeitosRef} data-p6-barra-leitos style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full min-w-0 flex-col gap-1 rounded-lg bg-card/95 p-0.5 shadow-sm backdrop-blur">
           <nav aria-label="Selecionar paciente" className="hidden sm:flex w-full min-w-0 gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2">
-          {LEITOS.map(n=><button type="button" key={n} data-p6-seletor-leito={n} aria-pressed={leitoAtivo===n} onClick={e=>{e.currentTarget.focus({preventScroll:true});setMobileLeitoView('topicos');setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'');requestAnimationFrame(()=>deslizarPara(n))}} className={`min-w-24 max-w-44 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${leitoAtivo===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
-            <span className="block text-sm">LEITO {rotuloLeitoP6(setor,n)}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
+          {LEITOS.map(n=><button type="button" key={n} data-p6-seletor-leito={n} aria-pressed={leitoAtivo===n} onClick={e=>{e.currentTarget.focus({preventScroll:true});setMobileLeitoView('topicos');setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'');requestAnimationFrame(()=>deslizarPara(n))}} className={`min-w-20 max-w-40 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${leitoAtivo===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
+            <span className="block text-xs">LEITO {rotuloLeitoP6(setor,n)}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
           </button>)}
           </nav>
           {modoLeitos==='navegacao'&&leitoAtivo!==null&&<div className="grid grid-cols-2 gap-1 rounded-lg border border-primary/25 bg-card p-1 lg:hidden" role="tablist" aria-label="Visualização do leito">
@@ -1263,7 +1263,8 @@ export function Painel({ setor }: { setor: string }) {
                 <div data-p6-paineis-leito={mostrarPaineisLeito?'true':undefined} onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' md:grid-cols-[minmax(145px,26fr)_minmax(0,74fr)] lg:grid-cols-[minmax(150px,20fr)_minmax(0,54fr)_minmax(185px,26fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
           {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos"
             className={`p6-navegacao-lateral sticky hidden min-h-0 min-w-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm ${mobileLeitoView==='resumo'?'lg:flex':'md:flex'}`}>
-            <p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}</p>
+            <p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}{(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim())&&
+              <span className="ml-1 font-semibold">· {(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim()||'').split(/\s+/)[0]}</span>}</p>
             <NavegacaoTopicos itens={topicosLaterais(setor, setorTemPrescricaoP6(setor))} numero={leitoAtivo} ativo={topicoAtivo}
               previas={id=>badgesTopicoSeguroP6(estadosLeitos[leitoAtivo],id,setor)}
               abrir={id=>abrirTopicoLateral(id,undefined,true)}

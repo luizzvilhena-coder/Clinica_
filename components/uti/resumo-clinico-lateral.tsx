@@ -220,7 +220,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
  return <><aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex">
-  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
+  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)}{(s?.nomeCompleto?.trim()||s?.iniciais?.trim())&&<span className="ml-1">· {(s?.nomeCompleto?.trim()||s?.iniciais?.trim()||'').split(/\s+/)[0]}</span>} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
@@ -244,7 +244,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   </>}
  </aside>
  <aside aria-label="Resumo clínico do leito em tela compacta" className={`${mobileOpen?'flex':'hidden'} min-w-0 flex-col gap-2 overflow-visible rounded-lg border border-primary/30 bg-card p-2 shadow-sm lg:hidden`}>
-  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
+  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)}{(s?.nomeCompleto?.trim()||s?.iniciais?.trim())&&<span className="ml-1">· {(s?.nomeCompleto?.trim()||s?.iniciais?.trim()||'').split(/\s+/)[0]}</span>} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
