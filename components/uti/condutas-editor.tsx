@@ -58,7 +58,11 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  const copiar=async()=>{
   if(copiando)return
   setCopiando(true);setCopiaStatus('')
-  try{const quantidade=await copiarCondutasPorColunas(draftRef.current);setCopiaStatus(quantidade?`${quantidade} conduta(s) copiadas, uma por célula, sem formatação. Selecione a primeira célula do Excel e cole.`:'Escreva uma conduta por coluna antes de copiar.')}
+  try{
+   let formatado=false
+   const quantidade=await copiarCondutasPorColunas(draftRef.current,valor=>{formatado=valor})
+   setCopiaStatus(!quantidade?'Escreva uma conduta por coluna antes de copiar.':formatado?`${quantidade} conduta(s) copiadas com texto centralizado e quebra automática. Selecione a primeira célula no Excel e cole com Ctrl+V, mantendo a formatação de origem.`:`${quantidade} conduta(s) copiadas como texto: o navegador não permitiu copiar a formatação. No Excel, ative Quebrar Texto Automaticamente e centralize as células.`)
+  }
   catch(e){setCopiaStatus(e instanceof Error?e.message:'Não foi possível copiar as condutas.')}
   finally{setCopiando(false)}
  }
