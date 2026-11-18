@@ -27,7 +27,7 @@ export function TextoMaiusculoAutomaticoP6() {
     }
     const aoDigitar=(event:Event)=>{
       const alvo=campo(event.target),entrada=event as InputEvent
-      if(!alvo||entrada.isComposing||emComposicao.has(alvo))return
+      if(!alvo||entrada.isComposing||emComposicao.has(alvo)||entrada.inputType?.startsWith('delete'))return
       const antes=alvo.value.slice(0,alvo.selectionStart??alvo.value.length)
       if(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType)||/\s$/.test(antes))transformar(alvo)
     }

@@ -1,11 +1,12 @@
 'use client'
+import { sincronizarCamposTexto } from './campo-texto-fluido'
 import { useHistoricoCards } from './historico-cards'
 import { PreviasCompactas } from './cartoes-resumo-clinico'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { setorTemPrescricaoP6, numeroFisicoLeito, rotaSetor, rotuloLeitoP6, setorP6 } from '@/lib/setores-p6'
 
 import { PesquisaDoLeito } from './pesquisa-do-leito'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from 'react'
 import { ChevronDown, Clock, RotateCcw, UserRound, ChartNoAxesColumn, ClipboardPen, Brain, HeartPulse, GitFork, Pill, ShieldPlus, ShieldCheck, Droplets, Activity, FlaskConical, ScanLine, Stethoscope, ClockAlert, ListChecks, ClipboardCheck, Flag, Target, FileText } from 'lucide-react'
 import {
   PROBLEMAS,
@@ -136,7 +137,19 @@ export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true) {
   })
 }
 
-export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries }: { mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }) {
+type LeitoCardProps = { mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
+
+export function LeitoCard(props: LeitoCardProps) {
+  const callbacks = useRef({ onToggle: props.onToggle, onJump: props.onJump })
+  callbacks.current = { onToggle: props.onToggle, onJump: props.onJump }
+  const onToggle = useCallback((n: number) => callbacks.current.onToggle?.(n), [])
+  const onJump = useCallback((n: number) => callbacks.current.onJump?.(n), [])
+  return <LeitoCardMemo {...props} onToggle={props.onToggle ? onToggle : undefined}
+    onJump={props.onJump ? onJump : undefined}/>
+}
+const LeitoCardMemo = memo(LeitoCardConteudo)
+
+function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries }: LeitoCardProps) {
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [grupoMobile,setGrupoMobile]=useState<'exames'|'plano'|'suporte'|null>(null)
   const [localOpen, setLocalOpen] = useState(false)
@@ -447,6 +460,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   // O mesmo caminho salva autosave, HDA, admissões, exame e recuperação.
   // Consulta a versão real antes do PUT, preservando os dados não sincronizados.
   const sincronizarLeito = useCallback(async ():Promise<boolean>=>{
+    sincronizarCamposTexto()
     if(!dirtyRef.current)return true
     if(sendingRef.current)return false
     sendingRef.current=true
@@ -646,7 +660,7 @@ export function LeitoCard({ numero, hoje, hospital, profissional, turno, setor, 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
     // A alteração permanece recuperável mesmo ao trocar de preview.
     const atualizado=reconcileProblems(stateRef.current,fn(stateRef.current))
-    try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
+    if(!dirtyRef.current)try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     stateRef.current=atualizado
     setState(atualizado)
     setSavedAt((prev) => prev ?? Date.now())

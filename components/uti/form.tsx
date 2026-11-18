@@ -1,4 +1,5 @@
 'use client'
+import { useCampoTextoFluido } from './campo-texto-fluido'
 
 import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
@@ -53,21 +54,23 @@ export function TextInput({
   className?: string
   'aria-label'?: string
 }) {
+  const campo = useCampoTextoFluido(value, onChange)
   return (
     <div className={type === 'date' ? 'flex min-w-0 items-center gap-1' : 'min-w-0'}>
     <input
       type={type}
       inputMode={type === 'number' ? 'decimal' : undefined}
-      value={value}
+      value={campo.texto}
       step={step}
       min={min}
       max={max}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => campo.digitar(e.target.value)}
+      onBlur={campo.confirmar}
       className={cn(controlBase, 'h-10', className)}
     />
-    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => onChange('')} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value}>Limpar</button>}
+    {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => {campo.digitar('');campo.confirmar()}} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value}>Limpar</button>}
     </div>
   )
 }
@@ -85,13 +88,15 @@ export function TextArea({
   'aria-label'?: string
   compact?: boolean
 }) {
+  const campo = useCampoTextoFluido(value, onChange)
   return (
     <textarea
-      value={value}
+      value={campo.texto}
       placeholder={placeholder}
       aria-label={ariaLabel}
       rows={compact ? 2 : 3}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => campo.digitar(e.target.value)}
+      onBlur={campo.confirmar}
       className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )
@@ -308,30 +313,33 @@ export function Alert({
 }
 
 export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean }) {
+  const campo=useCampoTextoFluido(value,onChange)
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
   const [activeIndex,setActiveIndex]=useState(0)
   const listId=useId()
   const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
-  const q=normalize(value.trim())
+  const q=normalize(campo.texto.trim())
   const exact=options.some(x=>normalize(x)===q)
-  const filtered=focused && q && (inlineSuggestions||!exact) && value!==selected ? options.filter(x=>normalize(x).includes(q)).slice(0,8) : []
+  const filtered=focused && q && (inlineSuggestions||!exact) && campo.texto!==selected ? options.filter(x=>normalize(x).includes(q)).slice(0,8) : []
   const choose=(option:string)=>{
-    onChange(option)
+    campo.digitar(option)
+    campo.confirmar()
     setSelected(option)
     setFocused(false)
     setActiveIndex(0)
   }
   return <div className="relative min-w-0">
-    <input className={cn(controlBase,'h-10')} value={value} autoFocus={autoFocus} aria-label={ariaLabel} placeholder={placeholder}
+    <input className={cn(controlBase,'h-10')} value={campo.texto} autoFocus={autoFocus} aria-label={ariaLabel} placeholder={placeholder}
       role="combobox" aria-autocomplete="list" aria-expanded={filtered.length>0}
       aria-controls={filtered.length>0?listId:undefined}
       aria-activedescendant={filtered.length>0?listId+'-option-'+activeIndex:undefined}
       onFocus={()=>setFocused(true)}
       onBlur={e=>{
+        campo.confirmar()
         setTimeout(()=>setFocused(false),120)
       }}
-      onChange={e=>{setSelected('');setActiveIndex(0);onChange(e.target.value)}}
+      onChange={e=>{setSelected('');setActiveIndex(0);campo.digitar(e.target.value)}}
       onKeyDown={e=>{
         if(e.key==='Enter'){
           // Enter confirma a sugestão ativa e nunca envia o formulário nem

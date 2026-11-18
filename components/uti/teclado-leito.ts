@@ -21,7 +21,9 @@ export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | nu
     if (alvo && podeFocar(alvo)) alvos.add(alvo)
   }
   const adicionarDetalhes = (cartao: Element) => {
-    adicionar(cartao.querySelector<HTMLElement>(':scope > summary'))
+    const titulo=cartao.querySelector<HTMLElement>(':scope > summary')
+    if(!titulo || !podeFocar(titulo))return
+    alvos.add(titulo)
     if (incluirCampos && cartao.hasAttribute('open')) {
       cartao.querySelectorAll<HTMLElement>(CONTROLES).forEach(adicionar)
     }
@@ -59,4 +61,35 @@ export function setaDentroDoCampo(alvo: Element, tecla: string) {
   const cursor = alvo.selectionStart
   return alvo.selectionEnd !== cursor ||
     (tecla === 'ArrowUp' ? alvo.value.slice(0, cursor).includes('\n') : alvo.value.slice(cursor).includes('\n'))
+}
+
+export function criarLeitorNavegacao() {
+  let raiz: HTMLElement | null = null
+  let pesquisaAnterior: HTMLElement | null = null
+  let itens: HTMLElement[] | null = null
+  const invalidar = () => { itens = null }
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(invalidar)
+  return {
+    ler(leito: HTMLElement, pesquisa: HTMLElement | null) {
+      if(raiz!==leito){
+        observer?.disconnect()
+        raiz=leito
+        invalidar()
+        observer?.observe(leito,{
+          subtree:true,childList:true,attributes:true,
+          attributeFilter:['open','hidden','disabled','aria-disabled','aria-expanded','tabindex'],
+        })
+      }
+      if(observer?.takeRecords().length)invalidar()
+      if(pesquisaAnterior!==pesquisa){pesquisaAnterior=pesquisa;invalidar()}
+      if(!itens)itens=alvosTecladoLeito(leito,pesquisa)
+      return itens
+    },
+    limpar() {
+      observer?.disconnect()
+      raiz=null
+      pesquisaAnterior=null
+      invalidar()
+    },
+  }
 }

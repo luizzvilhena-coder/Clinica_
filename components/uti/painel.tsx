@@ -8,7 +8,7 @@ import { setorTemPrescricaoP6, gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import type { JustificativaSaps3 } from '@/lib/uti'
 
-import { startTransition, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { startTransition, useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
@@ -20,7 +20,7 @@ import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
-import { alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo } from './teclado-leito'
+import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ExportacaoIaClinica } from './exportacao-ia-clinica'
@@ -312,6 +312,12 @@ export function Painel({ setor }: { setor: string }) {
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
   const [topicoAtivo,setTopicoAtivo]=useState<string>('')
   const pausarAcompanhamentoAte = useRef(0)
+  const leitorNavegacao = useMemo(criarLeitorNavegacao,[])
+  useEffect(()=>{
+    const limpar=()=>leitorNavegacao.limpar()
+    window.addEventListener('resize',limpar)
+    return()=>{window.removeEventListener('resize',limpar);limpar()}
+  },[leitorNavegacao,leitoAtivo,setor])
   useEffect(()=>setTopicoAtivo(''),[leitoAtivo])
   const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
   const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
@@ -369,6 +375,9 @@ export function Painel({ setor }: { setor: string }) {
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
+  const previasLeitos = useMemo(()=>Object.fromEntries(LEITOS.map(n=>[
+    n, Object.fromEntries(TOPICOS_COM_PREVIA.map(id=>[id,badgesTopicoSeguroP6(estadosLeitos[n],id,setor)]))
+  ])),[estadosLeitos,setor])
   const leitosIdentificados=LEITOS.filter(n=>Boolean(estadosLeitos[n]?.nomeCompleto?.trim()))
   const leitosNavegacao=leitosIdentificados.length?leitosIdentificados:LEITOS
   const leitosPreenchidos=LEITOS.filter(n=>leitoTemDados(estadosLeitos[n]))
@@ -423,6 +432,14 @@ export function Painel({ setor }: { setor: string }) {
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
       if (e.isComposing) return
+      const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
+      const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]')
+      // Descarta apenas navegação que ficou na fila durante uma tarefa longa.
+      if(teclaNavegacao && !editando && e.timeStamp>0 && performance.now()-e.timeStamp>180){
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return
+      }
       if (alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]') &&
           !atalhoGlobal && !navegacaoVertical && e.key!=='Tab') return
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'c') {
@@ -481,7 +498,7 @@ export function Painel({ setor }: { setor: string }) {
           const pesquisa = local?.getClientRects().length ? local : Array.from(
             document.querySelectorAll<HTMLElement>('[data-p6-pesquisa-global]'),
           ).find(botao=>botao.getClientRects().length) ?? null
-          const itens = alvosTecladoLeito(leito, pesquisa)
+          const itens = leitorNavegacao.ler(leito, pesquisa)
           const origem = foco.closest<HTMLElement>('button,summary,input,select,textarea,a[href],[contenteditable="true"],[tabindex]')
           const lateral = origem?.dataset.p6NavTopic
           const atual = itens.findIndex(item=>item===origem || !!lateral &&
@@ -1272,7 +1289,7 @@ export function Painel({ setor }: { setor: string }) {
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>
-            <LeitoCard mobileTopicSummaries={Object.fromEntries(TOPICOS_COM_PREVIA.map(id=>[id,badgesTopicoSeguroP6(estadosLeitos[n],id,setor)]))} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
+            <LeitoCard mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
           </div>
         ))}
