@@ -24,6 +24,7 @@ import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6 } from './documentos-prontuario-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
@@ -431,7 +432,12 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       versionRef.current=versao
       serverSnapshotRef.current=remoto
       readyRef.current=true
-      const snapshot=stateRef.current
+      let snapshot=stateRef.current
+      if(!mesmoConteudo(snapshot.condutas||[],remote.dados?.condutas||[])){
+        snapshot={...snapshot,_edicaoCondutasP6:{nonce:crypto.randomUUID(),contexto:JSON.parse(identidadeCondutas(numero,setor,snapshot))}} as LeitoState
+        stateRef.current=snapshot
+        setState(snapshot)
+      }
       const gravacao=await fetch(rotaSetor('/api/leito',setor),{
         method:'PUT',keepalive:document.visibilityState==='hidden'&&new Blob([JSON.stringify(snapshot)]).size<50000,headers:{'content-type':'application/json'},
         body:JSON.stringify({numero,dados:snapshot,savedAt:Date.now(),versao,geracao:generationRef.current,hospital,data:hoje,turno})
@@ -769,13 +775,13 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
   useEffect(() => {
     const receberCondutas = (event: Event) => {
-      const detalhe = (event as CustomEvent<{ numero: number; condutas: string[] }>).detail
-      if (detalhe?.numero !== numero || !Array.isArray(detalhe.condutas)) return
+      const detalhe = (event as CustomEvent<{ numero: number; setor:string; identidade:string; condutas: string[] }>).detail
+      if (detalhe?.numero !== numero || detalhe.setor!==setor || detalhe.identidade!==identidadeCondutas(numero,setor,stateRef.current) || !Array.isArray(detalhe.condutas)) return
       update((anterior) => ({ ...anterior, condutas: detalhe.condutas }))
     }
     window.addEventListener('uti:condutas-popup', receberCondutas)
     return () => window.removeEventListener('uti:condutas-popup', receberCondutas)
-  }, [numero, update])
+  }, [numero, setor, update])
 
   useEffect(()=>{
     const editarCampo=(event:Event)=>{

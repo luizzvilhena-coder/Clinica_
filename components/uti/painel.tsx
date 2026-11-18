@@ -8,7 +8,7 @@ import { setorTemPrescricaoP6, gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import type { JustificativaSaps3 } from '@/lib/uti'
 
-import { startTransition, useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
@@ -16,6 +16,7 @@ import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history
 import { Activity, Moon, Sun, X, Search } from 'lucide-react'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, chaveMedicamentoPrescricao, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { GuiaBuscarTodos } from './guia-buscar-todos'
@@ -400,7 +401,10 @@ export function Painel({ setor }: { setor: string }) {
     if(origem?.isConnected)origem.focus({preventScroll:true})
   }
   useEffect(()=>{if(pendenciasAberto&&pesquisaTopicoAberta)setPesquisaTopicoAberta(false)},[pendenciasAberto,pesquisaTopicoAberta])
-  const [leitoSelecionado, setLeitoSelecionado] = useState<number | null>(null)
+  const [leitoSelecionado, setLeitoSelecionadoState] = useState<number | null>(null)
+  const leitoSelecionadoRef=useRef<number|null>(null)
+  const condutasResumoRef=useRef<Record<number,{identidade:string;condutas:string[]}>>({})
+  const setLeitoSelecionado=useCallback((numero:number|null)=>{leitoSelecionadoRef.current=numero;setLeitoSelecionadoState(numero)},[])
   const dbGeracaoRef = useRef<number | null>(null)
   const revisaoLocalRef = useRef(0)
   const revisaoLeitoRef = useRef<Record<number,number>>({})
@@ -572,7 +576,7 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
   }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta, modoLeitos, estadosLeitos])
-  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;revisaoLeitoRef.current[d.numero]=++revisaoLocalRef.current;startTransition(()=>{setEstadosLeitos(prev=>({...prev,[d.numero]:d.dados}));if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionado)setResumo(d.dados)})};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado])
+  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;const revisao=++revisaoLocalRef.current;revisaoLeitoRef.current[d.numero]=revisao;condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]};startTransition(()=>{setEstadosLeitos(prev=>revisaoLeitoRef.current[d.numero]===revisao?{...prev,[d.numero]:d.dados}:prev);if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionadoRef.current)setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)})};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado,setor])
   useEffect(()=>{
     let ativo=true
     const carregarLeitos=async()=>{
@@ -856,7 +860,20 @@ export function Painel({ setor }: { setor: string }) {
     }
   }
 
-  const dadosLeito = (n: number) => estadosLeitos[n] ?? loadLeito(n,setor)?.data ?? null
+  const dadosLeito = (n:number) => {
+    const dados=estadosLeitos[n]??loadLeito(n,setor)?.data??null
+    const copia=condutasResumoRef.current[n]
+    return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
+  }
+  const salvarCondutasResumo=(numero:number,identidade:string,texto:string)=>{
+    if(identidadeCondutas(numero,setor,dadosLeito(numero))!==identidade)return
+    const condutas=texto===''?[]:texto.split('\n')
+    revisaoLeitoRef.current[numero]=++revisaoLocalRef.current
+    condutasResumoRef.current[numero]={identidade,condutas}
+    setEstadosLeitos(prev=>prev[numero]&&identidadeCondutas(numero,setor,prev[numero])===identidade?{...prev,[numero]:{...prev[numero],condutas}}:prev)
+    if(leitoSelecionadoRef.current===numero)setResumo(atual=>leitoSelecionadoRef.current===numero&&identidadeCondutas(numero,setor,atual)===identidade&&atual?{...atual,condutas}:atual)
+    window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero,setor,identidade,condutas}}))
+  }
   const abrirNavegador = () => {
     const atual = leitoAtivo ?? leitoSelecionado
     const destino = atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]
@@ -865,6 +882,7 @@ export function Painel({ setor }: { setor: string }) {
     setNavegador(true)
   }
   const fecharNavegador = () => {
+    window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     const destino = leitoSelecionado
     setAntibioticoRenalSelecionado(null)
     setPendenciasAberto(false)
@@ -872,6 +890,7 @@ export function Painel({ setor }: { setor: string }) {
     if (destino) requestAnimationFrame(()=>deslizarPara(destino))
   }
   const selecionarResumo = (n: number) => {
+    window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     setAntibioticoRenalSelecionado(null)
     const dados = dadosLeito(n)
     setLeitoSelecionado(n)
@@ -1044,6 +1063,7 @@ export function Painel({ setor }: { setor: string }) {
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
   }
   const irParaLeito = (n: number) => {
+    window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     const mesmoLeito = leitoAtivo === n
     setLeitoAtivo(n)
     setLeitoSelecionado(n)
@@ -1365,7 +1385,7 @@ export function Painel({ setor }: { setor: string }) {
 
                <div className="p6-resumo-condutas rounded-md border border-primary/30 bg-primary/5 p-2">
                 <div className="p6-resumo-condutas-header mb-2 flex items-center justify-between gap-2"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas — edição direta</b><span className="text-[10px] lg:text-sm text-muted-foreground">Salva no leito automaticamente</span></div>
-                <CondutasEditor compact value={resumo.condutas||[]} onSave={texto=>{const numeroResumo=leitoSelecionado??leitoAtivo??1;const lista=texto===''?[]:texto.split('\n');setResumo(atual=>atual?{...atual,condutas:lista}:atual);window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:numeroResumo,condutas:lista}}))}} />
+                <CondutasEditor identidade={identidadeCondutas(leitoSelecionado,setor,resumo)} dados={resumo} compact value={resumo.condutas||[]} onSave={texto=>salvarCondutasResumo(leitoSelecionado,identidadeCondutas(leitoSelecionado,setor,resumo),texto)} />
               </div>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>}
             </div>

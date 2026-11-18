@@ -1,64 +1,85 @@
 'use client'
+import {useEffect,useRef,useState} from 'react'
+import {copiarCondutasPorColunas} from '@/lib/copiar-condutas-colunas'
+import {chaveRascunhoCondutas,rascunhosCondutas} from '@/lib/identidade-condutas'
 
-import { useEffect, useRef, useState } from 'react'
-import { copiarCondutasPorColunas } from '@/lib/copiar-condutas-colunas'
+type Props={identidade:string;value:string[];onSave:(value:string)=>void;compact?:boolean;dados?:Parameters<typeof rascunhosCondutas>[2]}
+/** Uma sessão de edição nunca é reutilizada para outro leito/paciente. */
+export function CondutasEditor(props:Props){return <EditorPaciente key={props.identidade} {...props}/>}
 
-export function CondutasEditor({ value, onSave, compact = false }: { value: string[]; onSave: (value: string) => void; compact?: boolean }) {
-  const serialized = (value || []).join('\n')
-  const [draft, setDraft] = useState(serialized)
-  const [copiaStatus,setCopiaStatus]=useState('')
-  const [copiando,setCopiando]=useState(false)
-  const onSaveRef = useRef(onSave)
-  const draftRef = useRef(serialized)
-  const timerRef = useRef<number | null>(null)
-  onSaveRef.current = onSave
-
-  useEffect(() => {
-    setDraft(serialized)
-  }, [serialized])
-
-  useEffect(() => {
-    draftRef.current = draft
-  }, [draft])
-
-  useEffect(() => {
-    timerRef.current = window.setTimeout(() => onSaveRef.current(draft), 10000)
-    return () => { if (timerRef.current !== null) window.clearTimeout(timerRef.current) }
-  }, [draft])
-
-  useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-    onSaveRef.current(draftRef.current)
-  }, [])
-
-  const save = () => { if (timerRef.current !== null) window.clearTimeout(timerRef.current); onSaveRef.current(draft) }
-  const change = (next: string) => {
-    draftRef.current = next
-    setDraft(next)
-    setCopiaStatus('')
-    // O salvamento é agrupado pelo temporizador para não rerenderizar todo o leito a cada tecla.
+export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Props){
+ const serialized=(value||[]).join('\n')
+ const [draft,setDraft]=useState(serialized),[emColunas,setEmColunas]=useState(false)
+ const [copiaStatus,setCopiaStatus]=useState(''),[copiando,setCopiando]=useState(false)
+ const [rascunhos,setRascunhos]=useState(()=>rascunhosCondutas(identidade,serialized,dados))
+ useEffect(()=>setRascunhos(rascunhosCondutas(identidade,serialized,dados)),[identidade,serialized,dados])
+ const draftRef=useRef(serialized),sujoRef=useRef(false),onSaveRef=useRef(onSave)
+ const timerRef=useRef<number|null>(null),backupTimer=useRef<number|null>(null)
+ onSaveRef.current=onSave
+ const guardarRascunho=()=>{
+  if(!sujoRef.current)return
+  try{localStorage.setItem(chaveRascunhoCondutas(identidade),JSON.stringify({identidade,texto:draftRef.current,em:Date.now()}))}catch{}
+ }
+ const salvarPendente=()=>{
+  if(timerRef.current!==null)window.clearTimeout(timerRef.current)
+  if(backupTimer.current!==null)window.clearTimeout(backupTimer.current)
+  if(!sujoRef.current)return
+  guardarRascunho()
+  const texto=draftRef.current
+  sujoRef.current=false
+  onSaveRef.current(texto)
+ }
+ const salvarRef=useRef(salvarPendente)
+ salvarRef.current=salvarPendente
+ useEffect(()=>{
+  // Atualizações do banco não apagam texto que ainda está sendo digitado.
+  if(!sujoRef.current){draftRef.current=serialized;setDraft(serialized)}
+ },[serialized])
+ useEffect(()=>{
+  if(!sujoRef.current)return
+  timerRef.current=window.setTimeout(()=>salvarRef.current(),10000)
+  backupTimer.current=window.setTimeout(guardarRascunho,300)
+  return()=>{if(timerRef.current!==null)window.clearTimeout(timerRef.current);if(backupTimer.current!==null)window.clearTimeout(backupTimer.current)}
+ },[draft,identidade])
+ useEffect(()=>{
+  const flush=()=>salvarRef.current()
+  const ocultar=()=>{if(document.visibilityState==='hidden')flush()}
+  if(compact)window.addEventListener('uti:flush-condutas-resumo',flush)
+  window.addEventListener('uti:salvar-tudo',flush)
+  window.addEventListener('pagehide',flush)
+  document.addEventListener('visibilitychange',ocultar)
+  return()=>{
+   if(compact)window.removeEventListener('uti:flush-condutas-resumo',flush)
+   window.removeEventListener('uti:salvar-tudo',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)
+   flush()
   }
-  const copiar=async()=>{
-    if(copiando)return
-    setCopiando(true);setCopiaStatus('')
-    try{const quantidade=await copiarCondutasPorColunas(draftRef.current);setCopiaStatus(quantidade?`Copiado: ${quantidade} conduta(s), uma por coluna. Cole na primeira célula do Excel.`:'Escreva uma conduta por linha antes de copiar.')}
-    catch(e){setCopiaStatus(e instanceof Error?e.message:'Não foi possível copiar as condutas.')}
-    finally{setCopiando(false)}
-  }
-  return <div className="min-w-0">
-   <textarea
-    aria-label="Condutas"
-    rows={5}
-    value={draft}
-    onChange={event => change(event.target.value)}
-    onBlur={save}
-    placeholder={compact ? 'Escreva ou cole a conduta...' : 'Digite ou cole a conduta...'}
-    className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm !normal-case !not-italic text-foreground ${compact ? 'min-h-28 lg:text-base' : 'min-h-28 p-3'}`}
-  />
-   <div className="mt-1 flex flex-wrap items-center gap-2">
-    <button type="button" onClick={()=>void copiar()} disabled={copiando||!draft.trim()} title="Copiar cada linha de conduta para uma coluna separada do Excel" className="min-h-8 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary disabled:opacity-50">{copiando?'Copiando…':'Copiar por colunas'}</button>
-    {copiaStatus&&<span role="status" className="text-xs text-muted-foreground">{copiaStatus}</span>}
-   </div>
+ },[identidade,compact])
+ const change=(next:string)=>{draftRef.current=next;sujoRef.current=true;setDraft(next);setCopiaStatus('')}
+ const copiar=async()=>{
+  if(copiando)return
+  setCopiando(true);setCopiaStatus('')
+  try{const quantidade=await copiarCondutasPorColunas(draftRef.current);setCopiaStatus(quantidade?`${quantidade} conduta(s) copiadas, uma por célula, sem formatação. Selecione a primeira célula do Excel e cole.`:'Escreva uma conduta por coluna antes de copiar.')}
+  catch(e){setCopiaStatus(e instanceof Error?e.message:'Não foi possível copiar as condutas.')}
+  finally{setCopiando(false)}
+ }
+ const colunas=draft.split('\n')
+ const editarColuna=(i:number,texto:string)=>change(colunas.map((valor,j)=>j===i?texto.replace(/\r\n?|\n|\t/g,' '):valor).join('\n'))
+ return <div className="min-w-0" data-p6-condutas-identidade={identidade}>
+  <div className="mb-1 flex flex-wrap items-center gap-2">
+   <button type="button" onClick={()=>setEmColunas(v=>!v)} aria-pressed={emColunas} className="min-h-8 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary">{emColunas?'Voltar ao texto':'Organizar em colunas'}</button>
+   <button type="button" onClick={()=>void copiar()} disabled={copiando||!draft.trim()} className="min-h-8 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary disabled:opacity-50">{copiando?'Copiando…':'Copiar por colunas'}</button>
+   {rascunhos.length>0&&<button type="button" onClick={()=>{
+    const item=rascunhos[0]
+    if(window.confirm('Recuperar este rascunho do mesmo paciente?\n\n'+item.texto)){change(item.texto);setRascunhos(rascunhos.slice(1))}
+   }} className="min-h-8 rounded-md border border-amber-500 px-2 py-1 text-xs font-semibold">Recuperar rascunho anterior</button>}
   </div>
+  {emColunas?<div className="flex max-w-full items-start gap-2 overflow-x-auto pb-2" data-p6-no-swipe>
+   {colunas.map((conduta,i)=><div key={i} className="w-56 min-w-48 shrink-0 rounded-md border border-border bg-background p-2">
+    <div className="mb-1 flex items-center justify-between gap-2"><label htmlFor={`conduta-${encodeURIComponent(identidade)}-${i}`} className="text-xs font-bold">Conduta {i+1}</label><button type="button" aria-label={`Remover coluna da conduta ${i+1}`} onClick={()=>change(colunas.filter((_,j)=>j!==i).join('\n'))} className="rounded border px-1 text-xs">×</button></div>
+    <textarea id={`conduta-${encodeURIComponent(identidade)}-${i}`} aria-label={`Conduta ${i+1}`} value={conduta} onChange={e=>editarColuna(i,e.target.value)} onBlur={()=>salvarRef.current()} rows={5} className="w-full resize-y rounded border border-border bg-background p-2 text-sm !normal-case !not-italic text-foreground"/>
+   </div>)}
+   <button type="button" onClick={()=>change(draft+'\n')} className="min-h-10 shrink-0 rounded-md border px-3 py-2 text-xs font-semibold">+ Conduta</button>
+  </div>:<textarea aria-label="Condutas" rows={5} value={draft} onChange={e=>change(e.target.value)} onBlur={()=>salvarRef.current()} placeholder={compact?'Escreva ou cole a conduta...':'Digite ou cole a conduta...'} className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm !normal-case !not-italic text-foreground ${compact?'min-h-28 lg:text-base':'min-h-28 p-3'}`}/>}
+  {copiaStatus&&<p role="status" className="mt-1 text-xs text-muted-foreground">{copiaStatus}</p>}
+ </div>
 }
-

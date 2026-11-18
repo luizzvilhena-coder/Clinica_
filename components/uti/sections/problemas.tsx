@@ -1,3 +1,4 @@
+import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {ImportarRegistrosP6} from './importar-registros-p6'
 import { useEffect, useRef, useState } from 'react'
@@ -383,8 +384,9 @@ export function Metas({ s, update }: SectionProps) {
   </Section>
 }
 
-export function Condutas({s,update}:SectionProps & {setor?:string}){
- return <Section index={9} title="Condutas"><CondutasEditor value={s.condutas||[]} onSave={texto=>update(st=>({...st,condutas:texto===''?[]:texto.split('\n')}))}/></Section>
+export function Condutas({s,update,numero=0,setor='UTI'}:SectionProps & {setor?:string}){
+ const identidade=identidadeCondutas(numero,setor,s)
+ return <Section index={9} title="Condutas"><CondutasEditor identidade={identidade} dados={s} value={s.condutas||[]} onSave={texto=>update(st=>identidadeCondutas(numero,setor,st)===identidade?{...st,condutas:texto===''?[]:texto.split('\n')}:st)}/></Section>
 }
 
 
