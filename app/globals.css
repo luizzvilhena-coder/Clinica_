@@ -1470,3 +1470,22 @@ html[data-p6-dispositivo="tablet"] .p6-leito-heading:not(.p6-leito-heading-activ
   -webkit-touch-callout: default !important;
   cursor: text;
 }
+
+
+/* Resumo do leito e pendências compartilham a janela sem se encobrir. */
+.p6-resumo-workspace { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.p6-resumo-workspace-duplo { grid-template-rows:minmax(0,1fr) minmax(0,1fr); gap:.5rem; }
+.p6-pendencias-embutido { height:100%; }
+.p6-resumo-header { flex-wrap:wrap; }
+.p6-resumo-popup .p6-resumo-header .p6-resumo-pendencias-toggle { width:auto; height:auto; min-height:2.25rem; max-width:100%; white-space:normal; }
+.p6-resumo-workspace-duplo .p6-resumo-content { overflow-x:hidden; overflow-y:auto!important; }
+.p6-resumo-workspace-duplo .p6-resumo-sections { display:block; height:auto; }
+.p6-resumo-workspace-duplo .p6-resumo-clinical-grid { grid-template-rows:none!important; }
+.p6-resumo-pendencias-toggle[aria-expanded="true"] { background:var(--primary); color:var(--primary-foreground); }
+@media(min-width:768px) {
+ .p6-resumo-workspace-duplo { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+ .p6-resumo-workspace-duplo .p6-resumo-clinical-grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+}
+@media(max-width:767px) {
+ .p6-resumo-popup .p6-resumo-header .p6-resumo-pendencias-toggle { order:1; width:100%; }
+}

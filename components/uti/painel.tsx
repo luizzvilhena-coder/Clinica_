@@ -31,6 +31,7 @@ import { AjusteRenalAtbPopup, identificarAtbRenal } from './ajuste-renal-atb'
 import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
 import { PendenciasPopup } from './pendencias-popup'
+import { FotoSinaisVitaisResumo } from './foto-sinais-vitais-resumo'
 import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
 import { ResgatarPaciente } from './resgatar-paciente'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
@@ -306,6 +307,7 @@ export function Painel({ setor }: { setor: string }) {
   const [navegador, setNavegador] = useState(false)
   const [antibioticoRenalSelecionado,setAntibioticoRenalSelecionado]=useState<string|null>(null)
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
+  useEffect(()=>{if(!navegador)setPendenciasAberto(false)},[navegador])
   const [opcoesAbertas,setOpcoesAbertas]=useState(false)
   const [iaLeito,setIaLeito]=useState(1)
   const [iaFerramenta,setIaFerramenta]=useState<'gemini'|'chatgpt'|null>(null)
@@ -403,11 +405,12 @@ export function Painel({ setor }: { setor: string }) {
   const revisaoLocalRef = useRef(0)
   const revisaoLeitoRef = useRef<Record<number,number>>({})
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(document.querySelector('[data-p6-foto-sinais-vitais-aberta]'))return;
     if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
-    if(document.querySelector('[aria-label="Fechar pendências e pareceres tocando fora"]')){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
+    if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();setNavegador(false);return}
     if(pesquisaTopicoAberta){e.preventDefault();e.stopImmediatePropagation();fecharPesquisa()}
-   };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador,pesquisaTopicoAberta])
+   };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador,pesquisaTopicoAberta,pendenciasAberto])
   useEffect(() => {
     // Em alguns tablets, Esc vira o comando Voltar antes de chegar ao JavaScript.
     // Uma entrada interna com a mesma URL evita que esse Voltar feche a aba do P6.
@@ -428,6 +431,7 @@ export function Painel({ setor }: { setor: string }) {
   }, [])
   useEffect(() => {
     const atalhos = (e: KeyboardEvent) => {
+      if(document.querySelector('[data-p6-foto-sinais-vitais-aberta]'))return
       const alvo = e.target as HTMLElement | null
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
@@ -863,6 +867,7 @@ export function Painel({ setor }: { setor: string }) {
   const fecharNavegador = () => {
     const destino = leitoSelecionado
     setAntibioticoRenalSelecionado(null)
+    setPendenciasAberto(false)
     setNavegador(false)
     if (destino) requestAnimationFrame(()=>deslizarPara(destino))
   }
@@ -1306,7 +1311,7 @@ export function Painel({ setor }: { setor: string }) {
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button>
         </div>
-        {pendenciasAberto&&<AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup setor={setor} escala={escala} leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n,setor)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/></AtalhoErrorBoundary>}
+        {pendenciasAberto&&!navegador&&<AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup setor={setor} escala={escala} leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n,setor)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/></AtalhoErrorBoundary>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         {buscarTodosAberta&&<AtalhoErrorBoundary nome="Resumo por tópico" onClose={()=>setBuscarTodosAberta(false)}><GuiaBuscarTodos setor={setor} aberta onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional} escala={escala}/></AtalhoErrorBoundary>}
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
@@ -1331,13 +1336,15 @@ export function Painel({ setor }: { setor: string }) {
               <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,-1))}>←</button>
               <div className="min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Navegue pelas setas ou pelos leitos abaixo.</p></div>
               <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,1))}>→</button>
+              <button type="button" aria-expanded={pendenciasAberto} aria-controls="p6-pendencias-no-resumo" onClick={()=>setPendenciasAberto(aberta=>!aberta)} className="p6-resumo-pendencias-toggle min-h-9 shrink-0 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-bold text-primary">Pendências, pareceres e exames</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar resumo do paciente" className="flex size-9 shrink-0 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
+            <div className={`p6-resumo-workspace min-h-0 flex-1 ${pendenciasAberto?'p6-resumo-workspace-duplo':''}`}>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-1.5">
               <div className="p6-resumo-identity rounded-md border bg-muted/30 p-1.5 text-xs"><div className="font-bold">LEITO {rotuloLeitoP6(setor,leitoSelecionado)}{Object.keys(alertasTopicosP6(resumo)).length>0&&<span title="Há informações a revisar" className="ml-1 text-red-600">*</span>}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="p6-resumo-clinical-grid grid min-w-0 grid-cols-2 gap-1.5 lg:grid-cols-4 [&>*]:min-w-0 [&_*]:break-words">
-                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="p6-resumo-vitals-values mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>DU</b> {resumo.svdDebito?`${resumo.svdDebito} ml${resumo.p6Integracoes?.diureseHoras?` / ${resumo.p6Integracoes.diureseHoras}h`:''}`:resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}{resumo.confirmacoes?.hd&&resumo.hdSim&&<span> · <b>HD</b> {resumo.hdTxt?.trim()||'Sim'}</span>}{resumo.confirmacoes?.evac&&<span> · <b>Evac</b> {resumo.evac==='sim'?'✓ '+(resumo.evacAspecto||''):(resumo.evac==='nao'?'✕ '+(resumo.evacUltima||''):'—')}</span>}</p></div>
+                <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="p6-resumo-vitals-values mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>DU</b> {resumo.svdDebito?`${resumo.svdDebito} ml${resumo.p6Integracoes?.diureseHoras?` / ${resumo.p6Integracoes.diureseHoras}h`:''}`:resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}{resumo.confirmacoes?.hd&&resumo.hdSim&&<span> · <b>HD</b> {resumo.hdTxt?.trim()||'Sim'}</span>}{resumo.confirmacoes?.evac&&<span> · <b>Evac</b> {resumo.evac==='sim'?'✓ '+(resumo.evacAspecto||''):(resumo.evac==='nao'?'✕ '+(resumo.evacUltima||''):'—')}</span>}</p><FotoSinaisVitaisResumo key={`${setor}-${leitoSelecionado}`} s={resumo} numero={leitoSelecionado} setor={setor}/></div>
               <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>
                 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-1 flex flex-wrap gap-x-0.5 gap-y-0.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>!['vcm','hcm','chcm','rdw','vpm','pdw','hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','reticulocitos'].includes(key)&&(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key} className="inline-flex items-center gap-0.5 border-r border-border/60 pr-1 last:border-0 last:pr-0">{key==='sorologias'?values[key]:`${label} ${values[key]}`} <b className={trend==='up'?'ml-0.5 text-xs font-semibold leading-none text-emerald-600 dark:text-emerald-400':trend==='down'?'ml-0.5 text-xs font-semibold leading-none text-red-600 dark:text-red-400':'ml-0.5 text-xs font-medium leading-none text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p></div>
                 <ResumoGasometria s={resumo} className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"/>
@@ -1361,6 +1368,8 @@ export function Painel({ setor }: { setor: string }) {
                 <CondutasEditor compact value={resumo.condutas||[]} onSave={texto=>{const numeroResumo=leitoSelecionado??leitoAtivo??1;const lista=texto===''?[]:texto.split('\n');setResumo(atual=>atual?{...atual,condutas:lista}:atual);window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero:numeroResumo,condutas:lista}}))}} />
               </div>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>}
+            </div>
+            {pendenciasAberto&&<div id="p6-pendencias-no-resumo" className="min-h-0 min-w-0 overflow-hidden"><AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup setor={setor} embutido escala={escala} leito={leitoSelecionado??leitoAtivo??1} dados={resumo} onClose={()=>setPendenciasAberto(false)} onSelect={selecionarResumo}/></AtalhoErrorBoundary></div>}
             </div>
             {antibioticoRenalSelecionado&&resumo&&<AjusteRenalAtbPopup medicamento={antibioticoRenalSelecionado} dados={resumo} pediatria={setor==='Pediatria'} onClose={()=>setAntibioticoRenalSelecionado(null)}/>}
             <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card pt-2 pb-[env(safe-area-inset-bottom)]">

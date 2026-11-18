@@ -5,19 +5,19 @@ import {createPortal} from 'react-dom'
 import {loadLeito} from '@/lib/leito-storage'
 import type {LeitoState} from '@/lib/uti'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
-export function PendenciasPopup({leito,onSelect,onClose,escala=100,setor='UTI'}:{setor?:string;leito:number;onSelect:(n:number)=>void;onClose:()=>void;escala?:number}){
- const [s,setS]=useState<LeitoState|null>(null),[id,setId]=useState(''),[texto,setTexto]=useState(''),[tipo,setTipo]=useState('outro'),[data,setData]=useState(''),[especialidade,setEspecialidade]=useState(''),[erro,setErro]=useState('')
+export function PendenciasPopup({leito,onSelect,onClose,escala=100,embutido=false,dados,setor='UTI'}:{setor?:string;leito:number;onSelect:(n:number)=>void;onClose:()=>void;escala?:number;embutido?:boolean;dados?:LeitoState|null}){
+ const [armazenado,setS]=useState<LeitoState|null>(null),[id,setId]=useState(''),[texto,setTexto]=useState(''),[tipo,setTipo]=useState('outro'),[data,setData]=useState(''),[especialidade,setEspecialidade]=useState(''),[erro,setErro]=useState('')
+ const s=dados===undefined?armazenado:dados
  const [montado,setMontado]=useState(false)
  useEffect(()=>setMontado(true),[])
- useEffect(()=>{setId('');setTexto('');const refresh=()=>setS(loadLeito(leito,setor)?.data||null);refresh();const t=setInterval(refresh,1000);return()=>clearInterval(t)},[leito,setor])
- useEffect(()=>{const navegar=(event:KeyboardEvent)=>{if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;const alvo=event.target as HTMLElement|null;if(alvo?.closest('input, textarea, select, [contenteditable="true"]'))return;event.preventDefault();onSelect((leito+10+(event.key==='ArrowRight'?0:-2))%10+1)};document.addEventListener('keydown',navegar);return()=>document.removeEventListener('keydown',navegar)},[leito,onSelect])
+ useEffect(()=>{setId('');setTexto('');setData('');setEspecialidade('');setErro('')},[leito,setor])
+ useEffect(()=>{if(dados!==undefined)return;const refresh=()=>setS(loadLeito(leito,setor)?.data||null);refresh();const t=setInterval(refresh,1000);return()=>clearInterval(t)},[leito,setor,dados])
+ useEffect(()=>{if(embutido)return;const navegar=(event:KeyboardEvent)=>{if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;const alvo=event.target as HTMLElement|null;if(alvo?.closest('input, textarea, select, [contenteditable="true"]'))return;event.preventDefault();onSelect((leito+10+(event.key==='ArrowRight'?0:-2))%10+1)};document.addEventListener('keydown',navegar);return()=>document.removeEventListener('keydown',navegar)},[leito,onSelect,embutido])
  const classificar=(nome:string)=>{const x=nome.toLocaleLowerCase('pt-BR');if(/parecer|especialista|nefro|infecto|cardio|neuro|cirurg/.test(x))return 'especialista';if(/cultura|hemocultura|urocultura/.test(x))return 'cultura';if(/tomografia|ressonância|radiografia|raio.x|ultrassom|ecografia|\b(?:tc|rx|usg)\b/.test(x))return 'imagem';if(/sorologia|hemograma|creatinina|lactato|potássio|sódio|laborat/.test(x))return 'laboratorio';if(/cateter|sonda|dispositivo|picc|svd/.test(x))return 'dispositivo';if(/morte encefálica|protocolo/.test(x))return 'protocolo';return 'outro'}
  const confirmarColeta=(nome:string)=>{window.dispatchEvent(new CustomEvent('uti:confirmar-coleta',{detail:{numero:leito,nome,data:data||new Date().toLocaleDateString('en-CA')}}));setId('');setData('');setErro('Confirmação de coleta enviada para salvamento.')}
  const salvar=()=>{if(!id||!texto.trim()){setErro('Informe o resultado antes de concluir.');return}if((tipo==='especialista'||tipo==='cultura')&&!especialidade.trim()){setErro('Selecione ou informe a especialidade ou cultura.');return}window.dispatchEvent(new CustomEvent('uti:resolver-pendencia',{detail:{numero:leito,id,texto,tipo,data,especialidade}}));setId('');setTexto('');setErro('Registro enviado ao leito. Aguarde a indicação de salvamento no Supabase.')}
  if(!montado)return null
- return createPortal(<>
-  <button type="button" aria-label="Fechar pendências e pareceres tocando fora" onClick={onClose} className="fixed inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[9997] cursor-default bg-black/40"/>
-  <aside aria-label="Pendências, pareceres e exames" className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+2rem)] bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[9998] flex w-[calc(100vw-0.5rem)] max-w-none -translate-x-1/2 min-h-0 flex-col overflow-x-hidden overflow-y-auto rounded-xl border-2 border-primary/30 bg-card p-1 shadow-2xl md:top-1/2 md:bottom-auto md:h-[min(82dvh,900px)] md:w-[min(90vw,1100px)] md:-translate-y-1/2">
+ const painel=<aside aria-label="Pendências, pareceres e exames" className={embutido?"p6-pendencias-embutido min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border-2 border-primary/30 bg-card p-1":"fixed left-1/2 top-[calc(env(safe-area-inset-top)+2rem)] bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[9998] flex w-[calc(100vw-0.5rem)] max-w-none -translate-x-1/2 min-h-0 flex-col overflow-x-hidden overflow-y-auto rounded-xl border-2 border-primary/30 bg-card p-1 shadow-2xl md:top-1/2 md:bottom-auto md:h-[min(82dvh,900px)] md:w-[min(90vw,1100px)] md:-translate-y-1/2"}>
     <div className="p6-shortcut-panel p6-pendencias-content w-full min-w-0 max-w-full [overflow-wrap:anywhere]" style={{"--p6-shortcut-font":`${Math.max(13,Math.round(16*escala/100))}px`,"--p6-shortcut-title":`${Math.max(13,Math.round(16*escala/100))}px`,"--p6-shortcut-zoom":1,"--p6-shortcut-width":"100%"} as React.CSSProperties}>
     <header className="rounded-lg border border-primary/25 bg-primary/5 p-2">
       <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-extrabold leading-tight text-primary">Pendências, pareceres e exames</h2><p className="text-xs text-muted-foreground">Leito {rotuloLeitoP6(setor,leito)}{s?.nomeCompleto?' · '+s.nomeCompleto:''}</p></div><button type="button" onClick={onClose} className="rounded-md border bg-background px-3 py-2 text-xs font-bold">Fechar</button></div>
@@ -34,6 +34,6 @@ export function PendenciasPopup({leito,onSelect,onClose,escala=100,setor='UTI'}:
     </div>
     </div>
   </aside>
- </>,document.body)
+ return embutido?painel:createPortal(<><button type="button" aria-label="Fechar pendências e pareceres tocando fora" onClick={onClose} className="fixed inset-x-0 top-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-[9997] cursor-default bg-black/40"/>{painel}</>,document.body)
 }
 
