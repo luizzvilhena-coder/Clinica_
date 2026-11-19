@@ -1,4 +1,6 @@
 'use client'
+import type { LeitoState } from '@/lib/uti'
+import { HistoricoInstrumentosProvider, useRegistroInstrumento, SalvarInstrumento, ResumoInstrumentosSalvos } from './historico-instrumentos'
 import type { ReactNode } from 'react'
 
 import { useState } from 'react'
@@ -294,7 +296,8 @@ function FonteInstrumento({ fonte }: { fonte: string }) {
 }
 
 function Calculadora({score}:{score:ScoreDef|Regra}) {
-  const [respostas,setRespostas]=useState<Record<string,string>>({})
+  const registro=useRegistroInstrumento(score.name)
+  const [respostas,setRespostas]=useState<Record<string,string>>((registro.ultimo?.entradas as Record<string,string>)||{})
   const itens = score.items.map(item=>({
     ...item, escolha: respostas[item.key] ? item.choices[Number(respostas[item.key])-1] : undefined,
   }))
@@ -324,12 +327,14 @@ function Calculadora({score}:{score:ScoreDef|Regra}) {
         <p>{score.meaning(total)}</p>
       </>}
     </>}</div>
+    <SalvarInstrumento registro={registro} entradas={respostas} valido={!faltam.length&&!newsInconsistente} resultado={parcial||('interpretar' in score?score.interpretar(selecionados.map(p=>p??0)):String(total)+' pontos — '+score.meaning(total))}/>
     <FonteInstrumento fonte={score.source} />
   </div>
 }
 
 function CriteriosDeLight() {
-  const [valores,setValores]=useState<string[]>(['','','','',''])
+  const registro=useRegistroInstrumento(nomeLight)
+  const [valores,setValores]=useState<string[]>((registro.ultimo?.entradas as string[])||['','','','',''])
   const medidas=valores.map(valor=>{
     const texto=valor.trim().replace(',','.')
     return /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(texto) ? Number(texto) : NaN
@@ -350,12 +355,14 @@ function CriteriosDeLight() {
       <li>LDH pleural = {ldh} U/L (critério: &gt;{(limite*2/3).toFixed(2)} U/L)</li>
       <li>{exsudato?'Pelo menos um critério presente: exsudato pelos critérios de Light.':'Nenhum critério presente: transudato pelos critérios de Light.'}</li>
     </ul>:<p>Preencha os cinco valores, com denominadores maiores que zero.</p>}</div>
+    <SalvarInstrumento registro={registro} entradas={valores} valido={valido} resultado={valido?`Proteína pleural/sérica ${(prot/protS).toFixed(3)}; LDH pleural/sérica ${(ldh/ldhS).toFixed(3)}; LDH pleural ${ldh} U/L. ${exsudato?'Exsudato':'Transudato'} pelos critérios de Light.`:''}/>
     <a className="underline" href="https://thorax.bmj.com/content/78/Suppl_3/s1" target="_blank" rel="noreferrer">British Thoracic Society, 2023</a>
   </div>
 }
 
 function CalculadoraNumerica({ score }: { score: EscoreNumerico }) {
-  const [respostas, setRespostas] = useState<Record<number, string>>({})
+  const registro=useRegistroInstrumento(score.name)
+  const [respostas, setRespostas] = useState<Record<number, string>>((registro.ultimo?.entradas as Record<number,string>)||{})
   const valores = score.campos.map((campo, index) => {
     const texto = (respostas[index] ?? '').trim().replace(',', '.')
     if (!/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(texto)) return undefined
@@ -385,6 +392,7 @@ function CalculadoraNumerica({ score }: { score: EscoreNumerico }) {
     <p aria-live="polite">{valores.every(valor => valor !== undefined)
       ? score.calcular(valores)
       : 'Preencha todos os campos com valores válidos.'}</p>
+    <SalvarInstrumento registro={registro} entradas={respostas} valido={valores.every(v=>v!==undefined)} resultado={valores.every(v=>v!==undefined)?score.calcular(valores):''}/>
     <FonteInstrumento fonte={score.source} />
   </div>
 }
@@ -443,6 +451,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
     </summary>
     {grupoEscores&&fichaSaps&&<div className="px-3 pb-2">{fichaSaps}</div>}
     {aberto && <div className="p6-lista-escores space-y-2 px-3 pb-3">
+      <ResumoInstrumentosSalvos nomes={catalogo.map(item=>item.nome)} onAbrir={nome=>{setBusca(nome);setSelecionado(nome)}}/>
       <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
           onChange={evento => {
@@ -489,11 +498,12 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
   </details>
 }
 
-export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPendente, fichaSaps }: { contexto: string; numero: number; setor: string; posicao?: number; sapsPendente?: boolean; fichaSaps?: ReactNode }) {
+export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPendente, fichaSaps, dados, update, confirmarSalvamento, somenteLeitura }: { dados:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento?:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;somenteLeitura?:boolean;contexto: string; numero: number; setor: string; posicao?: number; sapsPendente?: boolean; fichaSaps?: ReactNode }) {
   const pediatria = setor === 'Pediatria'
   const props = { contexto, numero, pediatria, posicao, hrefSaps: !pediatria && setor !== 'Enfermaria' }
-  return <>
+  return <HistoricoInstrumentosProvider dados={dados} numero={numero} setor={setor} update={update} confirmarSalvamento={confirmarSalvamento} somenteLeitura={somenteLeitura}>
     <TopicoInstrumentos {...props} tipo="escores" sapsPendente={sapsPendente} fichaSaps={fichaSaps} />
     <TopicoInstrumentos {...props} tipo="criterios" />
-  </>
+  </HistoricoInstrumentosProvider>
 }
+
