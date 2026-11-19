@@ -7,7 +7,7 @@ import { abrirEvolucaoDiaria, type EdicaoEvolucaoDiaria, type EvolucaoDiaria } f
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 import { evolutionText } from './evolucao-plantao'
 
-type Props={numero:number;setor:string;dados:LeitoState;hoje:string;somenteLeitura?:boolean}
+type Props={numero:number;setor:string;dados:LeitoState;hoje:string;somenteLeitura?:boolean;premium?:boolean}
 const chaveRascunho=(identidade:string)=>'p6-evolucao-diaria-rascunho:'+identidade
 
 export function EditorEvolucaoDiaria(props:Props&{compact?:boolean;invalido?:boolean}){
@@ -15,7 +15,7 @@ export function EditorEvolucaoDiaria(props:Props&{compact?:boolean;invalido?:boo
  return <EditorDiarioPaciente key={identidade} {...props} identidade={identidade}/>
 }
 
-export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact=false,somenteLeitura=false,invalido=false}:Props&{identidade:string;compact?:boolean;invalido?:boolean}){
+export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact=false,somenteLeitura=false,invalido=false,premium=false}:Props&{identidade:string;compact?:boolean;invalido?:boolean}){
  const salvo=dados.evolucaoDiariaP6
  const [texto,setTexto]=useState(salvo?.texto||'')
  const [aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
@@ -63,13 +63,13 @@ export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact
  const editar=(valor:string)=>{textoRef.current=valor;sujo.current=true;setTexto(valor);setAviso('')}
  return <div className={'p6-diaria-editor '+(compact?'p6-diaria-editor-compact':'')} data-p6-editor-diario>
   <div className="p6-diaria-acoes">
-   <button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=evolutionText(dados,hoje);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado)}}>Gerar evolução</button>
+   {premium&&<button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=evolutionText(dados,hoje);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado)}}>Gerar evolução</button>}
    <button type="button" disabled={salvando||somenteLeitura||invalido} onClick={async()=>{setSalvando(true);await gravarRef.current(true);if(montado.current)setSalvando(false)}}>{salvando?'Salvando…':'Salvar'}</button>
    <button type="button" disabled={!texto} onClick={async()=>{try{await navigator.clipboard.writeText(textoRef.current);setAviso('Evolução copiada.')}catch{setAviso('Não foi possível copiar. Selecione o texto e copie.')}}}>Copiar</button>
    {recuperavel&&<button type="button" disabled={invalido||somenteLeitura} onClick={()=>{editar(recuperavel);setRecuperavel('')}}>Recuperar rascunho</button>}
    <span role="status">{invalido?'O paciente deste leito mudou. Este texto não será gravado no novo paciente.':aviso}</span>
   </div>
-  <textarea aria-label={'Evolução diária do leito '+rotuloLeitoP6(setor,numero)} value={texto} onChange={e=>editar(e.target.value)} onBlur={()=>void gravarRef.current()} readOnly={somenteLeitura||invalido} placeholder="Escreva a evolução diária ou clique em Gerar evolução."/>
+  <textarea aria-label={'Evolução diária do leito '+rotuloLeitoP6(setor,numero)} value={texto} onChange={e=>editar(e.target.value)} onBlur={()=>void gravarRef.current()} readOnly={somenteLeitura||invalido} placeholder={premium?"Escreva a evolução diária ou clique em Gerar evolução.":"Escreva ou cole a evolução diária."}/>
  </div>
 }
 
@@ -96,7 +96,6 @@ export function EvolucaoDiariaPainel({setor,estados,hoje,premium,somenteLeitura,
   const abrir=(e:Event)=>{
    const d=(e as CustomEvent<{numero:number;setor:string}>).detail
    if(d?.setor!==setor)return
-   if(!premium){window.alert('Evolução diária disponível na área premium.');return}
    let dados=estadosRef.current[d.numero]
    window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{...d,receber:(atual:LeitoState)=>{dados=atual}}}))
    if(!dados){window.alert('Abra um leito antes de editar a evolução diária.');return}
@@ -119,6 +118,6 @@ export function EvolucaoDiariaPainel({setor,estados,hoje,premium,somenteLeitura,
  const dados=invalido?alvo.dados:{...atual,...((alvo.dados.evolucaoDiariaP6?.atualizadoEm||'')>(atual.evolucaoDiariaP6?.atualizadoEm||'')?{evolucaoDiariaP6:alvo.dados.evolucaoDiariaP6}:{})}
  return createPortal(<section ref={painel} className="p6-diaria-painel" aria-label="Evolução diária fixa no topo" data-p6-editor-diario data-p6-diaria-identidade={alvo.identidade}>
   <header><strong>Evolução diária · Leito {rotuloLeitoP6(setor,alvo.numero)} · {dados.nomeCompleto||dados.iniciais||'Sem identificação'}</strong><button type="button" aria-label="Fechar evolução diária" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));setAlvo(null)}}>Fechar ×</button></header>
-  <EditorEvolucaoDiaria key={alvo.identidade} numero={alvo.numero} setor={setor} dados={dados} hoje={hoje} compact somenteLeitura={somenteLeitura} invalido={invalido}/>
+  <EditorEvolucaoDiaria key={alvo.identidade} numero={alvo.numero} setor={setor} dados={dados} hoje={hoje} compact premium={premium} somenteLeitura={somenteLeitura} invalido={invalido}/>
  </section>,document.body)
 }

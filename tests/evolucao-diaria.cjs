@@ -17,7 +17,7 @@ function ambiente(repo,onSave){
  const ident=modulo(repo,'lib/identidade-condutas.ts');const lib=modulo(repo,'lib/evolucao-diaria.ts',{'./identidade-condutas':ident});const setor=repo.endsWith('Clinica_')?'UTI':'Sala Vermelha';
  const paciente=n=>({nomeCompleto:'PACIENTE TESTE '+n,prontuario:String(n),evolucaoDiariaP6:{data:'2026-11-18',texto:'ORIGINAL '+n,atualizadoEm:'2026-11-18T12:00:00Z'}});
  let estados={4:paciente(4),5:paciente(5)};const id=n=>ident.identidadeCondutas(n,setor,estados[n]);
- const props=n=>({numero:n,setor,identidade:id(n),dados:estados[n],hoje:'2026-11-18'});
+ const props=n=>({numero:n,setor,identidade:id(n),dados:estados[n],hoje:'2026-11-18',premium:true});
  const a=ambiente(repo,e=>{const antes=estados[e.numero];estados[e.numero]=lib.aplicarEvolucaoDiaria(antes,e.numero,setor,e);e.concluir?.(estados[e.numero]!==antes)});
  a.render(props(4));assert.equal(a.calls,0,'abrir não grava nem substitui o texto');
  assert.notEqual(a.api.EditorEvolucaoDiaria(props(4)).key,a.api.EditorEvolucaoDiaria(props(5)).key);
@@ -27,6 +27,12 @@ function ambiente(repo,onSave){
  const antiga=id(4),old=estados[4];estados[4]=paciente(40);
  assert.equal(lib.aplicarEvolucaoDiaria(estados[4],4,setor,{numero:4,setor,identidade:antiga,registro:old.evolucaoDiariaP6}),estados[4]);
  assert.equal(lib.aplicarEvolucaoDiaria(estados[5],5,setor,{numero:4,setor,identidade:id(5),registro:old.evolucaoDiariaP6}),estados[5]);
+ const normal=ambiente(repo,e=>e.concluir?.(true));normal.render({...props(5),premium:false});
+ assert.equal(normal.find(n=>n.type==='button'&&n.props.children==='Gerar evolução'),undefined,'normal não oferece geração automática');
+ assert.ok(normal.find(n=>n.type==='textarea'&&!n.props.readOnly),'normal permite escrever');
+ normal.find(n=>n.type==='textarea').props.onChange({target:{value:'EVOLUÇÃO MANUAL NORMAL'}});normal.render();
+ await normal.find(n=>n.type==='button'&&n.props.children==='Salvar').props.onClick();normal.render();
+ assert.ok(normal.find(n=>n.type==='span'&&n.props.children==='Salvo no banco.'));assert.ok(normal.find(n=>n.type==='button'&&n.props.children==='Copiar'));normal.unmount();
  const b=ambiente(repo,e=>e.concluir?.(true));const p=props(5);b.render(p);
  b.find(n=>n.type==='button'&&n.props.children==='Gerar evolução').props.onClick();b.render();
  assert.equal(b.find(n=>n.type==='textarea').props.value,'TEXTO DO PDF PREMIUM');assert.equal(b.gerado.s,p.dados);assert.equal(b.gerado.d,p.hoje);
