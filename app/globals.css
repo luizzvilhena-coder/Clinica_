@@ -1538,3 +1538,15 @@ html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes 
 html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > button { flex:2.5 1 0; min-width:0; min-height:34px; padding:5px 4px; font-size:13px; white-space:normal; line-height:1.2; }
 html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > [role="status"] { flex:1 0 100%; }
 html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > [role="status"]:empty { display:none; }
+
+/* A confirmação automática não ocupa uma coluna nem estica a barra. */
+.p6-diaria-painel { gap:2px; padding-bottom:3px; }
+.p6-diaria-painel button { margin:0; }
+.p6-diaria-editor-compact { gap:2px; }
+.p6-diaria-editor-compact > .p6-diaria-acoes { row-gap:2px; align-items:stretch; }
+.p6-diaria-editor-compact > .p6-diaria-status { position:absolute; right:8px; bottom:7px; z-index:1; max-width:85%; max-height:35%; overflow:auto; border:1px solid var(--border); border-radius:4px; background:var(--card); color:var(--foreground); padding:3px 6px; font-size:11px; line-height:1.25; box-shadow:0 1px 4px rgb(0 0 0 / .12); }
+.p6-diaria-card .p6-diaria-status { font-size:12px; }
+@media(max-width:767px) {
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel > header button { padding:2px 6px; }
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-editor-compact > .p6-diaria-acoes > button { flex:1 1 auto; padding:3px 5px; }
+}

@@ -36,7 +36,7 @@ export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact
    const concluir=(ok:boolean)=>{
     if(finalizado)return;finalizado=true;window.clearTimeout(timer)
     if(!ok)sujo.current=true
-    if(montado.current)setAviso(ok?(confirmar?'Salvo no banco.':'Rascunho guardado no leito.'): 'Salvamento não confirmado. O rascunho está preservado neste aparelho; tente salvar novamente.')
+    if(montado.current)setAviso(ok?(confirmar?'Salvo no banco.':''): 'Salvamento não confirmado. O rascunho está preservado neste aparelho; tente salvar novamente.')
     resolve(ok)
    }
    window.dispatchEvent(new CustomEvent<EdicaoEvolucaoDiaria>('uti:salvar-evolucao-diaria',{detail:{numero,setor,identidade,registro,confirmar,concluir}}))
@@ -70,8 +70,9 @@ export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact
    <button type="button" disabled={!texto} onClick={async()=>{try{await navigator.clipboard.writeText(textoRef.current);setAviso('Evolução copiada.')}catch{setAviso('Não foi possível copiar. Selecione o texto e copie.')}}}>Copiar</button>
    <button type="button" disabled={!texto.trim()||invalido} onClick={async()=>{void gravarRef.current();try{await downloadEvolucaoEditavelPdf('evolucao-diaria-leito-'+rotuloLeitoP6(setor,numero)+'-'+hoje+'.pdf',{nome:dados.nomeCompleto||dados.iniciais||'PACIENTE NÃO IDENTIFICADO',leito:numeroFisicoLeito(setor,numero),data:hoje,hospital,profissional,prontuario:dados.prontuario||'',texto:textoRef.current});setAviso('PDF editável gerado.')}catch{setAviso('Não foi possível gerar o PDF. O texto continua preservado.')}}}>PDF editável</button>
    {recuperavel&&<button type="button" disabled={invalido||somenteLeitura} onClick={()=>{editar(recuperavel);setRecuperavel('')}}>Recuperar rascunho</button>}
-   <span role="status">{invalido?'O paciente deste leito mudou. Este texto não será gravado no novo paciente.':aviso}</span>
+
   </div>
+  {(invalido||aviso)&&<span className="p6-diaria-status" role="status">{invalido?'O paciente deste leito mudou. Este texto não será gravado no novo paciente.':aviso}</span>}
   <textarea aria-label={'Evolução diária do leito '+rotuloLeitoP6(setor,numero)} value={texto} onChange={e=>editar(e.target.value)} onBlur={()=>void gravarRef.current()} readOnly={somenteLeitura||invalido} placeholder={premium?"Escreva a evolução diária ou clique em Gerar evolução.":"Escreva ou cole a evolução diária."}/>
  </div>
 }
