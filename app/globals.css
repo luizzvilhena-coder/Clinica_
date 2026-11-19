@@ -1557,3 +1557,19 @@ html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes 
 .dark .p6-previa-compacta [data-p6-profilaxia-sinal="nao"] { color:#f87171!important; }
 .p6-vitals-summary .p6-resumo-vitais-oito { grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:3px!important; }
 .p6-vitals-summary .p6-resumo-vitais-oito > div { padding:3px!important; }
+
+/* Paleta rosa pastel também nos painéis renderizados fora do shell. */
+html[data-p6-paleta="rosa"],html[data-p6-paleta="rosa"] .p6-nextpep-shell {
+ --background:#fff7fa;--foreground:#563343;--card:#fffafd;--card-foreground:#563343;--popover:#fffafd;--popover-foreground:#563343;
+ --primary:#a34f72;--primary-foreground:#ffffff;--secondary:#fce7ef;--secondary-foreground:#563343;
+ --muted:#fcebf1;--muted-foreground:#795363;--accent:#f8d9e5;--accent-foreground:#563343;--border:#eac5d4;--input:#eac5d4;--ring:#a34f72;
+ --p6-petroleo:#b76b8b;--p6-petroleo-escuro:#94506e;--p6-petroleo-claro:#fce7ef;--p6-petroleo-aberto:#fff7fa;
+}
+html[data-p6-paleta="rosa"] .p6-header { background:linear-gradient(135deg,#f5c6d8,#fbe2eb)!important;color:#563343!important; }
+html[data-p6-paleta="rosa"] .p6-header :is(p,h1,label,span,button,select) { color:#563343!important; }
+html[data-p6-paleta="rosa"] .p6-header select { background:#fff2f7!important; }
+html[data-p6-paleta="rosa"] .p6-nextpep-shell [data-tom-card="azul"] { --p6-card-fundo:#fce7ef!important;--p6-card-texto:#563343!important; }
+html[data-p6-paleta="rosa"] .p6-nextpep-shell [data-tom-card="branco"] { --p6-card-fundo:#fffafd!important;--p6-card-texto:#563343!important; }
+html[data-p6-paleta="rosa"] .p6-nextpep-shell :is(.p6-leito-heading,.p6-nav-card[aria-pressed="true"]) { background:#f4c8da!important;color:#563343!important; }
+html[data-p6-paleta="rosa"] .p6-leito-heading :is(p,span,b,strong) { color:inherit!important; }
+html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-shell { --background:#2c1d26;--foreground:#fce7ef;--card:#382530;--card-foreground:#fce7ef;--popover:#382530;--popover-foreground:#fce7ef;--muted:#452e3b;--muted-foreground:#e2b4c6;--border:#735165;--input:#735165; }

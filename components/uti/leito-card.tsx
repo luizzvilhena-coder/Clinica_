@@ -1158,7 +1158,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
               {!historicoCarregando&&historico.length===0&&!historicoErro&&<p className="mt-2 text-xs text-muted-foreground">Nenhum paciente arquivado disponível neste leito.</p>}
             </details>
           </div>}
-          {acaoPainel==='admissao'&&<div className="mt-2 rounded-lg border bg-background p-2"><ImportarProntuarioP6 s={s} update={update}/></div>}
+          {acaoPainel==='admissao'&&<div className="mt-2 rounded-lg border bg-background p-2"><ImportarProntuarioP6 confirmarSalvamento={confirmarSalvamento} s={s} update={update}/></div>}
         </div>
 <AtalhoErrorBoundary inline nome="Identificação" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el)el.open=false}}><Identificacao {...sectionProps} pediatria={setor==='Pediatria'} /></AtalhoErrorBoundary>
 </div>{botaoRetrairTopico()}</details>

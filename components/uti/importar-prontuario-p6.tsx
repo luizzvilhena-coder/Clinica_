@@ -33,6 +33,20 @@ type Candidate = RevisaoInfusao & {
   aplicada?: boolean
   descartada?: boolean
 }
+function CamposAdmissaoDefinitiva({row,onChange}:{row:Candidate;onChange:(patch:Partial<Candidate>)=>void}){
+ if(!['admissaoImportadaP6','admissaoRascunhoP6'].includes(row.destino))return null
+ const definitiva=row.destino==='admissaoImportadaP6'
+ return <fieldset className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2">
+  <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={definitiva} onChange={e=>onChange({destino:e.target.checked?'admissaoImportadaP6':'admissaoRascunhoP6'})}/>Salvar admissão definitivamente no histórico</label>
+  {definitiva&&<div className="grid grid-cols-2 gap-2"><label>Data da admissão<input aria-label="Data da admissão a salvar" type="date" required value={row.data||''} onChange={e=>onChange({data:e.target.value})} className="block w-full rounded border bg-background p-2"/></label><label>Local / setor<input aria-label="Local da admissão a salvar" required placeholder="Ex.: CTI, Sala Vermelha" value={row.local||''} onChange={e=>onChange({local:e.target.value})} className="block w-full rounded border bg-background p-2"/></label></div>}
+ </fieldset>
+}
+function validarAdmissaoDefinitiva(row:Candidate){
+ if(row.destino!=='admissaoImportadaP6')return ''
+ if(!isoDate(row.data))return 'Informe a data da admissão antes de salvar definitivamente.'
+ if(!row.local?.trim()||/^admiss[aã]o$/i.test(row.local.trim()))return 'Informe o local / setor da admissão antes de salvar definitivamente.'
+ return ''
+}
 const DESTINOS = [
   ['estadoGeralP6','Condição clínica marcada no documento'],
   ['semDestino','Sem destino — não aplicar'],
@@ -450,7 +464,7 @@ function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
   return 'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
 }
 
-export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal}) {
+export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>}) {
   const [texto,setTexto]=useState(leituraInicial?.texto||'')
   const importacaoAtualRef=useRef(novoId())
   const [textoRevisado,setTextoRevisado]=useState(leituraInicial?.texto||'')
@@ -827,12 +841,25 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
     }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar o prontuário. Nada foi aplicado.')}
     finally{setBusy(false)}
   }
-  function confirmarBloco(pular=false) {
+  async function confirmarAdmissoesDefinitivas(itens:Candidate[],esperado?:LeitoState){
+    const admissoes=itens.filter(row=>row.destino==='admissaoImportadaP6')
+    if(!admissoes.length||!confirmarSalvamento)return true
+    const esperadoSalvo=esperado||s
+    const identidade=[esperadoSalvo.nomeCompleto,esperadoSalvo.prontuario,esperadoSalvo.dataNascimento,esperadoSalvo.admissaoHospital].join('|')
+    setAviso('Confirmando a admissão no banco…')
+    let ok=false
+    try{ok=await confirmarSalvamento(dados=>[dados.nomeCompleto,dados.prontuario,dados.dataNascimento,dados.admissaoHospital].join('|')===identidade&&admissoes.every(row=>(dados as LeitoState&{admissoesP6?:{local:string;data:string;texto:string}[]}).admissoesP6?.some(a=>a.local===row.local?.trim()&&a.data===isoDate(row.data)&&a.texto===formatarTextoImportado(row.valor))))}catch{}
+    if(!ok)setErro('A admissão foi aplicada ao leito, mas a gravação no banco ainda não foi confirmada. Tente aplicar novamente; o registro não será duplicado.')
+    else setAviso('Admissão salva definitivamente no histórico e confirmada no banco.')
+    return ok
+  }
+  async function confirmarBloco(pular=false) {
     if(!bloco)return
     const itens=pular?[]:bloco.itens.filter(row=>row.incluir&&row.destino!=='semDestino')
     if(!itens.length&&!pular)return
     const preparados:Candidate[]=[]
     for(const row of itens){
+      const erroAdmissao=validarAdmissaoDefinitiva(row);if(erroAdmissao){setErro(erroAdmissao);return}
       const campo=labels[row.destino]||row.campo
       const valor=row.valor.trim()
       if(!valor){setErro('Revise o conteúdo de '+campo+'.');return}
@@ -850,30 +877,34 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
       }
       preparados.push({...row,valor,especialidade})
     }
+    let dadosAplicados:LeitoState|undefined
     try{
       if(preparados.length)update(prev=>{
         conferirIdentidadeDaImportacao(prev,rows)
-        return guardarFonteImportada(applyRows(prev,preparados))
+        dadosAplicados=guardarFonteImportada(applyRows(prev,preparados))
+        return dadosAplicados
       })
     }catch(error){
       const detalhe=error instanceof Error?error.message:'Confira os campos selecionados.'
       setErro('O bloco '+bloco.titulo+' não foi aplicado. '+detalhe)
       return
     }
+    if(!(await confirmarAdmissoesDefinitivas(preparados,dadosAplicados)))return
     const todosIds=new Set(bloco.itens.map(row=>row.id))
     const aplicadosIds=new Set(preparados.map(row=>row.id))
     setRows(prev=>prev.map(row=>todosIds.has(row.id)?{...row,aplicada:aplicadosIds.has(row.id),descartada:!aplicadosIds.has(row.id)}:row))
     setAplicadas(n=>n+preparados.length)
     setDescartadas(n=>n+bloco.itens.length-preparados.length)
     setErro('')
-    setAviso(preparados.length?bloco.titulo+' aplicado ao leito.':bloco.titulo+' pulado.')
+    setAviso(preparados.some(row=>row.destino==='admissaoImportadaP6')?'Admissão salva no histórico do paciente.':preparados.length?bloco.titulo+' aplicado ao leito.':bloco.titulo+' pulado.')
   }
-  function aplicarAtual() {
+  async function aplicarAtual() {
     if(!atual)return
     const range=selecaoRef.current
     const valorAtual=espelhoPendenteRef.current??espelhoFinalRef.current??atual.valor
     const item={...atual,valor:valorAtual,...(selecaoAlterada&&range?{inicio:range.inicio,fim:range.fim,evidencia:textoRevisadoRef.current.slice(range.inicio,range.fim).trim()}:{})}
     aplicarEspelhoPendente()
+    const erroAdmissao=validarAdmissaoDefinitiva(item);if(erroAdmissao){setErro(erroAdmissao);return}
     if(!item.valor.trim()){setErro('Selecione ou escreva o conteúdo antes de aplicar.');return}
     if(item.destino==='semDestino'){setErro('Escolha um destino para esta sugestão ou descarte-a para continuar.');return}
     if(item.destino==='laboratorioDatadoP6'){
@@ -899,6 +930,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
         registro={before,after:copyLeito(reconcileProblems(prev,next))}
         return next
       })
+      if(!(await confirmarAdmissoesDefinitivas([item],(registro as AppliedSnapshot|null)?.after)))return
       if(registro)aplicacoesRef.current.set(atual.id,registro)
       setRows(prev=>prev.map(row=>row.id===atual.id?{...row,aplicada:true,descartada:false}:row))
       setAplicadas(n=>n+1)
@@ -952,6 +984,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
               <span className="min-w-0"><b>{campo}{contexto?' · '+contexto:''}</b><span className="block whitespace-pre-wrap break-words">{row.valor}</span></span>
             </label>
             {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
+            <CamposAdmissaoDefinitiva row={row} onChange={changes=>patch(row.id,changes)}/>
             {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
               {inf.concentracao&&<span>Concentração {inf.concentracao} {inf.unidade}. </span>}
               {inf.vazao&&<span>Vazão {inf.vazao} mL/h. </span>}
@@ -1011,6 +1044,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
       <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
         <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <CamposAdmissaoDefinitiva row={atual} onChange={changes=>patch(atual.id,changes)}/>
         {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
         {atual.destino==='avaliacaoEspecialistaP6'&&<label className="block">Especialidade<input className="mt-1 w-full rounded border bg-background p-2" value={atual.especialidade||''} onChange={e=>patch(atual.id,{especialidade:e.target.value})} placeholder="Ex.: Nefrologia"/></label>}
@@ -1027,7 +1061,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
         <p className="text-muted-foreground">Confira o conteúdo acima e o destino antes de aplicar.</p>
         <div className="flex flex-wrap gap-2 border-t pt-2">
           <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
-          <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={aplicarAtual}>Aplicar ao leito e próxima</button>
+          <button type="button" disabled={atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void aplicarAtual()}>{atual.destino==='admissaoImportadaP6'?'Salvar admissão definitivamente e avançar':'Aplicar ao leito e próxima'}</button>
         </div>
       </div>
 
