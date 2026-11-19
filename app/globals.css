@@ -1510,10 +1510,18 @@ html[data-p6-dispositivo="tablet"] .p6-leito-heading:not(.p6-leito-heading-activ
 .p6-diaria-editor textarea { box-sizing:border-box; width:100%; min-height:130px; resize:vertical; border:1px solid var(--border); border-radius:5px; padding:7px; background:var(--background); color:var(--foreground); font:14px/1.4 Arial,sans-serif; text-transform:none!important; font-style:normal!important; }
 .p6-diaria-editor-compact textarea { flex:1; min-height:0; height:100%; resize:none; overflow:auto; }
 .p6-nextpep-shell[data-p6-diaria-aberta="true"] > .p6-header { display:none!important; }
-@media(min-width:768px) { .p6-diaria-painel { height:25dvh; } }
-html[data-p6-dispositivo="tablet"] .p6-diaria-painel { height:25dvh; }
+@media(min-width:768px) { .p6-diaria-painel { height:33.333dvh; } }
+html[data-p6-dispositivo="tablet"] .p6-diaria-painel { height:33.333dvh; }
 html[data-p6-dispositivo="tablet"] .p6-resumo-leitos-topo { display:grid; }
 
 .p6-diaria-leitos { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); flex:none; gap:3px; }
 .p6-diaria-leitos button { min-width:0; margin:0; padding:3px 0; font-size:12px; }
 .p6-diaria-leitos button[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); }
+
+@media(min-width:768px) {
+ .p6-diaria-acoes > .p6-diaria-leitos { display:flex; flex:none; gap:2px; }
+ .p6-diaria-acoes > .p6-diaria-leitos button { width:24px; min-width:24px; padding:3px 0; }
+}
+html[data-p6-dispositivo="tablet"] .p6-diaria-acoes > .p6-diaria-leitos { display:flex; flex:none; gap:2px; }
+html[data-p6-dispositivo="tablet"] .p6-diaria-acoes > .p6-diaria-leitos button { width:24px; min-width:24px; padding:3px 0; }
+@media(max-width:767px) { html:not([data-p6-dispositivo="tablet"]) .p6-diaria-acoes > .p6-diaria-leitos { width:100%; flex-basis:100%; } }

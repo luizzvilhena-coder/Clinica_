@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { LeitoState } from '@/lib/uti'
 import { identidadeCondutas } from '@/lib/identidade-condutas'
@@ -8,7 +8,7 @@ import { numeroFisicoLeito, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { downloadEvolucaoEditavelPdf } from '@/lib/pdf-evolucao-editavel'
 import { evolutionText } from './evolucao-plantao'
 
-type Props={numero:number;setor:string;dados:LeitoState;hoje:string;somenteLeitura?:boolean;premium?:boolean;hospital?:string;profissional?:string}
+type Props={numero:number;setor:string;dados:LeitoState;hoje:string;somenteLeitura?:boolean;premium?:boolean;hospital?:string;profissional?:string;navegacao?:ReactNode}
 const chaveRascunho=(identidade:string)=>'p6-evolucao-diaria-rascunho:'+identidade
 
 export function EditorEvolucaoDiaria(props:Props&{compact?:boolean;invalido?:boolean}){
@@ -16,7 +16,7 @@ export function EditorEvolucaoDiaria(props:Props&{compact?:boolean;invalido?:boo
  return <EditorDiarioPaciente key={identidade} {...props} identidade={identidade}/>
 }
 
-export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact=false,somenteLeitura=false,invalido=false,premium=false,hospital='',profissional=''}:Props&{identidade:string;compact?:boolean;invalido?:boolean}){
+export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact=false,somenteLeitura=false,invalido=false,premium=false,hospital='',profissional='',navegacao}:Props&{identidade:string;compact?:boolean;invalido?:boolean}){
  const salvo=dados.evolucaoDiariaP6
  const [texto,setTexto]=useState(salvo?.texto||'')
  const [aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
@@ -64,6 +64,7 @@ export function EditorDiarioPaciente({numero,setor,dados,hoje,identidade,compact
  const editar=(valor:string)=>{textoRef.current=valor;sujo.current=true;setTexto(valor);setAviso('')}
  return <div className={'p6-diaria-editor '+(compact?'p6-diaria-editor-compact':'')} data-p6-editor-diario>
   <div className="p6-diaria-acoes">
+   {navegacao}
    {premium&&<button type="button" disabled={somenteLeitura||invalido} onClick={()=>{const gerado=evolutionText(dados,hoje);if(textoRef.current.trim()&&textoRef.current!==gerado&&!window.confirm('Substituir o texto da evolução diária pelo texto gerado a partir deste leito?'))return;editar(gerado);void gravarRef.current()}}>Gerar evolução</button>}
    <button type="button" disabled={salvando||somenteLeitura||invalido} onClick={async()=>{setSalvando(true);await gravarRef.current(true);if(montado.current)setSalvando(false)}}>{salvando?'Salvando…':'Salvar'}</button>
    <button type="button" disabled={!texto} onClick={async()=>{try{await navigator.clipboard.writeText(textoRef.current);setAviso('Evolução copiada.')}catch{setAviso('Não foi possível copiar. Selecione o texto e copie.')}}}>Copiar</button>
@@ -128,9 +129,9 @@ export function EvolucaoDiariaPainel({setor,estados,hoje,premium,somenteLeitura,
  const dados=invalido?alvo.dados:{...atual,...((alvo.dados.evolucaoDiariaP6?.atualizadoEm||'')>(atual.evolucaoDiariaP6?.atualizadoEm||'')?{evolucaoDiariaP6:alvo.dados.evolucaoDiariaP6}:{})}
  return createPortal(<section ref={painel} className="p6-diaria-painel" aria-label="Evolução diária fixa no topo" data-p6-editor-diario data-p6-diaria-identidade={alvo.identidade}>
   <header><strong>Evolução diária · Leito {rotuloLeitoP6(setor,alvo.numero)} · {dados.nomeCompleto||dados.iniciais||'Sem identificação'}</strong><button type="button" aria-label="Fechar evolução diária" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));setAlvo(null)}}>Fechar ×</button></header>
-  <nav className="p6-diaria-leitos" aria-label="Escolher leito da evolução diária">
-   {Array.from({length:10},(_,i)=>i+1).map(n=><button type="button" key={n} aria-label={'Editar evolução diária do leito '+rotuloLeitoP6(setor,n)} aria-pressed={alvo.numero===n} onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));onSelecionarLeito(n);abrirEvolucaoDiaria(n,setor)}}>{rotuloLeitoP6(setor,n)}</button>)}
-  </nav>
-  <EditorEvolucaoDiaria key={alvo.identidade} numero={alvo.numero} setor={setor} dados={dados} hoje={hoje} hospital={hospital} profissional={profissional} compact premium={premium} somenteLeitura={somenteLeitura} invalido={invalido}/>
+
+  <EditorEvolucaoDiaria navegacao={<nav className="p6-diaria-leitos" aria-label="Escolher leito da evolução diária">
+   {Array.from({length:10},(_,i)=>i+1).map(n=><button type="button" key={n} aria-label={'Editar evolução diária do leito '+rotuloLeitoP6(setor,n)} aria-pressed={alvo.numero===n} onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-diaria'));onSelecionarLeito(n);abrirEvolucaoDiaria(n,setor)}}>{n}</button>)}
+  </nav>} key={alvo.identidade} numero={alvo.numero} setor={setor} dados={dados} hoje={hoje} hospital={hospital} profissional={profissional} compact premium={premium} somenteLeitura={somenteLeitura} invalido={invalido}/>
  </section>,document.body)
 }

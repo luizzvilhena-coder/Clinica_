@@ -51,7 +51,7 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  ctl.render(cp);assert.equal(ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria),undefined);
  ctl.listeners.get('uti:abrir-evolucao-diaria')({detail:{numero:3,setor}});ctl.render();
  assert.equal(ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria).props.numero,3);
- ctl.find(n=>n.type==='button'&&/^Editar evolução diária do leito 0?1$/.test(n.props['aria-label']||'')).props.onClick();ctl.render({...cp,leitoAtual:escolhido});
+ ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria).props.navegacao.props.children[0].props.onClick();ctl.render({...cp,leitoAtual:escolhido});
  assert.equal(escolhido,1);assert.equal(ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria).props.dados.evolucaoDiariaP6.texto,'ORIGINAL 1');
  ctl.render({...cp,leitoAtual:2});assert.equal(ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria).props.numero,2);assert.equal(ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria).props.dados.evolucaoDiariaP6,undefined);
  ctl.find(n=>n.type==='button'&&n.props['aria-label']==='Fechar evolução diária').props.onClick();ctl.render();assert.equal(ctl.find(n=>n.type===ctl.api.EditorEvolucaoDiaria),undefined);
@@ -70,7 +70,7 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  const pdfBotao=evo.EvolucaoPlantaoButton({plantao:{data:p.hoje},states:{1:fixture},premium:true,setor});
  pdfBotao.props.children[0].props.onClick();
  assert.equal(secoes[0].lines[0],evo.evolutionText(fixture,p.hoje));
- const css=fs.readFileSync(repo+'/app/globals.css','utf8');assert.match(css,/height:33\.333dvh/);assert.match(css,/@media\(min-width:768px\).*height:25dvh/);assert.match(css,/data-p6-dispositivo="tablet".*height:25dvh/);
+ const css=fs.readFileSync(repo+'/app/globals.css','utf8');assert.match(css,/height:33\.333dvh/);assert.match(css,/@media\(min-width:768px\).*height:33\.333dvh/);assert.match(css,/data-p6-dispositivo="tablet".*height:33\.333dvh/);
  const painel=fs.readFileSync(repo+'/components/uti/painel.tsx','utf8');assert.ok(painel.includes('Leitos no topo do resumo'));assert.ok(!painel.includes('>RESUMO POR TÓPICO'));assert.ok(painel.includes('paddingTop:alturaDiaria/(escala/100)'));assert.ok(!painel.includes('abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1'));
  console.log(repo+': seleção 3→1→2, campo vazio, reabertura, bloqueio sem leito, rascunhos isolados e PDF do paciente selecionado passaram');
 }})().catch(e=>{console.error(e);process.exitCode=1});
