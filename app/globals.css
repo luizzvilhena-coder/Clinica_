@@ -1518,10 +1518,23 @@ html[data-p6-dispositivo="tablet"] .p6-resumo-leitos-topo { display:grid; }
 .p6-diaria-leitos button { min-width:0; margin:0; padding:3px 0; font-size:12px; }
 .p6-diaria-leitos button[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); }
 
-@media(min-width:768px) {
- .p6-diaria-acoes > .p6-diaria-leitos { display:flex; flex:none; gap:2px; }
- .p6-diaria-acoes > .p6-diaria-leitos button { width:24px; min-width:24px; padding:3px 0; }
+@media(max-width:767px) {
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-acoes > .p6-diaria-leitos { width:100%; flex-basis:100%; }
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel { font-size:12px; }
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel .p6-diaria-editor textarea { font-size:12px; line-height:1.35; }
 }
-html[data-p6-dispositivo="tablet"] .p6-diaria-acoes > .p6-diaria-leitos { display:flex; flex:none; gap:2px; }
-html[data-p6-dispositivo="tablet"] .p6-diaria-acoes > .p6-diaria-leitos button { width:24px; min-width:24px; padding:3px 0; }
-@media(max-width:767px) { html:not([data-p6-dispositivo="tablet"]) .p6-diaria-acoes > .p6-diaria-leitos { width:100%; flex-basis:100%; } }
+@media(min-width:768px) {
+ .p6-diaria-editor-compact > .p6-diaria-acoes { width:100%; align-items:stretch; }
+ .p6-diaria-editor-compact > .p6-diaria-acoes > .p6-diaria-leitos { display:flex; flex:10 1 0; min-width:0; gap:4px; }
+ .p6-diaria-editor-compact > .p6-diaria-acoes > .p6-diaria-leitos button { flex:1 1 0; width:auto; min-width:0; min-height:34px; padding:5px 0; font-size:13px; }
+ .p6-diaria-editor-compact > .p6-diaria-acoes > button { flex:2.5 1 0; min-width:0; min-height:34px; padding:5px 4px; font-size:13px; white-space:normal; line-height:1.2; }
+ .p6-diaria-editor-compact > .p6-diaria-acoes > [role="status"] { flex:1 0 100%; }
+ .p6-diaria-editor-compact > .p6-diaria-acoes > [role="status"]:empty { display:none; }
+}
+
+html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes { width:100%; align-items:stretch; }
+html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > .p6-diaria-leitos { display:flex; flex:10 1 0; min-width:0; gap:4px; }
+html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > .p6-diaria-leitos button { flex:1 1 0; width:auto; min-width:0; min-height:34px; padding:5px 0; font-size:13px; }
+html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > button { flex:2.5 1 0; min-width:0; min-height:34px; padding:5px 4px; font-size:13px; white-space:normal; line-height:1.2; }
+html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > [role="status"] { flex:1 0 100%; }
+html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes > [role="status"]:empty { display:none; }
