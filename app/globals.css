@@ -1550,3 +1550,10 @@ html[data-p6-dispositivo="tablet"] .p6-diaria-editor-compact > .p6-diaria-acoes 
  html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel > header button { padding:2px 6px; }
  html:not([data-p6-dispositivo="tablet"]) .p6-diaria-editor-compact > .p6-diaria-acoes > button { flex:1 1 auto; padding:3px 5px; }
 }
+
+.p6-previa-compacta [data-p6-profilaxia-sinal="sim"] { color:#15803d!important; }
+.p6-previa-compacta [data-p6-profilaxia-sinal="nao"] { color:#dc2626!important; }
+.dark .p6-previa-compacta [data-p6-profilaxia-sinal="sim"] { color:#4ade80!important; }
+.dark .p6-previa-compacta [data-p6-profilaxia-sinal="nao"] { color:#f87171!important; }
+.p6-vitals-summary .p6-resumo-vitais-oito { grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:3px!important; }
+.p6-vitals-summary .p6-resumo-vitais-oito > div { padding:3px!important; }

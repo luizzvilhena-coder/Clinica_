@@ -56,6 +56,6 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
 export function PreviasCompactas({ itens }: { itens: { label: string }[] }) {
   if (!itens.length) return null
   return <span data-p6-previa-copiavel className="p6-previa-compacta">
-    {itens.map((item, i) => <span key={i}>{item.label}</span>)}
+    {itens.map((item, i) => {const profilaxia=item.label.match(/^(TEV|LAMG) ([+×X])$/);return <span key={i}>{profilaxia?<>{profilaxia[1]} <span data-p6-profilaxia-sinal={profilaxia[2]==='+'?'sim':'nao'}>{profilaxia[2]}</span></>:item.label}</span>})}
   </span>
 }

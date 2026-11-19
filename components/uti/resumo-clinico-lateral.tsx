@@ -92,9 +92,9 @@ function montarAtbPrevios(s?:DadosResumo|null){
 function CartaoAtbPrevios({conteudo,onAbrir,mobile=false}:{conteudo?:string;onAbrir:()=>void;mobile?:boolean}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-[11.4px] font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
 }
-function CartaoResumo({titulo,conteudo,complemento,mobile=false}:{titulo:string;conteudo?:string;complemento?:string;mobile?:boolean}){
+function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir}:{titulo:string;conteudo?:string;complemento?:string;mobile?:boolean;onAbrir?:()=>void}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
-  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
+  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}{onAbrir&&<button type="button" onClick={onAbrir} className="shrink-0 rounded border px-2 py-1 text-xs font-semibold">Abrir</button>}</div>
   <p className={`whitespace-pre-wrap break-words text-[13px] leading-[1.45] tracking-[-0.01em] ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)}</p>
  </section>
 }
@@ -220,18 +220,17 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
  return <><aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex">
-  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-[13px] font-medium text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)}{(s?.nomeCompleto?.trim()||s?.iniciais?.trim())&&<span className="ml-1">· {(s?.nomeCompleto?.trim()||s?.iniciais?.trim()||'').split(/\s+/)[0]}</span>} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
-   <CartaoResumo titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <CartaoResumo titulo="Resumo clínico" onAbrir={onAbrirEvolucao} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
    <section className="p6-vitals-summary flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="grid min-w-0 grid-cols-2 gap-1.5">
+    <div className="p6-resumo-vitais-oito grid min-w-0 grid-cols-4 gap-1">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
+     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Diurese{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">{diurese||'—'}</p></div>
+     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Balanço hídrico</p><p className="break-words text-[14.25px] font-bold">{bh}</p></div>
      <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
      <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">SpO₂</p><p className="break-words text-[14.25px] font-bold">{s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Diurese e balanço hídrico{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
      <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
      <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
     </div>
@@ -244,18 +243,17 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   </>}
  </aside>
  <aside aria-label="Resumo clínico do leito em tela compacta" className={`${mobileOpen?'flex':'hidden'} min-w-0 flex-col gap-2 overflow-visible rounded-lg border border-primary/30 bg-card p-2 shadow-sm lg:hidden`}>
-  <div className="flex items-center justify-between gap-2"><div><p className="text-base font-extrabold tracking-wide">RESUMO CLÍNICO</p><p className="text-xs text-muted-foreground">LEITO {rotuloLeitoP6(setor,numero)}{(s?.nomeCompleto?.trim()||s?.iniciais?.trim())&&<span className="ml-1">· {(s?.nomeCompleto?.trim()||s?.iniciais?.trim()||'').split(/\s+/)[0]}</span>} · Somente leitura</p></div><button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={onAbrirEvolucao}>Abrir evolução</button></div>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
-   <CartaoResumo mobile titulo="Resumo clínico" complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <CartaoResumo mobile titulo="Resumo clínico" onAbrir={onAbrirEvolucao} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
    <section className="p6-vitals-summary flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="grid min-w-0 grid-cols-2 gap-1.5">
+    <div className="p6-resumo-vitais-oito grid min-w-0 grid-cols-4 gap-1">
      <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
      <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
+     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Diurese{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">{diurese||'—'}</p></div>
+     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Balanço hídrico</p><p className="break-words text-[14.25px] font-bold">{bh}</p></div>
      <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
      <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">SpO₂</p><p className="break-words text-[14.25px] font-bold">{s.spo2Min||s.spo2Max? '':s.spo2||s.spo2Status||'—'}</p>{faixaCurta(s.spo2Min,s.spo2Max||s.spo2,'%')}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Diurese e balanço hídrico{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">DU {diurese||'—'} · BH {bh}</p></div>
      <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
      <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
     </div>
