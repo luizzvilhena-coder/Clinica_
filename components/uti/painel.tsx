@@ -1,4 +1,6 @@
 'use client'
+import { EvolucaoDiariaPainel } from './evolucao-diaria'
+import { abrirEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
 import { ResumoGasometria } from './cartoes-resumo-clinico'
 import { NavegacaoTopicos, topicosLaterais } from './navegacao-topicos'
@@ -19,7 +21,6 @@ import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS,
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
-import { GuiaBuscarTodos } from './guia-buscar-todos'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
 import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
@@ -349,6 +350,7 @@ export function Painel({ setor }: { setor: string }) {
       setMobileLeitoView('topicos')
     }
   }
+  const [alturaDiaria,setAlturaDiaria]=useState(0)
   const cabecalhoRef=useRef<HTMLElement|null>(null)
   const barraLeitosRef=useRef<HTMLDivElement|null>(null)
   const [alturaCabecalho,setAlturaCabecalho]=useState(100)
@@ -390,7 +392,6 @@ export function Painel({ setor }: { setor: string }) {
   const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
   const [tentativaCarregamento,setTentativaCarregamento]=useState(0)
   const [guiaAberta,setGuiaAberta]=useState(false)
-  const [buscarTodosAberta,setBuscarTodosAberta]=useState(false)
   const [pesquisaTopicoAberta,setPesquisaTopicoAberta]=useState(false)
   const origemPesquisa = useRef<HTMLElement | null>(null)
   const pesquisaPeloTeclado = useRef(false)
@@ -437,6 +438,7 @@ export function Painel({ setor }: { setor: string }) {
     const atalhos = (e: KeyboardEvent) => {
       if(document.querySelector('[data-p6-foto-sinais-vitais-aberta]'))return
       const alvo = e.target as HTMLElement | null
+      if(alvo?.closest('[data-p6-editor-diario]'))return
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
       if (e.isComposing) return
@@ -485,7 +487,7 @@ export function Painel({ setor }: { setor: string }) {
         if (altCapsLock) {
           e.preventDefault()
           e.stopImmediatePropagation()
-          setBuscarTodosAberta((aberta) => !aberta)
+          abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1,setor)
           return
         }
       }
@@ -497,7 +499,7 @@ export function Painel({ setor }: { setor: string }) {
         return
       }
       if (leitoAtivo !== null && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey &&
-        !navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta &&
+        !navegador && !pesquisaTopicoAberta && !pendenciasAberto &&
         ['ArrowUp','ArrowDown','Escape','Tab'].includes(e.key) && !document.querySelector('[role="dialog"]')) {
         const leito = document.getElementById(`leito-${leitoAtivo}`)
         const foco = e.target instanceof Element ? e.target : document.activeElement
@@ -543,7 +545,7 @@ export function Painel({ setor }: { setor: string }) {
           }
         }
       }
-      if (!navegador && !pesquisaTopicoAberta && !pendenciasAberto && !buscarTodosAberta && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      if (!navegador && !pesquisaTopicoAberta && !pendenciasAberto && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
         if (document.querySelector('[role="dialog"]')) return
         e.preventDefault()
@@ -575,7 +577,7 @@ export function Painel({ setor }: { setor: string }) {
     }
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
-  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, buscarTodosAberta, modoLeitos, estadosLeitos])
+  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;const revisao=++revisaoLocalRef.current;revisaoLeitoRef.current[d.numero]=revisao;condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]};startTransition(()=>{setEstadosLeitos(prev=>revisaoLeitoRef.current[d.numero]===revisao?{...prev,[d.numero]:d.dados}:prev);if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionadoRef.current)setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)})};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado,setor])
   useEffect(()=>{
     let ativo=true
@@ -1045,9 +1047,8 @@ export function Painel({ setor }: { setor: string }) {
     return ()=>window.removeEventListener('uti:abrir-saps3',abrir)
   })
   useEffect(()=>{
-    if(modoLeitos!=='navegacao'&&modoLeitos!=='vertical')return
     const atualizar=()=>{
-      setAlturaCabecalho(Math.ceil((cabecalhoRef.current?.getBoundingClientRect().height??100)/(escala/100)))
+      setAlturaCabecalho(Math.ceil(((cabecalhoRef.current?.getBoundingClientRect().height??100)+alturaDiaria)/(escala/100)))
       setAlturaBarraLeitos(Math.ceil((barraLeitosRef.current?.getBoundingClientRect().height??0)/(escala/100)))
     }
     atualizar()
@@ -1056,7 +1057,7 @@ export function Painel({ setor }: { setor: string }) {
     if(barraLeitosRef.current)observador.observe(barraLeitosRef.current)
     window.addEventListener('resize',atualizar)
     return ()=>{observador.disconnect();window.removeEventListener('resize',atualizar)}
-  },[modoLeitos,escala])
+  },[modoLeitos,escala,alturaDiaria])
   const ativarNavegacao=()=>{
     setModoLeitos('navegacao')
     setTopicoAtivo('')
@@ -1074,9 +1075,10 @@ export function Painel({ setor }: { setor: string }) {
   }
 
   const mostrarPaineisLeito=leitoAtivo!==null&&(modoLeitos==='navegacao'||modoLeitos==='vertical')
-  const estiloShell={zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
+  const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
-    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell}>
+    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-diaria-aberta={alturaDiaria>0}>
+      <EvolucaoDiariaPainel setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`
 
@@ -1327,13 +1329,12 @@ export function Painel({ setor }: { setor: string }) {
 
         <div className="fixed bottom-5 inset-x-3 mx-auto max-w-screen-2xl z-40 hidden grid-cols-4 justify-items-stretch gap-4 2xl:gap-6 lg:grid">
           <button type="button" aria-keyshortcuts="Alt+X" title="Abrir pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">PENDÊNCIAS, PARECERES E IMAGENS <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+X)</span></button>
-          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Resumo por tópico (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">RESUMO POR TÓPICO <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Evolução diária (Alt+CapsLock)" onClick={()=>abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1,setor)} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">EVOLUÇÃO DIÁRIA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button>
         </div>
         {pendenciasAberto&&!navegador&&<AtalhoErrorBoundary nome="Pendências, pareceres e exames" onClose={()=>setPendenciasAberto(false)}><PendenciasPopup setor={setor} escala={escala} leito={leitoAtivo||leitoSelecionado||1} onClose={()=>setPendenciasAberto(false)} onSelect={n=>{setLeitoAtivo(n);setIniciaisAtivas(estadosLeitos[n]?.iniciais||loadLeito(n,setor)?.data?.iniciais||'');window.setTimeout(()=>deslizarPara(n),100)}}/></AtalhoErrorBoundary>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
-        {buscarTodosAberta&&<AtalhoErrorBoundary nome="Resumo por tópico" onClose={()=>setBuscarTodosAberta(false)}><GuiaBuscarTodos setor={setor} aberta onFechar={()=>setBuscarTodosAberta(false)} estados={estadosLeitos} paleta={paleta} hoje={hoje} hospital={hospital} profissional={profissional} escala={escala}/></AtalhoErrorBoundary>}
         <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}
         {pesquisaTopicoAberta&&<AtalhoErrorBoundary nome="Pesquisa" onClose={fecharPesquisa}>
@@ -1346,19 +1347,22 @@ export function Painel({ setor }: { setor: string }) {
         </nav>
         <nav aria-label="Ações rápidas do leito" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 md:gap-3 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
           <button type="button" aria-keyshortcuts="Alt+X" aria-label="Pendências, imagens e pareceres" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-1.5 font-bold leading-tight text-primary-foreground">Pendências</button>
-          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir todos os leitos por tópico (Alt+CapsLock)" onClick={()=>setBuscarTodosAberta(aberta=>!aberta)} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Todos os leitos<br/>por tópico</button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Evolução diária (Alt+CapsLock)" onClick={()=>abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1,setor)} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Evolução<br/>diária</button>
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Buscar neste leito (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>Buscar neste leito</button>
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir resumo do leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="p6-shortcut-nav-button min-w-8 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Resumo do leito</button>
         </nav>
-        {popupMounted && navegador && <AtalhoErrorBoundary nome="Ir para leito" onClose={()=>setNavegador(false)}>{createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop}px`,height: popupHeight ? `${popupHeight}px` : "100dvh"}} onClick={fecharNavegador}>
+        {popupMounted && navegador && <AtalhoErrorBoundary nome="Ir para leito" onClose={()=>setNavegador(false)}>{createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop+alturaDiaria}px`,height: popupHeight ? `${Math.max(100,popupHeight-alturaDiaria)}px` : `calc(100dvh - ${alturaDiaria}px)`}} onClick={fecharNavegador}>
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()}>
             <div className="p6-resumo-header mb-1 flex shrink-0 items-center gap-2">
               <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,-1))}>←</button>
-              <div className="min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Navegue pelas setas ou pelos leitos abaixo.</p></div>
+              <div className="min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><p className="text-xs text-muted-foreground">Selecione o leito pelos números ou pelas setas.</p></div>
               <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,1))}>→</button>
               <button type="button" aria-expanded={pendenciasAberto} aria-controls="p6-pendencias-no-resumo" onClick={()=>setPendenciasAberto(aberta=>!aberta)} className="p6-resumo-pendencias-toggle min-h-9 shrink-0 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-bold text-primary">Pendências, pareceres e exames</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar resumo do paciente" className="flex size-9 shrink-0 items-center justify-center rounded-full border"><X className="size-5"/></button>
             </div>
+            <nav aria-label="Leitos no topo do resumo" className="p6-resumo-leitos-topo mb-2 hidden shrink-0 gap-1 sm:grid" style={{gridTemplateColumns:`repeat(${LEITOS.length},minmax(0,1fr))`}}>
+              {LEITOS.map(n=><button type="button" key={n} aria-label={`Abrir leito ${rotuloLeitoP6(setor,n)} no resumo`} aria-pressed={leitoSelecionado===n} onClick={()=>selecionarResumo(n)} className={`min-w-0 rounded-md border px-0.5 py-2 text-xs font-bold ${leitoSelecionado===n?'border-primary bg-primary text-primary-foreground':'border-border bg-background text-foreground'}`}>Leito {rotuloLeitoP6(setor,n)}</button>)}
+            </nav>
             <div className={`p6-resumo-workspace min-h-0 flex-1 ${pendenciasAberto?'p6-resumo-workspace-duplo':''}`}>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-1.5">

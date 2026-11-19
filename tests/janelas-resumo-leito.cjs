@@ -35,7 +35,7 @@ for(const repo of [require('node:path').resolve(__dirname,'..')]){
  p.render({leito:3,embutido:false,onClose:()=>{},onSelect:()=>{}});assert.equal(p.stats.portals,1);assert.equal(p.stats.intervals,1);assert.ok(p.stats.listeners.keydown);
  const src=fs.readFileSync(repo+'/components/uti/painel.tsx','utf8');
  const close=src.slice(src.indexOf('  const fecharNavegador ='),src.indexOf('  const selecionarResumo ='));
- const state={nav:true,pendencias:true};const ctx={leitoSelecionado:3,setAntibioticoRenalSelecionado:()=>{},setNavegador:b=>state.nav=b,setPendenciasAberto:b=>state.pendencias=b,requestAnimationFrame:f=>f(),deslizarPara:()=>{}};
+ const state={nav:true,pendencias:true};const ctx={window:{dispatchEvent:()=>{}},Event:class{},leitoSelecionado:3,setAntibioticoRenalSelecionado:()=>{},setNavegador:b=>state.nav=b,setPendenciasAberto:b=>state.pendencias=b,requestAnimationFrame:f=>f(),deslizarPara:()=>{}};
  vm.createContext(ctx);vm.runInContext(ts.transpileModule(close+';globalThis.fechar=fecharNavegador',{compilerOptions:{target:99}}).outputText,ctx);ctx.fechar();assert.deepEqual(state,{nav:false,pendencias:false});
  const begin=src.indexOf('  useEffect(()=>{const esc=');const end=src.indexOf('\n  useEffect(',begin+1);const esc=src.slice(begin,end);
  Object.assign(ctx,{navegador:true,pendenciasAberto:true,pesquisaTopicoAberta:false,fecharPesquisa:()=>{},useEffect:f=>f(),document:{querySelector:()=>null},window:{addEventListener:(type,f)=>ctx.listener=f,removeEventListener:()=>{}}});state.nav=true;state.pendencias=true;

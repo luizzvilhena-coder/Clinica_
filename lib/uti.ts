@@ -156,6 +156,7 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
 
 export type LeitoState = {
+  evolucaoDiariaP6?: { data:string; texto:string; atualizadoEm:string }
   /** Cópias integrais dos textos colados e efetivamente aplicados ao prontuário. */
   importacoesOriginaisP6?: ImportacaoOriginalP6[]
   saps3Justificativas?: JustificativaSaps3[]

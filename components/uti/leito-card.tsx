@@ -24,6 +24,7 @@ import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6 } from './documentos-prontuario-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
+import { aplicarEvolucaoDiaria, type EdicaoEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
@@ -121,7 +122,7 @@ export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true) {
       const leito = incluirCabecalho ? cartao
         ?.querySelector<HTMLElement>(':scope > .p6-leito-heading-active') : null
       const altura = (elemento?: HTMLElement | null) => elemento?.getBoundingClientRect().height ?? 0
-      const limite = altura(topo) + altura(barra) + altura(leito) + (leito ? 16 : 8)
+      const limite = altura(topo) + altura(document.querySelector<HTMLElement>('.p6-diaria-painel')) + altura(barra) + altura(leito) + (leito ? 16 : 8)
       const destino = Math.max(0, window.scrollY + alvo.getBoundingClientRect().top - limite)
       if (Math.abs(destino - window.scrollY) > 3) window.scrollTo({top:destino,behavior:'instant'})
     })
@@ -773,6 +774,25 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   }
 
 
+  useEffect(()=>{
+    const ler=(event:Event)=>{
+      const d=(event as CustomEvent<{numero:number;setor:string;receber:(dados:LeitoState)=>void}>).detail
+      if(d?.numero===numero&&d.setor===setor)d.receber?.(stateRef.current)
+    }
+    const salvar=(event:Event)=>{
+      const d=(event as CustomEvent<EdicaoEvolucaoDiaria>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      const proximo=aplicarEvolucaoDiaria(stateRef.current,numero,setor,d)
+      if(somenteLeitura||proximo===stateRef.current){d.concluir?.(false);return}
+      update(atual=>aplicarEvolucaoDiaria(atual,numero,setor,d))
+      if(d.confirmar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&atual.evolucaoDiariaP6?.atualizadoEm===d.registro.atualizadoEm&&atual.evolucaoDiariaP6?.texto===d.registro.texto).then(ok=>d.concluir?.(ok)).catch(()=>d.concluir?.(false))
+      else d.concluir?.(true)
+    }
+    window.addEventListener('uti:ler-leito-evolucao-diaria',ler)
+    window.addEventListener('uti:salvar-evolucao-diaria',salvar)
+    return()=>{window.removeEventListener('uti:ler-leito-evolucao-diaria',ler);window.removeEventListener('uti:salvar-evolucao-diaria',salvar)}
+  },[numero,setor,update,confirmarSalvamento,somenteLeitura])
+
   useEffect(() => {
     const receberCondutas = (event: Event) => {
       const detalhe = (event as CustomEvent<{ numero: number; setor:string; identidade:string; condutas: string[] }>).detail
@@ -1144,7 +1164,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 </div>{botaoRetrairTopico()}</details>
 
           {setor==='Pediatria'&&<details data-topico-leito="true" data-posicao-topico="30" data-faixa-topico="true" style={{'--posicao-topico':30} as CSSProperties} id={`leito-${numero}-topico-pediatria`} className="min-w-0 scroll-mt-24 rounded-lg border border-rose-200 bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold text-rose-800 dark:text-rose-200"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-800">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-label">Avaliação pediátrica</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Pediatria" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-pediatria') as HTMLDetailsElement|null;if(el)el.open=false}}><PediatriaVisual s={s} update={update} readonly={somenteLeitura}/></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>}
-          <details data-topico-leito="true" data-posicao-topico="40" data-faixa-topico="false" style={{'--posicao-topico':40} as CSSProperties} id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label"><span className="lg:hidden">Prontuário e evolução médica</span><span className="hidden lg:inline">Prontuário</span></span></span></summary><AtalhoErrorBoundary inline nome="Prontuário" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><EvolucaoClinicaP6 setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium} pediatria={setor==='Pediatria'}/></AtalhoErrorBoundary>{botaoRetrairTopico()}</details>
+          <details data-topico-leito="true" data-posicao-topico="40" data-faixa-topico="false" style={{'--posicao-topico':40} as CSSProperties} id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label"><span className="lg:hidden">Prontuário e evolução médica</span><span className="hidden lg:inline">Prontuário</span></span></span></summary><AtalhoErrorBoundary inline nome="Prontuário" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><EvolucaoClinicaP6 somenteLeitura={somenteLeitura} setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium} pediatria={setor==='Pediatria'}/></AtalhoErrorBoundary>{botaoRetrairTopico()}</details>
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="suporte" data-expandido={grupoMobile==='suporte'} style={{'--posicao-topico':45} as CSSProperties}>
             <button type="button" aria-expanded={grupoMobile==='suporte'} aria-controls={`leito-${numero}-grupo-suporte`}
               className="p6-grupo-cabecalho w-full cursor-pointer px-3 py-3 text-left text-base font-semibold"
