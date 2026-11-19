@@ -34,6 +34,7 @@ type Candidate = RevisaoInfusao & {
   descartada?: boolean
 }
 const DESTINOS = [
+  ['estadoGeralP6','Condição clínica marcada no documento'],
   ['semDestino','Sem destino — não aplicar'],
   ...DESTINOS_CLINICOS,
   ['nomeCompleto','Nome completo'],
@@ -1045,3 +1046,4 @@ export function ImportarProntuarioP6({s,update,leituraInicial}:Pick<SectionProps
     </div>
   </div>
 }
+

@@ -1,0 +1,30 @@
+import {NextRequest,NextResponse} from 'next/server'
+import {createHash,timingSafeEqual} from 'crypto'
+import {GET,PUT,DELETE} from '../leito/route'
+export const runtime='nodejs'
+export async function POST(req:NextRequest){
+ const apagados:number[]=[]
+ try{
+  const b=await req.json(),expected=process.env.APP_PASSWORD||''
+  if(!expected||typeof b.senha!=='string'||!timingSafeEqual(createHash('sha256').update(b.senha).digest(),createHash('sha256').update(expected).digest()))return NextResponse.json({error:'Senha incorreta.'},{status:401})
+  if((req.headers.get('cookie')||'').includes('clinica_mode=visualizacao'))return NextResponse.json({error:'Acesso somente leitura.'},{status:403})
+  if(typeof b.justificativa!=='string'||b.justificativa.trim().length<10||b.confirmacao!=='APAGAR')return NextResponse.json({error:'Informe a justificativa (mínimo 10 caracteres) e confirme APAGAR.'},{status:400})
+  const url=new URL('/api/leito',req.url)
+  url.searchParams.set('setor',String(b.setor||'UTI'));url.searchParams.set('todos','1')
+  const resposta=await GET(new NextRequest(url,{headers:req.headers})),snapshot=await resposta.json()
+  if(!resposta.ok)throw Error(snapshot.error||'Não foi possível carregar os leitos.')
+  const leitos=(snapshot.leitos||[]).filter((r:any)=>r.dados&&Object.keys(r.dados).length)
+  // Cada leito conserva sua versão e o histórico antes da liberação sincronizada.
+  for(const r of leitos){
+   const alvo=new URL(url);alvo.searchParams.delete('todos');alvo.searchParams.set('numero',String(r.numero))
+   const dados={...r.dados,limpezaPainelP6:{justificativa:b.justificativa.trim(),profissional:String(b.profissional||''),solicitadoEm:new Date().toISOString()}}
+   const salvo=await PUT(new NextRequest(alvo,{method:'PUT',headers:req.headers,body:JSON.stringify({numero:r.numero,dados,savedAt:Date.now(),versao:r.versao,geracao:snapshot.geracao,hospital:b.hospital,data:b.data,turno:b.turno})})),versao=await salvo.json()
+   if(!salvo.ok)throw Error('Leito '+r.numero+': '+(versao.error||'alterado durante a operação.'))
+   for(const [k,v] of Object.entries({geracao:snapshot.geracao,versao:versao.versao,hospital:b.hospital||'',data:b.data||'',turno:b.turno||''}))alvo.searchParams.set(k,String(v))
+   const removido=await DELETE(new NextRequest(alvo,{method:'DELETE',headers:req.headers})),resultado=await removido.json()
+   if(!removido.ok||resultado.ok===false||resultado.error)throw Error('Leito '+r.numero+': '+(resultado.error||'liberação não confirmada.'))
+   apagados.push(r.numero)
+  }
+  return NextResponse.json({ok:true,apagados},{headers:{'Cache-Control':'no-store'}})
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha na limpeza.',apagados},{status:409})}
+}

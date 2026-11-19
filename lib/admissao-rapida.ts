@@ -1,3 +1,4 @@
+import { normalizarColagemClinica } from './normalizar-colagem-clinica'
 import { lerGasometria, separarGasometrias } from './gasometria'
 import { lerCadastroLocal } from './cadastro-local'
 import { parseLabText, separarLaboratoriosPorData, type LabSnapshot } from './lab-history'
@@ -18,6 +19,7 @@ export type TrechoRapido = {
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
 const titulos: Record<string, string> = {
+  reg:'prontuario', id:'idade', 'ent hosp':'admissaoHospital', 'ent cti':'admissaoSetor', procd:'procedencia', muc:'reconciliacaoMedicamentosa', 'hda/admissao':'hdaAdmissao', 'antibioticos atuais':'atbAtualP6', 'antibioticos previos':'atbPrevioP6', 'avaliacao especializada':'especialistas', 'outros exames':'imagens', mae:'semDestino', sus:'semDestino', leito:'semDestino', 'condicao clinica':'condicaoClinica', hi:'outrosLaboratorios', hb:'outrosLaboratorios',
   'identificacao':'identificacao', 'dados do paciente':'identificacao', paciente:'nomeCompleto',
   nome:'nomeCompleto', 'nome completo':'nomeCompleto', 'nome do paciente':'nomeCompleto',
   dn:'dataNascimento', 'd.n':'dataNascimento', nasc:'dataNascimento', nascimento:'dataNascimento', 'data de nascimento':'dataNascimento',
@@ -149,7 +151,11 @@ function localAdmissao(titulo:string) {
   const nome=titulo.replace(/^admiss[aã]o(?:\s+(?:no|na|em))?\s*/i,'').trim()
   return ({sv:'Sala Vermelha',sa:'Sala Amarela',ps:'Pronto-socorro',uti:'UTI',cti:'CTI',hospitalar:'Hospitalar',setor:'Setor'} as Record<string,string>)[norm(nome)]||nome
 }
-export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear()): TrechoRapido[] {
+export function lerAdmissaoRapida(original:string,ano=new Date().getFullYear()):TrechoRapido[]{
+ const limpo=normalizarColagemClinica(original)
+ return lerTextoNormalizado(limpo.texto,ano).map(item=>{const range=limpo.origem(item.inicio,item.fim);return {...item,...range,evidencia:original.slice(range.inicio,range.fim).trim()}})
+}
+function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
   const linhas=Array.from(texto.matchAll(/[^\r\n]+/g))
   const primeiraLinha=linhas.find(m=>m[0].trim())
   const tituloDaNota=primeiraLinha&&/^[ \t]*#+[ \t]*evolu[cç][aã]o\b/i.test(primeiraLinha[0])?primeiraLinha:null
@@ -179,6 +185,7 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
         return
       }
     }
+    if(destino==='idade'){const idade=valor.match(/^\s*(\d{1,3})(?:\s+anos?)?\s*$/i);adicionar(destino,idade?.[1]||valor,inicio,fim);return}
     if(datasIdentidade.has(destino)){
       const m=dataCabecalho.exec(valor)
       const data=m&&(destino!=='dataNascimento'||m[1].includes('-')||m[1].split(/[/.]/).length===3)?dataISO(m[1],ano):''
@@ -222,6 +229,14 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       }
       continue
     }
+    if(c.destino==='condicaoClinica'){const marcado=corpo.match(/\(\s*x\s*\)\s*(GRAV[IÍ]SSIMO|GRAVE)\b/i);if(marcado)add('estadoGeralP6',norm(marcado[1]).replace('í','i'));else add('semDestino',c.titulo+': '+corpo);continue}
+    if(c.destino==='hdaAdmissao'){
+      const pos=corpo.search(/\b(?:RECEBO|ADMITO)\s+(?:O\s+|A\s+)?PACIENTE\b/i)
+      add('hdaP6',pos>0?corpo.slice(0,pos):corpo)
+      if(pos>0){const entrada=saida.find(t=>t.destino==='admissaoSetor');add('admissaoImportadaP6',corpo.slice(pos),{local:/cti/i.test(cabecalhos.find(h=>h.destino==='admissaoSetor')?.titulo||'')?'CTI':'Admissão',data:entrada?.valor||''})}
+      continue
+    }
+    if(c.destino==='outrosLaboratorios'){add(c.destino,c.titulo+': '+corpo);continue}
     if(c.destino==='diagnosticos'){
       const itens=corpo.split(/[;|\n]+/).map(linha=>linha.replace(prefixo,'').trim()).filter(Boolean)
       const [principal,...outros]=itens
@@ -275,7 +290,7 @@ export function lerAdmissaoRapida(texto: string, ano = new Date().getFullYear())
       for(const bruto of corpo.split(/[;|\n]+/)){
         const valor=bruto.trim()
         if(!valor||valor==='/')continue
-        const data=/\(\s*(?:D\s*\.?\s*I\.?\s*:\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)/i.exec(valor)
+        const data=/\(\s*(?:D\s*\.?\s*I\.?\s*:?\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)/i.exec(valor)
           || /[ \t]+[-–—][ \t]+(?:DI\.?\s*:?\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\.?$/i.exec(valor)
         const iso=data?dataISO(data[1],ano):''
         const texto=(iso?valor.replace(data![0],''):valor).replace(prefixo,'').trim()
@@ -360,3 +375,4 @@ export function mesclarLaboratorioDatado(historico: LabSnapshot[], data: string,
   const outrosExames=[...new Map(extras.map(x=>[norm(x.nome),x])).values()]
   return [...historico.filter(x=>x.date!==data),{date:data,text:textoFinal,values:{...anterior?.values,...values,...(outrosExames.length?{outrosExames}:{})}}].sort((a,b)=>a.date.localeCompare(b.date))
 }
+

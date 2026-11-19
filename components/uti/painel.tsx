@@ -1,4 +1,5 @@
 'use client'
+import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
 import { abrirEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
@@ -1403,6 +1404,7 @@ export function Painel({ setor }: { setor: string }) {
           </div>
         </div>, document.body)}</AtalhoErrorBoundary>}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+          {!somenteLeitura&&<ApagarLeitosButton setor={setor} hospital={hospital} profissional={profissional} data={hoje} turno={plantao.turno}/>} 
           <div className="flex flex-col gap-2"><PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>{premium&&<EvolucaoPlantaoButton setor={setor} premium plantao={plantao} states={estadosLeitos} />}<RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
         </section>
       </main>
