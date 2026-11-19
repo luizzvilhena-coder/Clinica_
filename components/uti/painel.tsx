@@ -487,7 +487,7 @@ export function Painel({ setor }: { setor: string }) {
         if (altCapsLock) {
           e.preventDefault()
           e.stopImmediatePropagation()
-          abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1,setor)
+          abrirEvolucaoDiaria(navegador?leitoSelecionado:leitoAtivo,setor)
           return
         }
       }
@@ -1078,7 +1078,7 @@ export function Painel({ setor }: { setor: string }) {
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-diaria-aberta={alturaDiaria>0}>
-      <EvolucaoDiariaPainel setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
+      <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`
 
@@ -1329,7 +1329,7 @@ export function Painel({ setor }: { setor: string }) {
 
         <div className="fixed bottom-5 inset-x-3 mx-auto max-w-screen-2xl z-40 hidden grid-cols-4 justify-items-stretch gap-4 2xl:gap-6 lg:grid">
           <button type="button" aria-keyshortcuts="Alt+X" title="Abrir pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">PENDÊNCIAS, PARECERES E IMAGENS <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+X)</span></button>
-          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Evolução diária (Alt+CapsLock)" onClick={()=>abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1,setor)} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">EVOLUÇÃO DIÁRIA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Evolução diária (Alt+CapsLock)" onClick={()=>abrirEvolucaoDiaria(navegador?leitoSelecionado:leitoAtivo,setor)} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">EVOLUÇÃO DIÁRIA <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+CapsLock)</span></button>
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Ir para leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">IR PARA LEITO <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button>
         </div>
@@ -1347,7 +1347,7 @@ export function Painel({ setor }: { setor: string }) {
         </nav>
         <nav aria-label="Ações rápidas do leito" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 md:gap-3 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
           <button type="button" aria-keyshortcuts="Alt+X" aria-label="Pendências, imagens e pareceres" title="Pendências, pareceres e imagens (Alt+X)" onClick={()=>{if(!leitoAtivo)setLeitoAtivo(1);setPesquisaTopicoAberta(false);setPendenciasAberto(aberta=>!aberta)}} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-1.5 font-bold leading-tight text-primary-foreground">Pendências</button>
-          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Evolução diária (Alt+CapsLock)" onClick={()=>abrirEvolucaoDiaria(leitoAtivo??leitoSelecionado??1,setor)} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Evolução<br/>diária</button>
+          <button type="button" aria-keyshortcuts="Alt+CapsLock" title="Abrir Evolução diária (Alt+CapsLock)" onClick={()=>abrirEvolucaoDiaria(navegador?leitoSelecionado:leitoAtivo,setor)} className="p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Evolução<br/>diária</button>
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Buscar neste leito (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>Buscar neste leito</button>
           <button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir resumo do leito (Alt+Shift)" onClick={()=>{if(navegador)setNavegador(false);else abrirNavegador()}} className="p6-shortcut-nav-button min-w-8 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Resumo do leito</button>
         </nav>

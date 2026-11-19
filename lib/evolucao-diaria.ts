@@ -11,7 +11,8 @@ export function aplicarEvolucaoDiaria(atual:LeitoState,numero:number,setor:strin
  return {...atual,evolucaoDiariaP6:{...edicao.registro}}
 }
 
-export function abrirEvolucaoDiaria(numero:number,setor:string){
+export function abrirEvolucaoDiaria(numero:number|null,setor:string){
+ if(numero===null||!Number.isInteger(numero)||numero<1||numero>10){window.alert('Abra um leito antes de acessar a evolução diária.');return}
  window.dispatchEvent(new Event('uti:flush-evolucao-diaria'))
  window.dispatchEvent(new CustomEvent('uti:abrir-evolucao-diaria',{detail:{numero,setor}}))
 }

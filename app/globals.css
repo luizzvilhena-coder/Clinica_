@@ -1513,3 +1513,7 @@ html[data-p6-dispositivo="tablet"] .p6-leito-heading:not(.p6-leito-heading-activ
 @media(min-width:768px) { .p6-diaria-painel { height:25dvh; } }
 html[data-p6-dispositivo="tablet"] .p6-diaria-painel { height:25dvh; }
 html[data-p6-dispositivo="tablet"] .p6-resumo-leitos-topo { display:grid; }
+
+.p6-diaria-leitos { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); flex:none; gap:3px; }
+.p6-diaria-leitos button { min-width:0; margin:0; padding:3px 0; font-size:12px; }
+.p6-diaria-leitos button[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); }
