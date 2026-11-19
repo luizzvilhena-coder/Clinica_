@@ -1520,8 +1520,8 @@ html[data-p6-dispositivo="tablet"] .p6-resumo-leitos-topo { display:grid; }
 
 @media(max-width:767px) {
  html:not([data-p6-dispositivo="tablet"]) .p6-diaria-acoes > .p6-diaria-leitos { width:100%; flex-basis:100%; }
- html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel { font-size:12px; }
- html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel .p6-diaria-editor textarea { font-size:12px; line-height:1.35; }
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel { font-size:8px; }
+ html:not([data-p6-dispositivo="tablet"]) .p6-diaria-painel .p6-diaria-editor textarea { font-size:8px; line-height:1.35; }
 }
 @media(min-width:768px) {
  .p6-diaria-editor-compact > .p6-diaria-acoes { width:100%; align-items:stretch; }
