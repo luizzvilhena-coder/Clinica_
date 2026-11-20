@@ -1693,3 +1693,13 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-atalhos-pareados>:last-child{grid-column:4;min-width:0;width:100%}
 .p6-atalhos-pareados .p6-atalho-resumo{gap:0}
 .p6-atalhos-pareados .p6-atalho-resumo>button{width:100%}
+
+/* Opening the full document is a phone-only action. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar{display:none!important}
+ .p6-resumo-popup .p6-resumo-footer .p6-resumo-go{flex:0 1 auto;width:auto;min-height:36px;height:36px!important;padding:4px 12px!important}
+ .p6-resumo-footer .p6-fechar-resumo-desktop{display:flex}
+ .p6-resumo-popup .p6-resumo-footer .p6-fechar-resumo-desktop{width:36px;height:36px;min-height:36px;padding:0}
+ .p6-resumo-popup .p6-exportar-abrir,
+ .p6-resumo-popup .p6-exportar-conduta-botoes button{min-height:28px!important;padding:6px 10px!important;font-weight:700}
+}
