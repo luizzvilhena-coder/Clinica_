@@ -33,6 +33,7 @@ import { AtalhoErrorBoundary } from './atalho-error-boundary'
 import { AjusteRenalAtbPopup, identificarAtbRenal } from './ajuste-renal-atb'
 import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
+import { ExportarCondutaResumo } from './exportar-conduta-resumo'
 import { EvolucaoCompletaResumo } from './evolucao-completa-resumo'
 import { PendenciasPopup } from './pendencias-popup'
 import { FotoSinaisVitaisResumo } from './foto-sinais-vitais-resumo'
@@ -1391,6 +1392,7 @@ export function Painel({ setor }: { setor: string }) {
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>}
             </div>
 
+            {leitoSelecionado&&resumo&&<div className="p6-exportar-conduta-mobile"><ExportarCondutaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} somenteLeitura={somenteLeitura}/></div>}
             {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura}/></div>}
             </div>
             {antibioticoRenalSelecionado&&resumo&&<AjusteRenalAtbPopup medicamento={antibioticoRenalSelecionado} dados={resumo} pediatria={setor==='Pediatria'} onClose={()=>setAntibioticoRenalSelecionado(null)}/>}

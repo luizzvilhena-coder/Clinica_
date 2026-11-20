@@ -776,6 +776,18 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
 
   useEffect(()=>{
+    const editarExportacao=(evento:Event)=>{
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;confirmar:boolean;concluir:(ok:boolean)=>void}>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      if(somenteLeitura||typeof d.texto!=='string'||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
+      update(atual=>identidadeCondutas(numero,setor,atual)===d.identidade?{...atual,exportarCondutaP6:{texto:d.texto,atualizadoEm:new Date().toISOString()}} as LeitoState:atual)
+      if(d.confirmar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&(atual as LeitoState&{exportarCondutaP6?:{texto:string}}).exportarCondutaP6?.texto===d.texto).then(d.concluir).catch(()=>d.concluir(false))
+    }
+    window.addEventListener('uti:editar-exportar-conduta',editarExportacao)
+    return()=>window.removeEventListener('uti:editar-exportar-conduta',editarExportacao)
+  },[numero,setor,update,confirmarSalvamento,somenteLeitura])
+
+  useEffect(()=>{
     const editar=(evento:Event)=>{
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
