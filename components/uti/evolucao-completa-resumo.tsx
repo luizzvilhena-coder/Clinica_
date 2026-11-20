@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {ExportarCondutaResumo} from './exportar-conduta-resumo'
-export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitura=false}:{s:LeitoState;numero:number;setor:string;profissional:string;somenteLeitura?:boolean}){
+export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitura=false,permitirExportar=true}:{s:LeitoState;numero:number;setor:string;profissional:string;somenteLeitura?:boolean;permitirExportar?:boolean}){
  const registro=s as LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[]}
  const salvas=[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
  const origem=registro.evolucaoRascunhoP6||salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||''
@@ -17,8 +17,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitu
  return <section className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 rounded-lg border bg-card p-2" aria-label="Evolução completa do leito">
  <header className="flex flex-wrap items-center justify-between gap-2"><strong>Evolução completa · Leito {numero}</strong><span className="text-xs">Salvamento automático</span></header>
  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-0 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução completa, incluindo as condutas ao final." onChange={e=>{editado.current=true;setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
- {excel===null&&<button type="button" className="p6-exportar-abrir rounded border px-1 py-0.5 font-semibold" onClick={()=>{const campo=ref.current;const selecao=campo?texto.slice(campo.selectionStart,campo.selectionEnd):'';setExcel(selecao);setAviso('')}}>Exportar conduta / Excel</button>}
- {excel!==null&&<div className="p6-exportar-conduta-area min-h-0 overflow-hidden"><ExportarCondutaResumo key={identidade+excel} s={s} numero={numero} setor={setor} inicial={excel} somenteLeitura={somenteLeitura} onClose={()=>setExcel(null)}/></div>}
+ {permitirExportar&&excel===null&&<button type="button" className="p6-exportar-abrir rounded border px-1 py-0.5 font-semibold" onClick={()=>{const campo=ref.current;const selecao=campo?texto.slice(campo.selectionStart,campo.selectionEnd):'';setExcel(selecao);setAviso('')}}>Exportar conduta / Excel</button>}
+ {permitirExportar&&excel!==null&&<div className="p6-exportar-conduta-area min-h-0 overflow-hidden"><ExportarCondutaResumo key={identidade+excel} s={s} numero={numero} setor={setor} inicial={excel} somenteLeitura={somenteLeitura} onClose={()=>setExcel(null)}/></div>}
  {aviso&&<p role="status" className="text-xs">{aviso}</p>}
  </section>
 }

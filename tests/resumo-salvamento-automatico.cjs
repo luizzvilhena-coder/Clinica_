@@ -20,3 +20,5 @@ for(const [file,component,event] of [['exportar-conduta-resumo.tsx','ExportarCon
  const buttons=elements.filter(n=>n.type==='button');assert.ok(!buttons.some(n=>JSON.stringify(n.props.children).includes('Salvar')));
 }
 console.log('Conduta e evolução: digitar atualiza o leito sem Salvar; sair do campo solicita sincronização com identidade do paciente.');
+
+const mobile=todos(carregar('evolucao-completa-resumo.tsx','EvolucaoCompletaResumo',{s:{},numero:1,setor:'UTI',profissional:'Médico',permitirExportar:false}));assert.ok(mobile.some(n=>n.type==='textarea'));assert.ok(!mobile.some(n=>n.type==='button'&&JSON.stringify(n.props.children).includes('Exportar')));

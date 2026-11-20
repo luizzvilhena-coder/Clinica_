@@ -34,7 +34,6 @@ import { AjusteRenalAtbPopup, identificarAtbRenal } from './ajuste-renal-atb'
 import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
 import { RegistrosResumo } from './registros-resumo'
-import { ExportarCondutaResumo } from './exportar-conduta-resumo'
 import { EvolucaoCompletaResumo } from './evolucao-completa-resumo'
 import { FotoSinaisVitaisResumo } from './foto-sinais-vitais-resumo'
 import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
@@ -1394,9 +1393,9 @@ export function Painel({ setor }: { setor: string }) {
             </div>
             </div>
 
-            {leitoSelecionado&&resumo&&<div className="p6-exportar-conduta-mobile"><ExportarCondutaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} somenteLeitura={somenteLeitura} onVerEvolucao={()=>setEvolucaoMobile(true)}/></div>}
+            {leitoSelecionado&&resumo&&<div className="p6-exportar-conduta-mobile"><button type="button" className="min-h-9 w-full rounded border bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa</button></div>}
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução completa no celular" className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
-             <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura}/></div>
+             <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura} permitirExportar={false}/></div>
              <footer className="shrink-0 border-t bg-card p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]"><button type="button" className="min-h-11 w-full rounded border bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}>Voltar ao resumo do leito</button></footer>
             </div>,document.body)}
             {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura}/></div>}
