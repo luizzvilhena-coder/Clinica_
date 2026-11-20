@@ -775,6 +775,23 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
 
   useEffect(()=>{
+    const editar=(evento:Event)=>{
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      if(somenteLeitura||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
+      const id=crypto.randomUUID(),salvoEm=new Date().toISOString(),data=salvoEm.slice(0,10)
+      update(atual=>{
+        if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
+        const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
+        return {...atual,evolucaoRascunhoP6:d.texto,...(d.salvar?{evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:d.texto,hda:registro.hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
+      })
+      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===d.texto))).then(d.concluir).catch(()=>d.concluir(false))
+    }
+    window.addEventListener('uti:editar-evolucao-completa',editar)
+    return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
+  },[numero,setor,update,confirmarSalvamento,somenteLeitura])
+
+  useEffect(()=>{
     const ler=(event:Event)=>{
       const d=(event as CustomEvent<{numero:number;setor:string;receber:(dados:LeitoState)=>void}>).detail
       if(d?.numero===numero&&d.setor===setor)d.receber?.(stateRef.current)
@@ -1256,4 +1273,5 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     </article>
   )
 }
+
 

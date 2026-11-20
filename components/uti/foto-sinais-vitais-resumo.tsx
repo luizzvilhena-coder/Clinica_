@@ -9,6 +9,7 @@ const dataBR=(data:string)=>/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').rev
 /** Consulta as fotos já vinculadas ao paciente, sem alterar o prontuário. */
 export function FotoSinaisVitaisResumo({s,numero,setor='UTI'}:{s:LeitoState;numero:number;setor?:string}){
  const [selecionada,setSelecionada]=useState<string|null>(null)
+ const [rotacao,setRotacao]=useState(0)
  const [erro,setErro]=useState(false)
  const dialogRef=useRef<HTMLDialogElement>(null)
  const fotos=(Array.isArray(s.fotosSinaisVitais)?s.fotosSinaisVitais:[])
@@ -23,7 +24,7 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI'}:{s:LeitoState;nume
   return()=>{if(dialog?.open)dialog.close()}
  },[aberta?.id])
  if(!fotos.length)return null
- const abrir=(id:string)=>{setErro(false);setSelecionada(id)}
+ const abrir=(id:string)=>{setRotacao(0);setErro(false);setSelecionada(id)}
  const fechar=()=>setSelecionada(null)
  const parametros=aberta?new URLSearchParams({numero:String(numero),id:aberta.id,setor}):null
  return <>
@@ -32,11 +33,13 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI'}:{s:LeitoState;nume
    <div className="flex min-h-0 flex-col gap-3">
     <header className="flex flex-wrap items-center justify-between gap-2">
      <strong className="text-sm">Sinais vitais · {dataBR(aberta.data)}</strong>
+     <div className="flex flex-wrap gap-2"><button type="button" aria-label="Girar foto para a esquerda" className="rounded border px-3 py-1.5 text-xs" onClick={()=>setRotacao(r=>(r+270)%360)}>↶ 90°</button><button type="button" aria-label="Girar foto para a direita" className="rounded border px-3 py-1.5 text-xs" onClick={()=>setRotacao(r=>(r+90)%360)}>↷ 90°</button></div>
      <button type="button" onClick={fechar} aria-label="Fechar foto dos sinais vitais" autoFocus className="inline-flex min-h-9 items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-bold"><X size={16} aria-hidden="true"/>Fechar</button>
     </header>
     {fotos.length>1&&<label className="flex flex-wrap items-center gap-2 text-xs font-semibold">Fotos salvas<select aria-label="Selecionar foto dos sinais vitais" value={aberta.id} onChange={event=>abrir(event.target.value)} className="min-h-9 rounded-md border bg-background px-2">{fotos.map((foto,i)=><option key={foto.id} value={foto.id}>{dataBR(foto.data)} · Foto {i+1}</option>)}</select></label>}
-    {erro?<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">Não foi possível abrir esta foto. Feche e tente novamente.</p>:<img key={aberta.id} src={'/api/foto-sinais-vitais?'+parametros} alt={'Foto dos sinais vitais de '+dataBR(aberta.data)} onError={()=>setErro(true)} className="mx-auto max-h-[76dvh] max-w-full object-contain"/>}
+    {erro?<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">Não foi possível abrir esta foto. Feche e tente novamente.</p>:<img key={aberta.id} src={'/api/foto-sinais-vitais?'+parametros} alt={'Foto dos sinais vitais de '+dataBR(aberta.data)} onError={()=>setErro(true)} style={{transform:`rotate(${rotacao}deg)`,maxWidth:rotacao%180?'70dvh':'100%',maxHeight:rotacao%180?'85vw':'76dvh'}} className="mx-auto object-contain"/>}
    </div>
   </dialog>,document.body)}
  </>
 }
+
