@@ -1724,3 +1724,9 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-resumo-popup .p6-resumo-evolucao-coluna .p6-exportar-abrir{flex:none;min-height:28px!important;padding:6px 10px!important}
 }
 .p6-exportar-excel-modal section *{font-size:inherit!important;line-height:1.3!important}
+
+@media(max-width:767px){
+ .p6-resumo-footer>div:last-child{display:none!important}
+ .p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar{display:grid;grid-template-columns:4fr 1fr;gap:0}
+ .p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar>button{width:100%!important;min-width:0!important;min-height:36px;height:36px}
+}
