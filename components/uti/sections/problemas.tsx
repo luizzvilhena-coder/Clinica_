@@ -1,3 +1,4 @@
+import {SalvarRegistro} from '../salvar-registro'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {ImportarRegistrosP6} from './importar-registros-p6'
@@ -71,7 +72,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
         {avaliacoes.some(item=>item.id===edit.id&&item.origem==='importacao-prontuario')&&<p className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Importado do prontuário. Confira o texto e confirme a avaliação.</p>}
         <div className="flex min-w-0 items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong><label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label></div>
         <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Avaliação / recomendações<textarea aria-label="Avaliação e recomendações do especialista" value={rascunho.conduta} onChange={e=>setRascunho(v=>({...v,conduta:e.target.value}))} placeholder="Descreva a avaliação..." rows={8} className="min-h-48 w-full resize-y rounded-md border border-input bg-background px-2 py-2 text-sm font-normal leading-relaxed"/></label>
-        <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={!rascunho.conduta.trim()||salvando} onClick={async()=>{const atual=edit;setSalvando(true);setErroSalvar('');const novo={id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao};update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});try{const ok=await confirmarSalvamento?.(dados=>(dados.avaliacoesEspecialistasP6||[]).some(item=>item.id===novo.id&&item.conduta===novo.conduta));if(ok)setEdit(null);else setErroSalvar('A avaliação não foi confirmada no banco. Confira a conexão e tente salvar novamente.')}catch(e){setErroSalvar(e instanceof Error?e.message:'Falha ao salvar avaliação')}finally{setSalvando(false)}}}>{salvando?'Salvando…':'Confirmar'}</button>
+        <div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-primary px-3 py-1.5 text-primary-foreground" disabled={!rascunho.conduta.trim()||salvando} onClick={async()=>{const atual=edit;setSalvando(true);setErroSalvar('');const novo={id:atual.id,especialidade:atual.especialidade,data:rascunho.data,conduta:rascunho.conduta.toLocaleUpperCase('pt-BR'),solicitacao:rascunho.solicitacao};update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];return {...st,avaliacoesEspecialistasP6:[...extras.filter(item=>item.id!==atual.id),novo].sort((a,b)=>a.data.localeCompare(b.data)),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:atual.legado?{...st.avaliacaoPreviaDetalhes,[atual.especialidade]:novo}:st.avaliacaoPreviaDetalhes,p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='especialista:'+atual.especialidade?{...p,status:'Concluída'}:p)} as LeitoState});try{const ok=await confirmarSalvamento?.(dados=>(dados.avaliacoesEspecialistasP6||[]).some(item=>item.id===novo.id&&item.conduta===novo.conduta));if(ok)setEdit(null);else setErroSalvar('A avaliação não foi confirmada no banco. Confira a conexão e tente salvar novamente.')}catch(e){setErroSalvar(e instanceof Error?e.message:'Falha ao salvar avaliação')}finally{setSalvando(false)}}}>{salvando?'Salvando…':'Salvar'}</button>
         <button type="button" className="rounded border px-3 py-1.5" disabled={salvando} onClick={()=>setEdit(null)}>Cancelar</button>
         {(avaliacoes.some(item=>item.id===edit.id)||edit.legado)&&<button type="button" className="rounded border px-3 py-1.5 text-destructive" onClick={()=>{const atual=edit;update(st=>{const extras=(st as LeitoState&{avaliacoesEspecialistasP6?:typeof avaliacoes}).avaliacoesEspecialistasP6||[];const detalhes={...(st.avaliacaoPreviaDetalhes||{})};if(atual.legado)delete detalhes[atual.especialidade];return {...st,avaliacoesEspecialistasP6:extras.filter(item=>item.id!==atual.id),avaliacaoPreviaEspecialistas:atual.legado?{...st.avaliacaoPreviaEspecialistas,[atual.especialidade]:false}:st.avaliacaoPreviaEspecialistas,avaliacaoPreviaDetalhes:detalhes,p6Pendencias:(st.p6Pendencias||[]).filter(p=>p.id!=='especialista:'+atual.especialidade)} as LeitoState});setEdit(null)}}>Excluir</button>}</div>
         {erroSalvar&&<p role="alert" className="text-xs font-semibold text-destructive">{erroSalvar}</p>}
@@ -81,7 +82,184 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
   </Section>
 }
 
-export {PendenciasSimples as Pendencias} from '../pendencias-simples'
+export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: SectionProps) {
+  const [textoPendencia,setTextoPendencia]=useState('')
+  const sugestoes=['Laudo de TC de crânio','Laudo de TC de tórax','Laudo de TC de abdome','Laudo de RX de tórax','Laudo de ecocardiograma','Resultado de hemocultura','Resultado de urocultura','Resultado de cultura de secreção traqueal','Resultado de antibiograma','Resultado de gasometria','Resultado de lactato','Coleta de hemocultura','Coleta de urocultura','Coleta de cultura de secreção traqueal','Exame de imagem','Tomografia de crânio','Ecocardiograma','Avaliação da nefrologia','Reavaliação da nefrologia','Avaliação da infectologia','Avaliação da cardiologia','Avaliação da neurologia','Avaliação da neurocirurgia','Avaliação da cirurgia geral','Avaliação de cuidados paliativos','Parecer de especialista','Realização de traqueostomia','Realização de hemodiálise','Realização de broncoscopia','Realização de endoscopia','Agendamento de ecocardiograma','Agendamento de traqueostomia','Agendamento de TC','Início de antibioticoterapia','Ajuste de antibioticoterapia','Descalonamento de ATB','Início de protocolo de morte encefálica','Protocolo de sepse','Conferência familiar','Reunião familiar','Discussão de paliatividade','Definição de metas de cuidado','Consentimento familiar','Teste de respiração espontânea','Extubação','Desmame de sedação','Desmame de DVA','Transferência para enfermaria','Vaga de enfermaria','Transfusão de hemocomponentes','Retirada de CVC','Troca de cateter de hemodiálise']
+
+  const opcoes:Record<string,string[]> = {
+  "Respiratório": [
+    "Avaliar despertar diário",
+    "Reavaliar sedação profunda",
+    "Avaliar TRE",
+    "Avaliar extubação",
+    "Reavaliar ventilação",
+    "Reavaliar parâmetros ventilatórios",
+    "Avaliar gasometria arterial",
+    "Reavaliar oxigenoterapia",
+    "Avaliar necessidade de fisioterapia respiratória",
+    "Reavaliar higiene brônquica",
+    "Avaliar secreções respiratórias",
+    "Reavaliar imagem torácica"
+  ],
+  "Hemodinâmica": [
+    "Reavaliar perfusão",
+    "Reavaliar DVA",
+    "Repetir lactato",
+    "Reavaliar balanço hídrico",
+    "Reavaliar meta de PAM",
+    "Reavaliar reposição volêmica",
+    "Avaliar ecocardiograma",
+    "Reavaliar ritmo cardíaco",
+    "Reavaliar pressão arterial",
+    "Reavaliar sinais de choque",
+    "Avaliar necessidade de acesso arterial",
+    "Reavaliar parâmetros de perfusão"
+  ],
+  "Renal": [
+    "Avaliar necessidade de diálise",
+    "Programar hemodiálise",
+    "Reavaliar eletrólitos",
+    "Reavaliar creatinina",
+    "Reavaliar débito urinário",
+    "Reavaliar diurese horária",
+    "Reavaliar nefrotoxicidade",
+    "Avaliar ultrassom renal",
+    "Reavaliar acidose metabólica",
+    "Reavaliar ultrafiltração",
+    "Reavaliar indicação de SVD",
+    "Avaliar reposição de potássio"
+  ],
+  "Infecção": [
+    "Reavaliar ATB em 48–72h",
+    "Revisar culturas",
+    "Avaliar descalonamento",
+    "Reavaliar ajuste renal de ATB",
+    "Reavaliar foco infeccioso",
+    "Avaliar coleta de hemoculturas",
+    "Avaliar coleta de urocultura",
+    "Avaliar culturas respiratórias",
+    "Reavaliar tempo de antibioticoterapia",
+    "Avaliar controle de foco",
+    "Reavaliar marcadores inflamatórios",
+    "Avaliar necessidade de isolamento"
+  ],
+  "Dispositivos": [
+    "Reavaliar CVC",
+    "Reavaliar SVD",
+    "Reavaliar drenos",
+    "Avaliar retirada de dispositivo",
+    "Avaliar troca de curativo",
+    "Reavaliar acesso periférico",
+    "Avaliar necessidade de PICC",
+    "Reavaliar TOT ou TQT",
+    "Reavaliar sonda enteral",
+    "Reavaliar cateter arterial",
+    "Avaliar sinais de infecção de dispositivo",
+    "Conferir datas de implantação"
+  ],
+  "Cuidados": [
+    "Avaliar nutrição",
+    "Avaliar mobilização precoce",
+    "Atualizar familiares",
+    "Avaliar transferência da UTI",
+    "Reavaliar profilaxia TEV",
+    "Reavaliar profilaxia LAMG",
+    "Avaliar integridade cutânea",
+    "Reavaliar prevenção de lesão por pressão",
+    "Avaliar controle glicêmico",
+    "Reavaliar analgesia",
+    "Reavaliar sono e delirium",
+    "Planejar alta da UTI"
+  ],
+  "Exames e procedimentos": [
+    "Solicitar hemograma",
+    "Solicitar eletrólitos",
+    "Solicitar função renal",
+    "Solicitar função hepática",
+    "Solicitar coagulograma",
+    "Solicitar gasometria",
+    "Solicitar radiografia",
+    "Solicitar tomografia",
+    "Reavaliar resultado de imagem",
+    "Acompanhar exames pendentes",
+    "Avaliar procedimento invasivo",
+    "Confirmar agendamento de procedimento"
+  ],
+  "Interconsultas e comunicação": [
+    "Solicitar avaliação da nefrologia",
+    "Solicitar avaliação da infectologia",
+    "Solicitar avaliação da cardiologia",
+    "Solicitar avaliação da neurologia",
+    "Solicitar avaliação da cirurgia",
+    "Solicitar avaliação da nutrição",
+    "Solicitar avaliação da fisioterapia",
+    "Solicitar avaliação da fonoaudiologia",
+    "Reavaliar parecer de especialista",
+    "Discutir objetivos de cuidado",
+    "Atualizar plano com equipe multiprofissional",
+    "Registrar comunicação com familiares"
+  ],
+  "Procedimentos": [
+    "Traqueostomia (TQT)","Intubação orotraqueal (IOT)","Extubação","Troca de cânula de TQT","Broncoscopia",
+    "Cateter venoso central (CVC)","Troca de CVC","Retirada de CVC","PICC","Cateter arterial","Cateter de hemodiálise","Troca de cateter de HD",
+    "Drenagem ventricular externa (DVE)","Troca ou retirada de DVE","Derivação ventriculoperitoneal (DVP)","Monitorização de PIC","Punção lombar",
+    "Drenagem torácica","Toracocentese","Paracentese","Drenagem de abscesso","Desbridamento cirúrgico","Desbridamento de ferida",
+    "Curativo cirúrgico","Curativo por pressão negativa","Revisão de ferida operatória","Sutura","Retirada de pontos",
+    "Endoscopia digestiva alta","Colonoscopia","Gastrostomia","Jejunostomia","Sonda nasoenteral","Sonda nasogástrica",
+    "Sonda vesical de demora","Troca de SVD","Cistostomia","Nefrostomia","Hemodiálise","Hemofiltração contínua",
+    "Cardioversão elétrica","Marcapasso transvenoso","Ecocardiograma transesofágico","Angiografia","Angioplastia","Embolização",
+    "Laparotomia","Laparoscopia","Amputação","Osteossíntese","Reabordagem cirúrgica","Transfusão de hemocomponentes","Outro procedimento (especificar)"
+  ],
+  "Exames de imagem": [
+    "Radiografia de tórax","Radiografia de abdome","Radiografia de membro","Tomografia de crânio","Tomografia de tórax","Tomografia de abdome","Tomografia de pelve",
+    "Angiotomografia","Ressonância magnética","Ultrassonografia abdominal","Ultrassonografia à beira-leito","Doppler venoso","Doppler arterial",
+    "Ecocardiograma transtorácico","Ecocardiograma transesofágico","Ultrassonografia de vias urinárias","Ultrassonografia de partes moles",
+    "Resultado de exame de imagem (especificar)","Outro exame de imagem (especificar)"
+  ],
+  "Exames laboratoriais e culturas": [
+    "Resultado de hemograma","Resultado de eletrólitos","Resultado de função renal","Resultado de função hepática","Resultado de coagulograma",
+    "Resultado de gasometria arterial","Resultado de gasometria venosa","Resultado de lactato","Resultado de PCR","Resultado de procalcitonina",
+    "Resultado de troponina","Resultado de hemocultura","Resultado de urocultura","Resultado de cultura de secreção traqueal",
+    "Resultado de cultura de LCR","Resultado de cultura de ponta de cateter","Resultado de cultura de líquido cavitário",
+    "Coleta de hemocultura","Coleta de urocultura","Coleta de secreção traqueal","Coleta de LCR","Outro exame laboratorial ou cultura (especificar)"
+  ],
+  "Pré-operatório e avaliações": [
+    "Avaliação pré-operatória","Avaliação de risco cardiológico","Avaliação anestésica","Avaliação cirúrgica","Liberação para procedimento",
+    "Reserva de hemocomponentes","Avaliação de coagulação pré-operatória","Jejum pré-operatório","Consentimento informado",
+    "Avaliação da neurocirurgia","Avaliação da cirurgia vascular","Avaliação da cirurgia torácica","Outro parecer pré-operatório (especificar)"
+  ]
+}
+
+  const sugestoesPendencia=[...new Set([
+    'Laudo de TC','Laudo de TC de crânio','Laudo de TC de tórax','Laudo de TC de abdome','Laudo de angiotomografia','Laudo de RX de tórax','Laudo de ultrassom','Laudo de ressonância magnética',
+    'Reavaliação da neurologia','Reavaliação da neurocirurgia','Reavaliação da cirurgia geral','Reavaliação da cirurgia vascular','Avaliação da neurologia','Avaliação da neurocirurgia','Avaliação da nefrologia','Avaliação da infectologia','Avaliação da cardiologia','Avaliação da cirurgia geral','Avaliação da pneumologia','Avaliação da gastroenterologia','Avaliação da hematologia','Avaliação da nutrição','Avaliação da fisioterapia','Avaliação de cuidados paliativos',
+    'Traqueostomia','Procedimento cirúrgico','Hemodiálise','Broncoscopia','Endoscopia','Ecocardiograma','Extubação','Transferência para enfermaria','Vaga de UTI','Vaga de enfermaria',
+    ...sugestoes.map(termo=>termo.replace(/^(?:Realização de|Aguarda|Aguardando)\s+/i,'')),
+    ...Object.values(opcoes).flat().map(termo=>termo.replace(/^Reavaliar\s+/i,'Reavaliação de ').replace(/^Avaliar\s+/i,'Avaliação de ').replace(/^Coletar\s+/i,'Coleta de '))
+  ])]
+  const auto = computeAutoPendencias(s, hoje)
+  const automaticasP6=pendenciasVisiveisP6(s)
+  const finalizando = atbsFinalizando(s, hoje)
+
+  return (
+    <Section index={8} title="Pendências">
+      <div className="rounded-md border border-border p-2 space-y-2 text-xs">
+        {automaticasP6.filter(p=>p.origem!=="registro").map(p=><div key={p.id} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold">{p.nome}</div>)}
+        <div className="space-y-1 rounded border border-border/70 p-2">
+          <strong className="text-[11px]">Adicionar pendência</strong>
+          <div className="grid grid-cols-1 items-end gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <Field label="Pendência (digite para ver sugestões)"><AutoCompleteInput value={textoPendencia} onChange={setTextoPendencia} options={sugestoesPendencia} placeholder="Ex.: laudo de TC, reavaliação da neurologia" ariaLabel="Nova pendência" /></Field>
+            <button type="button" disabled={!textoPendencia.trim()} className="h-10 rounded-md bg-emerald-600 px-4 py-2 font-extrabold text-white shadow-sm disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:crypto.randomUUID(),nome:textoPendencia.trim().toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]});setTextoPendencia('')}}>💾 ADICIONAR</button>
+          </div>
+        </div>
+        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map((p,i)=><details key={p.id} className={`rounded border p-2 ${i%2===0?'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20':'border-border bg-card'}`}><summary className="cursor-pointer text-sm font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Pendência"><TextInput value={p.nome} onChange={nome=>update(st=>({...st,p6Pendencias:(st.p6Pendencias||[]).map(x=>x.id===p.id?{...x,nome}:x)}))}/></Field><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><SalvarRegistro s={s} confirmarSalvamento={confirmarSalvamento}/><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
+      </div>
+    </Section>
+  )
+}
+
+
+
 
 export function Problemas({ s, set, update, hoje }: SectionProps) {
   const [catalogoProblemas,setCatalogoProblemas]=useState(false)
