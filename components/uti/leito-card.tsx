@@ -1,4 +1,5 @@
 'use client'
+import {createPortal} from 'react-dom'
 import { sincronizarCamposTexto } from './campo-texto-fluido'
 import { useHistoricoCards } from './historico-cards'
 import { PreviasCompactas } from './cartoes-resumo-clinico'
@@ -959,7 +960,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const sapsPendente=sapsCadastroIniciado&&saps3Pontos===null
   const mortalidadeSaps3=saps3Pontos===null?null:(100/(1+Math.exp(-(-20.9447434+Math.log(saps3Pontos+1)*4.894223)))).toFixed(1).replace('.',',')
   const bodyId = `leito-body-${numero}`
+  const [editorResumo,setEditorResumo]=useState<{topico:string;identidade:string}|null>(null)
+  const [editorAviso,setEditorAviso]=useState('')
+  const [editorSalvando,setEditorSalvando]=useState(false)
+  const identidadeAtualEditor=identidadeCondutas(numero,setor,s)
+  useEffect(()=>{setEditorResumo(null);setEditorAviso('');setEditorSalvando(false)},[identidadeAtualEditor])
+  useEffect(()=>{const abrir=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;topico:string;identidade:string}>).detail;if(d?.numero!==numero||d.setor!==setor||d.identidade!==identidadeCondutas(numero,setor,stateRef.current)||somenteLeitura||!['7','8','13','12','10'].includes(d.topico))return;setEditorResumo({topico:d.topico,identidade:d.identidade});setEditorAviso('')};window.addEventListener('uti:editar-card-resumo',abrir);return()=>window.removeEventListener('uti:editar-card-resumo',abrir)},[numero,setor,somenteLeitura])
   const sectionProps = { s, set, update, confirmarSalvamento, hoje, numero, hospital, profissional }
+  const propsEditorResumo={...sectionProps,update:(fn:(atual:LeitoState)=>LeitoState)=>update(atual=>editorResumo?.identidade===identidadeCondutas(numero,setor,atual)&&!somenteLeitura?fn(atual):atual),set:(patch:Partial<LeitoState>)=>update(atual=>editorResumo?.identidade===identidadeCondutas(numero,setor,atual)&&!somenteLeitura?{...atual,...patch}:atual)}
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
@@ -1270,8 +1278,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         </button>
         {limpezaAviso&&<p role="status" className="mt-2 rounded border bg-muted p-2 text-sm">{limpezaAviso}</p>}
       </fieldset>
+      {editorResumo&&editorResumo.identidade===identidadeAtualEditor&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label="Editar card do resumo" className="p6-editor-card-resumo fixed inset-0 z-[12050] flex items-center justify-center bg-black/60 p-2" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();sincronizarCamposTexto();setEditorResumo(null)}}}>
+       <section className="flex h-[94dvh] w-[96vw] max-w-7xl flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xl">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b p-2"><strong>{({'7':'Controles e sinais vitais','8':'Laboratório','13':'Pendências ativas','12':'Problemas ativos','10':'Prescrição'} as Record<string,string>)[editorResumo.topico]} · Leito {numero} · {s.nomeCompleto}</strong><div className="flex gap-2"><button type="button" disabled={editorSalvando} className="rounded border bg-primary px-3 py-2 text-primary-foreground" onClick={async()=>{document.activeElement instanceof HTMLElement&&document.activeElement.blur();sincronizarCamposTexto();setEditorSalvando(true);setEditorAviso('Salvando…');const identidade=editorResumo.identidade;await new Promise(resolve=>setTimeout(resolve,50));const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;const ok=await confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===identidade&&mesmoConteudo(atual,esperado)).catch(()=>false);setEditorSalvando(false);setEditorAviso(ok?'Salvo no banco. O resumo foi atualizado.':'Salvamento não confirmado. Mantenha aberto e tente novamente.')}}>{editorSalvando?'Salvando…':'Salvar'}</button><button type="button" className="rounded border px-3 py-2" onClick={()=>{sincronizarCamposTexto();setEditorResumo(null)}}>Fechar</button></div></header>
+        <div className="min-h-0 flex-1 overflow-auto p-2"><AtalhoErrorBoundary inline nome="Editor do resumo" onClose={()=>setEditorResumo(null)}>{editorResumo.topico==='7'?<Controles {...propsEditorResumo} pediatria={setor==='Pediatria'}/>:editorResumo.topico==='8'?<Laboratorio {...propsEditorResumo} parte="separado"/>:editorResumo.topico==='13'?<Pendencias {...propsEditorResumo}/>:editorResumo.topico==='12'?<Problemas {...propsEditorResumo}/>:<Prescricao {...propsEditorResumo}/>}</AtalhoErrorBoundary></div>{editorAviso&&<p role="status" className="shrink-0 border-t p-2 text-xs">{editorAviso}</p>}
+       </section></div>,document.body)}
     </article>
   )
 }
+
 
 

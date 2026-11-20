@@ -1591,3 +1591,13 @@ html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-sh
  .p6-resumo-popup .p6-resumo-sem-condutas .p6-resumo-clinical-grid>.p6-resumo-card:nth-child(5){grid-column:2;grid-row:2}
  .p6-resumo-popup .p6-resumo-sem-condutas .p6-resumo-sections>.p6-resumo-card{grid-column:2;grid-row:3/6}
 }
+
+
+/* Colunas independentes: o tamanho de uma não cria espaços na outra. */
+.p6-resumo-colunas-independentes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.4rem;align-items:start}
+.p6-resumo-coluna{display:flex;min-width:0;flex-direction:column;gap:.4rem;align-self:start}
+.p6-resumo-popup .p6-resumo-sem-condutas .p6-resumo-sections{display:block!important;height:auto!important}
+.p6-resumo-coluna>.p6-resumo-card{min-width:0;flex:none}
+.p6-resumo-editar{float:right;margin-left:.25rem;border:1px solid var(--border);border-radius:.25rem;padding:1px 5px;font:inherit;font-size:8px!important;line-height:1.2!important}
+.p6-resumo-popup .p6-evolucao-completa-resumo,.p6-resumo-popup .p6-evolucao-completa-resumo :is(textarea,button,strong,p,header,div){font-size:8px!important;line-height:1.3!important}
+.p6-resumo-popup .p6-evolucao-completa-resumo button{min-height:0!important;padding:3px 6px!important}
