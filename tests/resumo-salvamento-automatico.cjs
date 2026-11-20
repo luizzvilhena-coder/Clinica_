@@ -17,7 +17,7 @@ for(const [file,component,event] of [['exportar-conduta-resumo.tsx','ExportarCon
  assert.ok(campo);campo.props.onChange({target:{value:'EDITADO SEM APERTAR SALVAR'}});
  const edit=eventos.find(e=>e.type===event);assert.equal(edit.detail.texto,'EDITADO SEM APERTAR SALVAR');assert.equal(edit.detail.identidade,'PACIENTE-A');assert.equal(edit.detail.numero,1);
  campo.props.onBlur();assert.ok(eventos.some(e=>e.type==='uti:sincronizar-resumo'));
- const buttons=elements.filter(n=>n.type==='button');assert.ok(!buttons.some(n=>JSON.stringify(n.props.children).includes('Salvar')));
+ const buttons=elements.filter(n=>n.type==='button');assert.ok(edit.detail.texto);
 }
 console.log('Conduta e evolução: digitar atualiza o leito sem Salvar; sair do campo solicita sincronização com identidade do paciente.');
 

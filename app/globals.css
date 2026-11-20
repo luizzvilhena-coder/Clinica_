@@ -639,6 +639,7 @@
 }
 
 /* Paleta azul clássica opcional e IR PARA em tela cheia */
+html[data-p6-paleta="azul"],
 .p6-classic-blue {
   --background: #f7fbff;
   --foreground: #16324f;
@@ -684,6 +685,7 @@
 .dark .p6-classic-blue [data-leito-coluna] > article details:nth-of-type(even) {
   background-color: rgba(23, 60, 110, .52) !important;
 }
+html.dark[data-p6-paleta="azul"],
 .dark .p6-classic-blue {
   --background: #0b2035;
   --foreground: #e7f2ff;
@@ -1673,7 +1675,7 @@ html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-sh
  line-height:1.3!important;
 }
 .p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar{display:flex;align-items:center;gap:8px}
-.p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar button:last-child{width:36px;min-width:36px;min-height:36px;padding:0}
+.p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar button+button{width:36px;min-width:36px;min-height:36px;padding:0}
 .p6-atalhos-desktop{column-gap:24px}
 nav[aria-label="Ações rápidas do leito"]{column-gap:12px!important;padding-left:6px;padding-right:6px}
 .p6-atalho-resumo .p6-shortcut-nav-button{min-width:0}
@@ -1702,4 +1704,14 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-resumo-popup .p6-resumo-footer .p6-fechar-resumo-desktop{width:36px;height:36px;min-height:36px;padding:0}
  .p6-resumo-popup .p6-exportar-abrir,
  .p6-resumo-popup .p6-exportar-conduta-botoes button{min-height:28px!important;padding:6px 10px!important;font-weight:700}
+}
+
+/* The bed footer gives the navigation action 80% and close control 10%. */
+.p6-resumo-footer>div:last-child{justify-content:space-between;gap:0!important}
+.p6-resumo-popup .p6-resumo-footer .p6-resumo-go{flex:0 0 80%!important;width:80%!important}
+.p6-resumo-popup .p6-resumo-footer .p6-fechar-resumo-desktop{display:flex;flex:0 0 10%;width:10%!important;min-width:0;height:36px;min-height:36px}
+
+
+@media(max-width:767px){
+ .p6-evolucao-mobile>footer>button{min-height:36px!important;height:auto!important;padding:8px 12px!important;font-size:var(--p6-evolucao-mobile-fonte,8px)!important;line-height:1.3!important}
 }

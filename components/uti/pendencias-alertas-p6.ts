@@ -4,7 +4,7 @@ export type PendenciaVisivelP6 = { id:string; nome:string; detalhe:string; prazo
 export function pendenciasVisiveisP6(s:LeitoState|null|undefined):PendenciaVisivelP6[] {
  if(!s)return []
  const itens:PendenciaVisivelP6[]=[]
- const adicionar=(p:PendenciaVisivelP6)=>{if(!itens.some(x=>x.id===p.id||x.nome.toLocaleUpperCase('pt-BR')===p.nome.toLocaleUpperCase('pt-BR')))itens.push(p)}
+ const adicionar=(p:PendenciaVisivelP6)=>{const ajuste=s.pendenciasAjustesP6?.[p.id];if(ajuste?.excluida)return;if(ajuste)p={...p,nome:ajuste.texto,detalhe:''};if(!itens.some(x=>x.id===p.id||x.nome.toLocaleUpperCase('pt-BR')===p.nome.toLocaleUpperCase('pt-BR')))itens.push(p)}
  for(const p of s.p6Pendencias||[]){if(p.status==='Concluída'||p.id.startsWith('cultura:')||p.id.startsWith('especialista:')||p.id.startsWith('imagem:'))continue;adicionar({...p,origem:'registro'})}
  for(const [nome,c] of Object.entries(s.culturas||{}))if(c?.on&&!c.detalhe?.trim())adicionar({id:'cultura:'+nome,nome:(((c.coletaConfirmada===true||(c.coletaConfirmada===undefined&&Boolean(c.data)))?'AGUARDA RESULTADO DE ':'AGUARDA COLETA DE ')+nome).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:(s.p6Pendencias||[]).find(p=>p.id==='cultura:'+nome)?.prazo||c.solicitacao||'',status:'Pendente',origem:'cultura'})
  for(const [nome,ativo] of Object.entries(s.avaliacaoPreviaEspecialistas||{}))if(ativo&&!s.avaliacaoPreviaDetalhes?.[nome]?.conduta?.trim())adicionar({id:'especialista:'+nome,nome:('AGUARDA AVALIAÇÃO DA '+nome).toLocaleUpperCase('pt-BR'),detalhe:'',prazo:s.avaliacaoPreviaDetalhes?.[nome]?.solicitacao||'',status:'Pendente',origem:'especialista'})
@@ -24,4 +24,5 @@ export function alertasTopicosP6(s:LeitoState|null|undefined):Record<string,stri
  if(s.atbSim&&!(s.atbs||[]).some(a=>a.nome?.trim()))aviso('9','Antibiótico marcado sem medicamento')
  return resultado
 }
+
 
