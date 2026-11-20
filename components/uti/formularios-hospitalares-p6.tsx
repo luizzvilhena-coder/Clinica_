@@ -104,7 +104,12 @@ function tamanhoCampo(campo: PDFTextField, texto: string, base: number, larguraT
   const limites = campo.acroField.getWidgets().map(widget=>widget.getRectangle())
   const menorLargura = Math.min(...limites.map(limite=>Math.max(limite.width,limite.height)))
   const espaco = Math.max(1,menorLargura-6)
-  const necessario = texto ? larguraTexto(texto) : 0
+  // O codificador WinAnsi mede apenas uma linha; o texto original fica intacto no campo.
+  // Repete a normalização de espaços usada pelo pdf-lib nas aparências dos campos.
+  const linhas = texto.replace(/\t|\u0085|\u2028|\u2029/g, '    ').replace(/[\b\v]/g, '').split(/[\n\f\r]/)
+  const necessario = campo.isMultiline()
+    ? Math.max(0, ...linhas.map(linha=>larguraTexto(linha)))
+    : larguraTexto(linhas.join(' '))
   return Math.max(5, Math.min(base, necessario ? espaco/necessario : base))
 }
 
