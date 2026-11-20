@@ -1678,3 +1678,18 @@ html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-sh
 nav[aria-label="Ações rápidas do leito"]{column-gap:12px!important;padding-left:6px;padding-right:6px}
 .p6-atalho-resumo .p6-shortcut-nav-button{min-width:0}
 .p6-fechar-resumo-atalho{touch-action:manipulation}
+
+/* Two equal shortcuts separated by three equal spaces, including the screen edges. */
+.p6-atalhos-pareados,
+nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
+ inset-inline:0!important;
+ max-width:none;
+ margin-inline:0;
+ grid-template-columns:minmax(12px,1fr) minmax(0,4fr) minmax(12px,1fr) minmax(0,4fr) minmax(12px,1fr)!important;
+ column-gap:0!important;
+ padding-inline:0!important;
+}
+.p6-atalhos-pareados>:first-child{grid-column:2;min-width:0;width:100%}
+.p6-atalhos-pareados>:last-child{grid-column:4;min-width:0;width:100%}
+.p6-atalhos-pareados .p6-atalho-resumo{gap:0}
+.p6-atalhos-pareados .p6-atalho-resumo>button{width:100%}
