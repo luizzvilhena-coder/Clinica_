@@ -1610,3 +1610,18 @@ html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-sh
  .p6-exportar-conduta-mobile{display:block;flex:none;margin-top:.4rem}
  .p6-exportar-conduta-mobile textarea{min-height:6rem}
 }
+
+/* Os controles ficam na faixa de 60%; a evolução usa toda a altura à direita. */
+.p6-resumo-popup .p6-resumo-content>.p6-resumo-header{gap:2px!important;margin-bottom:2px!important}
+.p6-resumo-popup .p6-resumo-content>.p6-resumo-header :is(b,p,button){font-size:8px!important;line-height:1.1!important}
+.p6-resumo-popup .p6-resumo-header>button{height:auto!important;width:auto!important;min-height:16px!important;padding:2px 4px!important}
+.p6-resumo-popup .p6-resumo-leitos-topo{gap:2px!important;margin-bottom:3px!important}
+.p6-resumo-popup .p6-resumo-leitos-topo button{font-size:8px!important;line-height:1!important;min-height:16px!important;padding:2px!important}
+.p6-resumo-popup .p6-resumo-go{height:auto!important;min-height:18px!important;padding:2px 4px!important;font-size:8px!important}
+.p6-resumo-popup .p6-evolucao-completa-resumo{gap:3px!important;padding:3px!important}
+.p6-resumo-popup .p6-evolucao-completa-resumo header{gap:2px!important}
+.p6-resumo-popup .p6-exportar-conduta-area{flex:0 0 30%;min-height:5rem;max-height:45%}
+.p6-resumo-popup .p6-exportar-conduta button,.p6-resumo-popup .p6-exportar-abrir{min-height:0!important;height:auto!important;padding:1px 3px!important;font-size:8px!important;line-height:1.2!important;margin:0!important}
+.p6-resumo-popup .p6-exportar-conduta-botoes{align-items:stretch}
+.p6-exportar-conduta-mobile .p6-exportar-conduta{min-height:8rem}
+@media(min-width:768px){.p6-resumo-popup .p6-resumo-workspace{height:100%;min-height:0}}
