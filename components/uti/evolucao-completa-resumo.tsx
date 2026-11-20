@@ -11,15 +11,16 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitu
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),editado=useRef(false),montado=useRef(true)
  const identidade=identidadeCondutas(numero,setor,s)
  const enviar=(texto:string,salvar=false)=>window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
- const flush=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;if(pendente.current!==null){const valor=pendente.current;pendente.current=null;enviar(valor)}}
- useEffect(()=>{if(!editado.current)setTexto(origem)},[origem])
+ const flush=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;if(pendente.current!==null){const valor=pendente.current;pendente.current=null;enviar(valor)}window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
+ useEffect(()=>{if(pendente.current===null)setTexto(origem)},[origem])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',ocultar);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)}},[identidade])
  return <section className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 rounded-lg border bg-card p-2" aria-label="Evolução completa do leito">
- <header className="flex flex-wrap items-center justify-between gap-2"><strong>Evolução completa · Leito {numero}</strong><button type="button" disabled={somenteLeitura||salvando} className="rounded border bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={()=>{flush();setSalvando(true);setAviso('Salvando…');enviar(texto,true)}}>{salvando?'Salvando…':'Salvar evolução'}</button></header>
- <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-0 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução completa, incluindo as condutas ao final." onChange={e=>{editado.current=true;setTexto(e.target.value);pendente.current=e.target.value;if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(flush,1200)}} onBlur={flush}/>
+ <header className="flex flex-wrap items-center justify-between gap-2"><strong>Evolução completa · Leito {numero}</strong><span className="text-xs">Salvamento automático</span></header>
+ <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-0 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução completa, incluindo as condutas ao final." onChange={e=>{editado.current=true;setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
  {excel===null&&<button type="button" className="p6-exportar-abrir rounded border px-1 py-0.5 font-semibold" onClick={()=>{const campo=ref.current;const selecao=campo?texto.slice(campo.selectionStart,campo.selectionEnd):'';setExcel(selecao);setAviso('')}}>Exportar conduta / Excel</button>}
  {excel!==null&&<div className="p6-exportar-conduta-area min-h-0 overflow-hidden"><ExportarCondutaResumo key={identidade+excel} s={s} numero={numero} setor={setor} inicial={excel} somenteLeitura={somenteLeitura} onClose={()=>setExcel(null)}/></div>}
  {aviso&&<p role="status" className="text-xs">{aviso}</p>}
  </section>
 }
+
 

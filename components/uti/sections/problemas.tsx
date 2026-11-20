@@ -279,7 +279,7 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
       <div className="rounded border p-2 space-y-2 text-sm">
         <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
         <div className="grid grid-cols-[1fr_auto] gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="rounded border px-2" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button></div>
-        {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button></div></details>)}
+        {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button><button type="button" aria-label={`Excluir problema ${p.nome}`} className="ml-2 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>update(atual=>({...atual,p6Problemas:(atual.p6Problemas||[]).filter(item=>item.id!==p.id)}))}>Excluir</button></div></details>)}
         <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button>
       </div>
       <ul className="grid grid-cols-2 gap-1.5 items-start [&>li]:min-w-0 [&_label]:text-sm [&_label]:leading-snug">
@@ -388,5 +388,6 @@ export function Condutas({s,update,numero=0,setor='UTI'}:SectionProps & {setor?:
  const identidade=identidadeCondutas(numero,setor,s)
  return <Section index={9} title="Condutas"><CondutasEditor identidade={identidade} dados={s} value={s.condutas||[]} onSave={texto=>update(st=>identidadeCondutas(numero,setor,st)===identidade?{...st,condutas:texto===''?[]:texto.split('\n')}:st)}/></Section>
 }
+
 
 

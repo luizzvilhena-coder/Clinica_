@@ -1625,3 +1625,25 @@ html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-sh
 .p6-resumo-popup .p6-exportar-conduta-botoes{align-items:stretch}
 .p6-exportar-conduta-mobile .p6-exportar-conduta{min-height:8rem}
 @media(min-width:768px){.p6-resumo-popup .p6-resumo-workspace{height:100%;min-height:0}}
+
+
+/* Summary cards keep two independent columns at every viewport width. */
+.p6-resumo-popup .p6-resumo-colunas-independentes{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.p6-registros-resumo-preview{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.p6-editor-card-painel>header{position:sticky;top:0;z-index:1;background:var(--card)}
+.p6-editor-card-painel>div{min-height:0;overflow:auto}
+@media(max-width:767px){
+ .p6-exportar-conduta-mobile .p6-exportar-conduta-botoes{position:sticky;top:0;z-index:2;background:var(--card);padding:3px 0}
+ .p6-exportar-conduta-mobile .p6-exportar-conduta textarea{flex:none;min-height:6rem}
+}
+
+@media(max-width:767px){
+ .p6-resumo-popup .p6-exportar-conduta-botoes button{min-height:30px!important;padding:5px 4px!important;font-size:10px!important;line-height:1.25!important}
+}
+.p6-evolucao-mobile{height:100dvh;padding-top:env(safe-area-inset-top)}
+.p6-evolucao-mobile .p6-evolucao-completa-resumo{border-radius:0;border:0;padding:.5rem}
+.p6-evolucao-mobile textarea{font-size:16px;line-height:1.4}
+.p6-evolucao-mobile .p6-evolucao-completa-resumo header button{min-height:40px}
+.p6-evolucao-mobile .p6-exportar-conduta-area{flex:0 0 35%;min-height:6rem}
+
+.p6-editor-card-resumo .p6-save-prescricao{display:none}
