@@ -1387,13 +1387,15 @@ export function Painel({ setor }: { setor: string }) {
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
                 </div>}</div></div>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>}
+            <div className="p6-resumo-footer shrink-0 bg-card">
+            {leitoSelecionado&&resumo&&<div className="p6-exportar-conduta-mobile"><button type="button" className="min-h-9 w-full rounded border bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa</button></div>}
             <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card pt-2 pb-[env(safe-area-inset-bottom)]">
               <button type="button" onClick={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado)}} disabled={!leitoSelecionado} className="p6-resumo-go h-11 min-w-0 flex-1 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">Ir para este leito</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar Ir para leito" title="Fechar Ir para leito" className="flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-primary bg-card text-primary"><X className="size-5"/></button>
             </div>
             </div>
+            </div>
 
-            {leitoSelecionado&&resumo&&<div className="p6-exportar-conduta-mobile"><button type="button" className="min-h-9 w-full rounded border bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa</button></div>}
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução completa no celular" className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura} permitirExportar={false}/></div>
              <footer className="shrink-0 border-t bg-card p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]"><button type="button" className="min-h-11 w-full rounded border bg-primary px-3 py-2 font-bold text-primary-foreground" onClick={()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}>Voltar ao resumo do leito</button></footer>

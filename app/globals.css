@@ -1647,3 +1647,21 @@ html.dark[data-p6-paleta="rosa"],html.dark[data-p6-paleta="rosa"] .p6-nextpep-sh
 .p6-evolucao-mobile .p6-exportar-conduta-area{flex:0 0 35%;min-height:6rem}
 
 .p6-editor-card-resumo .p6-save-prescricao{display:none}
+
+/* The complete clinical text uses the same scaled size as the prescription. */
+.p6-resumo-popup .p6-resumo-coluna .p6-resumo-card,
+.p6-resumo-popup .p6-resumo-coluna .p6-resumo-card * {
+ font-size:var(--p6-resumo-conteudo-fonte,9px)!important;
+ line-height:1.3!important;
+}
+.p6-editor-card-painel,
+.p6-editor-card-painel :is(div,p,span,label,legend,summary,input,select,textarea,button,b,strong,h2,h3,h4,li) {
+ font-size:var(--p6-editor-fonte,11px)!important;
+ line-height:1.3!important;
+}
+@media(max-width:767px){
+ .p6-resumo-popup .p6-resumo-footer{position:sticky;bottom:0;z-index:20;padding-top:4px;padding-bottom:env(safe-area-inset-bottom)}
+ .p6-resumo-footer .p6-exportar-conduta-mobile{display:block;margin:0 0 4px}
+ .p6-resumo-popup .p6-resumo-footer .p6-exportar-conduta-mobile button{min-height:36px;font-size:var(--p6-resumo-conteudo-fonte,9px)!important;touch-action:manipulation}
+ .p6-resumo-footer>div:last-child{padding-bottom:0}
+}
