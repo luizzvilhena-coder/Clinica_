@@ -2,25 +2,81 @@
 import {useEffect,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {plantaoAtual} from '@/lib/plantao-atual'
+import {montarEvolucaoP6} from './documentos-evolucao-p6'
+import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {ExportarExcelModal} from './exportar-excel-modal'
-export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitura=false,permitirExportar=true}:{s:LeitoState;numero:number;setor:string;profissional:string;somenteLeitura?:boolean;permitirExportar?:boolean}){
- const registro=s as LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[]}
+import {ExportacaoIaClinica} from './exportacao-ia-clinica'
+import {DiscussaoChatgpt} from './discussao-chatgpt'
+
+type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
+type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
+type Props={s:LeitoState;numero:number;setor:string;profissional:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void}
+
+export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitura=false,permitirExportar=true,onVoltar}:Props){
+ const registro=s as Dados
  const salvas=[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
- const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),editado=useRef(false),montado=useRef(true)
+ const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
+ const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
  const identidade=identidadeCondutas(numero,setor,s)
- const enviar=(texto:string,salvar=false)=>window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+ const enviar=(valor:string,salvar=false)=>window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:valor,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
  const flush=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;if(pendente.current!==null){const valor=pendente.current;pendente.current=null;enviar(valor)}window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
  useEffect(()=>{if(pendente.current===null)setTexto(origem)},[origem])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',ocultar);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)}},[identidade])
- return <section className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 rounded-lg border bg-card p-2" aria-label="Evolução do leito">
- <header className="flex flex-wrap items-center justify-between gap-2"><strong>Evolução · Leito {numero}</strong><span className="text-xs">Salvamento automático</span><button type="button" disabled={somenteLeitura||salvando} className="rounded border bg-primary px-2 py-1 text-primary-foreground" onClick={()=>{flush();setSalvando(true);setAviso('Salvando…');enviar(texto,true)}}>{salvando?'Salvando…':'Salvar'}</button></header>
- <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-0 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onChange={e=>{editado.current=true;setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
- {permitirExportar&&<button type="button" className="p6-exportar-abrir rounded border px-1 py-0.5 font-semibold" onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
- {permitirExportar&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
- {aviso&&<p role="status" className="text-xs">{aviso}</p>}
+ const gerarEvolucao=()=>{
+   if(somenteLeitura)return
+   const observacao=texto.trim()
+   // O modelo existente mantém todos os títulos, inclusive se ainda não houver preenchimento.
+   const narrativa=/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(observacao)?'':observacao
+   const gerado=montarEvolucaoP6(s,plantaoAtual().data,setor,narrativa).map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+   setTexto(gerado);pendente.current=null;enviar(gerado)
+   void navigator.clipboard?.writeText(gerado).catch(()=>{})
+   setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
+   ref.current?.focus()
+ }
+ const voltar=()=>{flush();onVoltar?.()}
+ const abrirPdf=()=>{flush();setPdfDraft(texto.trim()||montarEvolucaoP6(s,plantaoAtual().data,setor,'').map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n'));setPdfAberto(true)}
+ const baixarPdf=async()=>{
+   if(pdfCarregando)return
+   setPdfCarregando(true)
+   try{
+     const data=plantaoAtual().data
+     await downloadEvolucaoEditavelPdf('evolucao-editavel-leito-'+String(numero).padStart(2,'0')+'-'+data+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numero,data,hospital:setor,profissional,prontuario:s.prontuario||'',texto:pdfDraft})
+     setAviso('PDF editável gerado. Alterações no PDF não mudam o prontuário.');setPdfAberto(false)
+   }catch(error){console.error('Falha ao gerar PDF editável',error);setAviso('Não foi possível gerar o PDF editável.')}
+   finally{setPdfCarregando(false)}
+ }
+ const salvarDiscussao=(resposta:string):Promise<boolean>=>new Promise(resolve=>{
+    if(somenteLeitura||!resposta.trim()){resolve(false);return}
+    window.dispatchEvent(new CustomEvent('uti:salvar-discussao-evolucao',{detail:{numero,setor,identidade,texto:resposta,concluir:resolve}}))
+ })
+ const btn='flex min-h-11 min-w-0 w-full items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold leading-tight disabled:opacity-50'
+ const dadosIA={...s,evolucaoRascunhoP6:texto}
+ return <section className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
+  <header className="flex shrink-0 flex-wrap items-center justify-between gap-2"><strong>Evolução · Leito {numero}</strong><span className="text-xs">Salvamento automático</span><button type="button" disabled={somenteLeitura||salvando} className="rounded border bg-primary px-2 py-1 text-primary-foreground" onClick={()=>{flush();setSalvando(true);setAviso('Salvando…');enviar(texto,true)}}>{salvando?'Salvando…':'Salvar'}</button></header>
+  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onChange={e=>{setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
+  <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução">
+   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução</button>
+   <button type="button" className={btn+' bg-background'} onClick={voltar}>Voltar ao resumo</button>
+   <button type="button" className={btn+' hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
+  </div>
+  <div className="grid shrink-0 grid-cols-2 gap-2" aria-label="Discussão clínica com inteligência artificial">
+   <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}>Discutir com Gemini</button>
+   <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}>Discutir com ChatGPT</button>
+  </div>
+  {ia==='gemini'&&<div className="shrink-0"><ExportacaoIaClinica s={dadosIA} abertoInicial/></div>}
+  {ia==='chatgpt'&&<div className="shrink-0"><DiscussaoChatgpt s={dadosIA} abertoInicial onSalvar={salvarDiscussao} historico={registro.discussoesIAP6||[]}/></div>}
+  {permitirExportar&&<button type="button" className="p6-exportar-abrir shrink-0 rounded border px-1 py-0.5 font-semibold" onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
+  {permitirExportar&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
+  {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
+  {pdfAberto&&<div className="fixed inset-0 z-[12100] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável">
+    <div className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background shadow-2xl">
+      <header className="flex shrink-0 items-center justify-between bg-teal-800 px-4 py-3 text-white"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" className="rounded border border-white/50 px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3"><p className="mb-2 text-xs text-muted-foreground">Revise o documento antes de gerar o mesmo PDF editável utilizado anteriormente.</p><textarea aria-label="Texto para o PDF editável" rows={18} className="min-h-[50vh] w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)}/></div>
+      <footer className="flex shrink-0 justify-end gap-2 border-t p-3"><button type="button" className="rounded border px-3 py-2" onClick={()=>setPdfAberto(false)}>Cancelar</button><button type="button" disabled={pdfCarregando||!pdfDraft.trim()} className="rounded bg-teal-800 px-3 py-2 font-bold text-white disabled:opacity-50" onClick={()=>void baixarPdf()}>{pdfCarregando?'Gerando…':'Gerar PDF editável'}</button></footer>
+    </div>
+  </div>}
  </section>
 }
-
-
