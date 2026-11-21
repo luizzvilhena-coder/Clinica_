@@ -1730,3 +1730,16 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar{display:grid;grid-template-columns:4fr 1fr;gap:0}
  .p6-resumo-popup .p6-resumo-footer .p6-evolucao-acao-com-fechar>button{width:100%!important;min-width:0!important;min-height:36px;height:36px}
 }
+
+
+/* Evolução: quatro ações 20% mais baixas no celular. VisualViewport oculta ambas
+   as linhas durante a digitação, deixando mais altura livre para o texto. */
+@media(max-width:767px){
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes[data-p6-oculto-teclado="true"]{display:none!important}
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-botao,
+ .p6-resumo-popup .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-botao {
+    height:35px!important;min-height:35px!important;padding:3px 5px!important;line-height:1.12!important;
+ }
+ .p6-evolucao-mobile-barra {bottom:calc(env(safe-area-inset-bottom) + 8.4rem)}
+}
+@media(min-width:768px){.p6-evolucao-mobile-barra{display:none!important}}
