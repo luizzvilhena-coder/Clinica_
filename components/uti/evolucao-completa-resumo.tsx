@@ -11,9 +11,9 @@ import {DiscussaoChatgpt} from './discussao-chatgpt'
 
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
-type Props={s:LeitoState;numero:number;setor:string;profissional:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void}
+type Props={s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void}
 
-export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitura=false,permitirExportar=true,onVoltar}:Props){
+export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar}:Props){
  const registro=s as Dados
  const salvas=[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
@@ -29,7 +29,11 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitu
    if(somenteLeitura)return
    const observacao=texto.trim()
    // O modelo existente mantém todos os títulos, inclusive se ainda não houver preenchimento.
-   const narrativa=/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(observacao)?'':observacao
+   if(/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(observacao)){
+     void navigator.clipboard?.writeText(observacao).catch(()=>{})
+     setAviso('A evolução completa já está na caixa de texto e foi preservada.');return
+   }
+   const narrativa=observacao
    const gerado=montarEvolucaoP6(s,plantaoAtual().data,setor,narrativa).map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
    setTexto(gerado);pendente.current=null;enviar(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
@@ -43,7 +47,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,somenteLeitu
    setPdfCarregando(true)
    try{
      const data=plantaoAtual().data
-     await downloadEvolucaoEditavelPdf('evolucao-editavel-leito-'+String(numero).padStart(2,'0')+'-'+data+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numero,data,hospital:setor,profissional,prontuario:s.prontuario||'',texto:pdfDraft})
+     await downloadEvolucaoEditavelPdf('evolucao-editavel-leito-'+String(numero).padStart(2,'0')+'-'+data+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numero,data,hospital:hospital||setor,profissional,prontuario:s.prontuario||'',texto:pdfDraft})
      setAviso('PDF editável gerado. Alterações no PDF não mudam o prontuário.');setPdfAberto(false)
    }catch(error){console.error('Falha ao gerar PDF editável',error);setAviso('Não foi possível gerar o PDF editável.')}
    finally{setPdfCarregando(false)}

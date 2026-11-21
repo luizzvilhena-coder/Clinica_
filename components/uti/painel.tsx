@@ -1414,10 +1414,10 @@ export function Painel({ setor }: { setor: string }) {
             </div>
 
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
-             <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
+             <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
              
             </div>,document.body)}
-            {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
+            {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
             </div>
             {antibioticoRenalSelecionado&&resumo&&<AjusteRenalAtbPopup medicamento={antibioticoRenalSelecionado} dados={resumo} pediatria={setor==='Pediatria'} onClose={()=>setAntibioticoRenalSelecionado(null)}/>}
 
