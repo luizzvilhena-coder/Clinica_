@@ -1,4 +1,5 @@
 'use client'
+import {doseSedo,CALCULOS_SEDO} from '@/lib/preparos-infusao'
 import { nomeSetorP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
@@ -151,9 +152,9 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
   }),
   ...(s.outrasCulturas||[]).filter(x=>x.texto?.trim()).map(x=>[x.texto.trim(),x.data?.trim()?dataExt(x.data):''].filter(Boolean).join(' — '))
  ]
- const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];if(!x?.vazao)return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n+': '+(dose!==null?Number(dose.toFixed(3)).toLocaleString('pt-BR')+(d.k==='vasopressina'?' UI/min':' mcg/kg/min'):x.vazao+' mL/h')]}):[]
+ const dva=s.dvaSim?DVAS.flatMap(d=>{const x=s.dva?.[d.k];if(!x?.vazao)return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n+': '+(dose!==null?Number(dose.toFixed(3)).toLocaleString('pt-BR')+(d.k==='vasopressina'?' UI/min':d.k==='nitroglicerina'?' mcg/min':' mcg/kg/min'):x.vazao+' mL/h')]}):[]
  if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
- const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const c=Number((x.conc||'').replace(',','.')),v=Number((x.vazao||'').replace(',','.')),p=Number((s.peso||'').replace(',','.'));let dose='';if(c>0&&v>0&&p>0){const mgKgH=c*v/p;const mcgKgMin=c*v*1000/60/p;if(f.k==='ketamina'||f.k==='midazolam'||f.k==='propofol'||f.k==='morfina')dose=Number(mgKgH.toFixed(3)).toLocaleString('pt-BR')+' mg/kg/h';else if(f.k==='fentanil'||f.k==='precedex')dose=Number(mcgKgMin.toFixed(3)).toLocaleString('pt-BR')+' mcg/kg/min'}return [f.n+': '+(dose|| (x.vazao?x.vazao+' mL/h':'vazão pendente'))]}):[]
+ const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const dose=doseSedo(f.k,x.conc||'',x.vazao,s.peso);return [f.n+': '+(dose!==null?Number(dose.toFixed(3)).toLocaleString('pt-BR')+' '+CALCULOS_SEDO[f.k].unit:x.vazao?x.vazao+' mL/h':'vazão pendente')]}):[]
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):'')+(s.sedoStopHora?' às '+s.sedoStopHora:''))
  const vitais=editavel?sinaisRegistrados(s):[]
  const lab=labComSetas(linhaLab(s,hoje),s)

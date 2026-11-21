@@ -4,9 +4,9 @@ import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './g
 import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
-export type Infusao = { refMin?:string;refMax?:string;preparo?:PreparoInfusao; conc: string; vazao: string; on?: boolean; textoImportado?: string }
+export type Infusao = { refPerfil?:string;refMin?:string;refMax?:string;preparo?:PreparoInfusao; conc: string; vazao: string; on?: boolean; textoImportado?: string }
 export function infusaoAtiva(x?:Infusao){return !!x&&x.on!==false&&!!(x.on||x.conc||x.vazao)}
-export type Sedativo = { preparo?:PreparoInfusao; refMin?:string;refMax?:string; on: boolean; vazao: string; conc?: string; alvo?: string; textoImportado?: string }
+export type Sedativo = { refPerfil?:string;preparo?:PreparoInfusao; refMin?:string;refMax?:string; on: boolean; vazao: string; conc?: string; alvo?: string; textoImportado?: string }
 export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
@@ -599,7 +599,7 @@ export function doseDva(k: string, conc: string, vazao: string, peso: string): n
   const c = num(conc)
   const v = num(vazao)
   if (!(c > 0 && v > 0)) return null
-  if (k === 'vasopressina') return (c * v) / 60
+  if (k === 'vasopressina'||k==='nitroglicerina') return (c * v) / 60
   const p = num(peso)
   return p > 0 ? (c * v) / 60 / p : null
 }

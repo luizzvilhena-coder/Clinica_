@@ -19,3 +19,5 @@ assert.ok(Math.abs(uti.doseDva('vasopressina','0.2','9','')-.03)<1e-10);
 assert.ok(Math.abs(uti.doseDva('noradrenalina','64','12','80')-.16)<1e-10);
 const importado=uti.extrairInfusoesPrescricao(['Fentanil 20 mcg/mL 5 ml/h','Midazolam 2 mg/mL 5 ml/h','Propofol 10 mg/mL 5 ml/h']);assert.equal(importado.sedo.fentanil.conc,'20');assert.equal(importado.sedo.midazolam.conc,'2');assert.equal(importado.sedo.propofol.conc,'10000');
 console.log('OK: dez padrões, vasopressina 0,2 UI/mL, edição do preparo, preservação de infusões, unidades, vírgula, peso e drogas inativas por padrão.');
+
+assert.equal(uti.doseDva('nitroglicerina','100','6',''),10,'nitroglicerina calcula mcg/min sem peso');
