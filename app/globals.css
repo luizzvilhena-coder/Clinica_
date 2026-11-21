@@ -1844,3 +1844,13 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-nav-clinica .p6-previa-compacta>span{color:#000!important}
 .dark .p6-nav-clinica .p6-previa-compacta>span{background:#dbeafe!important}
 .p6-previa-compacta [data-p6-profilaxia-sinal]{display:inline-block;font-size:1.25em;font-weight:900;line-height:1;vertical-align:-.04em;-webkit-text-stroke:.45px currentColor}
+
+/* Compact the identity line and give the saved space to the bed selector. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-titulo{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+ .p6-resumo-popup .p6-resumo-dica-atalho{font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.1;font-weight:400;color:inherit}
+ .p6-resumo-popup .p6-resumo-identity{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 6px!important}
+ .p6-resumo-popup .p6-resumo-identity>.p6-resumo-identity-nome{flex:0 1 auto;max-width:65%;min-width:0;font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .p6-resumo-popup .p6-resumo-identity>.p6-resumo-identity-diagnostico{flex:1;min-width:0;margin:0!important;font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .p6-resumo-popup .p6-resumo-leitos-topo button{font-size:calc(32px * var(--p6-resumo-escala,1))!important;min-height:calc(56px * var(--p6-resumo-escala,1))!important;padding:3px 2px!important;font-weight:800;line-height:1!important}
+}

@@ -471,6 +471,21 @@ export function Painel({ setor }: { setor: string }) {
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
       if (e.isComposing) return
+      // Shift + a physical number key switches the entire patient, even while typing.
+      // Ordinary arrows remain available to move the caret inside the evolution.
+      if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && /^(?:Digit|Numpad)[0-9]$/.test(e.code)) {
+        const digito=Number(e.code.slice(-1))
+        const destino=digito===0?10:digito
+        if(LEITOS.includes(destino)){
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          if(navegador){
+            selecionarResumo(destino)
+            if(evolucaoMobile)setEvolucaoMobile(true)
+          }else irParaLeito(destino)
+        }
+        return
+      }
       const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
       const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]')
       // Descarta apenas navegação que ficou na fila durante uma tarefa longa.
@@ -492,15 +507,6 @@ export function Painel({ setor }: { setor: string }) {
           setPesquisaTopicoAberta(true)
         }
         return
-      }
-      if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code.startsWith('Digit') || e.code.startsWith('Numpad'))) {
-        const digito = e.code.replace('Digit','').replace('Numpad','')
-        if (/^[0-9]$/.test(digito)) {
-          e.preventDefault()
-          e.stopImmediatePropagation()
-          irParaLeito(digito === '0' ? 10 : Number(digito))
-          return
-        }
       }
       if (e.key === 'Shift' && e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault()
@@ -588,7 +594,7 @@ export function Painel({ setor }: { setor: string }) {
     }
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
-  }, [navegador, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
+  }, [navegador, evolucaoMobile, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
   useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;const revisao=++revisaoLocalRef.current;revisaoLeitoRef.current[d.numero]=revisao;condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]};startTransition(()=>{setEstadosLeitos(prev=>revisaoLeitoRef.current[d.numero]===revisao?{...prev,[d.numero]:d.dados}:prev);if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionadoRef.current)setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)})};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado,setor])
   useEffect(()=>{
     let ativo=true
@@ -1365,7 +1371,7 @@ export function Painel({ setor }: { setor: string }) {
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             <div className="p6-resumo-header mb-1 flex shrink-0 items-center gap-2">
               <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,-1))}>←</button>
-              <div className="min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b></div>
+              <div className="p6-resumo-titulo min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><span className="p6-resumo-dica-atalho hidden md:inline">Shift + número do leito</span></div>
               {!dividirEvolucao&&<button type="button" className="hidden rounded border px-2 py-1 text-xs font-semibold md:inline-flex" onClick={()=>setDividirEvolucao(true)}>Ver evolução completa</button>}
               <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,1))}>→</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar resumo do paciente" className="flex size-9 shrink-0 items-center justify-center rounded-full border"><X className="size-5"/></button>
@@ -1375,7 +1381,7 @@ export function Painel({ setor }: { setor: string }) {
             </nav>
 
             {leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-1.5">
-              <div className="p6-resumo-identity rounded-md border bg-muted/30 p-1.5 text-xs"><div className="font-bold">LEITO {rotuloLeitoP6(setor,leitoSelecionado)}{Object.keys(alertasTopicosP6(resumo)).length>0&&<span title="Há informações a revisar" className="ml-1 text-red-600">*</span>}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="mt-1 text-xs text-muted-foreground">{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
+              <div className="p6-resumo-identity rounded-md border bg-muted/30 p-1.5 text-xs"><div className="p6-resumo-identity-nome font-bold" title={resumo.nomeCompleto||resumo.iniciais||''}>LEITO {rotuloLeitoP6(setor,leitoSelecionado)}{Object.keys(alertasTopicosP6(resumo)).length>0&&<span title="Há informações a revisar" className="ml-1 text-red-600">*</span>}{resumo.nomeCompleto?' — '+resumo.nomeCompleto:resumo.iniciais?' — '+resumo.iniciais:''}</div><div className="p6-resumo-identity-diagnostico mt-1 text-xs text-muted-foreground" title={resumo.diag||'Sem diagnóstico preenchido'}>{resumo.diag||'Sem diagnóstico preenchido'}</div></div>
               <div className="p6-resumo-colunas-independentes"><div className="p6-resumo-coluna"><div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar sinais vitais no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'7',escala,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button><b className="text-[11px] lg:text-sm uppercase text-primary">Sinais vitais</b><p className="p6-resumo-vitals-values mt-0.5 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed"><b>FC</b> {resumo.fc||'—'} · <b>T ax</b> {resumo.temp||'—'} · <b>PA</b> {resumo.pa||'—'} · <b>GC</b> {resumo.glicemiaValor||resumo.glicemia||'—'} · <b>DU</b> {resumo.svdDebito?`${resumo.svdDebito} ml${resumo.p6Integracoes?.diureseHoras?` / ${resumo.p6Integracoes.diureseHoras}h`:''}`:resumo.diureseSemSvd==='anurico'?'Anúrico':resumo.diureseSemSvd==='fralda'?'Em fralda':'—'} · <b>BH</b> {resumo.balanco||'—'}{resumo.confirmacoes?.hd&&resumo.hdSim&&<span> · <b>HD</b> {resumo.hdTxt?.trim()||'Sim'}</span>}{resumo.confirmacoes?.evac&&<span> · <b>Evac</b> {resumo.evac==='sim'?'✓ '+(resumo.evacAspecto||''):(resumo.evac==='nao'?'✕ '+(resumo.evacUltima||''):'—')}</span>}</p><FotoSinaisVitaisResumo key={`${setor}-${leitoSelecionado}`} s={resumo} numero={leitoSelecionado} setor={setor}/></div><div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar laboratório no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'8',escala,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button><b className="text-[10px] lg:text-sm uppercase text-primary">Laboratório</b><div className="p6-resumo-labs mt-1 flex flex-wrap gap-x-0.5 gap-y-0.5 text-[11px] lg:text-sm">{LAB_FIELDS.filter(([key])=>!['vcm','hcm','chcm','rdw','vpm','pdw','hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','reticulocitos'].includes(key)&&(resumo.labHistory?.length?resumo.labHistory.slice().sort((a,b)=>b.date.localeCompare(a.date))[0].values:currentLab(resumo))[key]).map(([key,label])=>{const history=(resumo.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));const latest=history[0];const values=latest?.values||currentLab(resumo);const trend=latest?labTrend(values[key]||'',previousLab(history,latest.date,key)):null;return <span key={key} className="inline-flex items-center gap-0.5 border-r border-border/60 pr-1 last:border-0 last:pr-0">{key==='sorologias'?values[key]:`${label} ${values[key]}`} <b className={trend==='up'?'ml-0.5 text-xs font-semibold leading-none text-emerald-600 dark:text-emerald-400':trend==='down'?'ml-0.5 text-xs font-semibold leading-none text-red-600 dark:text-red-400':'ml-0.5 text-xs font-medium leading-none text-muted-foreground'} aria-label={trend==='up'?'Aumentou':trend==='down'?'Diminuiu':trend==='same'?'Estável':'Sem comparação'}>{trend==='up'?'▲':trend==='down'?'▼':trend==='same'?'→':''}</b></span>})}</div><p className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm"><b>ClCr Cockcroft-Gault:</b> {calcTfg(resumo)!==null?`${calcTfg(resumo)!.toFixed(1)} mL/min (estimativa)`:'Informe idade, peso e creatinina para calcular'}</p><ResumoGasometria s={resumo} className="mt-2 rounded border p-1"/></div><RegistrosResumo s={resumo} tipo="culturas" titulo="Culturas" somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'culturas',escala,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/><RegistrosResumo s={resumo} tipo="imagens" titulo="Exames de imagem" somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'17',escala,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/></div><div className="p6-resumo-coluna"><RegistrosResumo s={resumo} tipo="especialistas" titulo="Avaliação de especialistas" somenteLeitura={somenteLeitura} onEditar={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'11',escala,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/><div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar problemas ativos no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'12',escala,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button>
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas ativos</b>
                   <div className="p6-resumo-problems mt-1 space-y-0.5 text-xs lg:text-sm">
