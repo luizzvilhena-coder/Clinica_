@@ -24,8 +24,10 @@ export function DiscussaoChatgpt({s,abertoInicial=false,onSalvar,historico=[]}: 
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           modo: 'discussao',
-          pergunta: 'Discuta o caso clínico: resumo e gravidade, diagnóstico principal provável e justificativa, diagnósticos diferenciais a favor e contra, exames faltantes e prioritários, possíveis condutas (incluindo antimicrobianos e ajuste renal quando pertinente), riscos, contraindicações e critérios de reavaliação. Não invente achados nem apresente hipótese como diagnóstico confirmado.',
+          pergunta: 'Discuta o caso clínico com resumo e gravidade, hipótese principal e diferenciais, achados a favor e contra. Inclua uma seção REVISÃO DAS MINHAS CONDUTAS: avalie uma a uma as condutas já registradas nos campos e no texto da evolução; para cada intervenção ou exame solicitado explique se é sustentado pelo caso, o que precisa de confirmação, possíveis riscos ou contraindicações, alternativas e critérios de reavaliação. Separe exames já solicitados, exames necessários que faltam e exames sem indicação demonstrada, justificando a pergunta clínica de cada um. Revise antimicrobianos, fármacos e ajuste renal quando pertinente, sem inventar dados ou doses. Diferencie decisões tomadas de sugestões. Se não houver conduta documentada, diga isso e não invente. Não apresente hipótestes como diagnósticos confirmados. A decisão final permanece com o médico.',
           hda: caso,
+          condutas: s.condutas||[],
+          evolucaoParaDiscussao: (s as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6||'',
           idade: s.idade,
           diagnosticos: s.diag,
           antecedentes: s.antecedentes,

@@ -1743,3 +1743,16 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-evolucao-mobile-barra {bottom:calc(100% - 1px)}
 }
 @media(min-width:768px){.p6-evolucao-mobile-barra{display:none!important}}
+
+/* Compact text header and matching mobile shortcut rectangles. */
+@media(max-width:767px){
+ .p6-evolucao-mobile .p6-evolucao-cabecalho-texto,
+ .p6-resumo-popup .p6-evolucao-cabecalho-texto{display:block!important;min-height:0!important;margin:0!important;padding:0!important;line-height:1.3!important}
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-botao,
+ .p6-resumo-popup .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-botao{height:32px!important;min-height:32px!important;padding:2px 5px!important}
+ nav[aria-label="Atalhos dos leitos"],.p6-evolucao-mobile-barra{border-radius:8px!important;padding:4px!important;border-width:1px;gap:4px!important;background:var(--card)}
+ nav[aria-label="Atalhos dos leitos"]>button{height:36px!important;min-height:36px!important;max-width:36px;width:100%;justify-self:center;border-radius:999px}
+ .p6-evolucao-mobile-barra>button{height:36px!important;min-height:36px!important;padding:2px 5px!important;font-size:var(--p6-resumo-conteudo-fonte,9px)!important}
+}
+
+@media(max-width:767px){nav[aria-label="Atalhos dos leitos"]>button,.p6-evolucao-mobile-barra>button{font-size:12px!important;line-height:1.2!important}}
