@@ -18,9 +18,28 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const salvas=[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
+ const [tecladoAberto,setTecladoAberto]=useState(false)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
  const identidade=identidadeCondutas(numero,setor,s)
+ useEffect(()=>{
+   const viewport=window.visualViewport
+   const verificar=()=>{
+     if(!window.matchMedia('(max-width: 767px)').matches){setTecladoAberto(false);return}
+     const active=document.activeElement
+     const editando=active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement || (active instanceof HTMLElement && active.isContentEditable)
+     const alturaVisivel=viewport?.height??window.innerHeight
+     const sobreposicao=window.innerHeight-alturaVisivel-(viewport?.offsetTop||0)
+     setTecladoAberto(Boolean(editando&&sobreposicao>115))
+   }
+   viewport?.addEventListener('resize',verificar)
+   viewport?.addEventListener('scroll',verificar)
+   window.addEventListener('resize',verificar)
+   document.addEventListener('focusin',verificar)
+   document.addEventListener('focusout',verificar)
+   verificar()
+   return()=>{viewport?.removeEventListener('resize',verificar);viewport?.removeEventListener('scroll',verificar);window.removeEventListener('resize',verificar);document.removeEventListener('focusin',verificar);document.removeEventListener('focusout',verificar)}
+ },[])
  const enviar=(valor:string,salvar=false)=>window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:valor,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
  const flush=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;if(pendente.current!==null){const valor=pendente.current;pendente.current=null;enviar(valor)}window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
  useEffect(()=>{if(pendente.current===null)setTexto(origem)},[origem])
@@ -56,17 +75,17 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     if(somenteLeitura||!resposta.trim()){resolve(false);return}
     window.dispatchEvent(new CustomEvent('uti:salvar-discussao-evolucao',{detail:{numero,setor,identidade,texto:resposta,concluir:resolve}}))
  })
- const btn='flex min-h-11 min-w-0 w-full items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold leading-tight disabled:opacity-50'
+ const btn='p6-evolucao-botao flex min-h-11 min-w-0 w-full items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold leading-tight disabled:opacity-50'
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   <header className="flex shrink-0 flex-wrap items-center justify-between gap-2"><strong>Evolução · Leito {numero}</strong><span className="text-xs">Salvamento automático</span><button type="button" disabled={somenteLeitura||salvando} className="rounded border bg-primary px-2 py-1 text-primary-foreground" onClick={()=>{flush();setSalvando(true);setAviso('Salvando…');enviar(texto,true)}}>{salvando?'Salvando…':'Salvar'}</button></header>
   <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onChange={e=>{setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
-  <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução">
-   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução</button>
-   <button type="button" className={btn+' bg-background'} onClick={voltar}>Voltar ao resumo</button>
+  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
+   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
+   <button type="button" className={btn+' bg-background'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
    <button type="button" className={btn+' hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
   </div>
-  <div className="grid shrink-0 grid-cols-2 gap-2" aria-label="Discussão clínica com inteligência artificial">
+  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}>Discutir com Gemini</button>
    <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}>Discutir com ChatGPT</button>
   </div>
