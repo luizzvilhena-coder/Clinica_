@@ -386,16 +386,23 @@ export function Painel({ setor }: { setor: string }) {
     if (!navegador) { setPopupHeight(null); return }
     const viewport = window.visualViewport
     const updateHeight = () => {
-      setPopupHeight(Math.round(viewport?.height ?? window.innerHeight))
-      setPopupTop(Math.round(viewport?.offsetTop ?? 0))
+      const topo=viewport?.offsetTop??0
+      const altura=viewport?.height??window.innerHeight
+      const numeros=document.querySelector<HTMLElement>('nav[aria-label="Atalhos dos leitos"]')
+      const limite=window.matchMedia('(max-width:767px)').matches&&numeros?Math.min(topo+altura,numeros.getBoundingClientRect().top):topo+altura
+      setPopupHeight(Math.max(100,Math.round(limite-topo)))
+      setPopupTop(Math.round(topo))
     }
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     updateHeight()
+    const atalhos=document.querySelector('nav[aria-label="Atalhos dos leitos"]')
+    const tamanho=typeof ResizeObserver!=='undefined'?new ResizeObserver(updateHeight):null
+    if(atalhos)tamanho?.observe(atalhos)
     viewport?.addEventListener('resize', updateHeight)
     viewport?.addEventListener('scroll', updateHeight)
     window.addEventListener('resize', updateHeight)
-    return () => { document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
+    return () => { tamanho?.disconnect();document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
   }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
@@ -1369,17 +1376,11 @@ export function Painel({ setor }: { setor: string }) {
             onAbrir={(id,subtopico)=>{setPesquisaTopicoAberta(false);abrirTopicoLateral(id,subtopico)}}/>
         </AtalhoErrorBoundary>}
         <nav aria-label="Atalhos dos leitos" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+4.8rem)] md:bottom-[calc(env(safe-area-inset-bottom)+5.4rem)] z-[10001] grid gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden" style={{gridTemplateColumns:`repeat(${atalhosMoveis.length}, minmax(0, 1fr))`}}>
-          {navegador&&leitoSelecionado&&resumo&&!evolucaoMobile&&(
-              <div className="p6-evolucao-mobile-barra absolute inset-x-0 z-[3] grid grid-cols-[4fr_1fr] gap-1 rounded-lg border border-primary/30 bg-card/95 p-1 shadow-xl" role="group" aria-label="Abrir evolução completa ou fechar resumo">
-                <button type="button" className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa <span aria-hidden="true">→</span></button>
-                <button type="button" className="flex h-9 min-w-0 items-center justify-center rounded-md border-2 border-primary text-primary" onClick={fecharNavegador} aria-label="Fechar resumo do leito"><X className="size-4"/></button>
-              </div>)}
-
           {atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ir para leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={(navegador?leitoSelecionado:leitoAtivo)===n} onClick={()=>{if(navegador)selecionarResumo(n);else irParaLeito(n)}} className={`flex h-[52px] min-w-0 items-center justify-center rounded-full border border-primary/40 text-xs font-bold tabular-nums ${(navegador?leitoSelecionado:leitoAtivo)===n?"bg-primary text-primary-foreground":"bg-card text-primary"}`}>{rotuloLeitoP6(setor,n)}</button>)}
         </nav>
         <nav aria-label="Ações rápidas do leito" className="p6-atalhos-pareados fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 md:gap-3 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Buscar neste leito (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>Pesquisar</button>
-          <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir resumo do leito (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="p6-shortcut-nav-button flex-1 min-w-8 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Ir para leito</button></div>
+          <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir resumo do leito (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="p6-shortcut-nav-button flex-1 min-w-8 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">Resumo dos tópicos</button></div>
         </nav>
         {popupMounted && navegador && <AtalhoErrorBoundary nome="Ir para leito" onClose={()=>setNavegador(false)}>{createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop+alturaDiaria}px`,height: popupHeight ? `${Math.max(100,popupHeight-alturaDiaria)}px` : `calc(100dvh - ${alturaDiaria}px)`}} onClick={fecharNavegador}>
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()} onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao}>
@@ -1425,6 +1426,12 @@ export function Painel({ setor }: { setor: string }) {
             </div>,document.body)}
             {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
             </div>
+          {navegador&&leitoSelecionado&&resumo&&!evolucaoMobile&&(
+              <div className="p6-evolucao-mobile-barra p6-resumo-acoes-integradas shrink-0 grid grid-cols-[4fr_1fr] gap-1 rounded-lg border border-primary/30 bg-card/95 p-1 shadow-xl" role="group" aria-label="Abrir evolução completa ou fechar resumo">
+                <button type="button" className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa <span aria-hidden="true">→</span></button>
+                <button type="button" className="flex h-9 min-w-0 items-center justify-center rounded-md border-2 border-primary text-primary" onClick={fecharNavegador} aria-label="Fechar resumo do leito"><X className="size-4"/></button>
+              </div>)}
+
             {antibioticoRenalSelecionado&&resumo&&<AjusteRenalAtbPopup medicamento={antibioticoRenalSelecionado} dados={resumo} pediatria={setor==='Pediatria'} onClose={()=>setAntibioticoRenalSelecionado(null)}/>}
 
           </div>
