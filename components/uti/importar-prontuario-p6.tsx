@@ -299,7 +299,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   }
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?formatarTextoImportado(row.valor):row.valor.trim(), date=isoDate(row.data)||(row.origem==='leitura-rapida'?'':textDate(value))
+    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?(row.origem==='evolucao-gerada'?row.valor.trim():formatarTextoImportado(row.valor)):row.valor.trim(), date=isoDate(row.data)||(row.origem==='leitura-rapida'?'':textDate(value))
     if (key==='admissaoImportadaP6') {
       const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
       const local=row.local?.trim()||'Admissão'
@@ -426,7 +426,19 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
     if (key==='condutasP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.condutas||[]).filter(Boolean); next.condutas=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
     if (key==='exameFisicoP6') {
       const old=next.examesFisicosP6||[]
-      next.examesFisicosP6=[...old,{id:novoId(),data:date,geral:value,neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''}]
+      const partes={geral:'',neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''}
+      const aliases:Record<string,keyof typeof partes>={GERAL:'geral',NEUROLOGICO:'neurologico',AP:'respiratorio',RESPIRATORIO:'respiratorio',AC:'cardiovascular',CARDIOVASCULAR:'cardiovascular',ABD:'abdominal',ABDOMINAL:'abdominal',GU:'geniturinario',GENITURINARIO:'geniturinario',EXTREMIDADES:'extremidades'}
+      let ultimo:keyof typeof partes='geral',reconhecido=false
+      for(const linha of value.split(/\r?\n/)){
+        const m=linha.match(/^\s*(GERAL|NEUROL[ÓO]GICO|AP|RESPIRAT[ÓO]RIO|AC|CARDIOVASCULAR|ABD|ABDOMINAL|GU|GENITURIN[ÁA]RIO|EXTREMIDADES)\s*:\s*(.*)$/i)
+        if(m){
+          ultimo=aliases[norm(m[1]).toUpperCase()]||'geral'
+          partes[ultimo]=[partes[ultimo],m[2].trim()].filter(Boolean).join('\n')
+          reconhecido=true
+        }else if(linha.trim())partes[ultimo]=[partes[ultimo],linha.trim()].filter(Boolean).join('\n')
+      }
+      if(!reconhecido)partes.geral=value
+      next.examesFisicosP6=[...old,{id:novoId(),data:date,...partes}]
       continue
     }
     if (!KEYS.has(key)) continue

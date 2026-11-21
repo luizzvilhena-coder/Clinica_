@@ -43,8 +43,14 @@ export function lerEvolucaoGeradaP6(texto:string):TrechoEvolucaoReversa[]{
    }
    if(['atbAtualP6','atbPrevioP6','culturasP6','dispositivoAtivoP6','dispositivoRetiradoP6','sedativoP6','vasoativoP6','exameImagemP6','avaliacaoEspecialistaP6'].includes(destino)){
      for(const linha of linhas){const partes=linha.split(/\s*\|\s*/),data=iso(linha),extra:Partial<TrechoEvolucaoReversa>={data};let valor=linha
-       if(destino==='exameImagemP6')extra.tipoImagem=partes[0]?.trim()||'Exame importado'
-       if(destino==='avaliacaoEspecialistaP6')extra.especialidade=partes[0]?.trim()||'Especialidade não informada'
+       if(destino==='exameImagemP6'){
+         extra.tipoImagem=partes[0]?.trim()||'Exame importado'
+         if(partes.length>1)valor=partes.slice(iso(partes[1])?2:1).join(' | ')||linha
+       }
+       if(destino==='avaliacaoEspecialistaP6'){
+         extra.especialidade=partes[0]?.trim()||'Especialidade não informada'
+         if(partes.length>1)valor=partes.slice(iso(partes[1])?2:1).join(' | ')||linha
+       }
        if(destino==='atbAtualP6'||destino==='atbPrevioP6')valor=linha.replace(/\s*\|\s*(?:D1|IN[IÍ]CIO|FIM):\s*\d{1,2}\/\d{1,2}\/\d{4}/gi,'')
        if(destino==='dispositivoAtivoP6'||destino==='dispositivoRetiradoP6'){const segmentos=linha.split(/\s+[—–]\s+/);valor=segmentos[0]||linha;if(segmentos.length>=3)extra.local=segmentos[1]}
        add(destino,valor,linha,extra)

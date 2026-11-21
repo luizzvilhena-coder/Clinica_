@@ -19,6 +19,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
+ const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
  const identidade=identidadeCondutas(numero,setor,s)
@@ -29,7 +30,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
      const active=document.activeElement
      const editando=active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement || (active instanceof HTMLElement && active.isContentEditable)
      const alturaVisivel=viewport?.height??window.innerHeight
-     const sobreposicao=window.innerHeight-alturaVisivel-(viewport?.offsetTop||0)
+     if(!editando)alturaBase.current=Math.max(alturaBase.current,alturaVisivel)
+     const sobreposicao=Math.max(window.innerHeight-alturaVisivel-(viewport?.offsetTop||0),alturaBase.current-alturaVisivel)
      setTecladoAberto(Boolean(editando&&sobreposicao>115))
    }
    viewport?.addEventListener('resize',verificar)
