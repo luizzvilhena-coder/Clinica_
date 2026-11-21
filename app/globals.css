@@ -1833,3 +1833,9 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-resumo-popup>.p6-resumo-acoes-integradas{padding:calc(4px * var(--p6-resumo-escala,1))!important;gap:calc(4px * var(--p6-resumo-escala,1))!important}
  .p6-resumo-popup>.p6-resumo-acoes-integradas>button{height:calc(54px * var(--p6-resumo-escala,1))!important;min-height:calc(54px * var(--p6-resumo-escala,1))!important;padding:calc(4px * var(--p6-resumo-escala,1))!important;font-size:calc(16px * var(--p6-resumo-escala,1))!important;line-height:1.15!important;border-radius:calc(6px * var(--p6-resumo-escala,1))!important}
 }
+
+/* Reserve physical viewport space for the fixed shortcut rows at every app zoom. */
+.p6-nextpep-shell>.p6-main{padding-bottom:calc((env(safe-area-inset-bottom) + 176px) / var(--p6-interface-escala,1))!important}
+@media(min-width:1024px){.p6-nextpep-shell>.p6-main{padding-bottom:calc(104px / var(--p6-interface-escala,1))!important}}
+.p6-passagem-acoes>button{width:100%;min-width:0;height:44px;min-height:44px;box-sizing:border-box;justify-content:center;text-align:center;line-height:1.2}
+.p6-passagem-acoes{margin-top:8px}

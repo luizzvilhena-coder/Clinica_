@@ -4,6 +4,7 @@ import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {montarEvolucaoP6} from './documentos-evolucao-p6'
+import {evolutionText} from './evolucao-plantao'
 import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {ExportarExcelModal} from './exportar-excel-modal'
 import {ExportacaoIaClinica} from './exportacao-ia-clinica'
@@ -13,6 +14,25 @@ import {usePremium} from './premium-access'
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
 type Props={s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void}
+
+// Only Premium fills an empty clinical narrative, using the former per-bed PDF routine.
+// Existing document sections and manually written narratives are preserved.
+export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean){
+ const atual=texto.trim()
+ const documento=/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(atual)
+ if(documento){
+   if(!premium)return atual
+   const secao=/^([ \t]*#[ \t]*EVOLU[ÇC][ÃA]O[ \t]*:?[ \t]*)(?:\r?\n|$)([\s\S]*?)(?=^\s*#|$(?![\s\S]))/im
+   const encontrada=secao.exec(atual)
+   if(encontrada){
+     if(encontrada[2].replace(/[-•*\s]/g,'').length)return atual
+     return atual.replace(secao,()=>encontrada[1]+'\n- '+evolutionText(s,data)+'\n\n')
+   }
+   return atual+'\n\n# EVOLUÇÃO:\n- '+evolutionText(s,data)
+ }
+ const narrativa=atual||(premium?evolutionText(s,data):'')
+ return montarEvolucaoP6(s,data,setor,narrativa).map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+}
 
 export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar}:Props){
  const premium=usePremium()
@@ -51,14 +71,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',ocultar);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)}},[identidade])
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
-   const observacao=texto.trim()
-   // O modelo existente mantém todos os títulos, inclusive se ainda não houver preenchimento.
-   if(/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(observacao)){
-     void navigator.clipboard?.writeText(observacao).catch(()=>{})
-     setAviso('A evolução completa já está na caixa de texto e foi preservada.');return
-   }
-   const narrativa=observacao
-   const gerado=montarEvolucaoP6(s,plantaoAtual().data,setor,narrativa).map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+   const gerado=gerarTextoEvolucaoResumo(s,plantaoAtual().data,setor,texto,premium)
    setTexto(gerado);pendente.current=null;enviar(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')

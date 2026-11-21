@@ -38,7 +38,7 @@ import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
 import { ResgatarPaciente } from './resgatar-paciente'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
-import { EvolucaoPlantaoButton } from './evolucao-plantao'
+import { abrirUltimaEvolucaoEditavel } from '@/lib/abrir-evolucoes-editaveis'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 function navegarLeito(leitos: readonly number[], atual: number, direcao: -1 | 1) {
@@ -1092,7 +1092,7 @@ export function Painel({ setor }: { setor: string }) {
   }
 
   const mostrarPaineisLeito=leitoAtivo!==null&&(modoLeitos==='navegacao'||modoLeitos==='vertical')
-  const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
+  const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-diaria-aberta={alturaDiaria>0}>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
@@ -1256,7 +1256,7 @@ export function Painel({ setor }: { setor: string }) {
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-none flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
+      <main className="p6-main mx-auto flex w-full max-w-none flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -1419,7 +1419,11 @@ export function Painel({ setor }: { setor: string }) {
         </div>, document.body)}</AtalhoErrorBoundary>}
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           {!somenteLeitura&&<ApagarLeitosButton setor={setor} hospital={hospital} profissional={profissional} data={hoje} turno={plantao.turno}/>} 
-          <div className="hidden flex-col gap-2 md:flex"><PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>{premium&&<EvolucaoPlantaoButton setor={setor} premium plantao={plantao} states={estadosLeitos} />}<RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor} /></div>
+          <div className="p6-passagem-acoes hidden gap-2 md:grid md:grid-cols-3" aria-label="Documentos de passagem de plantão">
+            <PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
+            <RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
+            {premium&&<button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">Abrir última edição salva</button>}
+          </div>
         </section>
       </main>
     </div>
