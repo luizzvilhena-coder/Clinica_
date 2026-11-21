@@ -8,12 +8,15 @@ import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {ExportarExcelModal} from './exportar-excel-modal'
 import {ExportacaoIaClinica} from './exportacao-ia-clinica'
 import {DiscussaoChatgpt} from './discussao-chatgpt'
+import {usePremium} from './premium-access'
 
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
 type Props={s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void}
 
 export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar}:Props){
+ const premium=usePremium()
+ const permitirExcel=permitirExportar||!premium
  const registro=s as Dados
  const salvas=[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
@@ -79,22 +82,24 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  })
  const btn='p6-evolucao-botao flex min-h-11 min-w-0 w-full items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold leading-tight disabled:opacity-50'
  const dadosIA={...s,evolucaoRascunhoP6:texto}
- return <section className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
+ return <section data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   <header className="p6-evolucao-cabecalho-texto shrink-0"><strong>Evolução · Leito {numero}</strong><span> · Salvamento automático</span></header>
   <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onChange={e=>{setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' bg-background'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
-   <button type="button" className={btn+' hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
+   <button type="button" className={btn+(premium?' hidden bg-background md:flex':' bg-background')} onClick={abrirPdf}>Gerar PDF editável</button>
   </div>
+{premium&&<>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}>Discutir com Gemini</button>
    <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}>Discutir com ChatGPT</button>
   </div>
   {ia==='gemini'&&<div className="shrink-0"><ExportacaoIaClinica s={dadosIA} abertoInicial/></div>}
   {ia==='chatgpt'&&<div className="shrink-0"><DiscussaoChatgpt s={dadosIA} abertoInicial onSalvar={salvarDiscussao} historico={registro.discussoesIAP6||[]}/></div>}
-  {permitirExportar&&<button type="button" className="p6-exportar-abrir shrink-0 rounded border px-1 py-0.5 font-semibold" onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
-  {permitirExportar&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
+  </>}
+  {permitirExcel&&<button type="button" className="p6-exportar-abrir shrink-0 rounded border px-1 py-0.5 font-semibold" onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
+  {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
   {pdfAberto&&<div className="fixed inset-0 z-[12100] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável">
     <div className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background shadow-2xl">

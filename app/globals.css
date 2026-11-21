@@ -1768,3 +1768,13 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  nav[aria-label="Atalhos dos leitos"]>button{font-size:20px!important}
  nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]>:first-child,nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]>:last-child{grid-column:auto!important}
 }
+
+
+/* Scale existing controls without changing the phone layout. */
+@media(min-width:768px){
+ .p6-evolucao-completa-resumo>.p6-evolucao-botoes,
+ .p6-evolucao-completa-resumo>.p6-exportar-abrir{zoom:1.25}
+ .p6-evolucao-completa-resumo>.p6-evolucao-cabecalho-texto{zoom:1.5}
+}
+
+@media(max-width:767px){.p6-evolucao-completa-resumo>.p6-evolucao-botoes,.p6-evolucao-completa-resumo>.p6-exportar-abrir{zoom:.9}}
