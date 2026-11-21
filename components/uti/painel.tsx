@@ -1,7 +1,6 @@
 'use client'
 import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
-import { abrirEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
 import { ResumoGasometria } from './cartoes-resumo-clinico'
 import { NavegacaoTopicos, topicosLaterais } from './navegacao-topicos'
@@ -493,30 +492,12 @@ export function Painel({ setor }: { setor: string }) {
         }
         return
       }
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'x') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        if (!leitoAtivo) setLeitoAtivo(1)
-        setPesquisaTopicoAberta(false)
-        abrirNavegador()
-        return
-      }
       if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && (e.code.startsWith('Digit') || e.code.startsWith('Numpad'))) {
         const digito = e.code.replace('Digit','').replace('Numpad','')
         if (/^[0-9]$/.test(digito)) {
           e.preventDefault()
           e.stopImmediatePropagation()
           irParaLeito(digito === '0' ? 10 : Number(digito))
-          return
-        }
-      }
-      if (e.key === 'CapsLock' && !e.metaKey) {
-        const altGr = e.getModifierState('AltGraph') || (e.altKey && e.ctrlKey)
-        const altCapsLock = e.altKey && !e.ctrlKey && !altGr
-        if (altCapsLock) {
-          e.preventDefault()
-          e.stopImmediatePropagation()
-          abrirEvolucaoDiaria(navegador?leitoSelecionado:leitoAtivo,setor)
           return
         }
       }
@@ -1305,10 +1286,7 @@ export function Painel({ setor }: { setor: string }) {
           setLeitoSelecionado(destino)
           setGeracao(v=>v+1)
         }}/>}
-        <section className="min-w-0 rounded-lg border bg-card px-2 py-2"><h2 className="mb-1 text-xs font-bold">Navegação clínica</h2><button type="button" className="h-8 rounded-md border border-primary bg-primary/10 px-3 text-xs font-bold" onClick={ativarNavegacao}>Abrir navegação lateral</button></section>
         {premium&&!somenteLeitura&&<div className="hidden min-w-0 sm:col-span-2 xl:col-span-3 md:block"><LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/><ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/></div>}
-        <div className="col-span-full flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5"><span className="text-[11px] font-semibold">LEITOS · {modoLeitos==='horizontal' ? 'DESLIZE PARA OS LADOS' : modoLeitos==='grade' ? 'GRADE 3×3 + LEITO 10' : modoLeitos==='duasColunas' ? 'GRADE 2×5' : modoLeitos==='navegacao' ? 'NAVEGAÇÃO CLÍNICA' : 'ROLAGEM VERTICAL'}</span><div className="flex gap-1"><button type="button" aria-label="Leito anterior" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:-Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>←</button><button type="button" aria-label="Próximo leito" className="rounded border px-2 py-0.5 text-sm" onClick={()=>{const f=carrosselRef.current;if(f)f.scrollBy({left:Math.max(180,f.clientWidth*0.75),behavior:"smooth"})}}>→</button></div></div>
-        <div className="col-span-full mb-2 flex flex-wrap gap-2"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('duasColunas');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','duasColunas')}}>Grade 2×5 (padrão)</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('horizontal');localStorage.setItem('uti-painel:modo-leitos-v2','horizontal')}}>Leitos na horizontal</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('vertical');localStorage.setItem('uti-painel:modo-leitos-v2','vertical')}}>Leitos na vertical</button><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setModoLeitos('grade');setLeitoAtivo(null);localStorage.setItem('uti-painel:modo-leitos-v2','grade')}}>Leitos em grade</button><button type="button" className={modoLeitos==='navegacao'?'rounded border border-primary bg-primary px-3 py-2 text-xs font-bold text-primary-foreground':'rounded border border-primary px-3 py-2 text-xs font-bold text-primary'} onClick={ativarNavegacao}>Navegação lateral</button></div>
         </div></div>}
         {(modoLeitos==='navegacao'||modoLeitos==='vertical')&&<div ref={barraLeitosRef} data-p6-barra-leitos style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full min-w-0 flex-col gap-1 rounded-lg bg-card/95 p-0.5 shadow-sm backdrop-blur">
           <nav aria-label="Selecionar paciente" className="hidden sm:flex w-full min-w-0 gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2">

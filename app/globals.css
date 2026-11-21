@@ -1789,3 +1789,27 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-evolucao-navegacao{zoom:.9}
  .p6-evolucao-navegacao nav button{height:32px!important;min-height:32px!important;padding:2px 5px!important;font-size:var(--p6-evolucao-mobile-fonte,8px)!important;line-height:1.12!important;border-radius:6px}
 }
+
+/* Same-sized evolution actions: three columns on desktop, two on phones. */
+@media(min-width:768px){
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-botao{min-height:32px!important;height:32px!important;padding:4px 6px!important;line-height:1.2!important}
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-voltar{display:none!important}
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-documento{display:flex!important}
+}
+@media(max-width:767px){
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-documento{display:none!important}
+ .p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-voltar{display:flex!important}
+}
+
+/* Vital names stand out from their existing neutral numeric values. */
+.p6-nextpep-shell .p6-vital-card>summary>.p6-vital-title{font-weight:800!important;font-size:1.08em!important;color:var(--foreground)!important;line-height:1.2!important}
+.p6-nextpep-shell .p6-vital-card>summary>.p6-vital-value{font-weight:400!important;color:var(--muted-foreground)!important}
+
+/* Desktop/tablet keep the same two-column colored vital cards as their editor. */
+@media(min-width:768px){
+ .p6-nextpep-shell .p6-grade-sinais.p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details[data-topico-leito][id$="-topico-7"][open] .p6-grade-sinais>.p6-vital-card:not([open])>summary{min-height:4.2rem;padding:.6rem .75rem!important;align-content:normal}
+}
+
+.p6-vital-verde{background:#eaf8ef;border-color:#8fc8a4;color:#245e3b}
+.dark .p6-vital-verde{background:#153929;border-color:#41875a;color:#c5efd2}
