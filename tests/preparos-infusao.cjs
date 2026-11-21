@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),ts=require('typescript');const root=path.resolve(__dirname,'..');const compile=s=>ts.transpileModule(s,{compilerOptions:{target:99,module:1}}).outputText;const prep={};new Function('exports',compile(fs.readFileSync(root+'/lib/preparos-infusao.ts','utf8')))(prep);
-const expected={fentanil:20,midazolam:2,nipride:200,dobutamina:2000,vasopressina:.2,morfina:100,precedex:2,ketamina:5000,propofol:10000,noradrenalina:64};for(const [k,c]of Object.entries(expected))assert.equal(Number(prep.padraoInfusao(k).conc),c,k);
+const expected={fentanil:20,midazolam:2,nipride:200,dobutamina:2000,vasopressina:.2,morfina:100,precedex:2,ketamina:5000,propofol:10000,noradrenalina:64,dopamina:1000,nitroglicerina:200};for(const [k,c]of Object.entries(expected))assert.equal(Number(prep.padraoInfusao(k).conc),c,k);
 assert.equal(prep.concentracaoPreparo({...prep.PREPAROS.vasopressina,medicamentoMl:'2',diluenteMl:'98'}),.4);
 assert.equal(prep.concentracaoPreparo({...prep.PREPAROS.fentanil,medicamentoMl:'-1'}),null);
 assert.equal(prep.concentracaoPreparo({...prep.PREPAROS.fentanil,diluenteMl:''}),null);
@@ -18,6 +18,6 @@ const leito=uti.createLeito();assert.ok(Object.values(leito.dva).every(v=>!uti.i
 assert.ok(Math.abs(uti.doseDva('vasopressina','0.2','9','')-.03)<1e-10);
 assert.ok(Math.abs(uti.doseDva('noradrenalina','64','12','80')-.16)<1e-10);
 const importado=uti.extrairInfusoesPrescricao(['Fentanil 20 mcg/mL 5 ml/h','Midazolam 2 mg/mL 5 ml/h','Propofol 10 mg/mL 5 ml/h']);assert.equal(importado.sedo.fentanil.conc,'20');assert.equal(importado.sedo.midazolam.conc,'2');assert.equal(importado.sedo.propofol.conc,'10000');
-console.log('OK: dez padrões, vasopressina 0,2 UI/mL, edição do preparo, preservação de infusões, unidades, vírgula, peso e drogas inativas por padrão.');
+console.log('OK: doze padrões, vasopressina 0,2 UI/mL, edição do preparo, preservação de infusões, unidades, vírgula, peso e drogas inativas por padrão.');
 
 assert.equal(uti.doseDva('nitroglicerina','100','6',''),10,'nitroglicerina calcula mcg/min sem peso');
