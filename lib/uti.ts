@@ -1,11 +1,12 @@
+import {padraoInfusao,type PreparoInfusao} from './preparos-infusao'
 import {escalaNeurologica} from './escala-neurologica'
 import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
 import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
-export type Infusao = { conc: string; vazao: string; on?: boolean; textoImportado?: string }
+export type Infusao = { refMin?:string;refMax?:string;preparo?:PreparoInfusao; conc: string; vazao: string; on?: boolean; textoImportado?: string }
 export function infusaoAtiva(x?:Infusao){return !!x&&x.on!==false&&!!(x.on||x.conc||x.vazao)}
-export type Sedativo = { on: boolean; vazao: string; conc?: string; alvo?: string; textoImportado?: string }
+export type Sedativo = { preparo?:PreparoInfusao; refMin?:string;refMax?:string; on: boolean; vazao: string; conc?: string; alvo?: string; textoImportado?: string }
 export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
@@ -458,11 +459,11 @@ export function createLeito(): LeitoState {
     lesaoPressaoLocal: '',
     lesaoPressaoGrau: '',
     dvaSim: false,
-    dva: Object.fromEntries(DVAS.map((d) => [d.k, { conc: '', vazao: '' }])),
+    dva: Object.fromEntries(DVAS.map((d) => [d.k, { ...padraoInfusao(d.k),on:false,vazao: '' }])),
     tec: '',
     lactato: '',
     sedoSim: false,
-    sedo: Object.fromEntries(SEDATIVOS.map((f) => [f.k, { on: false, vazao: '' }])),
+    sedo: Object.fromEntries(SEDATIVOS.map((f) => [f.k, { ...padraoInfusao(f.k),on: false, vazao: '' }])),
     rass: '',
     bps: '',
     glasgowOcular: '',
@@ -1128,13 +1129,13 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
    const valor=Number(concDireta[1].replace(',','.'))
    const u=concDireta[2].toLowerCase()
    if(drogaDva){if(drogaDva.k==='vasopressina'&&/ui|u/.test(u))conc=String(valor);else if(drogaDva.k!=='vasopressina'&&/mg|mcg|ug/.test(u))conc=String(u==='mg'?valor*1000:valor)}
-   else if(drogaSedo)conc=String(u==='mg'?valor:u==='mcg'||u==='ug'?valor/1000:0)
+   else if(drogaSedo&&/^(mg|mcg|ug)$/.test(u))conc=String(drogaSedo.k==='midazolam'?(u==='mg'?valor:valor/1000):(u==='mg'?valor*1000:valor))
   }else if(total&&final){
    const amount=Number(total[1].replace(',','.')),vol=Number(final[1].replace(',','.'))
    const u=total[2].toLowerCase()
    if(vol>0){
     if(drogaDva){if(drogaDva.k==='vasopressina'&&/ui|u/.test(u))conc=String(amount/vol);else if(drogaDva.k!=='vasopressina'&&/mg|mcg|ug/.test(u))conc=String((u==='mg'?amount*1000:amount)/vol)}
-    else if(drogaSedo&&/mg|mcg|ug/.test(u))conc=String((u==='mg'?amount:amount/1000)/vol)
+    else if(drogaSedo&&/^(mg|mcg|ug)$/.test(u))conc=String((drogaSedo.k==='midazolam'?(u==='mg'?amount:amount/1000):(u==='mg'?amount*1000:amount))/vol)
    }
   }
   if(!conc&&!fluxo)continue

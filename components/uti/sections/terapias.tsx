@@ -1,3 +1,5 @@
+import {PreparoMedicacao} from '../preparo-medicacao'
+import {aplicarPadraoSeguro,CALCULOS_SEDO,doseSedo,numeroInfusao} from '@/lib/preparos-infusao'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 
 import { FotoClinica } from '../foto-clinica'
@@ -222,7 +224,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           <YesNo label="Drogas Vasoativas (DVA)" pending={!s.confirmacoes?.dva} value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim,confirmacoes:{...s.confirmacoes,dva:true}} as any)}/>
           {s.dvaSim ? <div className="flex min-w-0 flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_145px] text-xs font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="mt-1 h-9 w-full min-w-0 rounded border bg-background px-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
-            <button type="button" disabled={!dvaSelecionada} className="h-9 shrink-0 rounded bg-primary px-3 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>setDvaAberta(dvaSelecionada)}>+ Adicionar</button>
+            <button type="button" disabled={!dvaSelecionada} className="h-9 shrink-0 rounded bg-primary px-3 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,dva:{...p.dva,[dvaSelecionada]:{...aplicarPadraoSeguro(dvaSelecionada,p.dva[dvaSelecionada]||{conc:'',vazao:''}),on:true}}}));setDvaAberta(dvaSelecionada)}}>+ Adicionar</button>
           </div> : <div className="min-w-0 rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div>}
         </div>
         {s.dvaSim&&<div className="rounded-md border border-border p-2 space-y-2">
@@ -236,9 +238,13 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             return <div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'col-span-2 p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
               <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{d.n}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+(vaso?'UI/min':'mcg/kg/min'):'Dose ainda não calculada'}</span></span></button>
               {aberta&&<div className="mt-2 space-y-2">
-                <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
+                <PreparoMedicacao droga={d.k} valor={inf} onChange={setInf}/>
+                <Grid><Field label={'Concentração ('+d.unidade+')'}><TextInput type="number" value={inf.conc} onChange={conc=>setInf({conc,preparo:undefined})}/></Field><Field label="Vazão (mL/h)"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field></Grid>
                 <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {vaso?'UI/min':'mcg/kg/min'}</Result>
                 {dose!==null&&((d.k==='vasopressina'&&dose>0.04)||(d.k==='nipride'&&dose>10))&&<Alert tone="danger">Dose acima da referência de segurança. Conferir preparo e protocolo institucional.</Alert>}
+                <Grid><Field label={'Referência mínima ('+(vaso?'UI/min':'mcg/kg/min')+')'}><TextInput value={inf.refMin||''} onChange={refMin=>setInf({refMin})}/></Field><Field label={'Referência máxima ('+(vaso?'UI/min':'mcg/kg/min')+')'}><TextInput value={inf.refMax||''} onChange={refMax=>setInf({refMax})}/></Field></Grid>
+                {dose!==null&&inf.refMin&&Number.isFinite(numeroInfusao(inf.refMin))&&dose<numeroInfusao(inf.refMin)&&<Alert tone="info">Dose abaixo da referência informada. Avaliar resposta clínica.</Alert>}
+                {dose!==null&&inf.refMax&&Number.isFinite(numeroInfusao(inf.refMax))&&dose>numeroInfusao(inf.refMax)&&<Alert tone="danger">Dose acima da referência informada. Conferir preparo e protocolo.</Alert>}
                 <span className="block text-[10px] text-muted-foreground">Conferir concentração final, unidades e protocolo institucional.</span>
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
               </div>}
@@ -290,29 +296,36 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <select aria-label="Selecionar sedativo" className="min-w-0 rounded border bg-background p-2 text-xs" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
-            <button type="button" disabled={!sedSelecionado} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...p.sedo[sedSelecionado],on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
+            <button type="button" disabled={!sedSelecionado} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
           </div>
           <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
             const sed=s.sedo[f.k]
             const setSed=(patch:Partial<typeof sed>)=>update(p=>({...p,sedo:{...p.sedo,[f.k]:{...p.sedo[f.k],...patch}}}))
-            const limits:Record<string,{unit:string,max:number,factor:number}>={propofol:{unit:'mcg/kg/min',max:50,factor:60},midazolam:{unit:'mg/kg/h',max:0.1,factor:1},fentanil:{unit:'mcg/kg/h',max:5,factor:1},precedex:{unit:'mcg/kg/h',max:0.7,factor:1}}
-            const cfg=limits[f.k]
+            const unidadeMg=['midazolam','propofol','ketamina','morfina'].includes(f.k)
+            const fatorExibicao=['propofol','ketamina','morfina'].includes(f.k)?1000:1
+            const cfg=CALCULOS_SEDO[f.k]
             const conc=Number((sed.conc||'').replace(',','.'))
             const target=Number((sed.alvo||'').replace(',','.'))
             const weight=Number(String(s.peso||'').replace(',','.'))
-            const rate=cfg&&conc>0&&weight>0&&target>0?target*weight*cfg.factor/conc:null
-            const actual=cfg&&conc>0&&weight>0&&Number(sed.vazao)>0?conc*Number(sed.vazao)/(weight*cfg.factor):null
+            const basePeso=cfg?.peso?weight:1
+            const rate=cfg&&conc>0&&basePeso>0&&target>0?target*basePeso*cfg.factor/conc:null
+            const actual=doseSedo(f.k,sed.conc||'',sed.vazao,s.peso)
+            const minimo=sed.refMin!==undefined?numeroInfusao(sed.refMin):pediatria?NaN:cfg?.min
+            const maximo=sed.refMax!==undefined?numeroInfusao(sed.refMax):pediatria?NaN:cfg?.max
             return <div key={f.k} className={(sedAberto===f.k?'col-span-2 ':'')+'min-w-0 rounded-lg border-2 border-violet-300 bg-violet-50 p-2.5 shadow-sm dark:border-violet-800 dark:bg-violet-950/40'}>
               <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
               {sed.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {sed.textoImportado}</p>}{sedAberto===f.k&&<div className="mt-2 space-y-2">
+                <PreparoMedicacao droga={f.k} valor={sed} onChange={setSed}/>
                 <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                   <Field label="Vazão (mL/h)"><TextInput type="number" value={sed.vazao} onChange={vazao=>setSed({vazao})}/></Field>
-                  <Field label={f.k==='midazolam'?'Concentração final (mg/mL)':'Concentração final (mcg/mL)'}><TextInput type="number" value={sed.conc||''} onChange={conc=>setSed({conc})}/></Field>
+                  <Field label={unidadeMg?'Concentração final (mg/mL)':'Concentração final (mcg/mL)'}><TextInput type="number" value={sed.conc?String(numeroInfusao(sed.conc)/fatorExibicao):''} onChange={valor=>setSed({conc:valor&&Number.isFinite(numeroInfusao(valor))?String(numeroInfusao(valor)*fatorExibicao):'',preparo:undefined})}/></Field>
                   {cfg&&<Field label={'Dose-alvo ('+cfg.unit+')'}><TextInput type="number" value={sed.alvo||''} onChange={alvo=>setSed({alvo})}/></Field>}
                 </div>
                 {rate!==null&&<Result>Vazão calculada: {rate.toFixed(2)} mL/h</Result>}
                 {actual!==null&&<Result>Dose na vazão informada: {actual.toFixed(3)} {cfg.unit}</Result>}
-                {cfg&&(target>cfg.max||(actual!==null&&actual>cfg.max))&&<Alert tone="danger">Dose acima da faixa de referência. Conferir indicação, diluição e protocolo.</Alert>}
+                {cfg&&<><div className="grid grid-cols-2 gap-2"><Field label={'Referência mínima ('+cfg.unit+')'}><TextInput value={sed.refMin??(pediatria?'':String(cfg.min??''))} onChange={refMin=>setSed({refMin})}/></Field><Field label={'Referência máxima ('+cfg.unit+')'}><TextInput value={sed.refMax??(pediatria?'':String(cfg.max??''))} onChange={refMax=>setSed({refMax})}/></Field></div><p className="text-[10px]">{pediatria?'Faixas adultas não aplicadas. Defina protocolo pediátrico.':cfg.fonte}</p></>}
+                {cfg&&actual!==null&&Number.isFinite(maximo)&&actual>maximo!&&<Alert tone="danger">Dose acima da faixa de referência. Conferir indicação, preparo e protocolo.</Alert>}
+                {cfg&&actual!==null&&Number.isFinite(minimo)&&actual<minimo!&&<Alert tone="info">Dose abaixo da faixa de referência. Avaliar resposta clínica; não implica aumento automático.</Alert>}
                 <span className="block text-[10px] text-muted-foreground">Conferir unidade, preparo e protocolo institucional.</span>
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setSedAberto('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setSed({on:false});setSedAberto('')}}>Remover</button></div>
               </div>}
