@@ -1,6 +1,13 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),ts=require('typescript');const root=path.resolve(__dirname,'..');const compile=s=>ts.transpileModule(s,{compilerOptions:{target:99,module:1}}).outputText;const prep={};new Function('exports',compile(fs.readFileSync(root+'/lib/preparos-infusao.ts','utf8')))(prep);
 const expected={fentanil:20,midazolam:2,nipride:200,dobutamina:2000,vasopressina:.2,morfina:100,precedex:2,ketamina:5000,propofol:10000,noradrenalina:64,dopamina:1000,nitroglicerina:200};for(const [k,c]of Object.entries(expected))assert.equal(Number(prep.padraoInfusao(k).conc),c,k);
 assert.equal(prep.concentracaoPreparo({...prep.PREPAROS.vasopressina,medicamentoMl:'2',diluenteMl:'98'}),.4);
+assert.equal(prep.concentracaoDigitadaArmazenada('nipride','0,2','mg/mL'),'200','Nipride manual mg/mL converte para mcg/mL');
+assert.equal(prep.concentracaoDigitadaArmazenada('dopamina','1','mg/mL'),'1000');
+assert.equal(prep.concentracaoDigitadaArmazenada('midazolam','2','mg/mL'),'2','Midazolam conserva mg/mL');
+assert.equal(prep.concentracaoDigitadaArmazenada('vasopressina','0,4','UI/mL'),'0.4','Vasopressina conserva UI/mL');
+assert.equal(prep.concentracaoDigitadaArmazenada('noradrenalina','64','mcg/mL'),'64');
+assert.equal(prep.concentracaoDigitadaArmazenada('nipride','0,','mg/mL'),null,'Valor incompleto não altera o prontuário');
+
 assert.equal(prep.concentracaoPreparo({...prep.PREPAROS.fentanil,medicamentoMl:'-1'}),null);
 assert.equal(prep.concentracaoPreparo({...prep.PREPAROS.fentanil,diluenteMl:''}),null);
 assert.equal(prep.aplicarPadraoSeguro('fentanil',{conc:'',vazao:'10'}).conc,'','não calcula dose com diluição presumida em infusão prévia');

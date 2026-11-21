@@ -13,6 +13,15 @@ export const PREPAROS:Record<string,PreparoInfusao>={
  propofol:{apresentacao:'10',medicamentoMl:'50',diluenteMl:'0',unidade:'mg/mL',diluente:'Propofol 1% puro; volume do frasco ajustável'},
 }
 export const numeroInfusao=(v:string)=>{const t=v.trim().replace(',','.');return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t)?Number(t):NaN}
+/** Conversão explícita para as unidades usadas internamente pelo cálculo da dose.
+ * Um valor incompleto nunca deve alterar a concentração armazenada. */
+export function concentracaoDigitadaArmazenada(k:string,entrada:string,unidade:PreparoInfusao['unidade']):string|null{
+ const texto=entrada.trim()
+ if(!texto)return ''
+ const numero=numeroInfusao(texto)
+ if(!Number.isFinite(numero)||numero<0)return null
+ return String(unidade==='mg/mL'&&k!=='midazolam'?numero*1000:numero)
+}
 export function concentracaoPreparo(p:PreparoInfusao){const a=numeroInfusao(p.apresentacao),v=numeroInfusao(p.medicamentoMl),d=numeroInfusao(p.diluenteMl);return a>0&&v>0&&d>=0?a*v/(v+d):null}
 // Existing records use mg/mL for midazolam and mcg/mL for the other sedoanalgesics.
 export function concentracaoArmazenada(k:string,p:PreparoInfusao){const c=concentracaoPreparo(p);return c===null?'':String(p.unidade==='mg/mL'&&k!=='midazolam'?c*1000:c)}
