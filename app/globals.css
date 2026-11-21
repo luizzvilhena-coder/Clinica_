@@ -1852,5 +1852,12 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-resumo-popup .p6-resumo-identity{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 6px!important}
  .p6-resumo-popup .p6-resumo-identity>.p6-resumo-identity-nome{flex:0 1 auto;max-width:65%;min-width:0;font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .p6-resumo-popup .p6-resumo-identity>.p6-resumo-identity-diagnostico{flex:1;min-width:0;margin:0!important;font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .p6-resumo-popup .p6-resumo-leitos-topo button{font-size:calc(32px * var(--p6-resumo-escala,1))!important;min-height:calc(56px * var(--p6-resumo-escala,1))!important;padding:3px 2px!important;font-weight:800;line-height:1!important}
+ .p6-resumo-popup .p6-resumo-leitos-topo button{font-size:calc(16px * var(--p6-resumo-escala,1))!important;min-height:calc(28px * var(--p6-resumo-escala,1))!important;padding:1.5px 2px!important;font-weight:800;line-height:1!important}
+}
+
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-content>.p6-resumo-header .p6-resumo-titulo>b,
+ .p6-resumo-popup .p6-resumo-content>.p6-resumo-header .p6-resumo-dica-atalho,
+ .p6-resumo-popup .p6-resumo-content>.p6-resumo-header>button[aria-label="Leito anterior no resumo"],
+ .p6-resumo-popup .p6-resumo-content>.p6-resumo-header>button[aria-label="Próximo leito no resumo"]{font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.2!important}
 }
