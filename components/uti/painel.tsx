@@ -38,7 +38,6 @@ import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
 import { ResgatarPaciente } from './resgatar-paciente'
 import { RelatorioPlantaoButton } from './relatorio-plantao'
 import { PassagemEditavelButton } from './passagem-editavel-button'
-import { abrirUltimaEvolucaoEditavel } from '@/lib/abrir-evolucoes-editaveis'
 
 const LEITOS = Array.from({ length: 10 }, (_, i) => i + 1)
 function navegarLeito(leitos: readonly number[], atual: number, direcao: -1 | 1) {
@@ -1420,9 +1419,9 @@ export function Painel({ setor }: { setor: string }) {
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
           {!somenteLeitura&&<ApagarLeitosButton setor={setor} hospital={hospital} profissional={profissional} data={hoje} turno={plantao.turno}/>} 
           <div className="p6-passagem-acoes hidden gap-2 md:grid md:grid-cols-3" aria-label="Documentos de passagem de plantão">
-            <PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
             <RelatorioPlantaoButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
-            {premium&&<button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">Abrir última edição salva</button>}
+            <PassagemEditavelButton premium={premium} plantao={plantao} hoje={hoje} hospital={hospital} setor={setor}/>
+            {premium&&<button type="button" onClick={()=>{if(!window.open('/passagem-editavel?ultima=1&setor='+encodeURIComponent(setor),'_blank'))alert('Permita abrir nova aba para recuperar a última passagem salva.')}} className="rounded-md border border-primary/40 px-3 text-sm font-semibold text-primary">Abrir última edição salva</button>}
           </div>
         </section>
       </main>

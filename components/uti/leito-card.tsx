@@ -1063,6 +1063,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
               <span title={`${ativos} ${ativos===1?'problema':'problemas'} ativos`} aria-label={`${ativos} ${ativos===1?'problema':'problemas'} ativos`}>{ativos}</span>
             </span>
           )}
+          <span data-leito-numero="true" aria-hidden="true" className={cn('hidden shrink-0 items-center justify-center text-2xl font-black tabular-nums md:flex sm:text-3xl',open?'text-primary-foreground':'text-primary')}>{rotuloLeitoP6(setor,numero)}</span>
           <ChevronDown
             className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')}
             aria-hidden="true"
