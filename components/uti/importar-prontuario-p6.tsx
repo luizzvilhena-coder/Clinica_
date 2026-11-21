@@ -8,6 +8,7 @@ import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-imp
 import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
 import { atualizarGasometrias, lerGasometria, interpretarGasometria } from '@/lib/gasometria'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
+import { lerEvolucaoGeradaP6 } from '@/lib/importacao-evolucao-reversa'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { camposIdentificacaoProntuario, identificacaoDivergente } from '@/lib/identidade-prontuario'
 
@@ -292,6 +293,10 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   const next={...prev} as LeitoState&Record<string,any>
   const camposLivres:Record<string,unknown>=next
   const selected=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
+  const nomeDocumento=selected.find(row=>row.origem==='evolucao-gerada'&&row.destino==='nomeCompleto')?.valor
+  if(nomeDocumento&&prev.nomeCompleto?.trim()&&norm(nomeDocumento)!==norm(prev.nomeCompleto)){
+    throw Error('O nome no documento é diferente do paciente deste leito. Revise a identificação antes de importar.')
+  }
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
     const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?formatarTextoImportado(row.valor):row.valor.trim(), date=isoDate(row.data)||(row.origem==='leitura-rapida'?'':textDate(value))
@@ -796,6 +801,17 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
+    const reversa=lerEvolucaoGeradaP6(texto)
+    if(reversa.length){
+      const candidatos:Candidate[]=reversa.map((item,index)=>({
+        ...item,id:'evolucao-reversa-'+index,campo:labels[item.destino]||'Trecho não classificado',
+        confianca:item.destino==='semDestino'?'baixa':'alta',
+        incluir:item.destino!=='semDestino',modo:'substituir',origem:'evolucao-gerada'
+      }))
+      setRows(candidatos);setAba('trechos')
+      setAviso('Modelo de evolução reconhecido. Revise os '+candidatos.length+' trechos e confirme cada bloco antes de aplicar; campos vazios não substituem dados salvos.')
+      return
+    }
     const inicioLeitura=performance.now()
     const trechos=lerAdmissaoRapida(texto)
     if(trechos.some(trecho=>trecho.destino!=='semDestino')){
