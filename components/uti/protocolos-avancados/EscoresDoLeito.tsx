@@ -4,6 +4,9 @@ import { HistoricoInstrumentosProvider, useRegistroInstrumento, SalvarInstrument
 import type { ReactNode } from 'react'
 
 import { useState } from 'react'
+import {ppsSalvoCompleto} from '@/lib/pps'
+import type {AvaliacaoSalva} from './historico-instrumentos'
+import {CalculadoraPps} from './calculadora-pps'
 import { NIHSS_ITEMS, SCORE_DEFS, type ScoreDef } from './escores-referencia'
 
 import { ChartNoAxesColumn, Check } from 'lucide-react'
@@ -296,6 +299,10 @@ function FonteInstrumento({ fonte }: { fonte: string }) {
 }
 
 function Calculadora({score}:{score:ScoreDef|Regra}) {
+ return score.name==='PPS — faixa funcional'?<CalculadoraPps/>:<CalculadoraPadrao score={score}/>
+}
+
+function CalculadoraPadrao({score}:{score:ScoreDef|Regra}) {
   const registro=useRegistroInstrumento(score.name)
   const [respostas,setRespostas]=useState<Record<string,string>>((registro.ultimo?.entradas as Record<string,string>)||{})
   const itens = score.items.map(item=>({
@@ -397,7 +404,7 @@ function CalculadoraNumerica({ score }: { score: EscoreNumerico }) {
   </div>
 }
 
-function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posicao, sapsPendente, fichaSaps }: {
+function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posicao, sapsPendente, ppsPendente, fichaSaps }: {
   numero: number
   tipo: 'escores' | 'criterios'
   contexto: string
@@ -405,6 +412,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
   hrefSaps: boolean
   posicao: number
   sapsPendente?: boolean
+  ppsPendente?: boolean
   fichaSaps?: ReactNode
 }) {
   const [aberto, setAberto] = useState(false)
@@ -446,11 +454,13 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         </span>
         <Icone aria-hidden="true" size={18} color="#0891b2" className="mr-2 inline-block shrink-0 align-text-bottom" />
         <span className="p6-topic-label">{titulo}</span>
-        {grupoEscores&&hrefSaps&&sapsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Falta preencher o SAPS 3</span>}
+        {grupoEscores&&hrefSaps&&sapsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Preencher o SAPS 3</span>}
+        {grupoEscores&&ppsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Preencher o PPS</span>}
       </span>
     </summary>
     {grupoEscores&&fichaSaps&&<div className="px-3 pb-2">{fichaSaps}</div>}
     {aberto && <div className="p6-lista-escores space-y-2 px-3 pb-3">
+      {grupoEscores&&ppsPendente&&<button type="button" className="rounded border border-amber-500 px-3 py-2 font-semibold" onClick={()=>{setBusca('PPS — faixa funcional');setSelecionado('PPS — faixa funcional')}}>Preencher o PPS</button>}
       <ResumoInstrumentosSalvos nomes={catalogo.map(item=>item.nome)} onAbrir={nome=>{setBusca(nome);setSelecionado(nome)}}/>
       <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}
@@ -500,9 +510,12 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
 
 export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPendente, fichaSaps, dados, update, confirmarSalvamento, somenteLeitura }: { dados:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento?:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;somenteLeitura?:boolean;contexto: string; numero: number; setor: string; posicao?: number; sapsPendente?: boolean; fichaSaps?: ReactNode }) {
   const pediatria = setor === 'Pediatria'
+  const ocupado=Boolean(dados.nomeCompleto?.trim()||dados.iniciais?.trim()||dados.prontuario?.trim()||dados.diag?.trim()||dados.admissaoHospital?.trim())
+  const registros=(dados as LeitoState&{avaliacoesInstrumentosP6?:AvaliacaoSalva[]}).avaliacoesInstrumentosP6||[]
+  const ppsPendente=!pediatria&&ocupado&&!registros.some(ppsSalvoCompleto)
   const props = { contexto, numero, pediatria, posicao, hrefSaps: !pediatria && setor !== 'Enfermaria' }
   return <HistoricoInstrumentosProvider dados={dados} numero={numero} setor={setor} update={update} confirmarSalvamento={confirmarSalvamento} somenteLeitura={somenteLeitura}>
-    <TopicoInstrumentos {...props} tipo="escores" sapsPendente={sapsPendente} fichaSaps={fichaSaps} />
+    <TopicoInstrumentos {...props} tipo="escores" ppsPendente={ppsPendente} sapsPendente={sapsPendente} fichaSaps={fichaSaps} />
     <TopicoInstrumentos {...props} tipo="criterios" />
   </HistoricoInstrumentosProvider>
 }
