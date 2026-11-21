@@ -1369,6 +1369,12 @@ export function Painel({ setor }: { setor: string }) {
             onAbrir={(id,subtopico)=>{setPesquisaTopicoAberta(false);abrirTopicoLateral(id,subtopico)}}/>
         </AtalhoErrorBoundary>}
         <nav aria-label="Atalhos dos leitos" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+4.8rem)] md:bottom-[calc(env(safe-area-inset-bottom)+5.4rem)] z-[10001] grid gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden" style={{gridTemplateColumns:`repeat(${atalhosMoveis.length}, minmax(0, 1fr))`}}>
+          {navegador&&leitoSelecionado&&resumo&&!evolucaoMobile&&(
+              <div className="p6-evolucao-mobile-barra absolute inset-x-0 z-[3] grid grid-cols-[4fr_1fr] gap-1 rounded-lg border border-primary/30 bg-card/95 p-1 shadow-xl" role="group" aria-label="Abrir evolução completa ou fechar resumo">
+                <button type="button" className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa <span aria-hidden="true">→</span></button>
+                <button type="button" className="flex h-9 min-w-0 items-center justify-center rounded-md border-2 border-primary text-primary" onClick={fecharNavegador} aria-label="Fechar resumo do leito"><X className="size-4"/></button>
+              </div>)}
+
           {atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ir para leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={(navegador?leitoSelecionado:leitoAtivo)===n} onClick={()=>{if(navegador)selecionarResumo(n);else irParaLeito(n)}} className={`flex h-[52px] min-w-0 items-center justify-center rounded-full border border-primary/40 text-xs font-bold tabular-nums ${(navegador?leitoSelecionado:leitoAtivo)===n?"bg-primary text-primary-foreground":"bg-card text-primary"}`}>{rotuloLeitoP6(setor,n)}</button>)}
         </nav>
         <nav aria-label="Ações rápidas do leito" className="p6-atalhos-pareados fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 md:gap-3 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
@@ -1413,11 +1419,6 @@ export function Painel({ setor }: { setor: string }) {
             </div>
             </div>
 
-            {leitoSelecionado&&resumo&&!evolucaoMobile&&createPortal(
-              <div className="p6-evolucao-mobile-barra md:hidden fixed inset-x-1 z-[12055] grid grid-cols-[4fr_1fr] gap-1 rounded-lg border border-primary/30 bg-card/95 p-1 shadow-xl" role="group" aria-label="Abrir evolução completa ou fechar resumo">
-                <button type="button" className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground" onClick={()=>setEvolucaoMobile(true)}>Ver evolução completa <span aria-hidden="true">→</span></button>
-                <button type="button" className="flex h-9 min-w-0 items-center justify-center rounded-md border-2 border-primary text-primary" onClick={fecharNavegador} aria-label="Fechar resumo do leito"><X className="size-4"/></button>
-              </div>,document.body)}
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
              
