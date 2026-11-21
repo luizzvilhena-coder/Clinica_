@@ -1778,3 +1778,14 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 }
 
 @media(max-width:767px){.p6-evolucao-completa-resumo>.p6-evolucao-botoes,.p6-evolucao-completa-resumo>.p6-exportar-abrir{zoom:.9}}
+
+@media(max-width:767px){
+ .p6-evolucao-navegacao button{height:36px;min-height:36px;font-size:var(--p6-evolucao-mobile-fonte,10px);line-height:1.2;touch-action:manipulation}
+ .p6-evolucao-navegacao nav button{font-size:max(12px,var(--p6-evolucao-mobile-fonte,10px))}
+ .p6-evolucao-mobile:has([data-p6-oculto-teclado="true"])>.p6-evolucao-navegacao{display:none}
+}
+
+@media(max-width:767px){
+ .p6-evolucao-navegacao{zoom:.9}
+ .p6-evolucao-navegacao nav button{height:32px!important;min-height:32px!important;padding:2px 5px!important;font-size:var(--p6-evolucao-mobile-fonte,8px)!important;line-height:1.12!important;border-radius:6px}
+}
