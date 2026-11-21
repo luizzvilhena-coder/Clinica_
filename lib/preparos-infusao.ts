@@ -9,7 +9,7 @@ export const PREPAROS:Record<string,PreparoInfusao>={
  vasopressina:{apresentacao:'20',medicamentoMl:'1',diluenteMl:'99',unidade:'UI/mL',diluente:'Diluente conforme protocolo'},
  morfina:{apresentacao:'10',medicamentoMl:'1',diluenteMl:'99',unidade:'mg/mL',diluente:'Diluente conforme protocolo'},
  precedex:{apresentacao:'100',medicamentoMl:'2',diluenteMl:'98',unidade:'mcg/mL',diluente:'Diluente conforme protocolo'},
- ketamina:{apresentacao:'50',medicamentoMl:'10',diluenteMl:'90',unidade:'mg/mL',diluente:'Confirmar cetamina ou escetamina e protocolo do produto'},
+ ketamina:{apresentacao:'50',medicamentoMl:'10',diluenteMl:'90',unidade:'mg/mL',diluente:'Ketamin/Cristália · escetamina · diluente conforme protocolo'},
  propofol:{apresentacao:'10',medicamentoMl:'50',diluenteMl:'0',unidade:'mg/mL',diluente:'Propofol 1% puro; volume do frasco ajustável'},
 }
 export const numeroInfusao=(v:string)=>{const t=v.trim().replace(',','.');return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t)?Number(t):NaN}
@@ -26,7 +26,7 @@ export const CALCULOS_SEDO:Record<string,{unit:string;factor:number;peso:boolean
  fentanil:{unit:'mcg/kg/h',factor:1,peso:true,min:.7,max:10,fonte:'AMIB 2020 · adulto em VM / COVID-19'},
  precedex:{unit:'mcg/kg/h',factor:1,peso:true,min:.2,max:.7,fonte:'AMIB 2020 · adulto em VM / COVID-19'},
  morfina:{unit:'mg/h',factor:1000,peso:false,min:2,max:30,fonte:'AMIB 2020 · adulto em VM / COVID-19'},
- ketamina:{unit:'mg/kg/h',factor:1000,peso:true,fonte:'Faixa AMIB não aplicada'},
+ ketamina:{unit:'mg/kg/h',factor:1000,peso:true,min:.3,max:1,fonte:'AMIB 2020 · dextrocetamina / escetamina · adulto em VM / COVID-19'},
 }
 export function doseSedo(k:string,conc:string,vazao:string,peso:string){const cfg=CALCULOS_SEDO[k],c=numeroInfusao(conc),v=numeroInfusao(vazao),p=cfg?.peso?numeroInfusao(peso):1;return cfg&&c>0&&v>=0&&p>0?c*v/(p*cfg.factor):null}
 export function vazaoReferencia(dose:number|undefined,conc:string,peso:string,fator:number,porPeso:boolean){
@@ -43,13 +43,15 @@ export type ReferenciaInfusao={id:string;nome:string;min?:number;max?:number;url
 export function referenciaSedo(k:string,_id?:string){
  const base=CALCULOS_SEDO[k]
  if(!base)return undefined
- return {...base,id:'amib-2020',url:k==='ketamina'?'':AMIB_SEDO,nota:k==='ketamina'?'A tabela AMIB descreve dextrocetamina. Confirmar produto e indicação; não aplicar a faixa automaticamente à cetamina.':undefined}
+ return {...base,id:'amib-2020',url:AMIB_SEDO}
 }
 export function unidadeDoseDva(k:string){return k==='vasopressina'?'UI/min':k==='nitroglicerina'?'mcg/min':'mcg/kg/min'}
 // MS 2021, elaborado com representantes da AMIB; quadro 2, p. 13.
 // Context: adults with COVID-19. Published suggested doses are not universal safety limits.
 const AMIB_VASOATIVOS:Record<string,[number,number]>={noradrenalina:[.01,3],adrenalina:[.01,.1],vasopressina:[.01,.06],dopamina:[1,50],dobutamina:[2,40]}
 export function referenciaDva(k:string,_id?:string):ReferenciaInfusao|undefined{
+ if(k==='nipride')return {id:'cec-2026',nome:'CEC NSW 2026 · adulto',min:.3,max:10,url:'https://cec.health.nsw.gov.au/therapeutics-safety/continuous-infusions/adult/sodium-nitroprusside',nota:'10 mcg/kg/min: dose extrema, por no máximo 10 minutos; monitorar pressão e toxicidade.'}
+ if(k==='nitroglicerina')return {id:'cec-2026',nome:'CEC NSW 2026 · adulto',min:5,max:100,url:'https://cec.health.nsw.gov.au/therapeutics-safety/continuous-infusions/adult/glyceryl-trinitrate',nota:'Faixa usual. Doses superiores dependem de indicação e protocolo específicos.'}
  const faixa=AMIB_VASOATIVOS[k]
  return faixa?{id:'amib-ms-2021',nome:'MS / participação AMIB 2021 · COVID-19 adulto',min:faixa[0],max:faixa[1],url:AMIB_DVA}:undefined
 }

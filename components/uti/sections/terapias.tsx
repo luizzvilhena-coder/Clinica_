@@ -244,12 +244,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
               <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{d.n}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+unidadeDoseDva(d.k):'Dose ainda não calculada'}</span></span></button>
               {aberta&&<div className="mt-2 space-y-2">
                 <PreparoMedicacao droga={d.k} valor={inf} onChange={setInf}/>
-                <Field label="Vazão [mL/h]"><TextInput type="number" value={inf.vazao} onChange={vazao=>setInf({vazao})}/></Field>
-                <Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {unidadeDoseDva(d.k)}</Result>
-                <FaixaVazao conc={inf.conc} peso={s.peso} fator={60} porPeso={!['vasopressina','nitroglicerina'].includes(d.k)} minimo={minDva} maximo={maxDva}/>
+                <FaixaVazao vazao={inf.vazao} onVazaoChange={vazao=>setInf({vazao})} conc={inf.conc} peso={s.peso} fator={60} porPeso={!['vasopressina','nitroglicerina'].includes(d.k)} minimo={minDva} maximo={maxDva}/><Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {unidadeDoseDva(d.k)}</Result>
                 {faixaDvaValida&&dose!==null&&Number.isFinite(minDva)&&dose<minDva!-1e-9&&<Alert tone="info">Dose abaixo da faixa publicada. Avaliar resposta clínica.</Alert>}
                 {faixaDvaValida&&dose!==null&&Number.isFinite(maxDva)&&dose>maxDva!+1e-9&&<Alert tone="danger">Dose acima da faixa publicada. Conferir preparo e protocolo.</Alert>}
-                {!pediatria&&<p className="text-[10px]">{refDva?<><a className="underline" href={refDva.url} target="_blank" rel="noreferrer">{refDva.nome}</a> · Faixa publicada, não limite universal.</>:'Faixa AMIB não confirmada para esta medicação.'}</p>}{pediatria&&<p className="text-[10px]">Faixas adultas não aplicadas à pediatria.</p>}
+                {!pediatria&&<p className="text-[10px]">Faixa usual; ajustar conforme resposta clínica.</p>}
+                {pediatria&&<p className="text-[10px]">Faixas adultas não aplicadas à pediatria.</p>}
+                {d.k==='nipride'&&!pediatria&&<p className="text-[10px] font-semibold">Máxima: uso por até 10 minutos; monitorar pressão e toxicidade.</p>}
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
               </div>}
             </div>
@@ -321,13 +321,11 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
               <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
               {sed.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {sed.textoImportado}</p>}{sedAberto===f.k&&<div className="mt-2 space-y-2">
                 <PreparoMedicacao droga={f.k} valor={sed} onChange={setSed}/>
-                <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
-                  <Field label="Vazão (mL/h)"><TextInput type="number" value={sed.vazao} onChange={vazao=>setSed({vazao})}/></Field>
-                </div>
-                {actual!==null&&<Result>Dose na vazão informada: {actual.toFixed(3)} {cfg.unit}</Result>}
-                {cfg&&<><FaixaVazao conc={sed.conc||''} peso={s.peso} fator={cfg.factor} porPeso={cfg.peso} minimo={minimo} maximo={maximo}/><p className="text-[10px]">{pediatria?'Faixas adultas não aplicadas.':<>{cfg.url?<a className="underline" href={cfg.url} target="_blank" rel="noreferrer">{cfg.fonte}</a>:cfg.fonte}{cfg.nota?' · '+cfg.nota:' · Faixa publicada, não limite universal.'}</>}</p></>}
+                <FaixaVazao vazao={sed.vazao} onVazaoChange={vazao=>setSed({vazao})} conc={sed.conc||''} peso={s.peso} fator={cfg?.factor??1} porPeso={cfg?.peso??true} minimo={minimo} maximo={maximo}/>
+                {actual!==null&&<Result>Dose: {actual.toFixed(3)} {cfg.unit}</Result>}
                 {cfg&&faixaValida&&actual!==null&&Number.isFinite(maximo)&&actual>maximo!+1e-9&&<Alert tone="danger">Vazão acima da faixa publicada. Conferir indicação, preparo e protocolo.</Alert>}
                 {cfg&&faixaValida&&actual!==null&&Number.isFinite(minimo)&&actual<minimo!-1e-9&&<Alert tone="info">Vazão abaixo da faixa publicada. Avaliar resposta clínica; não implica aumento automático.</Alert>}
+                {pediatria&&<p className="text-[10px]">Faixas adultas não aplicadas à pediatria.</p>}
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setSedAberto('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setSed({on:false});setSedAberto('')}}>Remover</button></div>
               </div>}
             </div>

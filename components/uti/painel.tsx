@@ -375,6 +375,7 @@ export function Painel({ setor }: { setor: string }) {
   const barraLeitosRef=useRef<HTMLDivElement|null>(null)
   const [alturaCabecalho,setAlturaCabecalho]=useState(100)
   const [alturaBarraLeitos,setAlturaBarraLeitos]=useState(0)
+  const [reservaRodape,setReservaRodape]=useState(160)
   const [popupHeight, setPopupHeight] = useState<number | null>(null)
   const [popupTop, setPopupTop] = useState(0)
   const [popupMounted, setPopupMounted] = useState(false)
@@ -1097,7 +1098,24 @@ export function Painel({ setor }: { setor: string }) {
   }
 
   const mostrarPaineisLeito=leitoAtivo!==null&&(modoLeitos==='navegacao'||modoLeitos==='vertical')
-  const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
+  useEffect(()=>{
+    // Measure visible fixed controls in screen pixels, then undo the app zoom.
+    // Both sidebars end above these controls, even when the central bed is short.
+    const controles=Array.from(document.querySelectorAll<HTMLElement>('.p6-atalhos-desktop,nav[aria-label="Atalhos dos leitos"],nav[aria-label="Ações rápidas do leito"],[data-p6-ajuda-navegacao]'))
+    const atualizar=()=>{
+      const limite=window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:window.innerHeight
+      const topos=controles.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0&&r.top<limite).map(r=>r.top)
+      const ocupado=topos.length?Math.max(0,window.innerHeight-Math.min(...topos)):0
+      setReservaRodape(Math.ceil((ocupado+8)/(escala/100)))
+    }
+    atualizar()
+    const observador=new ResizeObserver(atualizar)
+    controles.forEach(el=>observador.observe(el))
+    window.addEventListener('resize',atualizar)
+    window.visualViewport?.addEventListener('resize',atualizar)
+    return ()=>{observador.disconnect();window.removeEventListener('resize',atualizar);window.visualViewport?.removeEventListener('resize',atualizar)}
+  },[escala,atalhosMoveis.length,modoLeitos])
+  const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-diaria-aberta={alturaDiaria>0}>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
@@ -1212,10 +1230,10 @@ export function Painel({ setor }: { setor: string }) {
         @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
         @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
-        .p6-nextpep-shell aside[aria-label="Navegação dos tópicos"],.p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]{top:var(--p6-aside-top)!important;height:calc(var(--p6-effective-height) - var(--p6-aside-top) - 8px)!important;max-height:none!important}
-        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section{flex:0 0 auto!important;min-height:max-content!important}
-        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section .grid{flex:0 0 auto!important;min-height:auto!important;grid-auto-rows:auto!important}
-        .p6-nextpep-shell aside[aria-label="Resumo clínico do leito"]>section p{flex:0 0 auto!important;min-height:auto!important;overflow:visible!important}`}</style>
+        .p6-nextpep-shell .p6-lateral-rolavel{position:sticky;top:var(--p6-aside-top)!important;height:max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom,160px)))!important;max-height:max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom,160px)))!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding-block:8px;-webkit-overflow-scrolling:touch}
+        .p6-nextpep-shell .p6-lateral-rolavel>section{flex:0 0 auto!important;min-height:max-content!important}
+        .p6-nextpep-shell .p6-lateral-rolavel>section .grid{flex:0 0 auto!important;min-height:auto!important;grid-auto-rows:auto!important}
+        .p6-nextpep-shell .p6-lateral-rolavel>section p{flex:0 0 auto!important;min-height:auto!important;overflow:visible!important}`}</style>
       <header ref={cabecalhoRef} className="p6-header sticky top-0 z-40 w-full overflow-hidden text-white shadow-lg">
         <div className="mx-auto w-full max-w-none px-2 py-0.5 sm:px-3 sm:py-2.5 lg:px-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
@@ -1308,7 +1326,7 @@ export function Painel({ setor }: { setor: string }) {
         </div>}
                 <div data-p6-paineis-leito={mostrarPaineisLeito?'true':undefined} onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' md:grid-cols-[minmax(145px,26fr)_minmax(0,74fr)] lg:grid-cols-[minmax(150px,20fr)_minmax(0,54fr)_minmax(185px,26fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
           {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos"
-            className={`p6-navegacao-lateral sticky hidden min-h-0 min-w-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm ${mobileLeitoView==='resumo'?'lg:flex':'md:flex'}`}>
+            className={`p6-lateral-rolavel p6-navegacao-lateral sticky hidden min-h-0 min-w-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm ${mobileLeitoView==='resumo'?'lg:flex':'md:flex'}`}>
             <p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}{(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim())&&
               <span className="ml-1 font-semibold">· {(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim()||'').split(/\s+/)[0]}</span>}</p>
             <NavegacaoTopicos itens={topicosLaterais(setor, setorTemPrescricaoP6(setor))} numero={leitoAtivo} ativo={topicoAtivo}
@@ -1351,7 +1369,7 @@ export function Painel({ setor }: { setor: string }) {
           <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Resumo dos Leitos (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="flex-1 min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">Resumo dos Leitos <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button></div>
         </div>
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
-        <span className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
+        <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}
         {pesquisaTopicoAberta&&<AtalhoErrorBoundary nome="Pesquisa" onClose={fecharPesquisa}>
           <PesquisaTopicosPainel leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}

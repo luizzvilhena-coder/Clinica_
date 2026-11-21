@@ -11,9 +11,15 @@ São extremos de faixas publicadas em contextos específicos, não limites unive
 
 Dose por kg/h × peso ÷ concentração; dose por kg/min × peso × 60 ÷ concentração; dose absoluta por minuto × 60 ÷ concentração. Conferir equivalência entre mg e mcg. Vasopressina e nitroglicerina não usam o peso.
 
-## Limitações explícitas
+## Complementos confirmados em 21/11/2026
 
-Nitroglicerina e nitroprussiato: nenhuma faixa AMIB confirmada nesta revisão; o cálculo da dose continua disponível, mas a faixa aparece não definida. A tabela de sedação descreve **dextrocetamina**: não se assume equivalência automática com cetamina ou produto não confirmado. Preserva-se o preparo e calcula-se a dose, sem aplicar uma faixa à medicação de identidade incerta.
+O usuário confirmou Ketamin/Cristália (escetamina 50 mg/mL). Aplica-se a faixa de dextrocetamina da tabela AMIB: 0,3–1 mg/kg/h. Não se trocou o preparo (5 mg/mL finais), a chave legada `ketamina` nem dados existentes. Bula do fabricante: https://www.cristalia.com.br/produto/112/bula-profissional .
+
+Nitroglicerina: 5–100 mcg/min, sem peso, e nitroprussiato: 0,3–10 mcg/kg/min, conforme faixas usuais adultas CEC NSW 2026. Essas duas faixas não são atribuídas à AMIB. Fontes: https://cec.health.nsw.gov.au/therapeutics-safety/continuous-infusions/adult/glyceryl-trinitrate e https://cec.health.nsw.gov.au/therapeutics-safety/continuous-infusions/adult/sodium-nitroprusside .
+
+No nitroprussiato, a dose extrema de 10 mcg/kg/min não pode ultrapassar 10 minutos, advertência mantida na tela. Bula: https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=1f875445-f8e4-b097-e063-6294a90ad544 .
+
+Nomes, links e seletores de referências saíram da interface a pedido do usuário; a rastreabilidade fica no código e neste documento. Os três campos de vazão ficam na mesma linha, com a dose calculada logo abaixo.
 
 Os antigos seletores CEC/ENLS e campos de ajuste de faixa saíram da interface. Os valores legados `refPerfil/refMin/refMax` permanecem armazenados para compatibilidade, mas não substituem a faixa publicada agora exibida. Não houve migração de dados de pacientes.
 

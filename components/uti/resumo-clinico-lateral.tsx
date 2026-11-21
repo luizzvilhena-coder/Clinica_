@@ -219,7 +219,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
  const evolucaoResumo=montarResumoNarrativo(s)
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
- return <><aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex">
+ return <><aside aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="p6-lateral-rolavel sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex">
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" onAbrir={onAbrirEvolucao} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
@@ -227,7 +227,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
    <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside>
- <aside aria-label="Resumo clínico do leito em tela compacta" className={`${mobileOpen?'flex':'hidden'} min-w-0 flex-col gap-2 overflow-visible rounded-lg border border-primary/30 bg-card p-2 shadow-sm lg:hidden`}>
+ <aside aria-label="Resumo clínico do leito em tela compacta" className={`p6-lateral-rolavel ${mobileOpen?'flex':'hidden'} min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm lg:hidden`}>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" onAbrir={onAbrirEvolucao} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
