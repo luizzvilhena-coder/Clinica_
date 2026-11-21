@@ -61,7 +61,7 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
     <h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>
     <dl className="grid min-w-0 grid-cols-2 gap-1.5">
       {itens.map(([rotulo, valor]) => <div key={rotulo} className="min-w-0 rounded border px-2 py-1">
-        <dt className="p6-suporte-rotulo text-[13px] font-extrabold uppercase leading-snug">{rotulo.toLocaleUpperCase('pt-BR')}</dt>
+        <dt className="p6-suporte-rotulo text-sm font-extrabold leading-snug">{rotulo}</dt>
         <dd className="p6-suporte-dados break-words text-[12px] font-normal leading-snug">{valor || '—'}</dd>
       </div>)}
     </dl>

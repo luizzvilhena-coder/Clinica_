@@ -68,13 +68,21 @@ function chaveData(data = '') {
 }
 
 export function previaDieta(s: LeitoState) {
-  const hidratacao = {
-    venosa: 'Hidratação venosa',
-    oral_gavagem: 'Hidratação oral/gavagem',
-    ambas: 'Hidratação mista',
-    '': '',
-  }[s.hidroVia]
   const dieta = [s.dietaVia?.trim(), s.dietaTipo?.trim()].filter(Boolean).join(' · ')
+  const texto = (v?: string) => String(v ?? '').trim()
+  const venosa = (solucao?: string, volume?: string, vazao?: string) => [
+    'Hidratação venosa', texto(solucao),
+    texto(volume) ? texto(volume) + ' mL em 24 horas' : texto(vazao) ? texto(vazao) + ' mL/h' : '',
+  ].filter(Boolean).join(' · ')
+  const oral = (solucao?: string, dose?: string, intervalo?: string) => [
+    'Hidratação oral/gavagem', texto(solucao),
+    texto(dose) ? texto(dose) + ' mL' : '',
+    texto(intervalo) ? 'de ' + texto(intervalo) + ' em ' + texto(intervalo) + ' horas' : '',
+  ].filter(Boolean).join(' · ')
+  const hidratacao = s.hidroVia === 'ambas'
+    ? [venosa(s.hidroVenosaSol, s.hidroVenosaVol, s.hidroVenosaMlH), oral(s.hidroOralSol, s.hidroOralDoseMl, s.hidroOralIntervaloH)].join(' + ')
+    : s.hidroVia === 'venosa' ? venosa(s.hidroSol, s.hidroVol, s.hidroMlH)
+    : s.hidroVia === 'oral_gavagem' ? oral(s.hidroSol, s.hidroDoseMl, s.hidroIntervaloH) : ''
   return [dieta, hidratacao].filter(Boolean)
 }
 
