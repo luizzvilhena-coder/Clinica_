@@ -223,22 +223,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" onAbrir={onAbrirEvolucao} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
-   <section className="p6-vitals-summary flex min-h-0 flex-1 flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="p6-resumo-vitais-oito grid min-w-0 grid-cols-4 gap-1">
-     <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
-     <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
-     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Diurese{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">{diurese||'—'}</p></div>
-     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Balanço hídrico</p><p className="break-words text-[14.25px] font-bold">{bh}</p></div>
-     <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
-     <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
-    </div>
-    <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
-   </section>
-   <CartaoLaboratorio s={s}/>
-   <ResumoGasometria s={s} className="shrink-0 rounded-md border bg-background p-2"/>
-   <CartaoCulturas s={s}/>
+
    <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside>
@@ -246,22 +231,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" onAbrir={onAbrirEvolucao} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
-   <section className="p6-vitals-summary flex min-h-0 flex-none flex-col rounded-md border bg-background p-2"><div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Sinais vitais</h3><button type="button" className="rounded border px-3 py-1.5 text-[11.4px] font-semibold" onClick={onAbrirControles}>Abrir</button></div>
-    <div className="p6-resumo-vitais-oito grid min-w-0 grid-cols-4 gap-1">
-     <ValorSinal rotulo="PA" estado={s.pa} min={s.pasMin} minPa={s.padMin} max={s.pasMax} maxPa={s.padMax} unidade=" mmHg" exigeSelecao/>
-     <ValorSinal rotulo="FC" estado={s.fc} min={s.fcMin} max={s.fcMax} unidade=" bpm" exigeSelecao avisos={avisosExtremos('fc',s.fcMin,s.fcMax)}/>
-     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Diurese{periodo?' · '+periodo+' h':''}</p><p className="break-words text-[14.25px] font-bold">{diurese||'—'}</p></div>
-     <div className="min-w-0 rounded border px-1 py-1"><p className="text-[11.4px] font-medium text-muted-foreground">Balanço hídrico</p><p className="break-words text-[14.25px] font-bold">{bh}</p></div>
-     <ValorSinal rotulo="Glicemia" estado={s.glicemiaMin||s.glicemiaMax?undefined:s.glicemiaValor||s.glicemia} min={s.glicemiaMin} max={s.glicemiaMax||s.glicemiaValor} unidade=" mg/dL" avisos={avisosExtremos('glicemia',s.glicemiaMin,s.glicemiaMax)}/>
-     <ValorSinal rotulo="Temperatura" estado={temperatura} avisos={avisosExtremos('temperatura',undefined,s.temp)}/>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Evacuações</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.evac?s.evac==='sim'?'Sim':s.evac==='nao'?'Não':'—':'—'}</p>{s.evac==='sim'&&s.confirmacoes?.evac&&<p className="text-xs">{s.evacAspecto}{s.p6Integracoes?.evacData?' · '+dataBr(s.p6Integracoes.evacData):''}</p>}{s.evac==='nao'&&s.evacUltima&&<p className="text-xs">Última: {dataBr(s.evacUltima)}</p>}</div>
-     <div className="min-w-0 rounded border px-2 py-1.5"><p className="text-[11.4px] font-medium text-muted-foreground">Hemodiálise</p><p className="break-words text-[14.25px] font-bold">{s.confirmacoes?.hd?s.hdSim?s.p6Integracoes?.hdStatus||'Sim':'Não':'—'}</p>{s.hdSim&&<p className="text-xs">{[dataBr(s.p6Integracoes?.hdData),s.hdTxt?.trim()&&s.hdTxt.trim()+' mL'].filter(Boolean).join(' · ')}</p>}</div>
-    </div>
-    <p className="mt-1.5 shrink-0 text-[11px] leading-snug text-muted-foreground">Valores exibidos no leito; confira a data e o horário no tópico original.</p>
-   </section>
-   <CartaoLaboratorio mobile s={s}/>
-   <ResumoGasometria s={s} className="shrink-0 rounded-md border bg-background p-2"/>
-   <CartaoCulturas mobile s={s}/>
+
    <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
   </>}
  </aside></>

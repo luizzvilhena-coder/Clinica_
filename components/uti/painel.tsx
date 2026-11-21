@@ -387,7 +387,9 @@ export function Painel({ setor }: { setor: string }) {
       const topo=viewport?.offsetTop??0
       const altura=viewport?.height??window.innerHeight
       const numeros=document.querySelector<HTMLElement>('nav[aria-label="Atalhos dos leitos"]')
-      const limite=window.matchMedia('(max-width:767px)').matches&&numeros?Math.min(topo+altura,numeros.getBoundingClientRect().top):topo+altura
+      const acoes=document.querySelector<HTMLElement>('nav[aria-label="Ações rápidas do leito"]')
+      const espaco=numeros&&acoes?Math.max(0,acoes.getBoundingClientRect().top-numeros.getBoundingClientRect().bottom):0
+      const limite=window.matchMedia('(max-width:767px)').matches&&numeros?Math.min(topo+altura,numeros.getBoundingClientRect().top-espaco):topo+altura
       setPopupHeight(Math.max(100,Math.round(limite-topo)))
       setPopupTop(Math.round(topo))
     }

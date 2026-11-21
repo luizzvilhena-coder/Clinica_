@@ -92,7 +92,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
   </div>
 {premium&&<>
-  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
+  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}>Discutir com Gemini</button>
    <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}>Discutir com ChatGPT</button>
   </div>

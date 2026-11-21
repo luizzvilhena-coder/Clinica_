@@ -16,8 +16,23 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
   const oxigenio = s.o2Sim
     ? [via || 'O₂ suplementar', vm ? ['VM', s.vmModo].filter(Boolean).join(' ') : s.o2Litros?.trim() && s.o2Litros + ' L/min'].filter(Boolean).join(' + ')
     : [s.o2Interface === 'tqt' && 'TQT', (s.confirmacoes?.o2 || s.o2Interface === 'tqt') && 'Ar ambiente'].filter(Boolean).join(' · ')
-  const drogas = s.dvaStop && !s.dvaSim ? [] : DVAS.filter(droga => infusaoAtiva(s.dva?.[droga.k])).map(droga => droga.n)
-  const sedativos = s.sedoSim ? SEDATIVOS.filter(droga => s.sedo?.[droga.k]?.on).map(droga => droga.n) : []
+  const parametros=s.vmParametrosP6
+  const parametrosVM=vm?[
+    parametros?.fio2?.trim()&&`FiO₂ ${parametros.fio2}${parametros.fio2.includes('%')?'':'%'}`,
+    parametros?.peep?.trim()&&`PEEP ${parametros.peep}`,
+    parametros?.pressaoSuporte?.trim()&&`PS ${parametros.pressaoSuporte}`,
+    parametros?.pressaoInspiratoria?.trim()&&`Pinsp ${parametros.pressaoInspiratoria}`,
+    parametros?.pressaoPico?.trim()&&`PIP ${parametros.pressaoPico}`,
+    parametros?.pressaoPlato?.trim()&&`Pplat ${parametros.pressaoPlato}`,
+    parametros?.frequencia?.trim()&&`FR ${parametros.frequencia}`,
+    parametros?.volumeCorrente?.trim()&&`VC ${parametros.volumeCorrente} mL`,
+    parametros?.relacaoIE?.trim()&&`I:E ${parametros.relacaoIE}`,
+    parametros?.volumeMinuto?.trim()&&`VM ${parametros.volumeMinuto} L/min`,
+    s.vmParams?.trim(),
+  ].filter(Boolean).join(' · '):''
+  const infusao=(nome:string,vazao?:string)=>{const valor=vazao?.trim();return valor?`${nome} · ${/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor}`:nome}
+  const drogas = s.dvaStop && !s.dvaSim ? [] : DVAS.filter(droga => infusaoAtiva(s.dva?.[droga.k])).map(droga => infusao(droga.n,s.dva?.[droga.k]?.vazao))
+  const sedativos = s.sedoSim ? SEDATIVOS.filter(droga => s.sedo?.[droga.k]?.on).map(droga => infusao(droga.n,s.sedo?.[droga.k]?.vazao)) : []
   const glasgow = glasgowTotal(s)
   const neurologia = [
     ...sedativos,
@@ -37,17 +52,17 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
     ].filter(nome => typeof nome === 'string' && !nomesRegistrados.has(nome.trim().toLowerCase())),
   ].filter(Boolean))]
   const itens = [
-    ['Suporte de O₂ e ventilatório', oxigenio],
+    ['Suporte de O₂ e ventilatório', [oxigenio,parametrosVM].filter(Boolean).join(' · ')],
     ['Drogas vasoativas', drogas.join(' · ') || (s.dvaStop ? 'DVA suspensas' : s.confirmacoes?.dva && !s.dvaSim ? 'Sem DVA' : '')],
     ['Sedação e avaliação neurológica', neurologia],
     ['Cateteres e dispositivos', dispositivos.join(' · ')],
   ]
-  return <section aria-label="Suportes intensivos" className="shrink-0 rounded-md border bg-background p-2">
+  return <section aria-label="Suportes intensivos" className="p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2">
     <h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>
     <dl className="grid min-w-0 grid-cols-2 gap-1.5">
       {itens.map(([rotulo, valor]) => <div key={rotulo} className="min-w-0 rounded border px-2 py-1">
-        <dt className="text-[11.4px] font-medium leading-snug text-muted-foreground">{rotulo}</dt>
-        <dd className="break-words text-[13px] font-bold leading-snug">{valor || '—'}</dd>
+        <dt className="p6-suporte-rotulo text-[13px] font-extrabold uppercase leading-snug">{rotulo.toLocaleUpperCase('pt-BR')}</dt>
+        <dd className="p6-suporte-dados break-words text-[12px] font-normal leading-snug">{valor || '—'}</dd>
       </div>)}
     </dl>
   </section>
