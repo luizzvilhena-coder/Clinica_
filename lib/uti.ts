@@ -156,6 +156,8 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
 
 export type LeitoState = {
+  /** Discussões clínicas geradas pelo ChatGPT e confirmadas para este paciente. */
+  discussoesIAP6?: Array<{id:string;dataHora:string;texto:string;origem:'chatgpt'}>
   evolucaoDiariaP6?: { data:string; texto:string; atualizadoEm:string }
   /** Cópias integrais dos textos colados e efetivamente aplicados ao prontuário. */
   importacoesOriginaisP6?: ImportacaoOriginalP6[]

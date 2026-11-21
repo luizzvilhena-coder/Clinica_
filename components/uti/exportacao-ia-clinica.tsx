@@ -20,6 +20,10 @@ export function prepararCaso(s: LeitoState): string {
   add('Sexo', s.sexo)
   add('Peso kg', s.peso)
   add('Antecedentes', s.antecedentes)
+  add('HDA', (s as LeitoState&{hdaP6?:string}).hdaP6)
+  add('Admissões por setor', (s as LeitoState&{admissoesP6?:unknown[]}).admissoesP6)
+  add('Evolução clínica atual', (s as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6)
+  add('Evoluções anteriores', (s as LeitoState&{evolucoesEstruturadasP6?:unknown[]}).evolucoesEstruturadasP6)
   add('Alergias', s.alergias)
   add('Sinais vitais', {pa:s.pa,fc:s.fc,temp:s.temp,glicemia:s.glicemiaValor,tec:s.tec,lactato:s.lactato})
   add('Balanço/diurese', {balanco:s.balanco,svd:s.svdDebito,sonda:s.sngDebito})
@@ -34,10 +38,13 @@ export function prepararCaso(s: LeitoState): string {
   add('Culturas', s.culturas)
   add('Outras culturas', s.outrasCulturas)
   add('Resultados de culturas', s.resultadoCultura)
+  add('Histórico datado do laboratório', s.labHistory)
   add('Laboratório', {hb:s.hb,ht:s.ht,leuco:s.leuco,plaquetas:s.plaquetas,mg:s.magnesio,creatinina:s.creat,ureia:s.ureia,na:s.sodio,k:s.potassio,tp:s.tp,ttpa:s.ttpa,inr:s.inr,tgo:s.tgo,tgp:s.tgp,gasometria:s.gaso,outros:s.outrosLaboratorios})
+  add('Exames de imagem registrados', s.examesImagem)
   add('Imagem', {rx:s.rxAchados,tc:s.tcLaudo,outros:s.tcOutros})
   add('Dispositivos', {cvc:s.cvcSim?s.cvcTxt:null,svd:s.svdSim,sng:s.sngSim,drenos:s.drenos,outros:s.outrosDispositivos,hemodialise:s.hdSim?s.hdTxt:null})
   add('Avaliações de especialistas', s.avaliacaoPreviaDetalhes)
+  add('Avaliações de especialistas importadas', s.avaliacoesEspecialistasP6)
   add('Outras avaliações', s.avaliacaoPreviaOutros)
   add('Prescrição', s.prescManual)
   add('Problemas registrados', Object.entries(s.probOverride).filter(([,ativo])=>ativo).map(([k])=>k))
@@ -49,8 +56,8 @@ export function prepararCaso(s: LeitoState): string {
   return partes.join('\n')
 }
 
-export function ExportacaoIaClinica({s}: {s:LeitoState}) {
-  const [aberto,setAberto]=useState(false)
+export function ExportacaoIaClinica({s,abertoInicial=false}: {s:LeitoState;abertoInicial?:boolean}) {
+  const [aberto,setAberto]=useState(abertoInicial)
   const [revisado,setRevisado]=useState(false)
   const [textoEditado,setTextoEditado]=useState<string|null>(null)
   const textoBase=useMemo(()=>prepararCaso(s),[s])

@@ -804,6 +804,18 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
   },[numero,setor,update,confirmarSalvamento,somenteLeitura])
+  useEffect(()=>{
+    const salvarDiscussao=(evento:Event)=>{
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;concluir:(ok:boolean)=>void}>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      if(somenteLeitura||!d.texto?.trim()||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir?.(false);return}
+      const id=crypto.randomUUID(),dataHora=new Date().toISOString()
+      update(atual=>identidadeCondutas(numero,setor,atual)!==d.identidade?atual:{...atual,discussoesIAP6:[...(atual.discussoesIAP6||[]),{id,dataHora,texto:d.texto,origem:'chatgpt' as const}]})
+      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean(atual.discussoesIAP6?.some(item=>item.id===id&&item.texto===d.texto))).then(ok=>d.concluir?.(ok)).catch(()=>d.concluir?.(false))
+    }
+    window.addEventListener('uti:salvar-discussao-evolucao',salvarDiscussao)
+    return()=>window.removeEventListener('uti:salvar-discussao-evolucao',salvarDiscussao)
+  },[numero,setor,update,confirmarSalvamento,somenteLeitura])
 
   useEffect(()=>{
     const ler=(event:Event)=>{
