@@ -87,9 +87,9 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="lilas" resumo={s.temp?s.temp+' °C':''}><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Normotermia':''} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></ControleCard>
+        <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="azul" resumo={s.temp?s.temp+' °C':''}><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Normotermia':''} onChange={v=>set({febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Normotermia','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></ControleCard>
 
-        <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="lilas" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':'')}>
+        <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).spo2Status||''} onChange={spo2Status=>set({spo2Status} as any)} placeholder="Selecione..." options={['Adequada','Hipoxemia leve','Hipoxemia moderada','Hipoxemia grave']} />
@@ -101,7 +101,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="verde" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':'')}>
+        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput
@@ -118,10 +118,10 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="verde" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
+        <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
 
-        <ControleCard titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="ambar" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div></ControleCard>
-        <ControleCard titulo="Evacuações" icone={<Activity size={18}/>} tom="ambar" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
+        <ControleCard titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="azul" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div></ControleCard>
+        <ControleCard titulo="Evacuações" icone={<Activity size={18}/>} tom="azul" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
         <Segmented
           label="Evacuações"
           pending={!s.confirmacoes?.evac}

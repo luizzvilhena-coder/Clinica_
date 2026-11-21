@@ -1813,3 +1813,13 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 
 .p6-vital-verde{background:#eaf8ef;border-color:#8fc8a4;color:#245e3b}
 .dark .p6-vital-verde{background:#153929;border-color:#41875a;color:#c5efd2}
+
+/* One vertical vital-card column on phones, two on PC/tablet. */
+@media(max-width:767px){
+ .p6-nextpep-shell .p6-grade-sinais.p6-vitals-form,
+ .p6-editor-card-painel .p6-grade-sinais.p6-vitals-form{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(min-width:768px){
+ .p6-nextpep-shell .p6-grade-sinais.p6-vitals-form,
+ .p6-editor-card-painel .p6-grade-sinais.p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
