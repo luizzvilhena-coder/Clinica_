@@ -1,3 +1,4 @@
+import {escalaNeurologica} from '@/lib/escala-neurologica'
 
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
@@ -159,6 +160,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
   const [sedAberto,setSedAberto]=useState<string>('')
+  const neuroEscala=escalaNeurologica(s)
   const sedativosAtivos = SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on)
   const pendenciasSedo = s.sedoSim ? [
     ...(sedativosAtivos.length===0?['selecionar sedativo']:[]),
@@ -255,11 +257,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
       <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
-        <summary className="cursor-pointer text-sm font-bold">Avaliação neurológica{glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{!s.rass&&glasgowTotal(s)===null?' · Não informado':''}</summary>
-        {s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
+        <summary className="cursor-pointer text-sm font-bold"><strong className="!font-extrabold">Avaliação neurológica</strong>{neuroEscala==='glasgow'&&glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{neuroEscala==='rass'?(s.rass?' · '+resumoRass(s.rass):' · Não informado'):glasgowTotal(s)===null?' · Não informado':''}</summary>
+        {neuroEscala==='rass'&&s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
         <div className="mt-2 flex flex-col gap-1.5">
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>
-        {s.sedoSim ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
+        <Field label="Escala da avaliação neurológica"><SelectInput value={neuroEscala} onChange={valor=>set({escalaNeuroP6:valor as 'rass'|'glasgow'})} options={[{value:'rass',label:'RASS'},{value:'glasgow',label:'Escala de Glasgow'}]}/></Field>
+        {neuroEscala==='rass'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!s.rassProfundoNecessario} onChange={e=>set({rassProfundoNecessario:e.target.checked})}/> Necessidade clínica de RASS -4 ou -5</label>}
+        {neuroEscala==='rass' ? <div className="grid grid-cols-1 gap-1.5 [&>*]:min-w-0">
           <Field label="RASS"><SelectInput value={s.rass} onChange={(rass)=>set({rass})} placeholder="Selecione..." options={RASS}/></Field>
           <Field label="BPS"><SelectInput value={s.bps} onChange={(bps)=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10','11','12']}/></Field>
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field>
@@ -273,10 +276,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           <Field label="Pupilas"><SelectInput value={s.pupilas} onChange={(pupilas)=>set({pupilas})} placeholder="Selecione..." options={['Isocóricas e fotorreagentes','Isocóricas e não fotorreagentes','Anisocóricas e fotorreagentes','Anisocóricas e não fotorreagentes','Mióticas','Midriáticas']}/></Field></div>
           <div className="rounded-lg border-2 border-violet-500/60 bg-violet-50 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-400/60 dark:bg-violet-950/40 dark:text-violet-100" aria-label="Resumo da avaliação neurológica">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span>{s.rass ? resumoRass(s.rass) : 'RASS não informado'}</span>
               <span>{glasgowTotal(s)!==null ? `Glasgow ${s.glasgowVerbal==='T'?`${glasgowTotal(s)}T`:`${glasgowTotal(s)}/15`}` : 'Glasgow não informado'}</span>
             </div>
           </div>
+          {s.sedoSim&&<Field label="BPS"><SelectInput value={s.bps} onChange={bps=>set({bps})} placeholder="Selecione..." options={['3','4','5','6','7','8','9','10','11','12']}/></Field>}
           <Field label="Descrição neurológica"><TextInput value={s.neuroDescricao} onChange={(neuroDescricao)=>set({neuroDescricao})} placeholder="Ex: consciente e orientado, desorientado, afásico, arresponsivo..." /></Field>
         </>}
         </div>

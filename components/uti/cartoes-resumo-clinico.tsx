@@ -1,3 +1,4 @@
+import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { DVAS, SEDATIVOS, glasgowTotal, infusaoAtiva, type LeitoState } from '@/lib/uti'
 import { previaGasometria } from '@/lib/previas-clinicas'
 
@@ -37,8 +38,8 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
   const neurologia = [
     ...sedativos,
     !s.sedoSim && s.sedoStop && 'Sedação suspensa',
-    s.rass && 'RASS ' + s.rass,
-    glasgow !== null && 'Glasgow ' + glasgow + (s.glasgowVerbal === 'T' ? 'T' : '/15'),
+    escalaNeurologica(s)==='rass' && s.rass && 'RASS ' + s.rass,
+    escalaNeurologica(s)==='glasgow' && glasgow !== null && 'Glasgow ' + glasgow + (s.glasgowVerbal === 'T' ? 'T' : '/15'),
   ].filter(Boolean).join(' · ')
   const registrados = s.p6Integracoes?.dispositivos || []
   const nomesRegistrados = new Set(registrados.map(item => item.nome?.trim().toLowerCase()))

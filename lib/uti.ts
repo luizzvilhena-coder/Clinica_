@@ -1,3 +1,4 @@
+import {escalaNeurologica} from './escala-neurologica'
 import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
 import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
@@ -262,6 +263,7 @@ export type LeitoState = {
   lactato: string
   sedoSim: boolean
   sedo: Record<string, Sedativo>
+  escalaNeuroP6?: 'rass'|'glasgow'
   rass: string
   bps: string
   glasgowOcular: string
@@ -726,7 +728,7 @@ export function computeAutoProblems(s: LeitoState): Partial<Record<ProbKey, bool
     hipertensao: /hipertens|hipertensiv/i.test(s.pa),
     balanco: alertaRestricaoHidrica(s).length>0,
     rebaixamento: false,
-    rass_profundo: ['-4','-5'].includes(s.rass) || !!s.rassProfundoNecessario,
+    rass_profundo: escalaNeurologica(s)==='rass'&&(['-4','-5'].includes(s.rass) || !!s.rassProfundoNecessario),
     delirium: s.camIcu?.[s.camIcu.length-1]?.resultado === 'Positivo',
     dor_bps: Number(s.bps) > 3,
     hipertensao_refrataria: false,

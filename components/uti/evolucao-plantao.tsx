@@ -1,4 +1,5 @@
 'use client'
+import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
 
 import { FileDown } from 'lucide-react'
@@ -78,15 +79,15 @@ function respiratoryText(s: LeitoState) {
 
 function sedationText(s: LeitoState) {
   const pupilas = s.pupilas ? ', PUPILAS ' + s.pupilas.toUpperCase() : ''
-  if (!s.sedoSim) {
-    const g = glasgowTotal(s)
-    return (g !== null ? 'GLASGOW ' + g : 'GLASGOW NÃO INFORMADO') + (s.neuroDescricao ? ', ' + s.neuroDescricao.toUpperCase() : '') + pupilas
-  }
-  const drugs = SEDATIVOS.filter((item) => s.sedo[item.k]?.on).map((item) => {
+  const g=glasgowTotal(s)
+  const avaliacao=escalaNeurologica(s)==='rass'
+    ? (s.rass?'RASS '+s.rass.split(' ')[0]:'RASS NÃO INFORMADO')
+    : (g!==null?'GLASGOW '+g+(s.glasgowVerbal==='T'?'T':''):'GLASGOW NÃO INFORMADO')
+  const drugs=s.sedoSim?SEDATIVOS.filter(item=>s.sedo[item.k]?.on).map(item=>{
     const rate=s.sedo[item.k]?.vazao
-    return item.n + (rate ? ' ' + rate + ' ML/H' : '')
-  })
-  return 'EM SEDOANALGESIA' + (drugs.length ? ' COM ' + drugs.join(', ').toUpperCase() : '') + (s.rass ? ', RASS ' + s.rass.split(' ')[0] : '') + (s.bps ? ', BPS ' + s.bps : '') + pupilas
+    return item.n+(rate?' '+rate+' ML/H':'')
+  }):[]
+  return [s.sedoSim?'EM SEDOANALGESIA'+(drugs.length?' COM '+drugs.join(', ').toUpperCase():''):'',avaliacao,s.bps?'BPS '+s.bps:'',s.neuroDescricao?.toUpperCase()].filter(Boolean).join(', ')+pupilas
 }
 
 function glucoseText(s: LeitoState) {
