@@ -12,6 +12,7 @@ export function aplicarPadraoSubcards(root: ParentNode) {
   const i=indices.get(grupo)||0
   indices.set(grupo,i+1)
   const base=pai?.dataset.p6SubcardTone||pai?.dataset.tomCard||'azul'
+  card.dataset.p6SubcardDepth=String(Number(pai?.dataset.p6SubcardDepth||0)+1)
   card.dataset.p6SubcardTone=i%2===0?(base==='azul'?'branco':'azul'):base
  }
 }

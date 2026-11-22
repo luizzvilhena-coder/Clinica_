@@ -4,3 +4,5 @@ const grid=node(null,null,true),principal=node(grid,'azul'),wrapper=node(princip
 const nodes=[principal,a,child1,child2,b,principal2,other],root={querySelectorAll:()=>nodes};mod.aplicarPadraoSubcards(root);
 assert.equal(principal.dataset.p6SubcardTone,undefined,'preserva card principal');assert.equal(a.dataset.p6SubcardTone,'branco');assert.equal(b.dataset.p6SubcardTone,'azul');assert.equal(child1.dataset.p6SubcardTone,'azul');assert.equal(child2.dataset.p6SubcardTone,'branco');assert.equal(other.dataset.p6SubcardTone,'azul');
 mod.aplicarPadraoSubcards(root);assert.equal(a.dataset.p6SubcardTone,'branco','reaplicar não inverte novamente');const extra=node(wrapper);nodes.push(extra);mod.aplicarPadraoSubcards(root);assert.equal(extra.dataset.p6SubcardTone,'branco','novos subcards seguem alternância');console.log('OK: alternância entre irmãos e níveis, cores dos principais preservadas e atualização estável.');
+
+assert.equal(a.dataset.p6SubcardDepth,'1');assert.equal(child1.dataset.p6SubcardDepth,'2');assert.equal(child2.dataset.p6SubcardDepth,'2');assert.equal(other.dataset.p6SubcardDepth,'1');
