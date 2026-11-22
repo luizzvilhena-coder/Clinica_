@@ -1006,8 +1006,10 @@ export function Painel({ setor }: { setor: string }) {
   const marcarTopicoVisual=(id:string,numero=leitoAtivo??leitoSelecionado??1)=>{
     setTopicoAtivo(id)
     const raiz=document.querySelector('.p6-nextpep-shell')
-    raiz?.querySelectorAll('.p6-last-selected').forEach(el=>el.classList.remove('p6-last-selected'))
-    raiz?.querySelector(`#leito-${numero}-topico-${id}`)?.classList.add('p6-last-selected')
+    raiz?.querySelectorAll('.p6-last-open').forEach(el=>el.classList.remove('p6-last-open'))
+    const card=raiz?.querySelector(`#leito-${numero}-topico-${id}`)
+      ||raiz?.querySelector(`#leito-${numero} [data-grupo-card="${id}"]`)
+    card?.classList.add('p6-last-open')
   }
   useEffect(()=>{
     const aoNavegar=(event:Event)=>{
@@ -1298,9 +1300,6 @@ export function Painel({ setor }: { setor: string }) {
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(.p6-grupo-subtopicos > details > summary, details[data-topico-leito]:not([id$="-topico-1"]):not([id$="-topico-16"]):not([id$="-topico-20"]) > :not(summary) details:not([data-topico-leito]) > summary, button.p6-subtopico-prontuario) > svg:last-child:not(.p6-subtopico-icone){position:absolute;right:.75rem}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(.p6-lower-controls,.p6-vital-controls){grid-template-columns:minmax(0,1fr)!important}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(.p6-vital-card,.p6-lower-controls > details){border:0!important;background:transparent!important;box-shadow:none!important}
-        @keyframes p6-last-selected-pulse{0%,100%{box-shadow:0 0 0 0 rgb(8 127 148 / 0)}50%{box-shadow:0 0 0 2px rgb(8 127 148 / .18),0 0 7px 1px rgb(8 127 148 / .10)}}
-        .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
-        @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
         .p6-nextpep-shell .p6-lateral-rolavel{position:sticky;top:var(--p6-aside-top)!important;height:max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom,160px)))!important;max-height:max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom,160px)))!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding-block:8px;-webkit-overflow-scrolling:touch}
         .p6-nextpep-shell .p6-lateral-rolavel[data-p6-resumo-lateral]{height:var(--p6-altura-resumo-lateral,max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom))))!important;max-height:var(--p6-altura-resumo-lateral,none)!important}
         .p6-nextpep-shell .p6-lateral-rolavel>section{flex:0 0 auto!important;min-height:max-content!important}

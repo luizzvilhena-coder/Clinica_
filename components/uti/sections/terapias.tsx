@@ -48,10 +48,11 @@ const RASS = [
 function resumoRass(valor?: string) {
   const texto = String(valor || '').trim()
   if (!texto) return ''
-  const match = texto.match(/^([+-]?\d+)\s*(.*)$/)
+  const match = texto.match(/^([+−-]?\d+)\s*(.*)$/)
   if (!match) return texto
   const grau = match[1].replace('-', '−')
-  return `RASS ${grau}${match[2] ? ' · ' + match[2].toLocaleLowerCase('pt-BR') : ''}`
+  const descricao = match[2] || RASS.find(opcao => opcao.split(' ')[0] === match[1].replace('−', '-'))?.split(' ').slice(1).join(' ')
+  return `RASS ${grau}${descricao ? ' · ' + descricao.toLocaleLowerCase('pt-BR') : ''}`
 }
 
 function DoseLabel({ conc, vazao, peso }: { conc: string; vazao: string; peso: string }) {
@@ -267,7 +268,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
       <details className="p6-avaliacao-neurologica min-w-0 rounded-md border border-blue-500/40 bg-card p-2">
-        <summary className="cursor-pointer text-sm font-bold"><strong className="!font-extrabold">Avaliação neurológica</strong>{neuroEscala==='glasgow'&&glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{neuroEscala==='rass'?(s.rass?<strong className="!font-bold text-blue-800 dark:text-blue-200"> · {resumoRass(s.rass)}</strong>:' · Não informado'):glasgowTotal(s)===null?' · Não informado':''}</summary>
+        <summary className="cursor-pointer text-sm font-bold"><strong className="!font-extrabold">Avaliação neurológica</strong>{neuroEscala==='glasgow'&&glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{neuroEscala==='rass'?(s.rass?<strong className="p6-rass-destaque">{resumoRass(s.rass)}</strong>:' · Não informado'):glasgowTotal(s)===null?' · Não informado':''}</summary>
         {neuroEscala==='rass'&&s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
         <div className="mt-2 flex flex-col gap-1.5">
         <Field label="Escala da avaliação neurológica"><SelectInput value={neuroEscala} onChange={valor=>set({escalaNeuroP6:valor as 'rass'|'glasgow'})} options={[{value:'rass',label:'RASS'},{value:'glasgow',label:'Escala de Glasgow'}]}/></Field>

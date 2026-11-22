@@ -1080,28 +1080,37 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
           const grid = evento.currentTarget
+          const marcarCard = (card: Element) => {
+            grid.querySelectorAll('.p6-last-open').forEach(item => item.classList.remove('p6-last-open'))
+            card.classList.add('p6-last-open')
+          }
           const grupo = target.closest<HTMLButtonElement>('button.p6-grupo-cabecalho')
           if (grupo) {
+            const card = grupo.closest('.p6-grupo-card')
+            if (card) marcarCard(card)
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
-            grid.querySelectorAll('.p6-last-open').forEach(card => card.classList.remove('p6-last-open'))
-            grupo.closest('.p6-grupo-card')?.classList.add('p6-last-open')
             posicionarNoLeito(grupo)
+            return
+          }
+          const botaoProntuario = target.closest('button.p6-subtopico-prontuario')
+          if (botaoProntuario) {
+            marcarCard(botaoProntuario)
             return
           }
           const titulo = target.closest<HTMLElement>('summary')
           const topico = titulo?.parentElement
-          if (!titulo || !(topico instanceof HTMLDetailsElement) || topico.open) return
+          if (!titulo || !(topico instanceof HTMLDetailsElement)) return
+          marcarCard(topico)
+          if (topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })
             posicionarNoLeito(titulo)
             return
           }
           if (!topico.dataset.mobileGrupo && topico.parentElement === grid) setGrupoMobile(null)
-          grid.querySelectorAll('.p6-grupo-card.p6-last-open').forEach(card => card.classList.remove('p6-last-open'))
-          grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito]').forEach(card => {
-            card.classList.toggle('p6-last-open', card === topico)
-            if (card !== topico && !card.contains(topico) && card.open) card.open = false
+          grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => {
+            if (card !== topico && !card.contains(topico)) card.open = false
           })
           grid.querySelectorAll('[data-p6-fechar-origem]').forEach(node => node.remove())
         }} data-grupo-mobile={grupoMobile??undefined} data-topic-columns={topicosColunas} style={{"--p6-topic-count":topicosColunas} as CSSProperties} className={cn("p6-topics-grid p6-grupos-mobile lg:!grid-cols-1 mx-auto grid w-full min-w-0 max-w-none gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
