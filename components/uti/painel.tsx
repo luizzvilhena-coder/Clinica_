@@ -1,6 +1,6 @@
 'use client'
 import { usePadraoSubcards } from './padrao-subcards'
-import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
+import { ITENS_BUNDLE, resumoGlicemia, dispositivosLegadosBundle, usaBundleUti } from '@/lib/bundle-uti'
 import { AvisosGlicemicos } from './protocolo-glicemico'
 import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
@@ -268,6 +268,28 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
 function badgesTopicoSeguroP6(dados:LeitoState|undefined,id:string,setor?:string):BadgeClinicaP6[]{
  try{return badgesTopicoP6(dados,id,setor)}
  catch(erro){console.error('[P6] Erro ao exibir indicador do tópico '+id,erro);return []}
+}
+function previasNavegacaoP6(s:LeitoState|undefined,id:string,setor:string,plantaoId:string):{label:string}[]{
+ if(s&&usaBundleUti(setor)){
+  if(id==='bundle-cabeceira')return s.cabeceiraGraus?.trim()?[{label:s.cabeceiraGraus.trim()+'°'}]:[]
+  if(id==='bundle-mobilizacao'){
+   const ims=s.bundleUtiP6?.plantoes?.[plantaoId]?.dados?.imsAtual?.trim()
+   return ims?[{label:'IMS '+ims}]:[]
+  }
+  if(id==='bundle-glicemia'){
+   const glic=resumoGlicemia(s)
+   if(glic.min!==null||glic.max!==null){
+    const fmt=(v:number|null)=>v===null?'—':v.toLocaleString('pt-BR')
+    return [{label:fmt(glic.min)+'–'+fmt(glic.max)+' mg/dL'}]
+   }
+   return glic.ultima?[{label:glic.ultima.valor+' mg/dL'}]:[]
+  }
+  if(id==='bundle-dispositivos'){
+   const nomes=[...(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado),...dispositivosLegadosBundle(s)]
+   return nomes.filter(d=>d.nome.trim()).map(d=>({label:d.nome}))
+  }
+ }
+ return badgesTopicoSeguroP6(s,id,setor)
 }
 function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|undefined{
  if(!dados)return dados
@@ -1342,7 +1364,7 @@ export function Painel({ setor }: { setor: string }) {
             <p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}{(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim())&&
               <span className="ml-1 font-semibold">· {(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim()||'').split(/\s+/)[0]}</span>}</p>
             <NavegacaoTopicos itens={topicosLaterais(setor, setorTemPrescricaoP6(setor))} numero={leitoAtivo} ativo={topicoAtivo}
-              previas={id=>badgesTopicoSeguroP6(estadosLeitos[leitoAtivo],id,setor)}
+              previas={id=>previasNavegacaoP6(estadosLeitos[leitoAtivo],id,setor,hoje+':'+plantao.turno)}
               abrir={id=>abrirTopicoLateral(id,undefined,true)}
               alternarGrupo={id=>{
                 document.querySelector<HTMLButtonElement>(`#leito-${leitoAtivo} [data-grupo-card="${id}"] > .p6-grupo-cabecalho`)?.click()

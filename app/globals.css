@@ -2041,7 +2041,7 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 
 /* Compact, consistent subcards on desktop and tablet. */
 html[data-p6-subcards-amplos] {
-  --p6-subcard-altura: 3rem;
+  --p6-subcard-altura: 3.75rem;
   --p6-subcard-espaco: .35rem;
 }
 html:not([data-p6-subcards-amplos]) .p6-bundle-dispositivos-grade > details + details {
@@ -2056,7 +2056,7 @@ html[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos > div:nth-child
 html.dark[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos > div:nth-child(even) > .p6-nav-card {
   background: #0f172a;
 }
-html[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos > div > .p6-nav-card,
+html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho),
 html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(details[data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]),
 html[data-p6-subcards-amplos] .p6-editor-card-painel :is(details[data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]) {
   box-sizing: border-box;
@@ -2072,7 +2072,7 @@ html[data-p6-subcards-amplos] .p6-editor-card-painel .p6-grade-sinais.p6-vitals-
 }
 html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details[data-topico-leito][id$="-topico-7"] .p6-grade-sinais > .p6-vital-card[data-p6-subcard-depth] > summary {
   min-height: var(--p6-subcard-altura) !important;
-  padding-block: .3rem !important;
+  padding-block: .45rem !important;
 }
 html[data-p6-subcards-amplos] :is(.p6-dispositivos-grade,.p6-bundle-dispositivos-grade) {
   display: grid;
@@ -2085,19 +2085,24 @@ html[data-p6-subcards-amplos] .p6-dispositivos-categoria > .grid { display: cont
 html[data-p6-subcards-amplos] .p6-dispositivos-categoria-titulo { display: none; }
 html[data-p6-subcards-amplos] .p6-dispositivo-item { grid-column: auto; }
 html[data-p6-subcards-amplos] .p6-dispositivo-item > button {
-  height: var(--p6-subcard-altura) !important;
-  min-height: var(--p6-subcard-altura) !important;
+  min-height: 3rem !important;
 }
-html[data-p6-subcards-amplos] :is(.p6-nav-subtopicos .p6-nav-card,[data-p6-subcard-depth] > summary) .p6-previa-compacta {
+html[data-p6-subcards-amplos] [data-p6-subcard-depth] > summary .p6-previa-compacta {
   display: inline-flex;
   max-width: 100%;
   flex-wrap: nowrap;
   overflow: hidden;
   vertical-align: middle;
 }
-html[data-p6-subcards-amplos] :is(.p6-nav-subtopicos .p6-nav-card,[data-p6-subcard-depth] > summary) .p6-previa-compacta > span {
+html[data-p6-subcards-amplos] [data-p6-subcard-depth] > summary .p6-previa-compacta > span {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+html[data-p6-subcards-amplos] .p6-bundle-realizado {
+  display: inline-block; margin-inline-start: .45rem;
+  color: var(--p6-sub-texto); font-size: .8em !important; font-weight: 500 !important;
+}
+html:not([data-p6-subcards-amplos]) .p6-bundle-realizado { display: none; }
