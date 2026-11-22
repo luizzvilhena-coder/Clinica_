@@ -2036,8 +2036,7 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-nav-clinica .p6-nav-titulo,
 .p6-lateral-rolavel h3{text-transform:uppercase!important}
 .p6-nextpep-shell .p6-topics-grid .p6-previa-compacta,
-.p6-nav-clinica .p6-previa-compacta,
-.p6-nextpep-shell button.p6-subtopico-prontuario{text-transform:none!important}
+.p6-nav-clinica .p6-previa-compacta{text-transform:none!important}
 
 /* Compact, consistent subcards on desktop and tablet. */
 html[data-p6-subcards-amplos] {
@@ -2046,9 +2045,6 @@ html[data-p6-subcards-amplos] {
 }
 html:not([data-p6-subcards-amplos]) .p6-bundle-dispositivos-grade > details + details {
   margin-top: .5rem;
-}
-html[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos .p6-nav-titulo {
-  text-transform: none !important;
 }
 html[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos > div:nth-child(even) > .p6-nav-card {
   background: #fff;
@@ -2111,4 +2107,21 @@ html[data-p6-subcards-amplos] .p6-dispositivo-item > button {
 /* Keep clinical previews in the sidebar. Vital cards show their readings inline. */
 html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(summary,.p6-grupo-cabecalho) [data-p6-previa-copiavel] {
   display: none !important;
+}
+
+/* Apply capitalization to section titles independently of font and viewport. */
+.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(
+  details[data-topico-leito] > summary,
+  .p6-grupo-cabecalho,
+  .p6-subtopico-prontuario,
+  .p6-bundle details > summary,
+  .p6-vital-title,
+  .p6-item-escore
+),
+.p6-editor-card-painel :is(.p6-subtopico-prontuario, .p6-vital-title, .p6-item-escore) {
+  text-transform: uppercase !important;
+}
+.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is([data-p6-previa-copiavel], .p6-vital-value),
+.p6-editor-card-painel .p6-vital-value {
+  text-transform: none !important;
 }
