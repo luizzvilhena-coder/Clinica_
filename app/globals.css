@@ -2160,3 +2160,31 @@ html.dark body :is(.p6-nextpep-shell .p6-topics-grid,.p6-editor-card-painel) .p6
   background: #4c1d95 !important;
   color: #f5f3ff !important;
 }
+
+/* Central subtopics align with the main headings on desktop and tablet. */
+html[data-p6-subcards-amplos] .p6-topics-grid.p6-grupos-mobile {
+  --p6-subcard-justify: flex-start;
+  --p6-subcard-align: left;
+}
+html[data-p6-subcards-amplos] [id$="-topico-7"] {
+  --p6-subcard-justify: center;
+  --p6-subcard-align: center;
+}
+html[data-p6-subcards-amplos] .p6-topics-grid.p6-grupos-mobile :is(
+  [data-p6-subcard-depth]:not(.p6-vital-card) > summary,
+  button.p6-subtopico-prontuario
+):not([id$="-topico-7"] *) {
+  padding-inline-start: 1rem !important;
+}
+
+/* Both assessment panels stretch to the same grid row. The neurological
+   heading can grow when its name and result wrap in a narrow column. */
+.p6-sedacao-avaliacoes > * { align-self: stretch; }
+html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+.p6-sedacao-avaliacoes > details.p6-avaliacao-neurologica > summary {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.p6-sedacao-avaliacoes .p6-rass-destaque { min-width: 0; max-width: 100%; }
