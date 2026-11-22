@@ -319,7 +319,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const faixaValida=!(Number.isFinite(minimo)&&Number.isFinite(maximo)&&minimo!>maximo!)
             return <div key={f.k} className={(sedAberto===f.k?'col-span-2 ':'')+'min-w-0 rounded-lg border-2 border-violet-300 bg-violet-50 p-2.5 shadow-sm dark:border-violet-800 dark:bg-violet-950/40'}>
               <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
-              {sed.textoImportado&&<p className="mt-1 whitespace-pre-wrap text-[10px] text-muted-foreground">Registro de origem: {sed.textoImportado}</p>}{sedAberto===f.k&&<div className="mt-2 space-y-2">
+              {sedAberto===f.k&&<div className="mt-2 space-y-2">
                 <PreparoMedicacao droga={f.k} valor={sed} onChange={setSed}/>
                 <FaixaVazao vazao={sed.vazao} onVazaoChange={vazao=>setSed({vazao})} conc={sed.conc||''} peso={s.peso} fator={cfg?.factor??1} porPeso={cfg?.peso??true} minimo={minimo} maximo={maximo}/>
                 {cfg&&actual!==null&&<Result>Dose: {actual.toFixed(3)} {cfg.unit}</Result>}

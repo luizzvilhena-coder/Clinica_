@@ -34,7 +34,8 @@ export function usePadraoSubcards(){
   const observer=new MutationObserver(mudancas=>{
    if(mudancas.some(m=>m.target instanceof Element&&m.target.closest(seletor)||Array.from(m.addedNodes).some(n=>n instanceof Element&&(n.matches(seletor)||n.querySelector(seletor)))))agendar()
   })
+  window.addEventListener('resize',agendar)
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open']})
-  return()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame)}
+  return()=>{window.removeEventListener('resize',agendar);observer.disconnect();if(frame)cancelAnimationFrame(frame)}
  },[])
 }
