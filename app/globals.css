@@ -2030,3 +2030,11 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 @media(min-width:768px){
  html .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho){min-height:3.5rem!important;padding-block:1rem!important}
 }
+
+/* Case distinguishes top-level cards from their internal topics. */
+.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-tom-card],.p6-grupo-card) > :is(summary,.p6-grupo-cabecalho) .p6-topic-label,
+.p6-nav-clinica .p6-nav-titulo,
+.p6-lateral-rolavel h3{text-transform:uppercase!important}
+.p6-nextpep-shell .p6-topics-grid .p6-previa-compacta,
+.p6-nav-clinica .p6-previa-compacta,
+.p6-nextpep-shell button.p6-subtopico-prontuario{text-transform:none!important}

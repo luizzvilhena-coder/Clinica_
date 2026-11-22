@@ -8,8 +8,20 @@ export function calcularRevisaoFluidos(d:Record<string,string>,peso:string){
 }
 
 import type { LeitoState } from './uti'
-export function dadosFluidosComProntuario(d:Record<string,string>,s:LeitoState){
- return {...d,fluidosHoras:d.fluidosHoras??s.p6Integracoes?.diureseHoras??'',fluidosDiurese:d.fluidosDiurese??s.p6Integracoes?.diureseMl??''}
+export function diureseDoProntuario(s:LeitoState){
+ const raw=(s.svdDebito||s.p6Integracoes?.diureseMl||'').trim(),horas=(s.p6Integracoes?.diureseHoras||'').trim()
+ const limpo=raw.replace(/mL/gi,'').trim()
+ let volume=Number.isFinite(n(limpo))?limpo:''
+ const par=limpo.match(/^(\d+(?:[.,]\d+)?)\s*h?\s*\/\s*(\d+(?:[.,]\d+)?)\s*h?$/i)
+ if(!volume&&par&&n(horas)>0){
+  if(n(par[1])===n(horas)&&n(par[2])!==n(horas))volume=par[2]
+  else if(n(par[2])===n(horas)&&n(par[1])!==n(horas))volume=par[1]
+ }
+ return {volume,horas,raw}
+}
+export function dadosFluidosComProntuario(d:Record<string,string>,s:LeitoState):Record<string,string>{
+ const origem=diureseDoProntuario(s)
+ return {...d,fluidosHoras:d.fluidosHoras??origem.horas,fluidosDiurese:d.fluidosDiurese??origem.volume}
 }
 export function laboratorioFluidos(s:LeitoState,hoje:string){
  const valida=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v&&v<=hoje

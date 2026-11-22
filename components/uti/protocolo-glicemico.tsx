@@ -9,13 +9,13 @@ const numero=(s:string)=>Number(s.trim().replace(',','.'))
 const formato=(v:number)=>v.toLocaleString('pt-BR',{maximumFractionDigits:3})
 const dataHora=(iso:string)=>new Date(iso).toLocaleString('pt-BR',{timeZone:'America/Belem',dateStyle:'short',timeStyle:'short'})
 function horarioInput(){const d=new Date();return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d).replace(' ','T')}
-export function ProtocoloGlicemico({s,update,profissional='',glicemiaInicial='',concentracaoInicial=''}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;profissional?:string;glicemiaInicial?:string;concentracaoInicial?:string}){
+export function ProtocoloGlicemico({s,update,profissional='',glicemiaInicial='',concentracaoInicial='1'}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;profissional?:string;glicemiaInicial?:string;concentracaoInicial?:string}){
  const identidade=JSON.stringify([s.prontuario,s.nomeCompleto,s.dataNascimento,s.admissaoHospital])
  const p=s.bundleUtiP6?.glicemico,ultimo=ultimoRegistro(p),sessao=p?.sessoes?.[p.sessaoAtiva||'']
  const [glicemia,setGlicemia]=useState(''),[conc,setConc]=useState<string|null>(null),[vazao,setVazao]=useState<string|null>(null),[adotada,setAdotada]=useState<string|null>(null),[horario,setHorario]=useState<string|null>(null),[observacao,setObservacao]=useState(''),[elegivel,setElegivel]=useState(false),[novaBase,setNovaBase]=useState(false),[erro,setErro]=useState(''),[historico,setHistorico]=useState(''),[agora,setAgora]=useState(()=>Date.now()),[aviso,setAviso]=useState('')
  useEffect(()=>{const tick=()=>setAgora(Date.now());const timer=window.setInterval(tick,15000);window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick);return()=>{window.clearInterval(timer);window.removeEventListener('focus',tick);document.removeEventListener('visibilitychange',tick)}},[])
  useEffect(()=>{setGlicemia('');setConc(null);setVazao(null);setAdotada(null);setHorario(null);setObservacao('');setElegivel(false);setNovaBase(false);setHistorico('');setErro('');setAviso('')},[identidade])
- const c=conc??String(ultimo?.concentracao||concentracaoInicial||''),v=vazao??String(ultimo?.vazaoConfirmada??''),g=glicemia
+ const c=conc??String(ultimo?.concentracao??concentracaoInicial??'1'),v=vazao??String(ultimo?.vazaoConfirmada??''),g=glicemia
  const emUso=numero(v),instante=horario?Date.parse(horario+':00-03:00'):agora,minutos=ultimo?(instante-Date.parse(ultimo.medidoEm))/60000:null
  const mudouPreparo=!!ultimo&&numero(c)!==ultimo.concentracao
  const pausada=!!ultimo?.pausaDesde

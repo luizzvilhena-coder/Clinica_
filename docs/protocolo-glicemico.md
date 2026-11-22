@@ -39,3 +39,7 @@ Monitorização horária durante insulina EV, maior frequência em instabilidade
 `node tests/protocolo-glicemico.cjs`: 112 exemplos da matriz em duas doses, limites, conversão UI/h↔mL/h, dados inválidos, pausa/retomada, mudanças de concentração, horários, recarga e registros concorrentes.
 
 `node tests/protocolo-glicemico-interacoes.cjs`: registro pela interface, aferição vencida por leito, próxima medida, justificativa de vazão divergente, histórico e encerramento.
+
+## Valores iniciais editáveis
+
+Concentração padrão: 1 UI/mL, equivalente a 100 UI em volume **final** de 100 mL; preserva concentração já registrada no acompanhamento e campos alterados pelo usuário. A conversão inicial oferece coeficiente editável de 0,1 UI/kg/h, descrito no guia SBD de 2020 para pacientes críticos com hiperglicemia persistente (https://diabetes.org.br/covid-19/guia-de-bolso-abordagem-da-hiperglicemia-hospitalar-em-pacientes-criticos-e-nao-criticos-com-ou-sem-diabetes-previo-durante-a-pandemia-da-covid-19/). Não é atribuído à tabela de manutenção enviada pelo usuário nem apresentado como dose universal. Mantém exigência de medida recente, confirmação de hiperglicemia persistente, contexto e protocolo definido antes do resultado de início. A diretriz SBD 2026 reforça protocolo padronizado e adaptação ao cenário: https://diretriz.diabetes.org.br/hiperglicemia-hospitalar-no-paciente-critico/ . Exemplo matemático: 65 kg × 0,1 UI/kg/h = 6,5 UI/h; com 1 UI/mL, 6,5 mL/h.

@@ -84,7 +84,7 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
         }}>
         <item.Icone aria-hidden="true" className="size-4 shrink-0 text-primary"/>
         <span className="min-w-0 flex-1">
-          {item.nome}
+          <span className="p6-nav-titulo">{item.nome}</span>
           {COM_PREVIA.has(item.id) && <PreviasCompactas itens={previas(item.id)}/>}
         </span>
         {grupo && <ChevronDown aria-hidden="true" className={expandido ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'}/>}

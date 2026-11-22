@@ -277,11 +277,11 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const botaoSalvar='rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 font-extrabold text-white shadow-md disabled:cursor-wait disabled:opacity-60'
  const botaoSecao='flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm font-semibold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
  const secoes=[
-  {id:'pediatrico',titulo:'ANTECEDENTES PEDIÁTRICOS',Icone:ClipboardList,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
-  {id:'hda',titulo:'HDA E ADMISSÕES',Icone:ClipboardList,normal:'border-sky-300 bg-sky-100 text-sky-950 hover:bg-sky-200 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900',ativa:'border-sky-800 bg-sky-800 text-white',mostrar:true},
-  {id:'exame',titulo:'EXAME FÍSICO',Icone:PersonStanding,normal:'border-blue-300 bg-blue-100 text-blue-950 hover:bg-blue-200 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100 dark:hover:bg-blue-900',ativa:'border-blue-800 bg-blue-800 text-white',mostrar:true},
-  {id:'crescimento',titulo:'CURVAS DE CRESCIMENTO',Icone:Activity,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
-  {id:'evolucao',titulo:'EVOLUÇÃO',Icone:PenLine,normal:'border-indigo-300 bg-indigo-100 text-indigo-950 hover:bg-indigo-200 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100 dark:hover:bg-indigo-900',ativa:'border-indigo-800 bg-indigo-800 text-white',mostrar:true},
+  {id:'pediatrico',titulo:'Antecedentes pediátricos',Icone:ClipboardList,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
+  {id:'hda',titulo:'HDA e admissões',Icone:ClipboardList,normal:'border-sky-300 bg-sky-100 text-sky-950 hover:bg-sky-200 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900',ativa:'border-sky-800 bg-sky-800 text-white',mostrar:true},
+  {id:'exame',titulo:'Exame físico',Icone:PersonStanding,normal:'border-blue-300 bg-blue-100 text-blue-950 hover:bg-blue-200 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100 dark:hover:bg-blue-900',ativa:'border-blue-800 bg-blue-800 text-white',mostrar:true},
+  {id:'crescimento',titulo:'Curvas de crescimento',Icone:Activity,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
+  {id:'evolucao',titulo:'Evolução',Icone:PenLine,normal:'border-indigo-300 bg-indigo-100 text-indigo-950 hover:bg-indigo-200 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100 dark:hover:bg-indigo-900',ativa:'border-indigo-800 bg-indigo-800 text-white',mostrar:true},
  ] as const
  return <div className="space-y-3 px-2 pb-2 text-sm">
   <div className="grid w-full grid-cols-1 gap-2" role="group" aria-label="Seções do prontuário">

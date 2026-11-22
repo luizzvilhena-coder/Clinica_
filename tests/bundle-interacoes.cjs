@@ -20,3 +20,4 @@ const atuais=ids.indexOf('leito-1-topico-21'),revisao=ids.indexOf('leito-1-topic
 
 assert.equal(grupo.filhos.filter(x=>x.id==='21').length,1);assert.ok(!grupo.filhos.some(x=>x.id==='bundle-atb'),'revisão fica dentro de antibióticos');
 assert.ok(walk(render(),n=>n.props?.etapaDieta==='dieta'));assert.ok(walk(render(),n=>n.props?.etapaDieta==='hidratacao'));const revisaoDieta=walk(render(),n=>n.type==='details'&&walk(n,x=>x.type==='summary'&&x.props.children==='Revisão da dieta'));assert.ok(revisaoDieta);assert.notEqual(revisaoDieta.props.open,true);
+assert.equal(findField('Dose inicial do protocolo [UI/kg/h]').props.value,'0.1');assert.equal(findField('Concentração preparada [UI/mL]').props.value,'1');
