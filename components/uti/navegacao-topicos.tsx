@@ -1,3 +1,4 @@
+import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {
   Activity, Brain, ChevronDown, ClipboardCheck, ClipboardPen, ClockAlert, Droplets, FileText, Flag,
@@ -37,8 +38,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean): Item[] {
     },
     ...(setor === 'Pediatria' ? [topico('pediatria', 'Avaliação pediátrica', Activity)] : []),
     topico('7', 'Controles e Sinais vitais', Activity),
-    topico('6', 'Dieta e Hidratação', Droplets),
-    topico('9', 'Profilaxias', ShieldPlus),
+    ...(usaBundleUti(setor)?[{...topico('bundle','Bundle de UTI',ClipboardCheck),filhos:ITENS_BUNDLE.map(([id,nome])=>topico(id,nome,ClipboardCheck))}]:[topico('6','Dieta e Hidratação',Droplets),topico('9','Profilaxias',ShieldPlus)]),
     topico('21', 'Antibióticos', ShieldCheck),
     topico('11', TITULO_ESPECIALISTAS_P6, Stethoscope),
     ...(temPrescricao ? [topico('10', 'Prescrição', Pill)] : []),
@@ -79,10 +79,6 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
         aria-expanded={grupo ? expandido : undefined}
         aria-controls={grupo ? filhosId : undefined}
         onClick={evento => {
-          if((evento.target as Element).closest('[data-p6-previa-copiavel]')){
-            evento.preventDefault()
-            return
-          }
           if(grupo)alternarGrupo(item.id)
           else abrir(item.id)
         }}>

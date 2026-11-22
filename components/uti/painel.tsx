@@ -1,4 +1,5 @@
 'use client'
+import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
@@ -56,6 +57,7 @@ const resumirItemIrPara=(texto:string)=>{
 const TOPICOS_COM_PREVIA=['2','3','4','5','6','7','8','9','11','12','13','17','21'] as const
 
 const BUSCA_TOPICOS_P6 = [
+  ...ITENS_BUNDLE.filter(([id])=>id!=='6'&&id!=='9').map(([id,label])=>({id,label:'Bundle de UTI — '+label,aliases:'bundle uti '+label})),
   {id:'1',label:'Identificação',aliases:'identificação paciente nome nascimento diagnóstico'},
   { id: 'pediatria', label: 'Avaliação pediátrica', aliases: 'pediatria pat criança vacina apgar peso cálculo medicamento' },
   { id: 'saps3', label: 'SAPS 3 · Escores clínicos', aliases: 'saps score gravidade' },
@@ -112,7 +114,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
     const gasometria=gasometriaPesquisa?BUSCA_TOPICOS_P6.find(item=>item.id==='gasometria'):undefined
     const primeiros=gasometria?[gasometria,...prioritarios]:prioritarios
-    const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>!primeiros.some(primeiro=>primeiro.id===item.id))]
+    const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>(!item.id.startsWith('bundle-')||usaBundleUti(setor))&&!primeiros.some(primeiro=>primeiro.id===item.id))]
       .filter(item=>permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()

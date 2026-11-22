@@ -1,3 +1,4 @@
+import type { BundleUtiP6 } from './bundle-uti'
 import {padraoInfusao,type PreparoInfusao} from './preparos-infusao'
 import {escalaNeurologica} from './escala-neurologica'
 import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
@@ -158,6 +159,7 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
 
 export type LeitoState = {
+  bundleUtiP6?: BundleUtiP6
   /** Discussões clínicas geradas pelo ChatGPT e confirmadas para este paciente. */
   discussoesIAP6?: Array<{id:string;dataHora:string;texto:string;origem:'chatgpt'}>
   evolucaoDiariaP6?: { data:string; texto:string; atualizadoEm:string }

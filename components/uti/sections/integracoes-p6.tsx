@@ -1,4 +1,5 @@
 'use client'
+import { dispositivosLegadosBundle } from '@/lib/bundle-uti'
 import { useState } from 'react'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
@@ -51,9 +52,9 @@ function IconeDispositivo({nome}:{nome:string}){
 function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="mt-1 text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
-export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb'}){
+export function IntegracoesP6({s,set,update,hoje,part='all',simples=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean}){
  const x:Extra=s.p6Integracoes||{}
- const patch=(p:Partial<Extra>)=>set({p6Integracoes:{...x,...p}})
+ const patch=(p:Partial<Extra>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,...p}}))
   const [grupo,setGrupo]=useState('Cateteres e acessos vasculares')
  const [nome,setNome]=useState('CVC')
  const [expandido,setExpandido]=useState('')
@@ -68,6 +69,7 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
+  {dispositivosLegadosBundle(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{dispositivosLegadosBundle(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=dispositivosLegadosBundle(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
   <details className="mt-2 rounded border p-2">
    <summary data-p6-import className="cursor-pointer font-semibold">Importar dispositivos</summary>
    <textarea className={inp} aria-label="Texto dos dispositivos" value={textoImportado} onChange={e=>setTextoImportado(e.target.value)} placeholder="AVP em MSD 15/11; SNG 14/11" />
@@ -94,16 +96,16 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
   <button type="button" className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground sm:col-span-1" onClick={inserir}>+ Adicionar</button>
  </div>
   {Object.keys(grupos).map(categoria=>{const itens=registros.filter(r=>categoriaDoRegistro(r.nome)===categoria);return itens.length?<div key={categoria} className="mt-3"><div className="mb-1 text-xs font-bold text-primary">{categoria} · {itens.length}</div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{itens.map(r=><div key={r.id} className={`min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'col-span-full ring-2 ring-primary/25':''}`}>
- <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-2.5 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><IconeDispositivo nome={r.nome}/><span className="min-w-0 flex-1"><strong className="block truncate text-sm font-bold">{r.nome}</strong><span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.retirado?'Retirado':r.local||r.data||'Em uso · toque para editar'}</span></span><span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground">{expandido===r.id?'⌃':'⌄'}</span></button>
+ <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-2.5 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><IconeDispositivo nome={r.nome}/><span className="min-w-0 flex-1"><strong className="block truncate text-sm font-bold">{r.nome}</strong><span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.retirado?'Retirado':[r.local,r.data].filter(Boolean).join(' · ')||'Em uso · toque para editar'}</span></span><span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground">{expandido===r.id?'⌃':'⌄'}</span></button>
  {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2 [&>*]:min-w-0">
   {(r.nome==='Outro'||categoria==='Outros suportes'&&!grupos['Outros suportes'].includes(r.nome))&&<div className="col-span-2"><Campo nome="Nome do dispositivo / cuidado" valor={r.nome==='Outro'?'':r.nome} onChange={v=>atualizar(r.id,{nome:v||'Outro'})}/></div>}
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
  {/dreno torácico|pigtail pleural/i.test(r.nome)?<Escolha nome="Lado" valor={normalizarLado(r.local)} opcoes={['Esquerdo','Direito']} onChange={v=>atualizar(r.id,{local:v})}/>:<Campo nome="Local / posição" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>}
- {r.nome==='SVD'&&<><label className="col-span-2"><span className={lbl}>Aspecto da urina</span><select className={inp} value={r.aspecto||''} onChange={e=>atualizar(r.id,{aspecto:e.target.value})}><option value="">Selecione o aspecto</option>{['Clara','Amarelo-clara','Amarelo-escura','Escura','Turva','Com grumos','Sem grumos','Hematúrica','Com sedimentos','Outro'].map(x=><option key={x} value={x}>{x}</option>)}</select></label></>}
-  {(/dreno|penrose|portovac|jackson|blake|ostomia|DVE|ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome))&&<>{(!/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)||/press[aã]o negativa/i.test(r.nome))&&<Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/>}<Campo nome={/DVE/i.test(r.nome)?'Aspecto / altura DVE':/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)?'Aspecto / estágio / cobertura':'Aspecto / efluente'} valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
-  <Escolha nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Revisão do cuidado':'Checklist diário'} valor={r.revisao} opcoes={categoria==='Estomias'||categoria==='Feridas e curativos'?['Manter','Reavaliar','Planejar troca do cuidado']:['Manter','Reavaliar','Planejar retirada']} onChange={v=>atualizar(r.id,{revisao:v})}/>
+ {!simples&&r.nome==='SVD'&&<><label className="col-span-2"><span className={lbl}>Aspecto da urina</span><select className={inp} value={r.aspecto||''} onChange={e=>atualizar(r.id,{aspecto:e.target.value})}><option value="">Selecione o aspecto</option>{['Clara','Amarelo-clara','Amarelo-escura','Escura','Turva','Com grumos','Sem grumos','Hematúrica','Com sedimentos','Outro'].map(x=><option key={x} value={x}>{x}</option>)}</select></label></>}
+  {!simples&&(/dreno|penrose|portovac|jackson|blake|ostomia|DVE|ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome))&&<>{(!/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)||/press[aã]o negativa/i.test(r.nome))&&<Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/>}<Campo nome={/DVE/i.test(r.nome)?'Aspecto / altura DVE':/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)?'Aspecto / estágio / cobertura':'Aspecto / efluente'} valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
+  {!simples&&<><Escolha nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Revisão do cuidado':'Checklist diário'} valor={r.revisao} opcoes={categoria==='Estomias'||categoria==='Feridas e curativos'?['Manter','Reavaliar','Planejar troca do cuidado']:['Manter','Reavaliar','Planejar retirada']} onChange={v=>atualizar(r.id,{revisao:v})}/>
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
-  <Campo nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Encerramento do registro (se houver)':'Data da retirada (se houver)'} type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
+  <Campo nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Encerramento do registro (se houver)':'Data da retirada (se houver)'} type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/></>}
  <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
   </div>}</div>)}</div></div>:null})}
  </div>} 
@@ -145,6 +147,6 @@ export function IntegracoesP6({s,set,hoje,part='all'}:SectionProps & {part?:'all
  <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
  </div><p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
  </div>})}</div></details>}
- <p className="text-[10px] text-muted-foreground">KDIGO não incluído. Nenhuma decisão clínica é executada automaticamente.</p>
+
  </div>
 }
