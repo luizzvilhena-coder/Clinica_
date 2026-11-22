@@ -40,7 +40,7 @@ function HistoricoControlesP6({snapshots,tipo='fotos'}:{snapshots:ControleSnapsh
 function ControleCard({titulo,icone,tom,resumo,children}:{titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:string;children:ReactNode}){
  const fecharIrmãos=(e:SyntheticEvent<HTMLDetailsElement>)=>{const atual=e.currentTarget;if(!atual.open)return;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}
  return <details onToggle={fecharIrmãos} className={'p6-vital-card p6-vital-'+tom}>
-  <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><span className="p6-vital-title">{titulo}</span><span className="p6-vital-value">{resumo||'Não informado'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
+  <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><strong className="p6-vital-title">{titulo}</strong><span className="p6-vital-value">{resumo||'Não informado'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
   <div className="p6-vital-content">{children}</div>
  </details>
 }

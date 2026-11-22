@@ -193,12 +193,17 @@
 .nextpep-clinical-section :is(input[type="checkbox"], input[type="radio"]) { min-height: auto; }
 
 
-/* Campos de sinais vitais: maior legibilidade e tom do botão Salvar do cabeçalho. */
-.p6-vitals-form label > span { font-size: 14px !important; line-height: 1.35; font-weight: 600; }
+/* Sinais vitais: os seletores e valores usam o fundo neutro do card.
+   O tom verde anterior era aplicado globalmente a todos os inputs e selects. */
+.p6-vitals-form label > span { font-size:14px!important; line-height:1.35; font-weight:800!important; }
 .p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
-.p6-vitals-form select { font-size: 16px !important; background-color: rgb(5 150 105 / 0.10); border-color: rgb(5 150 105 / 0.50); }
+.p6-vitals-form select {
+  font-size:16px!important;
+  background-color:var(--card)!important;
+  border-color:var(--border)!important;
+}
 .dark .p6-vitals-form input:not([type="checkbox"]):not([type="radio"]),
-.dark .p6-vitals-form select { background-color: rgb(5 150 105 / 0.16); border-color: rgb(5 150 105 / 0.50); }
+.dark .p6-vitals-form select { background-color:var(--card)!important; border-color:var(--border)!important; }
 
 
 /* PALETA P6: AZUL-PETRÓLEO/TURQUESA DA REFERÊNCIA VISUAL */
@@ -1880,4 +1885,24 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
   font-weight:400!important;
   color:var(--muted-foreground)!important;
   -webkit-text-stroke:0;
+}
+
+/* Hierarquia reforçada no card principal e no editor de Sinais Vitais.
+   Campos de classificação (Normocárdico, Euglicêmico etc.) permanecem neutros. */
+.p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-title,
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-title {
+  font-weight:900!important;
+  color:var(--foreground)!important;
+  -webkit-text-stroke:.3px currentColor;
+}
+.p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-value,
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-value {
+  font-weight:400!important;
+  color:var(--muted-foreground)!important;
+  -webkit-text-stroke:0;
+}
+.p6-editor-card-painel .p6-vitals-form :is(input:not([type="checkbox"]):not([type="radio"]),select),
+.p6-nextpep-shell .p6-vitals-form :is(input:not([type="checkbox"]):not([type="radio"]),select) {
+  background-color:var(--card)!important;
+  border-color:var(--border)!important;
 }
