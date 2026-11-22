@@ -1145,6 +1145,47 @@ export function Painel({ setor }: { setor: string }) {
     window.visualViewport?.addEventListener('resize',atualizar)
     return ()=>{observador.disconnect();window.removeEventListener('resize',atualizar);window.visualViewport?.removeEventListener('resize',atualizar)}
   },[escala,atalhosMoveis.length,modoLeitos])
+  useEffect(()=>{
+    if(!mostrarPaineisLeito)return
+    const paineis=document.querySelectorAll<HTMLElement>('[data-p6-resumo-lateral]')
+    const atalhos=document.querySelectorAll<HTMLElement>(
+      'nav[aria-label="Atalhos dos leitos"],nav[aria-label="Ações rápidas do leito"],.p6-atalhos-desktop'
+    )
+    const viewport=window.visualViewport
+    let quadro=0
+    const medir=()=>{
+      quadro=0
+      const fimViewport=viewport?viewport.offsetTop+viewport.height:window.innerHeight
+      const inicioViewport=viewport?.offsetTop??0
+      const posicoes=Array.from(atalhos,atalho=>atalho.getBoundingClientRect())
+        .filter(r=>r.width>0&&r.height>0&&r.top<fimViewport&&r.bottom>inicioViewport)
+      const limite=Math.min(fimViewport,...posicoes.map(r=>r.top))
+      paineis.forEach(painel=>{
+        const {top,width}=painel.getBoundingClientRect()
+        if(!width)return
+        const altura=Math.max(0,(limite-top-6)/(escala/100))
+        painel.style.setProperty('--p6-altura-resumo-lateral',`${Math.floor(altura)}px`)
+      })
+    }
+    const agendar=()=>{if(!quadro)quadro=requestAnimationFrame(medir)}
+    const observer=new ResizeObserver(agendar)
+    atalhos.forEach(atalho=>observer.observe(atalho))
+    if(cabecalhoRef.current)observer.observe(cabecalhoRef.current)
+    if(barraLeitosRef.current)observer.observe(barraLeitosRef.current)
+    window.addEventListener('scroll',agendar,{passive:true})
+    window.addEventListener('resize',agendar)
+    viewport?.addEventListener('scroll',agendar)
+    viewport?.addEventListener('resize',agendar)
+    agendar()
+    return ()=>{
+      observer.disconnect()
+      if(quadro)cancelAnimationFrame(quadro)
+      window.removeEventListener('scroll',agendar)
+      window.removeEventListener('resize',agendar)
+      viewport?.removeEventListener('scroll',agendar)
+      viewport?.removeEventListener('resize',agendar)
+    }
+  },[mostrarPaineisLeito,leitoAtivo,mobileLeitoView,escala,atalhosMoveis.length,modoLeitos,alturaCabecalho,alturaBarraLeitos])
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-diaria-aberta={alturaDiaria>0}>
@@ -1261,6 +1302,7 @@ export function Painel({ setor }: { setor: string }) {
         .p6-nextpep-shell .p6-last-selected{animation:p6-last-selected-pulse 4.2s ease-in-out infinite!important}
         @media(prefers-reduced-motion:reduce){.p6-nextpep-shell .p6-last-selected{animation:none!important}}
         .p6-nextpep-shell .p6-lateral-rolavel{position:sticky;top:var(--p6-aside-top)!important;height:max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom,160px)))!important;max-height:max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom,160px)))!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding-block:8px;-webkit-overflow-scrolling:touch}
+        .p6-nextpep-shell .p6-lateral-rolavel[data-p6-resumo-lateral]{height:var(--p6-altura-resumo-lateral,max(0px,calc(var(--p6-effective-height) - var(--p6-aside-top) - var(--p6-aside-bottom))))!important;max-height:var(--p6-altura-resumo-lateral,none)!important}
         .p6-nextpep-shell .p6-lateral-rolavel>section{flex:0 0 auto!important;min-height:max-content!important}
         .p6-nextpep-shell .p6-lateral-rolavel>section .grid{flex:0 0 auto!important;min-height:auto!important;grid-auto-rows:auto!important}
         .p6-nextpep-shell .p6-lateral-rolavel>section p{flex:0 0 auto!important;min-height:auto!important;overflow:visible!important}`}</style>
