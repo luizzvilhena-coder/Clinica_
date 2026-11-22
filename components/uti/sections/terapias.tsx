@@ -240,7 +240,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const vaso=d.k==='vasopressina'
             const preenchida=infusaoAtiva(inf)
             const aberta=dvaAberta===d.k
-            return <div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'col-span-2 p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
+            return <div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
               <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{d.n}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+unidadeDoseDva(d.k):'Dose ainda não calculada'}</span></span></button>
               {aberta&&<div className="mt-2 space-y-2">
                 <PreparoMedicacao droga={d.k} valor={inf} onChange={setInf}/>
@@ -258,7 +258,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
       </div>}
       {part==="sedacao"&&<div className="space-y-2">
-        <label className="flex flex-wrap items-center gap-2 rounded-md border border-teal-500/30 bg-teal-500/5 p-2 text-xs font-semibold">Estado geral
+        <label className="flex flex-wrap items-center gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2 text-xs font-semibold">Estado geral
           <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
         <div className={espelho?"grid grid-cols-1 gap-1.5 items-stretch [&>*]:min-w-0":"grid grid-cols-2 gap-2 items-stretch [&>*]:min-w-0"}>
@@ -266,7 +266,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             <div className="flex flex-wrap items-end gap-2"><div className="min-w-0 flex-1"><YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim,...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:''}:{})})}/></div><div className="rounded-md border border-border px-2 py-1"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>{update(st=>({...st,sedoStop,sedoStopData:sedoStop?(st.sedoStopData||hoje):'',sedoStopHora:sedoStop?(st.sedoStopHora||new Date().toTimeString().slice(0,5)):'',sedoSim:sedoStop?false:st.sedoSim,sedo:sedoStop?Object.fromEntries(Object.entries(st.sedo).map(([k,v])=>[k,{...v,on:false}])):st.sedo}));if(sedoStop)setSedAberto('')}}>STOP</Checkbox></div></div>
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
-      <details className="min-w-0 rounded-md border border-violet-500/40 bg-violet-500/10 p-2">
+      <details className="p6-avaliacao-neurologica min-w-0 rounded-md border border-blue-500/40 bg-card p-2">
         <summary className="cursor-pointer text-sm font-bold"><strong className="!font-extrabold">Avaliação neurológica</strong>{neuroEscala==='glasgow'&&glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{neuroEscala==='rass'?(s.rass?<strong className="!font-bold text-blue-800 dark:text-blue-200"> · {resumoRass(s.rass)}</strong>:' · Não informado'):glasgowTotal(s)===null?' · Não informado':''}</summary>
         {neuroEscala==='rass'&&s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
         <div className="mt-2 flex flex-col gap-1.5">
@@ -295,14 +295,14 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
       </details>
         </div>
-        {s.sedoSim&&<div className="rounded-md border border-border p-2 space-y-2">
+        {s.sedoSim&&<div className="space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
           {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <select aria-label="Selecionar sedativo" className="min-w-0 rounded border bg-background p-2 text-xs" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
             <button type="button" disabled={!sedSelecionado} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
+          <div className="p6-sedo-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
             const sed=s.sedo[f.k]
             const setSed=(patch:Partial<typeof sed>)=>update(p=>({...p,sedo:{...p.sedo,[f.k]:{...p.sedo[f.k],...patch}}}))
             const unidadeMg=['midazolam','propofol','ketamina','morfina'].includes(f.k)
@@ -317,7 +317,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const minimo=pediatria?undefined:cfg?.min
             const maximo=pediatria?undefined:cfg?.max
             const faixaValida=!(Number.isFinite(minimo)&&Number.isFinite(maximo)&&minimo!>maximo!)
-            return <div key={f.k} className={(sedAberto===f.k?'col-span-2 ':'')+'min-w-0 rounded-lg border-2 border-violet-300 bg-violet-50 p-2.5 shadow-sm dark:border-violet-800 dark:bg-violet-950/40'}>
+            return <div key={f.k} className="min-w-0 rounded-lg border-2 border-blue-300 bg-card p-2.5 shadow-sm dark:border-blue-800">
               <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
               {sedAberto===f.k&&<div className="mt-2 space-y-2">
                 <PreparoMedicacao droga={f.k} valor={sed} onChange={setSed}/>
@@ -377,7 +377,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
       </details>}
       </div></>}
-      {part==="sedacao"&&<>{!bundleAtivo&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}<details className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-amber-900 dark:text-amber-200">Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
+      {part==="sedacao"&&<>{!bundleAtivo&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}<details className="p6-grafico-ventilacao rounded-lg border border-blue-500/40 bg-blue-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-blue-950 dark:text-blue-100">Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" simples={bundleAtivo} />}
     </Section>

@@ -458,9 +458,20 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         {grupoEscores&&ppsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Preencher o PPS</span>}
       </span>
     </summary>
-    {grupoEscores&&fichaSaps&&<div className="px-3 pb-2">{fichaSaps}</div>}
+    {grupoEscores && !pediatria && <div className={fichaSaps ? 'grid grid-cols-2 items-start gap-2 px-3 pb-2' : 'px-3 pb-2'}>
+      {fichaSaps}
+      <details data-topico-leito="true" id={`leito-${numero}-topico-pps`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background">
+        <summary className="cursor-pointer px-3 py-3 text-base font-semibold">
+          <span className="p6-topic-topline">
+            <ChartNoAxesColumn aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 align-text-bottom text-primary" />
+            <span className="p6-topic-label">PPS</span>
+          </span>
+        </summary>
+        <div className="min-w-0 px-3 pb-3"><CalculadoraPps /></div>
+      </details>
+    </div>}
     {aberto && <div className="p6-lista-escores space-y-2 px-3 pb-3">
-      {grupoEscores&&ppsPendente&&<button type="button" className="rounded border border-amber-500 px-3 py-2 font-semibold" onClick={()=>{setBusca('PPS — faixa funcional');setSelecionado('PPS — faixa funcional')}}>Preencher o PPS</button>}
+
       <ResumoInstrumentosSalvos nomes={catalogo.map(item=>item.nome)} onAbrir={nome=>{setBusca(nome);setSelecionado(nome)}}/>
       <label className="block">{grupoEscores ? 'Buscar escore' : 'Buscar critério'}
         <input className="block w-full min-w-0 rounded border bg-background p-2" value={busca}

@@ -32,7 +32,7 @@ const SEGMENTOS:{key:Segmento;label:string}[]=[
 ]
 const vazioExame=():Omit<ExameFisicoP6,'id'|'data'>=>({geral:'',neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''})
 const textoExame=(partes:Omit<ExameFisicoP6,'id'|'data'>)=>SEGMENTOS.map(seg=>seg.label.toUpperCase()+': '+partes[seg.key]).join('\n')
-const modeloExame=()=>textoExame({...vazioExame(),cardiovascular:'Ausculta cardíaca: ',respiratorio:'Ausculta pulmonar: '})
+const modeloExame=()=>textoExame(vazioExame())
 const fmt=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
 function AutoGrowTextarea({value,onChange,rows=4,className,placeholder,ariaLabel}:{value:string;onChange:(value:string)=>void;rows?:number;className:string;placeholder?:string;ariaLabel?:string}){
  const ref=useRef<HTMLTextAreaElement>(null)

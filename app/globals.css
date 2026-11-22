@@ -2043,9 +2043,6 @@ html[data-p6-subcards-amplos] {
   --p6-subcard-altura: 3.75rem;
   --p6-subcard-espaco: .35rem;
 }
-html:not([data-p6-subcards-amplos]) .p6-bundle-dispositivos-grade > details + details {
-  margin-top: .5rem;
-}
 html[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos > div:nth-child(even) > .p6-nav-card {
   background: #fff;
 }
@@ -2091,7 +2088,7 @@ html[data-p6-subcards-amplos] .p6-vitals-form > .p6-vital-card > summary > .p6-v
 html[data-p6-subcards-amplos] .p6-vitals-form > .p6-vital-card > summary > .p6-vital-chevron {
   display: none;
 }
-html[data-p6-subcards-amplos] :is(.p6-dispositivos-grade,.p6-bundle-dispositivos-grade) {
+html[data-p6-subcards-amplos] .p6-dispositivos-grade {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
@@ -2124,4 +2121,31 @@ html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
 .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is([data-p6-previa-copiavel], .p6-vital-value),
 .p6-editor-card-painel .p6-vital-value {
   text-transform: none !important;
+}
+
+/* Clinical readings stay centered beneath their titles. */
+.p6-vitals-form .p6-vital-card > summary > .p6-vital-value {
+  text-align: center !important;
+  justify-self: stretch;
+}
+.p6-vitals-form .p6-vital-card > summary > .p6-vital-title {
+  text-align: center !important;
+}
+.p6-bundle-dispositivos-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+}
+.p6-dva-drug-grid > :only-child,
+.p6-sedo-drug-grid > :only-child { grid-column: 1 / -1; }
+html .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details.p6-avaliacao-neurologica {
+  --p6-sub-fundo: var(--card);
+}
+html .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details.p6-grafico-ventilacao {
+  --p6-sub-fundo: #e0f2fe;
+  --p6-sub-conteudo: #e0f2fe;
+}
+html.dark .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details.p6-grafico-ventilacao {
+  --p6-sub-fundo: #1e3a5f;
+  --p6-sub-conteudo: #1e3a5f;
 }
