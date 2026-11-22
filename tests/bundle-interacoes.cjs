@@ -19,3 +19,4 @@ console.log('OK: edição com autosave no estado, família com múltiplos contat
 const atuais=ids.indexOf('leito-1-topico-21'),revisao=ids.indexOf('leito-1-topico-bundle-atb');assert.ok(atuais>=0&&atuais<revisao,'cadastro de ATB antes da revisão');assert.ok(!itens.some(x=>x.id==='21'),'sem atalho duplicado de antibióticos');
 
 assert.equal(grupo.filhos.filter(x=>x.id==='21').length,1);assert.ok(!grupo.filhos.some(x=>x.id==='bundle-atb'),'revisão fica dentro de antibióticos');
+assert.ok(walk(render(),n=>n.props?.etapaDieta==='dieta'));assert.ok(walk(render(),n=>n.props?.etapaDieta==='hidratacao'));const revisaoDieta=walk(render(),n=>n.type==='details'&&walk(n,x=>x.type==='summary'&&x.props.children==='Revisão da dieta'));assert.ok(revisaoDieta);assert.notEqual(revisaoDieta.props.open,true);

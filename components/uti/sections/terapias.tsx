@@ -158,7 +158,7 @@ function AtbList({
   )
 }
 
-export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false, pediatria = false, bundleAtivo = false }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean;pediatria?:boolean;bundleAtivo?:boolean}) {
+export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false, pediatria = false, bundleAtivo = false, etapaDieta }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean;pediatria?:boolean;bundleAtivo?:boolean;etapaDieta?:'dieta'|'hidratacao'}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
@@ -174,13 +174,13 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
   return (
     <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"Drogas vasoativas",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
-      {part==="dieta"&&<details className="mb-2"><summary><UtensilsCrossed aria-hidden="true" className="p6-subtopico-icone"/>Dieta</summary><div className="grid grid-cols-2 gap-1.5 items-end">
+      {part==="dieta"&&etapaDieta!=="hidratacao"&&<details className="mb-2"><summary><UtensilsCrossed aria-hidden="true" className="p6-subtopico-icone"/>Dieta</summary><div className="grid grid-cols-2 gap-1.5 items-end">
         <Field label="Dieta"><TextInput value={s.dietaVia} onChange={(dietaVia)=>set({dietaVia})} placeholder="Ex.: Enteral, oral, líquido-pastosa, zero" /></Field>
         <Field label="Tipo de dieta"><TextInput value={s.dietaTipo??''} onChange={(dietaTipo)=>set({dietaTipo})} placeholder="Ex.: HAS, DM, nefropata" /></Field>
       </div>
       {s.dietaVia&&s.dietaVia.toLocaleLowerCase('pt-BR')!=='zero'&&<Field label="Vazão da dieta (mL/h)"><TextInput type="number" min={0} value={s.dietaVazao??''} onChange={(dietaVazao)=>set({dietaVazao})} placeholder="Ex.: 40" /></Field>}</details>}
 
-      {part==="dieta"&&<details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Hidratação</summary>{!pediatria&&<div className="p6-hydration-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
+      {part==="dieta"&&etapaDieta!=="dieta"&&<details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Hidratação</summary>{!pediatria&&<div className="p6-hydration-grid grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-start rounded-md border border-border bg-background p-1.5 [&>*]:min-w-0">
         <Field label="Hidratação">
           <SelectInput
             value={s.hidroVia}

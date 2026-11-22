@@ -275,7 +275,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  }
  const area='mt-1 block w-full rounded-md border bg-background p-2 text-sm'
  const botaoSalvar='rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 font-extrabold text-white shadow-md disabled:cursor-wait disabled:opacity-60'
- const botaoSecao='flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm font-extrabold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+ const botaoSecao='flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm font-semibold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
  const secoes=[
   {id:'pediatrico',titulo:'ANTECEDENTES PEDIÁTRICOS',Icone:ClipboardList,normal:'border-border bg-muted/40 text-foreground hover:bg-muted',ativa:'border-primary bg-primary text-primary-foreground',mostrar:pediatria},
   {id:'hda',titulo:'HDA E ADMISSÕES',Icone:ClipboardList,normal:'border-sky-300 bg-sky-100 text-sky-950 hover:bg-sky-200 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900',ativa:'border-sky-800 bg-sky-800 text-white',mostrar:true},

@@ -2008,10 +2008,25 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 
 /* Weight and size decrease at each nesting level. */
 [data-p6-subcard-depth]{--p6-sub-weight:500;--p6-sub-size:calc(.85rem * var(--p6-fator-fonte,1))}
-[data-p6-subcard-depth="1"]{--p6-sub-weight:650;--p6-sub-size:calc(1rem * var(--p6-fator-fonte,1))}
-[data-p6-subcard-depth="2"]{--p6-sub-weight:600;--p6-sub-size:calc(.95rem * var(--p6-fator-fonte,1))}
-[data-p6-subcard-depth="3"]{--p6-sub-weight:500;--p6-sub-size:calc(.9rem * var(--p6-fator-fonte,1))}
+[data-p6-subcard-depth="1"]{--p6-sub-weight:600;--p6-sub-size:calc(.98rem * var(--p6-fator-fonte,1))}
+[data-p6-subcard-depth="2"]{--p6-sub-weight:550;--p6-sub-size:calc(.92rem * var(--p6-fator-fonte,1))}
+[data-p6-subcard-depth="3"]{--p6-sub-weight:500;--p6-sub-size:calc(.86rem * var(--p6-fator-fonte,1))}
 .p6-bundle{--p6-sub-icon:#0284c7}
 :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone]>summary .p6-previa-compacta span{font-weight:500!important;font-size:.9em!important}
 :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone] label:not(summary *):not(.p6-vital-card *){font-weight:500!important}
 :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone] :is(b,strong):not(summary *):not(.p6-vital-card *){font-weight:600!important}
+
+/* Explicit sizes on the actual title spans avoid label/fieldset font overrides. */
+.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile [data-p6-subcard-depth]>summary .p6-topic-label,
+.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile button.p6-subtopico-prontuario[data-p6-subcard-depth]>span{font-size:var(--p6-sub-size)!important;font-weight:var(--p6-sub-weight)!important}
+@media(min-width:768px){
+ .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile>.p6-grupo-card>.p6-grupo-cabecalho,
+ .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile>details[data-tom-card]>summary{min-height:3.5rem!important;padding-block:1rem!important}
+}
+
+@media(min-width:768px){
+ html .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho) .p6-topic-label{font-size:calc(1.3rem * var(--p6-fator-fonte,1))!important;font-weight:700!important}
+}
+@media(min-width:768px){
+ html .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho){min-height:3.5rem!important;padding-block:1rem!important}
+}
