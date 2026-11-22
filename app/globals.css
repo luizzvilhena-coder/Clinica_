@@ -1915,3 +1915,24 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
   color:#24466d!important;
   stroke:#24466d!important;
 }
+
+
+/* Sinais Vitais: mesmo título do editor no card principal, ícone azul nos dois.
+   Mantém a compensação de zoom já usada pelo editor para sua fonte. */
+.p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-title,
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-title {
+  font-family:inherit!important;
+  font-size:var(--p6-editor-fonte,14px)!important;
+  font-weight:700!important;
+  font-style:normal!important;
+  letter-spacing:normal!important;
+  line-height:1.3!important;
+  -webkit-text-stroke:0!important;
+}
+.p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-icon,
+.p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-icon svg,
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-icon,
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-icon svg {
+  color:#24466d!important;
+  stroke:#24466d!important;
+}
