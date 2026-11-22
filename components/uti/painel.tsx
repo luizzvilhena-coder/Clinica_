@@ -181,7 +181,7 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const pa=snap?.paAfericoes||[],pas=pa.map(x=>x.pas).filter(Number.isFinite),pad=pa.map(x=>x.pad).filter(Number.isFinite)
   const out:BadgeClinicaP6[]=[]
   const fc=faixa(nums('fcAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
-  if(fc||s.fc)out.push({label:fc||s.fc,kind:'controles'})
+  if(fc||s.fc)out.push({label:'FC '+(fc||s.fc),kind:'controles'})
   if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:s.pa,kind:'controles'})
   if(spo||s.spo2)out.push({label:'SpO₂ '+(spo||s.spo2),kind:'controles'})
   if(temp||s.temp)out.push({label:'T '+(temp||s.temp),kind:'controles'})
@@ -681,7 +681,7 @@ export function Painel({ setor }: { setor: string }) {
     const tablet = ipad || (android && !celular) ||
       (!celular && window.matchMedia('(min-width: 640px) and (pointer: coarse)').matches)
     if (tablet) document.documentElement.dataset.p6Dispositivo = 'tablet'
-    setEscala(tablet ? 70 : window.matchMedia('(max-width: 639px)').matches ? 60 :
+    setEscala(tablet ? 70 : celular || window.matchMedia('(max-width: 639px)').matches ? 70 :
       android || window.matchMedia('(max-width: 1023px)').matches ? 80 : 90)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
@@ -1421,7 +1421,7 @@ export function Painel({ setor }: { setor: string }) {
             </div>
             </div>
 
-            {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
+            {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
              
                          <footer className="p6-evolucao-navegacao shrink-0 space-y-1 border-t bg-card p-1 pb-[max(.25rem,env(safe-area-inset-bottom))]">

@@ -1943,3 +1943,9 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-editor-card-painel[data-p6-editor-topico="13"] details {
   background-color:var(--card)!important;
 }
+
+/* Smaller evolution text on phones; keep the controls at their current size. */
+@media(max-width:767px){
+ .p6-evolucao-mobile .p6-evolucao-completa-resumo>textarea{font-size:var(--p6-evolucao-mobile-texto-fonte,6px)!important}
+ .p6-resumo-popup .p6-evolucao-completa-resumo>textarea{font-size:6px!important}
+}
