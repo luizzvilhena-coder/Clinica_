@@ -1935,3 +1935,11 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
   color:#24466d!important;
   stroke:#24466d!important;
 }
+
+
+/* Editores do Resumo dos Leitos: Culturas e Pendências usam o mesmo fundo
+   branco/neutro de Avaliação de especialistas. Não altera o card do leito. */
+.p6-editor-card-painel[data-p6-editor-topico="culturas"] details.order-2,
+.p6-editor-card-painel[data-p6-editor-topico="13"] details {
+  background-color:var(--card)!important;
+}
