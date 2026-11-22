@@ -996,7 +996,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const identidadeAtualEditor=identidadeCondutas(numero,setor,s)
   useEffect(()=>{setEditorResumo(null);setEditorAviso('');setEditorSalvando(false)},[identidadeAtualEditor])
   useEffect(()=>{const abrir=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;topico:string;identidade:string;escala?:number}>).detail;if(d?.numero!==numero||d.setor!==setor||d.identidade!==identidadeCondutas(numero,setor,stateRef.current)||somenteLeitura||!['7','8','13','12','10','culturas','11','17'].includes(d.topico))return;setEditorResumo({topico:d.topico,identidade:d.identidade,escala:Math.min(2,Math.max(.3,(d.escala||100)/100))});setEditorAviso('')};window.addEventListener('uti:editar-card-resumo',abrir);return()=>window.removeEventListener('uti:editar-card-resumo',abrir)},[numero,setor,somenteLeitura])
-  const sectionProps = { s, set, update, confirmarSalvamento, hoje, numero, hospital, profissional }
+  const sectionProps = { s, set, update, confirmarSalvamento, hoje, numero, hospital, profissional, bundleAtivo }
   const propsEditorResumo={...sectionProps,update:(fn:(atual:LeitoState)=>LeitoState)=>update(atual=>editorResumo?.identidade===identidadeCondutas(numero,setor,atual)&&!somenteLeitura?fn(atual):atual),set:(patch:Partial<LeitoState>)=>update(atual=>editorResumo?.identidade===identidadeCondutas(numero,setor,atual)&&!somenteLeitura?{...atual,...patch}:atual)}
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
