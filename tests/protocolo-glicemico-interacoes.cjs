@@ -1,0 +1,28 @@
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),ts=require('typescript'),React=require('react');
+const root=path.resolve(__dirname,'..'),compile=s=>ts.transpileModule(s,{compilerOptions:{target:99,module:1,jsx:4}}).outputText;
+const lib={};new Function('exports',compile(fs.readFileSync(root+'/lib/protocolo-glicemico.ts','utf8')))(lib);
+const values=[];let cursor=0;const hooks={...React,useEffect:()=>{},useState:init=>{const i=cursor++;if(!(i in values))values[i]=typeof init==='function'?init():init;return[values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v}]}};
+const form=Object.fromEntries(['Field','Grid','TextInput','TextArea','Checkbox','Alert','Result'].map(k=>[k,()=>null]));
+const mod={};new Function('exports','require',compile(fs.readFileSync(root+'/components/uti/protocolo-glicemico.tsx','utf8')))(mod,k=>k==='react'?hooks:k==='react-dom'?{createPortal:v=>v}:k==='@/lib/protocolo-glicemico'?lib:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k==='./form'?form:require(k));
+let state={nomeCompleto:'Paciente de teste',prontuario:'TESTE',bundleUtiP6:{plantoes:{},contatos:{}}};
+const walk=(n,f)=>{if(!n||typeof n!=='object')return null;if(f(n))return n;for(const x of[n.props?.children].flat(Infinity)){const y=walk(x,f);if(y)return y}return null};
+const render=()=>{cursor=0;return mod.ProtocoloGlicemico({s:state,update:fn=>{state=fn(state)},profissional:'Teste'})};
+const field=label=>{const n=walk(render(),n=>n.props?.['aria-label']===label);assert.ok(n,label);return n};
+const change=(label,v)=>field(label).props.onChange(v);
+const checkbox=()=>walk(render(),n=>n.type===form.Checkbox&&typeof n.props.children==='string'&&n.props.children.startsWith('Adulto'));
+const save=async()=>{const b=walk(render(),n=>n.type==='button'&&String(n.props.children).match(/^(Iniciar acompanhamento|Registrar glicemia)/));assert.ok(b);b.props.onClick();await Promise.resolve()};
+const text=n=>!n?'':typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(' '):text(n.props?.children);
+(async()=>{
+ checkbox().props.onChange(true);
+ change('Nova glicemia do protocolo','180');change('Concentração de insulina do protocolo','2');change('Vazão em uso antes da glicemia','3');
+ const old=new Date(Date.now()-60*60000).toLocaleString('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(' ','T');
+ field('Data e hora da aferição glicêmica').props.onChange({target:{value:old}});await save();
+ let r=lib.ultimoRegistro(state.bundleUtiP6.glicemico);assert.equal(r.glicemia,180);assert.equal(r.doseConfirmada,6);assert.equal(r.profissional,'Teste');
+ const baseId=r.id,baseSession=state.bundleUtiP6.glicemico.sessaoAtiva;assert.ok(lib.avisoGlicemico(state.bundleUtiP6.glicemico).vencido);
+ const savedValues=values.slice();values.length=0;cursor=0;let aberto=0;const banner=mod.AvisosGlicemicos({estados:{3:state},setor:'UTI',onAbrir:n=>{aberto=n}});assert.match(text(banner),/Leito\s+3/);walk(banner,n=>n.type==='button').props.onClick();assert.equal(aberto,3);values.splice(0,values.length,...savedValues);
+ change('Nova glicemia do protocolo','260');assert.equal(field('Vazão confirmada no protocolo').props.value,'3.75','maior mudança: 25% de 6 UI/h = 1,5 UI/h');
+ change('Vazão confirmada no protocolo','3.5');await save();assert.equal(lib.ultimoRegistro(state.bundleUtiP6.glicemico).id,baseId,'divergência sem justificativa não salva');assert.match(text(render()),/motivo/);
+ change('Justificativa do ajuste glicêmico','Ajuste individual revisto');await save();r=lib.ultimoRegistro(state.bundleUtiP6.glicemico);assert.equal(r.glicemia,260);assert.equal(r.calculo.vazaoSugerida,3.75);assert.equal(r.vazaoConfirmada,3.5);assert.equal(r.doseConfirmada,7);assert.equal(lib.registrosSessao(state.bundleUtiP6.glicemico.sessoes[baseSession]).length,2);
+ const end=walk(render(),n=>n.type==='button'&&n.props.children==='Encerrar acompanhamento');end.props.onClick();assert.equal(lib.avisoGlicemico(state.bundleUtiP6.glicemico),null);assert.equal(lib.registrosSessao(state.bundleUtiP6.glicemico.sessoes[baseSession]).length,2);
+ console.log('OK: registro na interface, aviso com abertura do leito, ajuste confirmado/justificado, histórico e encerramento.');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,3 +1,4 @@
+import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
 export const ITENS_BUNDLE = [
  ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização'],['bundle-dispositivos','Dispositivos'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
@@ -8,7 +9,7 @@ export type ChecagemBundle = { status:StatusBundle; observacao:string; avaliadoE
 export type PlantaoBundle = { dados?:Record<string,string>; checagens?:Partial<Record<ItemBundle,ChecagemBundle>>; contatoId?:string }
 export type ContatoBundle = { id:string; plantao:string; atualizadoEm:string; profissional:string; status:string; nome:string; vinculo:string; forma:string; horario:string; resumo:string; pendencias:string; motivo:string }
 export type RevisaoDispositivoBundle = { funcionamento?:string; curativo?:string; acao?:string; dataReferencia?:string; intervaloDias?:string; protocolo?:string }
-export type BundleUtiP6 = { plantoes?:Record<string,PlantaoBundle>; contatos?:Record<string,ContatoBundle>; dispositivos?:Record<string,RevisaoDispositivoBundle> }
+export type BundleUtiP6 = { glicemico?:ProtocoloGlicemicoP6; plantoes?:Record<string,PlantaoBundle>; contatos?:Record<string,ContatoBundle>; dispositivos?:Record<string,RevisaoDispositivoBundle> }
 export const usaBundleUti=(setor:string)=>/^UTI(?:\s|$)/.test(setor)
 export function numeroBundle(v:unknown){const s=String(v??'').trim().replace(',','.');return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)?Number(s):NaN}
 function dataValida(s:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const t=Date.parse(s+'T12:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s?t:null}

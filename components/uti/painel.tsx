@@ -1,5 +1,6 @@
 'use client'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
+import { AvisosGlicemicos } from './protocolo-glicemico'
 import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
@@ -1281,6 +1282,7 @@ export function Painel({ setor }: { setor: string }) {
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
+      {usaBundleUti(setor)&&<AvisosGlicemicos estados={estadosLeitos} setor={setor} flutuante={navegador||pesquisaTopicoAberta} onAbrir={n=>{fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>}
       <main className="p6-main mx-auto flex w-full max-w-none flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
