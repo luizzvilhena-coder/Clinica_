@@ -1861,3 +1861,23 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-resumo-popup .p6-resumo-content>.p6-resumo-header>button[aria-label="Leito anterior no resumo"],
  .p6-resumo-popup .p6-resumo-content>.p6-resumo-header>button[aria-label="Próximo leito no resumo"]{font-size:var(--p6-resumo-conteudo-fonte,10px)!important;line-height:1.2!important}
 }
+
+
+/* Sinais vitais no editor aberto pelo Resumo dos tópicos:
+   reproduzir o interior branco do card, sem pintar os dados clínicos de verde.
+   O editor é renderizado em um portal fora de .p6-nextpep-shell, portanto
+   precisa de regras próprias para distinguir rótulos de valores. */
+.p6-editor-card-painel .p6-vital-content,
+.p6-editor-card-painel .p6-historico-controles {
+  background:var(--card)!important;
+}
+.p6-editor-card-painel .p6-vital-card > summary > .p6-vital-title {
+  font-weight:900!important;
+  color:var(--foreground)!important;
+  -webkit-text-stroke:.2px currentColor;
+}
+.p6-editor-card-painel .p6-vital-card > summary > .p6-vital-value {
+  font-weight:400!important;
+  color:var(--muted-foreground)!important;
+  -webkit-text-stroke:0;
+}
