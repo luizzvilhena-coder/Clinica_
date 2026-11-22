@@ -2040,8 +2040,8 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-nextpep-shell button.p6-subtopico-prontuario{text-transform:none!important}
 
 /* Compact, consistent subcards on desktop and tablet. */
-html[data-p6-subcards-amplos] .p6-topics-grid.p6-grupos-mobile {
-  --p6-subcard-altura: 2.75rem;
+html[data-p6-subcards-amplos] {
+  --p6-subcard-altura: 3rem;
   --p6-subcard-espaco: .35rem;
 }
 html:not([data-p6-subcards-amplos]) .p6-bundle-dispositivos-grade > details + details {
@@ -2060,7 +2060,10 @@ html[data-p6-subcards-amplos] .p6-nav-clinica .p6-nav-subtopicos > div > .p6-nav
 html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(details[data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]),
 html[data-p6-subcards-amplos] .p6-editor-card-painel :is(details[data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]) {
   box-sizing: border-box;
-  min-height: 2.75rem !important;
+  height: var(--p6-subcard-altura) !important;
+  min-height: var(--p6-subcard-altura) !important;
+  max-height: var(--p6-subcard-altura) !important;
+  overflow: hidden;
   padding-block: .35rem !important;
 }
 html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile .p6-grade-sinais.p6-vitals-form,
@@ -2068,7 +2071,7 @@ html[data-p6-subcards-amplos] .p6-editor-card-painel .p6-grade-sinais.p6-vitals-
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
 html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details[data-topico-leito][id$="-topico-7"] .p6-grade-sinais > .p6-vital-card[data-p6-subcard-depth] > summary {
-  min-height: 2.75rem !important;
+  min-height: var(--p6-subcard-altura) !important;
   padding-block: .3rem !important;
 }
 html[data-p6-subcards-amplos] :is(.p6-dispositivos-grade,.p6-bundle-dispositivos-grade) {
@@ -2081,4 +2084,20 @@ html[data-p6-subcards-amplos] .p6-dispositivos-categoria,
 html[data-p6-subcards-amplos] .p6-dispositivos-categoria > .grid { display: contents; }
 html[data-p6-subcards-amplos] .p6-dispositivos-categoria-titulo { display: none; }
 html[data-p6-subcards-amplos] .p6-dispositivo-item { grid-column: auto; }
-html[data-p6-subcards-amplos] .p6-dispositivo-item > button { min-height: 2.75rem !important; }
+html[data-p6-subcards-amplos] .p6-dispositivo-item > button {
+  height: var(--p6-subcard-altura) !important;
+  min-height: var(--p6-subcard-altura) !important;
+}
+html[data-p6-subcards-amplos] :is(.p6-nav-subtopicos .p6-nav-card,[data-p6-subcard-depth] > summary) .p6-previa-compacta {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  vertical-align: middle;
+}
+html[data-p6-subcards-amplos] :is(.p6-nav-subtopicos .p6-nav-card,[data-p6-subcard-depth] > summary) .p6-previa-compacta > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
