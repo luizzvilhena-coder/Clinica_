@@ -180,6 +180,44 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       observer.disconnect()
     }
   }, [open, setor])
+  useEffect(() => {
+    if (!open) return
+    const grid = rootRef.current?.querySelector('.p6-topics-grid')
+    if (!grid) return
+
+    const observer = new MutationObserver(mudancas => {
+      let ultimoFechado: Element | undefined
+      for (const mudanca of mudancas) {
+        const card = mudanca.target
+        if (!(card instanceof HTMLElement)) continue
+
+        const fechouDetalhe = mudanca.attributeName === 'open'
+          && card instanceof HTMLDetailsElement && mudanca.oldValue !== null && !card.open
+        const fechouGrupo = mudanca.attributeName === 'data-expandido'
+          && card.matches('.p6-grupo-card') && mudanca.oldValue === 'true' && card.dataset.expandido !== 'true'
+        const fechouProntuario = mudanca.attributeName === 'aria-pressed'
+          && card.matches('.p6-subtopico-prontuario') && mudanca.oldValue === 'true' && card.getAttribute('aria-pressed') !== 'true'
+        if (!fechouDetalhe && !fechouGrupo && !fechouProntuario) continue
+
+        const cabecalho = fechouProntuario
+          ? card
+          : card.querySelector(':scope > summary, :scope > .p6-grupo-cabecalho')
+        if (cabecalho?.getClientRects().length) ultimoFechado = card
+      }
+      if (!ultimoFechado) return
+      grid.closest('.p6-nextpep-shell')?.querySelectorAll('.p6-last-open')
+        .forEach(card => card.classList.remove('p6-last-open'))
+      ultimoFechado.classList.add('p6-last-open')
+    })
+    observer.observe(grid, {
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ['open', 'data-expandido', 'aria-pressed'],
+    })
+    return () => observer.disconnect()
+  }, [open])
+
   const touchStartRef = useRef<{x:number;y:number}|null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [seletorTopicos, setSeletorTopicos] = useState(false)
@@ -1080,28 +1118,16 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
           const grid = evento.currentTarget
-          const marcarCard = (card: Element) => {
-            grid.querySelectorAll('.p6-last-open').forEach(item => item.classList.remove('p6-last-open'))
-            card.classList.add('p6-last-open')
-          }
           const grupo = target.closest<HTMLButtonElement>('button.p6-grupo-cabecalho')
           if (grupo) {
-            const card = grupo.closest('.p6-grupo-card')
-            if (card) marcarCard(card)
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
             posicionarNoLeito(grupo)
             return
           }
-          const botaoProntuario = target.closest('button.p6-subtopico-prontuario')
-          if (botaoProntuario) {
-            marcarCard(botaoProntuario)
-            return
-          }
           const titulo = target.closest<HTMLElement>('summary')
           const topico = titulo?.parentElement
           if (!titulo || !(topico instanceof HTMLDetailsElement)) return
-          marcarCard(topico)
           if (topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })

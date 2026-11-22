@@ -1003,18 +1003,13 @@ export function Painel({ setor }: { setor: string }) {
       }
     }, 180)
   }
-  const marcarTopicoVisual=(id:string,numero=leitoAtivo??leitoSelecionado??1)=>{
+  const marcarTopicoVisual=(id:string)=>{
     setTopicoAtivo(id)
-    const raiz=document.querySelector('.p6-nextpep-shell')
-    raiz?.querySelectorAll('.p6-last-open').forEach(el=>el.classList.remove('p6-last-open'))
-    const card=raiz?.querySelector(`#leito-${numero}-topico-${id}`)
-      ||raiz?.querySelector(`#leito-${numero} [data-grupo-card="${id}"]`)
-    card?.classList.add('p6-last-open')
   }
   useEffect(()=>{
     const aoNavegar=(event:Event)=>{
       const detail=(event as CustomEvent<{numero:number;id:string}>).detail
-      if(detail?.numero&&detail.id)marcarTopicoVisual(detail.id,detail.numero)
+      if(detail?.numero&&detail.id)marcarTopicoVisual(detail.id)
     }
     window.addEventListener('uti:topico-navegado',aoNavegar)
     return()=>window.removeEventListener('uti:topico-navegado',aoNavegar)
@@ -1073,7 +1068,7 @@ export function Painel({ setor }: { setor: string }) {
     setMobileLeitoView('topicos')
     const numero=leitoAlvo??leitoAtivo??leitoSelecionado??1
     if(leitoAtivo!==numero)setLeitoAtivo(numero)
-    marcarTopicoVisual(id,numero)
+    marcarTopicoVisual(id)
     window.setTimeout(()=>{
       const alvo=document.getElementById('leito-'+numero+'-topico-'+id) as HTMLDetailsElement|null
       if(!alvo)return
@@ -1416,12 +1411,12 @@ export function Painel({ setor }: { setor: string }) {
           const idGrupo=grupo?.closest<HTMLElement>('[data-grupo-card]')?.dataset.grupoCard
           if(idGrupo){
             if(grupo?.getAttribute('aria-expanded')==='true')setTopicoAtivo('')
-            else marcarTopicoVisual(idGrupo,leitoAtivo)
+            else marcarTopicoVisual(idGrupo)
             return
           }
           const idTopico=alvo.closest('summary')?.parentElement?.id
           const prefixo=`leito-${leitoAtivo}-topico-`
-          if(idTopico?.startsWith(prefixo))marcarTopicoVisual(idTopico.slice(prefixo.length),leitoAtivo)
+          if(idTopico?.startsWith(prefixo))marcarTopicoVisual(idTopico.slice(prefixo.length))
         }} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden lg:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
