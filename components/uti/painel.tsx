@@ -1,6 +1,6 @@
 'use client'
 import { usePadraoSubcards } from './padrao-subcards'
-import { ITENS_BUNDLE, resumoGlicemia, dispositivosLegadosBundle, usaBundleUti } from '@/lib/bundle-uti'
+import { ITENS_BUNDLE, resumoGlicemia, usaBundleUti } from '@/lib/bundle-uti'
 import { AvisosGlicemicos } from './protocolo-glicemico'
 import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
@@ -284,10 +284,7 @@ function previasNavegacaoP6(s:LeitoState|undefined,id:string,setor:string,planta
    }
    return glic.ultima?[{label:glic.ultima.valor+' mg/dL'}]:[]
   }
-  if(id==='bundle-dispositivos'){
-   const nomes=[...(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado),...dispositivosLegadosBundle(s)]
-   return nomes.filter(d=>d.nome.trim()).map(d=>({label:d.nome}))
-  }
+
  }
  return badgesTopicoSeguroP6(s,id,setor)
 }

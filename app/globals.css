@@ -2070,9 +2070,30 @@ html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
 html[data-p6-subcards-amplos] .p6-editor-card-painel .p6-grade-sinais.p6-vitals-form {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
-html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details[data-topico-leito][id$="-topico-7"] .p6-grade-sinais > .p6-vital-card[data-p6-subcard-depth] > summary {
-  min-height: var(--p6-subcard-altura) !important;
-  padding-block: .45rem !important;
+html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile details[data-topico-leito][id$="-topico-7"] .p6-grade-sinais > .p6-vital-card[data-p6-subcard-depth] > summary,
+html[data-p6-subcards-amplos] .p6-editor-card-painel .p6-vitals-form > .p6-vital-card[data-p6-subcard-depth] > summary {
+  display: grid !important;
+  grid-template-columns: 1.15rem minmax(0, 1fr) !important;
+  grid-template-rows: auto auto;
+  justify-content: stretch !important;
+  align-content: center;
+  text-align: left !important;
+  gap: .15rem .45rem !important;
+  height: auto !important;
+  min-height: 3.5rem !important;
+  max-height: none !important;
+  padding: .35rem .65rem !important;
+  overflow: visible;
+}
+html[data-p6-subcards-amplos] .p6-vitals-form > .p6-vital-card > summary > .p6-vital-value {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-p6-subcards-amplos] .p6-vitals-form > .p6-vital-card > summary > .p6-vital-chevron {
+  display: none;
 }
 html[data-p6-subcards-amplos] :is(.p6-dispositivos-grade,.p6-bundle-dispositivos-grade) {
   display: grid;
@@ -2087,22 +2108,7 @@ html[data-p6-subcards-amplos] .p6-dispositivo-item { grid-column: auto; }
 html[data-p6-subcards-amplos] .p6-dispositivo-item > button {
   min-height: 3rem !important;
 }
-html[data-p6-subcards-amplos] [data-p6-subcard-depth] > summary .p6-previa-compacta {
-  display: inline-flex;
-  max-width: 100%;
-  flex-wrap: nowrap;
-  overflow: hidden;
-  vertical-align: middle;
+/* Keep clinical previews in the sidebar. Vital cards show their readings inline. */
+html[data-p6-subcards-amplos] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile :is(summary,.p6-grupo-cabecalho) [data-p6-previa-copiavel] {
+  display: none !important;
 }
-html[data-p6-subcards-amplos] [data-p6-subcard-depth] > summary .p6-previa-compacta > span {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-html[data-p6-subcards-amplos] .p6-bundle-realizado {
-  display: inline-block; margin-inline-start: .45rem;
-  color: var(--p6-sub-texto); font-size: .8em !important; font-weight: 500 !important;
-}
-html:not([data-p6-subcards-amplos]) .p6-bundle-realizado { display: none; }
