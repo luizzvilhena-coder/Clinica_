@@ -1,4 +1,5 @@
 'use client'
+import { usePadraoSubcards } from './padrao-subcards'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { AvisosGlicemicos } from './protocolo-glicemico'
 import {ApagarLeitosButton} from './apagar-leitos-button'
@@ -289,6 +290,7 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
  return {...dados,evolucoesEstruturadasP6} as LeitoState
 }
 export function Painel({ setor }: { setor: string }) {
+  usePadraoSubcards()
   const premium=usePremium()
   const carrosselRef = useRef<HTMLElement | null>(null)
   const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -684,7 +686,7 @@ export function Painel({ setor }: { setor: string }) {
     const tablet = ipad || (android && !celular) ||
       (!celular && window.matchMedia('(min-width: 640px) and (pointer: coarse)').matches)
     if (tablet) document.documentElement.dataset.p6Dispositivo = 'tablet'
-    setEscala(tablet ? 70 : celular || window.matchMedia('(max-width: 639px)').matches ? 60 :
+    setEscala(tablet ? 70 : celular || window.matchMedia('(max-width: 639px)').matches ? 65 :
       android || window.matchMedia('(max-width: 1023px)').matches ? 80 : 90)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)

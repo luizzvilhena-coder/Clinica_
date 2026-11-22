@@ -1969,3 +1969,39 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-dispositivos-lista .grid>div.rounded-xl:nth-child(even){background:#e0f2fe!important}
 .p6-dispositivos-lista .grid>div.rounded-xl>button{min-height:68px!important}
 .dark .p6-dispositivos-lista .grid>div.rounded-xl:nth-child(even){background:#172554!important}
+
+/* Shared subcard hierarchy, including editors rendered in portals. */
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone="branco"] {
+ --p6-sub-fundo:#fff;--p6-sub-conteudo:#eff6ff;--p6-sub-texto:#111827;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone="azul"] {
+ --p6-sub-fundo:#e0f2fe;--p6-sub-conteudo:#fff;--p6-sub-texto:#111827;
+}
+.dark :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone="branco"] {
+ --p6-sub-fundo:#0f172a;--p6-sub-conteudo:#1e3a5f;--p6-sub-texto:#f8fafc;
+}
+.dark :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone="azul"] {
+ --p6-sub-fundo:#1e3a5f;--p6-sub-conteudo:#0f172a;--p6-sub-texto:#f8fafc;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) details[data-p6-subcard-tone] {
+ background:var(--p6-sub-fundo)!important;border-color:#93c5fd!important;border-radius:.5rem;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone]>summary,
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) button[data-p6-subcard-tone] {
+ background:var(--p6-sub-fundo)!important;color:var(--p6-sub-texto)!important;border-color:#93c5fd!important;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone]:not(.p6-vital-card)>summary,
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) button[data-p6-subcard-tone] {
+ font-size:calc(1rem * var(--p6-fator-fonte,1))!important;font-weight:800!important;line-height:1.35!important;min-height:3.25rem;padding:.75rem!important;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone]:not(.p6-vital-card)>summary :is(span,b,strong,.p6-topic-label) {
+ color:var(--p6-sub-texto)!important;font-weight:800!important;font-size:inherit!important;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-subcard-tone]>:is(div,section,article) {
+ background-color:var(--p6-sub-conteudo)!important;
+}
+:is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) :is(summary,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho):not(.p6-bundle *) svg {
+ color:#000!important;stroke:#000!important;
+}
+.p6-dispositivos-lista .rounded-xl>button strong {color:var(--foreground)!important;font-weight:800!important}
+.p6-dispositivos-lista .rounded-xl>button {min-height:68px!important}
