@@ -1906,3 +1906,12 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
   background-color:var(--card)!important;
   border-color:var(--border)!important;
 }
+
+
+/* Ícones dos subcards de Sinais Vitais no editor do resumo:
+   mesma cor azul original do card do leito, sem alterar títulos, fonte ou layout. */
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-icon,
+.p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-icon svg {
+  color:#24466d!important;
+  stroke:#24466d!important;
+}
