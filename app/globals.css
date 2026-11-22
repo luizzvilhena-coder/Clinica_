@@ -1891,9 +1891,9 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
    Campos de classificação (Normocárdico, Euglicêmico etc.) permanecem neutros. */
 .p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-title,
 .p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-title {
-  font-weight:900!important;
+  font-weight:700!important;
   color:var(--foreground)!important;
-  -webkit-text-stroke:.3px currentColor;
+  -webkit-text-stroke:0!important;
 }
 .p6-nextpep-shell .p6-vitals-form .p6-vital-card > summary > .p6-vital-value,
 .p6-editor-card-painel .p6-vitals-form .p6-vital-card > summary > .p6-vital-value {
