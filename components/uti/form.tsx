@@ -192,6 +192,7 @@ export function YesNo({
   children,
   pending = false,
   actions,
+  inline = false,
 }: {
   label: string
   value: boolean
@@ -199,22 +200,23 @@ export function YesNo({
   children?: ReactNode
   pending?: boolean
   actions?: ReactNode
+  inline?: boolean
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true)
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
+    <div className={inline?"flex flex-row items-end gap-2 rounded-md border border-border/60 p-2 [&>*]:min-w-0":"flex flex-col gap-2 rounded-md border border-border/60 p-2"}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0">
           <Segmented pending={pending} label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
-        {value && children ? (
+        {!inline && value && children ? (
           <button type="button" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen} className="mb-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card" aria-label={detailsOpen ? 'Recolher detalhes' : 'Expandir detalhes'}>
             <ChevronDown className={cn('size-4 transition-transform', detailsOpen && 'rotate-180')} />
           </button>
         ) : null}
         {actions&&<div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
-      {value && children && detailsOpen ? <SubBox>{children}</SubBox> : null}
+      {value && children && (inline||detailsOpen) ? inline?<div className="min-w-0 flex-1">{children}</div>:<SubBox>{children}</SubBox> : null}
     </div>
   )
 }

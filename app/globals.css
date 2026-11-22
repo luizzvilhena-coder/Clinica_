@@ -1962,3 +1962,10 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .dark .p6-bundle details:not([data-topico-leito])>summary{border-color:#3b82f6!important;background:#172554!important;color:#eff6ff!important}
 
 .p6-bundle .p6-bundle-conteudo details{background:var(--card)!important;border-color:var(--border)!important;color:var(--foreground)!important}
+
+/* Interior subcards: alternate white/blue, keeping existing geometry. */
+.p6-bundle .p6-bundle-conteudo details:not([data-topico-leito])>summary{min-height:52px!important;padding:12px!important;display:flex;align-items:center}
+.p6-bundle .p6-bundle-conteudo details:nth-of-type(even)>summary{background:var(--card)!important;color:var(--foreground)!important}
+.p6-dispositivos-lista .grid>div.rounded-xl:nth-child(even){background:#e0f2fe!important}
+.p6-dispositivos-lista .grid>div.rounded-xl>button{min-height:68px!important}
+.dark .p6-dispositivos-lista .grid>div.rounded-xl:nth-child(even){background:#172554!important}

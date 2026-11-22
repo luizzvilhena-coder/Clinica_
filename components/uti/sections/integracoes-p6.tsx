@@ -68,7 +68,7 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false}:Secti
  const vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
  return <div className="space-y-2 text-xs">
-  {(part==='all'||part==='dispositivos')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
+  {(part==='all'||part==='dispositivos')&&<div className="p6-dispositivos-lista rounded-lg border border-border p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
   {dispositivosLegadosBundle(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{dispositivosLegadosBundle(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=dispositivosLegadosBundle(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
   <details className="mt-2 rounded border p-2">
    <summary data-p6-import className="cursor-pointer font-semibold">Importar dispositivos</summary>

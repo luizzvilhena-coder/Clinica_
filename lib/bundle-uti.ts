@@ -1,7 +1,7 @@
 import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
 export const ITENS_BUNDLE = [
- ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização'],['bundle-dispositivos','Dispositivos'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
+ ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
 ] as const
 export type ItemBundle = typeof ITENS_BUNDLE[number][0]
 export type StatusBundle = 'pendente'|'realizado'|'nao-indicado'|'contraindicado'
@@ -43,6 +43,7 @@ export function pendenciasBundle(s:LeitoState,chave:string){
   if(id==='bundle-tre')return s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&(!x.tre||x.tre==='Pendente'||x.tre==='Realizado'&&!x.resultadoTre||x.tre==='Não elegível'&&!dados.treMotivo?.trim())
   if(id==='bundle-delirium')return !(s.camIcu||[]).some(r=>chave.startsWith(r.data)&&chave.endsWith(r.turno))
   if(id==='bundle-dispositivos')return dispositivosLegadosBundle(s).length>0||(x.dispositivos||[]).some(r=>!r.retirado&&!r.revisao)
+  if(id==='21')return !s.confirmacoes?.atb
   if(id==='bundle-atb')return !!s.atbSim&&(s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'})
   if(id==='bundle-cabeceira')return !s.cabeceiraGraus||!dados.cabeceiraAlvo||!dados.cabeceiraMotivo
   if(id==='bundle-mobilizacao')return !dados.imsAtual||!dados.imsAlvo

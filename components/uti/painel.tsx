@@ -684,7 +684,7 @@ export function Painel({ setor }: { setor: string }) {
     const tablet = ipad || (android && !celular) ||
       (!celular && window.matchMedia('(min-width: 640px) and (pointer: coarse)').matches)
     if (tablet) document.documentElement.dataset.p6Dispositivo = 'tablet'
-    setEscala(tablet ? 70 : celular || window.matchMedia('(max-width: 639px)').matches ? 70 :
+    setEscala(tablet ? 70 : celular || window.matchMedia('(max-width: 639px)').matches ? 60 :
       android || window.matchMedia('(max-width: 1023px)').matches ? 80 : 90)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
