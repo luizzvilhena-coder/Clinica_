@@ -13,6 +13,7 @@ import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
+import {lerPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {prepararAtualizacaoImportacao,type ModoAtualizacaoImportacao} from '@/lib/atualizacao-importacao'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
 import {divergenciasIdentidadeImportacao,conferirRevisaoIdentidade} from '@/lib/revisao-identidade-importacao'
@@ -278,14 +279,19 @@ function currentValue(s:LeitoState, key:string) {
   if (key==='desfechoP6') return [s.desfecho?.tipo,s.desfecho?.data,s.desfecho?.observacoes].filter(Boolean).join(' · ')
   return String(st[key]??'')
 }
-function mergeAtbs(list:Atb[], raw:string, data?:string) {
+function mergeAtbs(list:Atb[], raw:string, data?:string, unicoPorNome=false) {
   const lower=raw.toLocaleLowerCase('pt-BR')
   const hits=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).flatMap(name=>{const at=lower.indexOf(name.toLocaleLowerCase('pt-BR'));return at<0?[]:[{name,at}] }).sort((a,b)=>a.at-b.at)
   const starts=hits.filter((item,index)=>hits.findIndex(other=>other.at===item.at)===index)
   const candidates=starts.length>1?starts.map((item,index)=>raw.slice(item.at,starts[index+1]?.at??raw.length).trim()).filter(Boolean):raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
   const added=candidates.map(x=>formatAtb(x,data))
   const out=[...list.filter(x=>x.nome)]
-  for(const item of added)if(!out.some(old=>norm(old.nome)===norm(item.nome)&&old.data===item.data))out.push(item)
+  for(const item of added){
+    const base=(nome:string)=>norm(nome.split(' — ')[0])
+    const index=out.findIndex(old=>unicoPorNome?base(old.nome)===base(item.nome):norm(old.nome)===norm(item.nome)&&old.data===item.data)
+    if(index<0)out.push(item)
+    else if(unicoPorNome&&item.data&&!out[index].data)out[index]={...out[index],data:item.data}
+  }
   return out.length?out:[{nome:'',data:'',conc:'',vazao:''}]
 }
 function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[],confirmadas:ReadonlySet<string>=new Set()) {
@@ -346,7 +352,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
     }
     if (key==='atbAtualP6'||key==='atbPrevioP6') {
       if(/^(?:[-—–]|nenhum|nenhuma|nao|sem(?: antibioticos?)?)$/i.test(norm(value))){if(key==='atbAtualP6')next.atbSim=false;else next.atbPrevSim=false;continue}
-      if(key==='atbAtualP6') next.atbs=mergeAtbs(next.atbs||[],value,date)
+      if(key==='atbAtualP6') next.atbs=mergeAtbs(next.atbs||[],value,date,true)
       else next.atbsPrev=mergeAtbs(next.atbsPrev||[],value,date)
       if(key==='atbAtualP6')next.atbSim=true;else next.atbPrevSim=true
       continue
@@ -430,7 +436,8 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
       continue
     }
     if (key==='prescManualP6') {
-      const items=row.origem==='planilha'?[value]:value.split(/[\n]+/).map(x=>x.trim()).filter(Boolean)
+      const leituraOrdem=lerPrescricaoTexto(value)
+      const items=row.origem==='planilha'||leituraOrdem.itens.length<=1?[value]:leituraOrdem.itens.map(x=>x.original)
       const manuais:string[]=[]
       for(const texto of items){const atual=aplicarOrdemBundle(next,texto);Object.assign(next,atual.estado);if(atual.manterNaPrescricao)manuais.push(texto)}
       const atuais=(next.prescManual||[]).filter(Boolean)

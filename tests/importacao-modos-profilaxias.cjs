@@ -4,7 +4,7 @@ const source=fs.readFileSync('components/uti/importar-prontuario-p6.tsx','utf8')
 for(const n of ast.statements){if(ts.isFunctionDeclaration(n)&&n.name)functions[n.name.text]=n.getText(ast);if(ts.isVariableStatement(n))for(const d of n.declarationList.declarations)constants[d.name.getText(ast)]=d.initializer?.getText(ast)}
 const nomes=['norm','novoId','isoDate','textDate','formatAtb','mergeAtbs','appendText','applyRows'];
 const bundle=load('lib/importacao-bundle-prescricao.ts');
-const scope={aplicarOrdemBundle:bundle.aplicarOrdemBundle,reconhecerOrdemBundle:bundle.reconhecerOrdemBundle,ANTIBIOTICOS:uti.ANTIBIOTICOS,nomeProfilaxiaAtual:uti.nomeProfilaxiaAtual,aplicarProfilaxiasPrescritas,aplicarComplementoClinico:load('lib/importacao-clinica.ts').aplicarComplementoClinico,formatarTextoImportado:load('lib/formatar-texto-importado.ts').formatarTextoImportado,mesclarLaboratorioDatado:load('lib/admissao-rapida.ts').mesclarLaboratorioDatado};
+const scope={lerPrescricaoTexto:load('lib/importar-prescricao-texto.ts').lerPrescricaoTexto,aplicarOrdemBundle:bundle.aplicarOrdemBundle,reconhecerOrdemBundle:bundle.reconhecerOrdemBundle,ANTIBIOTICOS:uti.ANTIBIOTICOS,nomeProfilaxiaAtual:uti.nomeProfilaxiaAtual,aplicarProfilaxiasPrescritas,aplicarComplementoClinico:load('lib/importacao-clinica.ts').aplicarComplementoClinico,formatarTextoImportado:load('lib/formatar-texto-importado.ts').formatarTextoImportado,mesclarLaboratorioDatado:load('lib/admissao-rapida.ts').mesclarLaboratorioDatado};
 const body=nomes.map(n=>functions[n]).join('\n')+'\nconst CAMPOS_TEXTO='+constants.CAMPOS_TEXTO+';const DATE_TARGETS='+constants.DATE_TARGETS+';const KEYS=new Set([...Object.keys(createLeito()),"hdaP6","evolucaoRascunhoP6"]);return applyRows';
 scope.createLeito=uti.createLeito;
 const apply=new Function(...Object.keys(scope),ts.transpileModule(body,{compilerOptions:{target:99}}).outputText)(...Object.values(scope));
@@ -20,6 +20,9 @@ const sufixo=apply({...antigo,hdaP6:'TEXTO ANTIGO\n\nHDA NOVA'},[campo('hdaP6','
 assert.equal(JSON.stringify(antigo),original,'o estado de entrada não é alterado');
 const depois=apply(prepararAtualizacaoImportacao(parcial,[campo('prescManualP6','DIPIRONA 1 G EV')],'campos',new Set(['prescManualP6'])),[campo('prescManualP6','DIPIRONA 1 G EV')]);
 assert.ok(depois.prescManual.includes('OMEPRAZOL 40 MG EV 24/24H'),'o próximo bloco não limpa o primeiro');
+const integrado=apply({...antigo,atbs:[],atbSim:false},[campo('prescManualP6','CEFTRIAXONA 2G EV 24/24H'),campo('atbAtualP6','CEFTRIAXONA 2G EV',{data:'2026-11-22'})]);
+assert.equal(integrado.atbs.filter(x=>x.nome.startsWith('Ceftriaxona')).length,1,'ATB na prescrição e no tópico não duplica');
+assert.ok(integrado.prescManual.some(x=>x.includes('CEFTRIAXONA 2G')),'prescrição integral do ATB preservada');
 const novo=[campo('nomeCompleto','NOVO PACIENTE'),campo('prescManualP6','HEPARINA SÓDICA 5000 UI SC 8/8H')],total=apply(prepararAtualizacaoImportacao(antigo,novo,'tudo'),novo);
 assert.equal(total.nomeCompleto,'NOVO PACIENTE');assert.equal(total.alergias,'');assert.equal(total.hdaP6||'','');assert.equal(total.vmParams,'');assert.equal((total.labHistory||[]).length,0);assert.ok(!total.prescManual.includes('MEDICAÇÃO ANTIGA'));assert.equal(total.tevSim,true);assert.equal(uti.nomeProfilaxiaAtual(total.tevTxt,'tev'),'Heparina não fracionada');assert.equal(total.lamgSim,false);
 assert.equal(prepararAtualizacaoImportacao(antigo,[],'tudo'),antigo,'importação vazia não apaga o leito');assert.equal(prepararAtualizacaoImportacao(antigo,[campo('semDestino','Bloco sem destino')],'tudo'),antigo);
