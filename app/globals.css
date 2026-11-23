@@ -2720,11 +2720,26 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
     proportions unchanged while reclaiming 5% of the top and bottom space. */
  @media (min-width:768px) and (max-width:1023px) {
   .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
-  > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card]
+  > :is(details[data-topico-leito],.p6-grupo-card)
   > :is(summary,.p6-grupo-cabecalho) {
    min-height: 3.15rem !important;
    padding-block: .95rem !important;
   }
+ }
+}
+
+@layer p6-central-padrao {
+ /* Explicit tablet device selector keeps the same compact spacing even when
+    the responsive preview is wider than the media-query breakpoint. */
+ html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+ > :is(details[data-topico-leito],.p6-grupo-card)
+ > :is(summary,.p6-grupo-cabecalho) {
+  min-height: 3.15rem !important;
+  padding-block: .95rem !important;
+ }
+ html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card {
+  min-height: 3.28rem !important;
+  padding-block: .38rem !important;
  }
 }
 
