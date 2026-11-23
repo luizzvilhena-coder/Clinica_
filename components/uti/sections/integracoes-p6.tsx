@@ -52,7 +52,9 @@ export function IconeDispositivo({nome}:{nome:string}){
 function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="mt-1 text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
-export function IntegracoesP6({s,set,update,hoje,part='all',simples=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean}){
+export function IntegracoesP6({s,set,update,hoje,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
+ const CaixaAtb=atbDireto?'section':'details'
+
  const x:Extra=s.p6Integracoes||{}
  const patch=(p:Partial<Extra>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,...p}}))
   const [grupo,setGrupo]=useState('Cateteres e acessos vasculares')
@@ -135,7 +137,7 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false}:Secti
  {vmi&&<><Escolha nome="Avaliação para TRE" valor={x.tre||''} opcoes={['Pendente','Elegível / programado','Realizado','Não elegível']} onChange={v=>patch({tre:v})}/>{x.tre==='Realizado'&&<Escolha nome="Resultado TRE" valor={x.resultadoTre||''} opcoes={['Tolerado','Não tolerado','Tolerado — extubado']} onChange={v=>patch({resultadoTre:v,viaAereaPosTre:v==='Tolerado — extubado'?'Foi extubado':x.viaAereaPosTre==='Foi extubado'?'':x.viaAereaPosTre})}/>}
  <div className="col-span-2"><Escolha nome="Situação da via aérea após TRE" valor={x.viaAereaPosTre||''} opcoes={['Permanece intubado','Foi extubado']} onChange={v=>patch({viaAereaPosTre:v})}/></div></>}
  </div><p className="mt-1 text-[10px] text-muted-foreground">TRE elegível ou tolerado não registra extubação automaticamente.</p></details>} 
-{(part==='all'||part==='atb')&&<details className="rounded-lg border-2 border-red-500/70 bg-red-50/80 p-3 dark:bg-red-950/30"><summary className="cursor-pointer text-base font-extrabold leading-7 text-red-900 dark:text-red-200">Reavaliação de antibióticos · {atbs.length} em uso</summary>
+{(part==='all'||part==='atb')&&<CaixaAtb className="rounded-lg border-2 border-red-500/70 bg-red-50/80 p-3 dark:bg-red-950/30">{!atbDireto&&<summary className="cursor-pointer text-base font-extrabold leading-7 text-red-900 dark:text-red-200">Reavaliação de antibióticos · {atbs.length} em uso</summary>}
  <div className="mt-2 space-y-2">{atbs.map((a,i)=>{const key=a.nome+'-'+a.data+'-'+i;const rev=x.atbRevisoes?.[key]||{culturas:'',conduta:'',duracao:'',renal:'',justificativa:''};const save=(p:Partial<typeof rev>)=>patch({atbRevisoes:{...x.atbRevisoes,[key]:{...rev,...p}}});const dias=diffDays(a.data,hoje);return <div key={key} className="rounded border border-border p-2">
  <strong>{a.nome}</strong><span className="ml-2 text-[10px] text-muted-foreground">Início {a.data||'—'} · {dias===null?'sem data':dias+' dias'}</span>
  {dias!==null&&dias>=2&&<p className="text-[10px] font-semibold">Revisão de 48–72h indicada</p>}
@@ -146,7 +148,7 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false}:Secti
  <Campo nome="Duração planejada (dias)" type="number" valor={rev.duracao} onChange={v=>save({duracao:v})}/>
  <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
  </div><p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
- </div>})}</div></details>}
+ </div>})}</div></CaixaAtb>}
 
  </div>
 }

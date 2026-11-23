@@ -19,6 +19,7 @@ import { escoresNumericos, type EscoreNumerico } from './escores-numericos'
 
 import { escoresComplementares, framingham } from './escores-complementares'
 import { criteriosComplementares, pan } from './criterios-complementares'
+import { criteriosUti } from './criterios-uti'
 
 const rockallClinico = [
   opcoes('idade','Idade',['<60 anos','60–79 anos','≥80 anos']),
@@ -269,7 +270,7 @@ const escores: Instrumento[] = [
     ['HEART','TIMI UA/NSTEMI','Wells TEP','PESI completo','sPESI','PERC','Hunt-Hess','PPS — faixa funcional'].includes(score.name)),
 ]
 type Instrumento = ScoreDef | Regra | EscoreNumerico
-const criterios = [...criteriosAdicionais, ...regras, hepatiteAutoimune, triagemSono, ...criteriosPlantao, ...criteriosComplementares, pan]
+const criterios = [...criteriosAdicionais, ...regras, hepatiteAutoimune, triagemSono, ...criteriosPlantao, ...criteriosComplementares, pan, ...criteriosUti]
 const nomeLight = 'Derrame pleural · critérios de Light'
 const normalizar = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const termos = (texto: string) => normalizar(texto).replace(/\bii\b/g, '2').match(/[a-z0-9]+/g) ?? []
@@ -292,7 +293,7 @@ const contextos = [
 function FonteInstrumento({ fonte }: { fonte: string }) {
   const doi = fonte.match(/\bdoi:\s*(10\.[0-9]+\/[^\s]+)$/i)?.[1]
   const id = fonte.match(/\bPMID\s+(\d+)/i)?.[1]
-  const url = doi ? 'https://doi.org/' + doi : id ? 'https://pubmed.ncbi.nlm.nih.gov/' + id + '/' : ''
+  const url = doi ? 'https://doi.org/' + doi : id ? 'https://pubmed.ncbi.nlm.nih.gov/' + id + '/' : fonte.match(/https:\/\/[^\s]+/)?.[0] || ''
   return <p className="text-muted-foreground">{url
     ? <a className="underline" href={url} target="_blank" rel="noreferrer">{fonte}</a>
     : fonte}</p>

@@ -67,5 +67,5 @@ assert.equal(lib.planoFluidos({fluidosHoras:'',fluidosAlvoKgDia:'25'},'65').refe
 
 assert.equal(lib.planoFluidos({...plano,fluidosFase:'Expansão necessária / DVA em escalada'},'65').elegivel,false);
 assert.equal(lib.planoFluidos({...plano,fluidosEdemaPulmonar:'Sim'},'65').elegivel,false);
-const restrito=component.RevisaoFluidos({s:{...s,restricaoHidrica:true,limiteHidrico24h:'1000'},dados:{...plano,fluidosHorasPlano:'24'},dado:()=>{},hoje:'2026-11-22'});
-assert.ok(walk(restrito,n=>n.type===form.Alert&&JSON.stringify(n.props.children).includes('supera o limite hídrico')),'restrição registrada gera alerta proporcional ao período planejado');
+
+assert.ok(!walk(render(),n=>n.type===form.Alert),'avisos em caixas removidos a pedido; avaliação clínica permanece como resultado');

@@ -30,3 +30,7 @@ Critérios de alerta renal: https://kdigo.org/wp-content/uploads/2018/02/KDIGO-R
 Referências adicionais verificadas:
 - SSC 2026, avaliação dinâmica e remoção ativa após ressuscitação: https://www.sccm.org/clinical-resources/guidelines/guidelines/surviving-sepsis-campaign-international-guidelines-for-management-of-sepsis-and-septic-shock-2026
 - NICE NG148 1.5.3–1.5.8, diuréticos não tratam IRA em si e sobrecarga refratária demanda avaliação de suporte renal: https://www.nice.org.uk/guidance/ng148/chapter/Recommendations
+
+## Compactação solicitada
+
+Perdas adicionais em duas colunas; marcadores ! vermelhos antes de Perdas adicionais e Complementar avaliação. Referências de peso em três colunas de mesma largura; alvo/outros aportes/reposição na mesma linha em telas com espaço. Textos de ajuda e banners de aviso removidos a pedido; resultados clínicos e cálculos continuam disponíveis, sem alterar prescrição.

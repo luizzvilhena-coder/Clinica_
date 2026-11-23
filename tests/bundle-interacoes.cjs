@@ -21,3 +21,10 @@ const atuais=ids.indexOf('leito-1-topico-21'),revisao=ids.indexOf('leito-1-topic
 assert.equal(grupo.filhos.filter(x=>x.id==='21').length,1);assert.ok(!grupo.filhos.some(x=>x.id==='bundle-atb'),'revisão fica dentro de antibióticos');
 assert.ok(walk(render(),n=>n.props?.etapaDieta==='dieta'));assert.ok(walk(render(),n=>n.props?.etapaDieta==='hidratacao'));const revisaoDieta=walk(render(),n=>n.type==='details'&&walk(n,x=>x.type==='summary'&&[x.props.children].flat().includes('Revisão da dieta')));assert.ok(revisaoDieta);assert.notEqual(revisaoDieta.props.open,true);
 assert.equal(findField('Dose inicial do protocolo [UI/kg/h]').props.value,'0.1');assert.equal(findField('Concentração preparada [UI/mL]').props.value,'1');
+
+const integracoes={};new Function('exports','require',compile(fs.readFileSync(root+'/components/uti/sections/integracoes-p6.tsx','utf8')))(integracoes,k=>k==='react'?{...React,useState:v=>[v,()=>{}]}:k==='lucide-react'?icons:k==='@/lib/bundle-uti'?helper:k==='@/lib/uti'?{diffDays:()=>2,calcTfg:()=>65}:require(k));
+const propsAtb={...props(),s:{...state,atbSim:true,atbs:[{nome:'Ceftriaxona',data:'2026-11-20'}]},part:'atb'};
+assert.ok(walk(integracoes.IntegracoesP6({...propsAtb,atbDireto:true}),n=>n.type==='section'));
+assert.equal(walk(integracoes.IntegracoesP6({...propsAtb,atbDireto:true}),n=>n.type==='details'),null,'revisão direta não exige segundo clique');
+assert.ok(walk(integracoes.IntegracoesP6(propsAtb),n=>n.type==='details'),'comportamento externo preservado');
+console.log('OK: revisão de ATB direta no bundle e recolhível nos demais locais.');

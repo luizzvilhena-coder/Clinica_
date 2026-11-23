@@ -1,6 +1,6 @@
 # Proposta de ampliação dos critérios diagnósticos da UTI
 
-Inventário conferido: 24 itens em critérios diagnósticos no catálogo adulto atual, incluindo Light. Proposta: 48 novos temas, além dos 24 existentes (72 temas se todos forem selecionados). Esta lista é para seleção de temas; ainda não adiciona critérios, cálculos nem diagnósticos automáticos ao aplicativo. Não é uma classificação por prevalência: reúne quadros frequentes e emergências relevantes da UTI.
+Implementação autorizada pelo usuário: 48 novos instrumentos selecionáveis somados aos 24 existentes, totalizando 72 no catálogo diagnóstico adulto. Usam respostas estruturadas, interpretação/classificação e o histórico de avaliações do leito (entradas, resultado e data). Não é uma classificação por prevalência: reúne quadros frequentes e emergências relevantes da UTI. Definições clínicas sem escore validado são identificadas como avaliação de compatibilidade/suspeita, sem inventar pontuação numérica.
 
 ## Renal e distúrbios hidroeletrolíticos
 
@@ -72,7 +72,7 @@ Inventário conferido: 24 itens em critérios diagnósticos no catálogo adulto 
 
 - KDIGO/RIFLE/AKIN classificam lesão renal aguda; não comprovam necrose tubular. O item 3 deve ter avaliação etiológica própria.
 - “Síndrome de Charcot” é ambíguo. Se a intenção era tríade de Charcot da colangite, colangite aguda já existe no catálogo (Tokyo TG18); não foi contada novamente.
-- Alguns temas terão definições clínicas e classificação de gravidade, não um escore numérico validado. A implementação será definida após seleção do usuário.
+- Alguns temas terão definições clínicas e classificação de gravidade, não um escore numérico validado. Todos os 48 foram autorizados e implementados. Cada um informa a fonte e mantém limites diagnósticos na descrição e no resultado.
 
 ## Referências para levantamento dos nomes
 
@@ -84,3 +84,5 @@ Inventário conferido: 24 itens em critérios diagnósticos no catálogo adulto 
 - Neurocritical Care Society, ENLS: https://www.neurocriticalcare.org/NCS-Learning-Center/ENLS/Protocols
 - SCCM, Endocrine Emergencies: https://lms.sccm.org/AssetListing/2025-Multiprofessional-Critical-Care-Review-Adult-Online-148999/Endocrine-Emergencies-23187
 - AAEM, Model of the Clinical Practice of Emergency Medicine: https://www.aaem.org/wp-content/uploads/2023/04/2019EMModel_Website.pdf
+
+Validação: `node tests/criterios-uti.cjs` — inventário de 48 IDs/72 critérios, cenários positivos para cada instrumento e cenários de exclusão/combinação/hierarquia.
