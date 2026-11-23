@@ -29,4 +29,26 @@ assert.ok(nota.itens.every(x=>!/HDA|CONDUTA|EXAME FÍSICO|REAVALIAR EXAMES|RELAT
 assert.equal(lerPrescricaoImportada('HDA: FEZ USO DE OMEPRAZOL 40MG.\nEVOLUÇÃO: SEM QUEIXAS.').itens.length,0);
 assert.equal(lerPrescricaoImportada('PRESCRIÇÃO MÉDICA:\nDIPIRONA 500 MG EV 6/6H\nPENDÊNCIAS: AVALIAÇÃO MÉDICA.').itens.length,1);
 
+
+const sinonimos=[
+ ['TAZOCIN 4,5G EV 6/6H','Piperacilina/Tazobactam'],
+ ['PIPERTAZO 4.5G EV 8/8H','Piperacilina/Tazobactam'],
+ ['PIP/TAZO 4,5G EV','Piperacilina/Tazobactam'],
+ ['VANCO 1G EV 12/12H','Vancomicina'],
+ ['MERO 1G EV 8/8H','Meropenem'],
+ ['ROCEFIN 2G EV 24/24H','Ceftriaxona'],
+ ['CEF 2G EV 24/24H','Ceftriaxona'],
+ ['MAXIPIME 2G EV 8/8H','Cefepime'],
+]
+const {reconhecerOrdemBundle}=load('lib/importacao-bundle-prescricao.ts')
+for(const [linha,nome] of sinonimos){
+ const resultado=lerPrescricaoImportada('PRESCRIÇÃO:\n'+linha+'\nCONDUTA: ACOMPANHAR.')
+ assert.equal(resultado.itens.length,1,'alias reconhecido como item: '+linha)
+ assert.equal(reconhecerOrdemBundle(resultado.itens[0].texto)?.nome,nome,'alias direcionado para ATB atual: '+linha)
+}
+assert.equal(reconhecerOrdemBundle('CEFEPIME 2G EV')?.nome,'Cefepime','CEF não intercepta cefepime')
+assert.equal(reconhecerOrdemBundle('CEFAZOLINA 1G EV')?.nome,'Cefazolina','CEF não intercepta cefazolina')
+assert.equal(reconhecerOrdemBundle('HDA: PACIENTE USAVA VANCO')?.tipo,undefined,'nome no histórico não é ordem')
+assert.ok(lerPrescricaoImportada('PRESCRIÇÃO:\nCEF 2G EV').itens[0].revisar,'CEF é abreviatura ambígua: exigir revisão')
+
 console.log('OK: importador de prescrição usa planilha da admissão, conserva insulina/diluição/posologia e não importa notas clínicas como medicamentos.');

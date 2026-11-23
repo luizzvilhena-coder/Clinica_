@@ -1,4 +1,5 @@
-import {ANTIBIOTICOS,prescricaoAuto,type LeitoState} from './uti'
+import {prescricaoAuto,type LeitoState} from './uti'
+import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
 
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
 const limpar=(v:string)=>v.trim().replace(/^\s*(?:(?:\d+[.)-]|[-•])\s*)+/,'').replace(/^\(MAV\)\s*/i,'').trim()
@@ -54,11 +55,8 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
   // 500 mL is the bag presentation, not necessarily the 24-hour volume.
   return {tipo:'hidratacao',via:'venosa',solucao,vazao:vazao(original),volume24h,volumeDose:'',intervalo:''}
  }
- const atb=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).find(nome=>{
-  const chave=normal(nome)
-  return n.startsWith(chave)&&(!n[chave.length]||/[^A-Z]/.test(n[chave.length]))
- })
- return atb?{tipo:'atb',nome:atb,data:inicio(original)}:null
+ const atb=antibioticoNoInicioP6(original)
+ return atb?{tipo:'atb',nome:atb.nome,data:inicio(original)}:null
 }
 function preservarTextoOriginal(estado:LeitoState,texto:string,tipo:'dieta'|'venosa'|'oral_gavagem'):LeitoState{
  const automatico=prescricaoAuto(estado).find(x=>tipo==='dieta'?/^Dieta\b/i.test(x):

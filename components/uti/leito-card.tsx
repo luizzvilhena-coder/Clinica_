@@ -1078,6 +1078,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
   const nomeCabecalho=s.nomeCompleto?.trim()||''
+  const hdCabecalho=(s.diag||'').split(/[\n;|]+/)[0].replace(/^\s*(?:\d+[.)-]|[-•])\s*/,'').trim()
   const idadeInformada=(s.idade||'').trim()
   const idadeCabecalho=idadeInformada
     ? (/anos?\b/i.test(idadeInformada)?idadeInformada:idadeInformada+' anos')
@@ -1124,9 +1125,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           className={cn('p6-cabecalho-compacto grid min-h-[58px] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors',open?'bg-primary/10':'bg-white')}
           aria-label={open?'Recolher '+label:'Abrir '+label}>
           <span data-leito-numero="true" className="flex w-9 shrink-0 items-center justify-center text-2xl font-black tabular-nums text-blue-700 sm:w-11 sm:text-3xl" aria-hidden="true">{rotuloLeitoP6(setor,numero)}</span>
-          <span className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-center">
-            <span className="w-full break-words text-center text-sm font-extrabold leading-tight tracking-wide sm:text-base" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}</span>
-            {idadeCabecalho&&<span className="text-center text-[11px] font-semibold leading-tight sm:text-xs">{idadeCabecalho}</span>}
+          <span className="flex min-w-0 flex-col items-start justify-center gap-0.5 text-left">
+            <span className="w-full break-words text-left text-sm font-extrabold leading-tight tracking-wide sm:text-base" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}</span>
+            {idadeCabecalho&&<span className="w-full text-left text-[11px] font-semibold leading-tight sm:text-xs">{idadeCabecalho}</span>}
+            {hdCabecalho&&<span className="w-full truncate text-left text-[10px] font-normal leading-tight text-slate-600 sm:text-[11px]" title={'Hipótese diagnóstica: '+s.diag}>HD: {hdCabecalho}</span>}
             {syncStatus==='erro'&&<span className="text-[9px] font-bold text-red-700">NÃO SALVO</span>}
           </span>
           <ChevronDown className={cn('size-4 shrink-0 text-blue-700 transition-transform',open&&'rotate-180')} aria-hidden="true"/>

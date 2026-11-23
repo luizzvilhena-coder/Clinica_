@@ -1,7 +1,8 @@
 'use client'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ANTIBIOTICOS, nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
+import { nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
+import {encontrarAntibioticosP6,antibioticoNoInicioP6} from '@/lib/antibioticos-alias-p6'
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
@@ -249,10 +250,9 @@ function sameJson(a:unknown,b:unknown) {
 
 function formatAtb(raw:string, data?:string):Atb {
   const text=raw.trim()
-  const found=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).find(name=>norm(text).includes(norm(name)))
-  const nomeBase=found||text
-  const pos=found?norm(text).indexOf(norm(found)):-1
-  const dose=found&&pos>=0?text.slice(pos+found.length).trim().replace(/^[\s:—–-]+/,''):''
+  const found=antibioticoNoInicioP6(text)||encontrarAntibioticosP6(text)[0]
+  const nomeBase=found?.nome||text
+  const dose=found?text.slice(found.fim).trim().replace(/^[\s:—–-]+/,''):''
   const intervalo=dose.match(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/i)?.[0]?.toUpperCase()||''
   const inicio=data||textDate(text)
   const sufixo=dose.replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
@@ -280,10 +280,9 @@ function currentValue(s:LeitoState, key:string) {
   return String(st[key]??'')
 }
 function mergeAtbs(list:Atb[], raw:string, data?:string, unicoPorNome=false) {
-  const lower=raw.toLocaleLowerCase('pt-BR')
-  const hits=[...ANTIBIOTICOS].sort((a,b)=>b.length-a.length).flatMap(name=>{const at=lower.indexOf(name.toLocaleLowerCase('pt-BR'));return at<0?[]:[{name,at}] }).sort((a,b)=>a.at-b.at)
-  const starts=hits.filter((item,index)=>hits.findIndex(other=>other.at===item.at)===index)
-  const candidates=starts.length>1?starts.map((item,index)=>raw.slice(item.at,starts[index+1]?.at??raw.length).trim()).filter(Boolean):raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+  const hits=encontrarAntibioticosP6(raw)
+  const starts=hits.filter((item,index)=>hits.findIndex(other=>other.indice===item.indice)===index)
+  const candidates=starts.length>1?starts.map((item,index)=>raw.slice(item.indice,starts[index+1]?.indice??raw.length).trim()).filter(Boolean):raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
   const added=candidates.map(x=>formatAtb(x,data))
   const out=[...list.filter(x=>x.nome)]
   for(const item of added){

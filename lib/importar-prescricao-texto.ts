@@ -1,10 +1,11 @@
 import {MEDICAMENTOS} from './uti'
+import {ALIASES_ANTIBIOTICOS_P6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import type {IdentidadeProntuario} from './identidade-prontuario'
 
 export type ItemPrescricaoTexto={id:string;texto:string;original:string;nome:string;via:string;frequencia:string;quantidade:string;diluicao:string;observacoes:string;duplicada:boolean;revisar:boolean}
 export type LeituraPrescricaoTexto={itens:ItemPrescricaoTexto[];naoClassificados:string[];identificacao:IdentidadeProntuario}
 const normal=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
-const nomes=[...MEDICAMENTOS,'Escopolamina','Butilbrometo de escopolamina','Cloreto de sódio','Soro fisiológico','SF 0,9%','SF 0.9%','Ringer','Glicose','Insulina humana regular','Insulina humana NPH','Bromoprida','Água filtrada','Água livre','Água por gavagem','Dieta','Hidratação EV','Hidratação venosa','Oxigenoterapia','Sinais vitais','Glicemia capilar'].map(normal).sort((a,b)=>b.length-a.length)
+const nomes=[...MEDICAMENTOS,...ALIASES_ANTIBIOTICOS_P6.map(([alias])=>alias),'Escopolamina','Butilbrometo de escopolamina','Cloreto de sódio','Soro fisiológico','SF 0,9%','SF 0.9%','Ringer','Glicose','Insulina humana regular','Insulina humana NPH','Bromoprida','Água filtrada','Água livre','Água por gavagem','Dieta','Hidratação EV','Hidratação venosa','Oxigenoterapia','Sinais vitais','Glicemia capilar'].map(normal).sort((a,b)=>b.length-a.length)
 const limparInicio=(s:string)=>s.replace(/^\s*(?:\d+[.)-]\s*|[-•]\s*)/,'').replace(/^\(MAV\)\s*/i,'').trim()
 const continuacao=/^(?:[-•]\s*)?(?:OBS\.?|OBSERVA[CÇ][AÃ]O|DILUI[CÇ][AÃ]O|FREQU[EÊ]NCIA|POSOLOGIA|VIA|APRAZAMENTO|HOR[AÁ]RIO|DOSE|QUANTIDADE)\s*[:：]/i
 function inicio(linha:string){
@@ -43,7 +44,8 @@ export function lerPrescricaoTexto(original:string):LeituraPrescricaoTexto{
   const observacoes=bloco.filter(x=>/(?:OBS\.?|OBSERVA[CÇ][AÃ]O)\s*:/i.test(x)).join('\n')
   const chave=normal(texto),duplicada=vistos.has(chave);vistos.add(chave)
   const alternativas=/\bOU\s+(?:\d+\s*(?:AMP|ML)|GLICOSE)\b/.test(n)
-  return {id:'prescricao-texto-'+index,texto,original,nome:limparInicio(bloco[0]),via,frequencia,quantidade,diluicao,observacoes,duplicada,revisar:duplicada||alternativas}
+  const alias=antibioticoNoInicioP6(bloco[0])
+  return {id:'prescricao-texto-'+index,texto,original,nome:limparInicio(bloco[0]),via,frequencia,quantidade,diluicao,observacoes,duplicada,revisar:duplicada||alternativas||!!alias?.abreviaturaAmbigua}
  })
  return {itens,naoClassificados,identificacao}
 }

@@ -7,7 +7,7 @@ import { separarTiposCulturaImportada } from './culturas-importacao'
 import {lerCelulasPlanilha,type CelulaPlanilha} from './celulas-planilha'
 import {lerPrescricaoTexto} from './importar-prescricao-texto'
 import {reconhecerOrdemBundle} from './importacao-bundle-prescricao'
-import {ANTIBIOTICOS} from './uti'
+import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
 
 export type TrechoRapido = {
   destino: string
@@ -217,7 +217,7 @@ function lerPlanilhaClinica(original:string,ano:number):TrechoRapido[]|null{
   }
   // Standalone antibiotic names paired with dates are the explicit current-ATB
   // columns. Prescription cells with doses remain full prescription items.
-  if(ANTIBIOTICOS.some(n=>norm(n)===norm(valor))&&seguinte&&dataISO(seguinte.valor,ano)){
+  if(somenteNomeAntibioticoP6(valor)&&seguinte&&dataISO(seguinte.valor,ano)){
    add('atbAtualP6',valor,[cell,seguinte],{data:dataISO(seguinte.valor,ano)});continue
   }
   if(exame(valor)){
