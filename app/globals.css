@@ -2651,6 +2651,17 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   padding: 0 !important;
  }
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [hidden] { display: none !important; }
+
+ /* When a topic is open, its title flows directly into the white content.
+    Do not draw a lower divider for any level of topic/subtopic. */
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ :is(details[open] > summary,
+     .p6-grupo-card[data-expandido="true"] > .p6-grupo-cabecalho,
+     .p6-prontuario-secao:has(.p6-prontuario-conteudo) > .p6-subtopico-prontuario) {
+  border-bottom: 0 !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+ }
  :is(button,summary)[data-p6-import]::before {
   display: inline-block;
   vertical-align: middle;
