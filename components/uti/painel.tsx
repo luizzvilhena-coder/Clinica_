@@ -1099,8 +1099,16 @@ export function Painel({ setor }: { setor: string }) {
       if(id==='18'&&subtopico){
         window.dispatchEvent(new CustomEvent('uti:abrir-prontuario-subtopico',{detail:{numero,aba:subtopico}}))
       }
+      // A barra esquerda deve abrir o cartão verdadeiro no centro E levar a
+      // visualização até ele (também quando estiver dentro de um grupo recolhido).
+      pausarAcompanhamentoAte.current=Date.now()+1300
       window.requestAnimationFrame(()=>{
-        window.setTimeout(()=>{if(focarTitulo)alvo.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true});else destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true})},120)
+        window.setTimeout(()=>{
+          if(!alvo.isConnected)return
+          if(focarTitulo)alvo.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+          else destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true})
+          posicionarNoLeito(destino,false)
+        },170)
       })
     },80)
   }
@@ -1413,7 +1421,11 @@ export function Painel({ setor }: { setor: string }) {
               previas={id=>previasNavegacaoP6(estadosLeitos[leitoAtivo],id,setor,hoje+':'+plantao.turno)}
               abrir={id=>abrirTopicoLateral(id,undefined,true)}
               alternarGrupo={id=>{
-                document.querySelector<HTMLButtonElement>(`#leito-${leitoAtivo} [data-grupo-card="${id}"] > .p6-grupo-cabecalho`)?.click()
+                const titulo=document.querySelector<HTMLButtonElement>(`#leito-${leitoAtivo} [data-grupo-card="${id}"] > .p6-grupo-cabecalho`)
+                if(!titulo)return
+                titulo.click()
+                pausarAcompanhamentoAte.current=Date.now()+1300
+                window.setTimeout(()=>{if(titulo.isConnected)posicionarNoLeito(titulo,false)},180)
               }}/>
           </aside>}
 
