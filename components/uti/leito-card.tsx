@@ -654,6 +654,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return()=>window.clearTimeout(timer)
   },[numero,s,savedAt])
   const clear = useCallback(async () => {
+    if(somenteLeitura)return
     sincronizarCamposTexto()
     if(limpandoRef.current)return
     if(!stateRef.current.nomeCompleto?.trim()){setLimpezaAviso('Informe o nome completo antes de limpar o leito.');return}
@@ -695,10 +696,11 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       limpandoRef.current=false
       setLimpando(false)
     }
-  },[numero,hospital,hoje,turno,sincronizarLeito,receberSnapshot,setor])
+  },[numero,hospital,hoje,turno,sincronizarLeito,receberSnapshot,setor,somenteLeitura])
 
   const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
-    if(limpandoRef.current)return
+    // Read-only mode keeps navigation available while blocking all mutations.
+    if(somenteLeitura||limpandoRef.current)return
     setLimpezaAviso('')
     // A alteração permanece recuperável mesmo ao trocar de preview.
     const atualizado=reconcileProblems(stateRef.current,fn(stateRef.current))
@@ -710,7 +712,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     dirtyRef.current=true
     editSeqRef.current++
     setSyncStatus('pendente')
-  }, [numero,setor])
+  }, [numero,setor,somenteLeitura])
   const adicionarJustificativa = useCallback((registro: JustificativaSaps3)=>{
     update(dados=>({...dados,saps3Justificativas:[...(dados.saps3Justificativas||[]),registro]}))
   },[update])
@@ -728,6 +730,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return()=>window.removeEventListener('uti:salvar-tudo',listener)
   },[numero,confirmarLeitoNoBanco,adicionarJustificativa])
   const confirmarSalvamento = useCallback(async (confere:(dados:LeitoState)=>boolean):Promise<boolean>=>{
+    if(somenteLeitura)return false
     const limite=Date.now()+18000
     while(Date.now()<limite){
       if(dirtyRef.current && !sendingRef.current)await sincronizarLeito()
@@ -741,11 +744,12 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       await new Promise<void>(resolve=>window.setTimeout(resolve,600))
     }
     return false
-  },[numero,sincronizarLeito,setor])
+  },[numero,sincronizarLeito,setor,somenteLeitura])
   useEffect(()=>{const sincronizar=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;identidade:string}>).detail;if(d?.numero===numero&&d.setor===setor&&d.identidade===identidadeCondutas(numero,setor,stateRef.current)&&dirtyRef.current)void sincronizarLeito()};window.addEventListener('uti:sincronizar-resumo',sincronizar);return()=>window.removeEventListener('uti:sincronizar-resumo',sincronizar)},[numero,setor,sincronizarLeito])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
   const iniciarNovoPaciente = async (nomeInformado:string,nascimentoInformado:string,diagnosticoInformado:string) => {
+    if(somenteLeitura)return
     const nome = nomeInformado.trim().toLocaleUpperCase('pt-BR')
     const nascimentoBruto = nascimentoInformado.trim()
     const diagnostico = diagnosticoInformado.trim().toLocaleUpperCase('pt-BR')
@@ -988,6 +992,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     finally{setHistoricoCarregando(false)}
   }
   const confirmarSaps=async(acao:'salvar'|'limpar')=>{
+    if(somenteLeitura)return false
     const dados=stateRef.current
     if(!sapsRequerJustificativa(dados,setor))return true
     const escolha=await perguntarSaps(numero,profissional,acao)
@@ -1002,6 +1007,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return true
   }
   const arquivar=async()=>{
+    if(somenteLeitura)return
     setHistoricoErro('');setHistoricoAviso('')
     if(!s.nomeCompleto?.trim()){setHistoricoErro('Informe o nome completo antes de salvar.');return}
     if(idadeIdentifica && !/^\d{1,3}$/.test(s.idade?.trim()||'')){setHistoricoErro('Informe a idade em anos antes de salvar.');return}
@@ -1018,6 +1024,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     finally{setArquivando(false)}
   }
   const recuperar=async()=>{
+    if(somenteLeitura)return
     if(!historicoId)return
     setHistoricoErro('')
     try{
@@ -1164,9 +1171,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       </h2>
 
       {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} />}
-      <fieldset disabled={somenteLeitura} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
+      <fieldset aria-disabled={somenteLeitura||undefined} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
+          if(somenteLeitura){
+            const control=target.closest('button,input,textarea,select,[contenteditable="true"]')
+            const permitido=target.closest('summary,button.p6-grupo-cabecalho,button.p6-grupo-retrair,button.p6-card-retrair,[data-p6-readonly-nav]')
+            if(control&&!permitido){evento.preventDefault();evento.stopPropagation();return}
+          }
           const grid = evento.currentTarget
           const scrollX = window.scrollX
           const scrollY = window.scrollY
@@ -1191,7 +1203,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             if (card !== topico && !card.contains(topico)) card.open = false
           })
           grid.querySelectorAll('[data-p6-fechar-origem]').forEach(node => node.remove())
-        }} data-grupo-mobile={grupoMobile??undefined} data-topic-columns={topicosColunas} style={{"--p6-topic-count":topicosColunas} as CSSProperties} className={cn("p6-topics-grid p6-grupos-mobile lg:!grid-cols-1 mx-auto grid w-full min-w-0 max-w-none gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
+        }} onChangeCapture={evento=>{if(somenteLeitura){evento.preventDefault();evento.stopPropagation()}}} onInputCapture={evento=>{if(somenteLeitura){evento.preventDefault();evento.stopPropagation()}}} onKeyDownCapture={evento=>{if(somenteLeitura&&!(evento.target as HTMLElement).closest('summary')){evento.preventDefault();evento.stopPropagation()}}} data-grupo-mobile={grupoMobile??undefined} data-topic-columns={topicosColunas} style={{"--p6-topic-count":topicosColunas} as CSSProperties} className={cn("p6-topics-grid p6-grupos-mobile lg:!grid-cols-1 mx-auto grid w-full min-w-0 max-w-none gap-2 pb-3 [&>*]:min-w-0 [&_input]:min-w-0 [&_select]:min-w-0 [&_.grid]:min-w-0 [&>details[open]]:col-span-full [&>details[open]]:row-start-auto",topicosColunas===1?"grid-cols-1 md:grid-cols-1":topicosColunas===3?"grid-cols-1 md:grid-cols-3":topicosColunas===4?"grid-cols-1 md:grid-cols-4":"grid-cols-1 md:grid-cols-2")}>
 
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="exames" data-expandido={grupoMobile==='exames'} style={{'--posicao-topico':41} as CSSProperties}>
             <button type="button" aria-expanded={grupoMobile==='exames'} aria-controls={`leito-${numero}-grupo-exames`}
@@ -1379,7 +1391,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           onClick={() => {
             if (window.confirm(`Salvar paciente no histórico por 60 dias e limpar todos os dados do ${label}?`)) void confirmarSaps('limpar').then(ok=>{if(ok)void clear()})
           }}
-          className="mx-auto flex h-11 w-full items-center justify-center gap-2 rounded-md border-2 border-red-600 bg-red-50 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
+          className={cn("mx-auto flex h-11 w-full items-center justify-center gap-2 rounded-md border-2 border-red-600 bg-red-50 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60",somenteLeitura&&"hidden")}
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           {limpando?'Limpando…':'Limpar leito'}
