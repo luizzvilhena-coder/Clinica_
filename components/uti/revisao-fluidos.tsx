@@ -1,6 +1,7 @@
 'use client'
 import type { LeitoState } from '@/lib/uti'
 import { calcularRevisaoFluidos, dadosFluidosComProntuario, dadosParaCalculoFluidos, entradasFluidos, laboratorioFluidos, planoFluidos, somarEntradasFluidos } from '@/lib/revisao-fluidos'
+import { ArrowRight } from 'lucide-react'
 import { Field, Grid, TextInput, TextArea, SelectInput, Checkbox } from './form'
 const causas=['Febre / sudorese','Taquipneia','Perdas gastrointestinais / drenos','Outras perdas','Sem aumento identificado','Não avaliadas']
 export function RevisaoFluidos({s,dados,dado,hoje}:{s:LeitoState;dados:Record<string,string>;dado:(k:string,v:string)=>void;hoje:string}){
@@ -13,7 +14,7 @@ export function RevisaoFluidos({s,dados,dado,hoje}:{s:LeitoState;dados:Record<st
  const perdas=(dados.fluidosPerdas||'').split('|').filter(Boolean)
  const marcar=(v:string,on:boolean)=>{const exclusivas=['Sem aumento identificado','Não avaliadas'];dado('fluidosPerdas',(on?exclusivas.includes(v)?[v]:[...perdas.filter(x=>!exclusivas.includes(x)),v]:perdas.filter(x=>x!==v)).join('|'))}
  const botao='rounded-md border border-primary/30 bg-background px-3 py-2 text-foreground'
- return <details><summary><span className="p6-bundle-alerta" aria-hidden="true">!</span>Revisão da hidratação</summary><div className="space-y-3 p-2">
+ return <details><summary><ArrowRight aria-hidden="true" className="p6-bundle-seta size-4 shrink-0 text-blue-600"/><span className="p6-bundle-alerta" aria-hidden="true">!</span>Revisão da hidratação</summary><div className="space-y-3 p-2">
  <div className="rounded-md border bg-blue-50 p-2 dark:bg-blue-950/30"><b>Peso do paciente: {s.peso||'—'} kg</b>{s.restricaoHidrica&&<p>Restrição registrada: {s.limiteHidrico24h||'—'} mL/24h.</p>}{s.metaBalanco24h&&<p>Meta de balanço registrada: {s.metaBalanco24h} mL/24h.</p>}</div>
  <div className="space-y-2 rounded-md border bg-background p-2"><b>Controles do período</b>
  <Grid>{numero('Período avaliado [h]','fluidosHoras')}{numero('Diurese [mL]','fluidosDiurese')}</Grid>

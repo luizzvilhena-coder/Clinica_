@@ -120,26 +120,50 @@ function cabecalhoDoItem(item: Element | null): HTMLElement | null {
   return item.querySelector<HTMLElement>(':scope > summary, :scope > .p6-grupo-cabecalho')
 }
 
+function ordemVisualDoTopico(item: Element): number {
+  const valorAtributo = item.getAttribute('data-posicao-topico')
+  const atributo = valorAtributo === null ? NaN : Number(valorAtributo)
+  if (Number.isFinite(atributo)) return atributo
+  const valorEstilo = getComputedStyle(item).getPropertyValue('--posicao-topico').trim()
+  const estilo = valorEstilo ? Number(valorEstilo) : NaN
+  return Number.isFinite(estilo) ? estilo : Number.MAX_SAFE_INTEGER
+}
+
 function contextoAnteriorDoTopico(alvo: HTMLElement): HTMLElement | null {
   const item = alvo.matches('summary,.p6-grupo-cabecalho')
     ? alvo.parentElement
     : alvo
   if (!item) return null
-  let anterior = item.previousElementSibling
-  while (anterior) {
-    const titulo = cabecalhoDoItem(anterior)
-    if (titulo?.getClientRects().length) return titulo
-    anterior = anterior.previousElementSibling
+  const estaNoGridPrincipal = item.parentElement?.classList.contains('p6-grupos-mobile')
+  if (!estaNoGridPrincipal) {
+    let anterior = item.previousElementSibling
+    while (anterior) {
+      const titulo = cabecalhoDoItem(anterior)
+      if (titulo?.getClientRects().length) return titulo
+      anterior = anterior.previousElementSibling
+    }
   }
   const grupo = item.parentElement?.closest<HTMLElement>('.p6-grupo-card')
   if (grupo) {
-    let grupoAnterior = grupo.previousElementSibling
-    while (grupoAnterior) {
-      const titulo = cabecalhoDoItem(grupoAnterior)
-      if (titulo?.getClientRects().length) return titulo
-      grupoAnterior = grupoAnterior.previousElementSibling
-    }
+    const grid = grupo.parentElement?.closest<HTMLElement>('.p6-grupos-mobile')
+    const grupoAnterior = grid
+      ? Array.from(grid.children)
+        .filter(elemento => elemento !== grupo && ordemVisualDoTopico(elemento) < ordemVisualDoTopico(grupo))
+        .sort((a,b) => ordemVisualDoTopico(b) - ordemVisualDoTopico(a))[0]
+      : null
+    const tituloAnterior = cabecalhoDoItem(grupoAnterior || null)
+    if (tituloAnterior?.getClientRects().length) return tituloAnterior
     return cabecalhoDoItem(grupo)
+  }
+  if (estaNoGridPrincipal) {
+    const grid = item.parentElement
+    const anterior = grid
+      ? Array.from(grid.children)
+        .filter(elemento => elemento !== item && ordemVisualDoTopico(elemento) < ordemVisualDoTopico(item))
+        .sort((a,b) => ordemVisualDoTopico(b) - ordemVisualDoTopico(a))[0]
+      : null
+    const titulo = cabecalhoDoItem(anterior || null)
+    if (titulo?.getClientRects().length) return titulo
   }
   return null
 }
