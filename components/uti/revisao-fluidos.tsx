@@ -1,5 +1,4 @@
 'use client'
-import { CircleAlert } from 'lucide-react'
 import type { LeitoState } from '@/lib/uti'
 import { calcularRevisaoFluidos, dadosFluidosComProntuario, laboratorioFluidos, planoFluidos } from '@/lib/revisao-fluidos'
 import { Field, Grid, TextInput, TextArea, SelectInput, Alert, Checkbox } from './form'
@@ -11,7 +10,7 @@ export function RevisaoFluidos({s,dados,dado,hoje}:{s:LeitoState;dados:Record<st
  const escolha=(label:string,key:string,options:string[])=><Field label={label}><SelectInput placeholder="Selecionar" value={dados[key]||''} onChange={v=>dado(key,v)} options={options}/></Field>
  const perdas=(dados.fluidosPerdas||'').split('|').filter(Boolean)
  const marcar=(v:string,on:boolean)=>{const exclusivas=['Sem aumento identificado','Não avaliadas'];dado('fluidosPerdas',(on?exclusivas.includes(v)?[v]:[...perdas.filter(x=>!exclusivas.includes(x)),v]:perdas.filter(x=>x!==v)).join('|'))}
- return <details><summary><CircleAlert aria-hidden="true" className="p6-bundle-alerta size-4 shrink-0"/>Revisão da hidratação</summary><div className="space-y-2 p-2">
+ return <details><summary><span className="p6-bundle-alerta" aria-hidden="true">!</span>Revisão da hidratação</summary><div className="space-y-2 p-2">
  <p>Peso registrado: {s.peso||'—'} kg · ingesta 24h: {s.ingestaHidrica24h||'—'} mL · BH registrado: {s.balanco||'—'} mL.</p>
  <p>Diurese e período abaixo usam os registros do suporte intensivo até você editar estes campos. Entradas e perdas devem corresponder ao mesmo período.</p>
  {s.febreSim&&<Alert tone="warning">Febre registrada · temperatura {s.temp||'não informada'}. Rever perdas insensíveis e evolução clínica.</Alert>}

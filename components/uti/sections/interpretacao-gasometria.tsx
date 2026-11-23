@@ -1,0 +1,49 @@
+'use client'
+import { useState } from 'react'
+import { analisarAcidoBase, type EntradaAcidoBase } from '@/lib/acidobasico'
+import type { MedidasGasometria } from '@/lib/gasometria'
+
+const campos: [keyof EntradaAcidoBase, string][] = [
+  ['ph', 'pH'], ['pco2', 'PaCO₂ (mmHg)'], ['hco3', 'HCO₃⁻ atual (mmol/L)'],
+  ['be', 'Excesso de bases (mmol/L)'], ['sodio', 'Sódio (mmol/L)'], ['cloro', 'Cloro (mmol/L)'],
+  ['albumina', 'Albumina (g/dL)'], ['co2Total', 'CO₂ total sérico (mmol/L)'],
+  ['limiteGap', 'Limite superior do ânion gap (mmol/L)'], ['limiteCloro', 'Limite superior do cloro (mmol/L)'],
+]
+const vazio: EntradaAcidoBase = {
+  ph:'', pco2:'', hco3:'', be:'', sodio:'', cloro:'', albumina:'', co2Total:'', limiteGap:'', limiteCloro:'',
+}
+
+export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }) {
+  const [entrada, setEntrada] = useState(vazio)
+  const [resultado, setResultado] = useState<ReturnType<typeof analisarAcidoBase> | null>(null)
+  return <section className="space-y-2 rounded border border-primary/30 p-3" aria-label="Interpretação ácido-base">
+    <b>Interpretação ácido-base arterial</b>
+    <p className="text-xs">Use pH, PaCO₂ e HCO₃⁻ da mesma gasometria arterial. Para o gap, informe sódio e cloro da mesma avaliação. O CO₂ total sérico é preferível para esse cálculo.</p>
+    {atual && <button type="button" className="rounded border px-2 py-1.5 text-xs" onClick={() => {
+      const {ph,pco2,hco3,be}=atual
+      setEntrada({...vazio,ph,pco2,hco3,be})
+      setResultado(null)
+    }}>Usar gasometria arterial atual</button>}
+    <div className="grid grid-cols-2 gap-2">
+      {campos.map(([chave, titulo]) => <label className="min-w-0 text-xs font-semibold" key={chave}>
+        {titulo}
+        <input inputMode="decimal" className="mt-1 block w-full min-w-0 rounded border bg-card p-2"
+          value={entrada[chave]} onChange={evento => {
+            setEntrada({...entrada,[chave]:evento.target.value})
+            setResultado(null)
+          }} />
+      </label>)}
+    </div>
+    <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground"
+      onClick={() => setResultado(analisarAcidoBase(entrada))}>Ver interpretação</button>
+    {resultado && <div role="status" className="space-y-2 rounded border bg-muted/30 p-2 text-sm">
+      {'erro' in resultado ? <p>{resultado.erro}</p> : <>
+        <strong>{resultado.estado} · {resultado.padrao}</strong>
+        <ul className="list-disc space-y-1 pl-5">
+          {[...resultado.calculos,...resultado.notas].map(nota=><li key={nota}>{nota}</li>)}
+        </ul>
+        <p className="text-xs">Valores esperados representam compensação fisiológica. Confirme a interpretação no contexto da coleta e do paciente.</p>
+      </>}
+    </div>}
+  </section>
+}

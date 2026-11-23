@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { InterpretacaoGasometria } from './interpretacao-gasometria'
 import { atualizarGasometrias, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, separarGasometrias, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
 import type { SectionProps } from '../types'
 
@@ -83,6 +84,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       <p>{CAMPOS_GASOMETRIA.filter(([k])=>s.gaso[k]).map(([k,label])=>label+' '+s.gaso[k]).join(' · ')}</p>
       <p>{interpretarGasometria({tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso})}</p>
     </div>}
+    <InterpretacaoGasometria key={JSON.stringify([s.prontuario,s.nomeCompleto,s.dataNascimento,s.admissaoHospital])} atual={s.gasometriaAtualP6?.tipo==='arterial'?s.gaso:undefined}/>
     <label className="block text-sm font-semibold">Laudo ou valores de gasometria
       <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={4} value={texto} onChange={e=>{setTexto(e.target.value);setRevisao([]);setAviso('')}}
         placeholder="Gasometria arterial (16/11): pH 7,40 | PCO₂ 40 | HCO₃⁻ 24"/>

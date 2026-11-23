@@ -2204,21 +2204,45 @@ html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card
 .dark .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card) > :is(summary,.p6-grupo-cabecalho) .p6-topic-topline > svg {
   color: #60a5fa !important;
 }
-.p6-nextpep-shell .p6-bundle summary svg.p6-bundle-alerta,
-.p6-editor-card-painel summary svg.p6-bundle-alerta {
-  color: #dc2626 !important;
-  stroke: #dc2626 !important;
-}
 .p6-bundle details.p6-cam-icu[data-p6-subcard-tone] {
   --p6-sub-fundo: var(--card);
 }
-@media(max-width:767px){
-  .p6-especialistas-lista > button:nth-child(odd) {
-    background: #e0f2fe;
-  }
-  .dark .p6-especialistas-lista > button:nth-child(odd) {
-    background: #1e3a5f;
-  }
-}
+
 
 .p6-bundle-dispositivos-grade summary > span:first-child:has(> svg) { display: inline-flex; }
+
+/* These markers are inline with the title; keep the disclosure arrow separate. */
+html body :is(.p6-bundle,.p6-editor-card-painel) summary:has(> :is(.p6-bundle-alerta,.p6-bundle-seta)) {
+  flex-wrap: nowrap;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+html body :is(.p6-bundle,.p6-editor-card-painel) summary:has(> :is(.p6-bundle-alerta,.p6-bundle-seta))::before {
+  content: none !important;
+}
+html body :is(.p6-bundle,.p6-editor-card-painel) summary > .p6-bundle-alerta {
+  flex: none;
+  color: #dc2626 !important;
+  font-weight: 900 !important;
+}
+html body :is(.p6-bundle,.p6-editor-card-painel) summary > svg.p6-bundle-seta {
+  position: static !important;
+  color: #2563eb !important;
+  stroke: currentColor !important;
+}
+.p6-nextpep-shell .p6-bundle > .p6-grupo-subtopicos > details > summary .p6-topic-topline > svg {
+  color: #111827 !important;
+  stroke: currentColor !important;
+}
+.dark .p6-nextpep-shell .p6-bundle > .p6-grupo-subtopicos > details > summary .p6-topic-topline > svg {
+  color: #e2e8f0 !important;
+}
+.p6-especialistas-lista > button:nth-child(odd) { background: #e0f2fe !important; }
+.p6-especialistas-lista > button:nth-child(even) { background: #fff !important; }
+.dark .p6-especialistas-lista > button:nth-child(odd) { background: #1e3a5f !important; }
+.dark .p6-especialistas-lista > button:nth-child(even) { background: var(--card) !important; }
+html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+details[data-p6-subcard-tone]:not(.p6-vital-card) > summary > span.p6-bundle-alerta {
+  color: #dc2626 !important;
+  font-weight: 900 !important;
+}

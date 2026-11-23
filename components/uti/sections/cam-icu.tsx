@@ -1,5 +1,4 @@
 'use client'
-import { CircleAlert } from 'lucide-react'
 import {useState} from 'react'
 import type {SectionProps} from '../types'
 export function CamIcu({s,update,hoje,turnoInicial='Diurno'}:SectionProps&{turnoInicial?:string}){
@@ -14,7 +13,7 @@ export function CamIcu({s,update,hoje,turnoInicial='Diurno'}:SectionProps&{turno
  const finished=resultado!=='Pendente'
  const radio=(value:string,change:(x:string)=>void)=><div className="flex flex-wrap gap-3">{[['sim','Sim'],['nao','Não']].map(([v,label])=><label key={v} className="flex min-h-11 min-w-24 items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm font-semibold"><input className="size-4 accent-blue-700" type="radio" checked={value===v} onChange={()=>change(v)}/>{label}</label>)}</div>
  const save=()=>{if(!finished)return;update(st=>({...st,camIcu:[...(st.camIcu||[]),{id:String(Date.now()),data:hoje,turno,rass,f1:f1==='sim',f2:f2==='sim',f3:f3==='sim',f4:f4?f4==='sim':undefined,resultado}]}));setStep(0);setF1('');setF2('');setF3('');setF4('')}
- return <details className="p6-cam-icu rounded-xl border border-blue-400/50 bg-blue-50/40 p-3 text-sm shadow-sm dark:bg-blue-950/20"><summary className="cursor-pointer rounded-md py-1 text-base font-extrabold text-blue-950 dark:text-blue-100"><CircleAlert aria-hidden="true" className="p6-bundle-alerta size-4 shrink-0"/>CAM-ICU — Avaliação de delirium</summary><div className="mt-3 space-y-4">
+ return <details className="p6-cam-icu rounded-xl border border-blue-400/50 bg-blue-50/40 p-3 text-sm shadow-sm dark:bg-blue-950/20"><summary className="cursor-pointer rounded-md py-1 text-base font-extrabold text-blue-950 dark:text-blue-100"><span className="p6-bundle-alerta" aria-hidden="true">!</span>CAM-ICU — Avaliação de delirium</summary><div className="mt-3 space-y-4">
  <label className="flex flex-wrap items-center gap-2 font-semibold">Turno <select value={turno} onChange={e=>setTurno(e.target.value)} className="min-h-10 rounded-md border bg-background px-3 py-2"><option>Diurno</option><option>Noturno</option></select></label>
  {step===0&&<div className="space-y-2 rounded-lg border bg-card p-3"><b className="text-base">Etapa inicial — RASS</b><p>RASS -4 ou -5: não avaliável; RASS -3 ou maior: prosseguir.</p><select aria-label="RASS CAM-ICU" value={rass} onChange={e=>setRass(e.target.value)} className="min-h-11 w-full rounded-md border bg-background px-3 py-2 text-base"><option value="">Selecionar RASS</option>{['-5','-4','-3','-2','-1','0','+1','+2','+3','+4'].map(x=><option key={x}>{x}</option>)}</select></div>}
  {step===1&&<div className="space-y-2 rounded-lg border bg-card p-3"><b className="text-base">1. Alteração aguda ou flutuação</b><p>Mudança do estado mental basal ou flutuação nas últimas 24 horas?</p>{radio(f1,setF1)}</div>}
