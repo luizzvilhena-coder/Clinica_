@@ -794,7 +794,6 @@ export function Painel({ setor }: { setor: string }) {
     }finally{setSalvandoTudo(false)}
   }
   const sair=async()=>{
-    if(!somenteLeitura&&LEITOS.some(numero=>sapsRequerJustificativa(estadosLeitos[numero],setor))&&!(await salvarTudo('sair')))return
     try{
       const r=await fetch('/api/auth',{method:'DELETE',cache:'no-store'})
       if(!r.ok)throw Error('Não foi possível encerrar a sessão')
