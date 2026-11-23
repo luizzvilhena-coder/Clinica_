@@ -121,7 +121,6 @@ function cabecalhoDoItem(item: Element | null): HTMLElement | null {
 }
 
 function contextoAnteriorDoTopico(alvo: HTMLElement): HTMLElement | null {
-  if (!window.matchMedia('(max-width: 1023px)').matches) return null
   const item = alvo.matches('summary,.p6-grupo-cabecalho')
     ? alvo.parentElement
     : alvo

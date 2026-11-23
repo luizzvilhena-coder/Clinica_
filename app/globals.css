@@ -2521,6 +2521,42 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
 }
 
 @layer p6-central-padrao {
+ /* The left topic-preview rail follows the same white card language as the
+    central panel on tablet and desktop; only its blue borders distinguish it. */
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica [data-tom-card],
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos > div {
+  background: #fff !important;
+  color: #172554 !important;
+  border: 2px solid #3b82f6 !important;
+  border-radius: .5rem !important;
+ }
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card,
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos .p6-nav-card {
+  min-height: 3.45rem !important;
+  padding: .4rem .8rem !important;
+  background: #fff !important;
+  color: #172554 !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  font-size: calc(.9016rem * var(--p6-fator-fonte,1)) !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+ }
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos:not([hidden]) {
+  gap: .5rem !important;
+  padding: .5rem !important;
+  background: #fff !important;
+  border: 0 !important;
+ }
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos > div {
+  border-width: 1px !important;
+ }
+ .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card:is(:hover,[aria-current],[aria-expanded="true"]) {
+  box-shadow: inset 0 0 0 2px #2563eb !important;
+ }
+}
+
+@layer p6-central-padrao {
  /* Subtopics have a measurable 15% reduction relative to their main heading. */
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
  :is([data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]) {
