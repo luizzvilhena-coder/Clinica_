@@ -21,12 +21,25 @@ export function aplicarPadraoSubcards(root: ParentNode) {
  }
 }
 
+/** Identify framed content inside the supplied clinical root; action buttons and icons are not cards. */
+export function aplicarQuadrosUniformes(root: ParentNode) {
+ for(const el of root.querySelectorAll<HTMLElement>('details,section,article,fieldset,div,label,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho')) {
+  const classes=Array.from(el.classList)
+  const borda=classes.some(c=>/^border(?:-[248])?$/.test(c))
+  const arredondado=classes.some(c=>c==='rounded'||c.startsWith('rounded-'))
+  const fundo=classes.some(c=>c.startsWith('bg-')||c.startsWith('p6-pastel-'))
+  const cabecalho=el.matches('details,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho')
+  if(cabecalho||arredondado&&(borda||fundo))el.dataset.p6CardUnificado='true'
+  else if(el.dataset.p6CardUnificado)delete el.dataset.p6CardUnificado
+ }
+}
+
 export function usePadraoSubcards(){
  useEffect(()=>{
   let frame=0
   const aplicar=()=>{
    frame=0
-   document.querySelectorAll('.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel').forEach(aplicarPadraoSubcards)
+   document.querySelectorAll('.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel').forEach(root=>{aplicarPadraoSubcards(root);aplicarQuadrosUniformes(root)})
   }
   const agendar=()=>{if(!frame)frame=requestAnimationFrame(aplicar)}
   aplicar()

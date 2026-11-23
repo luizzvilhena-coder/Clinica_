@@ -76,7 +76,7 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
   {erro&&<p role="alert" className="mt-1 text-[11px] font-bold text-destructive">{erro}</p>}
   {mensagem&&<p role="status" className="mt-1 text-[11px] font-bold text-primary">{mensagem}</p>}
   <details className="p6-historico-fotos mt-2 rounded-md border border-border/70 bg-card">
-   <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase"><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico de fotos ({ordenadas.length})</summary>
+   <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase"><span className="p6-historico-titulo"><Clock aria-hidden="true" className="p6-historico-icone"/><span>Histórico de fotos ({ordenadas.length})</span></span></summary>
    <div className="max-h-48 space-y-1 overflow-y-auto border-t p-1.5">
     {ordenadas.length?ordenadas.map((foto,i)=><div key={foto.id} className="flex w-full items-center gap-1.5 rounded border border-border/60 bg-background p-1 text-[11px]">
      <button type="button" disabled={Boolean(excluindoId)} className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-primary/5 disabled:opacity-50" onClick={()=>setSelecionada(foto.id)}><ImageIcon size={15} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">Foto {i+1} · {dataBR(foto.data)}</span><span className="text-[9px] font-semibold text-primary">Abrir</span></button>
