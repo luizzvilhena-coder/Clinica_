@@ -582,7 +582,7 @@ export function Painel({ setor }: { setor: string }) {
             destino.focus({preventScroll:true})
             const rect=destino.getBoundingClientRect()
             const topoDoLeito=leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')?.getBoundingClientRect().bottom??0
-            if (leito.contains(destino) && (rect.top<topoDoLeito || rect.bottom>window.innerHeight-90)) posicionarNoLeito(destino)
+            if (leito.contains(destino) && (rect.top<topoDoLeito || rect.bottom>window.innerHeight-90)) posicionarNoLeito(destino, true, true)
             return
           }
         }
@@ -1086,7 +1086,7 @@ export function Painel({ setor }: { setor: string }) {
         window.dispatchEvent(new CustomEvent('uti:abrir-prontuario-subtopico',{detail:{numero,aba:subtopico}}))
       }
       window.requestAnimationFrame(()=>{
-        posicionarNoLeito(alvo)
+        posicionarNoLeito(alvo, true, true)
         window.setTimeout(()=>{if(focarTitulo)alvo.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true});else destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true})},120)
       })
     },80)

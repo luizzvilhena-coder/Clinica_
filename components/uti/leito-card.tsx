@@ -114,7 +114,38 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
 
 let rolagemLeito = 0
 
-export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true) {
+function cabecalhoDoItem(item: Element | null): HTMLElement | null {
+  if (!item) return null
+  if (item instanceof HTMLElement && item.matches('summary,.p6-grupo-cabecalho')) return item
+  return item.querySelector<HTMLElement>(':scope > summary, :scope > .p6-grupo-cabecalho')
+}
+
+function contextoAnteriorDoTopico(alvo: HTMLElement): HTMLElement | null {
+  if (!window.matchMedia('(max-width: 1023px)').matches) return null
+  const item = alvo.matches('summary,.p6-grupo-cabecalho')
+    ? alvo.parentElement
+    : alvo
+  if (!item) return null
+  let anterior = item.previousElementSibling
+  while (anterior) {
+    const titulo = cabecalhoDoItem(anterior)
+    if (titulo?.getClientRects().length) return titulo
+    anterior = anterior.previousElementSibling
+  }
+  const grupo = item.parentElement?.closest<HTMLElement>('.p6-grupo-card')
+  if (grupo) {
+    let grupoAnterior = grupo.previousElementSibling
+    while (grupoAnterior) {
+      const titulo = cabecalhoDoItem(grupoAnterior)
+      if (titulo?.getClientRects().length) return titulo
+      grupoAnterior = grupoAnterior.previousElementSibling
+    }
+    return cabecalhoDoItem(grupo)
+  }
+  return null
+}
+
+export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true, preservarContexto = false) {
   cancelAnimationFrame(rolagemLeito)
   rolagemLeito = requestAnimationFrame(() => {
     rolagemLeito = requestAnimationFrame(() => {
@@ -127,7 +158,8 @@ export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true) {
         ?.querySelector<HTMLElement>(':scope > .p6-leito-heading-active') : null
       const altura = (elemento?: HTMLElement | null) => elemento?.getBoundingClientRect().height ?? 0
       const limite = altura(topo) + altura(document.querySelector<HTMLElement>('.p6-diaria-painel')) + altura(barra) + altura(leito) + (leito ? 16 : 8)
-      const destino = Math.max(0, window.scrollY + alvo.getBoundingClientRect().top - limite)
+      const referencia = preservarContexto ? (contextoAnteriorDoTopico(alvo) || alvo) : alvo
+      const destino = Math.max(0, window.scrollY + referencia.getBoundingClientRect().top - limite)
       if (Math.abs(destino - window.scrollY) > 3) window.scrollTo({top:destino,behavior:'instant'})
     })
   })
@@ -316,7 +348,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       const topic=e.target
       if(!(topic instanceof HTMLDetailsElement)||!topic.open||!topic.id.startsWith(`leito-${numero}-topico-`))return
       if (topic.parentElement?.classList.contains('p6-topics-grid')) setGrupoMobile(null)
-      posicionarNoLeito(topic)
+      posicionarNoLeito(topic, true, true)
     }
     root.addEventListener('toggle',aoAbrir,true)
     return()=>root.removeEventListener('toggle',aoAbrir,true)
@@ -1122,7 +1154,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           if (grupo) {
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
-            posicionarNoLeito(grupo)
+            posicionarNoLeito(grupo, true, true)
             return
           }
           const titulo = target.closest<HTMLElement>('summary')
@@ -1131,7 +1163,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           if (topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })
-            posicionarNoLeito(titulo)
+            posicionarNoLeito(titulo, true, true)
             return
           }
           if (!topico.dataset.mobileGrupo && topico.parentElement === grid) setGrupoMobile(null)

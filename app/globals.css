@@ -2600,6 +2600,24 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   border: 0 !important;
   padding-top: .8rem !important;
  }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ details[data-p6-subcard-depth][open] > :not(summary):first-of-type {
+  margin-top: .65rem !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ > details[data-topico-leito][open] > :not(summary):first-of-type {
+  margin-top: .75rem !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-grupo-subtopicos > details[open] > :not(summary):first-of-type {
+  margin-top: .75rem !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-bundle-conteudo,
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-prontuario-conteudo {
+  padding-top: .75rem !important;
+ }
  /* Mobile keeps the card height, but the main title gets the same 15%
     typographic increase requested for the larger layouts. */
  @media(max-width:767px) {
