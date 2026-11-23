@@ -191,6 +191,12 @@ export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true, pr
   })
 }
 
+function preservarPosicaoAoAbrirTopico(scrollX: number, scrollY: number) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' })
+  }))
+}
+
 type LeitoCardProps = { mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
 
 export function LeitoCard(props: LeitoCardProps) {
@@ -1162,8 +1168,11 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
           const grid = evento.currentTarget
+          const scrollX = window.scrollX
+          const scrollY = window.scrollY
           const grupo = target.closest<HTMLButtonElement>('button.p6-grupo-cabecalho')
           if (grupo) {
+            preservarPosicaoAoAbrirTopico(scrollX, scrollY)
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
             return
@@ -1171,6 +1180,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           const titulo = target.closest<HTMLElement>('summary')
           const topico = titulo?.parentElement
           if (!titulo || !(topico instanceof HTMLDetailsElement)) return
+          preservarPosicaoAoAbrirTopico(scrollX, scrollY)
           if (topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })
