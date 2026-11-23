@@ -14,7 +14,8 @@ import { HistoricoTextosOriginais } from './historico-textos-originais'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {prepararAtualizacaoImportacao,type ModoAtualizacaoImportacao} from '@/lib/atualizacao-importacao'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
-import { camposIdentificacaoProntuario, identificacaoDivergente } from '@/lib/identidade-prontuario'
+import {divergenciasIdentidadeImportacao,conferirRevisaoIdentidade} from '@/lib/revisao-identidade-importacao'
+import { camposIdentificacaoProntuario } from '@/lib/identidade-prontuario'
 
 type Candidate = RevisaoInfusao & {
   id: string
@@ -286,21 +287,16 @@ function mergeAtbs(list:Atb[], raw:string, data?:string) {
   for(const item of added)if(!out.some(old=>norm(old.nome)===norm(item.nome)&&old.data===item.data))out.push(item)
   return out.length?out:[{nome:'',data:'',conc:'',vazao:''}]
 }
-function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[]) {
-  for (const campo of camposIdentificacaoProntuario) {
-    const candidatos = rows.filter(row => row.destino === campo || row.campo === labels[campo])
-    if (candidatos.some(row => identificacaoDivergente(prev, { [campo]:row.valor }))) {
-      throw Error('A identificação do texto diverge do paciente neste leito. Confira o nome, o nascimento e o prontuário antes de importar.')
-    }
-  }
+function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[],confirmadas:ReadonlySet<string>=new Set()) {
+  conferirRevisaoIdentidade(prev,rows,confirmadas)
 }
 
-function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows) {
+function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,identidadeConfirmada=false) {
   const next={...prev} as LeitoState&Record<string,any>
   const camposLivres:Record<string,unknown>=next
   const selected=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
   const nomeDocumento=selected.find(row=>row.origem==='evolucao-gerada'&&row.destino==='nomeCompleto')?.valor
-  if(nomeDocumento&&prev.nomeCompleto?.trim()&&norm(nomeDocumento)!==norm(prev.nomeCompleto)){
+  if(!identidadeConfirmada&&nomeDocumento&&prev.nomeCompleto?.trim()&&norm(nomeDocumento)!==norm(prev.nomeCompleto)){
     throw Error('O nome no documento é diferente do paciente deste leito. Revise a identificação antes de importar.')
   }
   const textosSubstituidos=new Set<string>()
@@ -498,6 +494,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const [aplicadas,setAplicadas]=useState(0)
   const [descartadas,setDescartadas]=useState(0)
   const [modoAtualizacao,setModoAtualizacao]=useState<ModoAtualizacaoImportacao>('campos')
+  const [identidadesConfirmadas,setIdentidadesConfirmadas]=useState<Set<string>>(()=>new Set())
   const [aplicando,setAplicando]=useState(false)
   const camposAplicadosRef=useRef(new Set<string>())
   const [busy,setBusy]=useState(false)
@@ -819,6 +816,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   }
   async function interpretar(forcarIA=false) {
     if(aplicando)return
+    setIdentidadesConfirmadas(new Set())
     importacaoAtualRef.current=novoId()
     camposAplicadosRef.current.clear()
     setDetalhado(false)
@@ -928,7 +926,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     let dadosAplicados:LeitoState|undefined
     try{
       if(preparados.length)update(prev=>{
-        conferirIdentidadeDaImportacao(prev,rows)
         dadosAplicados=aplicarCamposRevisados(prev,preparados,'campos')
         return dadosAplicados
       })
@@ -974,7 +971,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     try{
       let registro:AppliedSnapshot|null=null
       update(prev=>{
-        conferirIdentidadeDaImportacao(prev,rows.map(row=>row.id===item.id?item:row))
         const before=copyLeito(prev)
         const itens=[{...item,especialidade,incluir:true}]
         const next=aplicarCamposRevisados(prev,itens,'campos')
@@ -995,9 +991,11 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }
   }
   function aplicarCamposRevisados(prev:LeitoState,itens:Candidate[],modo:ModoAtualizacaoImportacao){
+    const contexto=rows.map(row=>itens.find(item=>item.id===row.id)||row)
+    if(modo==='campos')conferirIdentidadeDaImportacao(prev,contexto,identidadesConfirmadas)
     const base=prepararAtualizacaoImportacao(prev,itens,modo,camposAplicadosRef.current)
     const ajustados=itens.map(row=>modo==='campos'&&CAMPOS_TEXTO.has(row.destino)&&camposAplicadosRef.current.has(row.destino)?{...row,modo:'acrescentar' as const}:row)
-    return guardarFonteImportada(applyRows(base,ajustados,rows))
+    return guardarFonteImportada(applyRows(base,ajustados,contexto,true))
   }
   async function aplicarSelecionados(){
     if(aplicando)return
@@ -1019,7 +1017,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       setAplicando(true)
       let esperado:LeitoState|undefined
       update(prev=>{
-        if(modoAtualizacao==='campos')conferirIdentidadeDaImportacao(prev,rows)
         const next=aplicarCamposRevisados(prev,itens,modoAtualizacao)
         esperado=copyLeito(reconcileProblems(prev,next))
         return next
@@ -1036,6 +1033,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     finally{setAplicando(false)}
   }
   function descartarAtual() { if(atual)avancar(true) }
+  const divergenciasIdentidade=divergenciasIdentidadeImportacao(s,rows)
   const botaoAba=(id:'texto'|'trechos',titulo:string,numero:string)=>{
     const selecionada=aba===id
     return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>setAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
@@ -1049,9 +1047,14 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='campos'} onChange={()=>setModoAtualizacao('campos')}/><span><b>Substituir apenas os campos presentes</b><span className="block">Atualiza os campos selecionados e mantém as informações que não vieram no novo texto. Históricos com data são preservados.</span></span></label>
       <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='tudo'} onChange={()=>setModoAtualizacao('tudo')}/><span><b>Zerar leito e importar novo conteúdo</b><span className="block">Remove os dados atuais e preenche apenas os campos selecionados, em uma única aplicação.</span></span></label>
     </fieldset>
+    {modoAtualizacao==='campos'&&divergenciasIdentidade.length>0&&<section aria-label="Conferir identificação antes de substituir" className="my-2 space-y-2 rounded border border-primary p-2 text-xs">
+      <p className="font-semibold">A identificação tem diferenças. Você pode confirmar a substituição sem zerar o restante do leito.</p>
+      <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr><th>Campo</th><th>Atual no leito</th><th>Novo texto</th></tr></thead><tbody>{divergenciasIdentidade.map(d=><tr key={d.chave}><th className="pr-2">{labels[d.campo]}</th><td className="px-2">{d.atual}</td><td className="px-2">{d.importado}</td></tr>)}</tbody></table></div>
+      <label className="flex items-start gap-2"><input type="checkbox" disabled={aplicando} checked={divergenciasIdentidade.every(d=>identidadesConfirmadas.has(d.chave))} onChange={e=>{const marcar=e.target.checked;setIdentidadesConfirmadas(prev=>{const next=new Set(prev);for(const d of divergenciasIdentidade)if(marcar)next.add(d.chave);else next.delete(d.chave);return next});setErro('')}}/><span>Confirmo substituir os dados de identificação selecionados</span></label>
+    </section>}
     {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':'Substituir campos selecionados'}</button>}
     <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onUse={registro=>{
-      if(aplicando)return;setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);setAba('texto');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
+      if(aplicando)return;setIdentidadesConfirmadas(new Set());setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);setAba('texto');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
     }} onDelete={id=>{
       if(!window.confirm('Excluir somente esta cópia do texto original? Os campos já importados permanecerão no prontuário.'))return
       update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
@@ -1067,7 +1070,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
 
       {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
         <p className="text-xs font-semibold">Texto corrido completo</p>
-        <textarea aria-label="Texto completo do prontuário" disabled={aplicando} rows={12} value={texto} onChange={e=>{if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
+        <textarea aria-label="Texto completo do prontuário" disabled={aplicando} rows={12} value={texto} onChange={e=>{setIdentidadesConfirmadas(new Set());if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
         <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
         <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>Revisar prontuário completo com IA</button>
       </section>}

@@ -1,0 +1,23 @@
+const fs=require('node:fs'),ts=require('typescript'),assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const {divergenciasIdentidadeImportacao,conferirRevisaoIdentidade}=load('lib/revisao-identidade-importacao.ts'),{createLeito}=load('lib/uti.ts');
+const anterior={...createLeito(),nomeCompleto:'PACIENTE TESTE',dataNascimento:'1970-01-01',prontuario:'1234.5',alergias:'ALERGIA REGISTRADA',prescManual:['PRESCRIÇÃO EXISTENTE','']};
+const row=(destino,valor,id=destino)=>({id,destino,valor,incluir:true,modo:'substituir',origem:'evolucao-gerada'});
+const equivalentes=[row('nomeCompleto',' paciente teste '),row('dataNascimento','01/01/1970'),row('prontuario','12345')];
+assert.equal(divergenciasIdentidadeImportacao(anterior,equivalentes).length,0);
+const rows=[row('nomeCompleto','PACIENTE TESTE CORRIGIDO'),row('dataNascimento','1970-02-02'),row('prontuario','9876')];
+const divergencias=divergenciasIdentidadeImportacao(anterior,rows),permitidas=new Set(divergencias.map(d=>d.chave));assert.equal(divergencias.length,3);
+assert.throws(()=>conferirRevisaoIdentidade(anterior,rows));assert.doesNotThrow(()=>conferirRevisaoIdentidade(anterior,rows,permitidas));
+assert.throws(()=>conferirRevisaoIdentidade({...anterior,nomeCompleto:'OUTRO PACIENTE'},rows,permitidas));
+assert.throws(()=>conferirRevisaoIdentidade(anterior,[...rows.slice(0,2),row('prontuario','OUTRO REGISTRO')],permitidas));
+assert.equal(divergenciasIdentidadeImportacao(anterior,rows.map(r=>({...r,incluir:false}))).length,0);
+const source=fs.readFileSync('components/uti/importar-prontuario-p6.tsx','utf8'),ast=ts.createSourceFile('i.tsx',source,99,true,4),funcs={};
+function walk(n){if(ts.isFunctionDeclaration(n)&&n.name)funcs[n.name.text]=n.getText(ast);ts.forEachChild(n,walk)}walk(ast);
+const names=['norm','novoId','isoDate','textDate','appendText','conferirIdentidadeDaImportacao','applyRows','aplicarCamposRevisados'];
+function engine(identidadesConfirmadas,documento=rows){const scope={rows:documento,identidadesConfirmadas,camposAplicadosRef:{current:new Set()},conferirRevisaoIdentidade,prepararAtualizacaoImportacao:load('lib/atualizacao-importacao.ts').prepararAtualizacaoImportacao,guardarFonteImportada:x=>x,aplicarComplementoClinico:load('lib/importacao-clinica.ts').aplicarComplementoClinico,CAMPOS_TEXTO:new Set(),DATE_TARGETS:new Set(['dataNascimento']),KEYS:new Set(['nomeCompleto','prontuario','dataNascimento'])};return new Function(...Object.keys(scope),ts.transpileModule(names.map(n=>funcs[n]).join('\n')+'\nreturn aplicarCamposRevisados',{compilerOptions:{target:99}}).outputText)(...Object.values(scope))}
+assert.throws(()=>engine(new Set())(anterior,rows,'campos'));
+const original=JSON.stringify(anterior),aplicar=engine(permitidas),novo=aplicar(anterior,rows,'campos');
+assert.equal(novo.nomeCompleto,'PACIENTE TESTE CORRIGIDO');assert.equal(novo.prontuario,'9876');assert.equal(novo.dataNascimento,'1970-02-02');assert.equal(novo.alergias,anterior.alergias);assert.deepEqual(novo.prescManual,anterior.prescManual);assert.equal(JSON.stringify(anterior),original);
+const primeiro=aplicar(anterior,[rows[0]],'campos'),restante=aplicar(primeiro,rows.slice(1),'campos');assert.equal(restante.prontuario,'9876','confirmação continua válida após atualizar o nome no primeiro bloco');
+assert.throws(()=>aplicar({...anterior,nomeCompleto:'OUTRO PACIENTE'},rows,'campos'));
+assert.equal(engine(new Set())(anterior,rows,'tudo').alergias,'','substituição total conserva seu comportamento');
+console.log('OK: divergência exibível, confirmação específica permite corrigir identidade sem zerar outros campos, formatos equivalentes, vários blocos e invalidação ao trocar dados/paciente.');

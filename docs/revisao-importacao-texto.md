@@ -92,6 +92,14 @@ movendo o cursor dentro de textos com várias linhas. Esse acompanhamento
 
 ## Verificação adicional
 
+Na atualização parcial, diferenças de nome, nascimento ou prontuário são
+mostradas lado a lado. A opção **Confirmo substituir os dados de identificação
+selecionados** libera a atualização sem zerar os demais campos. A confirmação
+vale somente para os pares de valores exibidos nesta importação: outro valor,
+outro paciente ou novo texto exige nova conferência. Formatação equivalente de
+data e pontuação do prontuário não geram divergência. A mesma revisão atende
+à aplicação por blocos, por trecho e à aplicação de todos os selecionados.
+
 Compilação de produção dos dois aplicativos, testes sintéticos dos três
 formatos de prescrição e testes de cobertura, aliases, identidade, preservação
 de linhas anteriores e controles compactos. Nenhum identificador de paciente
