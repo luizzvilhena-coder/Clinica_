@@ -2567,6 +2567,50 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
 }
 
 @layer p6-central-padrao {
+ /* Main cards remain white when opened. Their content starts after a clear
+    white breathing space, without a second divider or pulsing inner line. */
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-grupo-card[data-expandido="true"] {
+  background: #fff !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-grupo-card[data-expandido="true"] > .p6-grupo-cabecalho {
+  outline: none !important;
+  box-shadow: none !important;
+  border-bottom: 0 !important;
+  animation: none !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos {
+  background: #fff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding-top: .8rem !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-prontuario-secao:has(.p6-prontuario-conteudo) > .p6-subtopico-prontuario {
+  outline: none !important;
+  box-shadow: none !important;
+  border-bottom: 0 !important;
+  animation: none !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-prontuario-conteudo {
+  background: #fff !important;
+  border: 0 !important;
+  padding-top: .8rem !important;
+ }
+ /* Mobile keeps the card height, but the main title gets the same 15%
+    typographic increase requested for the larger layouts. */
+ @media(max-width:767px) {
+  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+  > :is(details[data-topico-leito],.p6-grupo-card) > :is(summary,.p6-grupo-cabecalho) {
+   font-size: calc(.9016rem * var(--p6-fator-fonte,1)) !important;
+  }
+ }
+}
+
+@layer p6-central-padrao {
  /* The owning disclosure frames its title and open content continuously.
     Layout wrappers and repeated Section/YesNo/SubBox frames stay unframed. */
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-frame="none"] {
