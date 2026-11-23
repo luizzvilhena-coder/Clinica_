@@ -51,7 +51,24 @@ O aprimoramento foi feito nas regras locais, nas instruções e na conferência
 de cobertura. A confirmação humana continua necessária. A chamada de IA real
 não foi executada sobre os prontuários durante a validação.
 
-## Verificação
+## Colagem de planilha e local do plantão
+
+O cabeçalho usa o local preenchido no login da sessão. A sincronização de
+metadados compartilhados não substitui esse texto. O nome é livre e só é
+gravado após autenticação bem-sucedida, com atualização ao retornar à página.
+
+O leitor reconhece a assinatura de identificação da planilha clínica legada,
+mantendo colunas vazias, células entre aspas, quebras de linha e vínculo de
+cada sugestão com o recorte exato do original. Nomes de mãe e prescritor não
+substituem a identidade. Notas de especialistas permanecem inteiras, incluindo
+suas condutas e menções a exames; o esquema de insulina é um único item da
+prescrição. Colunas não mapeadas continuam disponíveis para revisão. Duas
+linhas completas de identificação não são combinadas em um paciente.
+
+O histórico de originais permite carregar novamente o texto no importador,
+sem aplicar alterações automaticamente nem duplicar a cópia integral.
+
+## Verificação adicional
 
 Compilação de produção dos dois aplicativos, testes sintéticos dos três
 formatos de prescrição e testes de cobertura, aliases, identidade, preservação

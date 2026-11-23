@@ -1,0 +1,33 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript'),load=require('./helpers/carregar-ts.cjs')();
+const {lerCelulasPlanilha}=load('lib/celulas-planilha.ts'),{lerAdmissaoRapida}=load('lib/admissao-rapida.ts');
+const celula=s=>/[\t\n"]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
+const linha=(n,values)=>{const l=Array(n).fill('');for(const [k,v]of Object.entries(values))l[+k]=v;return l.map(celula).join('\t')};
+const insulina='INSULINA REGULAR [SC] CONFORME DEXTRO:\n181-220: 02 UI / 221-260: 04 UI;\n> 400: 12 UI (ACIONAR PLANTONISTA)';
+const nota='CIRURGIA GERAL- NOTA OPE\n\nPROCEDIMENTO REGISTRADO.\n\nCD: ENCAMINHAR MATERIAL AO HISTOPATOLÓGICO';
+const texto=[linha(37,{0:'PACIENTE DE TESTE',1:'01/01/1970',2:'56',3:'23/11/2026',4:'0',5:'9999999',7:'DIAGNÓSTICO DE TESTE',9:'MÃE DO PACIENTE',12:'23/11/26',13:'PROFISSIONAL DE TESTE',14:'DIETA ZERO',17:'SF 0,9% 450ML + 50ML GLICOSE 50% 6/6 HORAS',19:'CEFTRIAXONA 2G + SF 0,9% 100ML EV 24/24H. DI 23/11',20:'METRONIDAZOL 500MG EV 8/8H. DI 23/11',26:'OMEPRAZOL 40 MG [EV] 24/24H',27:'DIPIRONA 500MG/ML - 01 AMP + 10ML AD EV 6/6H',28:'TRAMADOL 50MG/ML 1 AMP + 100ML SF 0,9% EV 8/8H SE DOR',29:'METOCLOPRAMIDA 01 AMP + 100ML SF 0,9% EV 8/8H SE NÁUSEAS',33:'GLICOSE 50% 4 AMP OU GLICOSE 25% 8 AMP EV SE DEXTRO <70',34:insulina,36:'SINAIS VITAIS 2/2H E GLICEMIA CAPILAR 6/6H'}),linha(28,{0:'ANTECEDENTE DOCUMENTADO',1:'NEGA ALERGIAS',3:'AVP 23/11',8:'CEFTRIAXONA',9:'23/11/26',10:'METRONIDAZOL',11:'23/11/26',17:'HDA 23/11: DOR ABDOMINAL HÁ TRÊS DIAS.',18:'CIRURGIA 23/11: AVALIAÇÃO REGISTRADA.\nTC DE ABDOME: ACHADO DOCUMENTADO.\nCD: INDICADA ABORDAGEM.',19:'ADMISSÃO UTI 23/11: PROVENIENTE DO BLOCO CIRÚRGICO.',21:'REG, COTE, AAA',22:'GLASGOW 15',23:'BCNF 2T RCR SEM SOPROS',24:'MV BILATERAL',25:'ABDOMEN NÃO AVALIADO',26:'DIURESE EM QUANTIFICAÇÃO',27:'MMII SEM EMPASTAMENTOS'}),'',linha(3,{0:'CIRUGICA',1:'23/11/26',2:nota})].join('\n');
+const grade=lerCelulasPlanilha(texto);assert.equal(grade.length,3);assert.equal(grade[0][34].valor,insulina);assert.equal(grade[0][18].valor,'');assert.equal(grade[2][2].valor,nota);
+assert.equal(lerCelulasPlanilha('a\tb\n"c\td'),null,'aspas incompletas não se tornam documento completo');
+assert.equal(lerCelulasPlanilha('a\t"fala ""teste""\ntexto"')[0][1].valor,'fala "teste"\ntexto');
+const inicio=performance.now(),rows=lerAdmissaoRapida(texto,2026),ms=performance.now()-inicio,find=k=>rows.find(x=>x.destino===k);
+assert.deepEqual(rows.filter(x=>x.destino==='nomeCompleto').map(x=>x.valor),['PACIENTE DE TESTE'],'mãe e prescritor não são identidade do paciente');
+assert.equal(find('prontuario').valor,'9999999');assert.equal(find('dataNascimento').valor,'1970-01-01');assert.equal(find('admissaoHospital').valor,'2026-11-23');
+assert.equal(find('diag').valor,'DIAGNÓSTICO DE TESTE');assert.equal(find('dietaVia').valor,'Zero');
+assert.equal(find('antecedentes').valor,'ANTECEDENTE DOCUMENTADO');assert.equal(find('alergias').valor,'NEGA ALERGIAS');
+assert.equal(find('dispositivoAtivoP6').data,'2026-11-23');assert.equal(rows.filter(x=>x.destino==='atbAtualP6').length,2);
+assert.equal(rows.filter(x=>x.destino==='prescManualP6').length,10);assert.ok(rows.some(x=>x.destino==='prescManualP6'&&x.valor===insulina));
+assert.equal(find('admissaoImportadaP6').local,'UTI');assert.equal(find('admissaoImportadaP6').data,'2026-11-23');assert.ok(find('hdaP6').valor.includes('TRÊS DIAS'));
+const pareceres=rows.filter(x=>x.destino==='avaliacaoEspecialistaP6');assert.equal(pareceres.length,2);assert.equal(pareceres[1].valor,nota);assert.ok(pareceres[0].valor.includes('TC DE ABDOME'));
+assert.equal(rows.some(x=>x.destino==='condutasP6'),false,'conduta de um parecer não vira ordem atual automaticamente');
+assert.ok(find('exameFisicoP6').valor.includes('GLASGOW 15\nBCNF'));assert.ok(find('exameFisicoP6').valor.endsWith('MMII SEM EMPASTAMENTOS'));
+assert.equal(rows.filter(x=>x.destino==='semDestino').length,4);
+for(const x of rows)assert.equal(x.evidencia,texto.slice(x.inicio,x.fim).trim());
+for(const cell of grade.flat().filter(c=>c.valor))assert.ok(rows.some(x=>x.inicio<=cell.inicio&&x.fim>=cell.fim),'toda célula preenchida tem destino ou revisão');
+const dois=lerAdmissaoRapida(texto+'\n'+grade[0].map(c=>celula(c.valor)).join('\t'),2026);assert.ok(dois.every(x=>x.destino==='semDestino'),'não mistura pacientes de duas linhas de identificação');
+// Exercise the actual prescription application branch: quoted insulin cells
+// remain one editable order, including semicolons and dose thresholds.
+const source=fs.readFileSync('components/uti/importar-prontuario-p6.tsx','utf8'),ast=ts.createSourceFile('x.tsx',source,99,true,4);
+const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='applyRows').getText(ast),a=fn.indexOf("    if (key==='prescManualP6')"),b=fn.indexOf("    if (key===",a+10);
+const apply=new Function('next','key','value','row','norm','for(let i=0;i<1;i++){'+ts.transpileModule(fn.slice(a,b),{compilerOptions:{target:99}}).outputText+'}return next');
+let state={prescManual:['ORDEM ANTERIOR','']};for(let i=0;i<2;i++)state=apply(state,'prescManualP6',insulina,{origem:'planilha'},s=>s.toLowerCase());
+assert.deepEqual(state.prescManual,['ORDEM ANTERIOR',insulina,'']);
+console.log('OK: planilha clínica, vazios, aspas, identificação única, 10 ordens completas, 2 pareceres, datas, exame físico, cobertura e reimportação sem duplicar ('+ms.toFixed(1)+' ms).');

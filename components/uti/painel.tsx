@@ -14,6 +14,7 @@ import type { JustificativaSaps3 } from '@/lib/uti'
 
 import { startTransition, useCallback, useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
@@ -691,7 +692,11 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('focus',atualizarRelogio)
     document.addEventListener('visibilitychange',atualizarRelogio)
     window.addEventListener('uti:relogio-plantao',atualizarRelogio)
-    setHospital(localStorage.getItem('uti-painel:hospital')||'')
+    const atualizarLocal=()=>setHospital(lerLocalPlantao(localStorage,sessionStorage))
+    atualizarLocal()
+    window.addEventListener('focus',atualizarLocal)
+    window.addEventListener('pageshow',atualizarLocal)
+    window.addEventListener('storage',atualizarLocal)
     setProfissional(localStorage.getItem('uti-painel:profissional')||'')
     setSomenteLeitura(localStorage.getItem('uti-painel:modo')==='visualizacao')
     // A escolha manual vale durante a sessão; cada abertura começa em azul.
@@ -721,7 +726,7 @@ export function Painel({ setor }: { setor: string }) {
       android || window.matchMedia('(max-width: 1023px)').matches ? 80 : 90)
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
-    return () => { larguraSubcards.removeEventListener('change', atualizarLayoutSubcards); document.documentElement.removeAttribute('data-p6-subcards-amplos'); if(tablet) delete document.documentElement.dataset.p6Dispositivo;active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
+    return () => { larguraSubcards.removeEventListener('change', atualizarLayoutSubcards); document.documentElement.removeAttribute('data-p6-subcards-amplos'); if(tablet) delete document.documentElement.dataset.p6Dispositivo;active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarLocal);window.removeEventListener('pageshow',atualizarLocal);window.removeEventListener('storage',atualizarLocal);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
   }, [])
 
   useEffect(()=>{
@@ -734,7 +739,7 @@ export function Painel({ setor }: { setor: string }) {
         if(!active)return
         if(json.dados){
           const d=json.dados
-          setHospital(localStorage.getItem('uti-painel:hospital')||d.hospital||'')
+          setHospital(lerLocalPlantao(localStorage,sessionStorage))
           // Setor é uma escolha local por dispositivo, não sobrescrever com metadados globais.
           if(d.plantao){
              // A data do banco pode ser de um plantão anterior; o PC determina o dia civil.
@@ -743,7 +748,6 @@ export function Painel({ setor }: { setor: string }) {
              setPlantao(anterior=>anterior.data===plantaoLocal.data&&anterior.turno===plantaoLocal.turno?anterior:plantaoLocal)
              savePlantao(plantaoLocal)
            }
-          localStorage.setItem('uti-painel:hospital',localStorage.getItem('uti-painel:hospital')||d.hospital||'')
           // Manter o setor escolhido localmente.
         }
         setMetaErro(false)
@@ -1309,7 +1313,7 @@ export function Painel({ setor }: { setor: string }) {
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
-              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p><h1 className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
+              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p><h1 title={hospital} className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
             <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
               <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>

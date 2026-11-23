@@ -4,6 +4,9 @@ import { lerCadastroLocal } from './cadastro-local'
 import { parseLabText, separarLaboratoriosPorData, type LabSnapshot } from './lab-history'
 import { separarLaudosImagem } from './importar-hda-admissoes'
 import { separarTiposCulturaImportada } from './culturas-importacao'
+import {lerCelulasPlanilha,type CelulaPlanilha} from './celulas-planilha'
+import {lerPrescricaoTexto} from './importar-prescricao-texto'
+import {ANTIBIOTICOS} from './uti'
 
 export type TrechoRapido = {
   destino: string
@@ -15,6 +18,7 @@ export type TrechoRapido = {
   local?: string
   especialidade?: string
   tipoImagem?: string
+  origem?: string
 }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
@@ -164,8 +168,77 @@ function localAdmissao(titulo:string) {
   return ({sv:'Sala Vermelha',sa:'Sala Amarela',ps:'Pronto-socorro',uti:'UTI',cti:'CTI',hospitalar:'Hospitalar',setor:'Setor'} as Record<string,string>)[norm(nome)]||nome
 }
 export function lerAdmissaoRapida(original:string,ano=new Date().getFullYear()):TrechoRapido[]{
+ const planilha=lerPlanilhaClinica(original,ano)
+ if(planilha)return planilha
  const limpo=normalizarColagemClinica(original)
  return lerTextoNormalizado(limpo.texto,ano).map(item=>{const range=limpo.origem(item.inicio,item.fim);return {...item,...range,evidencia:original.slice(range.inicio,range.fim).trim()}})
+}
+/** Recognize the legacy ward worksheet only with its complete identity signature.
+ * Each cell remains a source unit: nested headings in a specialist's note must
+ * not become the patient's current orders. Unmapped columns remain reviewable. */
+function lerPlanilhaClinica(original:string,ano:number):TrechoRapido[]|null{
+ const linhas=lerCelulasPlanilha(original)
+ if(!linhas?.length)return null
+ const assinatura=(l:CelulaPlanilha[])=>l.length>=15&&/^[\p{L}][\p{L} .'-]+\s[\p{L} .'-]+$/u.test(l[0]?.valor||'')&&/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(l[1]?.valor||'')&&Boolean(dataISO(l[1].valor,ano))&&/^\d{1,3}$/.test(l[2]?.valor||'')&&Number(l[2].valor)<=130&&Boolean(dataISO(l[3]?.valor||'',ano))&&/^\d[\d./-]*$/.test(l[5]?.valor||'')&&Boolean(l[7]?.valor)
+ if(!assinatura(linhas[0]))return null
+ if(linhas.slice(1).some(assinatura))return [{destino:'semDestino',valor:original,evidencia:original.trim(),inicio:0,fim:original.length,origem:'planilha'}]
+ const saida:TrechoRapido[]=[],usados=new Set<CelulaPlanilha>()
+ const add=(destino:string,valor:string,cels:CelulaPlanilha[],extra:Partial<TrechoRapido>={})=>{
+  if(!valor.trim())return
+  cels.forEach(c=>usados.add(c))
+  const inicio=cels[0].inicio,fim=cels.at(-1)!.fim
+  saida.push({destino,valor:valor.trim(),inicio,fim,evidencia:original.slice(inicio,fim).trim(),...extra,origem:'planilha'})
+ }
+ const primeira=linhas[0]
+ for(const [index,destino]of [[0,'nomeCompleto'],[1,'dataNascimento'],[2,'idade'],[3,'admissaoHospital'],[5,'prontuario'],[7,'diag']] as const){
+  const cell=primeira[index]
+  add(destino,datasIdentidade.has(destino)?dataISO(cell.valor,ano):cell.valor,[cell])
+ }
+ // These two unlabeled columns are specific to the clinical continuation row.
+ const continuacao=linhas[1]
+ if(continuacao?.length>=20&&/^(?:HDA|HIST[ÓO]RIA)\b/i.test(continuacao[17]?.valor||'')&&/^ADMISS[AÃ]O\b/i.test(continuacao[19]?.valor||'')){
+  if(continuacao[0].valor)add('antecedentes',continuacao[0].valor,[continuacao[0]])
+  if(continuacao[1].valor)add('alergias',continuacao[1].valor,[continuacao[1]])
+ }
+ const exame=(v:string)=>/^(?:[BRM]EG\b|COTE\b|GLASGOW\b|RASS\b|BCNF\b|B[CR]NF\b|MV\b|ABD[OÔ]M(?:E|EN)\b|DIURESE\b|MMII\b|EXTREMIDADES\b)/i.test(v)
+ for(const linha of linhas)for(let i=0;i<linha.length;i++){
+  const cell=linha[i],valor=cell.valor
+  if(!valor||usados.has(cell))continue
+  const cabecalho=lerCabecalho(valor.split('\n')[0],ano)
+  const seguinte=linha[i+1],terceira=linha[i+2]
+  // Specialty + date + quoted report (including operative notes).
+  if(cabecalho?.destino==='parecer'&&!cabecalho.valor&&seguinte&&terceira&&dataISO(seguinte.valor,ano)&&terceira.valor){
+   add('avaliacaoEspecialistaP6',terceira.valor,[cell,seguinte,terceira],{especialidade:cabecalho.detalhe,data:dataISO(seguinte.valor,ano)});continue
+  }
+  if(cabecalho?.destino==='parecer'){
+   const corpo=[cabecalho.valor,...valor.split('\n').slice(1)].filter(Boolean).join('\n')
+   if(corpo){add('avaliacaoEspecialistaP6',corpo,[cell],{especialidade:cabecalho.detalhe,data:cabecalho.data});continue}
+  }
+  // Standalone antibiotic names paired with dates are the explicit current-ATB
+  // columns. Prescription cells with doses remain full prescription items.
+  if(ANTIBIOTICOS.some(n=>norm(n)===norm(valor))&&seguinte&&dataISO(seguinte.valor,ano)){
+   add('atbAtualP6',valor,[cell,seguinte],{data:dataISO(seguinte.valor,ano)});continue
+  }
+  if(exame(valor)){
+   const grupo=[cell]
+   for(let j=i+1;j<linha.length&&linha[j].valor&&exame(linha[j].valor);j++)grupo.push(linha[j])
+   add('exameFisicoP6',grupo.map(c=>c.valor).join('\n'),grupo);continue
+  }
+  const dispositivo=/^(?:AVP|CVC|PICC|SVD|SNG|SNE|PAI|TOT|TQT)\b/i.test(valor)
+  const negacaoAlergia=/^(?:NEGA|SEM|N[AÃ]O\s+(?:REFERE|POSSUI))\s+ALERGIAS?\b/i.test(valor)
+  const dieta=/^DIETA\s+(.+)$/i.exec(valor)
+  if(dieta){add('dietaVia',/^zero$/i.test(dieta[1])?'Zero':dieta[1],[cell]);continue}
+  const entrada=dispositivo?'DISPOSITIVOS: '+valor:negacaoAlergia?'ALERGIAS: '+valor:valor
+  const candidatos=lerTextoNormalizado(normalizarColagemClinica(entrada).texto,ano).filter(c=>!identidade.has(c.destino)||Boolean(cabecalho&&identidade.has(cabecalho.destino)))
+  if(candidatos.some(c=>c.destino!=='semDestino')){
+   for(const c of candidatos)add(c.destino,c.valor,[cell],{data:c.data||(dispositivo?dataISO(dataCabecalho.exec(valor)?.[1]||'',ano):''),local:c.local,especialidade:c.especialidade,tipoImagem:c.tipoImagem})
+   continue
+  }
+  const prescricao=lerPrescricaoTexto(valor)
+  if(prescricao.itens.length===1&&prescricao.naoClassificados.length===0){add('prescManualP6',valor,[cell]);continue}
+  add('semDestino',valor,[cell])
+ }
+ return saida.sort((a,b)=>a.inicio-b.inicio)
 }
 function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
   const linhas=Array.from(texto.matchAll(/[^\r\n]+/g))

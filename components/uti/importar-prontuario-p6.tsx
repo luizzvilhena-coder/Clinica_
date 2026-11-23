@@ -125,6 +125,7 @@ const BLOCOS = [
   ['Dispositivos', ['dispositivoAtivoP6','dispositivoRetiradoP6']],
   ['Dieta e profilaxias', ['dietaVia','dietaTipo','dietaVazao','tevTxt','lamgTxt']],
   ['Antibióticos', ['atbAtualP6','atbPrevioP6']],
+  ['Prescrição', ['prescManualP6']],
   ['Problemas ativos', ['problemasAtivosP6']],
   ['Condutas', ['condutasP6']],
   ['Metas', ['metasP6']],
@@ -300,7 +301,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
   }
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?(row.origem==='evolucao-gerada'?row.valor.trim():formatarTextoImportado(row.valor)):row.valor.trim(), date=isoDate(row.data)||(row.origem==='leitura-rapida'?'':textDate(value))
+    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?(row.origem==='evolucao-gerada'?row.valor.trim():formatarTextoImportado(row.valor)):row.valor.trim(), date=isoDate(row.data)||(['leitura-rapida','planilha'].includes(row.origem||'')?'':textDate(value))
     if (key==='admissaoImportadaP6') {
       const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
       const local=row.local?.trim()||'Admissão'
@@ -423,7 +424,7 @@ function applyRows(prev:LeitoState, rows:Candidate[]) {
       }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data:date,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
       continue
     }
-    if (key==='prescManualP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
+    if (key==='prescManualP6') { const items=row.origem==='planilha'?[value]:value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
     if (key==='condutasP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.condutas||[]).filter(Boolean); next.condutas=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
     if (key==='exameFisicoP6') {
       const old=next.examesFisicosP6||[]
@@ -471,7 +472,7 @@ function sugestoesLocais(trechos:TrechoRapido[]):Candidate[] {
     confianca:trecho.destino==='semDestino'?'baixa':'alta',
     incluir:trecho.destino!=='semDestino',
     modo:CAMPOS_TEXTO.has(trecho.destino)?'acrescentar':'substituir',
-    origem:'leitura-rapida',
+    origem:trecho.origem||'leitura-rapida',
   }))
 }
 
@@ -479,7 +480,7 @@ function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
   const restantes=trechos.filter(trecho=>trecho.destino==='semDestino').length
   const ms=tempoMs.toLocaleString('pt-BR',{maximumFractionDigits:1})
   const revisao=restantes?' Trechos sem destino para revisão: '+restantes+'.':''
-  return 'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
+  return (trechos.some(t=>t.origem==='planilha')?'Formato de planilha reconhecido. ':'')+'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
 }
 
 export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>}) {
@@ -805,7 +806,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     // Arquiva exatamente o texto colado, não os fragmentos ou uma versão limpa.
     if(!texto.trim())return proximo
     const anteriores=proximo.importacoesOriginaisP6||[]
-    if(anteriores.some(registro=>registro.id===importacaoAtualRef.current))return proximo
+    if(anteriores.some(registro=>registro.id===importacaoAtualRef.current||registro.texto===texto))return proximo
     return {...proximo,importacoesOriginaisP6:[...anteriores,{id:importacaoAtualRef.current,importadoEm:new Date().toISOString(),texto}]}
   }
   async function interpretar(forcarIA=false) {
@@ -987,7 +988,9 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   }
   return <div data-p6-importar-admissao className="p6-import-clinical min-w-0 w-full rounded border p-2">
     <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
-    <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onDelete={id=>{
+    <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onUse={registro=>{
+      pararEspelho();setSelecao(null);setTexto(registro.texto);setAba('texto');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
+    }} onDelete={id=>{
       if(!window.confirm('Excluir somente esta cópia do texto original? Os campos já importados permanecerão no prontuário.'))return
       update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
     }}/>

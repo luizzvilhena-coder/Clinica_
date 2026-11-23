@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import { Activity, Building2, LockKeyhole } from 'lucide-react'
+import {CHAVE_LOCAL_PLANTAO} from '@/lib/local-plantao'
 
 export default function LoginPage() {
   const [hospital, setHospital] = useState('')
@@ -17,10 +18,6 @@ export default function LoginPage() {
     setBusy(true)
     setError('')
     const localHospital = hospital.trim()
-    localStorage.setItem('uti-painel:hospital', localHospital)
-    localStorage.setItem('uti-painel:modo', modo)
-    if (modo === 'plantao') localStorage.setItem('uti-painel:profissional', profissional.trim())
-    else localStorage.removeItem('uti-painel:profissional')
     try {
       const body = { hospital: localHospital, profissional: profissional.trim(), password, modo }
       const r = await fetch('/api/auth', {
@@ -29,6 +26,11 @@ export default function LoginPage() {
         body: JSON.stringify(body),
       })
       if (r.ok) {
+        sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,localHospital)
+        localStorage.setItem(CHAVE_LOCAL_PLANTAO,localHospital)
+        localStorage.setItem('uti-painel:modo', modo)
+        if (modo === 'plantao') localStorage.setItem('uti-painel:profissional', profissional.trim())
+        else localStorage.removeItem('uti-painel:profissional')
         sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave)
         location.replace(new URLSearchParams(location.search).get('next') || '/')
         return
@@ -54,10 +56,10 @@ export default function LoginPage() {
         </div>
         <div className="space-y-4 p-6 sm:p-8">
           <label className="block text-sm font-semibold" htmlFor="hospital">
-            Hospital do plantão
+            Local do plantão
             <span className="relative mt-2 block">
               <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input id="hospital" autoFocus autoComplete="organization" required value={hospital} onChange={e => setHospital(e.target.value)} placeholder="Digite o nome do hospital" className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
+              <input id="hospital" autoFocus autoComplete="organization" required value={hospital} onChange={e => setHospital(e.target.value)} placeholder="Ex.: Guamá, Abelardo Santos" className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
             </span>
           </label>
           <fieldset className="space-y-2">
