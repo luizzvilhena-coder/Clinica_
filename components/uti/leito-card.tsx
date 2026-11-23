@@ -35,6 +35,7 @@ import type { JustificativaSaps3 } from '@/lib/uti'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
+import type {ResumoPerfilP6} from '@/lib/perfil-paciente-p6'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { lerCadastroLocal } from '@/lib/cadastro-local'
@@ -197,7 +198,7 @@ function preservarPosicaoAoAbrirTopico(scrollX: number, scrollY: number) {
   }))
 }
 
-type LeitoCardProps = { mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
+type LeitoCardProps = { perfilResumo?:ResumoPerfilP6; onPerfilEditar?:(leito:number)=>void; mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
 
 export function LeitoCard(props: LeitoCardProps) {
   const callbacks = useRef({ onToggle: props.onToggle, onJump: props.onJump })
@@ -209,7 +210,7 @@ export function LeitoCard(props: LeitoCardProps) {
 }
 const LeitoCardMemo = memo(LeitoCardConteudo)
 
-function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries }: LeitoCardProps) {
+function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar }: LeitoCardProps) {
   const bundleAtivo=usaBundleUti(setor)
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [grupoMobile,setGrupoMobile]=useState<'exames'|'plano'|'suporte'|'bundle'|null>(null)
@@ -746,6 +747,18 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return false
   },[numero,sincronizarLeito,setor,somenteLeitura])
   useEffect(()=>{const sincronizar=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;identidade:string}>).detail;if(d?.numero===numero&&d.setor===setor&&d.identidade===identidadeCondutas(numero,setor,stateRef.current)&&dirtyRef.current)void sincronizarLeito()};window.addEventListener('uti:sincronizar-resumo',sincronizar);return()=>window.removeEventListener('uti:sincronizar-resumo',sincronizar)},[numero,setor,sincronizarLeito])
+  useEffect(()=>{
+    const aplicarPerfil=(ev:Event)=>{
+      const d=(ev as CustomEvent<{numero:number;setor:string;perfil:LeitoState['perfilPacienteP6']|null;identificacao:string;concluir:(ok:boolean)=>void}>).detail
+      if(!d||d.numero!==numero||d.setor!==setor||typeof d.concluir!=='function')return
+      if(somenteLeitura||stateRef.current.nomeCompleto?.trim()!==d.identificacao.trim()){d.concluir(false);return}
+      update(atual=>({...atual,perfilPacienteP6:d.perfil||undefined}))
+      void confirmarSalvamento(atual=>(atual.perfilPacienteP6?.categoria||'')===(d.perfil?.categoria||'')&&
+        (atual.perfilPacienteP6?.ordem||0)===(d.perfil?.ordem||0)).then(d.concluir).catch(()=>d.concluir(false))
+    }
+    window.addEventListener('uti:perfil-paciente-atualizar',aplicarPerfil)
+    return()=>window.removeEventListener('uti:perfil-paciente-atualizar',aplicarPerfil)
+  },[numero,setor,somenteLeitura,update,confirmarSalvamento])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
   const iniciarNovoPaciente = async (nomeInformado:string,nascimentoInformado:string,diagnosticoInformado:string) => {
@@ -1098,76 +1111,40 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
   return (
     <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-12 lg:min-h-[72px]')}>
-      <h2 className={cn('p6-leito-heading', open && 'p6-leito-heading-active')}>
-        <button
-          type="button"
-          aria-expanded={open}
-          data-p6-cabecalho-leito
-          aria-controls={bodyId}
-          onClick={(event)=>{
+      <h2 className={cn('p6-leito-heading relative flex w-full items-center gap-1.5 p-1.5',open&&'p6-leito-heading-active')}>
+        <button type="button" aria-expanded={open} data-p6-cabecalho-leito aria-controls={bodyId}
+          onClick={event=>{
             event.currentTarget.focus({preventScroll:true})
             if((event.target as HTMLElement).closest('[data-leito-numero]')){
-              if(onJump) onJump(numero)
-              else toggle()
+              if(onJump)onJump(numero);else toggle()
               return
             }
             toggle()
           }}
-          className={cn(
-            'p6-cabecalho-compacto flex min-h-[72px] w-full min-w-0 items-start gap-2 px-2 py-3 text-left transition-colors sm:gap-3 sm:px-3',
-            open ? 'bg-primary text-primary-foreground' : 'rounded-lg',
-            !open && (numero % 2 === 1
-              ? 'bg-sky-100/80 hover:bg-sky-100 dark:bg-sky-950/70 dark:hover:bg-sky-950'
-              : 'bg-white hover:bg-slate-50 dark:bg-card dark:hover:bg-muted'),
-          )}
-          aria-label={open ? `Recolher ${label}` : `Abrir ${label}`}
-        >
-          <span
-            className={cn(
-              'flex shrink-0 items-center justify-center text-2xl font-black tabular-nums sm:text-3xl',
-              open ? 'text-primary-foreground' : 'text-primary',
-            )}
-            aria-hidden="true"
-            data-leito-numero="true"
-          >
-            {rotuloLeitoP6(setor,numero)}
+          className={cn('p6-cabecalho-compacto grid min-h-[58px] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors',open?'bg-primary/10':'bg-white')}
+          aria-label={open?'Recolher '+label:'Abrir '+label}>
+          <span data-leito-numero="true" className="flex w-9 shrink-0 items-center justify-center text-2xl font-black tabular-nums text-blue-700 sm:w-11 sm:text-3xl" aria-hidden="true">{rotuloLeitoP6(setor,numero)}</span>
+          <span className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-center">
+            <span className="w-full break-words text-center text-sm font-extrabold leading-tight tracking-wide sm:text-base" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}</span>
+            {idadeCabecalho&&<span className="text-center text-[11px] font-semibold leading-tight sm:text-xs">{idadeCabecalho}</span>}
+            {syncStatus==='erro'&&<span className="text-[9px] font-bold text-red-700">NÃO SALVO</span>}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col justify-center gap-0">
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0">
-              <span className="min-w-0 max-w-full break-words text-sm font-extrabold leading-tight tracking-wide sm:text-lg" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}{leitoTemPendencias(s)&&<span className="ml-1 hidden font-bold text-red-600 lg:inline" title="Há campos pendentes neste leito">*</span>}</span>
-              {idadeCabecalho&&<span className={cn('shrink-0 text-[11px] font-bold leading-tight sm:text-sm',open?'text-primary-foreground/90':'text-muted-foreground')}>{idadeCabecalho}</span>}
-            </span>
-            <span className={cn('break-words text-[10px] leading-tight sm:text-xs', open ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
-              HD: {s.diag || 'Sem diagnóstico'}<span className="hidden lg:inline">{setor!=='Pediatria'&&saps3Pontos!==null?' · SAPS 3: '+saps3Pontos+(mortalidadeSaps3?' · Mortalidade Brasil: '+mortalidadeSaps3+'%':''):''}</span>
-            </span>
-            <span className="p6-leito-detalhes hidden lg:block">
-              <span className={cn('block break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={comorbidadesCabecalho}>Comorbidades: {comorbidadesCabecalho}</span>
-              <span className={cn('block break-words text-[10px] leading-tight sm:text-xs',open?'text-primary-foreground/90':'text-muted-foreground')} title={alergiasCabecalho}>Alergias: {alergiasCabecalho}</span>
-            </span>
-          </span>
-          <span className={cn('hidden shrink-0 flex-col items-end gap-0.5 lg:flex',syncStatus==='erro'&&'max-lg:flex')}>
-            <span aria-live="polite" className={cn('rounded px-1 py-0.5 text-[9px] font-bold',open?'bg-primary-foreground/20 text-primary-foreground':'bg-muted text-muted-foreground',syncStatus==='erro'&&'bg-destructive text-white')} title={syncStatus==='erro'?(syncErro||'Dados sem confirmação no banco. Verifique a conexão.'):syncStatus==='pendente'?'Aguardando gravação no banco.':''}>{syncStatus==='erro'?'NÃO SALVO':syncStatus==='pendente'?'SALVANDO':syncStatus==='carregando'?'CARREGANDO':savedAt!==null?'SALVO NO BANCO':'CONECTADO'}</span>
-            {syncStatus==='erro'&&<button type="button" title={syncErro||'Falha ao salvar'} aria-label="Ver motivo da falha e tentar novamente" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white" onClick={()=>{window.alert('LEITO '+rotuloLeitoP6(setor,numero)+' — NÃO SALVO\\n\\n'+(syncErro||'Falha de comunicação com o banco. Dados locais preservados.')+'\\n\\nO aplicativo tentará salvar novamente. Não feche esta aba.');void sincronizarLeito()}}>!</button>}
-            {sangramento&&<span title="Sangramento" aria-label="Sangramento" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">S</span>}
-            {procAmanha&&<span title="Procedimento amanhã" aria-label="Procedimento amanhã" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">P</span>}
-            {trocaAtb&&<span title="Troca de antibiótico" aria-label="Troca de antibiótico" className="flex size-4 items-center justify-center rounded-full bg-destructive text-[8px] font-bold text-white">A</span>}
-          </span>
-          {ativos > 0 && (
-            <span
-              className={cn(
-                'hidden lg:inline rounded-full px-1.5 py-0.5 text-[9px] font-semibold tabular-nums sm:px-2 sm:text-[11px]',
-                open ? 'bg-primary-foreground/20' : 'bg-warning/20 text-warning-foreground',
-              )}
-            >
-              <span title={`${ativos} ${ativos===1?'problema':'problemas'} ativos`} aria-label={`${ativos} ${ativos===1?'problema':'problemas'} ativos`}>{ativos}</span>
-            </span>
-          )}
-          <span data-leito-numero="true" aria-hidden="true" className={cn('hidden shrink-0 items-center justify-center text-2xl font-black tabular-nums md:flex sm:text-3xl',open?'text-primary-foreground':'text-primary')}>{rotuloLeitoP6(setor,numero)}</span>
-          <ChevronDown
-            className={cn('size-5 shrink-0 transition-transform', open && 'rotate-180')}
-            aria-hidden="true"
-          />
+          <ChevronDown className={cn('size-4 shrink-0 text-blue-700 transition-transform',open&&'rotate-180')} aria-hidden="true"/>
         </button>
+        {s.nomeCompleto?.trim()&&(perfilResumo?
+          <button type="button" disabled={somenteLeitura} onClick={()=>onPerfilEditar?.(numero)}
+            aria-label={'Editar perfil do paciente: '+perfilResumo.rotulo+' '+perfilResumo.ordemGrupo+', prioridade geral '+perfilResumo.ordemGeral}
+            title={perfilResumo.rotulo+' '+perfilResumo.ordemGrupo+' · prioridade geral '+perfilResumo.ordemGeral+' · clique para reordenar'}
+            className="flex min-h-[52px] min-w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border-2 px-1.5 text-xs font-extrabold shadow-sm disabled:opacity-75"
+            style={{borderColor:perfilResumo.categoria==='instavel'?'#b91c1c':perfilResumo.categoria==='observacao'?'#ca8a04':'#16a34a',backgroundColor:perfilResumo.categoria==='instavel'?'#fee2e2':perfilResumo.categoria==='observacao'?'#fef9c3':'#dcfce7',color:perfilResumo.categoria==='instavel'?'#991b1b':perfilResumo.categoria==='observacao'?'#854d0e':'#166534'}}>
+            <span className="text-xl font-black leading-none tabular-nums">{perfilResumo.ordemGeral}</span>
+            <span className="max-w-[74px] truncate text-[9px] leading-tight">{perfilResumo.rotulo}</span>
+          </button>:
+          <button type="button" disabled={somenteLeitura} onClick={()=>onPerfilEditar?.(numero)} title="Classificar o perfil deste paciente"
+            aria-label={'Adicionar perfil do paciente no leito '+rotuloLeitoP6(setor,numero)}
+            className="flex min-h-[52px] shrink-0 flex-col items-center justify-center rounded-lg border border-sky-400 bg-sky-100 px-2 text-sky-900 disabled:opacity-60">
+            <span className="text-[11px] font-extrabold">Perfil +</span><span className="text-[9px] font-semibold">paciente</span>
+          </button>)}
       </h2>
 
       {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} />}
@@ -1306,7 +1283,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           </div>}
           {acaoPainel==='admissao'&&<div className="mt-2 rounded-lg border bg-background p-2"><ImportarProntuarioP6 confirmarSalvamento={confirmarSalvamento} s={s} update={update}/></div>}
         </div>
-<AtalhoErrorBoundary inline nome="Identificação" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el)el.open=false}}><Identificacao {...sectionProps} pediatria={setor==='Pediatria'} /></AtalhoErrorBoundary>
+<AtalhoErrorBoundary inline nome="Identificação" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el)el.open=false}}><Identificacao {...sectionProps} pediatria={setor==='Pediatria'} onPerfilEditar={()=>onPerfilEditar?.(numero)} /></AtalhoErrorBoundary>
 </div>{botaoRetrairTopico()}</details>
 
           {setor==='Pediatria'&&<details data-topico-leito="true" data-posicao-topico="30" data-faixa-topico="true" style={{'--posicao-topico':30} as CSSProperties} id={`leito-${numero}-topico-pediatria`} className="min-w-0 scroll-mt-24 rounded-lg border border-rose-200 bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold text-rose-800 dark:text-rose-200"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-800">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-label">Avaliação pediátrica</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Pediatria" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-pediatria') as HTMLDetailsElement|null;if(el)el.open=false}}><PediatriaVisual s={s} update={update} readonly={somenteLeitura}/></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>}

@@ -25,6 +25,8 @@ import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
+import {PerfilPacienteModal} from './perfil-paciente-modal'
+import {mapaPerfisP6} from '@/lib/perfil-paciente-p6'
 import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
 import { PremiumAccess, usePremium } from './premium-access'
@@ -444,6 +446,9 @@ export function Painel({ setor }: { setor: string }) {
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
+  const perfisLeitos=useMemo(()=>mapaPerfisP6(estadosLeitos),[estadosLeitos])
+  const [perfilLeito,setPerfilLeito]=useState<number|null>(null)
+  useEffect(()=>setPerfilLeito(null),[setor])
   const previasLeitos = useMemo(()=>Object.fromEntries(LEITOS.map(n=>[
     n, Object.fromEntries(TOPICOS_COM_PREVIA.map(id=>[id,badgesTopicoSeguroP6(estadosLeitos[n],id,setor)]))
   ])),[estadosLeitos,setor])
@@ -1429,7 +1434,7 @@ export function Painel({ setor }: { setor: string }) {
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>
-            <LeitoCard mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
+            <LeitoCard perfilResumo={perfisLeitos[n]} onPerfilEditar={x=>setPerfilLeito(x)} mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
           </div>
         ))}
@@ -1443,6 +1448,7 @@ export function Painel({ setor }: { setor: string }) {
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
           <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Resumo dos Leitos (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="flex-1 min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">RESUMO DOS LEITOS <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button></div>
         </div>
+        {perfilLeito!==null&&<PerfilPacienteModal key={setor+'-'+perfilLeito} leito={perfilLeito} setor={setor} estados={estadosLeitos} somenteLeitura={somenteLeitura} onClose={()=>setPerfilLeito(null)}/>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">Alt + número: ir ao leito · ↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}

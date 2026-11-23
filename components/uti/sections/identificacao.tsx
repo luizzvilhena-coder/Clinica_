@@ -15,10 +15,13 @@ function idadePelaData(data: string): string {
   return String(idade)
 }
 
-export function Identificacao({ s, set, update, hoje, espelho = false, pediatria = false }: SectionProps & {espelho?:boolean;pediatria?:boolean}) {
+export function Identificacao({ s, set, update, hoje, espelho = false, pediatria = false,onPerfilEditar }: SectionProps & {espelho?:boolean;pediatria?:boolean;onPerfilEditar?:()=>void}) {
   return (
     <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}>
-      <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
+        {onPerfilEditar&&s.nomeCompleto?.trim()&&<button type="button" onClick={onPerfilEditar} className="h-10 shrink-0 rounded-lg border border-sky-400 bg-sky-100 px-2 text-xs font-extrabold text-sky-900" aria-label="Editar perfil e prioridade do paciente">Perfil +</button>}
+      </div>
       <FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-[minmax(0,1.45fr)_minmax(0,.7fr)_minmax(0,.85fr)_minmax(0,.85fr)] gap-1"}>
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>
