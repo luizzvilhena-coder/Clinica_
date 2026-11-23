@@ -8,4 +8,25 @@ assert.ok(p.itens.every(i=>!/MÃE|MÉDICO|NOTA CLÍNICA|DIAGNÓSTICO/.test(i.tex
 const tabela=lerPrescricaoImportada('Nome\tPosologia\tVia\nDIPIRONA 500 MG/ML\t1 Ampola(s) - 6/6h\tEndovenosa-EV\n- Diluição: 10 ML AD');
 assert.equal(tabela.itens.length,1);assert.ok(tabela.itens[0].texto.includes('1 Ampola(s)'));assert.ok(tabela.itens[0].texto.includes('10 ML AD'));
 assert.equal(lerPrescricaoImportada('OMEPRAZOL 40 MG EV').itens.length,1);
+
+const admissaoCompleta=(
+ 'NOME: PACIENTE TESTE\nPRONTUÁRIO: 999999\n'+
+ 'HDA: PACIENTE RELATA USO PRÉVIO DE DIPIRONA 1G E OMEPRAZOL 40MG.\n'+
+ 'EXAME FÍSICO: REG, FC 95.\n'+
+ 'PRESCRIÇÃO:\n'+
+ '1. CEFTRIAXONA 2G + SF 100ML EV 24/24H\n'+
+ '2. OMEPRAZOL 40 MG EV 24/24H\n'+
+ '3. INSULINA HUMANA REGULAR SC ACM\n'+
+ '- OBS.: 181-220: 2 UI; 221-260: 4 UI; >400: 12 UI (ACIONAR PLANTONISTA)\n'+
+ 'CONDUTA: REAVALIAR EXAMES E EVOLUÇÃO.\n'
+);
+const nota=lerPrescricaoImportada(admissaoCompleta);
+assert.equal(nota.itens.length,3,'admissão completa separa só medicamentos prescritos');
+assert.equal(nota.identificacao.nomeCompleto,'PACIENTE TESTE');
+assert.equal(nota.identificacao.prontuario,'999999');
+assert.ok(nota.itens.some(x=>x.texto.includes('181-220: 2 UI; 221-260: 4 UI; >400: 12 UI')));
+assert.ok(nota.itens.every(x=>!/HDA|CONDUTA|EXAME FÍSICO|REAVALIAR EXAMES|RELATA USO PRÉVIO/.test(x.texto)));
+assert.equal(lerPrescricaoImportada('HDA: FEZ USO DE OMEPRAZOL 40MG.\nEVOLUÇÃO: SEM QUEIXAS.').itens.length,0);
+assert.equal(lerPrescricaoImportada('PRESCRIÇÃO MÉDICA:\nDIPIRONA 500 MG EV 6/6H\nPENDÊNCIAS: AVALIAÇÃO MÉDICA.').itens.length,1);
+
 console.log('OK: importador de prescrição usa planilha da admissão, conserva insulina/diluição/posologia e não importa notas clínicas como medicamentos.');

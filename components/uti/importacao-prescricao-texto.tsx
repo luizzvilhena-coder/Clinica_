@@ -15,7 +15,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   const atuais=prescricaoVisualAtual(s).map(x=>x.texto.toLocaleUpperCase('pt-BR').trim())
   setItens(leitura.itens.map(item=>{const duplicada=item.duplicada||atuais.includes(item.texto.toLocaleUpperCase('pt-BR').trim());return {...item,duplicada,incluir:!duplicada&&!item.revisar}}))
   setRestantes(leitura.naoClassificados)
-  setAviso(`${leitura.itens.length} item(ns) separado(s) em ${(performance.now()-inicio).toFixed(1)} ms. Confira os textos completos, inclusive doses, diluições e condições SOS/ACM.`)
+  setAviso(leitura.itens.length?`${leitura.itens.length} item(ns) separado(s) em ${(performance.now()-inicio).toFixed(1)} ms. Confira os textos completos, inclusive doses, diluições e condições SOS/ACM.`:'Nenhum item de prescrição reconhecido. Cole uma prescrição ou uma admissão contendo uma seção identificada como Prescrição; confira os trechos não classificados.')
  }
  const confirmar=async()=>{
   const selecionados=itens.filter(x=>x.incluir&&x.texto.trim());if(!selecionados.length)return
@@ -31,7 +31,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
  }
  return <section aria-label="Importar prescrição em texto" className="space-y-2 rounded-md border border-primary p-2">
   <div className="flex items-center justify-between gap-2"><strong>Importar prescrição em texto</strong><button type="button" className="rounded border px-2 py-1" onClick={onClose}>Fechar importação</button></div>
-  <textarea aria-label="Colar prescrição hospitalar em texto" value={texto} onChange={e=>{setTexto(e.target.value);setItens([]);setRestantes([]);setAviso('')}} rows={7} className="w-full resize-y rounded border bg-background p-2 text-xs" placeholder="Cole o texto copiado da prescrição: medicamento, posologia, via, frequência, diluição e observações. Pode colar a tabela inteira."/>
+  <textarea aria-label="Colar prescrição hospitalar em texto" value={texto} onChange={e=>{setTexto(e.target.value);setItens([]);setRestantes([]);setAviso('')}} rows={7} className="w-full resize-y rounded border bg-background p-2 text-xs" placeholder="Cole o texto copiado da prescrição: medicamento, posologia, via, frequência, diluição e observações. Pode colar a tabela inteira ou a admissão completa: só serão sugeridos itens da seção de prescrição."/>
   <button type="button" disabled={!texto.trim()||busy} onClick={ler} className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Ler prescrição rapidamente</button>
   {aviso&&<p role="status" className="text-xs">{aviso}</p>}
   {itens.map((item,index)=><article key={item.id} className="space-y-1 rounded border p-2"><label className="flex items-start gap-2"><input type="checkbox" checked={item.incluir} onChange={e=>setItens(prev=>prev.map(x=>x.id===item.id?{...x,incluir:e.target.checked}:x))}/><strong>Item {index+1}{item.duplicada?' · possível duplicidade':item.revisar?' · conferir alternativa':''}</strong></label><textarea aria-label={'Texto completo do item '+(index+1)} rows={3} value={item.texto} onChange={e=>setItens(prev=>prev.map(x=>x.id===item.id?{...x,texto:e.target.value}:x))} className="w-full rounded border bg-background p-2 text-xs"/></article>)}
