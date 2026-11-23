@@ -100,15 +100,15 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
     <Section index={3} title={parte==='culturas'?'Culturas':'Laboratório e Culturas'}>
             <PainelCulturas className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
-        <div className="mt-3 space-y-3">
+        <div className="mt-1 space-y-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_180px] text-xs font-semibold">Qual cultura?
-              <select aria-label="Selecionar tipo de cultura" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(false)}} className="mt-1 h-10 w-full min-w-0 rounded border bg-background px-2 text-xs">
+              <select aria-label="Selecionar tipo de cultura" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(false)}} className="p6-cultura-seletor mt-1 h-14 w-full min-w-0 rounded border bg-background px-2 text-sm">
                 <option value="">Selecione...</option>{CULTURAS.map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}<option value="outra">Outra cultura</option>{culturaSelecionada&&culturaSelecionada!=='outra'&&!CULTURAS.some(tipo=>tipo===culturaSelecionada)&&<option value={culturaSelecionada}>{culturaSelecionada}</option>}
               </select>
             </label>
             {culturaSelecionada==='outra'&&<Field label="Nome da cultura"><TextInput value={culturaPersonalizada} onChange={setCulturaPersonalizada} placeholder="Ex.: cultura de líquido pleural"/></Field>}
-            <button type="button" disabled={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} className="h-10 rounded bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>{
+            <button type="button" disabled={!culturaSelecionada||(culturaSelecionada==='outra'&&!culturaPersonalizada.trim())||salvando} className="p6-cultura-adicionar h-14 rounded bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>{
               const tipo=culturaSelecionada==='outra'?culturaPersonalizada.trim():culturaSelecionada;
               const id=crypto.randomUUID();
               update(st=>{const anterior=st.culturas[tipo]||{on:false,detalhe:'',data:''};const nova:ColetaCulturaP6={id,on:true,detalhe:'',data:'',sensibilidade:''};return {...st,culturas:{...st.culturas,[tipo]:{...anterior,coletas:[...(anterior.coletas||[]),nova]}}}});
@@ -171,11 +171,11 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
         <Field label="Laboratório corrido — digite apenas uma vez">
           <TextArea value={textoImportacao} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
-        <div className="flex flex-wrap items-center gap-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
+        <div className="p6-laboratorio-acoes grid grid-cols-2 items-stretch gap-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
           <button type="button" disabled={!textoImportacao.trim()||salvando} className="rounded border border-emerald-600 bg-emerald-600 px-3 py-2 font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
-          <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
-          <span className="text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
+          <label className="col-span-2 flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
+          <span className="col-span-2 text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
         </div>
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>

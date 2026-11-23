@@ -21,7 +21,7 @@ for(const repo of [require('node:path').resolve(__dirname,'..')]){
  const id=(n,s=registros[n])=>a.identidade.identidadeCondutas(n,setor,s);
  // Executar a função real do painel, inclusive os guardas contra uma atualização tardia.
  const src=fs.readFileSync(repo+'/components/uti/painel.tsx','utf8'),start=src.indexOf('  const dadosLeito ='),end=src.indexOf('  const abrirNavegador',start);
- const ctx={estadosLeitos:registros,loadLeito:()=>null,condutasResumoRef:{current:{}},setor,identidadeCondutas:a.identidade.identidadeCondutas,revisaoLeitoRef:{current:{}},revisaoLocalRef:{current:0},leitoSelecionadoRef:selecionado,setEstadosLeitos:fn=>Object.assign(registros,fn(registros)),setResumo:fn=>resumo=fn(resumo),window:{dispatchEvent:e=>eventos.push(e.detail)},CustomEvent:class{constructor(t,o){this.detail=o.detail}}};
+ const ctx={navegador:true,leitoAtivo:4,leitoSelecionado:4,estadosLeitos:registros,loadLeito:()=>null,condutasResumoRef:{current:{}},setor,identidadeCondutas:a.identidade.identidadeCondutas,revisaoLeitoRef:{current:{}},revisaoLocalRef:{current:0},leitoSelecionadoRef:selecionado,setEstadosLeitos:fn=>Object.assign(registros,fn(registros)),setResumo:fn=>resumo=fn(resumo),window:{dispatchEvent:e=>eventos.push(e.detail)},CustomEvent:class{constructor(t,o){this.detail=o.detail}}};
  const panel=new Function(...Object.keys(ctx),compile(src.slice(start,end))+';return {salvarCondutasResumo,dadosLeito}')(...Object.values(ctx));
  let callbacks=0;
  const identidadeA=id(4),identidadeB=id(5);

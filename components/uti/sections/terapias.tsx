@@ -165,11 +165,6 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
   const [sedAberto,setSedAberto]=useState<string>('')
   const neuroEscala=escalaNeurologica(s)
-  const sedativosAtivos = SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on)
-  const pendenciasSedo = s.sedoSim ? [
-    ...(sedativosAtivos.length===0?['selecionar sedativo']:[]),
-    ...sedativosAtivos.flatMap(f=>[!s.sedo?.[f.k]?.conc?'concentração de '+f.n:'',!s.sedo?.[f.k]?.vazao?'vazão de '+f.n:''].filter(Boolean)),
-  ] : []
   const mlKg = hidroMlKg(s)
   const finalizando = atbsFinalizando(s, hoje)
 
@@ -298,10 +293,9 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
         {s.sedoSim&&<div className="space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
-          {pendenciasSedo.length>0&&<p className="text-[10px] font-semibold text-red-600 dark:text-red-400" role="status"><span aria-hidden="true">*</span> Pendente para revisar: {pendenciasSedo.join(' · ')} (não obrigatório)</p>}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <select aria-label="Selecionar sedativo" className="min-w-0 rounded border bg-background p-2 text-xs" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
-            <button type="button" disabled={!sedSelecionado} className="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
+            <select aria-label="Selecionar sedativo" className="p6-sedo-seletor min-h-14 min-w-0 rounded border bg-background p-2 text-sm" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
+            <button type="button" disabled={!sedSelecionado} className="p6-sedo-adicionar min-h-14 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
           </div>
           <div className="p6-sedo-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
             const sed=s.sedo[f.k]

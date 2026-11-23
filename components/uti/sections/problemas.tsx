@@ -1,4 +1,4 @@
-import {SalvarRegistro} from '../salvar-registro'
+import {PendenciaTexto} from '../pendencia-texto'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {ImportarRegistrosP6} from './importar-registros-p6'
@@ -59,7 +59,6 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
   const abrirNova=()=>{if(!esp)return;setEdit({id:`p6-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,especialidade:esp});setRascunho({data:'',conduta:'',solicitacao:''})}
   const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEsp(registro.especialidade);setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
   return <Section index={6} title={TITULO_ESPECIALISTAS_P6}>
-    <ImportarRegistrosP6 modo="especialista" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
     <div className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
@@ -79,6 +78,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
       </div>}
       <p className="text-[10px] text-muted-foreground">Registre aqui avaliações e interconsultas realizadas. Use Pendências para solicitações que aguardam avaliação.</p>
     </div>
+    <ImportarRegistrosP6 modo="especialista" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
   </Section>
 }
 
@@ -244,7 +244,7 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
   return (
     <Section index={8} title="Pendências">
       <div className="rounded-md border border-border p-2 space-y-2 text-xs">
-        {automaticasP6.filter(p=>p.origem!=="registro").map(p=><div key={p.id} className="rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold">{p.nome}</div>)}
+        
         <div className="space-y-1 rounded border border-border/70 p-2">
           <strong className="text-[11px]">Adicionar pendência</strong>
           <div className="grid grid-cols-1 items-end gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -252,7 +252,7 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
             <button type="button" disabled={!textoPendencia.trim()} className="h-10 rounded-md bg-emerald-600 px-4 py-2 font-extrabold text-white shadow-sm disabled:opacity-40" onClick={()=>{set({p6Pendencias:[...(s.p6Pendencias||[]),{id:crypto.randomUUID(),nome:textoPendencia.trim().toLocaleUpperCase('pt-BR'),detalhe:'',prazo:'',status:'Pendente'}]});setTextoPendencia('')}}>💾 ADICIONAR</button>
           </div>
         </div>
-        {(s.p6Pendencias||[]).filter(p=>p.status!=='Concluída'&&!p.id.startsWith('cultura:')&&!p.id.startsWith('especialista:')&&!p.id.startsWith('imagem:')).map((p,i)=><details key={p.id} className={`rounded border p-2 ${i%2===0?'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-950/20':'border-border bg-card'}`}><summary className="cursor-pointer text-sm font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Pendência"><TextInput value={p.nome} onChange={nome=>update(st=>({...st,p6Pendencias:(st.p6Pendencias||[]).map(x=>x.id===p.id?{...x,nome}:x)}))}/></Field><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><Field label="Prazo"><TextInput type="date" value={p.prazo} onChange={v=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,prazo:v}:x)})}/></Field><Field label="Status"><select className="w-full rounded border bg-background p-1.5" value={p.status} onChange={e=>set({p6Pendencias:(s.p6Pendencias||[]).map(x=>x.id===p.id?{...x,status:e.target.value}:x)})}>{['Pendente','Em andamento','Concluída'].map(k=><option key={k}>{k}</option>)}</select></Field><SalvarRegistro s={s} confirmarSalvamento={confirmarSalvamento}/><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Pendencias:(s.p6Pendencias||[]).filter(x=>x.id!==p.id)})}>Remover</button></div></details>)}
+        {automaticasP6.map(item=><PendenciaTexto key={item.id} item={item} update={update} confirmarSalvamento={confirmarSalvamento}/>)}
       </div>
     </Section>
   )
@@ -282,9 +282,8 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
       {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
       <div className="rounded border p-2 space-y-2 text-sm">
         <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
-        <div className="grid grid-cols-[1fr_auto] gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="rounded border px-2" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button></div>
+        <div className="p6-problemas-adicionar grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="min-h-14 rounded-md bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button><button type="button" className="min-h-14 rounded-md border border-primary/40 px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button></div>
         {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button><button type="button" aria-label={`Excluir problema ${p.nome}`} className="ml-2 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>update(atual=>({...atual,p6Problemas:(atual.p6Problemas||[]).filter(item=>item.id!==p.id)}))}>Excluir</button></div></details>)}
-        <button type="button" className="rounded border px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button>
       </div>
       <ul className="grid grid-cols-2 gap-1.5 items-start [&>li]:min-w-0 [&_label]:text-sm [&_label]:leading-snug">
         {PROBLEMAS.map((p) => {
@@ -383,7 +382,7 @@ export function Metas({ s, update }: SectionProps) {
         </div>
         <button type="button" className="mt-2 rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir plano</button>
       </details>})}
-      <button type="button" className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold text-white" onClick={adicionar}>+ Adicionar plano de cuidado</button>
+      <div className="flex justify-center"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar plano de cuidado</button></div>
     </div>
   </Section>
 }

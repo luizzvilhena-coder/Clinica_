@@ -2359,3 +2359,33 @@ html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile .p6-grafico-ventila
   color: #2563eb !important;
   stroke: currentColor !important;
 }
+
+/* Active content belongs to its own heading, rather than below the heading list. */
+.p6-prontuario-secao { min-width: 0; }
+html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-cabecalho-texto { font-size: 50% !important; }
+html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-cabecalho-texto :is(strong,span) { font-size: inherit !important; }
+html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-completa-resumo > textarea { font-size: .672rem !important; }
+.p6-laboratorio-acoes > button { width: 100%; min-height: 3.5rem; }
+html body :is(.p6-nextpep-shell,.p6-editor-card-painel) :is(.p6-cultura-seletor,.p6-cultura-adicionar,.p6-sedo-seletor,.p6-sedo-adicionar) { min-height: 3.5rem !important; }
+html body :is(.p6-nextpep-shell,.p6-editor-card-painel) :is(.p6-dva-seletor,.p6-dva-adicionar) { height: 3.5rem !important; min-height: 3.5rem !important; }
+html body :is(.p6-nextpep-shell,.p6-editor-card-painel) details.p6-historico-fotos > summary {
+ height: auto !important; min-height: 2.5rem !important; max-height: none !important; padding: .3rem .6rem !important; font-size: .8rem !important;
+}
+html body :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-adicionar-foto { min-height: 3.5rem !important; min-width: 12rem; }
+.p6-pendencia-texto > summary > .p6-alerta-vermelho { color: #dc2626 !important; font-weight: 900 !important; }
+.p6-condutas-acoes > button { width: 100%; min-height: 2.75rem; }
+html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ details.p6-historico-fotos[data-p6-subcard-depth] > summary {
+ height: auto !important; min-height: 2.5rem !important; max-height: none !important;
+ padding: .3rem .6rem !important; font-size: .8rem !important;
+}
+html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ details.p6-pendencia-texto > summary > span.p6-alerta-vermelho { color: #dc2626 !important; font-weight: 900 !important; }
+html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-dva-selecao :is(.p6-dva-seletor,.p6-dva-adicionar) {
+ height: 3.5rem !important; min-height: 3.5rem !important;
+}
+.p6-importar-registros > button[data-p6-import] { display: block; margin-inline: auto !important; width: fit-content !important; max-width: 100%; }
+.p6-condutas-acoes > button:nth-child(3) { grid-column: 1 / -1; }
+.p6-problemas-adicionar input { height: 3.5rem; }
+.p6-historico-icone { position: static !important; inset: auto !important; }
+.p6-pendencia-texto > summary:has(> .p6-alerta-vermelho)::before { content: none !important; }

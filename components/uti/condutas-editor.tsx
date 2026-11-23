@@ -69,14 +69,6 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  const colunas=draft.split('\n')
  const editarColuna=(i:number,texto:string)=>change(colunas.map((valor,j)=>j===i?texto.replace(/\r\n?|\n|\t/g,' '):valor).join('\n'))
  return <div className="min-w-0" data-p6-condutas-identidade={identidade}>
-  <div className="mb-1 flex flex-wrap items-center gap-2">
-   <button type="button" onClick={()=>setEmColunas(v=>!v)} aria-pressed={emColunas} className="min-h-8 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary">{emColunas?'Voltar ao texto':'Organizar em colunas'}</button>
-   <button type="button" onClick={()=>void copiar()} disabled={copiando||!draft.trim()} className="min-h-8 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary disabled:opacity-50">{copiando?'Copiando…':'Copiar por colunas'}</button>
-   {rascunhos.length>0&&<button type="button" onClick={()=>{
-    const item=rascunhos[0]
-    if(window.confirm('Recuperar este rascunho do mesmo paciente?\n\n'+item.texto)){change(item.texto);setRascunhos(rascunhos.slice(1))}
-   }} className="min-h-8 rounded-md border border-amber-500 px-2 py-1 text-xs font-semibold">Recuperar rascunho anterior</button>}
-  </div>
   {emColunas?<div className="flex max-w-full items-start gap-2 overflow-x-auto pb-2" data-p6-no-swipe>
    {colunas.map((conduta,i)=><div key={i} className="w-56 min-w-48 shrink-0 rounded-md border border-border bg-background p-2">
     <div className="mb-1 flex items-center justify-between gap-2"><label htmlFor={`conduta-${encodeURIComponent(identidade)}-${i}`} className="text-xs font-bold">Conduta {i+1}</label><button type="button" aria-label={`Remover coluna da conduta ${i+1}`} onClick={()=>change(colunas.filter((_,j)=>j!==i).join('\n'))} className="rounded border px-1 text-xs">×</button></div>
@@ -84,6 +76,14 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
    </div>)}
    <button type="button" onClick={()=>change(draft+'\n')} className="min-h-10 shrink-0 rounded-md border px-3 py-2 text-xs font-semibold">+ Conduta</button>
   </div>:<textarea aria-label="Condutas" rows={5} value={draft} onChange={e=>change(e.target.value)} onBlur={()=>salvarRef.current()} placeholder={compact?'Escreva ou cole a conduta...':'Digite ou cole a conduta...'} className={`w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm !normal-case !not-italic text-foreground ${compact?'min-h-28 lg:text-base':'min-h-28 p-3'}`}/>}
+  <div className="p6-condutas-acoes mt-2 grid grid-cols-2 items-stretch gap-2">
+   <button type="button" onClick={()=>setEmColunas(v=>!v)} aria-pressed={emColunas} className="min-h-10 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary">{emColunas?'Voltar ao texto':'Organizar em colunas'}</button>
+   <button type="button" onClick={()=>void copiar()} disabled={copiando||!draft.trim()} className="min-h-10 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs font-semibold text-primary disabled:opacity-50">{copiando?'Copiando…':'Copiar por colunas'}</button>
+   {rascunhos.length>0&&<button type="button" onClick={()=>{
+    const item=rascunhos[0]
+    if(window.confirm('Recuperar este rascunho do mesmo paciente?\n\n'+item.texto)){change(item.texto);setRascunhos(rascunhos.slice(1))}
+   }} className="min-h-10 rounded-md border border-amber-500 px-2 py-1 text-xs font-semibold">Recuperar rascunho anterior</button>}
+  </div>
   {copiaStatus&&<p role="status" className="mt-1 text-xs text-muted-foreground">{copiaStatus}</p>}
  </div>
 }
