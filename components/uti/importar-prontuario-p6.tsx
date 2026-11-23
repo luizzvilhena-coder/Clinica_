@@ -12,6 +12,7 @@ import { lerEvolucaoGeradaP6 } from '@/lib/importacao-evolucao-reversa'
 import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
+import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
 import {prepararAtualizacaoImportacao,type ModoAtualizacaoImportacao} from '@/lib/atualizacao-importacao'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
 import {divergenciasIdentidadeImportacao,conferirRevisaoIdentidade} from '@/lib/revisao-identidade-importacao'
@@ -339,6 +340,10 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
     if (DATE_TARGETS.has(key)) { next[key]=isoDate(value)||date; continue }
     if (key==='sexo') { const sx=norm(value); camposLivres.sexo=/^(m|masculino|homem)$/.test(sx)?'Masculino':/^(f|feminino|mulher)$/.test(sx)?'Feminino':value; continue }
     if (key==='hidroVia') { const via=norm(value); camposLivres.hidroVia=/mista|ambas|oral.*venosa|venosa.*oral/.test(via)?'ambas':/venosa|endovenosa|intravenosa|ev|iv/.test(via)?'venosa':/oral|gavagem|sonda|sng|sne/.test(via)?'oral_gavagem':value; continue }
+    if (key==='dietaVia') {
+      const pedido=aplicarOrdemBundle(next,'DIETA '+value.replace(/^DIETA\s*/i,''))
+      if(pedido.tipo==='dieta'){Object.assign(next,pedido.estado);continue}
+    }
     if (key==='atbAtualP6'||key==='atbPrevioP6') {
       if(/^(?:[-—–]|nenhum|nenhuma|nao|sem(?: antibioticos?)?)$/i.test(norm(value))){if(key==='atbAtualP6')next.atbSim=false;else next.atbPrevSim=false;continue}
       if(key==='atbAtualP6') next.atbs=mergeAtbs(next.atbs||[],value,date)
@@ -424,7 +429,21 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
       }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data:date,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
       continue
     }
-    if (key==='prescManualP6') { const items=row.origem==='planilha'?[value]:value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.prescManual||[]).filter(Boolean); next.prescManual=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; Object.assign(next,aplicarProfilaxiasPrescritas(next,items,contexto.filter(x=>x.incluir&&!x.descartada&&['lamgTxt','tevTxt'].includes(x.destino)).map(x=>x.destino))); continue }
+    if (key==='prescManualP6') {
+      const items=row.origem==='planilha'?[value]:value.split(/[\n]+/).map(x=>x.trim()).filter(Boolean)
+      const manuais:string[]=[]
+      for(const texto of items){const atual=aplicarOrdemBundle(next,texto);Object.assign(next,atual.estado);if(atual.manterNaPrescricao)manuais.push(texto)}
+      const atuais=(next.prescManual||[]).filter(Boolean)
+      for(const texto of manuais){
+        const tipo=reconhecerOrdemBundle(texto)
+        const indice=tipo?.tipo==='atb'?atuais.findIndex(x=>{const atual=reconhecerOrdemBundle(x);return atual?.tipo==='atb'&&atual.nome===tipo.nome}):-1
+        if(indice>=0){atuais[indice]=texto;continue}
+        if(!atuais.some(x=>norm(x)===norm(texto)))atuais.push(texto)
+      }
+      next.prescManual=[...atuais,'']
+      Object.assign(next,aplicarProfilaxiasPrescritas(next,manuais,contexto.filter(x=>x.incluir&&!x.descartada&&['lamgTxt','tevTxt'].includes(x.destino)).map(x=>x.destino)))
+      continue
+    }
     if (key==='condutasP6') { const items=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean); const atuais=(next.condutas||[]).filter(Boolean); next.condutas=[...atuais,...items.filter(x=>!atuais.some(y=>norm(x)===norm(y))),'']; continue }
     if (key==='exameFisicoP6') {
       const old=next.examesFisicosP6||[]

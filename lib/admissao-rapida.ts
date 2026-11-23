@@ -6,6 +6,7 @@ import { separarLaudosImagem } from './importar-hda-admissoes'
 import { separarTiposCulturaImportada } from './culturas-importacao'
 import {lerCelulasPlanilha,type CelulaPlanilha} from './celulas-planilha'
 import {lerPrescricaoTexto} from './importar-prescricao-texto'
+import {reconhecerOrdemBundle} from './importacao-bundle-prescricao'
 import {ANTIBIOTICOS} from './uti'
 
 export type TrechoRapido = {
@@ -77,7 +78,7 @@ const titulos: Record<string, string> = {
   sedacao:'grupo-sedacao', sedoanalgesia:'grupo-sedacao',
   'suporte respiratorio':'suporteRespiratorioP6', 'suporte ventilatorio':'suporteRespiratorioP6',
   dva:'drogasVasoativas', 'drogas vasoativas':'drogasVasoativas', 'droga vasoativa':'drogasVasoativas', 'vasoativos':'drogasVasoativas',
-  prescricao:'semDestino', prescricoes:'semDestino', medicacoes:'semDestino',
+  prescricao:'semDestino', 'prescricao medica':'semDestino', 'prescricao atual':'semDestino', prescricoes:'semDestino', medicacoes:'semDestino',
 }
 const especialidades: Record<string, string> = {
   nefro:'Nefrologia', nefrologia:'Nefrologia', nefrologista:'Nefrologia',
@@ -226,8 +227,9 @@ function lerPlanilhaClinica(original:string,ano:number):TrechoRapido[]|null{
   }
   const dispositivo=/^(?:AVP|CVC|PICC|SVD|SNG|SNE|PAI|TOT|TQT)\b/i.test(valor)
   const negacaoAlergia=/^(?:NEGA|SEM|N[AÃ]O\s+(?:REFERE|POSSUI))\s+ALERGIAS?\b/i.test(valor)
-  const dieta=/^DIETA\s+(.+)$/i.exec(valor)
-  if(dieta){add('dietaVia',/^zero$/i.test(dieta[1])?'Zero':dieta[1],[cell]);continue}
+  const ordemBundle=reconhecerOrdemBundle(valor)
+  if(ordemBundle?.tipo==='dieta'){add('dietaVia',valor.replace(/^DIETA\s*/i,''),[cell]);continue}
+  if(ordemBundle?.tipo==='hidratacao'){add('prescManualP6',valor,[cell]);continue}
   const entrada=dispositivo?'DISPOSITIVOS: '+valor:negacaoAlergia?'ALERGIAS: '+valor:valor
   const candidatos=lerTextoNormalizado(normalizarColagemClinica(entrada).texto,ano).filter(c=>!identidade.has(c.destino)||Boolean(cabecalho&&identidade.has(cabecalho.destino)))
   if(candidatos.some(c=>c.destino!=='semDestino')){
@@ -434,6 +436,12 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
       const parecer=lerCabecalho(primeira,ano)
       if(parecer?.destino==='parecer')add('avaliacaoEspecialistaP6',[parecer.valor,...resto].filter(Boolean).join('\n'),{especialidade:parecer.detalhe,data:parecer.data||c.data})
       else add(/^\s*[-•]?\s*(?:aguarda|aguardando|solicito|pendente)\b/i.test(corpo)?'pendenciasP6':'semDestino')
+      continue
+    }
+    if(c.destino==='semDestino'&&/^(?:prescricao(?: medica| atual)?|prescricoes|medicacoes)$/.test(norm(c.titulo))){
+      const leitura=lerPrescricaoTexto(corpo)
+      for(const item of leitura.itens)add('prescManualP6',item.original)
+      if(!leitura.itens.length)add('semDestino',c.titulo+': '+corpo)
       continue
     }
     if(c.destino==='evolucaoRascunhoP6'){

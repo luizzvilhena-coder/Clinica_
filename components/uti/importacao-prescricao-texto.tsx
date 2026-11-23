@@ -5,6 +5,7 @@ import {lerPrescricaoImportada} from '@/lib/leitor-prescricao-importada'
 import {identificacaoDivergente} from '@/lib/identidade-prontuario'
 import {atualizarPrescricaoManual,prescricaoVisualAtual} from '@/lib/uti'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
+import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
 import type {SectionProps} from './types'
 
 export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{onClose:()=>void}){
@@ -13,7 +14,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   const inicio=performance.now(),leitura=lerPrescricaoImportada(texto)
   if(identificacaoDivergente(s,leitura.identificacao)){setAviso('A identificação da prescrição diverge do paciente deste leito. Confira o documento antes de importar.');setItens([]);return}
   const atuais=prescricaoVisualAtual(s).map(x=>x.texto.toLocaleUpperCase('pt-BR').trim())
-  setItens(leitura.itens.map(item=>{const duplicada=item.duplicada||atuais.includes(item.texto.toLocaleUpperCase('pt-BR').trim());return {...item,duplicada,incluir:!duplicada&&!item.revisar}}))
+  setItens(leitura.itens.map(item=>{const ordem=reconhecerOrdemBundle(item.texto);const jaExisteAtb=ordem?.tipo==='atb'&&(s.atbs||[]).some(a=>a.nome.split(' — ')[0].toLocaleUpperCase('pt-BR')===ordem.nome.toLocaleUpperCase('pt-BR'));const duplicada=item.duplicada||atuais.includes(item.texto.toLocaleUpperCase('pt-BR').trim())||!!jaExisteAtb;return {...item,duplicada,incluir:!duplicada&&!item.revisar}}))
   setRestantes(leitura.naoClassificados)
   setAviso(leitura.itens.length?`${leitura.itens.length} item(ns) separado(s) em ${(performance.now()-inicio).toFixed(1)} ms. Confira os textos completos, inclusive doses, diluições e condições SOS/ACM.`:'Nenhum item de prescrição reconhecido. Cole uma prescrição ou uma admissão contendo uma seção identificada como Prescrição; confira os trechos não classificados.')
  }
@@ -21,9 +22,22 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   const selecionados=itens.filter(x=>x.incluir&&x.texto.trim());if(!selecionados.length)return
   setBusy(true)
   const id=crypto.randomUUID(),importadoEm=new Date().toISOString()
-  update(old=>({...aplicarProfilaxiasPrescritas(atualizarPrescricaoManual(old,[...old.prescManual.filter(x=>x.trim()),...selecionados.map(x=>x.texto),'']),selecionados.map(x=>x.texto)),importacoesOriginaisP6:[...(old.importacoesOriginaisP6||[]),{id,importadoEm,texto}]}))
+  const manuais=selecionados.filter(x=>!['dieta','hidratacao'].includes(reconhecerOrdemBundle(x.texto)?.tipo||'')).map(x=>x.texto)
+  update(old=>{
+   let estado=old
+   for(const item of selecionados)estado=aplicarOrdemBundle(estado,item.texto).estado
+   const lista=estado.prescManual.filter(x=>x.trim())
+   for(const item of manuais){
+    const tipo=reconhecerOrdemBundle(item)
+    const index=tipo?.tipo==='atb'?lista.findIndex(x=>{const atual=reconhecerOrdemBundle(x);return atual?.tipo==='atb'&&atual.nome===tipo.nome}):-1
+    if(index>=0)lista[index]=item
+    else if(!lista.some(x=>x.toLocaleUpperCase('pt-BR').trim()===item.toLocaleUpperCase('pt-BR').trim()))lista.push(item)
+   }
+   estado=aplicarProfilaxiasPrescritas(atualizarPrescricaoManual(estado,[...lista,'']),manuais)
+   return {...estado,importacoesOriginaisP6:[...(old.importacoesOriginaisP6||[]),{id,importadoEm,texto}]}
+  })
   try{
-   const ok=await confirmarSalvamento?.(atual=>Boolean(atual.importacoesOriginaisP6?.some(x=>x.id===id))&&selecionados.every(x=>atual.prescManual.includes(x.texto)))
+   const ok=await confirmarSalvamento?.(atual=>Boolean(atual.importacoesOriginaisP6?.some(x=>x.id===id))&&manuais.every(x=>atual.prescManual.includes(x)))
    setAviso(ok?'Prescrição importada e confirmada no banco.':'Itens adicionados ao leito. A confirmação no banco ainda está pendente.')
    setItens(prev=>prev.map(x=>({...x,incluir:false})))
   }catch{setAviso('Itens adicionados ao leito; confira a conexão para confirmar o salvamento.')}
@@ -34,7 +48,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   <textarea aria-label="Colar prescrição hospitalar em texto" value={texto} onChange={e=>{setTexto(e.target.value);setItens([]);setRestantes([]);setAviso('')}} rows={7} className="w-full resize-y rounded border bg-background p-2 text-xs" placeholder="Cole o texto copiado da prescrição: medicamento, posologia, via, frequência, diluição e observações. Pode colar a tabela inteira ou a admissão completa: só serão sugeridos itens da seção de prescrição."/>
   <button type="button" disabled={!texto.trim()||busy} onClick={ler} className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Ler prescrição rapidamente</button>
   {aviso&&<p role="status" className="text-xs">{aviso}</p>}
-  {itens.map((item,index)=><article key={item.id} className="space-y-1 rounded border p-2"><label className="flex items-start gap-2"><input type="checkbox" checked={item.incluir} onChange={e=>setItens(prev=>prev.map(x=>x.id===item.id?{...x,incluir:e.target.checked}:x))}/><strong>Item {index+1}{item.duplicada?' · possível duplicidade':item.revisar?' · conferir alternativa':''}</strong></label><textarea aria-label={'Texto completo do item '+(index+1)} rows={3} value={item.texto} onChange={e=>setItens(prev=>prev.map(x=>x.id===item.id?{...x,texto:e.target.value}:x))} className="w-full rounded border bg-background p-2 text-xs"/></article>)}
+  {itens.map((item,index)=><article key={item.id} className="space-y-1 rounded border p-2"><label className="flex items-start gap-2"><input type="checkbox" checked={item.incluir} onChange={e=>setItens(prev=>prev.map(x=>x.id===item.id?{...x,incluir:e.target.checked}:x))}/><strong>Item {index+1}{item.duplicada?' · possível duplicidade':item.revisar?' · conferir alternativa':''}{(()=>{const tipo=reconhecerOrdemBundle(item.texto);return tipo?' · '+(tipo.tipo==='atb'?'ATB atual':tipo.tipo==='dieta'?'Bundle: dieta':'Bundle: hidratação'):''})()}</strong></label><textarea aria-label={'Texto completo do item '+(index+1)} rows={3} value={item.texto} onChange={e=>setItens(prev=>prev.map(x=>x.id===item.id?{...x,texto:e.target.value}:x))} className="w-full rounded border bg-background p-2 text-xs"/></article>)}
   {restantes.length>0&&<details className="rounded border p-2"><summary>Trechos não classificados / dispensação para conferir ({restantes.length})</summary><pre className="whitespace-pre-wrap break-words p-2 text-xs font-sans">{restantes.join('\n')}</pre></details>}
   {itens.length>0&&<button type="button" disabled={busy||!itens.some(x=>x.incluir)} onClick={()=>void confirmar()} className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">{busy?'Confirmando…':'Adicionar itens selecionados à prescrição'}</button>}
  </section>

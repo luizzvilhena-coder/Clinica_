@@ -4,7 +4,7 @@ import type {IdentidadeProntuario} from './identidade-prontuario'
 export type ItemPrescricaoTexto={id:string;texto:string;original:string;nome:string;via:string;frequencia:string;quantidade:string;diluicao:string;observacoes:string;duplicada:boolean;revisar:boolean}
 export type LeituraPrescricaoTexto={itens:ItemPrescricaoTexto[];naoClassificados:string[];identificacao:IdentidadeProntuario}
 const normal=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
-const nomes=[...MEDICAMENTOS,'Escopolamina','Butilbrometo de escopolamina','Cloreto de sódio','Soro fisiológico','SF 0,9%','SF 0.9%','Ringer','Glicose','Insulina humana regular','Insulina humana NPH','Bromoprida','Água filtrada','Dieta','Hidratação EV','Hidratação venosa','Oxigenoterapia','Sinais vitais','Glicemia capilar'].map(normal).sort((a,b)=>b.length-a.length)
+const nomes=[...MEDICAMENTOS,'Escopolamina','Butilbrometo de escopolamina','Cloreto de sódio','Soro fisiológico','SF 0,9%','SF 0.9%','Ringer','Glicose','Insulina humana regular','Insulina humana NPH','Bromoprida','Água filtrada','Água livre','Água por gavagem','Dieta','Hidratação EV','Hidratação venosa','Oxigenoterapia','Sinais vitais','Glicemia capilar'].map(normal).sort((a,b)=>b.length-a.length)
 const limparInicio=(s:string)=>s.replace(/^\s*(?:\d+[.)-]\s*|[-•]\s*)/,'').replace(/^\(MAV\)\s*/i,'').trim()
 const continuacao=/^(?:[-•]\s*)?(?:OBS\.?|OBSERVA[CÇ][AÃ]O|DILUI[CÇ][AÃ]O|FREQU[EÊ]NCIA|POSOLOGIA|VIA|APRAZAMENTO|HOR[AÁ]RIO|DOSE|QUANTIDADE)\s*[:：]/i
 function inicio(linha:string){
