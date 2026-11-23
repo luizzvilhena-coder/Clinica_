@@ -95,3 +95,22 @@ export function aplicarOrdemBundle(s:LeitoState,texto:string):{estado:LeitoState
   {...s,hidroVia:'oral_gavagem',hidroSol:ordem.solucao,hidroDoseMl:ordem.volumeDose||s.hidroDoseMl||'',hidroIntervaloH:ordem.intervalo||s.hidroIntervaloH||'',hidroVol:''}
  return {estado:preservarTextoOriginal(estado,texto,ordem.via),tipo:'hidratacao',manterNaPrescricao:false}
 }
+
+/** Remove legacy manual diet/fluids after their verified replacement is
+ * represented by the editable automatic bundle order. Other orders and their
+ * original manual index-based details are preserved. */
+export function limparOrdensManuaisEspelhadas(s:LeitoState,confirmadas:string[]):LeitoState{
+ const categorias=new Set(confirmadas.map(reconhecerOrdemBundle).filter((x):x is Extract<OrdemBundle,{tipo:'dieta'|'hidratacao'}>=>Boolean(x&&(x.tipo==='dieta'||x.tipo==='hidratacao'))).map(x=>x.tipo==='dieta'?'dieta':'hidratacao:'+x.via))
+ if(!categorias.size)return s
+ const indices=(s.prescManual||[]).flatMap((texto,index)=>{
+  if(!texto.trim())return []
+  const ordem=reconhecerOrdemBundle(texto)
+  const categoria=ordem?.tipo==='dieta'?'dieta':ordem?.tipo==='hidratacao'?'hidratacao:'+ordem.via:''
+  return categoria&&categorias.has(categoria)?[]:[index]
+ })
+ if(indices.length===(s.prescManual||[]).filter(Boolean).length)return s
+ const remap=(itens?:Record<string,any>)=>Object.fromEntries(indices.flatMap((old,index)=>itens?.[String(old)]!==undefined?[[String(index),itens[String(old)]]]:[]))
+ return {...s,prescManual:[...indices.map(i=>s.prescManual[i]),''],
+  prescManualMarcadores:remap(s.prescManualMarcadores),
+  prescManualDetalhes:remap(s.prescManualDetalhes),prescEscolhas:{}}
+}

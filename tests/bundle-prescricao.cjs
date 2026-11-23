@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')()
 const {createLeito,prescricaoAuto,prescricaoVisualAtual}=load('lib/uti.ts')
-const {reconhecerOrdemBundle,aplicarOrdemBundle}=load('lib/importacao-bundle-prescricao.ts')
+const {reconhecerOrdemBundle,aplicarOrdemBundle,limparOrdensManuaisEspelhadas}=load('lib/importacao-bundle-prescricao.ts')
 const {lerPrescricaoImportada}=load('lib/leitor-prescricao-importada.ts')
 const {lerAdmissaoRapida}=load('lib/admissao-rapida.ts')
 const aplicar=(s,t)=>aplicarOrdemBundle(s,t).estado
@@ -37,4 +37,13 @@ const enteral=aplicar(createLeito(),'DIETA ENTERAL EM BIC 40 ML/H')
 assert.equal(enteral.dietaVia,'Enteral');assert.equal(enteral.dietaVazao,'40')
 assert.equal(aplicar(createLeito(),'DIETA ZERO').dietaVia,'Zero')
 assert.equal(reconhecerOrdemBundle('HDA: USOU VANCOMICINA ANTERIORMENTE'),null)
+const preexistente=createLeito()
+preexistente.prescManual=['DIETA ZERO','SF 0,9% 500 ML EM BIC 60 ML/H','DIPIRONA 1G EV 6/6H','']
+preexistente.prescManualDetalhes={'2':{via:'EV'}}
+let novo=aplicar(preexistente,'DIETA LÍQUIDA OU PASTOSA VIA ORAL ASSISTIDA')
+novo=aplicar(novo,'SF 0,9% 500 ML EM BIC 60 ML/H')
+novo=limparOrdensManuaisEspelhadas(novo,['DIETA LÍQUIDA OU PASTOSA VIA ORAL ASSISTIDA','SF 0,9% 500 ML EM BIC 60 ML/H'])
+assert.deepEqual(novo.prescManual,['DIPIRONA 1G EV 6/6H',''])
+assert.equal(novo.prescManualDetalhes['0'].via,'EV')
+assert.equal(prescricaoVisualAtual(novo).filter(x=>/DIPIRONA|DIETA|SF 0,9%/i.test(x.texto)).length,3)
 console.log('OK: dieta, água livre, SF BIC, ATB sem repetição e admissão com prescrição explícita')

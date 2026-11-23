@@ -12,7 +12,7 @@ import { lerEvolucaoGeradaP6 } from '@/lib/importacao-evolucao-reversa'
 import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
-import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
+import {aplicarOrdemBundle,reconhecerOrdemBundle,limparOrdensManuaisEspelhadas} from '@/lib/importacao-bundle-prescricao'
 import {lerPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {prepararAtualizacaoImportacao,type ModoAtualizacaoImportacao} from '@/lib/atualizacao-importacao'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
@@ -440,6 +440,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
       const items=row.origem==='planilha'||leituraOrdem.itens.length<=1?[value]:leituraOrdem.itens.map(x=>x.original)
       const manuais:string[]=[]
       for(const texto of items){const atual=aplicarOrdemBundle(next,texto);Object.assign(next,atual.estado);if(atual.manterNaPrescricao)manuais.push(texto)}
+      Object.assign(next,limparOrdensManuaisEspelhadas(next,items))
       const atuais=(next.prescManual||[]).filter(Boolean)
       for(const texto of manuais){
         const tipo=reconhecerOrdemBundle(texto)

@@ -5,7 +5,7 @@ import {lerPrescricaoImportada} from '@/lib/leitor-prescricao-importada'
 import {identificacaoDivergente} from '@/lib/identidade-prontuario'
 import {atualizarPrescricaoManual,prescricaoVisualAtual} from '@/lib/uti'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
-import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
+import {aplicarOrdemBundle,reconhecerOrdemBundle,limparOrdensManuaisEspelhadas} from '@/lib/importacao-bundle-prescricao'
 import type {SectionProps} from './types'
 
 export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{onClose:()=>void}){
@@ -26,6 +26,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   update(old=>{
    let estado=old
    for(const item of selecionados)estado=aplicarOrdemBundle(estado,item.texto).estado
+   estado=limparOrdensManuaisEspelhadas(estado,selecionados.map(x=>x.texto))
    const lista=estado.prescManual.filter(x=>x.trim())
    for(const item of manuais){
     const tipo=reconhecerOrdemBundle(item)
