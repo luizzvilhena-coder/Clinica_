@@ -505,9 +505,9 @@ export function Painel({ setor }: { setor: string }) {
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
       if (e.isComposing) return
-      // Shift + a physical number key switches the entire patient, even while typing.
+      // Alt + a physical number key switches the entire patient, even while typing.
       // Ordinary arrows remain available to move the caret inside the evolution.
-      if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && /^(?:Digit|Numpad)[0-9]$/.test(e.code)) {
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && /^(?:Digit|Numpad)[0-9]$/.test(e.code)) {
         const digito=Number(e.code.slice(-1))
         const destino=digito===0?10:digito
         if(LEITOS.includes(destino)){
@@ -1440,7 +1440,7 @@ export function Painel({ setor }: { setor: string }) {
           <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Resumo dos Leitos (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="flex-1 min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">RESUMO DOS LEITOS <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button></div>
         </div>
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
-        <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
+        <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">Alt + número: ir ao leito · ↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}
         {pesquisaTopicoAberta&&<AtalhoErrorBoundary nome="Pesquisa" onClose={fecharPesquisa}>
           <PesquisaTopicosPainel leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}
@@ -1460,7 +1460,7 @@ export function Painel({ setor }: { setor: string }) {
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             <div className="p6-resumo-header mb-1 flex shrink-0 items-center gap-2">
               <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,-1))}>←</button>
-              <div className="p6-resumo-titulo min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><span className="p6-resumo-dica-atalho hidden md:inline">Shift + número do leito</span></div>
+              <div className="p6-resumo-titulo min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><span className="p6-resumo-dica-atalho hidden md:inline">Alt + número do leito</span></div>
               {!dividirEvolucao&&<button type="button" className="hidden rounded border px-2 py-1 text-xs font-semibold md:inline-flex" onClick={()=>setDividirEvolucao(true)}>Ver evolução completa</button>}
               <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,1))}>→</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar resumo do paciente" className="flex size-9 shrink-0 items-center justify-center rounded-full border"><X className="size-5"/></button>
