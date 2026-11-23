@@ -2525,7 +2525,7 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
     central panel on tablet and desktop; only its blue borders distinguish it. */
  .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica [data-tom-card],
  .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos > div {
-  background: #fff !important;
+  background: #eff6ff !important;
   color: #172554 !important;
   border: 2px solid #3b82f6 !important;
   border-radius: .5rem !important;
@@ -2534,7 +2534,7 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
  .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos .p6-nav-card {
   min-height: 3.45rem !important;
   padding: .4rem .8rem !important;
-  background: #fff !important;
+  background: #eff6ff !important;
   color: #172554 !important;
   border: 0 !important;
   border-radius: inherit !important;
