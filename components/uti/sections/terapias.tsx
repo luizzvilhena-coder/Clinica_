@@ -254,7 +254,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
       </div>}
       {part==="sedacao"&&<div className="p6-sedacao-painel space-y-2">
-        <label className="flex flex-wrap items-center gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2 text-xs font-semibold">Estado geral
+        <label className="flex flex-wrap items-center gap-2 p-0 text-xs font-semibold">Estado geral
           <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
         <div className="p6-sedacao-avaliacoes grid grid-cols-1 gap-2">
