@@ -1217,7 +1217,7 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile > details[data-topico-leito][open] > summary .p6-topic-label{color:inherit!important}
             .p6-grupo-cabecalho{display:flex;align-items:center;gap:.5rem}
             .p6-grupos-mobile > details[data-topico-leito] > summary,
-            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:.5rem!important;text-align:left!important;min-height:3rem!important;padding:.75rem!important}
+            .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:.5rem!important;text-align:left!important;min-height:2.7rem!important;padding:.6rem!important}
             .p6-grupos-mobile > details[data-topico-leito] > summary > .p6-topic-topline,
             .p6-grupos-mobile > .p6-grupo-card > .p6-grupo-cabecalho > .p6-topic-topline{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex:1!important;min-width:0!important;text-align:left!important;margin:0!important}
             .p6-grupos-mobile > details[data-topico-leito] > summary .p6-topic-label,
@@ -1265,7 +1265,7 @@ export function Painel({ setor }: { setor: string }) {
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card][data-tom-card="branco"]{--p6-card-fundo:#fff;--p6-card-texto:#172554}
             .dark .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card][data-tom-card="azul"]{--p6-card-fundo:#1e3a5f;--p6-card-texto:#eff6ff}
             .dark .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card][data-tom-card="branco"]{--p6-card-fundo:#172554;--p6-card-texto:#eff6ff}
-            .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho){background:transparent!important;border:0!important;box-shadow:none!important;color:inherit!important;padding:.75rem 1rem!important;min-height:3rem!important}
+            .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho){background:transparent!important;border:0!important;box-shadow:none!important;color:inherit!important;padding:.6rem 1rem!important;min-height:2.7rem!important}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho) :is(.p6-topic-topline,.p6-topic-label){background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;color:inherit!important}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho) .p6-topic-topline{justify-content:flex-start!important;text-align:left!important;padding:0!important;gap:.4rem}
             .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card] > :is(summary,.p6-grupo-cabecalho) .p6-topic-label{font-size:calc(1.16rem * var(--p6-fator-fonte, 1))!important;font-weight:700!important;font-style:italic!important;letter-spacing:normal!important}

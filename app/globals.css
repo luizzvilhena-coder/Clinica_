@@ -2722,8 +2722,8 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
   > :is(details[data-topico-leito],.p6-grupo-card)
   > :is(summary,.p6-grupo-cabecalho) {
-   min-height: 3.15rem !important;
-   padding-block: .95rem !important;
+   min-height: 2.7rem !important;
+   padding-block: .6rem !important;
   }
  }
 }
@@ -2734,8 +2734,8 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
  html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
  > :is(details[data-topico-leito],.p6-grupo-card)
  > :is(summary,.p6-grupo-cabecalho) {
-  min-height: 3.15rem !important;
-  padding-block: .95rem !important;
+  min-height: 2.7rem !important;
+  padding-block: .6rem !important;
  }
  html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card {
   min-height: 3.28rem !important;
