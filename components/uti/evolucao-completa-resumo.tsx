@@ -15,6 +15,13 @@ type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
 type Props={s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void}
 
+// Ao colar uma evolução, normaliza CR/LF e transforma qualquer quantidade de
+// quebras vazias em exatamente uma linha em branco entre as linhas do texto.
+function normalizarEvolucaoColada(valor:string){
+ const linhas=valor.replace(/\r\n?/g,'\n').split('\n').map(linha=>linha.replace(/[ \t]+$/,'' )).filter(linha=>linha.trim().length>0)
+ return linhas.join('\n\n')
+}
+
 // Only Premium fills an empty clinical narrative, using the former per-bed PDF routine.
 // Existing document sections and manually written narratives are preserved.
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean){
@@ -97,7 +104,20 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   <header className="p6-evolucao-cabecalho-texto shrink-0"><strong>Evolução · Leito {numero}</strong><span> · Salvamento automático</span></header>
-  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onChange={e=>{setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
+  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onPaste={e=>{
+    if(somenteLeitura)return
+    const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
+    if(!colado)return
+    e.preventDefault()
+    const campo=e.currentTarget
+    const inicio=campo.selectionStart
+    const fim=campo.selectionEnd
+    const proximo=campo.value.slice(0,inicio)+colado+campo.value.slice(fim)
+    setAviso('Texto colado com espaçamento entre as linhas')
+    setTexto(proximo)
+    enviar(proximo)
+    requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
+  }} onChange={e=>{setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
