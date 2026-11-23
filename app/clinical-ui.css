@@ -1,0 +1,220 @@
+/* Content-only visual contract. The first layer owns important declarations
+   so older topic-specific rules cannot change equivalent controls. The app
+   header, bed header and bottom navigation are deliberately outside it. */
+@layer p6-interface {
+ .p6-clinical-ui {
+  --p6-ui-ink: #172554;
+  --p6-ui-muted: #475569;
+  --p6-ui-blue: #2563eb;
+  --p6-ui-line: #3b82f6;
+  --p6-ui-surface: #fff;
+  --p6-ui-preview: #eff6ff;
+  --p6-ui-body: .75rem;
+  --p6-ui-title: .9016rem;
+  --p6-ui-subtitle: .76636rem;
+  --p6-ui-meta: .6875rem;
+  --p6-ui-control: 2.5rem;
+  --p6-ui-heading: 3.45rem;
+  --p6-ui-gap: .5rem;
+  color: var(--p6-ui-ink);
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1));
+  line-height: 1.45;
+ }
+
+ /* Titles and their children form one continuous frame. All subtopics use
+    the same 85% hierarchy, rather than inheriting one of the old themes. */
+ .p6-clinical-ui:is(.p6-topics-grid,.p6-editor-card-painel)
+ :is(summary,.p6-grupo-cabecalho,.p6-subtopico-prontuario) {
+  box-sizing: border-box;
+  height: auto !important;
+  min-height: calc(var(--p6-ui-heading) * .85) !important;
+  max-height: none !important;
+  padding: .34rem .68rem !important;
+  font-size: calc(var(--p6-ui-subtitle) * var(--p6-fator-fonte,1)) !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  text-align: left !important;
+  color: var(--p6-ui-ink) !important;
+  background: var(--p6-ui-surface) !important;
+ }
+ .p6-clinical-ui.p6-topics-grid > :is(details,.p6-grupo-card) > :is(summary,.p6-grupo-cabecalho) {
+  min-height: var(--p6-ui-heading) !important;
+  padding: .4rem .8rem !important;
+  font-size: calc(var(--p6-ui-title) * var(--p6-fator-fonte,1)) !important;
+  font-weight: 650 !important;
+ }
+ .p6-clinical-ui :is(summary,.p6-grupo-cabecalho,.p6-subtopico-prontuario)
+ :is(.p6-topic-label,.p6-topic-topline,span,strong,b) {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+ }
+ .p6-clinical-ui :is(details[open] > summary,.p6-grupo-card[data-expandido="true"] > .p6-grupo-cabecalho) {
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+ }
+ .p6-clinical-ui :is(.p6-grupo-subtopicos,.p6-prontuario-conteudo,.p6-bundle-conteudo) {
+  padding-top: .75rem !important;
+ }
+ .p6-clinical-ui [data-p6-card-unificado]:not([data-p6-frame="none"]) {
+  border-color: var(--p6-ui-line) !important;
+  border-radius: .5rem !important;
+  background-color: var(--p6-ui-surface) !important;
+ }
+ .p6-clinical-ui :is(summary,.p6-grupo-cabecalho) > .p6-topic-topline > svg {
+  color: var(--p6-ui-blue) !important;
+  width: 1rem !important;
+  height: 1rem !important;
+ }
+ .p6-clinical-ui .p6-bundle .p6-grupo-subtopicos > details > summary > .p6-topic-topline > svg { color: #111827 !important; }
+
+ /* Form content uses the same upright type and spacing in every section. */
+ .p6-clinical-ui :is(.p6-section-body,.p6-prontuario-conteudo,.p6-bundle-conteudo) {
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  line-height: 1.45 !important;
+ }
+ .p6-clinical-ui :is(.p6-section-body,.p6-prontuario-conteudo,.p6-bundle-conteudo)
+ :is(p,label,legend) {
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  line-height: 1.45 !important;
+  font-style: normal !important;
+ }
+ .p6-clinical-ui .p6-field-label,
+ .p6-clinical-ui label > span:first-child,
+ .p6-clinical-ui [role="radiogroup"] > span:first-child {
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  font-weight: 600 !important;
+  font-style: normal !important;
+  line-height: 1.3 !important;
+ }
+ .p6-clinical-ui :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select) {
+  box-sizing: border-box;
+  height: var(--p6-ui-control) !important;
+  min-height: var(--p6-ui-control) !important;
+  min-width: 0;
+  max-width: 100%;
+  padding: .35rem .6rem !important;
+  border: 1px solid var(--p6-ui-line) !important;
+  border-radius: .375rem !important;
+  background: var(--p6-ui-surface) !important;
+  color: var(--p6-ui-ink) !important;
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  line-height: 1.3 !important;
+ }
+ .p6-clinical-ui textarea:not(.p6-evolucao-completa-resumo > textarea):not(.p6-texto-evolucao-consulta) {
+  padding: .6rem !important;
+  border: 1px solid var(--p6-ui-line) !important;
+  border-radius: .375rem !important;
+  background: var(--p6-ui-surface) !important;
+  color: var(--p6-ui-ink) !important;
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  line-height: 1.5 !important;
+ }
+ .p6-clinical-ui :is(input,select,textarea,button,summary):focus-visible {
+  outline: 2px solid var(--p6-ui-blue) !important;
+  outline-offset: 2px !important;
+ }
+ .p6-clinical-ui :is(input,textarea)::placeholder { color: var(--p6-ui-muted); opacity: .8; }
+ .p6-clinical-ui :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--p6-ui-blue); flex-shrink: 0; }
+
+ /* Equal action heights, even in histories, imports and prescription footers.
+    Display is intentionally not important: hidden responsive buttons stay hidden. */
+ .p6-clinical-ui [data-p6-ui-action] {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  height: auto !important;
+  min-height: var(--p6-ui-control) !important;
+  min-width: 0;
+  max-width: 100%;
+  padding: .35rem .7rem !important;
+  border: 1px solid var(--p6-ui-line) !important;
+  border-radius: .375rem !important;
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  font-weight: 600 !important;
+  font-style: normal !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none !important;
+  cursor: pointer;
+ }
+ .p6-clinical-ui [data-p6-ui-action] > svg { width: 1rem !important; height: 1rem !important; flex-shrink: 0; }
+ .p6-clinical-ui [data-p6-ui-action="primary"] { background: var(--p6-ui-blue) !important; color: #fff !important; }
+ .p6-clinical-ui :is([data-p6-ui-action="secondary"],[data-p6-ui-action="icon"]) { background: #fff !important; color: var(--p6-ui-ink) !important; }
+ .p6-clinical-ui [data-p6-ui-action="danger"] { background: #fff !important; color: #b91c1c !important; border-color: #dc2626 !important; }
+ .p6-clinical-ui [data-p6-ui-icon="true"] { min-height: 1.9rem !important; min-width: 1.9rem; padding: .25rem !important; }
+ .p6-clinical-ui [data-p6-ui-action]:hover:not(:disabled) { filter: brightness(.97); }
+ .p6-clinical-ui [data-p6-ui-action]:disabled { cursor: default; opacity: .5; }
+ .p6-clinical-ui [role="radiogroup"] button {
+  min-height: var(--p6-ui-control) !important;
+  height: auto !important;
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  font-style: normal !important;
+ }
+ .p6-clinical-ui :is(.p6-prescricao-acoes,.p6-prescricao-secundarias,.p6-acrescimos-documentos,.p6-laboratorio-acoes,.p6-condutas-acoes) { gap: var(--p6-ui-gap) !important; align-items: stretch !important; }
+ .p6-clinical-ui .p6-prescricao-data { gap: .25rem !important; }
+ .p6-clinical-ui .p6-prescricao-data input { height: var(--p6-ui-control) !important; }
+ .p6-clinical-ui .p6-ultima-evolucao-prescricao { background: #fff !important; border: 1px solid var(--p6-ui-line) !important; }
+ .p6-clinical-ui .p6-texto-evolucao-consulta { min-height: 12rem; font-style: normal !important; line-height: 1.5 !important; }
+
+ /* Summaries and side rails follow the same palette without removing previews. */
+ .p6-clinical-ui:is(.p6-resumo-popup,[data-p6-resumo-lateral]) :is(.p6-resumo-card,section) {
+  border-color: var(--p6-ui-line) !important;
+  border-radius: .5rem !important;
+  background: var(--p6-ui-surface) !important;
+ }
+ .p6-clinical-ui .p6-previa-compacta,
+ .p6-clinical-ui .p6-nav-clinica :is([data-tom-card],.p6-nav-card) {
+  background: var(--p6-ui-preview) !important;
+  color: var(--p6-ui-ink) !important;
+ }
+ .p6-clinical-ui .p6-nav-titulo { font-weight: 600 !important; line-height: 1.3 !important; }
+ .p6-clinical-ui .p6-previa-compacta { font-weight: 400 !important; }
+ .p6-clinical-ui [data-p6-resumo-lateral] :is(h3,p),
+ .p6-clinical-ui[data-p6-resumo-lateral] :is(h3,p) { font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important; line-height: 1.45 !important; }
+ .p6-clinical-ui[data-p6-resumo-lateral] h3 { font-weight: 650 !important; }
+ .p6-clinical-ui .p6-vital-card > summary .p6-vital-value,
+ .p6-clinical-ui .p6-vital-card > summary .p6-vital-value span { font-weight: 400 !important; text-align: center !important; }
+ .p6-clinical-ui .p6-vital-card > summary { text-align: center !important; }
+ .p6-clinical-ui .p6-vital-title { font-weight: 600 !important; }
+ .p6-clinical-ui :is(.p6-alerta-vermelho,.p6-bundle-alerta),
+ .p6-clinical-ui :is(summary,.p6-grupo-cabecalho) :is(.p6-alerta-vermelho,.p6-bundle-alerta) { color: #dc2626 !important; font-weight: 800 !important; }
+
+ .p6-clinical-ui .p6-clinical-dialog-panel {
+  min-height: 0;
+  overflow-y: auto;
+  border: 2px solid var(--p6-ui-line) !important;
+  border-radius: .5rem !important;
+  background: var(--p6-ui-surface) !important;
+  color: var(--p6-ui-ink) !important;
+ }
+ .p6-clinical-ui .p6-clinical-dialog-title { padding: .5rem 0 !important; background: #fff !important; color: var(--p6-ui-ink) !important; }
+ .p6-clinical-ui .p6-clinical-dialog-title :is(strong,h3) { font-size: calc(var(--p6-ui-title) * var(--p6-fator-fonte,1)) !important; font-weight: 650 !important; }
+ .p6-clinical-ui .p6-clinical-dialog-actions { gap: var(--p6-ui-gap) !important; }
+
+ @media(max-width:767px) {
+  .p6-clinical-ui { --p6-ui-heading: 2.6rem; --p6-ui-control: 2.25rem; --p6-ui-subtitle: .6664rem; }
+ }
+ @media(min-width:768px) and (max-width:1023px) { .p6-clinical-ui { --p6-ui-heading: 2.7rem; } }
+ html[data-p6-dispositivo="tablet"] .p6-clinical-ui { --p6-ui-heading: 2.7rem; }
+
+ /* Exactly +15% over the previous desktop editor sizes (6px in the split
+    summary, .672rem in the bed). Keep tablet and mobile sizes as requested. */
+ @media(min-width:1024px) {
+  html:not([data-p6-dispositivo="tablet"]):not([data-p6-dispositivo="celular"])
+  .p6-prontuario-evolucao .p6-evolucao-completa-resumo > textarea {
+   font-size: calc(.7728rem * var(--p6-fator-fonte,1)) !important;
+  }
+  html:not([data-p6-dispositivo="tablet"]):not([data-p6-dispositivo="celular"])
+  .p6-resumo-popup .p6-evolucao-completa-resumo > textarea {
+   font-size: calc(6.9px * var(--p6-fator-fonte,1)) !important;
+  }
+ }
+}

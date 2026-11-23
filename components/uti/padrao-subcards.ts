@@ -1,6 +1,8 @@
 'use client'
 import { useEffect } from 'react'
 
+const INTERFACE_CLINICA='.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel,.p6-resumo-popup,.p6-evolucao-mobile,[data-p6-resumo-lateral],.p6-navegacao-lateral,.p6-search-shortcut,.p6-exportar-excel-modal,[role="dialog"]:not([data-p6-foto-sinais-vitais-aberta])'
+
 /** Derive each level from its parent; wrappers do not reset sibling alternation. */
 export function aplicarPadraoSubcards(root: ParentNode) {
  const indices=new Map<Element,number>()
@@ -35,21 +37,41 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
  }
 }
 
+/** One content-only presentation contract. Navigation and disclosure triggers
+ * retain their own geometry; text actions share a size and a semantic variant. */
+export function aplicarInterfaceClinica(root: HTMLElement) {
+ if(!root.classList.contains('p6-clinical-ui'))root.classList.add('p6-clinical-ui')
+ for(const button of root.querySelectorAll<HTMLButtonElement>('button')){
+  if(button.matches('.p6-nav-card,.p6-grupo-cabecalho,.p6-subtopico-prontuario,.p6-dva-drug-button,.p6-sedo-drug-button,[data-p6-ui-keep]')||button.closest('nav,[role="radiogroup"],[role="tablist"]')||button.getAttribute('role')==='radio'||button.hasAttribute('aria-pressed')){
+   delete button.dataset.p6UiAction
+   delete button.dataset.p6UiIcon
+   continue
+  }
+  const texto=(button.textContent||'').trim()
+  const icone=!texto||/^[×✕xX+−–↶↷←→▴▾⌄]$/.test(texto)
+  const perigo=/text-destructive|text-red-|bg-red-|border-destructive/.test(button.className)
+  const primaria=/\bbg-primary(?!\/)|bg-\[#056579\]|\bbg-teal-/.test(button.className)||button.classList.contains('p6-save-prescricao')
+  button.dataset.p6UiIcon=icone?'true':'false'
+  button.dataset.p6UiAction=perigo?'danger':icone?'icon':primaria?'primary':'secondary'
+ }
+}
+
 export function usePadraoSubcards(){
  useEffect(()=>{
   let frame=0
   const aplicar=()=>{
    frame=0
    document.querySelectorAll('.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel').forEach(root=>{aplicarPadraoSubcards(root);aplicarQuadrosUniformes(root)})
+   document.querySelectorAll<HTMLElement>(INTERFACE_CLINICA).forEach(aplicarInterfaceClinica)
   }
   const agendar=()=>{if(!frame)frame=requestAnimationFrame(aplicar)}
   aplicar()
-  const seletor='.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel'
+  const seletor=INTERFACE_CLINICA
   const observer=new MutationObserver(mudancas=>{
    if(mudancas.some(m=>m.target instanceof Element&&m.target.closest(seletor)||Array.from(m.addedNodes).some(n=>n instanceof Element&&(n.matches(seletor)||n.querySelector(seletor)))))agendar()
   })
   window.addEventListener('resize',agendar)
-  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open']})
+  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open','class','aria-pressed','data-expandido']})
   return()=>{window.removeEventListener('resize',agendar);observer.disconnect();if(frame)cancelAnimationFrame(frame)}
  },[])
 }

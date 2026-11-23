@@ -1,0 +1,16 @@
+const fs=require('node:fs'),ts=require('typescript'),assert=require('node:assert/strict');
+const source=fs.readFileSync('lib/ultima-evolucao-paciente.ts','utf8'),exportsLocal={};
+new Function('exports',ts.transpileModule(source,{compilerOptions:{module:1,target:99}}).outputText)(exportsLocal);
+const ler=exportsLocal.ultimaEvolucaoPaciente;
+assert.equal(ler({}),null);
+assert.equal(ler({evolucaoRascunhoP6:'   '}),null);
+const historico=[{evolucao:'Mais antiga',data:'2026-11-20'},{evolucao:'Recente',data:'2026-11-22',salvoEm:'2026-11-22T12:00:00Z'}];
+const entrada={evolucoesEstruturadasP6:historico,evolucoesClinicasP6:[{texto:'Intermediária',data:'2026-11-21'}]};
+assert.equal(ler(entrada).texto,'Recente');
+assert.deepEqual(historico.map(x=>x.evolucao),['Mais antiga','Recente'],'não altera o histórico original');
+assert.equal(ler({...entrada,evolucaoRascunhoP6:'Documento com salvamento automático'}).texto,'Documento com salvamento automático');
+assert.equal(ler({evolucoesClinicasP6:[{texto:'Legada',data:'2026-11-22'}]}).texto,'Legada');
+assert.equal(ler({evolucoesEstruturadasP6:[null,{data:'2026-11-23',evolucao:''}]}),null);
+assert.equal(ler({evolucaoRascunhoP6:'Paciente A'}).texto,'Paciente A');
+assert.equal(ler({nomeCompleto:'Paciente B'}),null,'nenhum texto de outro paciente é armazenado fora do estado recebido');
+console.log('OK: evolução automática, registros recentes, legado, ausência de texto e isolamento por paciente.');

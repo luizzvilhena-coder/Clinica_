@@ -1,4 +1,5 @@
-@layer p6-central-padrao;
+@layer p6-interface, p6-central-padrao;
+@import './clinical-ui.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';

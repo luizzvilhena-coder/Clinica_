@@ -1,8 +1,9 @@
 import {plantaoAtual,formatarDataHoraRegistro} from '@/lib/plantao-atual'
 import { FotoClinica } from '../foto-clinica'
 import { downloadPrescricaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
-import { useState } from 'react'
-import { Clock, RotateCcw } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Clock, RotateCcw, FileText, Save } from 'lucide-react'
+import {ultimaEvolucaoPaciente} from '@/lib/ultima-evolucao-paciente'
 import { doseAutocompleteOptions, MEDICATION_DOSES } from '@/lib/medication-options'
 import { APRESENTACOES_INJETAVEIS, apresentacoesParaMedicamento, opcoesApresentacoes } from '@/lib/medication-presentations'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
@@ -433,6 +434,15 @@ export function PrescricaoResumo({ s, update, confirmarSalvamento }: SectionProp
 }
 
 export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital, profissional }: SectionProps) {
+  const [evolucaoAberta,setEvolucaoAberta]=useState(false)
+  const [avisoEvolucao,setAvisoEvolucao]=useState('')
+  const evolucaoId=useId()
+  const evolucaoSalva=ultimaEvolucaoPaciente(s)
+  const copiarEvolucao=async()=>{
+    if(!evolucaoSalva)return
+    try{await navigator.clipboard.writeText(evolucaoSalva.texto);setAvisoEvolucao('Evolução copiada.')}
+    catch{setAvisoEvolucao('Não foi possível copiar. Selecione o texto para copiar.')}
+  }
   const [abaPrescricao,setAbaPrescricao]=useState<'atual'|'acrescimos'>('atual')
   const [dataPrescricao,setDataPrescricao]=useState(hoje)
   const [dataAcrescimo,setDataAcrescimo]=useState(hoje)
@@ -515,7 +525,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   }
   const gerarModeloPrescricao=(lista:string[],data=dataPrescricao)=>{
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
-    const hospitalDoGuia=typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||hospital||'').trim():hospital.trim()
+    const hospitalDoGuia=typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||hospital||'').trim():(hospital||'').trim()
     try{
       downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,setor:'UTI',data,hospital:hospitalDoGuia,profissional},lista)
       return true
@@ -736,11 +746,12 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
             })}
           </ol>
         </div>
-        <div className="p6-prescricao-acoes mt-2 grid grid-cols-2 items-stretch gap-2 border-t border-primary/30 pt-2 sm:grid-cols-5">
+        <div className="p6-prescricao-acoes mt-2 grid grid-cols-2 items-stretch gap-2 border-t border-primary/30 pt-2 sm:grid-cols-3">
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" aria-expanded={historicoAberto} onClick={()=>setHistoricoAberto(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico ({(s.prescricaoHistorico||[]).length})</button>
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" onClick={replicarUltimaPrescricao}><RotateCcw aria-hidden="true" className="size-4 shrink-0"/>Replicar última</button>
-          <label className="p6-prescricao-data flex min-w-0 flex-col justify-center gap-1 text-[10px] font-semibold">Data da prescrição<input aria-label="Data da prescrição atual" type="date" value={dataPrescricao} onChange={e=>setDataPrescricao(e.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-1.5 text-xs font-normal"/></label>
-          <button type="button" className="p6-prescricao-acao p6-save-prescricao rounded-md border-2 border-[#056579] bg-[#056579] px-3 text-xs font-bold text-white shadow-sm" onClick={()=>void salvarPrescricaoDia()} disabled={salvandoPrescricao}>{salvandoPrescricao?'SALVANDO...':'💾 SALVAR PRESCRIÇÃO'}</button>
+          <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold text-primary" aria-expanded={evolucaoAberta} aria-controls={evolucaoId} onClick={()=>{setEvolucaoAberta(v=>!v);setAvisoEvolucao('')}}><FileText aria-hidden="true" className="size-4 shrink-0"/>Última evolução salva</button>
+          <label className="p6-prescricao-data flex min-w-0 flex-col justify-center text-[10px] font-semibold"><span className="sr-only">Data da prescrição</span><input aria-label="Data da prescrição atual" title="Data da prescrição" type="date" value={dataPrescricao} onChange={e=>setDataPrescricao(e.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-1.5 text-xs font-normal"/></label>
+          <button type="button" className="p6-prescricao-acao p6-save-prescricao rounded-md border-2 border-[#056579] bg-[#056579] px-3 text-xs font-bold text-white shadow-sm" onClick={()=>void salvarPrescricaoDia()} disabled={salvandoPrescricao}><Save aria-hidden="true" className="size-4 shrink-0"/>{salvandoPrescricao?'SALVANDO...':'SALVAR PRESCRIÇÃO'}</button>
           <button type="button" aria-label="Gerar PDF da prescrição" className="p6-prescricao-acao rounded-md bg-[#056579] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#034b5a]" onClick={abrirEditorPdf}>Gerar PDF</button>
         </div>
         <div className="p6-prescricao-secundarias my-2 grid grid-cols-2 items-stretch gap-2">
@@ -758,7 +769,11 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   if(!pendentes.length)setImportacaoPrescricaoAberta(false)
 }}>Confirmar inclusão e preencher tópicos reconhecidos</button>}</div></div>}
       </div>
-      {pdfEditorAberto&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-prescricao-pdf-titulo"><div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-lg bg-background p-4 shadow-xl"><div className="mb-3 flex items-center justify-between gap-2"><h3 id="p6-prescricao-pdf-titulo" className="text-base font-bold">REVISAR PRESCRIÇÃO — PDF</h3><button type="button" aria-label="Fechar editor" className="rounded border px-3 py-1" onClick={()=>setPdfEditorAberto(false)}>×</button></div><p className="mb-2 text-xs text-muted-foreground">Edite o conteúdo antes de salvar. Itens SOS vão para o fim do PDF.</p><textarea aria-label="Conteúdo editável do PDF da prescrição" rows={Math.min(18,Math.max(8,itensPdfDraft.length+2))} value={itensPdfDraft.join('\n')} onChange={e=>setItensPdfDraft(e.target.value.split(/\r?\n/))} className="min-h-52 w-full flex-1 resize-y rounded-md border bg-background p-3 text-sm"/><div className="mt-3 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>{if(gerarModeloPrescricao(ordenarItensPrescricaoPdf(itensPdfDraft.map(x=>x.trim()).filter(Boolean))))setPdfEditorAberto(false)}}>Salvar e gerar PDF</button></div></div></div>}
+      {evolucaoAberta&&<section id={evolucaoId} aria-label="Última evolução salva do paciente" className="p6-ultima-evolucao-prescricao space-y-2 rounded-lg border border-primary p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong className="p6-field-label">Última evolução salva</strong><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setEvolucaoAberta(false)}>Fechar evolução</button></div>
+        {evolucaoSalva?<><p className="text-xs text-muted-foreground">{s.nomeCompleto||'Paciente deste leito'}{evolucaoSalva.data?' · '+formatarDataHoraRegistro(evolucaoSalva.data):''}{evolucaoSalva.profissional?' · '+evolucaoSalva.profissional:''}</p><textarea readOnly aria-label="Texto da última evolução salva" value={evolucaoSalva.texto} rows={12} className="p6-texto-evolucao-consulta w-full resize-y rounded-md border bg-background p-2 text-sm leading-relaxed"/><button type="button" className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={()=>void copiarEvolucao()}>Copiar evolução</button>{avisoEvolucao&&<p role="status" className="text-xs">{avisoEvolucao}</p>}</>:<p className="text-sm text-muted-foreground">Nenhuma evolução salva para este paciente.</p>}
+      </section>}
+      {pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-prescricao-pdf-titulo" onClick={()=>setPdfEditorAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfEditorAberto(false)}}}><div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[92vh] w-full max-w-3xl flex-col rounded-lg bg-background p-4 shadow-xl"><div className="p6-clinical-dialog-title mb-3 flex items-center justify-between gap-2"><h3 id="p6-prescricao-pdf-titulo" className="text-base font-bold">REVISAR PRESCRIÇÃO — PDF</h3><button type="button" aria-label="Fechar editor" className="rounded border px-3 py-1" onClick={()=>setPdfEditorAberto(false)}>×</button></div><p className="mb-2 text-xs text-muted-foreground">Edite o conteúdo antes de salvar. Itens SOS vão para o fim do PDF.</p><textarea aria-label="Conteúdo editável do PDF da prescrição" rows={Math.min(18,Math.max(8,itensPdfDraft.length+2))} value={itensPdfDraft.join('\n')} onChange={e=>setItensPdfDraft(e.target.value.split(/\r?\n/))} className="min-h-52 w-full flex-1 resize-y rounded-md border bg-background p-3 text-sm"/><div className="p6-clinical-dialog-actions mt-3 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>{if(gerarModeloPrescricao(ordenarItensPrescricaoPdf(itensPdfDraft.map(x=>x.trim()).filter(Boolean))))setPdfEditorAberto(false)}}>Salvar e gerar PDF</button></div></div></div>}
       {verificacaoAberta&&<section aria-label="Verificação de alergias e interações" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-50/70 p-2 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
         <div className="mt-2 space-y-2 border-t border-amber-700/20 pt-2">
         {s.alergias.trim()?<p><b>Alergias registradas:</b> {s.alergias}</p>:<p className="font-semibold">Alergias não registradas. Confirme com paciente/família e complete Identificação antes de prescrever.</p>}

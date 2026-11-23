@@ -8,7 +8,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const controlBase =
-  'min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal italic text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
+  'p6-field-control min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25'
 
 type Option = string | { value: string; label: string }
 
@@ -27,7 +27,7 @@ export function Field({
   const showRequired=currentValue===undefined?visitedEmpty:String(currentValue??'').trim()===''
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
-      <span className="!text-lg font-bold text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
+      <span className="p6-field-label text-sm font-semibold text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
       {children}
     </label>
   )
@@ -153,7 +153,7 @@ export function Segmented<T extends string>({
   const id = useId()
   return (
     <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
-      <span id={id} className="!text-lg font-bold text-foreground">
+      <span id={id} className="p6-field-label text-sm font-semibold text-foreground">
         {label}{pending && <span className="p6-pending-star ml-1" aria-label="PREENCHIMENTO PENDENTE">*</span>}
       </span>
       <div className="flex w-fit max-w-full rounded-md border border-input bg-muted p-1">
@@ -167,7 +167,7 @@ export function Segmented<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={cn(
-                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-base font-normal italic transition-colors',
+                'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-sm font-medium transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
               )}
             >
