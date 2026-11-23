@@ -2521,6 +2521,14 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
 }
 
 @layer p6-central-padrao {
+ /* Numeric vital ranges stay lighter than the title while the arrows make
+    minimum and maximum immediately distinguishable in both card views. */
+ :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value { font-weight: 400 !important; }
+ :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value .p6-vital-min { color: #dc2626 !important; font-weight: 400 !important; }
+ :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value .p6-vital-max { color: #16a34a !important; font-weight: 400 !important; }
+}
+
+@layer p6-central-padrao {
  /* The left topic-preview rail follows the same white card language as the
     central panel on tablet and desktop; only its blue borders distinguish it. */
  .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica [data-tom-card],
@@ -2741,5 +2749,12 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   min-height: 3.28rem !important;
   padding-block: .38rem !important;
  }
+}
+
+@layer p6-central-padrao {
+ /* Final color override for the minimum/maximum markers inside vital cards. */
+ :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value { font-weight: 400 !important; }
+ :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value .p6-vital-min { color: #dc2626 !important; font-weight: 400 !important; }
+ :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value .p6-vital-max { color: #16a34a !important; font-weight: 400 !important; }
 }
 
