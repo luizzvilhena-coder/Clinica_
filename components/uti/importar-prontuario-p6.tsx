@@ -9,6 +9,7 @@ import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '
 import { atualizarGasometrias, lerGasometria, interpretarGasometria } from '@/lib/gasometria'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { lerEvolucaoGeradaP6 } from '@/lib/importacao-evolucao-reversa'
+import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { camposIdentificacaoProntuario, identificacaoDivergente } from '@/lib/identidade-prontuario'
 
@@ -807,14 +808,14 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if(anteriores.some(registro=>registro.id===importacaoAtualRef.current))return proximo
     return {...proximo,importacoesOriginaisP6:[...anteriores,{id:importacaoAtualRef.current,importadoEm:new Date().toISOString(),texto}]}
   }
-  async function interpretar() {
+  async function interpretar(forcarIA=false) {
     importacaoAtualRef.current=novoId()
     setDetalhado(false)
     setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
     const reversa=lerEvolucaoGeradaP6(texto)
-    if(reversa.length){
+    if(reversa.length&&!forcarIA){
       const candidatos:Candidate[]=reversa.map((item,index)=>({
         ...item,id:'evolucao-reversa-'+index,campo:labels[item.destino]||'Trecho não classificado',
         confianca:item.destino==='semDestino'?'baixa':'alta',
@@ -826,7 +827,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }
     const inicioLeitura=performance.now()
     const trechos=lerAdmissaoRapida(texto)
-    if(trechos.some(trecho=>trecho.destino!=='semDestino')){
+    if(trechos.some(trecho=>trecho.destino!=='semDestino')&&!forcarIA){
       setRows(sugestoesLocais(trechos))
       setAba('trechos')
       setAviso(avisoLeitura({texto,trechos,tempoMs:performance.now()-inicioLeitura}))
@@ -845,7 +846,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         const target=KEYS.has(campo)?campo:'semDestino'
         const destino=target==='semDestino'&&especialidade&&pareceParecerEspecialista(evidencia,valor)?'avaliacaoEspecialistaP6':target
         const range=localizarTrecho(texto,valor,evidencia)
-        return {id:String(item.id||('sugestao-'+index)),campo:item.origem==='detector-dispositivo'?'Dispositivo detectado — confirme a situação':labels[campo]||(destino==='avaliacaoEspecialistaP6'?TITULO_ESPECIALISTAS_P6:'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||''),origem:String(item.origem||''),inicio:range?.inicio,fim:range?.fim} as Candidate
+        return {id:String(item.id||('sugestao-'+index)),campo:item.origem==='detector-dispositivo'?'Dispositivo detectado — confirme a situação':labels[campo]||(destino==='avaliacaoEspecialistaP6'?TITULO_ESPECIALISTAS_P6:'Trecho não classificado'),destino,valor,evidencia,confianca:['alta','media','baixa'].includes(item.confianca)?item.confianca:'baixa',incluir:destino!=='semDestino',modo:CAMPOS_TEXTO.has(destino)?'acrescentar':'substituir',data:String(item.data||''),dataRetirada:String(item.dataRetirada||''),local:String(item.local||''),especialidade,hora:String(item.hora||''),tipoDesfecho:String(item.tipoDesfecho||''),origem:String(item.origem||''),inicio:range?.inicio,fim:range?.fim} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
       const unknown=(Array.isArray(json.trechosNaoClassificados)?json.trechosNaoClassificados:[]).slice(0,100).map((item:any,index:number)=>{
         const valor=String(typeof item==='string'?item:item.texto||'')
@@ -855,7 +856,14 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         const range=localizarTrecho(texto,valor,evidencia)
         return {id:'trecho-'+index,campo:destino==='avaliacaoEspecialistaP6'?TITULO_ESPECIALISTAS_P6:'Trecho não classificado',destino,valor,evidencia,especialidade,confianca:'baixa',incluir:destino!=='semDestino',modo:'acrescentar',inicio:range?.inicio,fim:range?.fim} as Candidate
       }).filter((item:Candidate)=>item.valor.trim())
-      const all=[...parsed,...unknown].sort((a,b)=>(a.inicio??Number.MAX_SAFE_INTEGER)-(b.inicio??Number.MAX_SAFE_INTEGER))
+      const locais=sugestoesLocais(trechos).filter(row=>row.destino!=='semDestino')
+      const chave=(row:Candidate)=>[row.destino,norm(row.valor),row.data||'',row.especialidade||'',row.local||''].join(':')
+      const all=[...new Map([...parsed,...locais].map(row=>[chave(row),row])).values(),...unknown]
+      for(const [index,valor]of trechosSemCobertura(texto,all).entries()){
+        const range=localizarTrecho(texto,valor)
+        all.push({id:'cobertura-'+index,campo:'Trecho do original para revisão',destino:'semDestino',valor,evidencia:valor,confianca:'baixa',incluir:false,modo:'acrescentar',inicio:range?.inicio,fim:range?.fim})
+      }
+      all.sort((a,b)=>(a.inicio??Number.MAX_SAFE_INTEGER)-(b.inicio??Number.MAX_SAFE_INTEGER))
       if(!all.length){
         const range=localizarTrecho(texto,texto)
         all.push({id:'texto-integral',campo:'Não consegui identificar campos',destino:'semDestino',valor:texto,evidencia:texto.slice(0,500),confianca:'baixa',incluir:false,modo:'acrescentar',inicio:range?.inicio,fim:range?.fim})
@@ -996,9 +1004,10 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         <p className="text-xs font-semibold">Texto corrido completo</p>
         <textarea aria-label="Texto completo do prontuário" rows={12} value={texto} onChange={e=>{setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
         <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+        <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>Revisar prontuário completo com IA</button>
       </section>}
 
-      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setDetalhado(v=>!v)}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button>}
+      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setDetalhado(v=>!v)}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button><button type="button" disabled={busy} className="rounded border border-primary px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{busy?'Complementando…':'Complementar leitura com IA'}</button></div>}
       {aba==='trechos'&&!detalhado&&bloco&&<section key={bloco.titulo} role="tabpanel" aria-label={bloco.titulo} className="space-y-3 rounded border bg-muted/20 p-3">
         <div><h3 className="font-semibold">{bloco.titulo}</h3><p className="text-xs text-muted-foreground">{blocos.length} {blocos.length===1?'bloco restante':'blocos restantes'}</p></div>
         {bloco.itens.map(row=>{

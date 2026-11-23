@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { DESTINOS_CLINICOS } from '@/lib/importacao-clinica'
+import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 
 export const runtime = 'nodejs'
 const CAMPOS = new Set<string>([
@@ -207,6 +208,7 @@ const campos = Array.from(CAMPOS).join(', ')
       'Faça extração EXAUSTIVA do documento inteiro, do primeiro ao último caractere. Não selecione apenas os primeiros tópicos nem priorize dispositivos e antibióticos. Gere uma sugestão separada para cada seção, dado, procedimento, medicamento, dispositivo, exame e parecer explicitamente registrado. Não agrupe itens diferentes em uma só sugestão. Preserve a ordem em que aparecem no texto.',
       'Cada sugestão deve ter campo, valor, evidencia, confianca e, quando aplicável, data, hora, tipoDesfecho, dataRetirada, local e especialidade. campo deve ser um destes: ' + campos + '. evidencia deve ser um trecho literal que permita conferir a origem. Em caso de incerteza, use campo naoClassificado e inclua o trecho em trechosNaoClassificados; nunca omita um trecho só porque não sabe onde colocá-lo.',
       'Leia títulos mesmo quando as letras estiverem separadas por espaços, pontos, acentos ou sinais: H D A, H.D.A., A D M I S S Ã O, E X A M E F Í S I C O, EVOLUÇÃO, EF, AMP, APP, HD, ATB, CD, NEFRO. Normalize mentalmente o cabeçalho, mas preserve no valor o conteúdo clínico original. Um título e seu conteúdo podem estar na mesma linha.',
+      'Reconheça também os modelos da enfermaria, PA, UTI 1 e UTI 2: EVOLUÇÃO DO DIA ou EVOLUÇÃO CLÍNICA MÉDICA; DIAGNÓSTICOS ATUAIS; ANTIBIOTICOTERAPIA ATUAL; ANTIMICROBIANOS EM USO; ATB PRÉVIA; MEDICAÇÕES HABITUAIS ou DE USO CONTÍNUO (reconciliação, não prescrição atual); COMPLEMENTARES ou LABORATORIAIS; METAS TERAPÊUTICAS; AVAL NEUROLOGIA e CIR. GERAL. Um plano de considerar alta não significa alta já realizada. Campo não informado não equivale a achado normal. Peso estimado continua estimado e não deve ser inventado.',
       'Mapeie HDA, HPMA e história da doença atual para hdaP6; qualquer cabeçalho ADMISSÃO, incluindo ADMISSÃO GRANDE SALA, ADMISSÃO NA GRANDE SALA, ADMISSÃO SALA VERMELHA, ADMISSÃO CTI/UTI, ADMISSÃO EM UTI (13/11) e ADMISSÃO MÉDICA, para admissaoRascunhoP6. Preserve o bloco inteiro desde o texto após o cabeçalho até o próximo cabeçalho explícito, mesmo quando estiver em parágrafo único ou junto de siglas de dispositivos. Cada EVOLUÇÃO vai para evolucaoRascunhoP6; EXAME FÍSICO/EF para exameFisicoP6; AMP/APP/antecedentes mórbidos pessoais para antecedentes; ALERGIAS para alergias. Se um título aparecer mais de uma vez, gere uma sugestão por bloco, sem fundir nem perder conteúdo.',
       'Preencha procedencia com o serviço ou local de origem quando houver cabeçalho explícito de procedência.',
       'Dentro do exame físico, mantenha juntos e sem resumir os subitens GERAL, NEURO, AC, AP, ABD, GU, EXT, pupilas, Glasgow e demais achados. Não classifique esses subitens como seções independentes.',
@@ -246,7 +248,7 @@ const campos = Array.from(CAMPOS).join(', ')
     }
     const payload = await response.json()
     if (payload.choices?.[0]?.finish_reason === 'length') return NextResponse.json({ error: 'A resposta ficou longa demais para interpretar o prontuário inteiro de uma vez. Divida o texto em partes menores; o texto continua no campo e nada foi alterado.' }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
-    const raw = JSON.parse(payload.choices?.[0]?.message?.content || '{}')
+    const raw = JSON.parse(payload.choices?.[0]?.message?.content || '{}') as {sugestoes?:unknown[];trechosNaoClassificados?:unknown[]}
     const sugestoes = Array.isArray(raw.sugestoes) ? raw.sugestoes.slice(0, 200).flatMap((item: any, index: number) => {
       if (!item || typeof item !== 'object' || typeof item.valor !== 'string' || !item.valor.trim()) return []
       const campoOriginal = resolveCampo(item.campo)
@@ -259,7 +261,7 @@ const campos = Array.from(CAMPOS).join(', ')
       return [{
         id: 'p6-' + index,
         campo,
-        valor: (campo === 'avaliacaoEspecialistaP6' ? completarParecerDoOriginal(texto, evidencia, item.valor) : item.valor).slice(0, 10000),
+        valor: campo === 'avaliacaoEspecialistaP6' ? completarParecerDoOriginal(texto, evidencia, item.valor) : item.valor,
         evidencia: evidencia.slice(0, 700),
         confianca: ['alta','media','baixa'].includes(item.confianca) ? item.confianca : 'baixa',
         ...(data ? { data } : {}),
@@ -280,7 +282,7 @@ const campos = Array.from(CAMPOS).join(', ')
         const fonte=textoCompacto(String(item.evidencia||'')+' '+String(item.valor||''))
         return fonte.includes(titulo)||(marker.length>32&&fonte.includes(marker))
       })
-      const sugestao={id:'admissao-explicita-'+index,campo:'admissaoRascunhoP6',valor:secao.valor.slice(0,10000),evidencia:secao.evidencia.slice(0,700),confianca:'alta',origem:'detector-cabecalho-explicito'}
+      const sugestao={id:'admissao-explicita-'+index,campo:'admissaoRascunhoP6',valor:secao.valor,evidencia:secao.evidencia.slice(0,700),confianca:'alta',origem:'detector-cabecalho-explicito'}
       if(existing>=0)sugestoes[existing]={...sugestoes[existing],...sugestao}
       else if(sugestoes.length<200)sugestoes.push(sugestao)
     }
@@ -297,6 +299,7 @@ const campos = Array.from(CAMPOS).join(', ')
           return secaoCompacta.length>40&&(itemCompacto.includes(secaoCompacta)||(itemCompacto.length>50&&secaoCompacta.includes(itemCompacto.slice(0,80))))
         }))
       : []
+    for(const trecho of trechosSemCobertura(texto,[...sugestoes,...trechosNaoClassificados.map(item=>({valor:item.texto,evidencia:item.evidencia}))]))trechosNaoClassificados.push({texto:trecho,evidencia:trecho})
     return NextResponse.json({ sugestoes, trechosNaoClassificados }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Falha ao interpretar prontuário P6', error)

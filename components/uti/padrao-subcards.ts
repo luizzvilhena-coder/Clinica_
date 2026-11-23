@@ -40,6 +40,13 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
 /** One content-only presentation contract. Navigation and disclosure triggers
  * retain their own geometry; text actions share a size and a semantic variant. */
 export function aplicarInterfaceClinica(root: HTMLElement) {
+ // The split summary has its own zoom-aware metrics. Only its evolution
+ // text receives the requested desktop increase; never resize its controls.
+ if(root.closest('.p6-resumo-popup,.p6-editor-card-resumo,.p6-editor-card-painel,.p6-evolucao-mobile,.p6-exportar-excel-modal')||root.querySelector(':scope > .p6-resumo-popup')){
+  root.classList.remove('p6-clinical-ui')
+  for(const button of root.querySelectorAll<HTMLElement>('[data-p6-ui-action]')){delete button.dataset.p6UiAction;delete button.dataset.p6UiIcon}
+  return
+ }
  if(!root.classList.contains('p6-clinical-ui'))root.classList.add('p6-clinical-ui')
  for(const button of root.querySelectorAll<HTMLButtonElement>('button')){
   if(button.matches('.p6-nav-card,.p6-grupo-cabecalho,.p6-subtopico-prontuario,.p6-dva-drug-button,.p6-sedo-drug-button,[data-p6-ui-keep]')||button.closest('nav,[role="radiogroup"],[role="tablist"]')||button.getAttribute('role')==='radio'||button.hasAttribute('aria-pressed')){

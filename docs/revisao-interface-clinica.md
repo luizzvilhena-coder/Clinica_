@@ -4,9 +4,10 @@ O contrato visual das áreas de conteúdo está em `app/clinical-ui.css`, na
 camada `p6-interface`. Ela precede as regras históricas `p6-central-padrao`
 para que controles equivalentes deixem de disputar tamanhos e cores.
 
-`usePadraoSubcards` aplica a classe `p6-clinical-ui` somente ao conteúdo dos
-leitos, editores, resumos, barras laterais e janelas. Cabeçalhos do aplicativo
-e do leito e a navegação inferior não recebem essa classe.
+`usePadraoSubcards` aplica a classe `p6-clinical-ui` ao conteúdo dos leitos,
+barras laterais e janelas comuns. O resumo dividido, seus editores e a evolução
+móvel conservam suas métricas compactas, proporcionais ao zoom. Cabeçalhos do
+aplicativo e do leito e a navegação inferior não recebem essa classe.
 
 ## Hierarquia e comportamento
 
@@ -24,6 +25,8 @@ e do leito e a navegação inferior não recebem essa classe.
 - No PC, a fonte da evolução aumentou exatamente 15%: de 6 para 6,9 px no
   resumo dividido e de 0,672 para 0,7728 rem no editor do prontuário, antes
   do fator de fonte. Tablet e celular conservam a fonte da evolução.
+- Os botões Editar, Ampliar e Gerar evolução no resumo mantêm os tamanhos
+  anteriores ao contrato visual; o aumento é exclusivo do texto da evolução.
 
 ## Consulta da evolução na prescrição
 

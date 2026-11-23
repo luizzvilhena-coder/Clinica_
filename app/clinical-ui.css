@@ -56,10 +56,13 @@
   padding-top: .75rem !important;
  }
  .p6-clinical-ui [data-p6-card-unificado]:not([data-p6-frame="none"]) {
-  border-color: var(--p6-ui-line) !important;
+  border: 2px solid var(--p6-ui-line) !important;
   border-radius: .5rem !important;
   background-color: var(--p6-ui-surface) !important;
+  color: var(--p6-ui-ink) !important;
  }
+ .p6-clinical-ui details[data-p6-card-unificado] { padding: 0 !important; }
+ .p6-clinical-ui [data-p6-frame="none"] { border: 0 !important; box-shadow: none !important; }
  .p6-clinical-ui :is(summary,.p6-grupo-cabecalho) > .p6-topic-topline > svg {
   color: var(--p6-ui-blue) !important;
   width: 1rem !important;

@@ -1,5 +1,5 @@
 import {plantaoAtual,formatarDataHoraRegistro} from '@/lib/plantao-atual'
-import { FotoClinica } from '../foto-clinica'
+import {ImportacaoPrescricaoTexto} from '../importacao-prescricao-texto'
 import { downloadPrescricaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
 import { useId, useState } from 'react'
 import { Clock, RotateCcw, FileText, Save } from 'lucide-react'
@@ -7,157 +7,10 @@ import {ultimaEvolucaoPaciente} from '@/lib/ultima-evolucao-paciente'
 import { doseAutocompleteOptions, MEDICATION_DOSES } from '@/lib/medication-options'
 import { APRESENTACOES_INJETAVEIS, apresentacoesParaMedicamento, opcoesApresentacoes } from '@/lib/medication-presentations'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
-import { ANTIBIOTICOS, DVAS, SEDATIVOS, emptyAtb, MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, nomeProfilaxiaAtual, prescricaoItemOculto, prescricaoVisualAtual, removerItemPrescricao, ordenarItensPrescricaoPdf, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, atualizarPrescricaoManual } from '@/lib/uti'
+import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, nomeProfilaxiaAtual, prescricaoItemOculto, prescricaoVisualAtual, removerItemPrescricao, ordenarItensPrescricaoPdf, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, atualizarPrescricaoManual } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import type { LeitoState } from '@/lib/uti'
-
-const destinosImportacao = {
-  prescricao: 'Só prescrição', atb: 'Antibióticos', tev: 'Profilaxia TEV',
-  lamg: 'Profilaxia LAMG', dieta: 'Dieta', hidratacao: 'Hidratação EV', agua: 'Água filtrada oral/gavagem',
-  sedacao: 'Sedação', dva: 'Drogas vasoativas',
-} as const
-type DestinoImportacao = keyof typeof destinosImportacao
-
-const normalImportacao = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const inicioItem = (texto: string) => texto.trim().replace(/^\d+\s*[.)-]\s*/, '')
-const reconhecerNome = (texto: string, nomes: readonly string[]) => [...nomes].sort((a,b)=>b.length-a.length).find(nome=>{
-  const inicio = normalImportacao(nome)
-  const linha = normalImportacao(inicioItem(texto))
-  return linha.startsWith(inicio) && !/[a-z]/.test(linha[inicio.length] || '')
-})
-function separarPrescricao(texto: string): string[] {
-  const nomes = [...MEDICAMENTOS, ...ANTIBIOTICOS, ...DVAS.map(d=>d.n), ...SEDATIVOS.map(d=>d.n),
-    'Dieta', 'SF 0,9%', 'SF 0.9%', 'Soro fisiológico', 'Ringer lactato', 'Ringer',
-    'Hidratação EV', 'Hidratação venosa', 'Água filtrada', 'SF', 'Heparina', 'Enoxa', 'Clexane', 'Tramal', 'Nitroprussiato']
-  const alternativas = [...new Set(nomes.map(normalImportacao))].sort((a,b)=>b.length-a.length)
-    .map(nome=>nome.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&')).join('|')
-  const inicio = new RegExp('(?:^|\\s+)(?:'+alternativas+')(?=\\s|[:;,]|$)','g')
-  const itens: string[] = []
-  const adicionar = (trecho: string) => {
-    if (itens.length && /^(?:\[|[+(]|\b(?:ev|vo|im|sc|d\s*[01i]|in[ií]cio)\b)/i.test(trecho)) itens[itens.length-1] += " "+trecho
-    else if(trecho) itens.push(trecho)
-  }
-  for (const bloco of texto.split(/[\r\n\t;]+| {2,}/).map(x=>x.trim()).filter(Boolean)) {
-    const normal = normalImportacao(bloco)
-    let corte = 0
-    for (const marca of normal.matchAll(inicio)) {
-      const pos = marca.index! + marca[0].search(/\S/)
-      if (pos===0) continue
-      const anterior = normal.slice(corte,pos).trim()
-      if (!anterior || /(?:\+|\b(?:em|com|de|diluir))$/.test(anterior) || /^\d+[.)-]?$/.test(anterior)) continue
-      adicionar(bloco.slice(corte,pos).trim())
-      corte = pos
-    }
-    adicionar(bloco.slice(corte).trim())
-  }
-  return itens
-}
-function sugerirDestino(texto: string): DestinoImportacao {
-  const linha = normalImportacao(inicioItem(texto))
-  if (reconhecerNome(texto, ANTIBIOTICOS)) return 'atb'
-  if (/^(?:heparina|enoxaparina|clexane|enoxa)\b/.test(linha)) return 'tev'
-  if (/^(?:omeprazol|pantoprazol)\b/.test(linha)) return 'lamg'
-  if (/^agua filtrada\b/.test(linha)) return 'agua'
-  if (/^dieta\b/.test(linha)) return 'dieta'
-  if (/^(?:hidratacao (?:ev|venosa)|ringer(?: lactato)?|soro fisiologico|sf)\b/.test(linha)) return 'hidratacao'
-  if (reconhecerNome(texto, DVAS.flatMap(d=>[d.n,d.k,...(d.k==='nipride'?['nitroprussiato']:[])]))) return 'dva'
-  if (/^(?:propofol|midazolam|fentanil|precedex|dexmedetomidina|cetamina|ketamina)\b/.test(linha)) return 'sedacao'
-  return 'prescricao'
-}
-function inicioAntibiotico(texto: string, dataPrescricao: string) {
-  const data = normalImportacao(texto).match(/\b(?:d\s*[01i]|(?:data\s+de\s+)?inicio)\s*[:=–-]?\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/)
-  if (!data) return ''
-  const [,dia,mes,ano] = data
-  const iso = (ano?.length===2 ? '20'+ano : ano || dataPrescricao.slice(0,4))+'-'+mes.padStart(2,'0')+'-'+dia.padStart(2,'0')
-  const dt = new Date(iso+'T00:00:00Z')
-  return Number.isFinite(dt.valueOf()) && dt.toISOString().slice(0,10)===iso ? iso : ''
-}
-function aplicarItensImportados(st: LeitoState, itens: {texto:string;destino:DestinoImportacao}[], data: string): LeitoState {
-  const next = {...st, atbs:[...st.atbs], sedo:{...st.sedo}, dva:{...st.dva}}
-  const manuais = st.prescManual.filter(Boolean)
-  for (const {texto,destino} of itens) {
-    const linha = inicioItem(texto)
-    const nome = reconhecerNome(linha,[...MEDICAMENTOS,'Heparina','Enoxa','Clexane','Tramal']) || linha.split(/\s+\d/)[0].trim()
-    if (!nome) continue
-    if (destino==='atb') {
-      const inicio = inicioAntibiotico(linha,data)
-      const existente = next.atbs.findIndex(atb=>normalImportacao(atb.nome.trim())===normalImportacao(nome))
-      if (existente>=0) {
-        if (!next.atbs[existente].data && inicio) next.atbs[existente] = {...next.atbs[existente],data:inicio}
-        next.atbSim = true
-        continue
-      }
-      const ativos = next.atbs.filter(atb=>atb.nome.trim())
-      if (ativos.length<10) {
-        next.atbs = [...ativos,{...emptyAtb(),nome,data:inicio}]
-        next.atbSim = true
-        continue
-      }
-    }
-    if (destino==='tev' && !next.tevTxt) {next.tevSim=true;next.tevTxt=nome;continue}
-    if (destino==='lamg' && !next.lamgTxt) {next.lamgSim=true;next.lamgTxt=nome;continue}
-    if (destino==='dieta' && !next.dietaVia) {
-      const dieta = linha.replace(/^dieta\s*[:–-]?\s*/i,'').trim()
-      if(dieta){next.dietaVia=/^zero\b/i.test(dieta)?'Zero':dieta;continue}
-    }
-    if (destino==='hidratacao' || destino==='agua') {
-      const velocidade = linha.match(/(\d+(?:[.,]\d+)?)\s*m[lL]\s*(?:\/\s*|por\s+)?h(?:ora)?\b/i)?.[1] || ''
-      const volume = linha.match(/(\d+(?:[.,]\d+)?)\s*ml\b(?!\s*(?:\/\s*|por\s+)?h(?:ora)?\b)/i)?.[1] || ''
-      const horas = linha.match(/\b(\d+(?:[.,]\d+)?)\s*(?:h?\s*\/\s*\1\s*h|em\s+\1\s*(?:h|horas?)|h(?=\s+de\s+\1))/i)?.[1]
-        || linha.match(/(?:a cada|de)\s+(\d+(?:[.,]\d+)?)\s*(?:h|horas?)\b/i)?.[1] || ''
-      const h = Number(horas.replace(',','.'))
-      const total = volume && h>0 ? String(Number((Number(volume.replace(',','.'))*24/h).toFixed(2))) : ''
-      const oral = destino==='agua'
-      const temEv = next.hidroVia==='venosa'||next.hidroVia==='ambas'
-      const temOral = next.hidroVia==='oral_gavagem'||next.hidroVia==='ambas'
-      if ((oral && temOral) || (!oral && temEv)) { manuais.push(texto); continue }
-      if (oral) {
-        if (temEv) {
-          next.hidroVenosaSol=next.hidroSol
-          next.hidroVenosaVol=next.hidroVol
-          next.hidroVenosaMlH=next.hidroMlH
-          next.hidroVia='ambas'
-        } else {
-          next.hidroVia='oral_gavagem'
-          next.hidroSol='Água filtrada'
-          next.hidroDoseMl=volume
-          next.hidroIntervaloH=horas
-        }
-        next.hidroOralSol='Água filtrada'
-        next.hidroOralDoseMl=volume
-        next.hidroOralIntervaloH=horas
-      } else {
-        const solucao = linha.replace(/^hidrata[cç][aã]o\s+(?:ev|venosa)\s*[:–-]?\s*/i,'').split(/\s+\d+(?:[.,]\d+)?\s*ml\b/i)[0].trim()
-        if (!solucao) { manuais.push(texto); continue }
-        if (temOral) {
-          next.hidroOralSol=next.hidroSol
-          next.hidroOralDoseMl=next.hidroDoseMl
-          next.hidroOralIntervaloH=next.hidroIntervaloH
-          next.hidroVia='ambas'
-        } else next.hidroVia='venosa'
-        next.hidroSol=solucao
-        next.hidroVol=total
-        next.hidroMlH=velocidade
-        next.hidroVenosaSol=solucao
-        next.hidroVenosaVol=total
-        next.hidroVenosaMlH=velocidade
-        if (volume && !total) manuais.push(texto)
-      }
-      continue
-    }
-    if (destino==='dva') {
-      const droga = DVAS.find(d=>reconhecerNome(linha,[d.n,d.k,...(d.k==='nipride'?['Nitroprussiato']:[])]))
-      if(droga){next.dvaSim=true;next.dva[droga.k]={...(next.dva[droga.k] ?? {conc:'',vazao:''}),on:true,textoImportado:linha};continue}
-    }
-    if (destino==='sedacao') {
-      const droga = SEDATIVOS.find(d=>reconhecerNome(linha,[d.n,...(d.k==='precedex'?['Dexmedetomidina']:d.k==='ketamina'?['Ketamina']:d.k==='tramadol'?['Tramal']:[])]))
-      if(droga){next.sedoSim=true;next.sedo[droga.k]={...(next.sedo[droga.k] ?? {vazao:''}),on:true,textoImportado:linha};continue}
-    }
-    manuais.push(texto)
-  }
-  return atualizarPrescricaoManual(next,[...manuais,''])
-}
 
 export function NumberedList({
   items,
@@ -450,7 +303,6 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const [verificacaoAberta,setVerificacaoAberta]=useState(false)
   const [historicoAcrescimosAberto,setHistoricoAcrescimosAberto]=useState(false)
   const [avisoAcrescimo,setAvisoAcrescimo]=useState('')
-  const [destinosRevisados,setDestinosRevisados]=useState<Record<number,DestinoImportacao>>({})
   const [importacaoPrescricaoAberta,setImportacaoPrescricaoAberta]=useState(false)
   const [salvandoPrescricao,setSalvandoPrescricao]=useState(false)
   const [avisoPrescricao,setAvisoPrescricao]=useState('')
@@ -755,19 +607,9 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
           <button type="button" aria-label="Gerar PDF da prescrição" className="p6-prescricao-acao rounded-md bg-[#056579] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#034b5a]" onClick={abrirEditorPdf}>Gerar PDF</button>
         </div>
         <div className="p6-prescricao-secundarias my-2 grid grid-cols-2 items-stretch gap-2">
-          <button data-p6-import type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold text-primary" aria-expanded={importacaoPrescricaoAberta} onClick={()=>setImportacaoPrescricaoAberta(v=>!v)}>Importar prescrição {importacaoPrescricaoAberta?'▴':'▾'}</button>
+          <button data-p6-import type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold text-primary" aria-expanded={importacaoPrescricaoAberta} onClick={()=>setImportacaoPrescricaoAberta(v=>!v)}>Importar prescrição em texto {importacaoPrescricaoAberta?'▴':'▾'}</button>
           <button type="button" className="p6-prescricao-acao rounded-md border border-amber-500/50 bg-card px-3 text-left text-xs font-semibold" aria-expanded={verificacaoAberta} onClick={()=>setVerificacaoAberta(v=>!v)}><span className="p6-alerta-vermelho" aria-hidden="true">!</span><span>Verificar alergias e interações<span className="block text-[10px] font-normal">{alergiasComCorrespondencia.length+alertasInteracao.length?`${alergiasComCorrespondencia.length+alertasInteracao.length} alerta(s) automático(s)`:'Sem alerta automático'}</span></span></button>
-        </div><div className="my-1.5 text-xs">{historicoAberto&&<div className="mt-2 space-y-1">{(s.prescricaoHistorico||[]).map(x=><details key={x.id||x.salvoEm||x.data} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{x.data.split('-').reverse().join('/')} · {x.profissional||'Profissional não registrado'} · {x.turno||(x.salvoEm?plantaoAtual(new Date(x.salvoEm)).turno:'Período não registrado')}<span className="block font-normal text-muted-foreground">{formatarDataHoraRegistro(x.salvoEm)} · {x.itens.length} item(ns)</span></summary><div className="mt-2 space-y-2"><p>ATB: {x.antibioticos.map(a=>a.nome).join(', ')||'Nenhum'}</p><ol className="list-decimal space-y-1 pl-5">{x.itens.map((item,i)=><li key={i} className="whitespace-pre-wrap">{item}</li>)}</ol><button type="button" aria-label={`Apagar prescrição de ${x.data}`} className="shrink-0 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>{if(window.confirm(`Apagar a prescrição salva de ${x.data}?`))update(st=>({...st,prescricaoHistorico:(st.prescricaoHistorico||[]).filter(item=>(item.id||item.salvoEm||item.data)!==(x.id||x.salvoEm||x.data))}))}}>Apagar</button></div></details>)}</div>}{avisoPrescricao&&<p role={avisoPrescricao.includes("AINDA NÃO")?"alert":"status"} className={"mt-2 rounded border p-2 text-sm font-bold "+(avisoPrescricao.includes("AINDA NÃO")?"border-red-600 text-red-700":"border-emerald-600 text-emerald-800")}>{avisoPrescricao}</p>}</div>{importacaoPrescricaoAberta&&<div className="mb-2 rounded border p-2"><div className="space-y-2"><FotoClinica tipo="prescricao" s={s} set={set} update={update} hoje={hoje}/><textarea aria-label="Colar prescrição" rows={4} value={lote} onChange={e=>setLote(e.target.value)} placeholder="Uma medicação por linha; revise antes de salvar" className="w-full rounded border bg-background p-2 text-xs"/><button data-p6-import type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{const linhas=separarPrescricao(lote);const normal=(x:string)=>x.toLocaleUpperCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim();const atuais=[...autoComHidratacao,...s.prescManual].filter(Boolean);const duplicadas=linhas.map((x,i)=>[i,x] as const).filter(([,x])=>atuais.some(y=>normal(x).split(' ')[0]===normal(y).split(' ')[0]));setAlertas(duplicadas.map(([,x])=>'Conferir possível duplicidade: '+x));setConferir(linhas);setDestinosRevisados({});setDecisoes(Object.fromEntries(linhas.map((_,i)=>[i,duplicadas.some(([j])=>j===i)?'revisar':'manter'])) as Record<number,'revisar'|'manter'|'ignorar'>)}}>Verificar prescrição</button>{alertas.map((x,i)=><p key={i} className="text-xs text-amber-700">{x}</p>)}{conferir.map((x,i)=><div key={i} className="flex flex-wrap items-center gap-1"><input aria-label={'Item importado '+(i+1)} value={x} onChange={e=>setConferir(a=>a.map((v,j)=>i===j?e.target.value:v))} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"/><select aria-label={'Decisão do item '+(i+1)} value={decisoes[i]||'manter'} onChange={e=>setDecisoes(a=>({...a,[i]:e.target.value as 'revisar'|'manter'|'ignorar'}))} className="rounded border bg-background p-2 text-xs"><option value="revisar">Revisar</option><option value="manter">Manter</option><option value="ignorar">Ignorar</option></select><select aria-label={'Destino do item '+(i+1)} value={destinosRevisados[i]||sugerirDestino(x)} onChange={e=>setDestinosRevisados(a=>({...a,[i]:e.target.value as DestinoImportacao}))} className="rounded border bg-background p-2 text-xs">{Object.entries(destinosImportacao).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>{(destinosRevisados[i]||sugerirDestino(x))==='atb'&&<small>Início: {inicioAntibiotico(x,dataPrescricao).split('-').reverse().join('/')||'sem data explícita'}</small>}</div>)}{conferir.length>0&&<button type="button" disabled={conferir.every((_,i)=>decisoes[i]==='revisar')} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-50" onClick={()=>{
-  const aprovados=conferir.flatMap((texto,i)=>!texto.trim()||decisoes[i]==='revisar'||decisoes[i]==='ignorar'?[]:[{texto,destino:destinosRevisados[i]||sugerirDestino(texto)}])
-  if(aprovados.length)update(st=>aplicarItensImportados(st,aprovados,dataPrescricao))
-  const pendentes=conferir.flatMap((texto,i)=>decisoes[i]==='revisar'?[{texto,destino:destinosRevisados[i]}]:[])
-  setConferir(pendentes.map(item=>item.texto))
-  setDecisoes(Object.fromEntries(pendentes.map((_,i)=>[i,'revisar'])))
-  setDestinosRevisados(Object.fromEntries(pendentes.flatMap((item,i)=>item.destino?[[i,item.destino]]:[])))
-  setLote(pendentes.map(item=>item.texto).join('\n'))
-  setAlertas([])
-  if(!pendentes.length)setImportacaoPrescricaoAberta(false)
-}}>Confirmar inclusão e preencher tópicos reconhecidos</button>}</div></div>}
+        </div><div className="my-1.5 text-xs">{historicoAberto&&<div className="mt-2 space-y-1">{(s.prescricaoHistorico||[]).map(x=><details key={x.id||x.salvoEm||x.data} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{x.data.split('-').reverse().join('/')} · {x.profissional||'Profissional não registrado'} · {x.turno||(x.salvoEm?plantaoAtual(new Date(x.salvoEm)).turno:'Período não registrado')}<span className="block font-normal text-muted-foreground">{formatarDataHoraRegistro(x.salvoEm)} · {x.itens.length} item(ns)</span></summary><div className="mt-2 space-y-2"><p>ATB: {x.antibioticos.map(a=>a.nome).join(', ')||'Nenhum'}</p><ol className="list-decimal space-y-1 pl-5">{x.itens.map((item,i)=><li key={i} className="whitespace-pre-wrap">{item}</li>)}</ol><button type="button" aria-label={`Apagar prescrição de ${x.data}`} className="shrink-0 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>{if(window.confirm(`Apagar a prescrição salva de ${x.data}?`))update(st=>({...st,prescricaoHistorico:(st.prescricaoHistorico||[]).filter(item=>(item.id||item.salvoEm||item.data)!==(x.id||x.salvoEm||x.data))}))}}>Apagar</button></div></details>)}</div>}{avisoPrescricao&&<p role={avisoPrescricao.includes("AINDA NÃO")?"alert":"status"} className={"mt-2 rounded border p-2 text-sm font-bold "+(avisoPrescricao.includes("AINDA NÃO")?"border-red-600 text-red-700":"border-emerald-600 text-emerald-800")}>{avisoPrescricao}</p>}</div>{importacaoPrescricaoAberta&&<ImportacaoPrescricaoTexto s={s} update={update} confirmarSalvamento={confirmarSalvamento} onClose={()=>setImportacaoPrescricaoAberta(false)}/>}
       </div>
       {evolucaoAberta&&<section id={evolucaoId} aria-label="Última evolução salva do paciente" className="p6-ultima-evolucao-prescricao space-y-2 rounded-lg border border-primary p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><strong className="p6-field-label">Última evolução salva</strong><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setEvolucaoAberta(false)}>Fechar evolução</button></div>

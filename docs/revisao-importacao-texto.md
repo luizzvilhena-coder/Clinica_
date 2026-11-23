@@ -1,0 +1,59 @@
+# Importação por texto — 23/11/2026
+
+## Prescrição hospitalar
+
+A seção Prescrição lê localmente o texto colado e separa ordens e medicamentos
+para revisão. Aceita o formato Nome / Posologia / Via / Aprazamento, nomes
+quebrados em várias linhas, diluição, observações, frequências e condições
+SOS/ACM. Faixas de correção de insulina com ponto e vírgula continuam dentro
+do mesmo item. Quantidades soltas da dispensação não viram doses.
+
+Cada item pode ser corrigido e selecionado antes de acrescentar à prescrição
+atual. Duplicatas e alternativas explícitas exigem seleção. Identificação
+explícita divergente impede a importação; ausência de identificação não cria
+uma identidade. A operação arquiva integralmente o texto original, conserva
+as linhas existentes e confirma o salvamento pelo fluxo normal do leito.
+Trechos não classificados ficam disponíveis para conferência. As fotos
+fornecidas serviram de modelo; nenhuma função de importação de fotos foi
+adicionada.
+
+## Prontuário
+
+Foram examinados os registros atuais e históricos disponíveis. A amostra
+deduplicada contém 22 originais, totalizando 82.563 caracteres: 2 da UTI,
+9 da UTI 2 e 11 da enfermaria. Existem setores com dados preenchidos, mas
+sem original arquivado; nesses casos não é possível medir retrospectivamente
+o que foi omitido na importação. Comparação literal não comprova perda:
+campos estruturados, edições posteriores e abreviações mudam o texto.
+
+As regras locais reconhecem mais variantes de títulos observadas nessa
+amostra: medicações habituais, antimicrobianos atuais e prévios, avaliações
+de especialidades, metas, peso estimado e laboratórios qualitativos. Solicitação
+de parecer permanece uma pendência, medicação habitual permanece conciliação
+e plano de alta permanece plano, sem inventar um desfecho.
+
+Na releitura local da amostra, os candidatos sem destino passaram de 52
+para 22. O total de candidatos também varia quando um bloco é dividido:
+esses números medem reconhecimento de títulos, não acurácia clínica nem uma
+porcentagem de preenchimento completo. Os registros dos pacientes não foram
+modificados por essa análise.
+
+Agora é possível complementar a leitura local com a IA antes de confirmar
+os blocos. As instruções exigem o prontuário completo, sem resumir, mantendo
+datas, condições e campos sem destino. Uma verificação adicional compara o
+original com os recortes e devolve o texto não coberto para revisão, inclusive
+em documentos extensos. Textos livres são acrescentados por padrão para
+preservar conteúdo já registrado. Sugestões iguais com datas ou especialidades
+diferentes não são descartadas como duplicatas.
+
+Não houve ajuste fino de modelo nem treinamento externo com prontuários.
+O aprimoramento foi feito nas regras locais, nas instruções e na conferência
+de cobertura. A confirmação humana continua necessária. A chamada de IA real
+não foi executada sobre os prontuários durante a validação.
+
+## Verificação
+
+Compilação de produção dos dois aplicativos, testes sintéticos dos três
+formatos de prescrição e testes de cobertura, aliases, identidade, preservação
+de linhas anteriores e controles compactos. Nenhum identificador de paciente
+ou texto clínico real foi incorporado aos testes ou a este documento.

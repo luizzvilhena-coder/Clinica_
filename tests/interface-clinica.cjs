@@ -4,13 +4,14 @@ new Function('exports','require',ts.transpileModule(fs.readFileSync('components/
 const botao=(texto,className='',navigation=false,pressed=false)=>({textContent:texto,className,dataset:{},classList:{contains:name=>className.split(' ').includes(name)},matches:()=>className.includes('p6-grupo-cabecalho'),closest:()=>navigation?{}:null,getAttribute:()=>null,hasAttribute:name=>name==='aria-pressed'&&pressed});
 const salvar=botao('Salvar','bg-primary text-primary-foreground'),historico=botao('Histórico','rounded border'),apagar=botao('Excluir','text-destructive'),fechar=botao('×'),leito=botao('1','',true),card=botao('Prontuário','p6-grupo-cabecalho'),selecao=botao('Sim','',false,true),hidden=botao('Gerar PDF','hidden md:flex bg-primary');
 let rootClass='';
-const root={classList:{contains:name=>rootClass===name,add:name=>rootClass=name},querySelectorAll:()=>[salvar,historico,apagar,fechar,leito,card,selecao,hidden]};
+const root={closest:()=>null,querySelector:()=>null,classList:{contains:name=>rootClass===name,add:name=>rootClass=name,remove:()=>rootClass=''},querySelectorAll:()=>[salvar,historico,apagar,fechar,leito,card,selecao,hidden]};
 mod.aplicarInterfaceClinica(root);
 assert.equal(rootClass,'p6-clinical-ui');
 assert.equal(salvar.dataset.p6UiAction,'primary');assert.equal(historico.dataset.p6UiAction,'secondary');assert.equal(apagar.dataset.p6UiAction,'danger');assert.equal(fechar.dataset.p6UiAction,'icon');
 for(const b of [leito,card,selecao])assert.equal(b.dataset.p6UiAction,undefined,'navegação e escolhas conservam o próprio formato');
 assert.equal(hidden.className,'hidden md:flex bg-primary','classes responsivas preservadas');
 historico.className+=' bg-primary';mod.aplicarInterfaceClinica(root);assert.equal(historico.dataset.p6UiAction,'primary','seleções dinâmicas continuam visíveis');
+root.closest=()=>({});mod.aplicarInterfaceClinica(root);assert.equal(rootClass,'');assert.equal(salvar.dataset.p6UiAction,undefined,'resumo e editores preservam métricas compactas');
 const css=fs.readFileSync('app/clinical-ui.css','utf8');
 assert.ok(!/display:\s*[^;}]+!important/.test(css),'normalização não torna visíveis ações ocultas');
 assert.ok(!css.includes('.p6-leito-heading')&&!css.includes('.p6-nextpep-shell > header'),'cabeçalhos do app e leito fora da revisão');

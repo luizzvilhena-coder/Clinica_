@@ -19,6 +19,18 @@ export type TrechoRapido = {
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
 const titulos: Record<string, string> = {
+  'evolucao do dia':'evolucaoRascunhoP6', 'evolucao clinica medica':'evolucaoRascunhoP6',
+  'diagnosticos atuais':'diagnosticos', 'antibioticoterapia atual':'atbAtualP6', 'antibiotico atual':'atbAtualP6',
+  'antimicrobianos em uso':'atbAtualP6', 'antimicrobianos atuais':'atbAtualP6', 'atb previa':'atbPrevioP6',
+  'antibioticoterapia previa':'atbPrevioP6', 'antimicrobianos previos':'atbPrevioP6',
+  'medicacoes habituais':'reconciliacaoMedicamentosa', 'medicacoes de uso continuo':'reconciliacaoMedicamentosa',
+  'metas terapeuticas':'metasP6', 'avaliacoes de especialidades':'especialistas', 'avaliacao especialidades':'especialistas',
+  'avaliacao de especialidades':'especialistas', 'exames e avaliacoes especializadas':'especialistas',
+  complementares:'laboratorio', laboratoriais:'laboratorio', 'laboratorio admissional':'laboratorio',
+  'exames imagem':'imagens', alergia:'alergias', 'peso estimado':'peso',
+  'data da internacao':'admissaoHospital', 'adm psm':'admissaoHospital', 'adm sala vermelha':'admissaoSetor',
+  'motivo da internacao (qp)':'hdaP6', 'motivo da internacao':'hdaP6', d:'diag',
+  'plano de alta':'condutasP6', alta:'condutasP6',
   reg:'prontuario', id:'idade', 'ent hosp':'admissaoHospital', 'ent cti':'admissaoSetor', procd:'procedencia', muc:'reconciliacaoMedicamentosa', 'hda/admissao':'hdaAdmissao', 'antibioticos atuais':'atbAtualP6', 'antibioticos previos':'atbPrevioP6', 'avaliacao especializada':'especialistas', 'outros exames':'imagens', mae:'semDestino', sus:'semDestino', leito:'semDestino', 'condicao clinica':'condicaoClinica', hi:'outrosLaboratorios', hb:'outrosLaboratorios',
   'identificacao':'identificacao', 'dados do paciente':'identificacao', paciente:'nomeCompleto',
   nome:'nomeCompleto', 'nome completo':'nomeCompleto', 'nome do paciente':'nomeCompleto',
@@ -73,13 +85,13 @@ const especialidades: Record<string, string> = {
   vascular:'Vascular', 'cirurgia vascular':'Vascular', 'cirurgia toracica':'Cirurgia Torácica',
   uro:'Urologia', urologia:'Urologia', ortopedia:'Ortopedia', hematologia:'Hematologia', oncologia:'Oncologia',
   gastroenterologia:'Gastroenterologia', endocrinologia:'Endocrinologia', psiquiatria:'Psiquiatria',
-  nutricao:'Nutrição', fisioterapia:'Fisioterapia', fonoaudiologia:'Fonoaudiologia', 'cuidados paliativos':'Cuidados Paliativos',
+  nutricao:'Nutrição', fisioterapia:'Fisioterapia', fonoaudiologia:'Fonoaudiologia', 'cuidados paliativos':'Cuidados Paliativos', 'cir geral':'Cirurgia Geral',
   dermatologia:'Dermatologia', oftalmologia:'Oftalmologia', otorrinolaringologia:'Otorrinolaringologia',
   reumatologia:'Reumatologia', geriatria:'Geriatria', hepatologia:'Hepatologia',
 }
 const modalidades = /^(?:angio[- ]?(?:tc|rm)|angiotomografia|tc|tomografia|rx|raio[- ]?x|radiografia|rm|ressonancia|usg|ultrassom|ultrassonografia|ecocardiograma|ecott|ecote|doppler|pet[- ]?ct|cintilografia)(?:\s|$)/
 const dataCabecalho = /(?:[\[(]\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)(?:\s*[\])])?(?=$|[\t :：–—>→-])/
-const prefixo = /^(?:[ \t]*(?:[#>*•·‹«»→⇒↳➜▪–—<-]|\d+[.)](?=[ \t])))*[ \t]*/u
+const prefixo = /^(?:[ \t]*(?:[#>*•·‹«»→⇒↳➜▪–—<"'“”-]|\d+[.)](?=[ \t])))*[ \t]*/u
 const separador = /^[ \t]*(?:[:：=→⇒>]|[-–—]+(?=[ \t]|$))[ \t]*/
 const datasIdentidade = new Set(['dataNascimento','admissaoHospital','admissaoSetor'])
 const identidade = new Set([...datasIdentidade,'nomeCompleto','prontuario','sexo','idade','peso','diag','cid'])
@@ -110,7 +122,7 @@ function reconhecerTitulo(titulo: string): { destino: string; detalhe?: string }
   }
   if (/^(?:dih|dhi)\s*\/\s*[a-z][a-z0-9-]*$/.test(chave)) return {destino:'admissaoHospital'}
   if (/^evolucao(?: medica)?\s+(?:diurn[oa]|noturn[oa])$/.test(chave)) return {destino:'evolucaoRascunhoP6'}
-  const especialidade = chave.replace(/^(?:avaliacao|parecer|especialidade|especialista|interconsultas?)(?:\s+(?:de|da|do|com|para|a))?\s+/,'')
+  const especialidade = chave.replace(/\./g,'').replace(/^(?:aval|avaliacao|parecer|especialidade|especialista|interconsultas?)(?:\s+(?:de|da|do|com|para|a))?\s+/,'')
   if (Object.hasOwn(especialidades,especialidade)) return { destino:'parecer', detalhe:especialidades[especialidade] }
   if (separarTiposCulturaImportada(titulo).length) return {destino:'culturasP6'}
   if (/^admissao\s+(?:(?:na|no|em)\s+)?(?:sv|sa|uti(?: adulto)?|cti|ps|pronto[ -]socorro|enfermaria|grande sala|sala (?:vermelha|amarela))$/.test(chave)) return {destino:'admissao'}
@@ -176,6 +188,7 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
     saida.push({destino,valor:valor.trim(),evidencia:texto.slice(inicio,fim).trim(),inicio,fim,...extra})
   }
   const cadastrar=(destino:string,valor:string,inicio:number,fim:number)=>{
+    if(destino==='peso'){const peso=valor.match(/^\s*(\d+(?:[.,]\d+)?)\s*(?:k[gh]g?|quilos?)?\s*$/i);adicionar(peso?destino:'semDestino',peso?.[1]||valor,inicio,fim);return}
     if(destino==='nomeCompleto'){
       const m=/^(.+?)\s*\(\s*(\d{1,2}[/.]\d{1,2}[/.]\d{2,4}|\d{4}-\d{2}-\d{2})\s*\)\s*(?:,?\s*(\d{1,3})\s+anos?)?\s*$/i.exec(valor)
       if(m){
@@ -281,7 +294,8 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
       if(!blocos.length&&!gasometrias.length)add('semDestino')
       for(const b of blocos){
         const valores=Object.keys(b.values).length>0
-        add(valores?(b.date?'laboratorioDatadoP6':'outrosLaboratorios'):'semDestino',b.text,{data:b.date})
+        const textual=/\b(?:reagente|detect[aá]vel|positiv[oa]|negativ[oa]|indeterminado)\b/i.test(b.text)
+        add(valores?(b.date?'laboratorioDatadoP6':'outrosLaboratorios'):textual?'outrosLaboratorios':'semDestino',b.text,{data:b.date})
       }
       continue
     }
@@ -346,7 +360,7 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
       const [primeira,...resto]=corpo.split('\n')
       const parecer=lerCabecalho(primeira,ano)
       if(parecer?.destino==='parecer')add('avaliacaoEspecialistaP6',[parecer.valor,...resto].filter(Boolean).join('\n'),{especialidade:parecer.detalhe,data:parecer.data||c.data})
-      else add('semDestino')
+      else add(/^\s*[-•]?\s*(?:aguarda|aguardando|solicito|pendente)\b/i.test(corpo)?'pendenciasP6':'semDestino')
       continue
     }
     if(c.destino==='evolucaoRascunhoP6'){
