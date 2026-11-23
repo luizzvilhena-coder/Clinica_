@@ -896,7 +896,7 @@ export function prescricaoAuto(s: LeitoState): string[] {
     if(s.hidroVenosaSol)itens.push(`Hidratação Venosa: ${s.hidroVenosaSol}${s.hidroVenosaVol?' — '+s.hidroVenosaVol+' ml/24h':''}${s.hidroVenosaMlH?' — '+s.hidroVenosaMlH+' ml/h':''}`)
     if(s.hidroOralSol)itens.push(`Hidratação Oral/Gavagem: ${s.hidroOralSol}${s.hidroOralDoseMl?' — '+s.hidroOralDoseMl+' mL por administração':''}${s.hidroOralIntervaloH?' a cada '+s.hidroOralIntervaloH+'h':''}`)
   }
-  if (s.hidroVia && s.hidroVia !== 'ambas' && s.hidroSol && (s.hidroVol || s.hidroDoseMl || s.hidroMlH || s.hidroVia === 'venosa')) {
+  if (s.hidroVia && s.hidroVia !== 'ambas' && s.hidroSol && (s.hidroVol || s.hidroDoseMl || s.hidroMlH || s.hidroVia === 'venosa' || s.hidroVia === 'oral_gavagem')) {
     if (s.hidroVia === 'venosa') {
       itens.push(`Hidratação Venosa: ${s.hidroSol}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}${s.hidroMlH ? ' — '+s.hidroMlH+' ml/h' : ''}`)
     } else if (s.hidroVia === 'oral_gavagem') {

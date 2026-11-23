@@ -1,10 +1,10 @@
-import {ANTIBIOTICOS,type LeitoState} from './uti'
+import {ANTIBIOTICOS,prescricaoAuto,type LeitoState} from './uti'
 
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
 const limpar=(v:string)=>v.trim().replace(/^\s*(?:(?:\d+[.)-]|[-•])\s*)+/,'').replace(/^\(MAV\)\s*/i,'').trim()
 const vazao=(v:string)=>normal(v).match(/\b(\d+(?:[.,]\d+)?)\s*ML\s*(?:\/\s*H(?:ORA)?|POR\s+HORA|HORA)\b/)?.[1]?.replace(',','.')||''
 const dose=(v:string)=>normal(v).match(/\b(\d+(?:[.,]\d+)?)\s*ML\b(?!\s*\/\s*(?:H|24\s*H))/)?.[1]?.replace(',','.')||''
-const intervalo=(v:string)=>normal(v).match(/\b(\d{1,2})\s*\/\s*\1\s*H\b|\bA\s+CADA\s+(\d{1,2})\s*H\b/)?.[1]||''
+const intervalo=(v:string)=>{const m=normal(v).match(/\b(\d{1,2})\s*\/\s*\1\s*H\b|\bA\s+CADA\s+(\d{1,2})\s*H\b/);return m?.[1]||m?.[2]||''}
 const inicio=(v:string)=>{
  const m=normal(v).match(/\b(?:D0|D\.?I\.?|INICIO|INICIADO(?:\s+EM)?|DATA\s+DE\s+INICIO)\s*[:：=-]?\s*(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\b/)
  if(!m)return ''
@@ -31,7 +31,7 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
   const textura=liquida&&pastosa?'Líquida ou pastosa':liquida?'Líquida':pastosa?'Pastosa':''
   const assistida=/\bASSISTID[AO]\b/.test(corpo)?'assistida':''
   const descricao=[textura,assistida].filter(Boolean).join(' — ')||(!via?original.replace(/^dieta\s*/i,'').trim():'')
-  return {tipo:'dieta',via:via||'Via Oral',descricao,vazao:vazao(original)}
+  return {tipo:'dieta',via:via||original.replace(/^dieta\s*/i,'').trim(),descricao,vazao:vazao(original)}
  }
  const oral=/^(?:AGUA\s+(?:LIVRE|FILTRADA|POR GAVAGEM)|HIDRATACAO\s+(?:ORAL|POR GAVAGEM|ORAL\s*\/\s*GAVAGEM)|SOLUCAO\s+DE\s+REIDRATACAO\s+ORAL)\b/.test(n)
  if(oral){
@@ -60,10 +60,15 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
  })
  return atb?{tipo:'atb',nome:atb,data:inicio(original)}:null
 }
+function preservarTextoOriginal(estado:LeitoState,texto:string,tipo:'dieta'|'venosa'|'oral_gavagem'):LeitoState{
+ const automatico=prescricaoAuto(estado).find(x=>tipo==='dieta'?/^Dieta\b/i.test(x):
+  tipo==='venosa'?/^Hidratação Venosa:/i.test(x):/^Hidratação Oral\/Gavagem:/i.test(x))
+ return automatico?{...estado,prescEditados:{...(estado.prescEditados||{}),[automatico]:limpar(texto)}}:estado
+}
 export function aplicarOrdemBundle(s:LeitoState,texto:string):{estado:LeitoState;tipo:OrdemBundle['tipo']|null;manterNaPrescricao:boolean}{
  const ordem=reconhecerOrdemBundle(texto)
  if(!ordem)return {estado:s,tipo:null,manterNaPrescricao:true}
- if(ordem.tipo==='dieta')return {estado:{...s,dietaVia:ordem.via,dietaTipo:ordem.descricao,dietaVazao:ordem.via==='Zero'?'':ordem.vazao},tipo:'dieta',manterNaPrescricao:false}
+ if(ordem.tipo==='dieta')return {estado:preservarTextoOriginal({...s,dietaVia:ordem.via,dietaTipo:ordem.descricao,dietaVazao:ordem.via==='Zero'?'':ordem.vazao},texto,'dieta'),tipo:'dieta',manterNaPrescricao:false}
  if(ordem.tipo==='atb'){
   const atuais=(s.atbs||[]).filter(x=>x.nome?.trim()),chave=normal(ordem.nome)
   const index=atuais.findIndex(x=>normal(x.nome.split(' — ')[0])===chave)
@@ -83,10 +88,10 @@ export function aplicarOrdemBundle(s:LeitoState,texto:string):{estado:LeitoState
    hidroOralDoseMl:venosa?(s.hidroOralDoseMl||(s.hidroVia==='oral_gavagem'?s.hidroDoseMl:'')):(ordem.volumeDose||s.hidroOralDoseMl||''),
    hidroOralIntervaloH:venosa?(s.hidroOralIntervaloH||(s.hidroVia==='oral_gavagem'?s.hidroIntervaloH:'')):(ordem.intervalo||s.hidroOralIntervaloH||'')
   }
-  return {estado,tipo:'hidratacao',manterNaPrescricao:false}
+  return {estado:preservarTextoOriginal(estado,texto,ordem.via),tipo:'hidratacao',manterNaPrescricao:false}
  }
  const estado:LeitoState=venosa?
   {...s,hidroVia:'venosa',hidroSol:ordem.solucao,hidroMlH:ordem.vazao||s.hidroMlH||'',hidroVol:ordem.volume24h||s.hidroVol||''}:
   {...s,hidroVia:'oral_gavagem',hidroSol:ordem.solucao,hidroDoseMl:ordem.volumeDose||s.hidroDoseMl||'',hidroIntervaloH:ordem.intervalo||s.hidroIntervaloH||'',hidroVol:''}
- return {estado,tipo:'hidratacao',manterNaPrescricao:false}
+ return {estado:preservarTextoOriginal(estado,texto,ordem.via),tipo:'hidratacao',manterNaPrescricao:false}
 }

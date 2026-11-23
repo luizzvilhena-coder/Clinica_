@@ -3,7 +3,8 @@ const uti=load('lib/uti.ts'),{prepararAtualizacaoImportacao}=load('lib/atualizac
 const source=fs.readFileSync('components/uti/importar-prontuario-p6.tsx','utf8'),ast=ts.createSourceFile('i.tsx',source,99,true,4),functions={},constants={};
 for(const n of ast.statements){if(ts.isFunctionDeclaration(n)&&n.name)functions[n.name.text]=n.getText(ast);if(ts.isVariableStatement(n))for(const d of n.declarationList.declarations)constants[d.name.getText(ast)]=d.initializer?.getText(ast)}
 const nomes=['norm','novoId','isoDate','textDate','formatAtb','mergeAtbs','appendText','applyRows'];
-const scope={ANTIBIOTICOS:uti.ANTIBIOTICOS,nomeProfilaxiaAtual:uti.nomeProfilaxiaAtual,aplicarProfilaxiasPrescritas,aplicarComplementoClinico:load('lib/importacao-clinica.ts').aplicarComplementoClinico,formatarTextoImportado:load('lib/formatar-texto-importado.ts').formatarTextoImportado,mesclarLaboratorioDatado:load('lib/admissao-rapida.ts').mesclarLaboratorioDatado};
+const bundle=load('lib/importacao-bundle-prescricao.ts');
+const scope={aplicarOrdemBundle:bundle.aplicarOrdemBundle,reconhecerOrdemBundle:bundle.reconhecerOrdemBundle,ANTIBIOTICOS:uti.ANTIBIOTICOS,nomeProfilaxiaAtual:uti.nomeProfilaxiaAtual,aplicarProfilaxiasPrescritas,aplicarComplementoClinico:load('lib/importacao-clinica.ts').aplicarComplementoClinico,formatarTextoImportado:load('lib/formatar-texto-importado.ts').formatarTextoImportado,mesclarLaboratorioDatado:load('lib/admissao-rapida.ts').mesclarLaboratorioDatado};
 const body=nomes.map(n=>functions[n]).join('\n')+'\nconst CAMPOS_TEXTO='+constants.CAMPOS_TEXTO+';const DATE_TARGETS='+constants.DATE_TARGETS+';const KEYS=new Set([...Object.keys(createLeito()),"hdaP6","evolucaoRascunhoP6"]);return applyRows';
 scope.createLeito=uti.createLeito;
 const apply=new Function(...Object.keys(scope),ts.transpileModule(body,{compilerOptions:{target:99}}).outputText)(...Object.values(scope));
