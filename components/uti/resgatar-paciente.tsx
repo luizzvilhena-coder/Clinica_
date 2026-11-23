@@ -1,4 +1,5 @@
 'use client'
+import { Clock } from 'lucide-react'
 
 import { useState } from 'react'
 import { agruparPacientesHistorico } from '@/lib/historico-pacientes'
@@ -69,7 +70,7 @@ export function ResgatarPaciente({ onResgatado }: { onResgatado: (destino: numbe
     finally { setOcupado(false) }
   }
   return <section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
-    <h2 className="mb-1 text-xs font-bold">Resgatar paciente do histórico</h2>
+    <h2 className="mb-1 text-xs font-bold"><Clock aria-hidden="true" className="p6-historico-icone"/>Resgatar paciente do histórico</h2>
     <p className="mb-2 text-[11px] leading-tight text-muted-foreground">Busque pelo nome, confira o registro e escolha um leito livre. O histórico original permanece disponível.</p>
     <div className="flex min-w-0 flex-wrap gap-1.5">
       <input aria-label="Nome do paciente a resgatar" className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" placeholder="Nome do paciente" value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void buscar() }} />

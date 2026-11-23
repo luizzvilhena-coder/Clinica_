@@ -7,7 +7,7 @@ import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
-import { AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X } from 'lucide-react'
+import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X } from 'lucide-react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   ANTIBIOTICOS,
@@ -221,12 +221,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
 
       <details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details></details>}
-      {part==="dva"&&<div className="space-y-2 rounded-md border p6-pastel-red p-2">
+      {part==="dva"&&<div className="p6-dva-selecao space-y-2 rounded-md border p6-pastel-red p-2">
         <div className="grid grid-cols-1 gap-2 items-start sm:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)] [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" pending={!s.confirmacoes?.dva} value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim,confirmacoes:{...s.confirmacoes,dva:true}} as any)}/>
           {s.dvaSim ? <div className="flex min-w-0 flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-[1_1_145px] text-xs font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="mt-1 h-9 w-full min-w-0 rounded border bg-background px-2 text-xs" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
-            <button type="button" disabled={!dvaSelecionada} className="h-9 shrink-0 rounded bg-primary px-3 text-xs text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,dva:{...p.dva,[dvaSelecionada]:{...aplicarPadraoSeguro(dvaSelecionada,p.dva[dvaSelecionada]||{conc:'',vazao:''}),on:true}}}));setDvaAberta(dvaSelecionada)}}>+ Adicionar</button>
+            <label className="min-w-0 flex-[1_1_145px] text-sm font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="p6-dva-seletor mt-1 h-12 w-full min-w-0 rounded border bg-background px-2 text-sm" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
+            <button type="button" disabled={!dvaSelecionada} className="p6-dva-adicionar h-12 shrink-0 rounded bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,dva:{...p.dva,[dvaSelecionada]:{...aplicarPadraoSeguro(dvaSelecionada,p.dva[dvaSelecionada]||{conc:'',vazao:''}),on:true}}}));setDvaAberta(dvaSelecionada)}}>+ Adicionar</button>
           </div> : <div className="min-w-0 rounded-md border border-border p-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div>}
         </div>
         {s.dvaSim&&<div className="rounded-md border border-border p-2 space-y-2">
@@ -262,12 +262,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         <label className="flex flex-wrap items-center gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2 text-xs font-semibold">Estado geral
           <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
-        <div className={"p6-sedacao-avaliacoes grid gap-2 "+(espelho?"":"p6-sedacao-avaliacoes-pareadas")}>
-          <div className="min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
+        <div className="p6-sedacao-avaliacoes grid grid-cols-1 gap-2">
+          <div className="p6-sedo-avaliacao-principal min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <div className="flex flex-wrap items-end gap-2"><div className="min-w-0 flex-1"><YesNo label="Sedoanalgesia" value={s.sedoSim} onChange={sedoSim=>set({sedoSim,...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:''}:{})})}/></div><div className="rounded-md border border-border px-2 py-1"><Checkbox checked={s.sedoStop??false} onChange={sedoStop=>{update(st=>({...st,sedoStop,sedoStopData:sedoStop?(st.sedoStopData||hoje):'',sedoStopHora:sedoStop?(st.sedoStopHora||new Date().toTimeString().slice(0,5)):'',sedoSim:sedoStop?false:st.sedoSim,sedo:sedoStop?Object.fromEntries(Object.entries(st.sedo).map(([k,v])=>[k,{...v,on:false}])):st.sedo}));if(sedoStop)setSedAberto('')}}>STOP</Checkbox></div></div>
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
           </div>
-      <details className="p6-avaliacao-neurologica min-w-0 rounded-md border border-blue-500/40 bg-card p-2">
+      <details className="p6-avaliacao-neurologica min-w-0 rounded-md border border-blue-500/40 bg-card">
         <summary className="p6-neuro-titulo cursor-pointer text-sm font-bold"><strong className="!font-extrabold">Avaliação neurológica</strong>{neuroEscala==='glasgow'&&glasgowTotal(s)!==null&&<strong className="!font-bold text-blue-800 dark:text-blue-200"> · Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</strong>}{neuroEscala==='rass'?(s.rass?<strong className="p6-rass-destaque">{resumoRass(s.rass)}</strong>:' · Não informado'):glasgowTotal(s)===null?' · Não informado':''}</summary>
         {neuroEscala==='rass'&&s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
         <div className="mt-2 flex flex-col gap-1.5">
@@ -378,7 +378,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
       </details>}
       </div></>}
-      {part==="sedacao"&&<>{!bundleAtivo&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}<details className="p6-grafico-ventilacao rounded-lg border border-blue-500/40 bg-blue-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-blue-950 dark:text-blue-100">Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
+      {part==="sedacao"&&<>{!bundleAtivo&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}<details className="p6-grafico-ventilacao rounded-lg border border-blue-500/40 bg-blue-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-blue-950 dark:text-blue-100"><ArrowRight aria-hidden="true" className="p6-bundle-seta size-4 shrink-0 text-blue-600"/>Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" simples={bundleAtivo} />}
     </Section>
@@ -411,15 +411,13 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
       {(part==='tudo'||part==='profilaxias')&&<>
 
       <div className="grid grid-cols-1 gap-2">
-      <details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia TEV</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo inline label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim) => set({ tevSim })}>
-        <SelectInput value={nomeProfilaxiaAtual(s.tevTxt,'tev')} onChange={(tevTxt)=>set({ tevTxt })} placeholder="Selecione o medicamento" options={['Enoxaparina','Heparina não fracionada']} />
-      </YesNo>
+      <details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia TEV</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><div className="p6-profilaxia-linha"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim)=>set({ tevSim })}/>{s.tevSim&&<div className="min-w-0">
+        <SelectInput value={nomeProfilaxiaAtual(s.tevTxt,'tev')} onChange={(tevTxt)=>set({ tevTxt })} placeholder="Selecione o medicamento" options={['Enoxaparina','Heparina não fracionada']} /></div>}</div>
       {s.tevTxt.trim()&&s.tevTxt.trim()!==nomeProfilaxiaAtual(s.tevTxt,'tev')&&<p className="whitespace-pre-wrap break-words text-sm">{s.tevTxt}</p>}
       </div></details>
 
-      <details><summary><Pill aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia LAMG</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><YesNo inline label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim) => set({ lamgSim })}>
-        <SelectInput value={nomeProfilaxiaAtual(s.lamgTxt,'lamg')} onChange={(lamgTxt)=>set({ lamgTxt })} placeholder="Selecione o medicamento" options={['Omeprazol','Pantoprazol','Famotidina']} />
-      </YesNo>
+      <details><summary><Pill aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia LAMG</summary><div className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><div className="p6-profilaxia-linha"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim)=>set({ lamgSim })}/>{s.lamgSim&&<div className="min-w-0">
+        <SelectInput value={nomeProfilaxiaAtual(s.lamgTxt,'lamg')} onChange={(lamgTxt)=>set({ lamgTxt })} placeholder="Selecione o medicamento" options={['Omeprazol','Pantoprazol','Famotidina']} /></div>}</div>
       {s.lamgTxt.trim()&&s.lamgTxt.trim()!==nomeProfilaxiaAtual(s.lamgTxt,'lamg')&&<p className="whitespace-pre-wrap break-words text-sm">{s.lamgTxt}</p>}
       </div></details>
 

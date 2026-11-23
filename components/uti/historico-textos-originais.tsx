@@ -1,4 +1,5 @@
 'use client'
+import { Clock } from 'lucide-react'
 import type { ImportacaoOriginalP6 } from '@/lib/uti'
 
 type Props={ registros?:ImportacaoOriginalP6[]; onDelete?:(id:string)=>void }
@@ -6,7 +7,7 @@ type Props={ registros?:ImportacaoOriginalP6[]; onDelete?:(id:string)=>void }
 export function HistoricoTextosOriginais({registros,onDelete}:Props){
  const validos=(registros||[]).filter(item=>item&&typeof item.id==='string'&&typeof item.texto==='string')
  return <details className="mt-2 rounded-md border bg-background p-2">
-  <summary className="cursor-pointer text-xs font-semibold">Textos originais importados ({validos.length})</summary>
+  <summary className="cursor-pointer text-xs font-semibold"><Clock aria-hidden="true" className="p6-historico-icone"/>Textos originais importados ({validos.length})</summary>
   <p className="mt-2 text-xs text-muted-foreground">Cópia integral preservada como foi colada, inclusive observações e notas de rodapé. Excluir a cópia não desfaz informações clínicas já aplicadas.</p>
   {!validos.length&&<p className="mt-2 text-xs text-muted-foreground">Nenhuma importação integral arquivada para este paciente.</p>}
   <div className="mt-2 space-y-2">

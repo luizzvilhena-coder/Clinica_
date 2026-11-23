@@ -1,7 +1,7 @@
 'use client'
 import {useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {Camera,Image as ImageIcon,X} from 'lucide-react'
+import {Camera,Clock,Image as ImageIcon,X} from 'lucide-react'
 import type {LeitoState} from '@/lib/uti'
 import type {SectionProps} from './types'
 
@@ -68,7 +68,7 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
  return <section aria-label="Fotos dos sinais vitais" className="mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2">
   <div className="flex flex-wrap items-center justify-between gap-2">
    <div className="min-w-0"><strong className="text-xs font-extrabold uppercase text-primary">Fotos salvas dos sinais vitais</strong><p className="text-[10px] text-muted-foreground">Somente imagem e data · sem leitura por IA</p></div>
-   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary bg-card px-3 py-1.5 text-xs font-bold text-primary disabled:opacity-50"><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
+   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className="inline-flex min-h-12 min-w-44 items-center justify-center gap-2 rounded-md border border-primary bg-card px-5 py-2 text-sm font-bold text-primary disabled:opacity-50"><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
   </div>
   <label className="mt-1.5 block text-[10px] font-semibold">Data da foto <input aria-label="Data da foto" type="date" value={data} onChange={e=>setData(e.target.value)} className="ml-1 h-8 rounded border bg-background px-1 text-xs"/></label>
   <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label="Escolher foto dos sinais vitais" className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value='';void enviar(file)}}/>
@@ -76,7 +76,7 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
   {erro&&<p role="alert" className="mt-1 text-[11px] font-bold text-destructive">{erro}</p>}
   {mensagem&&<p role="status" className="mt-1 text-[11px] font-bold text-primary">{mensagem}</p>}
   <details className="mt-2 rounded-md border border-border/70 bg-card">
-   <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase">Histórico de fotos ({ordenadas.length})</summary>
+   <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase"><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico de fotos ({ordenadas.length})</summary>
    <div className="max-h-48 space-y-1 overflow-y-auto border-t p-1.5">
     {ordenadas.length?ordenadas.map((foto,i)=><div key={foto.id} className="flex w-full items-center gap-1.5 rounded border border-border/60 bg-background p-1 text-[11px]">
      <button type="button" disabled={Boolean(excluindoId)} className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-primary/5 disabled:opacity-50" onClick={()=>setSelecionada(foto.id)}><ImageIcon size={15} className="shrink-0 text-primary"/><span className="min-w-0 flex-1">Foto {i+1} · {dataBR(foto.data)}</span><span className="text-[9px] font-semibold text-primary">Abrir</span></button>

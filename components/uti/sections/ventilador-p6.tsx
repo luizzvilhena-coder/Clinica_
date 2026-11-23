@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Activity, RotateCcw, Save } from 'lucide-react'
+import { Activity, Clock, RotateCcw, Save } from 'lucide-react'
 import { MODOS_VM_P6 } from '@/lib/uti'
 import type { SectionProps } from '../types'
 
@@ -74,7 +74,7 @@ export function VentiladorP6({s,set,update,hoje}:SectionProps) {
   const modeChanged=!!latest&&!!previous&&latest.modo!==previous.modo
 
   return <div className="rounded-xl border border-emerald-700/20 bg-emerald-50/50 p-2.5 dark:bg-emerald-950/15 sm:p-3">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-lg border bg-card p-1" role="tablist" aria-label="Áreas do ventilador">{([{id:'ajuste',label:'Ajustes'},{id:'historico',label:`Salvos (${snapshots.length})`},{id:'comparacao',label:'Comparar'}] as const).map(tab=><button key={tab.id} type="button" role="tab" aria-selected={aba===tab.id} onClick={()=>setAba(tab.id)} className={`rounded-md px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs ${aba===tab.id?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{tab.label}</button>)}</div></div>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-lg border bg-card p-1" role="tablist" aria-label="Áreas do ventilador">{([{id:'ajuste',label:'Ajustes'},{id:'historico',label:`Salvos (${snapshots.length})`},{id:'comparacao',label:'Comparar'}] as const).map(tab=><button key={tab.id} type="button" role="tab" aria-selected={aba===tab.id} onClick={()=>setAba(tab.id)} className={`rounded-md px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs ${aba===tab.id?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{tab.id==='historico'&&<Clock aria-hidden="true" className="p6-historico-icone"/>}{tab.label}</button>)}</div></div>
 
     {aba==='ajuste'&&<div className="space-y-2.5">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-end">

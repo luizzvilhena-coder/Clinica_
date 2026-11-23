@@ -1,4 +1,5 @@
 'use client'
+import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import { InterpretacaoGasometria } from './interpretacao-gasometria'
 import { atualizarGasometrias, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, separarGasometrias, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
@@ -95,7 +96,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       onSalvo={()=>{setRevisao([]);setTexto('');setAviso('Gasometria salva e confirmada no banco.')}}/>}
     {aviso&&<p role="status">{aviso}</p>}
     {Boolean(s.gasometriasP6?.length)&&<details className="rounded border p-2 text-sm">
-      <summary className="cursor-pointer font-semibold">Histórico de gasometrias ({s.gasometriasP6?.length})</summary>
+      <summary className="cursor-pointer font-semibold"><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico de gasometrias ({s.gasometriasP6?.length})</summary>
       {s.gasometriasP6?.slice().reverse().map(item=><div key={item.id} className="border-t py-1">
         <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'} · {item.tipo||'Tipo não informado'}</b>
         <p>{CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · ')}</p>

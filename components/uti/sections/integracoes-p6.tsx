@@ -72,7 +72,7 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false,atbDir
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div className="p6-dispositivos-lista rounded-lg border border-border p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
   {dispositivosLegadosBundle(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{dispositivosLegadosBundle(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=dispositivosLegadosBundle(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
-  <details className="mt-2 rounded border p-2">
+  <details className="p6-importar-dispositivos mt-2 rounded border p-1">
    <summary data-p6-import className="cursor-pointer font-semibold">Importar dispositivos</summary>
    <textarea className={inp} aria-label="Texto dos dispositivos" value={textoImportado} onChange={e=>setTextoImportado(e.target.value)} placeholder="AVP em MSD 15/11; SNG 14/11" />
    <button data-p6-import type="button" className="rounded border px-2 py-1" onClick={()=>setRevisaoImportada(lerDispositivos(textoImportado,hoje))}>Separar para revisão</button>
@@ -92,7 +92,7 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false,atbDir
      setRevisaoImportada([])
    }}>Confirmar dispositivos revisados</button>}
   </details>
-  <div className="mt-2 grid grid-cols-2 items-end gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+  <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome(grupos[v]?.[0]||'')}}/>
   <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
   <button type="button" className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground sm:col-span-1" onClick={inserir}>+ Adicionar</button>

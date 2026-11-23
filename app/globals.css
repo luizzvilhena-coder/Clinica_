@@ -2293,3 +2293,69 @@ html body .p6-grupos-mobile .p6-lista-escores > button.p6-catalogo-todos {
     min-height: 3rem !important;
   }
 }
+
+/* One frame for the neurological assessment, matching the full-width sedation panel. */
+.p6-sedacao-avaliacoes { grid-template-columns: minmax(0, 1fr) !important; }
+.p6-sedacao-avaliacoes > .p6-sedo-avaliacao-principal { min-height: 5.75rem; }
+html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-sedacao-painel .p6-sedacao-avaliacoes > details.p6-avaliacao-neurologica {
+  padding: 0 !important;
+  overflow: visible;
+}
+html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-sedacao-painel .p6-sedacao-avaliacoes > details.p6-avaliacao-neurologica > summary.p6-neuro-titulo {
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: inherit;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: .65rem .75rem !important;
+  min-height: 5.75rem !important;
+  height: auto !important;
+  max-height: none !important;
+}
+.p6-avaliacao-neurologica > :not(summary) { margin-inline: .5rem; }
+.p6-avaliacao-neurologica > :last-child { margin-bottom: .5rem; }
+
+/* Drug and device entry controls are taller without resizing unrelated cards. */
+.p6-dva-selecao [role="radiogroup"] > span { font-size: calc(1.2rem * var(--p6-fator-fonte,1)) !important; }
+.p6-dispositivos-adicao :is(select,button) { min-height: 3rem; font-size: .875rem; padding-block: .65rem; }
+.p6-dispositivos-adicao label > span { font-size: .75rem; }
+html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+ details.p6-importar-dispositivos[data-p6-subcard-depth] > summary[data-p6-import] {
+  height: 2.8125rem !important;
+  min-height: 2.8125rem !important;
+  max-height: none !important;
+  padding-block: .25rem !important;
+}
+
+/* The medication occupies its own column beside Yes/No, without a nested box. */
+.p6-profilaxia-linha { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: end; gap: .65rem; }
+.p6-profilaxia-linha > div:first-child { border: 0; padding: 0; }
+.p6-profilaxia-linha [role="radiogroup"] > span {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.p6-profilaxia-linha select { min-height: 3.125rem; }
+.p6-historico-icone { display: inline-block; width: 1.1em; height: 1.1em; margin-right: .4em; flex: none; vertical-align: -.15em; }
+.p6-prescricao-acao { display: flex; align-items: center; justify-content: center; gap: .35rem; min-width: 0; min-height: 3.5rem; padding-block: .5rem; }
+.p6-prescricao-acao .p6-historico-icone { margin-right: 0; }
+.p6-alerta-vermelho { color: #dc2626 !important; font-weight: 900 !important; font-size: 1.25em; flex: none; }
+html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-dva-selecao :is(.p6-dva-seletor,.p6-dva-adicionar) {
+  height: 3rem !important;
+  min-height: 3rem !important;
+  font-size: calc(1.02rem * var(--p6-fator-fonte,1)) !important;
+}
+html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-dva-selecao label:has(> .p6-dva-seletor) {
+  font-size: calc(1.02rem * var(--p6-fator-fonte,1)) !important;
+}
+html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-dva-selecao [role="radiogroup"] > span {
+  font-size: calc(1.2rem * var(--p6-fator-fonte,1)) !important;
+}
+html body .p6-nextpep-shell .p6-prescricao-secundarias .p6-alerta-vermelho { color: #dc2626 !important; font-weight: 900 !important; }
+html body :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-dispositivos-adicao :is(select,button) { min-height: 3.375rem !important; }
+html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile .p6-grafico-ventilacao > summary > svg.p6-bundle-seta {
+  position: static !important;
+  color: #2563eb !important;
+  stroke: currentColor !important;
+}
