@@ -1936,7 +1936,7 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 
 /* Editores do Resumo dos Leitos: Culturas e Pendências usam o mesmo fundo
    branco/neutro de Avaliação de especialistas. Não altera o card do leito. */
-.p6-editor-card-painel[data-p6-editor-topico="culturas"] details.order-2,
+.p6-editor-card-painel[data-p6-editor-topico="culturas"] .order-2,
 .p6-editor-card-painel[data-p6-editor-topico="13"] details {
   background-color:var(--card)!important;
 }
@@ -2177,14 +2177,48 @@ html[data-p6-subcards-amplos] .p6-topics-grid.p6-grupos-mobile :is(
   padding-inline-start: 1rem !important;
 }
 
-/* Both assessment panels stretch to the same grid row. The neurological
-   heading can grow when its name and result wrap in a narrow column. */
-.p6-sedacao-avaliacoes > * { align-self: stretch; }
+/* The pair shares a grid row when the clinical column has room. */
+.p6-sedacao-painel { container: avaliacao-sedacao / inline-size; }
+.p6-sedacao-avaliacoes { grid-template-columns: minmax(0, 1fr); }
+.p6-sedacao-avaliacoes > * { min-width: 0; min-height: 4rem; align-self: stretch; }
+@container avaliacao-sedacao (min-width: 28rem) {
+  .p6-sedacao-avaliacoes-pareadas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
-.p6-sedacao-avaliacoes > details.p6-avaliacao-neurologica > summary {
+.p6-sedacao-avaliacoes > details.p6-avaliacao-neurologica > summary.p6-neuro-titulo {
   height: auto !important;
   max-height: none !important;
-  overflow: visible;
-  overflow-wrap: anywhere;
+  min-height: 0 !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-wrap: wrap;
+  padding: .45rem .6rem !important;
 }
-.p6-sedacao-avaliacoes .p6-rass-destaque { min-width: 0; max-width: 100%; }
+.p6-neuro-titulo > strong { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+
+/* Blue icons belong to top-level headings in the central panel. */
+.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card) > :is(summary,.p6-grupo-cabecalho) .p6-topic-topline > svg {
+  color: #2563eb !important;
+  stroke: currentColor !important;
+}
+.dark .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > :is(details[data-topico-leito],.p6-grupo-card) > :is(summary,.p6-grupo-cabecalho) .p6-topic-topline > svg {
+  color: #60a5fa !important;
+}
+.p6-nextpep-shell .p6-bundle summary svg.p6-bundle-alerta,
+.p6-editor-card-painel summary svg.p6-bundle-alerta {
+  color: #dc2626 !important;
+  stroke: #dc2626 !important;
+}
+.p6-bundle details.p6-cam-icu[data-p6-subcard-tone] {
+  --p6-sub-fundo: var(--card);
+}
+@media(max-width:767px){
+  .p6-especialistas-lista > button:nth-child(odd) {
+    background: #e0f2fe;
+  }
+  .dark .p6-especialistas-lista > button:nth-child(odd) {
+    background: #1e3a5f;
+  }
+}
+
+.p6-bundle-dispositivos-grade summary > span:first-child:has(> svg) { display: inline-flex; }

@@ -94,10 +94,11 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
     setAviso(text?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
   }
 
+  const PainelCulturas = parte === 'culturas' ? 'div' : 'details'
   return (
     <Section index={3} title={parte==='culturas'?'Culturas':'Laboratório e Culturas'}>
-            <details open={parte==='culturas'?true:undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
-        <summary className={parte==='culturas'?'hidden':'cursor-pointer text-base font-extrabold'}>Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>
+            <PainelCulturas className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
+        {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_180px] text-xs font-semibold">Qual cultura?
@@ -156,7 +157,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
           })()}
           {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
         </div>
-      </details>
+      </PainelCulturas>
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
         <strong className="block text-sm text-primary">Laboratórios recentes</strong>

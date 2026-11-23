@@ -45,7 +45,7 @@ function lerDispositivos(texto:string, hoje:string): Registro[] {
 const categoriaDoRegistro=(nome:string)=>Object.keys(grupos).find(grupo=>grupos[grupo].some(item=>{const termo=item.toLocaleLowerCase('pt-BR'),valor=nome.trim().toLocaleLowerCase('pt-BR');return valor===termo||valor.startsWith(termo+' ')||valor.startsWith(termo+' —')}))||'Outros suportes'
 const inp='w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs'
 const lbl='block text-[10px] text-muted-foreground mb-1'
-function IconeDispositivo({nome}:{nome:string}){
+export function IconeDispositivo({nome}:{nome:string}){
  const Icon=/SVD|Cistostomia|Nefrostomia|Duplo J|Ureterostomia/i.test(nome)?Droplets:/CVC|PICC|Port-a-Cath|Acesso|Cateter arterial|Shilley|Permcath|ECMO/i.test(nome)?Syringe:/TOT|TQT|Dreno torácico|Pigtail/i.test(nome)?Wind:/DVE|DVP|lombar|PIC|subgaleal/i.test(nome)?Brain:/SNE|SNG|nasojejunal|Gastrostomia|Jejunostomia|Colostomia|Ileostomia/i.test(nome)?Utensils:/dreno|penrose|portovac|jackson|blake/i.test(nome)?Droplets:Activity
  return <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon aria-hidden="true" size={24} strokeWidth={2.4}/></span>
 }
