@@ -1,6 +1,7 @@
 'use client'
 import {useState} from 'react'
-import {lerPrescricaoTexto,type ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
+import type {ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
+import {lerPrescricaoImportada} from '@/lib/leitor-prescricao-importada'
 import {identificacaoDivergente} from '@/lib/identidade-prontuario'
 import {atualizarPrescricaoManual,prescricaoVisualAtual} from '@/lib/uti'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
@@ -9,7 +10,7 @@ import type {SectionProps} from './types'
 export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{onClose:()=>void}){
  const [texto,setTexto]=useState(''),[itens,setItens]=useState<(ItemPrescricaoTexto&{incluir:boolean})[]>([]),[restantes,setRestantes]=useState<string[]>([]),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false)
  const ler=()=>{
-  const inicio=performance.now(),leitura=lerPrescricaoTexto(texto)
+  const inicio=performance.now(),leitura=lerPrescricaoImportada(texto)
   if(identificacaoDivergente(s,leitura.identificacao)){setAviso('A identificação da prescrição diverge do paciente deste leito. Confira o documento antes de importar.');setItens([]);return}
   const atuais=prescricaoVisualAtual(s).map(x=>x.texto.toLocaleUpperCase('pt-BR').trim())
   setItens(leitura.itens.map(item=>{const duplicada=item.duplicada||atuais.includes(item.texto.toLocaleUpperCase('pt-BR').trim());return {...item,duplicada,incluir:!duplicada&&!item.revisar}}))

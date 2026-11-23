@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const {lerPrescricaoImportada}=load('lib/leitor-prescricao-importada.ts');
+const row=Array(37).fill('');Object.assign(row,{0:'PACIENTE TESTE',1:'01/01/1970',2:'56',3:'23/11/2026',5:'999999',7:'DIAGNÓSTICO TESTE',9:'NOME DA MÃE',13:'NOME DO MÉDICO',14:'DIETA ZERO',19:'CEFTRIAXONA 2G + SF 100ML EV 24/24H',26:'OMEPRAZOL 40MG EV 24/24H',34:'"INSULINA REGULAR SC CONFORME DEXTRO:\n181-220: 2 UI; 221-260: 4 UI;\n>400: 12 UI (ACIONAR PLANTONISTA)"'});
+const p=lerPrescricaoImportada(row.join('\t')+'\nHDA: NOTA CLÍNICA QUE NÃO É PRESCRIÇÃO');
+assert.equal(p.itens.length,4);assert.equal(p.identificacao.nomeCompleto,'PACIENTE TESTE');assert.equal(p.identificacao.prontuario,'999999');assert.equal(p.identificacao.dataNascimento,'1970-01-01');
+assert.ok(p.itens.some(i=>i.texto.includes('181-220: 2 UI; 221-260: 4 UI;')&&i.texto.includes('>400: 12 UI')));
+assert.ok(p.itens.every(i=>!/MÃE|MÉDICO|NOTA CLÍNICA|DIAGNÓSTICO/.test(i.texto)));
+const tabela=lerPrescricaoImportada('Nome\tPosologia\tVia\nDIPIRONA 500 MG/ML\t1 Ampola(s) - 6/6h\tEndovenosa-EV\n- Diluição: 10 ML AD');
+assert.equal(tabela.itens.length,1);assert.ok(tabela.itens[0].texto.includes('1 Ampola(s)'));assert.ok(tabela.itens[0].texto.includes('10 ML AD'));
+assert.equal(lerPrescricaoImportada('OMEPRAZOL 40 MG EV').itens.length,1);
+console.log('OK: importador de prescrição usa planilha da admissão, conserva insulina/diluição/posologia e não importa notas clínicas como medicamentos.');
