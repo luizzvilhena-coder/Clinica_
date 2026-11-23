@@ -6,6 +6,7 @@ import { FileDown } from 'lucide-react'
 import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
+import {mapaPerfisP6,rotuloPassagemPerfilP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
 const sentence=(v:string)=>String(v||'').toLocaleLowerCase('pt-BR').replace(/(^|[.!?]\s+)(\p{L})/gu,(_,prefix,letter)=>prefix+letter.toLocaleUpperCase('pt-BR'))
 const e=(v:string)=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]||c))
@@ -195,13 +196,14 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
  <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
-export type PassagemEditavel={title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]
+export type PassagemEditavel={title:string;perfil?:{categoria:CategoriaPerfilP6;numero:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
 export async function montarPassagem(hoje:string,setor:string,premium=false,editavel=false):Promise<PassagemEditavel>{
  const resposta=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
  if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')
  const payload=await resposta.json()
  if(!Array.isArray(payload.leitos))throw new Error('Lista de leitos indisponível no banco.')
  const registros=new Map<number,LeitoState>(payload.leitos.filter((item:{numero:number;dados?:LeitoState})=>item.dados).map((item:{numero:number;dados:LeitoState})=>[item.numero,item.dados]))
+ const prioridades=mapaPerfisP6(Object.fromEntries(registros))
   const beds=Array.from({length:10},(_,i)=>{
    const dados=registros.get(i+1)
    if(!dados||!Object.values(dados).some(v=>typeof v==='string'&&v.trim()))return null
@@ -217,8 +219,15 @@ export async function montarPassagem(hoje:string,setor:string,premium=false,edit
     }
     return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
    })
-   return {title:('Leito '+rotuloLeitoP6(setor,i+1)+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),columns}
-  }).filter((x):x is {title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}=>x!==null)
+   const perfil=prioridades[i+1]
+   return {title:('Leito '+rotuloLeitoP6(setor,i+1)+(perfil?' — '+rotuloPassagemPerfilP6(perfil):'')+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),
+    perfil:perfil?{categoria:perfil.categoria,numero:perfil.ordemGrupo,rotulo:perfil.rotulo}:undefined,columns}
+  }).filter((x):x is NonNullable<typeof x>=>x!==null)
+  beds.sort((a,b)=>{
+   const pa=a.perfil?({instavel:0,observacao:1,estavel:2} as const)[a.perfil.categoria]:3
+   const pb=b.perfil?({instavel:0,observacao:1,estavel:2} as const)[b.perfil.categoria]:3
+   return pa-pb||(a.perfil?.numero||99)-(b.perfil?.numero||99)
+  })
   return beds
 }
 export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}

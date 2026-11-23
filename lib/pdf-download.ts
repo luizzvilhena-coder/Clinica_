@@ -26,7 +26,7 @@ export function downloadTextPdf(filename:string,title:string,sections:{heading:s
 
 
 /** Real downloadable PDF: rasterized text preserves Unicode glyphs and accents. */
-export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
+export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
  const W=1191,H=842,margin=24,gap=10,cw=(W-48-40)/5
  const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
@@ -46,7 +46,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   return lines.length?lines:['—']
  }
  type L={t:string;b:boolean;lab?:boolean;accent?:boolean;underline?:string;grid?:'head1'|'head2'|'empty'}
- const prepared=beds.map(b=>({title:b.title.toLocaleUpperCase('pt-BR'),cols:b.columns.map(c=>{
+ const prepared=beds.map(b=>({title:b.title.toLocaleUpperCase('pt-BR'),perfil:b.perfil,cols:b.columns.map(c=>{
   const lines:L[]=[]
   let inLab=false
   let inAccent=false
@@ -71,7 +71,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   }
   return {title:c.title.toLocaleUpperCase('pt-BR'),lines}
  })}))
- const pages:{title:string;cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
+ const pages:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero:number;rotulo:string};cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
  const headerH=24,blockHeader=43,bottom=18
  const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
  let current:typeof pages[number]=[],used=headerH
@@ -88,7 +88,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   const available=H-bottom-used-blockHeader-6
   const lineH=Math.min(normalLineH,available/count)
   const height=blockHeader+count*lineH+6
-  current.push({title:bed.title,cols:bed.cols,top:used,height,lineH})
+  current.push({title:bed.title,perfil:bed.perfil,cols:bed.cols,top:used,height,lineH})
   used+=height+6
   if(lineH<11){pages.push(current);current=[];used=headerH}
  }
@@ -109,7 +109,24 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   for(const block of page){
    const top=block.top
    ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,top,W-margin*2,24)
-   ctx.fillStyle='#10243b';ctx.font=font(true,14);ctx.fillText(block.title,margin+8,top+17)
+   ctx.fillStyle='#10243b';ctx.font=font(true,14)
+   const nomePerfil=block.perfil?block.perfil.rotulo.toLocaleUpperCase('pt-BR')+' '+block.perfil.numero:''
+   const marcador=nomePerfil?' — '+nomePerfil:''
+   const indice=marcador?block.title.indexOf(marcador):-1
+   if(block.perfil&&indice>=0){
+    const prefixo=block.title.slice(0,indice)
+    const restante=block.title.slice(indice+marcador.length).replace(/^\s+[—–-]\s*/, '')
+    const inicioX=margin+8
+    ctx.fillStyle='#10243b';ctx.fillText(prefixo,inicioX,top+17)
+    const badgeText=nomePerfil
+    const larguraBadge=ctx.measureText(badgeText).width+16
+    const badgeX=inicioX+ctx.measureText(prefixo).width+12
+    const cores=block.perfil.categoria==='instavel'?{f:'#b91c1c',t:'#ffffff'}:block.perfil.categoria==='observacao'?{f:'#facc15',t:'#422006'}:{f:'#15803d',t:'#ffffff'}
+    ctx.fillStyle=cores.f;ctx.fillRect(badgeX,top+3,larguraBadge,18)
+    ctx.fillStyle=cores.t;ctx.font=font(true,12);ctx.fillText(badgeText,badgeX+8,top+16)
+    ctx.fillStyle='#10243b';ctx.font=font(true,14)
+    if(restante)ctx.fillText(restante,badgeX+larguraBadge+12,top+17,W-margin*2-(badgeX+larguraBadge+12-margin))
+   }else ctx.fillText(block.title,margin+8,top+17)
    block.cols.forEach((col,i)=>{
     const x=margin+i*(cw+gap)
     ctx.fillStyle='#e6f0fb';ctx.fillRect(x,top+27,cw,16)
