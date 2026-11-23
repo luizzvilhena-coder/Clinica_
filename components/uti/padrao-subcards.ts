@@ -29,7 +29,8 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
   const arredondado=classes.some(c=>c==='rounded'||c.startsWith('rounded-'))
   const fundo=classes.some(c=>c.startsWith('bg-')||c.startsWith('p6-pastel-'))
   const cabecalho=el.matches('details,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho')
-  if(cabecalho||arredondado&&(borda||fundo))el.dataset.p6CardUnificado='true'
+  if(el.dataset.p6Frame==='none')delete el.dataset.p6CardUnificado
+  else if(cabecalho||arredondado&&(borda||fundo))el.dataset.p6CardUnificado='true'
   else if(el.dataset.p6CardUnificado)delete el.dataset.p6CardUnificado
  }
 }

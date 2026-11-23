@@ -204,7 +204,7 @@ export function YesNo({
 }) {
   const [detailsOpen, setDetailsOpen] = useState(true)
   return (
-    <div className={inline?"flex flex-row items-end gap-2 rounded-md border border-border/60 p-2 [&>*]:min-w-0":"flex flex-col gap-2 rounded-md border border-border/60 p-2"}>
+    <div data-p6-frame="none" className={inline?"flex flex-row items-end gap-2 rounded-md border border-border/60 p-2 [&>*]:min-w-0":"flex flex-col gap-2 rounded-md border border-border/60 p-2"}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0">
           <Segmented pending={pending} label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
@@ -223,7 +223,7 @@ export function YesNo({
 
 export function SubBox({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col gap-2 rounded-r-md border-l-2 border-primary bg-muted/60 p-2', className)}>
+    <div data-p6-frame="none" className={cn('flex flex-col gap-2 rounded-r-md border-l-2 border-primary bg-muted/60 p-2', className)}>
       {children}
     </div>
   )
@@ -269,7 +269,7 @@ export function Checkbox({
 /** The numbered bed topic is the only accordion; keep its form always visible when expanded. */
 export function Section({ index: _index, title: _title, children }: { index: number; title: string; children: ReactNode }) {
   return (
-    <section className="w-full min-w-0 self-start rounded-lg border border-border bg-card shadow-sm">
+    <section data-p6-frame="none" className="p6-section-body w-full min-w-0 self-start">
       <div className="flex min-w-0 flex-col gap-2 p-2 [&>*]:min-w-0">{children}</div>
     </section>
   )

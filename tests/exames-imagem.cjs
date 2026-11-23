@@ -1,0 +1,18 @@
+const fs=require('fs'),ts=require('typescript'),assert=require('assert/strict'),React=require('react');
+let state=[],cursor=0;
+const hooks={...React,useState:init=>{const i=cursor++;if(!(i in state))state[i]=init;return [state[i],v=>{state[i]=typeof v==='function'?v(state[i]):v}]}};
+const Importar=()=>null,mod={};
+const compiled=ts.transpileModule(fs.readFileSync('components/uti/sections/exames-imagem.tsx','utf8'),{fileName:'exames-imagem.tsx',compilerOptions:{jsx:4,module:1,target:99}}).outputText;
+new Function('exports','require',compiled)(mod,k=>k==='react'?hooks:k==='./importar-registros-p6'?{ImportarRegistrosP6:Importar}:require(k));
+const all=(n,fn,out=[])=>{if(!n||typeof n!=='object')return out;if(fn(n))out.push(n);for(const c of [n.props?.children].flat(Infinity))all(c,fn,out);return out};
+let s={examesImagem:[]};const update=fn=>{s=fn(s)};const render=()=>{cursor=0;return mod.ExamesImagem({s,update,hoje:'2026-11-23'})};const find=fn=>{const n=all(render(),fn)[0];assert.ok(n);return n};
+find(n=>n.type==='button'&&n.props.children==='Importar vários exames').props.onClick();
+let imp=find(n=>n.type===Importar);assert.equal(imp.props.aberto,true);assert.equal(imp.props.ocultarBotao,true);imp.props.onAbertoChange(false);assert.equal(find(n=>n.type===Importar).props.aberto,false);
+find(n=>n.type==='button'&&n.props.children==='+ Adicionar exame de imagem').props.onClick();
+find(n=>n.type==='select'&&n.props['aria-label']==='Localização do exame').props.onChange({target:{value:'Crânio'}});
+find(n=>n.type==='textarea'&&n.props['aria-label']==='Laudo').props.onChange({target:{value:'Laudo de teste'}});
+find(n=>n.type==='button'&&n.props.children==='Salvar exame').props.onClick();
+assert.equal(s.examesImagem.length,1);assert.equal(s.examesImagem[0].tipo,'TC DE Crânio');assert.equal(s.examesImagem[0].laudo,'Laudo de teste');
+find(n=>n.type==='button'&&n.props.children==='Editar').props.onClick();find(n=>n.type==='textarea').props.onChange({target:{value:'Laudo revisado'}});find(n=>n.type==='button'&&n.props.children==='Salvar alterações').props.onClick();assert.equal(s.examesImagem.length,1);assert.equal(s.examesImagem[0].laudo,'Laudo revisado');
+global.window={confirm:()=>true};find(n=>n.type==='button'&&n.props.children==='Excluir').props.onClick();assert.equal(s.examesImagem.length,0);
+console.log('OK: toolbar de imagem abre/fecha importação e preserva adicionar, editar e excluir exames.');

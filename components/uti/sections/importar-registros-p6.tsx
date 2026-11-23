@@ -1,5 +1,4 @@
 'use client'
-import {ChevronDown} from 'lucide-react'
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {extrairHdaAdmissoes,separarLaudosImagem} from '@/lib/importar-hda-admissoes'
@@ -14,8 +13,11 @@ type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaHistoricoP6?:{id:stri
 const rotulos={admissao:'Admissão',imagem:'Exame de imagem',especialista:'Avaliação / interconsulta'}
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
 const campo='mt-1 block w-full min-w-0 rounded border bg-background p-2 text-sm'
-export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='completo'}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{s?:LeitoState;modo?:'completo'|'imagem'|'especialista'}){
- const [aberto,setAberto]=useState(false),[original,setOriginal]=useState(''),[hda,setHda]=useState(''),[registros,setRegistros]=useState<Registro[]>([]),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false),[revisao,setRevisao]=useState(false),[outros,setOutros]=useState('')
+export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='completo',aberto:abertoControlado,onAbertoChange,ocultarBotao=false}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{s?:LeitoState;modo?:'completo'|'imagem'|'especialista';aberto?:boolean;onAbertoChange?:(v:boolean)=>void;ocultarBotao?:boolean}){
+ const [abertoLocal,setAbertoLocal]=useState(false)
+ const aberto=abertoControlado??abertoLocal
+ const setAberto=(v:boolean)=>{if(onAbertoChange)onAbertoChange(v);else setAbertoLocal(v)}
+ const [original,setOriginal]=useState(''),[hda,setHda]=useState(''),[registros,setRegistros]=useState<Registro[]>([]),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false),[revisao,setRevisao]=useState(false),[outros,setOutros]=useState('')
  const [leituraCompleta,setLeituraCompleta]=useState<{texto:string;trechos:TrechoRapido[];tempoMs:number}|null>(null)
  const separar=()=>{
   const ano=Number(hoje.slice(0,4))||new Date().getFullYear()
@@ -100,8 +102,8 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
   }catch{setAviso('Falha ao confirmar no banco. A revisão foi preservada nesta aba.')}finally{setSalvando(false)}
  }
  const titulo=modo==='completo'?'IMPORTAR HDA, ADMISSÕES OU EVOLUÇÃO COMPLETA':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR AVALIAÇÕES E INTERCONSULTAS'
- return <section className="p6-importar-registros space-y-3 rounded-lg border border-primary/40 p-3">
-  <button data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{modo==='especialista'&&<ChevronDown aria-hidden="true" className={'mr-2 inline-block size-4 align-text-bottom'+(aberto?' rotate-180':'')}/>}{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
+ return <section data-p6-frame="none" hidden={ocultarBotao&&!aberto} className="p6-importar-registros space-y-3 p-2">
+  <button hidden={ocultarBotao} data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(!aberto)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
   {aberto&&s&&leituraCompleta&&<div className="space-y-2">
    <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>setLeituraCompleta(null)}>Voltar ao texto colado</button>
    <ImportarProntuarioP6 s={s} update={update} leituraInicial={leituraCompleta}/>

@@ -737,10 +737,10 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
           </ol>
         </div>
         <div className="p6-prescricao-acoes mt-2 grid grid-cols-2 items-stretch gap-2 border-t border-primary/30 pt-2 sm:grid-cols-5">
-          <button type="button" className="p6-prescricao-acao p6-save-prescricao rounded-md border-2 border-[#056579] bg-[#056579] px-3 text-xs font-bold text-white shadow-sm" onClick={()=>void salvarPrescricaoDia()} disabled={salvandoPrescricao}>{salvandoPrescricao?'SALVANDO...':'💾 SALVAR PRESCRIÇÃO'}</button>
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" aria-expanded={historicoAberto} onClick={()=>setHistoricoAberto(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico ({(s.prescricaoHistorico||[]).length})</button>
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" onClick={replicarUltimaPrescricao}><RotateCcw aria-hidden="true" className="size-4 shrink-0"/>Replicar última</button>
           <label className="p6-prescricao-data flex min-w-0 flex-col justify-center gap-1 text-[10px] font-semibold">Data da prescrição<input aria-label="Data da prescrição atual" type="date" value={dataPrescricao} onChange={e=>setDataPrescricao(e.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-1.5 text-xs font-normal"/></label>
+          <button type="button" className="p6-prescricao-acao p6-save-prescricao rounded-md border-2 border-[#056579] bg-[#056579] px-3 text-xs font-bold text-white shadow-sm" onClick={()=>void salvarPrescricaoDia()} disabled={salvandoPrescricao}>{salvandoPrescricao?'SALVANDO...':'💾 SALVAR PRESCRIÇÃO'}</button>
           <button type="button" aria-label="Gerar PDF da prescrição" className="p6-prescricao-acao rounded-md bg-[#056579] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#034b5a]" onClick={abrirEditorPdf}>Gerar PDF</button>
         </div>
         <div className="p6-prescricao-secundarias my-2 grid grid-cols-2 items-stretch gap-2">

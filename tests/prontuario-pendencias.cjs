@@ -4,8 +4,8 @@ const fake=()=>null,evolucao={},imports={EvolucaoCompletaResumo:fake},icons=new 
 new Function('exports','require',compile('components/uti/sections/evolucao-clinica-p6.tsx'))(evolucao,k=>k==='react'?hooks:k==='react/jsx-runtime'?require(k):k==='lucide-react'?icons:k==='@/lib/plantao-atual'?{plantaoAtual:()=>({data:'2026-11-23'})}:k==='@/lib/uti'?{todayISO:()=> '2026-11-23'}:k.endsWith('/evolucao-completa-resumo')?imports:{});
 const walk=(n,fn)=>{if(!n||typeof n!=='object')return null;if(fn(n))return n;for(const c of [n.props?.children].flat(Infinity)){const r=walk(c,fn);if(r)return r}return null};const all=(n,fn,out=[])=>{if(!n||typeof n!=='object')return out;if(fn(n))out.push(n);for(const c of [n.props?.children].flat(Infinity))all(c,fn,out);return out};
 const render=()=>{cursor=0;return evolucao.EvolucaoClinicaP6({s:{},update:()=>{},hoje:'2026-11-23',numero:1})};const open=title=>{const n=walk(render(),n=>n.type==='button'&&walk(n,c=>c.type==='span'&&c.props.children===title));assert.ok(n,title);n.props.onClick()};
-for(const title of ['HDA e admissões','Exame físico','Evolução']){open(title);const wrappers=all(render(),n=>n.props?.className==='p6-prontuario-secao space-y-2');assert.equal(wrappers.length,3);for(const w of wrappers){const kids=React.Children.toArray(w.props.children),btn=kids[0],selected=!!walk(btn,c=>c.type==='span'&&c.props.children===title);assert.equal(kids.length,selected?2:1,'conteúdo somente sob '+title);} }
-open('Evolução');assert.equal(all(render(),n=>n.props?.className==='p6-prontuario-secao space-y-2').every(w=>React.Children.toArray(w.props.children).length===1),true);
+for(const title of ['HDA e admissões','Exame físico','Evolução']){open(title);const wrappers=all(render(),n=>n.props?.className?.includes('p6-prontuario-secao'));assert.equal(wrappers.length,3);for(const w of wrappers){const kids=React.Children.toArray(w.props.children),btn=kids[0],selected=!!walk(btn,c=>c.type==='span'&&c.props.children===title);assert.equal(kids.length,selected?2:1,'conteúdo somente sob '+title);} }
+open('Evolução');assert.equal(all(render(),n=>n.props?.className?.includes('p6-prontuario-secao')).every(w=>React.Children.toArray(w.props.children).length===1),true);
 console.log('OK: HDA, exame e evolução abrem logo abaixo do próprio título e fecham ao alternar.');
 const helpers={};new Function('exports',compile('components/uti/pendencias-alertas-p6.ts'))(helpers);
 const pendencia={};new Function('exports','require',compile('components/uti/pendencia-texto.tsx'))(pendencia,k=>k==='react'?hooks:k==='./pendencias-alertas-p6'?helpers:require(k));
@@ -19,5 +19,6 @@ let planos={metasHistoricoP6:[{id:'p1',descricao:'Plano registrado',data:'2026-1
 const renderM=()=>problemas.Metas({s:planos,update:fn=>{planos=fn(planos)}});
 assert.equal(all(renderM(),n=>n.type==='details').length,0,'plano de cuidado não exige abertura interna');
 assert.ok(all(renderM(),n=>n.type==='textarea').length>=3,'campos do plano já ficam visíveis');
+const planButtons=all(renderM(),n=>n.type==='button');assert.equal(planButtons.at(-1).props.children,'+ Adicionar plano de cuidado','adicionar permanece no final dos planos');
 const add=walk(renderM(),n=>n.type==='button'&&n.props.children==='+ Adicionar plano de cuidado');add.props.onClick();assert.equal(planos.metasHistoricoP6.length,2);assert.equal(planos.metasHistoricoP6[0].descricao,'Plano registrado');
 console.log('OK: plano de cuidado abre diretamente, permite adicionar e preserva planos existentes.');

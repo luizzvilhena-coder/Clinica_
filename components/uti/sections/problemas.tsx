@@ -243,7 +243,7 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
 
   return (
     <Section index={8} title="Pendências">
-      <div className="rounded-md border border-border p-2 space-y-2 text-xs">
+      <div data-p6-frame="none" className="space-y-2 p-2 text-xs">
         
         <div className="space-y-1 rounded border border-border/70 p-2">
           <strong className="text-[11px]">Adicionar pendência</strong>
@@ -370,7 +370,6 @@ export function Metas({ s, update }: SectionProps) {
   const adicionar=()=>update(st=>({...st,metasHistoricoP6:[...(st.metasHistoricoP6||[]),{id:`${Date.now()}`,descricao:'',data:new Date().toLocaleDateString('en-CA'),alcancada:false,categoria:'Clínica',indicador:'',linhaBase:'',alvo:'',valorAtual:'',unidade:'',prazo:'',status:'Planejada',plano:'',observacoes:''}]}))
   return <Section index={10} title="Plano de cuidado">
     <div className="space-y-2">
-      <div className="flex justify-center"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar plano de cuidado</button></div>
       {planos.map((raw,i)=>{const m=normalizar(raw);return <article key={m.id} className="rounded-md border border-emerald-700/25 bg-emerald-50/40 p-2 dark:bg-emerald-950/15">
         <header className="flex list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{m.descricao||`Plano de cuidado ${i+1}`}</span><span className="rounded-full bg-emerald-700/10 px-2 py-1">{m.status}</span></header>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -383,6 +382,7 @@ export function Metas({ s, update }: SectionProps) {
         </div>
         <button type="button" className="mt-2 rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir plano</button>
       </article>})}
+      <div className="flex justify-center"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar plano de cuidado</button></div>
     </div>
   </Section>
 }

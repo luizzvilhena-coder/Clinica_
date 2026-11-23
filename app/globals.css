@@ -2547,3 +2547,43 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   border-color: #1d4ed8 !important; outline: 2px solid #1d4ed8; outline-offset: 1px;
  }
 }
+
+@layer p6-central-padrao {
+ /* The owning disclosure frames its title and open content continuously.
+    Layout wrappers and repeated Section/YesNo/SubBox frames stay unframed. */
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [data-p6-frame="none"] {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #fff !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) .p6-prontuario-secao > button.p6-subtopico-prontuario {
+  border: 0 !important;
+  border-radius: .375rem !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) .p6-prontuario-conteudo {
+  margin-top: 0 !important;
+  border: 0 !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) .p6-section-body {
+  padding: 0 !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) [hidden] { display: none !important; }
+ :is(button,summary)[data-p6-import]::before {
+  display: inline-block;
+  vertical-align: middle;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v18m-7-7 7 7 7-7'/%3E%3C/svg%3E") !important;
+ }
+ .p6-importar-registros > button[data-p6-import]::before { margin-right: .4rem; }
+ .p6-imagem-adicionar > button {
+  min-width: 0;
+  width: 100%;
+  height: auto !important;
+  min-height: 3.5rem !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: center;
+ }
+}
