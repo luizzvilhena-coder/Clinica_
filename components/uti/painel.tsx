@@ -25,7 +25,7 @@ import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
-import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo } from './teclado-leito'
+import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ExportacaoIaClinica } from './exportacao-ia-clinica'
@@ -589,7 +589,7 @@ export function Painel({ setor }: { setor: string }) {
             const destino = itens[indiceAlvoTeclado(atual,itens.length,sentido,e.key==='ArrowDown' && !!pesquisa)]
             pausarAcompanhamentoAte.current=Date.now()+350
             setTopicoAtivo(idTopicoLeito(destino,leitoAtivo))
-            destino.focus({preventScroll:true})
+            focarEAcompanhar(destino,leito)
             return
           }
         }

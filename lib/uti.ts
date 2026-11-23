@@ -1,4 +1,5 @@
 import type { BundleUtiP6 } from './bundle-uti'
+import {lerProfilaxiaPrescrita} from './profilaxias-prescricao'
 import {padraoInfusao,type PreparoInfusao} from './preparos-infusao'
 import {escalaNeurologica} from './escala-neurologica'
 import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
@@ -950,7 +951,10 @@ export type PrescricaoVisualItem = { texto: string; origem: 'topico' | 'adiciona
  * ficam fora de todas as visualizações atuais.
  */
 export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
-  const automaticos = prescricaoAuto(s).filter(Boolean)
+  const profilaxiasManuais=new Set((s.prescManual||[]).flatMap(texto=>{const perfil=lerProfilaxiaPrescrita(texto);return perfil?[perfil.nome]:[]}))
+  // The full imported order already represents this prophylaxis. Keep its
+  // dose/route, without adding a second bare medication label.
+  const automaticos = prescricaoAuto(s).filter(Boolean).filter(texto=>!profilaxiasManuais.has(texto))
   const manuais = (s.prescManual || [])
     .map((texto, index) => ({ texto, index }))
     .filter(item => item.texto.trim())

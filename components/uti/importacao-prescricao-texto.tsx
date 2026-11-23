@@ -3,6 +3,7 @@ import {useState} from 'react'
 import {lerPrescricaoTexto,type ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {identificacaoDivergente} from '@/lib/identidade-prontuario'
 import {atualizarPrescricaoManual,prescricaoVisualAtual} from '@/lib/uti'
+import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import type {SectionProps} from './types'
 
 export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{onClose:()=>void}){
@@ -19,7 +20,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   const selecionados=itens.filter(x=>x.incluir&&x.texto.trim());if(!selecionados.length)return
   setBusy(true)
   const id=crypto.randomUUID(),importadoEm=new Date().toISOString()
-  update(old=>({...atualizarPrescricaoManual(old,[...old.prescManual.filter(x=>x.trim()),...selecionados.map(x=>x.texto),'']),importacoesOriginaisP6:[...(old.importacoesOriginaisP6||[]),{id,importadoEm,texto}]}))
+  update(old=>({...aplicarProfilaxiasPrescritas(atualizarPrescricaoManual(old,[...old.prescManual.filter(x=>x.trim()),...selecionados.map(x=>x.texto),'']),selecionados.map(x=>x.texto)),importacoesOriginaisP6:[...(old.importacoesOriginaisP6||[]),{id,importadoEm,texto}]}))
   try{
    const ok=await confirmarSalvamento?.(atual=>Boolean(atual.importacoesOriginaisP6?.some(x=>x.id===id))&&selecionados.every(x=>atual.prescManual.includes(x.texto)))
    setAviso(ok?'Prescrição importada e confirmada no banco.':'Itens adicionados ao leito. A confirmação no banco ainda está pendente.')

@@ -1,5 +1,20 @@
 const CONTROLES = 'button, summary, input:not([type="hidden"]), select, textarea, a[href], [contenteditable="true"], [tabindex]'
 
+/** Used exclusively by keyboard navigation, never by card click/toggle. */
+export function focarEAcompanhar(alvo:HTMLElement,leito?:HTMLElement){
+ alvo.focus({preventScroll:true})
+ alvo.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+ const cabecalho=leito?.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')?.getBoundingClientRect()
+ const topo=Math.max(0,cabecalho&&cabecalho.top>=0?cabecalho.bottom:0)+8
+ let fim=window.innerHeight-8
+ for(const nav of document.querySelectorAll<HTMLElement>('nav[aria-label="Atalhos dos leitos"],nav[aria-label="Ações rápidas do leito"]')){
+  if(nav.getClientRects().length)fim=Math.min(fim,nav.getBoundingClientRect().top-8)
+ }
+ const rect=alvo.getBoundingClientRect()
+ const delta=rect.top<topo?rect.top-topo:rect.bottom>fim?Math.min(rect.bottom-fim,rect.top-topo):0
+ if(delta)window.scrollBy({top:delta,behavior:'instant'})
+}
+
 function porOrdemVisual(container: HTMLElement) {
   return Array.from(container.children).sort((a, b) =>
     (Number(getComputedStyle(a).order) || 0) - (Number(getComputedStyle(b).order) || 0))

@@ -42,8 +42,8 @@ Agora é possível complementar a leitura local com a IA antes de confirmar
 os blocos. As instruções exigem o prontuário completo, sem resumir, mantendo
 datas, condições e campos sem destino. Uma verificação adicional compara o
 original com os recortes e devolve o texto não coberto para revisão, inclusive
-em documentos extensos. Textos livres são acrescentados por padrão para
-preservar conteúdo já registrado. Sugestões iguais com datas ou especialidades
+em documentos extensos. A atualização parcial substitui os campos selecionados
+e preserva os ausentes; também existe a opção de zerar o leito. Sugestões iguais com datas ou especialidades
 diferentes não são descartadas como duplicatas.
 
 Não houve ajuste fino de modelo nem treinamento externo com prontuários.
@@ -67,6 +67,28 @@ linhas completas de identificação não são combinadas em um paciente.
 
 O histórico de originais permite carregar novamente o texto no importador,
 sem aplicar alterações automaticamente nem duplicar a cópia integral.
+
+## Atualização do leito e profilaxias
+
+A importação oferece duas opções: substituir apenas os campos selecionados,
+mantendo os ausentes e os históricos datados; ou zerar os dados atuais e
+importar os selecionados em uma única operação. A segunda opção valida todos
+os campos antes de trocar o estado do leito. Importação vazia, destinos
+inválidos e identidades conflitantes não executam a limpeza. A atualização
+parcial é o padrão. Listas fornecidas são substituídas uma vez por importação,
+sem apagar os itens aplicados no bloco anterior. A confirmação usa a leitura
+do banco após o salvamento.
+
+Ordens ativas de omeprazol, pantoprazol e famotidina preenchem LAMG; enoxaparina
+e heparina não fracionada preenchem TEV/anticoagulação. Dose e via permanecem
+na ordem original, sem gerar uma segunda linha automática da mesma medicação.
+Um campo explícito de profilaxia prevalece sobre o reconhecimento pela
+prescrição. Menções suspensas ou contraindicadas não ativam a profilaxia.
+
+Tab, Shift+Tab e setas para cima/baixo acompanham o controle focado na área
+central, sem deixá-lo atrás do cabeçalho ou dos atalhos. As setas continuam
+movendo o cursor dentro de textos com várias linhas. Esse acompanhamento
+é exclusivo da navegação por teclado, sem mudar a abertura dos cards por toque.
 
 ## Verificação adicional
 

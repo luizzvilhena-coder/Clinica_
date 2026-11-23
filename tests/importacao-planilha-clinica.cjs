@@ -27,7 +27,7 @@ const dois=lerAdmissaoRapida(texto+'\n'+grade[0].map(c=>celula(c.valor)).join('\
 // remain one editable order, including semicolons and dose thresholds.
 const source=fs.readFileSync('components/uti/importar-prontuario-p6.tsx','utf8'),ast=ts.createSourceFile('x.tsx',source,99,true,4);
 const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='applyRows').getText(ast),a=fn.indexOf("    if (key==='prescManualP6')"),b=fn.indexOf("    if (key===",a+10);
-const apply=new Function('next','key','value','row','norm','for(let i=0;i<1;i++){'+ts.transpileModule(fn.slice(a,b),{compilerOptions:{target:99}}).outputText+'}return next');
-let state={prescManual:['ORDEM ANTERIOR','']};for(let i=0;i<2;i++)state=apply(state,'prescManualP6',insulina,{origem:'planilha'},s=>s.toLowerCase());
+const apply=new Function('next','key','value','row','norm','contexto','aplicarProfilaxiasPrescritas','for(let i=0;i<1;i++){'+ts.transpileModule(fn.slice(a,b),{compilerOptions:{target:99}}).outputText+'}return next');
+let state={prescManual:['ORDEM ANTERIOR','']};for(let i=0;i<2;i++)state=apply(state,'prescManualP6',insulina,{origem:'planilha'},s=>s.toLowerCase(),[],load('lib/profilaxias-prescricao.ts').aplicarProfilaxiasPrescritas);
 assert.deepEqual(state.prescManual,['ORDEM ANTERIOR',insulina,'']);
 console.log('OK: planilha clínica, vazios, aspas, identificação única, 10 ordens completas, 2 pareceres, datas, exame físico, cobertura e reimportação sem duplicar ('+ms.toFixed(1)+' ms).');
