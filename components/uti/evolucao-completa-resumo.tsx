@@ -114,10 +114,11 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     const fim=campo.selectionEnd
     const proximo=campo.value.slice(0,inicio)+colado+campo.value.slice(fim)
     setAviso('Texto colado com espaçamento entre as linhas')
+    pendente.current=proximo
     setTexto(proximo)
     enviar(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onChange={e=>{setAviso('Sincronização automática');setTexto(e.target.value);enviar(e.target.value)}} onBlur={flush}/>
+  }} onChange={e=>{const valor=e.target.value;pendente.current=valor;setAviso('Sincronização automática');setTexto(valor);enviar(valor)}} onBlur={flush}/>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
