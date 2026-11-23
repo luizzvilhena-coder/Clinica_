@@ -214,9 +214,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   function botaoRetrairTopico() {
     return <button type="button" className="p6-card-retrair" onClick={evento => {
       const topico = evento.currentTarget.closest<HTMLDetailsElement>('details[data-topico-leito]')
-      const titulo = topico?.querySelector<HTMLElement>(':scope > summary')
       if (topico) topico.open = false
-      if (titulo) posicionarNoLeito(titulo)
     }}>↑ Retrair tópico</button>
   }
 
@@ -367,18 +365,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     setGrupoMobile(null)
     if (root) posicionarNoLeito(root, false)
   },[open])
-  useEffect(()=>{
-    const root=rootRef.current
-    if(!root||!open)return
-    const aoAbrir=(e:Event)=>{
-      const topic=e.target
-      if(!(topic instanceof HTMLDetailsElement)||!topic.open||!topic.id.startsWith(`leito-${numero}-topico-`))return
-      if (topic.parentElement?.classList.contains('p6-topics-grid')) setGrupoMobile(null)
-      posicionarNoLeito(topic, true, true)
-    }
-    root.addEventListener('toggle',aoAbrir,true)
-    return()=>root.removeEventListener('toggle',aoAbrir,true)
-  },[open,numero])
   const [historico,setHistorico]=useState<{id:string;iniciais:string;nomeCompleto:string;dataNascimento:string;prontuario?:string;idade:string;hospital:string;data_plantao:string;turno:string;salvo_em?:string}[]>([])
   const [historicoId,setHistoricoId]=useState('')
   const [historicoCarregando,setHistoricoCarregando]=useState(false)
@@ -1180,7 +1166,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           if (grupo) {
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
-            posicionarNoLeito(grupo, true, true)
             return
           }
           const titulo = target.closest<HTMLElement>('summary')
@@ -1189,7 +1174,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           if (topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })
-            posicionarNoLeito(titulo, true, true)
             return
           }
           if (!topico.dataset.mobileGrupo && topico.parentElement === grid) setGrupoMobile(null)
@@ -1236,8 +1220,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
                 const secao = evento.currentTarget.closest('section')
                 secao?.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
                 setGrupoMobile(null)
-                const titulo = secao?.querySelector<HTMLElement>('.p6-grupo-cabecalho')
-                if (titulo) posicionarNoLeito(titulo)
               }}>↑ Retrair tópico</button>}</div>
           </section>
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="plano" data-expandido={grupoMobile==='plano'} style={{'--posicao-topico':201} as CSSProperties}>
@@ -1263,8 +1245,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
                 const secao = evento.currentTarget.closest('section')
                 secao?.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
                 setGrupoMobile(null)
-                const titulo = secao?.querySelector<HTMLElement>('.p6-grupo-cabecalho')
-                if (titulo) posicionarNoLeito(titulo)
               }}>↑ Retrair tópico</button>}</div>
           </section>
           <details data-topico-leito="true" data-posicao-topico="10" data-faixa-topico="false" style={{'--posicao-topico':10} as CSSProperties} id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Identificação</span></span></summary><div className="px-1 pb-2">        <div className="p6-history-panel w-full min-w-0 mb-2 rounded-md border p-2 text-xs">
@@ -1332,8 +1312,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
                 const secao = evento.currentTarget.closest('section')
                 secao?.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
                 setGrupoMobile(null)
-                const titulo = secao?.querySelector<HTMLElement>('.p6-grupo-cabecalho')
-                if (titulo) posicionarNoLeito(titulo)
               }}>↑ Retrair tópico</button>}</div>
           </section>
           <details data-topico-leito="true" data-posicao-topico="90" data-faixa-topico="true" style={{'--posicao-topico':90} as CSSProperties} id={`leito-${numero}-topico-7`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><Activity aria-hidden="true" size={18} color="#dc2626" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Controles e Sinais vitais<span className="p6-previa-sinais-mobile block sm:hidden">{previaCompacta('7')}</span><span className="hidden sm:inline lg:hidden">{mobileBadges('7')}</span></span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Controles e sinais vitais" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-7') as HTMLDetailsElement|null;if(el)el.open=false}}><Controles {...sectionProps} pediatria={setor==='Pediatria'} /></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>
