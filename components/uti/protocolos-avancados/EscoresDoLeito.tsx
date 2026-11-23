@@ -9,7 +9,7 @@ import type {AvaliacaoSalva} from './historico-instrumentos'
 import {CalculadoraPps} from './calculadora-pps'
 import { NIHSS_ITEMS, SCORE_DEFS, type ScoreDef } from './escores-referencia'
 
-import { ChartNoAxesColumn, Check } from 'lucide-react'
+import { ChartNoAxesColumn, Check, ChevronRight } from 'lucide-react'
 import { binario, opcoes, pesos, fator, soma, type Regra } from './itens-escala'
 import { criteriosPlantao, triagemSono } from './criterios-plantao'
 import { escoresPlantao, regrasPlantao, pram } from './escores-plantao'
@@ -482,16 +482,16 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
           }} />
       </label>
       <button type="button" aria-expanded={listaAberta}
-        className="w-full rounded border bg-background px-2 py-2 text-left font-semibold"
+        className="p6-catalogo-todos w-full rounded border bg-background px-2 py-2 text-left font-semibold"
         onClick={() => {
           setBusca('')
           setListaAberta(atual => !atual)
           setSelecionado('')
         }}>
-        <span aria-hidden="true" className="mr-2">{listaAberta ? '▾' : '▸'}</span>
+        <ChevronRight aria-hidden="true" className={listaAberta ? 'p6-catalogo-seta rotate-90' : 'p6-catalogo-seta'} />
         {grupoEscores ? 'Todos os escores' : 'Todos os critérios'}
       </button>
-      {mostrarLista && <div className="space-y-2">
+      {mostrarLista && <div className="p6-instrumentos-catalogo space-y-2">
         {!buscando && sugeridos.map(item => <div key={item.motivo} className="rounded border p-2">
           <p>{item.motivo}. Confirme se o instrumento se aplica.</p>
           {item.nomes.map(nome => <button key={nome} type="button" className="mr-1 rounded border px-2 py-1"
@@ -500,7 +500,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         {buscando && encontrados.length === 0 && <p role="status">Nenhum resultado para a busca.</p>}
         {encontrados.map(({ nome, score }) => {
           const selecionada = selecionado === nome
-          return <details key={nome} open={selecionada} className="rounded border">
+          return <details key={nome} open={selecionada} className="p6-instrumento-item rounded border">
             <summary className="p6-item-escore cursor-pointer p-2" onClick={evento => {
               evento.preventDefault()
               setSelecionado(atual => atual === nome ? '' : nome)
