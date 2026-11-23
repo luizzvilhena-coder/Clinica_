@@ -370,8 +370,9 @@ export function Metas({ s, update }: SectionProps) {
   const adicionar=()=>update(st=>({...st,metasHistoricoP6:[...(st.metasHistoricoP6||[]),{id:`${Date.now()}`,descricao:'',data:new Date().toLocaleDateString('en-CA'),alcancada:false,categoria:'Clínica',indicador:'',linhaBase:'',alvo:'',valorAtual:'',unidade:'',prazo:'',status:'Planejada',plano:'',observacoes:''}]}))
   return <Section index={10} title="Plano de cuidado">
     <div className="space-y-2">
-      {planos.map((raw,i)=>{const m=normalizar(raw);return <details key={m.id} className="rounded-md border border-emerald-700/25 bg-emerald-50/40 p-2 dark:bg-emerald-950/15">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{m.descricao||`Plano de cuidado ${i+1}`}</span><span className="rounded-full bg-emerald-700/10 px-2 py-1">{m.status}</span></summary>
+      <div className="flex justify-center"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar plano de cuidado</button></div>
+      {planos.map((raw,i)=>{const m=normalizar(raw);return <article key={m.id} className="rounded-md border border-emerald-700/25 bg-emerald-50/40 p-2 dark:bg-emerald-950/15">
+        <header className="flex list-none flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{m.descricao||`Plano de cuidado ${i+1}`}</span><span className="rounded-full bg-emerald-700/10 px-2 py-1">{m.status}</span></header>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className="text-[11px] font-medium">Área<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.categoria} onChange={e=>alterar(m.id,{categoria:e.target.value})}>{['Clínica','Ventilatória','Hemodinâmica','Neurológica','Infecciosa','Renal','Nutricional','Mobilidade','Alta / transição','Outra'].map(x=><option key={x}>{x}</option>)}</select></label>
           <label className="text-[11px] font-medium">Status<select className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.status} onChange={e=>alterar(m.id,{status:e.target.value as MetaP6Status})}>{status.map(x=><option key={x}>{x}</option>)}</select></label>
@@ -381,8 +382,7 @@ export function Metas({ s, update }: SectionProps) {
           <label className="text-[11px] font-medium">Evolução do plantão<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={1} value={m.observacoes||''} onChange={e=>alterar(m.id,{observacoes:e.target.value})} placeholder="Atualização breve"/></label>
         </div>
         <button type="button" className="mt-2 rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir plano</button>
-      </details>})}
-      <div className="flex justify-center"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar plano de cuidado</button></div>
+      </article>})}
     </div>
   </Section>
 }

@@ -13,3 +13,11 @@ const pendencia={};new Function('exports','require',compile('components/uti/pend
 const get=()=>helpers.pendenciasVisiveisP6(s)[0],renderP=()=>{cursor=0;return pendencia.PendenciaTexto({item:get(),update:fn=>{s=fn(s)},confirmarSalvamento:async check=>check(s)})};
 let tree=renderP();const input=walk(tree,n=>n.type==='input');input.props.onChange({target:{value:'Aguarda cultura de secreção traqueal'}});tree=renderP();await walk(tree,n=>n.type==='button'&&n.props.children==='Salvar').props.onClick();assert.equal(get().nome,'Aguarda cultura de secreção traqueal');assert.ok(states.includes('Salvo no banco'));assert.equal(all(renderP(),n=>n.type==='input').length,1,'somente o texto é editável');if(origem==='registro'){assert.equal(s.p6Pendencias[0].detalhe,'Metadado preservado');assert.equal(s.p6Pendencias[0].prazo,'2026-11-23')};walk(renderP(),n=>n.type==='button'&&n.props.children==='Remover').props.onClick();assert.equal(helpers.pendenciasVisiveisP6(s).length,0);}
 console.log('OK: pendências manuais e automáticas permitem editar texto, confirmar salvamento e remover, sem expor prazo/status/detalhes.');})().catch(e=>{console.error(e);process.exitCode=1});
+
+const problemas={};new Function('exports','require',compile('components/uti/sections/problemas.tsx'))(problemas,k=>k==='react'?hooks:k==='react/jsx-runtime'?require(k):k==='../form'?{Section:fake}:{});
+let planos={metasHistoricoP6:[{id:'p1',descricao:'Plano registrado',data:'2026-11-23',alcancada:false}]};
+const renderM=()=>problemas.Metas({s:planos,update:fn=>{planos=fn(planos)}});
+assert.equal(all(renderM(),n=>n.type==='details').length,0,'plano de cuidado não exige abertura interna');
+assert.ok(all(renderM(),n=>n.type==='textarea').length>=3,'campos do plano já ficam visíveis');
+const add=walk(renderM(),n=>n.type==='button'&&n.props.children==='+ Adicionar plano de cuidado');add.props.onClick();assert.equal(planos.metasHistoricoP6.length,2);assert.equal(planos.metasHistoricoP6[0].descricao,'Plano registrado');
+console.log('OK: plano de cuidado abre diretamente, permite adicionar e preserva planos existentes.');

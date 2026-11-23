@@ -1,4 +1,5 @@
 'use client'
+import {ChevronDown} from 'lucide-react'
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {extrairHdaAdmissoes,separarLaudosImagem} from '@/lib/importar-hda-admissoes'
@@ -100,7 +101,7 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
  }
  const titulo=modo==='completo'?'IMPORTAR HDA, ADMISSÕES OU EVOLUÇÃO COMPLETA':modo==='imagem'?'IMPORTAR VÁRIOS EXAMES':'IMPORTAR AVALIAÇÕES E INTERCONSULTAS'
  return <section className="p6-importar-registros space-y-3 rounded-lg border border-primary/40 p-3">
-  <button data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
+  <button data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(v=>!v)}>{modo==='especialista'&&<ChevronDown aria-hidden="true" className={'mr-2 inline-block size-4 align-text-bottom'+(aberto?' rotate-180':'')}/>}{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
   {aberto&&s&&leituraCompleta&&<div className="space-y-2">
    <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>setLeituraCompleta(null)}>Voltar ao texto colado</button>
    <ImportarProntuarioP6 s={s} update={update} leituraInicial={leituraCompleta}/>

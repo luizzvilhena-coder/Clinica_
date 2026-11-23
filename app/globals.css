@@ -2508,3 +2508,42 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) { --p6-cabecalho-compacto: 3rem; }
  }
 }
+
+@layer p6-central-padrao {
+ /* Subtopics have a measurable 15% reduction relative to their main heading. */
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ :is([data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]) {
+  min-height: calc(var(--p6-cabecalho-compacto) * .85) !important;
+  padding: .34rem .68rem !important;
+  font-size: calc(.6664rem * var(--p6-fator-fonte,1)) !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ :is([data-p6-subcard-depth] > summary,button.p6-subtopico-prontuario[data-p6-subcard-depth]) svg {
+  width: .85rem !important; height: .85rem !important;
+ }
+ :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
+ .p6-dva-controles-principais > div:first-child { border: 0 !important; padding: 0 !important; }
+ article.nextpep-clinical-section.p6-nextpep-shell[id^="leito-"] {
+  --card: #fff !important; --card-foreground: #172554 !important;
+  background: #fff !important; color: #172554 !important;
+  border: 2px solid #3b82f6 !important;
+ }
+ article.nextpep-clinical-section.p6-nextpep-shell[id^="leito-"] > .p6-leito-heading,
+ article.nextpep-clinical-section.p6-nextpep-shell[id^="leito-"] > .p6-leito-heading > button[data-p6-cabecalho-leito] {
+  background: #fff !important; background-image: none !important; color: #172554 !important;
+  border-color: #3b82f6 !important;
+ }
+ article.nextpep-clinical-section.p6-nextpep-shell[id^="leito-"] > .p6-leito-heading > button[data-p6-cabecalho-leito] span { color: inherit !important; }
+ article.nextpep-clinical-section.p6-nextpep-shell[id^="leito-"] > .p6-leito-heading > button[data-p6-cabecalho-leito] :is([data-leito-numero],svg) { color: #2563eb !important; }
+ article.nextpep-clinical-section.p6-nextpep-shell[id^="leito-"] > .p6-leito-heading > button[data-p6-cabecalho-leito] .text-red-600 { color: #dc2626 !important; }
+}
+.p6-acrescimos-adicionar > label { margin-left: auto; }
+.p6-acrescimos-documentos > button { width: 100%; }
+@layer p6-central-padrao {
+ .p6-nextpep-shell [data-p6-barra-leitos] [data-p6-seletor-leito] {
+  background: #fff !important; color: #172554 !important; border: 2px solid #3b82f6 !important;
+ }
+ .p6-nextpep-shell [data-p6-barra-leitos] [data-p6-seletor-leito][aria-pressed="true"] {
+  border-color: #1d4ed8 !important; outline: 2px solid #1d4ed8; outline-offset: 1px;
+ }
+}
