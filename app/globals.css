@@ -2714,3 +2714,17 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   justify-content: center;
  }
 }
+
+@layer p6-central-padrao {
+ /* Tablet-only compacting of the main topic cards. Keep desktop and phone
+    proportions unchanged while reclaiming 5% of the top and bottom space. */
+ @media (min-width:768px) and (max-width:1023px) {
+  .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+  > :is(details[data-topico-leito],.p6-grupo-card)[data-tom-card]
+  > :is(summary,.p6-grupo-cabecalho) {
+   min-height: 3.15rem !important;
+   padding-block: .95rem !important;
+  }
+ }
+}
+
