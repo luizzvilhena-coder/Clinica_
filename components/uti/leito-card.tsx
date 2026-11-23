@@ -182,6 +182,9 @@ export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true, pr
       const altura = (elemento?: HTMLElement | null) => elemento?.getBoundingClientRect().height ?? 0
       const limite = altura(topo) + altura(document.querySelector<HTMLElement>('.p6-diaria-painel')) + altura(barra) + altura(leito) + (leito ? 16 : 8)
       const referencia = preservarContexto ? (contextoAnteriorDoTopico(alvo) || alvo) : alvo
+      const referenciaRect = referencia.getBoundingClientRect()
+      const faixaInferior = window.innerHeight - 72
+      if (referenciaRect.top >= limite - 24 && referenciaRect.bottom <= faixaInferior) return
       const destino = Math.max(0, window.scrollY + referencia.getBoundingClientRect().top - limite)
       if (Math.abs(destino - window.scrollY) > 3) window.scrollTo({top:destino,behavior:'instant'})
     })
