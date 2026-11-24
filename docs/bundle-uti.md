@@ -1,6 +1,6 @@
 # Bundle de UTI
 
-Implementação aprovada em 22/11/2026 para os setores UTI do Clínica P6; não habilitada no PSM Roberto Macedo. O grupo fica após Sinais vitais e usa as classes de cards/subcards já existentes e a mesma paleta azul. A prévia é parte da área clicável dos cards; a correção do toque também se aplica ao Macedo.
+Implementação aprovada em 22/11/2026 para os setores UTI do Clínica P6; não habilitada no PSM Roberto Macedo. O grupo mantém a ordem atual do painel e usa as classes de cards/subcards já existentes e a mesma paleta azul. A prévia é parte da área clicável dos cards; a correção do toque também se aplica ao Macedo.
 
 ## Persistência e compatibilidade
 
