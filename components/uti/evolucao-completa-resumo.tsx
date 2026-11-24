@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {plantaoAtual} from '@/lib/plantao-atual'
@@ -11,6 +11,8 @@ import {ExportarExcelModal} from './exportar-excel-modal'
 import {ExportacaoIaClinica} from './exportacao-ia-clinica'
 import {DiscussaoChatgpt} from './discussao-chatgpt'
 import {usePremium} from './premium-access'
+
+const PAUSA_DIGITACAO_MS=1800
 
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
@@ -46,16 +48,18 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const premium=usePremium()
  const permitirExcel=permitirExportar
  const [originalId,setOriginalId]=useState('')
- const originais=[...(s.importacoesOriginaisP6||[])].filter(item=>item?.texto?.trim()).reverse()
+ const originais=useMemo(()=>[...(s.importacoesOriginaisP6||[])].filter(item=>item?.texto?.trim()).reverse(),[s.importacoesOriginaisP6])
  const original=originais.find(item=>item.id===originalId)||originais[0]
  const registro=s as Dados
- const salvas=[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
+ const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
+ const aguardandoEspelho=useRef<string|null>(null)
+ const origemAtual=useRef(origem);origemAtual.current=origem
  const identidade=identidadeCondutas(numero,setor,s)
  useEffect(()=>{
    const viewport=window.visualViewport
@@ -77,14 +81,39 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    return()=>{viewport?.removeEventListener('resize',verificar);viewport?.removeEventListener('scroll',verificar);window.removeEventListener('resize',verificar);document.removeEventListener('focusin',verificar);document.removeEventListener('focusout',verificar)}
  },[])
  const enviar=(valor:string,salvar=false)=>window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:valor,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
- const flush=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;if(pendente.current!==null){const valor=pendente.current;pendente.current=null;enviar(valor)}window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
- useEffect(()=>{if(pendente.current===null)setTexto(origem)},[origem])
- useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',ocultar);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)}},[identidade])
+ // Digitar atualiza somente a caixa local. O prontuário recebe um único
+ // snapshot após a pausa, sem bloquear o teclado a cada caractere.
+ const enviarRascunho=(valor:string)=>{
+   aguardandoEspelho.current=valor===origemAtual.current?null:valor
+   enviar(valor)
+ }
+ const confirmarRascunho=()=>{
+   if(timer.current!==null)clearTimeout(timer.current)
+   timer.current=null
+   if(pendente.current===null)return
+   const valor=pendente.current
+   pendente.current=null
+   enviarRascunho(valor)
+ }
+ const editarTexto=(valor:string)=>{
+   setTexto(valor)
+   pendente.current=valor
+   if(timer.current!==null)clearTimeout(timer.current)
+   timer.current=setTimeout(confirmarRascunho,PAUSA_DIGITACAO_MS)
+ }
+ const flush=()=>{confirmarRascunho();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
+ useEffect(()=>{
+   if(aguardandoEspelho.current===origem)aguardandoEspelho.current=null
+   // Não sobrescrever o texto local por um snapshot anterior em trânsito.
+   if(pendente.current===null&&aguardandoEspelho.current===null)setTexto(origem)
+ },[origem])
+ useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',confirmarRascunho,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',confirmarRascunho,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
    const plantao=plantaoAtual()
    const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,texto,premium),s,plantao.data,setor,numero,plantao.turno,hospital)
-   setTexto(gerado);pendente.current=null;enviar(gerado)
+   if(timer.current!==null)clearTimeout(timer.current)
+   timer.current=null;pendente.current=null;setTexto(gerado);enviarRascunho(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
    ref.current?.focus()
@@ -123,11 +152,9 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     const fim=campo.selectionEnd
     const proximo=campo.value.slice(0,inicio)+colado+campo.value.slice(fim)
     setAviso('Texto colado com espaçamento entre as linhas')
-    pendente.current=proximo
-    setTexto(proximo)
-    enviar(proximo)
+    editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onChange={e=>{const valor=e.target.value;pendente.current=valor;setAviso('Sincronização automática');setTexto(valor);enviar(valor)}} onBlur={flush}/>
+  }} onChange={e=>{setAviso('Sincronização automática');editarTexto(e.target.value)}} onBlur={flush}/>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
@@ -142,6 +169,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     setTexto(original.texto)
     setSalvando(true)
     setAviso('Salvando evolução…')
+    aguardandoEspelho.current=original.texto===origemAtual.current?null:original.texto
     enviar(original.texto,true)
    }}>Usar admissão salva</button>
   </div>
