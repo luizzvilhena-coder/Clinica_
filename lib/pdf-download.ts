@@ -121,7 +121,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
     const badgeText=nomePerfil
     const larguraBadge=ctx.measureText(badgeText).width+16
     const badgeX=inicioX+ctx.measureText(prefixo).width+12
-    const cores=block.perfil.categoria==='instavel'?{f:'#b91c1c',t:'#ffffff'}:block.perfil.categoria==='observacao'?{f:'#facc15',t:'#422006'}:{f:'#15803d',t:'#ffffff'}
+    const cores=block.perfil.categoria==='instavel'?{f:'#b91c1c',t:'#ffffff'}:block.perfil.categoria==='observacao'?{f:'#facc15',t:'#111827'}:{f:'#15803d',t:'#ffffff'}
     ctx.fillStyle=cores.f;ctx.fillRect(badgeX,top+3,larguraBadge,18)
     ctx.fillStyle=cores.t;ctx.font=font(true,12);ctx.fillText(badgeText,badgeX+8,top+16)
     ctx.fillStyle='#10243b';ctx.font=font(true,14)

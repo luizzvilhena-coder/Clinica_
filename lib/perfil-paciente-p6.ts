@@ -5,7 +5,7 @@ export type PerfilPacienteP6={categoria:CategoriaPerfilP6;ordem?:number}
 export type ResumoPerfilP6=PerfilPacienteP6&{leito:number;ordemGrupo?:number;ordemGeral?:number;rotulo:string}
 export const PERFIS_P6=[
  {id:'instavel' as const,rotulo:'Instável',descricao:'Paciente instável · prioridade máxima',cor:'#b91c1c',fundo:'#fee2e2'},
- {id:'observacao' as const,rotulo:'Observação',descricao:'Paciente em observação · prioridade intermediária',cor:'#a16207',fundo:'#fef3c7'},
+ {id:'observacao' as const,rotulo:'Observação',descricao:'Paciente em observação · prioridade intermediária',cor:'#eab308',fundo:'#facc15'},
  {id:'estavel' as const,rotulo:'Estável',descricao:'Paciente estável · prioridade menor',cor:'#15803d',fundo:'#dcfce7'},
 ]
 export function categoriaValidaP6(valor:unknown):valor is CategoriaPerfilP6{

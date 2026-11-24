@@ -1142,7 +1142,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             aria-label={'Editar perfil do paciente: '+perfilResumo.rotulo+(perfilResumo.ordemGrupo?' '+perfilResumo.ordemGrupo:' · ordem pendente')}
             title={perfilResumo.rotulo+(perfilResumo.ordemGrupo?' · prioridade geral '+perfilResumo.ordemGeral:' · ordem pendente; clique para definir')}
             className="flex h-[40px] min-h-[40px] min-w-[54px] shrink-0 self-center flex-col items-center justify-center gap-0 rounded-lg border-2 px-1.5 py-0.5 text-xs font-extrabold shadow-sm disabled:opacity-75 sm:h-auto sm:min-h-[52px] sm:gap-0.5 sm:py-1"
-            style={{borderColor:perfilResumo.categoria==='instavel'?'#b91c1c':perfilResumo.categoria==='observacao'?'#ca8a04':'#16a34a',backgroundColor:perfilResumo.categoria==='instavel'?'#fee2e2':perfilResumo.categoria==='observacao'?'#fef9c3':'#dcfce7',color:perfilResumo.categoria==='instavel'?'#991b1b':perfilResumo.categoria==='observacao'?'#854d0e':'#166534'}}>
+            style={{borderColor:perfilResumo.categoria==='instavel'?'#b91c1c':perfilResumo.categoria==='observacao'?'#eab308':'#16a34a',backgroundColor:perfilResumo.categoria==='instavel'?'#fee2e2':perfilResumo.categoria==='observacao'?'#facc15':'#dcfce7',color:perfilResumo.categoria==='instavel'?'#991b1b':perfilResumo.categoria==='observacao'?'#111827':'#166534'}}>
             <span className="text-base font-black leading-none tabular-nums sm:text-xl">{perfilResumo.ordemGeral??'—'}</span>
             <span className="max-w-[74px] truncate text-[9px] leading-tight">{perfilResumo.rotulo}</span>
           </button>:
