@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
 import { Clock, ArrowRight, Activity, Brain, CheckCheck, ChevronDown, ClipboardCheck, Droplets, HeartPulse, ShieldCheck, Users, Wind, GitFork, Pill, BedDouble } from 'lucide-react'
-import { ITENS_BUNDLE, sincronizarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, prazoDispositivo, resumoGlicemia, calcularInsulina, volumeGlicose, numeroBundle, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
+import { ITENS_BUNDLE, observarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, prazoDispositivo, resumoGlicemia, calcularInsulina, volumeGlicose, numeroBundle, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 import { Field, Grid, TextInput, SelectInput, TextArea, Checkbox, Alert, Result } from '../form'
 import type { SectionProps } from '../types'
@@ -19,6 +19,11 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',t
  const [historico,setHistorico]=useState('')
  const [agora,setAgora]=useState(()=>Date.now())
  useEffect(()=>{const timer=window.setInterval(()=>setAgora(Date.now()),30000);return()=>window.clearInterval(timer)},[])
+ useEffect(()=>{
+  const raiz=document.getElementById(`leito-${numero}-grupo-bundle`)
+  if(raiz)return observarAcordeaoBundle(raiz)
+ },[numero])
+
  const mudarPlantao=(fn:(p:PlantaoBundle)=>PlantaoBundle)=>update(prev=>{const base=prev.bundleUtiP6||{};return {...prev,bundleUtiP6:{...base,plantoes:{...base.plantoes,[chave]:fn(base.plantoes?.[chave]||{})}}}})
  const dado=(campo:string,valor:string)=>mudarPlantao(p=>({...p,dados:{...p.dados,[campo]:valor}}))
  const dispositivosRevisao=[...(x.dispositivos||[]),...dispositivosLegadosBundle(s).map(r=>({...r,id:'legado-'+r.nome,debito:'',aspecto:'',revisao:'',justificativa:''}))]
@@ -52,15 +57,12 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',t
   ...(dados.protocoloInsulina?.trim()?[]:['registrar protocolo / indicação']),
   ...faltamConversao,
  ]
- const contextoBase=JSON.stringify([s.peso,doseInsulina,concInsulina,glicAtual,dataGlic,horaGlic,dados.hiperPersistente,dados.contextoGlicemico,dados.protocoloInsulina])
+ const contextoBase=JSON.stringify([s.prontuario,s.nomeCompleto,s.dataNascimento,s.admissaoHospital,s.peso,doseInsulina,concInsulina,glicAtual,dataGlic,horaGlic,dados.hiperPersistente,dados.contextoGlicemico,dados.protocoloInsulina])
  const vazaoInicial=calcular&&insulina&&dados.vazaoBaseContexto===contextoBase?String(insulina.mlHora):''
  const volume=volumeGlicose(dados.glicoseGramas||'',dados.glicoseConcentracao||'')
  return <section className="p6-grupo-card p6-bundle min-w-0 rounded-lg border border-border bg-background" data-grupo-card="bundle" data-expandido={expandido} style={{'--posicao-topico':95} as CSSProperties}>
  <button type="button" className="p6-grupo-cabecalho w-full cursor-pointer px-3 py-3 text-left text-base font-semibold" aria-expanded={expandido} aria-controls={`leito-${numero}-grupo-bundle`} onClick={()=>{if(expandido)document.getElementById(`leito-${numero}-grupo-bundle`)?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(el=>{el.open=false});onExpandir(!expandido)}}><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><ClipboardCheck aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-primary"/><span className="p6-topic-label">Bundle de UTI<span data-p6-previa-copiavel className="p6-previa-compacta"><span>{ITENS_BUNDLE.length-pendentes.length}/{ITENS_BUNDLE.length} avaliados · {turno}</span></span></span></span><ChevronDown aria-hidden="true" className={'p6-card-seta size-4 shrink-0 '+(expandido?'rotate-180':'')}/></button>
- <div className="p6-grupo-subtopicos" id={`leito-${numero}-grupo-bundle`}
-   onToggleCapture={evento=>{
-     if(evento.target instanceof HTMLDetailsElement)sincronizarAcordeaoBundle(evento.currentTarget,evento.target)
-   }}>
+ <div className="p6-grupo-subtopicos" id={`leito-${numero}-grupo-bundle`}>
  {cartao('6',Droplets,<><Terapias {...props} part="dieta" etapaDieta="dieta"/><details><summary><span className="p6-bundle-alerta" aria-hidden="true">!</span>Revisão da dieta</summary><div className="space-y-2 p-2"><p>Dieta registrada: {s.dietaVia||'não informada'} · {s.dietaTipo||'tipo não informado'}{s.dietaVazao?' · '+s.dietaVazao+' mL/h':''}.</p><Grid>{campo('Tolerância da dieta','dietaTolerancia',['Tolerada','Não tolerada','Interrompida','Em jejum / dieta zero','Não se aplica'])}{campo('Motivo / plano nutricional','dietaMotivo')}</Grid><p>Evacuação: {s.evac==='sim'?s.evacAspecto||'registrada':s.evac==='nao'?'Não registrada no período':'não informada'} · {x.evacData||s.evacUltima||'sem data'}. Editar em Sinais vitais.</p></div></details><Terapias {...props} part="dieta" etapaDieta="hidratacao"/><RevisaoFluidos s={s} dados={dados} dado={dado} hoje={hoje} onPeso={peso=>set({peso})}/></>,[s.dietaVia,s.dietaTipo].filter(Boolean).join(' · '))}
  {cartao('bundle-dor',Brain,<><p>Dor registrada acima: BPS {s.bps||'—'} · RASS {s.rass||'—'}</p><Grid><Field label="Meta de sedação (RASS)"><SelectInput aria-label="Meta RASS no bundle" placeholder="Selecionar" value={x.rassMeta||''} options={['-5','-4','-3','-2','-1','0','+1']} onChange={v=>integracao({rassMeta:v})}/></Field>{campo('Revisão da sedação','revisaoSedacao',['Manter','Reduzir','Avaliar troca','Sem sedação / não se aplica'])}</Grid>{['-4','-5'].includes(x.rassMeta||'')&&<Field label="Indicação de sedação profunda"><TextArea value={x.indicacaoProfunda||''} onChange={v=>integracao({indicacaoProfunda:v})} placeholder="Registrar indicação individual e momento da reavaliação"/></Field>}{campo('Reavaliação / justificativa','sedacaoPlano')}</>,x.rassMeta?'Meta RASS '+x.rassMeta:undefined)}
  {cartao('bundle-tre',Wind,<><Grid><Field label="Despertar / redução de sedação"><SelectInput placeholder="Selecionar" value={x.despertar||''} onChange={v=>integracao({despertar:v})} options={['Pendente','Possível / programado','Realizado','Não indicado no momento']}/></Field>{campo('Motivo de não realizar despertar','despertarMotivo')}</Grid>{vmi?<><Grid><Field label="Avaliação para TRE"><SelectInput placeholder="Selecionar" value={x.tre||''} onChange={v=>integracao({tre:v})} options={['Pendente','Elegível / programado','Realizado','Não elegível']}/></Field>{campo('Critérios / impedimento do TRE','treMotivo')}</Grid>{x.tre==='Realizado'&&<Grid><Field label="Resultado TRE"><SelectInput placeholder="Selecionar" value={x.resultadoTre||''} onChange={v=>integracao({resultadoTre:v,viaAereaPosTre:v==='Tolerado — extubado'?'Foi extubado':x.viaAereaPosTre==='Foi extubado'?'':x.viaAereaPosTre})} options={['Tolerado','Não tolerado','Tolerado — extubado']}/></Field><Field label="Situação da via aérea após TRE"><SelectInput placeholder="Selecionar" value={x.viaAereaPosTre||''} onChange={v=>integracao({viaAereaPosTre:v})} options={['Permanece intubado','Foi extubado']}/></Field></Grid>}<p>TRE tolerado não registra extubação automaticamente.</p></>:<p>Sem ventilação mecânica invasiva assinalada. Registrar a avaliação como não indicada, quando apropriado.</p>}</>,x.tre||x.despertar)}

@@ -75,3 +75,12 @@ export function sincronizarAcordeaoBundle(raiz:HTMLElement,atual:HTMLDetailsElem
   if(irmao!==atual&&dono(irmao)===pai)fechar(irmao)
  })
 }
+
+/** Native capture is necessary: toggle does not bubble from details. */
+export function observarAcordeaoBundle(raiz:HTMLElement){
+ const alternou=(evento:Event)=>{
+  if(evento.target instanceof HTMLDetailsElement)sincronizarAcordeaoBundle(raiz,evento.target)
+ }
+ raiz.addEventListener('toggle',alternou,true)
+ return ()=>raiz.removeEventListener('toggle',alternou,true)
+}

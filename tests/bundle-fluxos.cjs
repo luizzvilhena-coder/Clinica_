@@ -5,14 +5,16 @@ const helper=load('lib/bundle-uti.ts'),fluidos=load('lib/revisao-fluidos.ts'),gl
 const form=Object.fromEntries(['Field','Grid','TextInput','TextArea','SelectInput','Checkbox','Alert','Result'].map(k=>[k,()=>null]));
 const walk=(n,f)=>{if(!n||typeof n!=='object')return null;if(f(n))return n;for(const c of [n.props?.children].flat(Infinity)){const v=walk(c,f);if(v)return v}return null};
 const all=(n,f,out=[])=>{if(!n||typeof n!=='object')return out;if(f(n))out.push(n);for(const c of [n.props?.children].flat(Infinity))all(c,f,out);return out};
-const text=n=>n===null||n===undefined||typeof n==='boolean'?'':typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(' '):text(n.props?.children);
+const text=n=>n===null||n===undefined||typeof n==='boolean'?'':typeof n==='string'||typeof n==='number'?String(n):Array.isArray(n)?n.map(text).join(' ').replace(/\s+/g,' '):text(n.props?.children);
 const control=(tree,label)=>{const f=walk(tree,n=>n.type===form.Field&&n.props.label===label);assert.ok(f,label);return React.Children.toArray(f.props.children)[0]};
 const button=(tree,label)=>{const b=walk(tree,n=>n.type==='button'&&text(n)===label);assert.ok(b,label);return b};
 const childDetails=tree=>React.Children.toArray(tree.props.children[1].props.children).filter(n=>n.type==='details');
 // Different components add div/section wrappers; they are still the same accordion level.
 class Elemento{
- constructor(tag,parent=null){this.tagName=tag;this.parentElement=parent;this.children=[];this.open=false;if(parent)parent.children.push(this)}
+ constructor(tag,parent=null){this.tagName=tag;this.parentElement=parent;this.children=[];this.listeners=new Set();this.open=false;if(parent)parent.children.push(this)}
  contains(el){for(let p=el;p;p=p.parentElement)if(p===this)return true;return false}
+ addEventListener(type,fn,capture){assert.equal(type,'toggle');assert.equal(capture,true,'native capture receives non-bubbling toggle');this.listeners.add(fn)}
+ removeEventListener(type,fn,capture){assert.equal(type,'toggle');assert.equal(capture,true);this.listeners.delete(fn)}
  closest(tag){for(let p=this;p;p=p.parentElement)if(p.tagName===tag)return p;return null}
  querySelectorAll(){const out=[];const scan=n=>{for(const c of n.children){if(c.tagName==='details'&&c.open)out.push(c);scan(c)}};scan(this);return out}
 }
@@ -39,7 +41,7 @@ control(renderFluid(),'Peso do paciente [kg]').props.onChange('80');assert.equal
 walk(renderFluid(),n=>n.type==='button'&&Array.isArray(n.props.children)&&n.props.children[0]===25).props.onClick();
 assert.equal(fluidos.planoFluidos({...dados,fluidosHoras:'12'},patient.peso).restante,null,'blank planned inputs remain blank');
 button(renderFluid(),'Zerar aportes e reposição não utilizados').props.onClick();
-assert.equal(dados.fluidosAportePlanejado,'0');assert.equal(dados.fluidosReposicao,'0');assert.match(text(renderFluid()),/Restante EV simulado: 1.000 mL/);
+assert.equal(dados.fluidosAportePlanejado,'0');assert.equal(dados.fluidosReposicao,'0');assert.match(text(renderFluid()),/Restante EV simulado:\s+1\.000\s+mL/);
 control(renderFluid(),'Outros aportes [mL]').props.onChange('200');button(renderFluid(),'Zerar aportes e reposição não utilizados').props.onClick();assert.equal(dados.fluidosAportePlanejado,'200','shortcut does not overwrite real input');
 control(renderFluid(),'Outros aportes [mL]').props.onChange('');assert.match(text(renderFluid()),/outros aportes planejados em mL/);assert.doesNotMatch(text(renderFluid()),/Restante EV simulado:/);
 button(renderFluid(),'Usar sugestão no plano').props.onClick();assert.ok(dados.fluidosPlano);assert.equal(dados.fluidosEntradas,'2000');assert.equal(dados.fluidosOutrasPerdas,'0');assert.equal(patient.prescricao,undefined);
@@ -49,11 +51,11 @@ console.log('OK: hydration steps, imported urine/period, exact pending fields, e
 // Initial insulin conversion stays visible without pretending the clinical indication is complete.
 const fake=()=>null,icons=new Proxy({},{get:()=>fake}),therapy={Terapias:fake,ProfilaxiasAtb:fake},integrations={IntegracoesP6:fake,IconeDispositivo:fake};
 const protoPlaceholder=()=>null;
-const bundleUI=load('components/uti/sections/bundle-uti.tsx',k=>k==='react'?{...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:()=>{}}:k==='@/lib/bundle-uti'?helper:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k.includes('/form')?form:k==='lucide-react'?icons:k.endsWith('/terapias')?therapy:k.endsWith('/integracoes-p6')?integrations:k.endsWith('/revisao-fluidos')?{RevisaoFluidos:fake}:k.endsWith('/protocolo-glicemico')?{ProtocoloGlicemico:protoPlaceholder}:k.endsWith('/cam-icu')?{CamIcu:fake}:require(k));
+const bundleEffects=[];const bundleUI=load('components/uti/sections/bundle-uti.tsx',k=>k==='react'?{...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:fn=>{bundleEffects.push(fn)}}:k==='@/lib/bundle-uti'?helper:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k.includes('/form')?form:k==='lucide-react'?icons:k.endsWith('/terapias')?therapy:k.endsWith('/integracoes-p6')?integrations:k.endsWith('/revisao-fluidos')?{RevisaoFluidos:fake}:k.endsWith('/protocolo-glicemico')?{ProtocoloGlicemico:protoPlaceholder}:k.endsWith('/cam-icu')?{CamIcu:fake}:require(k));
 const stamp=new Date(Date.now()-60000).toLocaleString('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(' ','T'),[date,time]=stamp.split('T');
 let state={nomeCompleto:'Paciente sintético',prontuario:'TESTE',peso:'65',sedo:{},atbs:[],camIcu:[],p6Integracoes:{},p6ControlesHistorico:[{data:date,criadoEm:1,glicemiaAfericoes:[{valor:'220',hora:time}]}]};
 const renderBundle=()=>bundleUI.BundleUti({s:state,set:v=>{state={...state,...v}},update:fn=>{state=fn(state)},hoje:date,turno:'Diurno',setor:'UTI',numero:1,expandido:true,onExpandir:()=>{}});
-tree=renderBundle();assert.match(text(tree),/Conversão: 6,5 UI\/h/);assert.equal(button(tree,'Usar esta vazão no acompanhamento').props.disabled,true);
+tree=renderBundle();assert.match(text(tree),/Conversão:\s+6,5\s+UI\/h/);assert.equal(button(tree,'Usar esta vazão no acompanhamento').props.disabled,true);
 assert.match(text(tree),/confirmar hiperglicemia persistente/);
 for(const [label,value]of [['Contexto glicêmico','Hiperglicemia habitual da UTI'],['Duas glicemias >180 mg/dL / hiperglicemia persistente confirmada','Sim'],['Protocolo / indicação definidos','Protocolo definido pelo médico']])control(renderBundle(),label).props.onChange(value);
 tree=renderBundle();assert.equal(button(tree,'Usar esta vazão no acompanhamento').props.disabled,false);assert.equal(walk(tree,n=>n.type===protoPlaceholder).props.vazaoInicial,'','never silently copy a simulated dose');
@@ -64,10 +66,14 @@ const gly=walk(renderBundle(),n=>n.props?.id==='leito-1-topico-bundle-glicemia')
 const glyBody=gly.props.children[1].props.children[0];const glySteps=React.Children.toArray(glyBody.props.children);
 assert.equal(glySteps.length,3);assert.ok(glySteps.filter(n=>n.type==='details').every(n=>!n.props.open));
 const check=walk(renderBundle(),n=>n.type==='details'&&n.props.className==='p6-bundle-checagem');assert.ok(check);assert.ok(!check.props.open,'plantao assessment is closed rather than loose fields');
-// Verify the actual bundle handler delegates the event to the scoped accordion.
-const handler=walk(renderBundle(),n=>n.props?.id==='leito-1-grupo-bundle').props.onToggleCapture;
-const previous=global.HTMLDetailsElement;global.HTMLDetailsElement=Elemento;
-open(diet);menu.open=true;review.open=true;handler({target:review,currentTarget:root});assert.equal(menu.open,false);global.HTMLDetailsElement=previous;
+// Mount effects bind native capture, including lifecycle cleanup.
+const previous=global.HTMLDetailsElement,prevDoc=global.document,prevWindow=global.window;
+global.HTMLDetailsElement=Elemento;global.document={getElementById:()=>root};global.window={setInterval:()=>0,clearInterval:()=>{}};
+bundleEffects.length=0;renderBundle();const cleanups=bundleEffects.map(fn=>fn()).filter(Boolean);
+assert.equal(root.listeners.size,1,'one native capture listener on the bundle root');
+open(diet);menu.open=true;review.open=true;for(const fn of root.listeners)fn({target:review});assert.equal(menu.open,false);
+for(const fn of cleanups)fn();assert.equal(root.listeners.size,0,'native listener is removed on unmount');
+global.HTMLDetailsElement=previous;global.document=prevDoc;global.window=prevWindow;
 console.log('OK: visible arithmetic, clinical checks, explicit handoff, stale draft rejection, glucose step structure and closed assessments.');
 // Following a first measurement, the old imported value must not become the next hourly reading.
 const values=[];let cursor=0;const hooks={...React,useEffect:()=>{},useState:init=>{const i=cursor++;if(!(i in values))values[i]=typeof init==='function'?init():init;return[values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v}]}};
