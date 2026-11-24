@@ -110,20 +110,34 @@ export async function POST(req:NextRequest){
   }
   if(acao==='verificar-codigo'){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
-   if(!bilhete)return resposta({error:'Solicite novamente o código de confirmação.'},401)
+   // Código de recovery emitido pela administração do Supabase, não por
+   // uma rota pública do P6. O próprio Auth verifica esse OTP e o email.
+   const admin=!bilhete&&body.metodo==='otp-admin'
+   const emailAdmin=typeof body.email==='string'?body.email.trim().toLowerCase():''
+   if(!bilhete&&!admin)return resposta({error:'Solicite novamente o código de confirmação.'},401)
+   if(admin&&!emailValido(emailAdmin))return resposta({error:'Informe o e-mail da conta confirmada.'},400)
    const confirmacao=lerConfirmacaoEmail(String(body.codigo||''),process.env.NEXT_PUBLIC_SUPABASE_URL||'',new URL(req.url).origin)
+   if(admin&&confirmacao.tipo!=='codigo')return resposta({error:'Informe somente o código temporário de recuperação do Supabase.'},400)
    const db=clienteAutenticacao()
    const resultado=confirmacao.tipo==='sessao'
     ?await db.auth.setSession({access_token:confirmacao.acesso,refresh_token:confirmacao.renovacao})
-    :await db.auth.verifyOtp(confirmacao.tipo==='hash'?{token_hash:confirmacao.tokenHash,type:'email'}:{email:bilhete.email,token:confirmacao.token,type:'email'})
+    :await db.auth.verifyOtp(confirmacao.tipo==='hash'
+     ?{token_hash:confirmacao.tokenHash,type:'email'}
+     :{email:admin?emailAdmin:bilhete!.email,token:confirmacao.token,type:admin?'recovery':'email'})
    const {data,error}=resultado
-   // setSession may read cached JWT claims; getUser independently validates the credential.
    const usuario=data.session?(await db.auth.getUser(data.session.access_token)).data.user:null
-   if(error||!data.session||!usuario||usuario.email?.toLowerCase()!==bilhete.email||!usuario.email_confirmed_at)return resposta({error:'Confirmação inválida ou expirada. Solicite outra pelo aplicativo.'},401)
-   const existente=await db.from('clinica_profissionais').select('id').eq('id',usuario.id).maybeSingle();if(existente.error)throw Error('Não foi possível conferir o cadastro.')
-   if(bilhete.finalidade==='cadastro'&&existente.data)return resposta({error:'Esta conta já tem cadastro. Entre com sua senha ou use Recuperar senha.'},409)
-   if(bilhete.finalidade==='recuperar'&&!existente.data)return resposta({error:'Esta conta ainda não possui cadastro profissional.'},403)
-   const r=resposta({ok:true,completarPerfil:bilhete.finalidade==='cadastro',redefinirSenha:bilhete.finalidade==='recuperar'});gravarSessao(r,data.session);return r
+   const emailEsperado=admin?emailAdmin:bilhete!.email
+   if(error||!data.session||!usuario||usuario.email?.toLowerCase()!==emailEsperado||!usuario.email_confirmed_at)
+    return resposta({error:'Código inválido ou expirado. Gere outro código pelo Supabase.'},401)
+   const existente=await db.from('clinica_profissionais').select('id').eq('id',usuario.id).maybeSingle()
+   if(existente.error)throw Error('Não foi possível conferir o cadastro.')
+   const finalidade=admin?(existente.data?'recuperar':'cadastro'):bilhete!.finalidade
+   if(!admin&&finalidade==='cadastro'&&existente.data)return resposta({error:'Esta conta já tem cadastro. Entre com sua senha ou use Recuperar senha.'},409)
+   if(!admin&&finalidade==='recuperar'&&!existente.data)return resposta({error:'Esta conta ainda não possui cadastro profissional.'},403)
+   const r=resposta({ok:true,completarPerfil:finalidade==='cadastro',redefinirSenha:finalidade==='recuperar'})
+   gravarSessao(r,data.session)
+   if(admin)cookieCadastro(r,await assinarAcesso({email:emailEsperado,finalidade,exp:Date.now()+1800000},'cadastro-profissional'))
+   return r
   }
   if(acao==='concluir-cadastro'||acao==='redefinir-senha'){
    const s=await sessaoProfissional(req),bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
