@@ -30,4 +30,6 @@ for(const historico of [
  'Foi prescrita dieta oral','Iniciar dieta após parecer','Dieta interrompida por vômitos'
 ])assert.equal(dietasAtuaisEmNotaP6(historico).length,0,historico)
 assert.equal(dietasAtuaisEmNotaP6('Dieta zero').length,1)
+assert.equal(dietasAtuaisEmNotaP6('Paciente está em dieta via oral assistida.').length,1)
+assert.equal(dietasAtuaisEmNotaP6('Paciente permaneceu em dieta enteral anteriormente.').length,0)
 console.log('OK: dieta atual em admissão/evolução gera sugestão revisável e espelha card Dieta/Bundle sem inferir ordens históricas.')

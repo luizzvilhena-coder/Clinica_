@@ -253,8 +253,13 @@ export function dietasAtuaisEmNotaP6(texto:string):Array<{valor:string;evidencia
   const original=linha.trim()
   const semMarcador=original.replace(/^(?:[-•*]\s*)+/,'').trim()
   const item=/^(?:DIETA(?:\s+(?:ATUAL|EM USO|PRESCRITA))?|EM DIETA)\s*(?:[:：=–—-]\s*)?(.+)$/i.exec(semMarcador)
-  if(!item)continue
-  const valor=item[1].split(/\s+[|;]\s+/)[0].trim().replace(/[.]+$/,'').trim()
+  const contexto=norm(semMarcador)
+  // Ex.: "Paciente está em dieta via oral assistida" dentro da evolução.
+  const fraseAtual=/^(?:paciente|atualmente|no momento|segue|permanece)\b.{0,45}\b(?:em|com|recebendo)\s+dieta\b/.test(contexto)
+  const posicao=fraseAtual?semMarcador.search(/\bdieta\b/i):-1
+  if(!item&&posicao<0)continue
+  const extraido=item?.[1]??semMarcador.slice(posicao+5)
+  const valor=extraido.split(/\s+[|;]\s+/)[0].trim().replace(/[.]+$/,'').trim()
   const n=norm(valor)
   if(!valor||/^(?:nao informada|sem informacao|a definir|pendente|ignorada|nao prescrita)$/i.test(n))continue
   if(/\b(?:suspensa?|suspendid[ao]|interrompid[ao]|descontinuad[ao]|cancelad[ao]|retirad[ao]|previa|anterior(?:mente)?|historica?|passad[ao]|planejad[ao]|programad[ao]|sugerid[ao]|iniciar se|aguarda(?:ndo)?)\b/.test(n))continue
