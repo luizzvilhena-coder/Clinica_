@@ -446,12 +446,30 @@ export function Painel({ setor }: { setor: string }) {
   const [dbStatus, setDbStatus] = useState<'verificando'|'conectado'|'erro'>('verificando')
   const [resumo, setResumo] = useState<LeitoState | null>(null)
   const [estadosLeitos,setEstadosLeitos]=useState<Record<number,LeitoState>>({})
-  const perfisLeitos=useMemo(()=>mapaPerfisP6(estadosLeitos),[estadosLeitos])
+  // Preserve a identidade dos perfis não alterados; evita renderização de todos
+  // os leitos quando apenas um campo de um paciente muda.
+  const perfisCacheRef=useRef<ReturnType<typeof mapaPerfisP6>>({})
+  const perfisLeitos=useMemo(()=>{
+    const atual=mapaPerfisP6(estadosLeitos)
+    for(const [indice,perfil] of Object.entries(atual)){
+      const anterior=perfisCacheRef.current[Number(indice)]
+      if(anterior&&anterior.categoria===perfil.categoria&&anterior.ordem===perfil.ordem&&
+        anterior.ordemGrupo===perfil.ordemGrupo&&anterior.ordemGeral===perfil.ordemGeral&&anterior.rotulo===perfil.rotulo)
+          atual[Number(indice)]=anterior
+    }
+    perfisCacheRef.current=atual
+    return atual
+  },[estadosLeitos])
   const [perfilLeito,setPerfilLeito]=useState<number|null>(null)
   useEffect(()=>setPerfilLeito(null),[setor])
-  const previasLeitos = useMemo(()=>Object.fromEntries(LEITOS.map(n=>[
-    n, Object.fromEntries(TOPICOS_COM_PREVIA.map(id=>[id,badgesTopicoSeguroP6(estadosLeitos[n],id,setor)]))
-  ])),[estadosLeitos,setor])
+  const previasCacheRef=useRef<Record<number,{dados?:LeitoState;setor:string;previas:Record<string,ReturnType<typeof badgesTopicoSeguroP6>>}>>({})
+  const previasLeitos=useMemo(()=>Object.fromEntries(LEITOS.map(n=>{
+    const dados=estadosLeitos[n],cache=previasCacheRef.current[n]
+    if(cache?.dados===dados&&cache.setor===setor)return [n,cache.previas]
+    const previas=Object.fromEntries(TOPICOS_COM_PREVIA.map(id=>[id,badgesTopicoSeguroP6(dados,id,setor)]))
+    previasCacheRef.current[n]={dados,setor,previas}
+    return [n,previas]
+  })),[estadosLeitos,setor])
   const leitosIdentificados=LEITOS.filter(n=>Boolean(estadosLeitos[n]?.nomeCompleto?.trim()))
   const leitosNavegacao=leitosIdentificados.length?leitosIdentificados:LEITOS
   const atalhosMoveis=leitosIdentificados
@@ -527,7 +545,10 @@ export function Painel({ setor }: { setor: string }) {
         return
       }
       const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
-      const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]')
+      const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]')
+      // Setas dentro de qualquer campo editável movimentam o cursor/seleção,
+      // não percorrem tópicos (inclusive no início ou no fim da caixa).
+      if(navegacaoVertical && editando)return
       // Descarta apenas navegação que ficou na fila durante uma tarefa longa.
       if(teclaNavegacao && !editando && e.timeStamp>0 && performance.now()-e.timeStamp>180){
         e.preventDefault()

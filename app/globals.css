@@ -2759,3 +2759,36 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
  :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-vital-value .p6-vital-max { color: #16a34a !important; font-weight: 400 !important; }
 }
 
+
+
+/* Navegação leve: sem pulso, glow ou halos permanentes em vários cards.
+   Só o tópico recém-fechado (p6-last-open) retém um contorno azul destacado. */
+html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+:is(details[data-topico-leito],.p6-grupo-card)>:is(summary,.p6-grupo-cabecalho) {
+  animation:none!important;
+  transition:none!important;
+  box-shadow:none!important;
+  outline:none!important;
+}
+html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+:is(details.p6-last-open>summary,.p6-grupo-card.p6-last-open>.p6-grupo-cabecalho) {
+  animation:none!important;
+  box-shadow:none!important;
+  outline:2px solid #2563eb!important;
+  outline-offset:-2px!important;
+}
+html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica [data-tom-card],
+html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-subtopicos>div {
+  border:1px solid #bfdbfe!important;
+  background:#f8fbff!important;
+  box-shadow:none!important;
+}
+html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card {
+  background:#f8fbff!important;
+  box-shadow:none!important;
+  transition:none!important;
+}
+html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card[aria-current="true"] {
+  background:#dbeafe!important;
+  box-shadow:inset 0 0 0 2px #2563eb!important;
+}

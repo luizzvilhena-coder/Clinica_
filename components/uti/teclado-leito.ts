@@ -70,12 +70,9 @@ export function indiceAlvoTeclado(atual: number, total: number, sentido: 1 | -1,
   return ignorarPesquisaAoVoltar && total > 1 ? 1 : 0
 }
 
-export function setaDentroDoCampo(alvo: Element, tecla: string) {
-  if (alvo.closest('[role="combobox"][aria-expanded="true"], input[list], [contenteditable="true"]')) return true
-  if (!(alvo instanceof HTMLTextAreaElement)) return false
-  const cursor = alvo.selectionStart
-  return alvo.selectionEnd !== cursor ||
-    (tecla === 'ArrowUp' ? alvo.value.slice(0, cursor).includes('\n') : alvo.value.slice(cursor).includes('\n'))
+export function setaDentroDoCampo(alvo: Element, _tecla: string) {
+  // Todo campo de digitação mantém as setas para navegar seu próprio conteúdo.
+  return Boolean(alvo.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))
 }
 
 export function criarLeitorNavegacao() {

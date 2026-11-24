@@ -9,7 +9,8 @@ export function sincronizarCamposTexto() {
 
 if (typeof document !== 'undefined') {
   // Uma ação explícita sempre recebe o texto que já está visível no campo.
-  document.addEventListener('pointerdown', sincronizarCamposTexto, true)
+  // O blur do campo e os botões de salvar já confirmam o texto.
+  // Sincronizar TODOS os campos no pointerdown bloqueava cliques e abertura de cards.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') sincronizarCamposTexto()
   })
@@ -45,7 +46,7 @@ export function useCampoTextoFluido(valor: string, alterar: (valor: string) => v
     pendente.current = proximo
     pendentes.add(confirmar.current)
     if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = setTimeout(confirmar.current, 220)
+    timer.current = setTimeout(confirmar.current, 700)
   }
   return { texto, digitar, confirmar: confirmar.current }
 }
