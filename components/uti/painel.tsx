@@ -465,7 +465,7 @@ export function Painel({ setor }: { setor: string }) {
   const previasCacheRef=useRef<Record<number,{dados?:LeitoState;setor:string;previas:Record<string,ReturnType<typeof badgesTopicoSeguroP6>>}>>({})
   const previasLeitos=useMemo(()=>Object.fromEntries(LEITOS.map(n=>{
     const dados=estadosLeitos[n],cache=previasCacheRef.current[n]
-    if(cache?.dados===dados&&cache.setor===setor)return [n,cache.previas]
+    if(cache && cache.dados===dados && cache.setor===setor)return [n,cache.previas]
     const previas=Object.fromEntries(TOPICOS_COM_PREVIA.map(id=>[id,badgesTopicoSeguroP6(dados,id,setor)]))
     previasCacheRef.current[n]={dados,setor,previas}
     return [n,previas]
