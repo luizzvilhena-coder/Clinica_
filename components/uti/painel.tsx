@@ -441,6 +441,7 @@ export function Painel({ setor }: { setor: string }) {
   const [popupMounted, setPopupMounted] = useState(false)
   const paineisEncobertosRef=useRef<HTMLDivElement>(null)
   const filaResumoRef=useRef<Record<number,{dados:LeitoState;salvoEm?:number|null}>>({})
+  const resumoDuranteDigitacaoRef=useRef<{numero:number;dados:LeitoState;revisao:number}|null>(null)
   // O resumo é um portal opaco; não recalcular/pintar todos os prontuários atrás dele.
   // Manter o DOM montado (inclusive listeners de salvamento e estados dos cards).
   useLayoutEffect(()=>{
@@ -722,7 +723,12 @@ export function Painel({ setor }: { setor: string }) {
       if(navegador){
         // Guardar os dados recentes sem reconstruir os dez prontuários.
         filaResumoRef.current[d.numero]={dados:d.dados,salvoEm:d.salvoEm}
-        if(d.numero===leitoSelecionadoRef.current)setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)
+        if(d.numero===leitoSelecionadoRef.current){
+          const campo=document.activeElement
+          const digitandoEvolucao=campo instanceof HTMLTextAreaElement && campo.dataset.p6DigitacaoEvolucao==='true' && campo.dataset.p6EvolucaoLeito===String(d.numero) && campo.dataset.p6EvolucaoSetor===setor
+          if(digitandoEvolucao)resumoDuranteDigitacaoRef.current={numero:d.numero,dados:d.dados,revisao}
+          else setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)
+        }
         return
       }
       startTransition(()=>{
@@ -734,7 +740,21 @@ export function Painel({ setor }: { setor: string }) {
     return()=>window.removeEventListener('uti:leito-state-updated',onState)
   },[navegador,setor])
   useEffect(()=>{
+    const aplicar=()=>{
+      const ultimo=resumoDuranteDigitacaoRef.current
+      if(!ultimo)return
+      const campo=document.activeElement
+      if(campo instanceof HTMLTextAreaElement && campo.dataset.p6DigitacaoEvolucao==='true')return
+      resumoDuranteDigitacaoRef.current=null
+      setResumo(atual=>leitoSelecionadoRef.current===ultimo.numero&&revisaoLeitoRef.current[ultimo.numero]===ultimo.revisao?ultimo.dados:atual)
+    }
+    document.addEventListener('focusout',aplicar)
+    window.addEventListener('uti:flush-evolucao-completa',aplicar)
+    return()=>{document.removeEventListener('focusout',aplicar);window.removeEventListener('uti:flush-evolucao-completa',aplicar)}
+  },[])
+  useEffect(()=>{
     if(navegador)return
+    resumoDuranteDigitacaoRef.current=null
     const fila=filaResumoRef.current
     filaResumoRef.current={}
     if(!Object.keys(fila).length)return
