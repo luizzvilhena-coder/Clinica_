@@ -2995,7 +2995,7 @@ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] 
 
 /* Limit repaints to the textarea itself, without containing PDF/Excel dialogs. */
 @media(min-width:768px){
- .p6-resumo-popup .p6-resumo-evolucao-coluna textarea[data-p6-digitacao-evolucao="true"]{contain:paint}
+ html body .p6-resumo-popup .p6-resumo-evolucao-coluna .p6-evolucao-completa-resumo > textarea[data-p6-digitacao-evolucao="true"]{contain:paint;font-size:12px!important}
 }
 
 /* O resumo é opaco: o painel de trás não precisa de layout nem pintura. */
