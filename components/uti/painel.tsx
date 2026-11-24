@@ -440,6 +440,7 @@ export function Painel({ setor }: { setor: string }) {
   const [popupTop, setPopupTop] = useState(0)
   const [popupMounted, setPopupMounted] = useState(false)
   const paineisEncobertosRef=useRef<HTMLDivElement>(null)
+  const filaResumoRef=useRef<Record<number,{dados:LeitoState;salvoEm?:number|null}>>({})
   // O resumo é um portal opaco; não recalcular/pintar todos os prontuários atrás dele.
   // Manter o DOM montado (inclusive listeners de salvamento e estados dos cards).
   useLayoutEffect(()=>{
@@ -447,7 +448,8 @@ export function Painel({ setor }: { setor: string }) {
     if(!navegador||!popupMounted||!painel)return
     painel.style.setProperty('--p6-altura-encoberta',`${painel.offsetHeight}px`)
     painel.dataset.p6PainelEncoberto='true'
-    return()=>{delete painel.dataset.p6PainelEncoberto;painel.style.removeProperty('--p6-altura-encoberta')}
+    document.documentElement.dataset.p6ResumoPausado='true'
+    return()=>{delete painel.dataset.p6PainelEncoberto;painel.style.removeProperty('--p6-altura-encoberta');delete document.documentElement.dataset.p6ResumoPausado;window.dispatchEvent(new Event('uti:retomar-painel'))}
   },[navegador,popupMounted])
   useEffect(() => { setPopupMounted(true) }, [])
   useEffect(() => {
@@ -536,7 +538,7 @@ export function Painel({ setor }: { setor: string }) {
     if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal'))return;
     if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
     if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
-    if(navegador){e.preventDefault();e.stopImmediatePropagation();setNavegador(false);return}
+    if(navegador){e.preventDefault();e.stopImmediatePropagation();fecharNavegador();return}
     if(pesquisaTopicoAberta){e.preventDefault();e.stopImmediatePropagation();fecharPesquisa()}
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador,pesquisaTopicoAberta,pendenciasAberto])
   useEffect(() => {
@@ -710,7 +712,35 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
   }, [navegador, evolucaoMobile, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
-  useEffect(()=>{const onState=(e:Event)=>{const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail;if(!d?.numero||!d.dados)return;const revisao=++revisaoLocalRef.current;revisaoLeitoRef.current[d.numero]=revisao;condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]};startTransition(()=>{setEstadosLeitos(prev=>revisaoLeitoRef.current[d.numero]===revisao?{...prev,[d.numero]:d.dados}:prev);if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}));if(navegador&&d.numero===leitoSelecionadoRef.current)setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)})};window.addEventListener('uti:leito-state-updated',onState);return()=>window.removeEventListener('uti:leito-state-updated',onState)},[navegador,leitoSelecionado,setor])
+  useEffect(()=>{
+    const onState=(e:Event)=>{
+      const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail
+      if(!d?.numero||!d.dados)return
+      const revisao=++revisaoLocalRef.current
+      revisaoLeitoRef.current[d.numero]=revisao
+      condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]}
+      if(navegador){
+        // Guardar os dados recentes sem reconstruir os dez prontuários.
+        filaResumoRef.current[d.numero]={dados:d.dados,salvoEm:d.salvoEm}
+        if(d.numero===leitoSelecionadoRef.current)setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)
+        return
+      }
+      startTransition(()=>{
+        setEstadosLeitos(prev=>revisaoLeitoRef.current[d.numero]===revisao?{...prev,[d.numero]:d.dados}:prev)
+        if(d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm)))setDatasSalvamentoLeitos(prev=>({...prev,[d.numero]:Number(d.salvoEm)}))
+      })
+    }
+    window.addEventListener('uti:leito-state-updated',onState)
+    return()=>window.removeEventListener('uti:leito-state-updated',onState)
+  },[navegador,setor])
+  useEffect(()=>{
+    if(navegador)return
+    const fila=filaResumoRef.current
+    filaResumoRef.current={}
+    if(!Object.keys(fila).length)return
+    setEstadosLeitos(prev=>({...prev,...Object.fromEntries(Object.entries(fila).map(([n,d])=>[n,d.dados]))}))
+    setDatasSalvamentoLeitos(prev=>({...prev,...Object.fromEntries(Object.entries(fila).filter(([,d])=>d.salvoEm!=null&&Number.isFinite(Number(d.salvoEm))).map(([n,d])=>[n,Number(d.salvoEm)]))}))
+  },[navegador])
   useEffect(()=>{
     let ativo=true
     const carregarLeitos=async()=>{
@@ -760,10 +790,11 @@ export function Painel({ setor }: { setor: string }) {
 
   useEffect(() => {
     let active = true
-    const check = () => fetch(rotaSetor('/api/leito?numero=1',setor),{cache:'no-store'}).then(r=>{if(active)setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active)setDbStatus('erro')})
+    const check = () => {if(document.documentElement.dataset.p6ResumoPausado==='true')return;void fetch(rotaSetor('/api/leito?numero=1',setor),{cache:'no-store'}).then(r=>{if(active&&document.documentElement.dataset.p6ResumoPausado!=='true')setDbStatus(r.ok?'conectado':'erro')}).catch(()=>{if(active&&document.documentElement.dataset.p6ResumoPausado!=='true')setDbStatus('erro')})}
     check()
     const healthTimer = window.setInterval(check,30000)
     const atualizarRelogio=()=>{
+      if(document.documentElement.dataset.p6ResumoPausado==='true')return
       const atual=plantaoAtual()
       setRelogioLocal(new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'}))
       setHojeReal(anterior=>anterior===atual.data?anterior:atual.data)
@@ -775,7 +806,7 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('focus',atualizarRelogio)
     document.addEventListener('visibilitychange',atualizarRelogio)
     window.addEventListener('uti:relogio-plantao',atualizarRelogio)
-    const atualizarLocal=()=>setHospital(lerLocalPlantao(localStorage,sessionStorage))
+    const atualizarLocal=()=>{if(document.documentElement.dataset.p6ResumoPausado!=='true')setHospital(lerLocalPlantao(localStorage,sessionStorage))}
     atualizarLocal()
     window.addEventListener('focus',atualizarLocal)
     window.addEventListener('pageshow',atualizarLocal)
@@ -815,11 +846,12 @@ export function Painel({ setor }: { setor: string }) {
   useEffect(()=>{
     let active=true
     const pull=async()=>{
+      if(document.documentElement.dataset.p6ResumoPausado==='true')return
       try{
         const response=await fetch('/api/painel-meta',{cache:'no-store'})
         if(!response.ok)throw Error('offline')
         const json=await response.json()
-        if(!active)return
+        if(!active||document.documentElement.dataset.p6ResumoPausado==='true')return
         if(json.dados){
           const d=json.dados
           setHospital(lerLocalPlantao(localStorage,sessionStorage))
@@ -834,7 +866,7 @@ export function Painel({ setor }: { setor: string }) {
           // Manter o setor escolhido localmente.
         }
         setMetaErro(false)
-      }catch{if(active)setMetaErro(true)}
+      }catch{if(active&&document.documentElement.dataset.p6ResumoPausado!=='true')setMetaErro(true)}
     }
     void pull()
     // Metadados não precisam ser consultados durante a edição de texto.
@@ -1007,7 +1039,7 @@ export function Painel({ setor }: { setor: string }) {
   }
 
   const dadosLeito = (n:number) => {
-    const dados=estadosLeitos[n]??loadLeito(n,setor)?.data??null
+    const dados=filaResumoRef.current[n]?.dados??estadosLeitos[n]??loadLeito(n,setor)?.data??null
     const copia=condutasResumoRef.current[n]
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
   }

@@ -101,7 +101,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(pendente.current===null)return
    const valor=pendente.current
    pendente.current=null
-   setTexto(valor)
+   if(document.documentElement.dataset.p6ResumoPausado!=='true')setTexto(valor)
    enviarRascunho(valor)
  }
  const editarTexto=(valor:string)=>{
@@ -124,6 +124,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
      }
    }
    confirmarRascunho()
+   setTexto(textoAtual.current)
  }
  const flush=()=>{concluirEdicao();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
  useEffect(()=>{
