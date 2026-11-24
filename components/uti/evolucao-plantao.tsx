@@ -124,7 +124,8 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
   const temperatura=String(s.temp||'').trim().replace('.',',')
   const normotermia=!s.febreSim&&!s.hipotermiaSim
-  if(temperatura) controls.push((normotermia?'AFEBRIL ':'T AX MÁX ')+temperatura+' °C')
+  if((s as typeof s & {tempStatus?:string}).tempStatus==='Subfebril') controls.push('SUBFEBRIL'+(temperatura?' '+temperatura+' °C':''))
+  else if(temperatura) controls.push((normotermia?'AFEBRIL ':'T AX MÁX ')+temperatura+' °C')
   else controls.push(normotermia?'AFEBRIL':'T AX MÁX NÃO INFORMADA')
   if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
   if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')

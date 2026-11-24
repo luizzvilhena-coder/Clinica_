@@ -12,6 +12,9 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI'}:{s:LeitoState;nume
  const [rotacao,setRotacao]=useState(0)
  const [erro,setErro]=useState(false)
  const [posicao,setPosicao]=useState<CSSProperties>({right:8,top:8,width:'40vw',height:'50dvh'})
+ const [zoom,setZoom]=useState(1)
+ const [manual,setManual]=useState<{left:number;top:number}|null>(null)
+ const gesto=useRef<{x:number;y:number;left:number;top:number}|null>(null)
  const imagemRef=useRef<HTMLDivElement>(null)
  const [areaImagem,setAreaImagem]=useState({width:0,height:0})
  const [tamanhoFoto,setTamanhoFoto]=useState({width:0,height:0})
@@ -49,22 +52,34 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI'}:{s:LeitoState;nume
   return()=>observer.disconnect()
  },[aberta?.id,erro])
  if(!fotos.length)return null
- const abrir=(id:string)=>{setRotacao(0);setErro(false);setTamanhoFoto({width:0,height:0});setSelecionada(id)}
+ const abrir=(id:string)=>{setZoom(1);setManual(null);setRotacao(0);setErro(false);setTamanhoFoto({width:0,height:0});setSelecionada(id)}
  const fechar=()=>setSelecionada(null)
  const parametros=aberta?new URLSearchParams({numero:String(numero),id:aberta.id,setor}):null
  const girada=rotacao%180!==0
  const ajuste=tamanhoFoto.width&&tamanhoFoto.height?Math.min(areaImagem.width/(girada?tamanhoFoto.height:tamanhoFoto.width),areaImagem.height/(girada?tamanhoFoto.width:tamanhoFoto.height)):0
  return <>
   <button type="button" onClick={()=>abrir(fotos[0].id)} aria-haspopup="dialog" className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-card px-2 py-1 text-xs font-bold text-primary hover:bg-primary/10"><ImageIcon size={15} aria-hidden="true"/>Ver foto · {dataBR(fotos[0].data)}</button>
-  {aberta&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="false" data-p6-foto-sinais-vitais-aberta aria-label="Foto salva dos sinais vitais" onClick={event=>event.stopPropagation()} style={posicao} className="fixed z-[12110] m-0 flex min-h-0 max-w-none flex-col overflow-hidden rounded-lg border-2 border-primary bg-card p-1 text-foreground shadow-2xl">
+  {aberta&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="false" data-p6-foto-sinais-vitais-aberta aria-label="Foto salva dos sinais vitais" onClick={event=>event.stopPropagation()} style={manual?{...posicao,...manual,right:'auto'}:posicao} className="fixed z-[12110] m-0 flex min-h-0 max-w-none flex-col overflow-hidden rounded-lg border-2 border-primary bg-card p-1 text-foreground shadow-2xl">
    <div className="flex min-h-0 flex-1 flex-col gap-2">
-    <header className="flex shrink-0 items-center justify-between gap-1">
-     <strong className="min-w-0 text-xs">Sinais vitais · {dataBR(aberta.data)}</strong>
-     <div className="flex shrink-0 gap-1"><button type="button" aria-label="Girar foto para a esquerda" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+270)%360)}>↶</button><button type="button" aria-label="Girar foto para a direita" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+90)%360)}>↷</button>
+    <header className="flex shrink-0 cursor-move touch-none select-none flex-wrap items-center justify-between gap-1"
+      onPointerDown={e=>{
+       if((e.target as HTMLElement).closest('button')||!e.isPrimary||e.button!==0)return
+       const rect=e.currentTarget.closest('[role="dialog"]')!.getBoundingClientRect()
+       gesto.current={x:e.clientX,y:e.clientY,left:rect.left,top:rect.top}
+       e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={e=>{
+       const g=gesto.current
+       if(!g||!e.currentTarget.hasPointerCapture(e.pointerId))return
+       setManual({left:Math.max(0,Math.min(window.innerWidth-e.currentTarget.offsetWidth,g.left+e.clientX-g.x)),top:Math.max(0,Math.min(window.innerHeight-e.currentTarget.offsetHeight-8,g.top+e.clientY-g.y))})
+      }}
+      onLostPointerCapture={()=>{gesto.current=null}}>
+     <strong className="min-w-0 text-xs">⠿ Arrastar · {dataBR(aberta.data)}</strong>
+     <div className="flex shrink-0 gap-1"><button type="button" aria-label="Diminuir zoom" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,z-.5))}>−</button><span className="text-xs">{zoom*100}%</span><button type="button" aria-label="Aumentar zoom" disabled={zoom>=4} onClick={()=>setZoom(z=>Math.min(4,z+.5))}>＋</button><button type="button" aria-label="Girar foto para a esquerda" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+270)%360)}>↶</button><button type="button" aria-label="Girar foto para a direita" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+90)%360)}>↷</button>
      <button type="button" onClick={fechar} aria-label="Fechar foto dos sinais vitais" className="inline-flex items-center justify-center rounded-md border p-1 text-xs font-bold"><X size={16} aria-hidden="true"/></button></div>
     </header>
     {fotos.length>1&&<label className="flex flex-wrap items-center gap-2 text-xs font-semibold">Fotos salvas<select aria-label="Selecionar foto dos sinais vitais" value={aberta.id} onChange={event=>abrir(event.target.value)} className="min-h-9 rounded-md border bg-background px-2">{fotos.map((foto,i)=><option key={foto.id} value={foto.id}>{dataBR(foto.data)} · Foto {i+1}</option>)}</select></label>}
-    {erro?<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">Não foi possível abrir esta foto. Feche e tente novamente.</p>:<div ref={imagemRef} className="relative min-h-0 flex-1 overflow-hidden rounded bg-background/40"><img key={aberta.id} src={'/api/foto-sinais-vitais?'+parametros} alt={'Foto dos sinais vitais de '+dataBR(aberta.data)} onLoad={event=>setTamanhoFoto({width:event.currentTarget.naturalWidth,height:event.currentTarget.naturalHeight})} onError={()=>setErro(true)} style={{position:'absolute',left:'50%',top:'50%',transform:`translate(-50%,-50%) rotate(${rotacao}deg)`,width:ajuste?tamanhoFoto.width*ajuste:'100%',height:ajuste?tamanhoFoto.height*ajuste:'100%',maxWidth:'none',objectFit:'contain'}}/></div>}
+    {erro?<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">Não foi possível abrir esta foto. Feche e tente novamente.</p>:<div ref={imagemRef} className="relative min-h-0 flex-1 overflow-auto rounded bg-background/40"><div style={{position:"relative",width:`${zoom*100}%`,height:`${zoom*100}%`}}><img key={aberta.id} src={'/api/foto-sinais-vitais?'+parametros} alt={'Foto dos sinais vitais de '+dataBR(aberta.data)} onLoad={event=>setTamanhoFoto({width:event.currentTarget.naturalWidth,height:event.currentTarget.naturalHeight})} onError={()=>setErro(true)} style={{position:'absolute',left:'50%',top:'50%',transform:`translate(-50%,-50%) rotate(${rotacao}deg)`,width:ajuste?tamanhoFoto.width*ajuste*zoom:'100%',height:ajuste?tamanhoFoto.height*ajuste*zoom:'100%',maxWidth:'none',objectFit:'contain'}}/></div></div>}
    </div>
   </div>,document.body)}
  </>
