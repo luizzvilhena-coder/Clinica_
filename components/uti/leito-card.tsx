@@ -1189,7 +1189,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(idadeIdentifica ? !idadeValida : (!nascimento&&!novoLido.idade))){window.alert(idadeIdentifica?'Informe o nome completo e a idade em anos.':'Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
-            <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onDelete={id=>{
+            <HistoricoTextosOriginais s={s} update={update} registros={s.importacoesOriginaisP6} onDelete={id=>{
               if(!window.confirm('Excluir esta importação original? Os dados do prontuário continuarão intactos.'))return
               update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
             }}/>

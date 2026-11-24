@@ -1079,7 +1079,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       <label className="flex items-start gap-2"><input type="checkbox" disabled={aplicando} checked={divergenciasIdentidade.every(d=>identidadesConfirmadas.has(d.chave))} onChange={e=>{const marcar=e.target.checked;setIdentidadesConfirmadas(prev=>{const next=new Set(prev);for(const d of divergenciasIdentidade)if(marcar)next.add(d.chave);else next.delete(d.chave);return next});setErro('')}}/><span>Confirmo substituir os dados de identificação selecionados</span></label>
     </section>}
     {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':'Substituir campos selecionados'}</button>}
-    <HistoricoTextosOriginais registros={s.importacoesOriginaisP6} onUse={registro=>{
+    <HistoricoTextosOriginais s={s} update={update} registros={s.importacoesOriginaisP6} onUse={registro=>{
       if(aplicando)return;setIdentidadesConfirmadas(new Set());setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);setAba('texto');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
     }} onDelete={id=>{
       if(!window.confirm('Excluir somente esta cópia do texto original? Os campos já importados permanecerão no prontuário.'))return
