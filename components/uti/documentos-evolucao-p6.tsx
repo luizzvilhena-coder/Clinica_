@@ -15,7 +15,15 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const text=String(value)
   return text.split(/\r?\n/).map(line=>line.trim().replace(/^[-•*]\s*/, '')).filter(Boolean)
  }).map(upper).filter(Boolean)
- const add=(heading:string,...values:unknown[])=>secoes.push({heading:upper(heading),lines:linhas(...values).map(line=>'- '+line)})
+ const add=(heading:string,...values:unknown[])=>{
+  // Um hífen por TC ou especialista; texto de cada laudo/parecer corrido,
+  // sem adicionar hífens por quebra de linha no próprio registro.
+  const corrido=heading==='EXAMES DE IMAGEM:'||heading==='AVALIAÇÕES DE ESPECIALISTAS:'
+  const itens=corrido?values.map(v=>String(v??'').split(/\r?\n/)
+    .map(l=>l.trim().replace(/^[-•*]\s*/, '')).join('\n').trim())
+    .filter(Boolean).map(upper):linhas(...values)
+  secoes.push({heading:upper(heading),lines:itens.map(t=>'- '+t)})
+ }
  const fmtDate=(date:string)=>/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):date
  const line=(label:string,value:unknown)=>String(value??'').trim()?label+': '+String(value).trim():''
  const norm=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').trim().toLocaleUpperCase('pt-BR')

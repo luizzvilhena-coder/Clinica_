@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import {ImportarRegistrosP6} from './importar-registros-p6'
 import type {SectionProps} from '../types'
 
@@ -22,15 +23,18 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
  const [regiaoLivre,setRegiaoLivre]=useState('')
  const [lado,setLado]=useState('')
  const [contraste,setContraste]=useState(false)
- const [tipo,setTipo]=useState<Modalidade>('TC')
+ const [tipo,setTipo]=useState<Modalidade|''>('')
  const [data,setData]=useState('')
  const [laudo,setLaudo]=useState('')
  const [outro,setOutro]=useState('')
  const [editId,setEditId]=useState<string|null>(null)
  const temRegiao=tipo in REGIOES
  const local=regiao==='Outro local'?regiaoLivre.trim():regiao.trim()
- const podeSalvar=!!laudo.trim()&&(tipo==='Outro'?!!outro.trim():!temRegiao||!!local)
- const limpar=()=>{setEditId(null);setTipo('TC');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
+ const podeSalvar=!!tipo&&!!laudo.trim()&&(tipo==='Outro'?!!outro.trim():!temRegiao||!!local)
+ const limpar=()=>{setEditId(null);setTipo('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false);setData('');setLaudo('');setOutro('');setAberto(false)}
+ const editorRef=useFecharEdicaoAoRecolherP6(()=>{
+   limpar();setImportacaoAberta(false)
+ })
  const editar=(item:NonNullable<typeof s.examesImagem>[number])=>{
   setEditId(item.id);setAberto(true);setData(item.data||'');setLaudo(item.laudo||'');setOutro('')
   const contrastado=/\s*(?:·\s*)?com contraste$/i.test(item.tipo)
@@ -63,9 +67,9 @@ export function ExamesImagem({s,update,confirmarSalvamento,hoje}:SectionProps){
   limpar()
  }
  const exames=(s.examesImagem||[]).filter(x=>!!x.laudo?.trim()).slice().reverse()
- return <div data-p6-frame="none" className="space-y-3 p-2">
+ return <div ref={editorRef} data-p6-frame="none" className="space-y-3 p-2">
   <div className="p6-imagem-adicionar grid grid-cols-2 items-end gap-2">
-   <label className="min-w-0 text-sm font-semibold">Exame de imagem<select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="mt-1 h-14 w-full min-w-0 rounded border bg-background px-2">{TIPOS.map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className="min-w-0 text-sm font-semibold">Exame de imagem<select aria-label="Selecionar exame de imagem" value={tipo} onChange={e=>{setTipo(e.target.value as Modalidade);setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}} className="mt-1 h-14 w-full min-w-0 rounded border bg-background px-2"><option value="">Selecionar...</option>{TIPOS.map(x=><option key={x}>{x}</option>)}</select></label>
    <button type="button" aria-expanded={aberto} onClick={()=>{if(editId){setEditId(null);setData('');setLaudo('');setOutro('');setRegiao('');setRegiaoLivre('');setLado('');setContraste(false)}setAberto(true)}} className="h-14 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">+ Adicionar exame de imagem</button>
    <button data-p6-import type="button" aria-expanded={importacaoAberta} onClick={()=>setImportacaoAberta(v=>!v)} className="col-span-2 mx-auto h-11 rounded-md border border-primary px-4 text-sm font-semibold">Importar vários exames</button>
   </div>

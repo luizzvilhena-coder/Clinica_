@@ -7,6 +7,7 @@ import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
+import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X } from 'lucide-react'
 import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
@@ -166,6 +167,9 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
   const [sedAberto,setSedAberto]=useState<string>('')
+  const editorRef=useFecharEdicaoAoRecolherP6(()=>{
+    setDvaAberta('');setSedAberto('');setDvaSelecionada('');setSedSelecionado('')
+  })
   const neuroEscala=escalaNeurologica(s)
   const mlKg = hidroMlKg(s)
   const doseEv=s.hidroVia==='ambas'?s.hidroVenosaDoseMl||'':s.hidroVenosaDoseUnicaMl||''
@@ -228,12 +232,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
 
 
       <details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details></details>}
-      {part==="dva"&&<div data-p6-frame="none" className="p6-dva-selecao space-y-2 rounded-md border p6-pastel-red p-2">
+      {part==="dva"&&<div ref={editorRef} data-p6-frame="none" className="p6-dva-selecao space-y-2 rounded-md border p6-pastel-red p-2">
         <div className="p6-dva-controles-principais grid grid-cols-1 gap-2 items-start sm:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)] [&>*]:min-w-0">
           <YesNo label="Drogas Vasoativas (DVA)" pending={!s.confirmacoes?.dva} value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim,confirmacoes:{...s.confirmacoes,dva:true}} as any)}/>
           {s.dvaSim ? <div className="flex min-w-0 flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_145px] text-sm font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="p6-dva-seletor mt-1 h-12 w-full min-w-0 rounded border bg-background px-2 text-sm" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
-            <button type="button" disabled={!dvaSelecionada} className="p6-dva-adicionar h-12 shrink-0 rounded bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,dva:{...p.dva,[dvaSelecionada]:{...aplicarPadraoSeguro(dvaSelecionada,p.dva[dvaSelecionada]||{conc:'',vazao:''}),on:true}}}));setDvaAberta(dvaSelecionada)}}>+ Adicionar</button>
+            <button type="button" disabled={!dvaSelecionada} className="p6-dva-adicionar h-12 shrink-0 rounded bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,dva:{...p.dva,[dvaSelecionada]:{...aplicarPadraoSeguro(dvaSelecionada,p.dva[dvaSelecionada]||{conc:'',vazao:''}),on:true}}}));setDvaAberta(dvaSelecionada);setDvaSelecionada('')}}>+ Adicionar</button>
           </div> : <div className="min-w-0 space-y-2"><Checkbox checked={s.dvaStop??false} onChange={(dvaStop)=>set({dvaStop,dvaStopData:dvaStop?s.dvaStopData:''})}>STOP DVA?</Checkbox>{s.dvaStop&&<Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={(dvaStopData)=>set({dvaStopData})}/></Field>}</div>}
         </div>
         {s.dvaSim&&<div data-p6-frame="none" className="rounded-md border border-border p-2 space-y-2">
@@ -265,7 +269,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           <Grid><Field className="p6-dva-perfusion-field" label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field className="p6-dva-perfusion-field" label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
       </div>}
-      {part==="sedacao"&&<div className="p6-sedacao-painel space-y-2">
+      {part==="sedacao"&&<div ref={editorRef} className="p6-sedacao-painel space-y-2">
         <label className="flex flex-wrap items-center gap-2 p-0 text-xs font-semibold">Estado geral
           <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
@@ -307,7 +311,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           <strong className="text-xs">Sedoanalgesia · selecionar, preencher e confirmar</strong>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <select aria-label="Selecionar sedativo" className="p6-sedo-seletor min-h-14 min-w-0 rounded border bg-background p-2 text-sm" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
-            <button type="button" disabled={!sedSelecionado} className="p6-sedo-adicionar min-h-14 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado)}}>+ Adicionar</button>
+            <button type="button" disabled={!sedSelecionado} className="p6-sedo-adicionar min-h-14 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado);setSedSelecionado('')}}>+ Adicionar</button>
           </div>
           <div className="p6-sedo-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
             const sed=s.sedo[f.k]

@@ -202,7 +202,8 @@ export function YesNo({
   actions?: ReactNode
   inline?: boolean
 }) {
-  const [detailsOpen, setDetailsOpen] = useState(true)
+  // Dados já preenchidos começam fechados, até abertura explícita.
+  const [detailsOpen, setDetailsOpen] = useState(false)
   return (
     <div data-p6-frame="none" className={inline?"flex flex-row items-end gap-2 rounded-md border border-border/60 p-2 [&>*]:min-w-0":"flex flex-col gap-2 rounded-md border border-border/60 p-2"}>
       <div className="flex flex-wrap items-end gap-2">

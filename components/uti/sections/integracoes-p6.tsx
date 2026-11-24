@@ -1,6 +1,7 @@
 'use client'
 import { dispositivosLegadosBundle } from '@/lib/bundle-uti'
 import { useState } from 'react'
+import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
 import { calcTfg, diffDays } from '@/lib/uti'
@@ -57,20 +58,23 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false,atbDir
 
  const x:Extra=s.p6Integracoes||{}
  const patch=(p:Partial<Extra>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,...p}}))
-  const [grupo,setGrupo]=useState('Cateteres e acessos vasculares')
- const [nome,setNome]=useState('CVC')
+  const [grupo,setGrupo]=useState('')
+ const [nome,setNome]=useState('')
  const [expandido,setExpandido]=useState('')
+ const dispositivosRef=useFecharEdicaoAoRecolherP6(()=>{
+   setExpandido('');setGrupo('');setNome('')
+ })
  const [textoImportado,setTextoImportado]=useState('')
  const [revisaoImportada,setRevisaoImportada]=useState<Registro[]>([])
  const registros=x.dispositivos||[]
  const ativos=registros.filter(r=>!r.retirado)
  const atualizar=(id:string,p:Partial<Registro>)=>patch({dispositivos:registros.map(r=>r.id===id?{...r,...p}:r)})
- const inserir=()=>{const id=Date.now().toString()+Math.random().toString(36).slice(2);patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}]});setExpandido(id);if(nome==='SVD')patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}],viaUrinaria:'SVD'})}
+ const inserir=()=>{if(!nome)return;const id=Date.now().toString()+Math.random().toString(36).slice(2);patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}]});setExpandido(id);if(nome==='SVD')patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}],viaUrinaria:'SVD'})}
  const svd=s.svdSim||ativos.some(r=>r.nome==='SVD')
  const vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome):[]
  return <div className="space-y-2 text-xs">
-  {(part==='all'||part==='dispositivos')&&<div data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
+  {(part==='all'||part==='dispositivos')&&<div ref={dispositivosRef} data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
   {dispositivosLegadosBundle(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{dispositivosLegadosBundle(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=dispositivosLegadosBundle(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
   <details className="p6-importar-dispositivos mt-2 rounded border p-1">
    <summary data-p6-import className="cursor-pointer font-semibold">Importar dispositivos</summary>
@@ -93,9 +97,9 @@ export function IntegracoesP6({s,set,update,hoje,part='all',simples=false,atbDir
    }}>Confirmar dispositivos revisados</button>}
   </details>
   <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
- <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome(grupos[v]?.[0]||'')}}/>
-  <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupos[grupo]} onChange={setNome}/>
-  <button type="button" className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground sm:col-span-1" onClick={inserir}>+ Adicionar</button>
+ <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome('')}}/>
+  <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupos[grupo]||[]} onChange={setNome}/>
+  <button type="button" disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir}>+ Adicionar</button>
  </div>
   <div className="p6-dispositivos-grade">{Object.keys(grupos).map(categoria=>{const itens=registros.filter(r=>categoriaDoRegistro(r.nome)===categoria);return itens.length?<div key={categoria} className="p6-dispositivos-categoria mt-3"><div className="p6-dispositivos-categoria-titulo mb-1 text-xs font-bold text-primary">{categoria} · {itens.length}</div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{itens.map(r=><div key={r.id} style={{order:registros.indexOf(r)}} className={`p6-dispositivo-item min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'col-span-full ring-2 ring-primary/25':''}`}>
  <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-2.5 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><IconeDispositivo nome={r.nome}/><span className="min-w-0 flex-1"><strong className="block truncate text-sm font-bold">{r.nome}</strong><span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.retirado?'Retirado':[r.local,r.data].filter(Boolean).join(' · ')||'Em uso · toque para editar'}</span></span><span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground">{expandido===r.id?'⌃':'⌄'}</span></button>

@@ -2,7 +2,8 @@ import {PendenciaTexto} from '../pendencia-texto'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {ImportarRegistrosP6} from './importar-registros-p6'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import {
   HEMODERIVADOS,
   ESPECIALIDADES,
@@ -46,20 +47,15 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje}
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
   const avaliacoesRaw=(s as LeitoState&{avaliacoesEspecialistasP6?:Array<{id:string;especialidade:string;data:string;conduta:string;solicitacao?:string;origem?:'importacao-prontuario';importacaoId?:string}>}).avaliacoesEspecialistasP6
   const avaliacoes=Array.isArray(avaliacoesRaw)?avaliacoesRaw:[]
-  const importacoesProcessadas=useRef(new Set<string>())
-  useEffect(()=>{
-    const novas=avaliacoes.filter(item=>item.origem==='importacao-prontuario'&&item.importacaoId&&!importacoesProcessadas.current.has(item.importacaoId))
-    if(!novas.length||edit)return
-    const item=novas[novas.length-1]
-    importacoesProcessadas.current.add(item.importacaoId!)
-    setEsp(item.especialidade)
-    setEdit({id:item.id,especialidade:item.especialidade})
-    setRascunho({data:item.data||'',conduta:item.conduta||'',solicitacao:item.solicitacao||''})
-  },[avaliacoes,edit])
+  // O importador salva o parecer na lista, mas nunca abre um parecer antigo
+  // automaticamente para editar.
+  const editorRef=useFecharEdicaoAoRecolherP6(()=>{
+    setEdit(null);setEsp('');setRascunho({data:'',conduta:'',solicitacao:''})
+  })
   const abrirNova=()=>{if(!esp)return;setEdit({id:`p6-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,especialidade:esp});setRascunho({data:'',conduta:'',solicitacao:''})}
   const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean})=>{setEsp(registro.especialidade);setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
   return <Section index={6} title={TITULO_ESPECIALISTAS_P6}>
-    <div className="space-y-2 rounded-md border border-border p-2 text-xs">
+    <div ref={editorRef} className="space-y-2 rounded-md border border-border p-2 text-xs">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <select className="min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}><option value="">Selecionar...</option>{lista.map(e=><option key={e}>{e}</option>)}</select>
         <button type="button" disabled={!esp} className="rounded bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-40" onClick={abrirNova}>+ Adicionar</button>
