@@ -11,7 +11,7 @@ export function ResumoGasometria({ s, className }: { s: LeitoState; className?: 
   </section>
 }
 
-export function ResumoSuportes({ s }: { s: LeitoState }) {
+export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?: boolean }) {
   const via = s.o2Interface === 'iot' ? 'IOT' : s.o2Interface === 'tqt' ? 'TQT' : s.o2Interface
   const vm = s.o2Sim && (s.o2Interface === 'iot' || (s.o2Interface === 'tqt' && s.vmAcoplado))
   const oxigenio = s.o2Sim
@@ -58,8 +58,8 @@ export function ResumoSuportes({ s }: { s: LeitoState }) {
     ['Sedação e avaliação neurológica', neurologia],
     ['Cateteres e dispositivos', dispositivos.join(' · ')],
   ]
-  return <section aria-label="Suportes intensivos" className="p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2">
-    <h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>
+  return <section aria-label="Suportes intensivos" className={compacto?'p6-resumo-card p6-suportes-intensivos rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4':'p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2'}>
+    {compacto?<b className="mb-1 block text-[10px] lg:text-sm uppercase text-primary">Suportes intensivos</b>:<h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>}
     <dl className="grid min-w-0 grid-cols-2 gap-1.5">
       {itens.map(([rotulo, valor]) => <div key={rotulo} className="min-w-0 rounded border px-2 py-1">
         <dt className="p6-suporte-rotulo text-sm font-extrabold leading-snug">{rotulo}</dt>
