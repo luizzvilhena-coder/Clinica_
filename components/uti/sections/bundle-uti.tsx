@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
 import { Clock, ArrowRight, Activity, Brain, CheckCheck, ChevronDown, ClipboardCheck, Droplets, HeartPulse, ShieldCheck, Users, Wind, GitFork, Pill, BedDouble } from 'lucide-react'
-import { ITENS_BUNDLE, observarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, prazoDispositivo, resumoGlicemia, calcularInsulina, volumeGlicose, numeroBundle, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
+import { ITENS_BUNDLE, observarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, previasBundleUti, prazoDispositivo, resumoGlicemia, calcularInsulina, volumeGlicose, numeroBundle, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 import { Field, Grid, TextInput, SelectInput, TextArea, Checkbox, Alert, Result } from '../form'
 import type { SectionProps } from '../types'
@@ -31,8 +31,17 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',t
  const checar=(id:ItemBundle,status:StatusBundle,observacao?:string)=>mudarPlantao(p=>({...p,checagens:{...p.checagens,[id]:{status,observacao:observacao??p.checagens?.[id]?.observacao??'',avaliadoEm:new Date().toISOString(),profissional}}}))
  const campo=(label:string,key:string,options?:string[])=> <Field label={label}>{options?<SelectInput aria-label={label} placeholder="Selecionar" value={dados[key]||''} onChange={v=>dado(key,v)} options={options}/>:<TextInput aria-label={label} value={dados[key]||''} onChange={v=>dado(key,v)}/>}</Field>
  const checagem=(id:ItemBundle)=>{const c=plantao.checagens?.[id];return <details className="p6-bundle-checagem"><summary>Avaliação neste plantão{c&&<> · {opcoesStatus.find(o=>o.value===c.status)?.label}</>}</summary><div className="space-y-2 p-2"><Field label="Avaliação neste plantão"><SelectInput aria-label={'Checagem '+ITENS_BUNDLE.find(([key])=>key===id)?.[1]} value={c?.status||'pendente'} options={opcoesStatus} onChange={v=>checar(id,v as StatusBundle)}/></Field><Field label={c?.status==='contraindicado'||c?.status==='nao-indicado'?'Justificativa':'Observação / pendência'}><TextArea compact value={c?.observacao||''} onChange={v=>checar(id,c?.status||'pendente',v)}/></Field>{c?.avaliadoEm&&<p className="text-xs text-muted-foreground">Avaliado por {c.profissional||'profissional não identificado'} · {new Date(c.avaliadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'})}</p>}</div></details>}
- const cartao=(id:ItemBundle,Icon:typeof Activity,children:ReactNode,previa?:string)=><details key={id} data-topico-leito="true" data-mobile-grupo="bundle" data-posicao-topico="95" id={`leito-${numero}-topico-${id}`} onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)onExpandir(true)}}><summary><span className="p6-topic-topline"><Icon aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-primary"/><span className="p6-topic-label">{(id==='21'?'Antibióticos':ITENS_BUNDLE.find(([key])=>key===id)?.[1])}{previa&&<span data-p6-previa-copiavel className="p6-previa-compacta"><span>{previa}</span></span>}</span></span><ChevronDown aria-hidden="true" className="p6-subtopico-seta size-4"/></summary><div className="p6-bundle-conteudo space-y-2 px-1 py-2">{children}{checagem(id)}</div></details>
+ const cartao=(id:ItemBundle,Icon:typeof Activity,children:ReactNode,_previa?:string)=><details key={id} data-topico-leito="true" data-mobile-grupo="bundle" data-p6-bundle-card="true" data-posicao-topico="95" id={`leito-${numero}-topico-${id}`} onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)onExpandir(true)}}><summary><span className="p6-topic-topline"><Icon aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-primary"/><span className="p6-topic-label">{(id==='21'?'Antibióticos':ITENS_BUNDLE.find(([key])=>key===id)?.[1])}
+ {(id==='9'||!!previas[id]?.length)&&<span data-p6-previa-copiavel className="p6-previa-compacta p6-bundle-previas">
+  {id==='9'?<>
+    <span>TEV <strong data-p6-profilaxia-sinal={s.tevSim?'sim':'nao'}>{s.tevSim?'✓':'✕'}</strong></span>
+    <span>LAMG <strong data-p6-profilaxia-sinal={s.lamgSim?'sim':'nao'}>{s.lamgSim?'✓':'✕'}</strong></span>
+   </>:(previas[id]||[]).map((texto,i)=><span key={id+':'+i}>{texto}</span>)}
+ </span>}</span></span>
+ {(pendentes.includes(ITENS_BUNDLE.find(([key])=>key===id)?.[1]||'')||(id==='21'&&pendentes.includes('Revisão de antibióticos')))&&<span aria-label="Avaliação pendente" title="Avaliação pendente" className="p6-bundle-alerta p6-bundle-pendente">!</span>}
+ <ChevronDown aria-hidden="true" className="p6-subtopico-seta size-4"/></summary><div className="p6-bundle-conteudo space-y-2 px-1 py-2">{children}{checagem(id)}</div></details>
  const pendentes=pendenciasBundle(s,chave),vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
+ const previas=previasBundleUti(s,chave)
  const cam=(s.camIcu||[]).slice().reverse().find(r=>r.data===hoje&&r.turno===turno)
  const familia=b.contatos?.[plantao.contatoId||'']
  const contatoVazio=(id:string):ContatoBundle=>({id,plantao:chave,atualizadoEm:new Date().toISOString(),profissional,status:'Pendente',nome:'',vinculo:'',forma:'',horario:'',resumo:'',pendencias:'',motivo:''})

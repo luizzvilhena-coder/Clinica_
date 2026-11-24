@@ -52,6 +52,47 @@ export function pendenciasBundle(s:LeitoState,chave:string){
  }).map(([,nome])=>nome)
 }
 
+
+/** Compact previews from recorded information only; never mark a shift as checked. */
+export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemBundle,string[]>>{
+ const plantao=s.bundleUtiP6?.plantoes?.[chave],dados=plantao?.dados||{},x=s.p6Integracoes||{}
+ const clean=(v:unknown)=>String(v??'').trim()
+ const list=(v:(string|undefined)[])=>v.filter((t):t is string=>!!t?.trim())
+ const date=(v?:string)=>clean(v).replace(/^(\d{4})-(\d{2})-(\d{2}).*$/,'$3/$2').replace(/^(\d{1,2})[/.](\d{1,2})[/.]\d{4}$/,'$1/$2')
+ const dieta=clean(s.dietaVia)?['Dieta: '+clean(s.dietaVia),clean(s.dietaTipo),clean(s.dietaVazao)?clean(s.dietaVazao)+' mL/h':''].filter(Boolean).join(' · '):''
+ const ven=(sol?:string,vol?:string,vaz?:string)=>clean(sol)||clean(vol)||clean(vaz)?['Hidratação EV',clean(sol),clean(vol)?clean(vol)+' mL/24h':clean(vaz)?clean(vaz)+' mL/h':''].filter(Boolean).join(' · '):''
+ const oral=(sol?:string,dose?:string,intervalo?:string)=>clean(sol)||clean(dose)||clean(intervalo)?['Hidratação oral/gavagem',clean(sol),clean(dose)?clean(dose)+' mL':'',clean(intervalo)?'a cada '+clean(intervalo)+'h':''].filter(Boolean).join(' · '):''
+ const hidr=s.hidroVia==='ambas'?[ven(s.hidroVenosaSol,s.hidroVenosaVol,s.hidroVenosaMlH),oral(s.hidroOralSol,s.hidroOralDoseMl,s.hidroOralIntervaloH)]:
+  s.hidroVia==='venosa'?[ven(s.hidroSol,s.hidroVol,s.hidroMlH)]:
+  s.hidroVia==='oral_gavagem'?[oral(s.hidroSol,s.hidroDoseMl,s.hidroIntervaloH)]:[]
+ const sedNome:Record<string,string>={propofol:'Propofol',midazolam:'Midazolam',fentanil:'Fentanil',precedex:'Precedex',ketamina:'Cetamina',morfina:'Morfina',dipirona:'Dipirona',tramadol:'Tramadol'}
+ const sed=Object.entries(s.sedo||{}).filter(([,v])=>v?.on).map(([k])=>sedNome[k]||k)
+ const revisao=clean(x.revisaoSedacao)
+ const cam=(s.camIcu||[]).filter(c=>c.data===chave.split(':')[0]&&c.turno===chave.split(':').slice(1).join(':')&&c.resultado!=='Pendente').at(-1)
+ const dispositivos=[...(x.dispositivos||[]).filter(d=>!d.retirado&&!!d.nome?.trim()),...dispositivosLegadosBundle(s)]
+ const dispositPreview=[...new Set(dispositivos.map(d=>[clean(d.nome),date(d.data)].filter(Boolean).join(' · ')).filter(Boolean))]
+ const glic=resumoGlicemia(s)
+ const valorGlic=clean(dados.glicemiaAtual)||clean(glic.ultima?.valor)||clean((s as LeitoState&{glicemiaValor?:string}).glicemiaValor)
+ const sessaoG=s.bundleUtiP6?.glicemico?.sessoes?.[s.bundleUtiP6?.glicemico?.sessaoAtiva||'']
+ const sessaoAtiva=!!sessaoG&&!sessaoG.encerradaEm&&Object.keys(sessaoG.registros||{}).length>0
+ const contato=s.bundleUtiP6?.contatos?.[plantao?.contatoId||'']
+ const familia=contato?.status&&contato.status!=='Pendente'?[clean(contato.status)==='Realizada'?'Comunicação realizada':clean(contato.status),clean(contato.forma),clean(contato.horario)].filter(Boolean).join(' · '):''
+ return {
+  '6':list([dieta,...hidr,clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
+  'bundle-dor':list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
+  'bundle-tre':list([x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre)].filter(Boolean).join(' · '):'']),
+  'bundle-delirium':cam?.resultado?['CAM-ICU '+cam.resultado]:[],
+  '9':[],
+  'bundle-mobilizacao':list([clean(dados.imsAtual)?'IMS atual '+dados.imsAtual:'',clean(dados.imsAlvo)?'IMS alvo '+dados.imsAlvo:'']),
+  'bundle-dispositivos':dispositPreview,
+  '21':s.atbSim?(s.atbs||[]).filter(a=>a.nome?.trim()).map(a=>[clean(a.nome).split(' — ')[0],clean(a.data)?'D1 '+date(a.data):''].filter(Boolean).join(' · ')):[],
+  'bundle-atb':[],
+  'bundle-glicemia':list([numeroBundle(valorGlic)>0?'Glicemia '+valorGlic+' mg/dL':'',sessaoAtiva?'Protocolo glicêmico em uso':clean(dados.protocoloInsulina)?'Protocolo definido':'']),
+  'bundle-cabeceira':list([clean(s.cabeceiraGraus)?'Cabeceira '+s.cabeceiraGraus+'°':'',clean(dados.cabeceiraAlvo)?'Alvo '+dados.cabeceiraAlvo+'°':'']),
+  'bundle-familia':familia?[familia]:[]
+ }
+}
+
 export function dispositivosLegadosBundle(s:LeitoState){
  const integrados=s.p6Integracoes?.dispositivos||[]
  const candidatos=[s.cvcSim?{nome:'CVC',data:s.cvcImplante,local:s.cvcTxt}:null,s.svdSim?{nome:'SVD',data:s.svdImplante,local:''}:null,s.sngSim?{nome:'SNG',data:s.sngImplante,local:''}:null]
