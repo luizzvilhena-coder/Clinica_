@@ -29,7 +29,7 @@ function podeFocar(alvo: HTMLElement) {
   return true
 }
 
-export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | null, incluirCampos = true) {
+export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | null, incluirCampos = true, incluirCamposBundle = false) {
   const grade = leito.querySelector<HTMLElement>('.p6-topics-grid')
   const alvos = new Set<HTMLElement>()
   const adicionar = (alvo: HTMLElement | null) => {
@@ -39,7 +39,7 @@ export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | nu
     const titulo=cartao.querySelector<HTMLElement>(':scope > summary')
     if(!titulo || !podeFocar(titulo))return
     alvos.add(titulo)
-    if (incluirCampos && cartao.hasAttribute('open')) {
+    if ((incluirCampos || (incluirCamposBundle && cartao.matches('[data-p6-bundle-card="true"]'))) && cartao.hasAttribute('open')) {
       cartao.querySelectorAll<HTMLElement>(CONTROLES).forEach(adicionar)
     }
   }
@@ -105,7 +105,8 @@ export function criarLeitorNavegacao() {
       if(observer?.takeRecords().length)invalidar()
       if(pesquisaAnterior!==pesquisa){pesquisaAnterior=pesquisa;invalidar()}
       if(itens?.some(item=>!item.isConnected||!podeFocar(item)))invalidar()
-      if(!itens)itens=alvosTecladoLeito(leito,pesquisa,false)
+      // Preserve title-only navigation elsewhere; traverse all visible controls in open Bundle cards.
+      if(!itens)itens=alvosTecladoLeito(leito,pesquisa,false,true)
       return itens
     },
     limpar() {
