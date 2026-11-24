@@ -2921,3 +2921,56 @@ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] 
  border-color:var(--p6-bundle-blue-border)!important;
  color:var(--p6-bundle-blue-text)!important;
 }
+
+/* Override the shared important card palette inside its cascade layer.
+   Tablet/desktop previews sit beside the name, without making cards taller. */
+@layer p6-interface {
+ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary,
+ html body .p6-bundle .p6-bundle-conteudo details > summary{
+  background:var(--p6-bundle-card-blue)!important;
+  border-color:var(--p6-bundle-blue-border)!important;
+  color:var(--p6-bundle-blue-text)!important;
+ }
+ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-bundle-previas{
+  font-size:.83em!important;font-weight:400!important;
+ }
+ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-bundle-previas > span{
+  background:var(--p6-bundle-preview-blue)!important;
+  border-color:var(--p6-bundle-blue-border)!important;
+  color:var(--p6-bundle-blue-text)!important;
+  font-size:inherit!important;font-weight:400!important;
+ }
+ html body .p6-bundle .p6-bundle-previas [data-p6-profilaxia-sinal="sim"]{color:#15803d!important;font-weight:900!important}
+ html body .p6-bundle .p6-bundle-previas [data-p6-profilaxia-sinal="nao"]{color:#dc2626!important;font-weight:900!important}
+ html body .dark .p6-bundle .p6-bundle-previas [data-p6-profilaxia-sinal="sim"],html.dark body .p6-bundle .p6-bundle-previas [data-p6-profilaxia-sinal="sim"]{color:#4ade80!important}
+ html body .dark .p6-bundle .p6-bundle-previas [data-p6-profilaxia-sinal="nao"],html.dark body .p6-bundle .p6-bundle-previas [data-p6-profilaxia-sinal="nao"]{color:#f87171!important}
+ @media(min-width:768px){
+  html body .p6-bundle > .p6-grupo-subtopicos{
+   grid-template-columns:minmax(0,1fr)!important;
+   min-width:0;max-width:100%;
+  }
+  html body .p6-bundle > .p6-grupo-subtopicos > details[data-p6-bundle-card="true"]{
+   grid-column:1/-1!important;min-width:0;max-width:100%;width:100%;
+  }
+  html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary{
+   display:flex!important;align-items:center!important;gap:.35rem;min-width:0;
+  }
+  html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-topic-topline{
+   display:flex!important;flex:1 1 0%;min-width:0;align-items:center;
+   justify-content:flex-start!important;text-align:left!important;
+  }
+  html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-topic-label{
+   display:flex!important;align-items:center;flex:1 1 0%;min-width:0;gap:.75rem;
+  }
+  html body .p6-bundle .p6-bundle-card-nome{
+   flex:0 1 auto;max-width:70%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-bundle-previas{
+   display:flex!important;flex:1 1 0%;flex-wrap:nowrap!important;align-items:center;min-width:0;
+   margin:0!important;gap:.35rem!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+  }
+  html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-bundle-previas > span{
+   flex:0 0 auto;max-width:none;white-space:nowrap!important;overflow-wrap:normal!important;
+  }
+ }
+}
