@@ -60,7 +60,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean): Item[] {
   ]
 }
 
-const COM_PREVIA = new Set(['6', '8', '9', '21', '11', '17', '12', '13', 'bundle-cabeceira', 'bundle-glicemia', 'bundle-mobilizacao'])
+const COM_PREVIA = new Set(['2', '3', '4', '6', '8', '9', '21', '11', '17', '12', '13', 'bundle-cabeceira', 'bundle-glicemia', 'bundle-mobilizacao'])
 
 export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alternarGrupo }: {
   itens: Item[]

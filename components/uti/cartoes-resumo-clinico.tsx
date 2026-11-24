@@ -12,44 +12,61 @@ export function ResumoGasometria({ s, className }: { s: LeitoState; className?: 
   </section>
 }
 
+// Uma única apresentação para o resumo lateral, o resumo dos leitos e as prévias.
+function textoInfusao(nome:string,vazao?:string,dose?:string){
+ const valor=vazao?.trim()
+ return [nome,valor?(/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor):'',dose].filter(Boolean).join(' · ')
+}
+export function previasDvaComDose(s:LeitoState){
+ if(s.dvaStop&&!s.dvaSim)return []
+ return DVAS.filter(droga=>infusaoAtiva(s.dva?.[droga.k])).map(droga=>{
+  const registro=s.dva[droga.k]
+  const dose=doseDva(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
+  const calculada=dose!==null&&Number.isFinite(dose)?dose.toFixed(droga.k==='vasopressina'?3:2).replace('.',',')+' '+unidadeDoseDva(droga.k):undefined
+  return textoInfusao(droga.n,registro.vazao,calculada)
+ })
+}
+export function previasSedoComDose(s:LeitoState){
+ if(!s.sedoSim)return []
+ return SEDATIVOS.filter(droga=>s.sedo?.[droga.k]?.on).map(droga=>{
+  const registro=s.sedo[droga.k],cfg=referenciaSedo(droga.k)
+  const dose=doseSedo(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
+  const calculada=cfg&&dose!==null&&Number.isFinite(dose)?dose.toFixed(3).replace('.',',')+' '+cfg.unit:undefined
+  return textoInfusao(droga.n,registro.vazao,calculada)
+ })
+}
+type ParametrosVM=NonNullable<LeitoState['vmParametrosP6']>
+function listarParametrosVM(parametros?:ParametrosVM){
+ const campos:[keyof ParametrosVM,string,string][]=[
+  ['fio2','FiO₂','%'],['peep','PEEP','cmH₂O'],['pressaoSuporte','PS','cmH₂O'],
+  ['pressaoInspiratoria','Pinsp','cmH₂O'],['frequencia','FR','irpm'],
+  ['volumeCorrente','VC','mL'],['volumeMinuto','VM','L/min'],
+  ['pressaoPico','PIP','cmH₂O'],['pressaoPlato','Pplat','cmH₂O'],['relacaoIE','I:E','']
+ ]
+ return campos.flatMap(([chave,rotulo,unidade])=>{
+  const valor=String(parametros?.[chave]??'').trim()
+  return valor?[rotulo+' '+valor+(unidade&&!valor.endsWith(unidade)?(unidade==='%'?'':' ')+unidade:'')]:[]
+ })
+}
+export function previaSuporteVentilatorio(s:LeitoState){
+ const via=s.o2Interface==='iot'?'IOT':s.o2Interface==='tqt'?'TQT':s.o2Interface
+ if(!s.o2Sim)return [s.o2Interface==='tqt'?'TQT':'',s.confirmacoes?.o2||s.o2Interface==='tqt'?'Ar ambiente':''].filter(Boolean).join(' · ')
+ const vm=s.o2Interface==='iot'||(s.o2Interface==='tqt'&&s.vmAcoplado)
+ if(!vm)return [via||'O₂ suplementar',s.o2Litros?.trim()&&s.o2Litros+' L/min',s.o2FiO2?.trim()&&'FiO₂ '+s.o2FiO2.replace(/%$/,'')+'%'].filter(Boolean).join(' · ')
+ const atuais=listarParametrosVM(s.vmParametrosP6)
+ const ultimo=(s.vmHistoricoP6||[]).slice().sort((a,b)=>(b.criadoEm??Date.parse(b.data))-(a.criadoEm??Date.parse(a.data)))[0]
+ // Nunca misturar parâmetros de duas configurações ou apresentar histórico como atual.
+ if(!atuais.length&&!s.vmParams?.trim()&&ultimo){
+  const data=ultimo.data?.slice(0,10).split('-').reverse().join('/')
+  return [via,'VM','Último registro salvo '+[data,ultimo.hora].filter(Boolean).join(' '),ultimo.modo,...listarParametrosVM(ultimo.parametros),ultimo.observacoes].filter(Boolean).join(' · ')
+ }
+ return [via,'VM',s.vmModo,...atuais,s.vmParams?.trim()].filter(Boolean).join(' · ')
+}
+
 export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?: boolean }) {
-  const via = s.o2Interface === 'iot' ? 'IOT' : s.o2Interface === 'tqt' ? 'TQT' : s.o2Interface
-  const vm = s.o2Sim && (s.o2Interface === 'iot' || (s.o2Interface === 'tqt' && s.vmAcoplado))
-  const oxigenio = s.o2Sim
-    ? [via || 'O₂ suplementar', vm ? ['VM', s.vmModo].filter(Boolean).join(' ') : s.o2Litros?.trim() && s.o2Litros + ' L/min'].filter(Boolean).join(' + ')
-    : [s.o2Interface === 'tqt' && 'TQT', (s.confirmacoes?.o2 || s.o2Interface === 'tqt') && 'Ar ambiente'].filter(Boolean).join(' · ')
-  const parametros=s.vmParametrosP6
-  const parametrosVM=vm?[
-    parametros?.fio2?.trim()&&`FiO₂ ${parametros.fio2}${parametros.fio2.includes('%')?'':'%'}`,
-    parametros?.peep?.trim()&&`PEEP ${parametros.peep}`,
-    parametros?.pressaoSuporte?.trim()&&`PS ${parametros.pressaoSuporte}`,
-    parametros?.pressaoInspiratoria?.trim()&&`Pinsp ${parametros.pressaoInspiratoria}`,
-    parametros?.pressaoPico?.trim()&&`PIP ${parametros.pressaoPico}`,
-    parametros?.pressaoPlato?.trim()&&`Pplat ${parametros.pressaoPlato}`,
-    parametros?.frequencia?.trim()&&`FR ${parametros.frequencia}`,
-    parametros?.volumeCorrente?.trim()&&`VC ${parametros.volumeCorrente} mL`,
-    parametros?.relacaoIE?.trim()&&`I:E ${parametros.relacaoIE}`,
-    parametros?.volumeMinuto?.trim()&&`VM ${parametros.volumeMinuto} L/min`,
-    s.vmParams?.trim(),
-  ].filter(Boolean).join(' · '):''
-  // Espelha as doses reais dos editores, sem inferir concentração ou usar dose-alvo.
-  const infusao=(nome:string,vazao?:string,dose?:string)=>{
-    const valor=vazao?.trim()
-    return [nome,valor?(/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor):'',dose].filter(Boolean).join(' · ')
-  }
-  const drogas = s.dvaStop && !s.dvaSim ? [] : DVAS.filter(droga => infusaoAtiva(s.dva?.[droga.k])).map(droga => {
-    const registro=s.dva[droga.k]
-    const dose=doseDva(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
-    const calculada=dose!==null&&Number.isFinite(dose)?dose.toFixed(droga.k==='vasopressina'?3:2)+' '+unidadeDoseDva(droga.k):undefined
-    return infusao(droga.n,registro.vazao,calculada)
-  })
-  const sedativos = s.sedoSim ? SEDATIVOS.filter(droga => s.sedo?.[droga.k]?.on).map(droga => {
-    const registro=s.sedo[droga.k]
-    const cfg=referenciaSedo(droga.k)
-    const dose=doseSedo(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
-    const calculada=cfg&&dose!==null&&Number.isFinite(dose)?dose.toFixed(3)+' '+cfg.unit:undefined
-    return infusao(droga.n,registro.vazao,calculada)
-  }) : []
+  const oxigenio=previaSuporteVentilatorio(s)
+  const drogas=previasDvaComDose(s)
+  const sedativos=previasSedoComDose(s)
   const glasgow = glasgowTotal(s)
   const neurologia = [
     ...sedativos,
@@ -69,7 +86,7 @@ export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?
     ].filter(nome => typeof nome === 'string' && !nomesRegistrados.has(nome.trim().toLowerCase())),
   ].filter(Boolean))]
   const itens = [
-    ['Suporte de O₂ e ventilatório', [oxigenio,parametrosVM].filter(Boolean).join(' · ')],
+    ['Suporte de O₂ e ventilatório', oxigenio],
     ['Drogas vasoativas', drogas.join(' · ') || (s.dvaStop ? 'DVA suspensas' : s.confirmacoes?.dva && !s.dvaSim ? 'Sem DVA' : '')],
     ['Sedação e avaliação neurológica', neurologia],
     ['Cateteres e dispositivos', dispositivos.join(' · ')],

@@ -6,7 +6,7 @@ import { AvisosGlicemicos } from './protocolo-glicemico'
 import {ApagarLeitosButton} from './apagar-leitos-button'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
-import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
+import { ResumoGasometria, ResumoSuportes, previasDvaComDose, previasSedoComDose, previaSuporteVentilatorio } from './cartoes-resumo-clinico'
 import { ColunasResumoAdaptaveis } from './colunas-resumo-adaptaveis'
 import { NavegacaoTopicos, topicosLaterais } from './navegacao-topicos'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
@@ -262,10 +262,10 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
  if(id==='3'){
   const glasgow=glasgowTotal(s)
   if(setor==='Enfermaria')return glasgow!==null?[{label:s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]:[]
-  const ativas=s.sedoSim?SEDATIVOS.filter(x=>!!s.sedo?.[x.k]?.on).map(x=>({label:x.n,kind:'sedacao' as const})):[]
+  const ativas=previasSedoComDose(s).map(label=>({label,kind:'sedacao' as const}))
   return [...ativas,...(s.rass?[{label:`RASS ${s.rass}`,kind:'sedacao' as const}]:[]),...(glasgow!==null?[{label:s.glasgowVerbal==='T'?`Glasgow ${glasgow}T`:`Glasgow ${glasgow}/15`,kind:'sedacao' as const}]:[])]
  }
- if(id==='4')return DVAS.filter(x=>infusaoAtiva(s.dva?.[x.k])).map(x=>({label:x.n,kind:'dva' as const}))
+ if(id==='4')return previasDvaComDose(s).map(label=>({label,kind:'dva' as const}))
  if(id==='5'){
   const integrados=(s.p6Integracoes?.dispositivos||[]).filter(item=>!item.retirado&&!!item.nome?.trim())
   const contagem=new Map<string,number>()
@@ -286,11 +286,8 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   return itens.map(label=>({label,kind:'dispositivos' as const}))
  }
   if(id==='2'){
-  if(!s.o2Sim)return [{label:s.o2Interface==='tqt'?'Traqueostomia':'Ar ambiente',kind:'oxigenio' as const}]
-  const via=s.o2Interface==='iot'?'TOT':s.o2Interface==='tqt'?'TQT':s.o2Interface||'O₂ suplementar'
-  const vm=s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado
-  const label=vm?`Ventilação mecânica · ${via}${s.vmModo?.trim()?' · '+s.vmModo.trim():''}`:s.o2Interface==='tqt'?`Traqueostomia · suporte de O₂${s.o2Litros?.trim()?' · '+s.o2Litros+' L/min':''}`:s.o2Litros?.trim()&&['MNR','Cateter Nasal','Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?`${via} · suporte de O₂ · ${s.o2Litros} L/min${s.o2FiO2&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)?` · FiO₂ ${s.o2FiO2}%`:''}`:via
-  return [{label,kind:'oxigenio' as const}]
+  const label=previaSuporteVentilatorio(s)
+  return label?[{label,kind:'oxigenio' as const}]:[]
  }
  if(id==='6')return previaDieta(s).map(label=>({label,kind:'dieta' as const}))
  if(id==='9')return previaProfilaxias(s).map(label=>({label,kind:label.endsWith('+')?'profilaxiaSim' as const:'profilaxiaNao' as const}))
