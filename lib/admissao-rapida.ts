@@ -250,10 +250,18 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
   if(dataDaNota)ano=Number(dataISO(dataDaNota[0],ano).slice(0,4))||ano
   const notaTemCabecalho=Boolean(tituloDaNota&&dataDaNota&&!tituloDaNota[0].includes(':'))
   let secaoAnterior=''
+  let dentroPrescricao=false
   const cabecalhos=linhas.map(m=>{
     if(m===tituloDaNota&&notaTemCabecalho)return null
     const l=lerCabecalho(m[0],ano)
     if(l?.destino==='parecer'&&secaoAnterior==='exameFisicoP6'&&/^(?:neuro|cardio)$/.test(norm(l.titulo))&&!l.data)return null
+    const tituloPrescricao=l?.destino==='semDestino'&&/^(?:prescricao(?: medica| atual)?|prescricoes|medicacoes)$/.test(norm(l.titulo))
+    if(tituloPrescricao)dentroPrescricao=true
+    else if(dentroPrescricao&&l&&['dietaVia','atbAtualP6','grupo-dispositivos'].includes(l.destino)){
+      // Dentro de uma PRESCRIÇÃO, DIETA: e ATB ATUAL: são ordens, não cabeçalhos
+      // clínicos independentes. Sua posição é livre e não interrompe o bloco.
+      return null
+    }else if(l)dentroPrescricao=false
     if(l)secaoAnterior=l.destino
     return l?{...l,inicio:m.index,aposLinha:m.index+m[0].length}:null
   }).filter(x=>x!==null)

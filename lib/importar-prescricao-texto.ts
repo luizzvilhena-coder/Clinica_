@@ -9,9 +9,14 @@ const nomes=[...MEDICAMENTOS,...ALIASES_ANTIBIOTICOS_P6.map(([alias])=>alias),'E
 const limparInicio=(s:string)=>s.replace(/^\s*(?:\d+[.)-]\s*|[-•]\s*)/,'').replace(/^\(MAV\)\s*/i,'').trim()
 const continuacao=/^(?:[-•]\s*)?(?:OBS\.?|OBSERVA[CÇ][AÃ]O|DILUI[CÇ][AÃ]O|FREQU[EÊ]NCIA|POSOLOGIA|VIA|APRAZAMENTO|HOR[AÁ]RIO|DOSE|QUANTIDADE)\s*[:：]/i
 function inicio(linha:string){
- const n=normal(limparInicio(linha))
+ const limpa=limparInicio(linha),n=normal(limpa)
  if(continuacao.test(linha))return false
- return nomes.some(nome=>n===nome||n.startsWith(nome)&&!/[A-Z]/.test(n[nome.length]||''))||/^[A-Z][A-Z ,/()-]{2,70}\s+\d+(?:[.,]\d+)?\s*(?:MG|MCG|UI|G|%)(?:\b|\/)/.test(n)
+ // Ordens de hidratação podem iniciar pelo VOLUME, não necessariamente pelo
+ // nome da solução. A posição da dieta ou do ATB não determina o tipo de item.
+ const solucaoPorVolume=/^\d+(?:[.,]\d+)?\s*(?:ML|L)\s+(?:(?:DE|DO|DA)\s+)?(?:SORO\s+(?:FISIOLOGICO|GLICOSADO)|SF\s*\d|SG\s*\d|RINGER\b|CLORETO\s+DE\s+SODIO\b)/.test(n)
+ return solucaoPorVolume||!!antibioticoNoInicioP6(limpa)||
+   nomes.some(nome=>n===nome||n.startsWith(nome)&&!/[A-Z]/.test(n[nome.length]||''))||
+   /^[A-Z][A-Z ,/()-]{2,70}\s+\d+(?:[.,]\d+)?\s*(?:MG|MCG|UI|G|%)(?:\b|\/)/.test(n)
 }
 function metadata(linha:string){
  const n=normal(linha)
@@ -29,6 +34,9 @@ export function lerPrescricaoTexto(original:string):LeituraPrescricaoTexto{
  for(const linha of linhas){
   if(metadata(linha))continue
   if(inicio(linha)){atual=[linha];blocos.push(atual);continue}
+  // Uma ordem numerada desconhecida não pode ser anexada à dose ou descrição
+  // da medicação anterior; mantenha-a separada para revisão manual.
+  if(/^\d+[.)]\s+\S/.test(linha)){atual=null;naoClassificados.push(linha);continue}
   // Pharmacy dispensing counts are not the prescribed dose or quantity.
   if(/^\d+(?:\s+\d+)*$/.test(linha)){naoClassificados.push(linha);continue}
   if(atual)atual.push(linha)

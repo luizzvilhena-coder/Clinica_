@@ -51,4 +51,39 @@ assert.equal(reconhecerOrdemBundle('CEFAZOLINA 1G EV')?.nome,'Cefazolina','CEF n
 assert.equal(reconhecerOrdemBundle('HDA: PACIENTE USAVA VANCO')?.tipo,undefined,'nome no histórico não é ordem')
 assert.ok(lerPrescricaoImportada('PRESCRIÇÃO:\nCEF 2G EV').itens[0].revisar,'CEF é abreviatura ambígua: exigir revisão')
 
+
+const ordensVariaveis=[
+  'DIETA: ZERO + SNG ABERTA',
+  'VANCO 1 G EV 12/12H',
+  '500 ML DE SORO FISIOLÓGICO 0,9% DE 6 EM 6 HORAS',
+  'DIPIRONA 1 G EV 6/6H',
+  'TAZOCIN 4,5 G EV 8/8H'
+]
+for(const sequencia of [
+  ordensVariaveis,
+  [ordensVariaveis[4],ordensVariaveis[2],ordensVariaveis[0],ordensVariaveis[1],ordensVariaveis[3]],
+  [ordensVariaveis[2],ordensVariaveis[3],ordensVariaveis[1],ordensVariaveis[4],ordensVariaveis[0]],
+]){
+ const corpo=sequencia.map((x,i)=>(i+1)+'. '+x).join('\n')
+ const lido=lerPrescricaoImportada('NOME: PACIENTE TESTE\nHDA: HISTÓRICO CLÍNICO.\nPRESCRIÇÃO:\n'+corpo+'\nCONDUTA: REAVALIAR')
+ assert.equal(lido.itens.length,5,'ordens em posições diferentes devem ser importadas')
+ assert.deepEqual(lido.itens.map(x=>x.original.split('\n')[0]),sequencia.map((x,i)=>(i+1)+'. '+x))
+ assert.ok(lido.itens.every(x=>!x.texto.includes('HISTÓRICO CLÍNICO')&&!x.texto.includes('REAVALIAR')))
+ const atbs=lido.itens.filter(x=>reconhecerOrdemBundle(x.texto)?.tipo==='atb')
+ assert.equal(atbs.length,2,'ATBs distintos não são duplicidade')
+ assert.ok(atbs.every(x=>!x.duplicada))
+ assert.equal(lido.itens.filter(x=>reconhecerOrdemBundle(x.texto)?.tipo==='hidratacao').length,1)
+}
+const {lerAdmissaoRapida}=load('lib/admissao-rapida.ts')
+const admMista=lerAdmissaoRapida(
+ 'NOME: PACIENTE TESTE\nPRESCRIÇÃO:\n'
+ +'TAZOCIN 4,5G EV 8/8H\nDIETA: ZERO\n500 ML DE SORO FISIOLÓGICO 0,9% DE 6 EM 6 HORAS\n'
+ +'ATB ATUAL: VANCO 1G EV 12/12H\nCONDUTA: MANTER VIGILÂNCIA'
+)
+assert.equal(admMista.filter(x=>x.destino==='prescManualP6').length,4,'admissão deve aceitar dieta, ATB e hidratação em qualquer posição')
+assert.ok(admMista.filter(x=>x.destino==='prescManualP6').every(x=>!x.valor.includes('MANTER VIGILÂNCIA')))
+const numera=lerPrescricaoImportada('PRESCRIÇÃO:\n1. DIETA ZERO\n2. ORDEM DESCONHECIDA SEM POSOLOGIA\n3. VANCO 1G EV 12/12H')
+assert.equal(numera.itens.length,2)
+assert.ok(numera.naoClassificados.some(x=>x.includes('ORDEM DESCONHECIDA')),'ordem desconhecida permanece revisável sem se misturar com outra')
+
 console.log('OK: importador de prescrição usa planilha da admissão, conserva insulina/diluição/posologia e não importa notas clínicas como medicamentos.');
