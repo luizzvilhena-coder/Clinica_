@@ -56,8 +56,8 @@ export async function POST(req:NextRequest){
    if(!emailValido(body.email))return resposta({error:'Informe um e-mail válido.'},400)
    const email=body.email.trim().toLowerCase(),finalidade=body.finalidade==='recuperar'?'recuperar':'cadastro'
    if(finalidade==='cadastro'&&!await conferirSenhaAplicativo(body.codigoCadastro))return resposta({error:'Confira o código de cadastro (senha atual do aplicativo).'},403)
-   const {error}=await clienteAutenticacao().auth.signInWithOtp({email,options:{shouldCreateUser:finalidade==='cadastro'}})
-   if(error)return resposta({error:error.status===429?'Aguarde antes de solicitar outro código.':'O Supabase não conseguiu enviar a confirmação. Confira o envio de e-mail do projeto.'},error.status===429?429:503)
+   const {error}=await clienteAutenticacao().auth.signInWithOtp({email,options:{shouldCreateUser:finalidade==='cadastro',emailRedirectTo:new URL('/login',process.env.NEXT_PUBLIC_SITE_URL||'https://clinica-p6.vercel.app').href}})
+   if(error){const mensagem=error.code==='over_email_send_rate_limit'?'O limite de envio de e-mails do projeto foi atingido. No serviço padrão do Supabase são 2 e-mails por hora; aguarde a liberação antes de reenviar.':error.status===429?'Aguarde pelo menos 60 segundos entre solicitações de confirmação.':'O Supabase não conseguiu enviar a confirmação. Confira o envio de e-mail do projeto.';return resposta({error:mensagem},error.status===429?429:503)}
    const r=resposta({ok:true,email});cookieCadastro(r,await assinarAcesso({email,finalidade,exp:Date.now()+1800000},'cadastro-profissional'));return r
   }
   if(acao==='verificar-codigo'){

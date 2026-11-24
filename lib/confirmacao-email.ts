@@ -2,6 +2,9 @@ export type ConfirmacaoEmail={tipo:'codigo';token:string}|{tipo:'hash';tokenHash
 /** Parse only; session credentials are always verified against this project's Auth server. */
 export function lerConfirmacaoEmail(raw:string,supabaseUrl:string,appOrigin:string):ConfirmacaoEmail{
  const texto=raw.trim()
+ // Provider error returns contain no usable credential; do not treat them as links.
+ if(/(?:[#&?])error_code=otp_expired(?:&|$)/.test(texto))throw Error('Este link já foi usado ou expirou. Ele não contém uma confirmação válida. Solicite uma nova confirmação e use somente o e-mail mais recente.')
+ if(/(?:[#&?])error=access_denied(?:&|$)/.test(texto))throw Error('O Supabase recusou esta confirmação. Este endereço de erro não pode confirmar o cadastro.')
  if(/^\d{6,10}$/.test(texto))return {tipo:'codigo',token:texto}
  try{
   const url=new URL(/^localhost:3000\//i.test(texto)?'http://'+texto:texto)
