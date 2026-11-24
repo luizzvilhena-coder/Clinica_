@@ -109,19 +109,9 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   <header className="p6-evolucao-cabecalho-texto shrink-0"><strong>Evolução · Leito {numero}</strong><span> · Salvamento automático</span></header>
-  {!somenteLeitura&&<div className="flex shrink-0 flex-wrap items-center gap-1">
+  {!somenteLeitura&&originais.length>1&&<div className="flex shrink-0 flex-wrap items-center gap-1">
    {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
-   <button type="button" disabled={!original||salvando} title={original?'Copiar o texto integral para esta evolução':'Nenhum texto original salvo neste leito'} className="rounded border border-primary px-2 py-1 text-xs font-semibold text-primary disabled:opacity-50" onClick={()=>{
-    if(!original||somenteLeitura)return
-    if(texto.trim()&&texto!==original.texto&&!window.confirm('Substituir a evolução atual deste leito pelo texto original selecionado?'))return
-    if(timer.current)clearTimeout(timer.current)
-    timer.current=null
-    pendente.current=null
-    setTexto(original.texto)
-    setSalvando(true)
-    setAviso('Salvando evolução…')
-    enviar(original.texto,true)
-   }}>Usar texto da importação</button>
+
   </div>}
   <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onPaste={e=>{
     if(somenteLeitura)return
@@ -138,11 +128,22 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     enviar(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
   }} onChange={e=>{const valor=e.target.value;pendente.current=valor;setAviso('Sincronização automática');setTexto(valor);enviar(valor)}} onBlur={flush}/>
-  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-3" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
+  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
+   <button type="button" disabled={somenteLeitura||!original||salvando} title={original?'Copiar o texto integral para esta evolução':'Nenhum texto original salvo neste leito'} className={btn+' bg-background'} onClick={()=>{
+    if(!original||somenteLeitura)return
+    if(texto.trim()&&texto!==original.texto&&!window.confirm('Substituir a evolução atual deste leito pelo texto original selecionado?'))return
+    if(timer.current)clearTimeout(timer.current)
+    timer.current=null
+    pendente.current=null
+    setTexto(original.texto)
+    setSalvando(true)
+    setAviso('Salvando evolução…')
+    enviar(original.texto,true)
+   }}>Usar admissão salva</button>
   </div>
 {premium&&<>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
