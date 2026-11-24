@@ -24,6 +24,8 @@ import {
   doseMcgKgMin,
   emptyAtb,
   hidroMlKg,
+  totalPeriodico24hP6,
+  totalVazao24hP6,
   glasgowTotal,
   resize,
   type Atb,
@@ -166,6 +168,16 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const [sedAberto,setSedAberto]=useState<string>('')
   const neuroEscala=escalaNeurologica(s)
   const mlKg = hidroMlKg(s)
+  const doseEv=s.hidroVia==='ambas'?s.hidroVenosaDoseMl||'':s.hidroVenosaDoseUnicaMl||''
+  const intervaloEv=s.hidroVia==='ambas'?s.hidroVenosaIntervaloMin||'':s.hidroVenosaIntervaloUnicoMin||''
+  const vazaoEv=s.hidroVia==='ambas'?s.hidroVenosaMlH||'':s.hidroMlH||''
+  const totalIntervalo=totalPeriodico24hP6(doseEv,intervaloEv)
+  const totalVazao=totalVazao24hP6(vazaoEv)
+  const opcoesIntervaloEv=[{value:'',label:'Sem frequência'},...[
+    [30,'30 minutos'],[60,'1 hora'],[120,'2 horas'],[180,'3 horas'],[240,'4 horas'],[360,'6 horas'],
+    [480,'8 horas'],[720,'12 horas'],[1440,'24 horas'],
+  ].map(([value,label])=>({value:String(value),label:String(label)}))]
+  const formatarTotal=(valor:string)=>Number(valor).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mL em 24 horas'
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
@@ -189,7 +201,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             ]}
           />
         </Field>
-        {s.hidroVia === 'ambas' ? <div data-p6-frame="none" className="col-span-full grid grid-cols-1 gap-2 rounded border p-2 sm:grid-cols-2"><div className="space-y-2 rounded border bg-white p-2 text-slate-900"><b className="text-xs font-extrabold">Venosa / EV</b><Field label="Solução EV"><SelectInput value={s.hidroVenosaSol||''} onChange={hidroVenosaSol=>set({hidroVenosaSol})} options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}/></Field><Field label="Volume EV (mL/24h)"><TextInput value={s.hidroVenosaVol||''} onChange={hidroVenosaVol=>set({hidroVenosaVol})}/></Field><Field label="Vazão EV (mL/h)"><TextInput value={s.hidroVenosaMlH||''} onChange={hidroVenosaMlH=>set({hidroVenosaMlH})}/></Field></div><div className="space-y-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-emerald-950"><b className="text-xs font-extrabold">Oral / Gavagem</b><Field label="Solução oral"><SelectInput value={s.hidroOralSol||''} onChange={hidroOralSol=>set({hidroOralSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']}/></Field><Field label="Volume por dose (mL)"><TextInput value={s.hidroOralDoseMl||''} onChange={hidroOralDoseMl=>set({hidroOralDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput value={s.hidroOralIntervaloH||''} onChange={hidroOralIntervaloH=>set({hidroOralIntervaloH})}/></Field></div></div> : s.hidroVia === 'venosa' ? (
+        {s.hidroVia === 'ambas' ? <div data-p6-frame="none" className="col-span-full grid grid-cols-1 gap-2 rounded border p-2 sm:grid-cols-2"><div className="space-y-2 rounded border bg-white p-2 text-slate-900"><b className="text-xs font-extrabold">Venosa / EV</b><Field label="Solução EV"><SelectInput value={s.hidroVenosaSol||''} onChange={hidroVenosaSol=>set({hidroVenosaSol})} options={['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 50%','Solução Glicofisiológica','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']}/></Field><Field label="Volume por vez (mL)"><TextInput type="number" min={0} value={s.hidroVenosaDoseMl||''} onChange={hidroVenosaDoseMl=>set({hidroVenosaDoseMl,hidroVenosaVol:totalPeriodico24hP6(hidroVenosaDoseMl,s.hidroVenosaIntervaloMin||'')})} placeholder="500"/></Field><Field label="Intervalo"><SelectInput value={s.hidroVenosaIntervaloMin||''} onChange={hidroVenosaIntervaloMin=>set({hidroVenosaIntervaloMin,hidroVenosaVol:totalPeriodico24hP6(s.hidroVenosaDoseMl||'',hidroVenosaIntervaloMin)})} options={opcoesIntervaloEv}/></Field><Field label="Vazão EV (mL/h)"><TextInput value={s.hidroVenosaMlH||''} onChange={hidroVenosaMlH=>set({hidroVenosaMlH})}/></Field></div><div className="space-y-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-emerald-950"><b className="text-xs font-extrabold">Oral / Gavagem</b><Field label="Solução oral"><SelectInput value={s.hidroOralSol||''} onChange={hidroOralSol=>set({hidroOralSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']}/></Field><Field label="Volume por dose (mL)"><TextInput value={s.hidroOralDoseMl||''} onChange={hidroOralDoseMl=>set({hidroOralDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput value={s.hidroOralIntervaloH||''} onChange={hidroOralIntervaloH=>set({hidroOralIntervaloH})}/></Field></div></div> : s.hidroVia === 'venosa' ? (
           <Field label="Solução">
             <SelectInput
               value={s.hidroSol}
@@ -199,9 +211,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           </Field>
         ) : s.hidroVia === 'oral_gavagem' ? <Field label="Solução"><SelectInput value={s.hidroSol} onChange={hidroSol=>set({hidroSol})} options={['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']} /></Field> : null}
         {s.hidroVia === 'oral_gavagem'&&<><Field label="Volume por dose (mL)"><TextInput type="number" value={s.hidroDoseMl||''} onChange={hidroDoseMl=>set({hidroDoseMl})}/></Field><Field label="Intervalo (h)"><TextInput type="number" value={s.hidroIntervaloH||''} onChange={hidroIntervaloH=>set({hidroIntervaloH})}/></Field></>}
-        {s.hidroVia==='venosa'&&<Field label="Volume 24h (ml)">
-          <TextInput type="number" value={s.hidroVol} onChange={(hidroVol) => set({ hidroVol })} placeholder="Ex: 2000" />
-        </Field>}
+        {s.hidroVia==='venosa'&&<><Field label="Volume por vez (mL)"><TextInput type="number" min={0} value={s.hidroVenosaDoseUnicaMl||''} onChange={hidroVenosaDoseUnicaMl=>set({hidroVenosaDoseUnicaMl,hidroVol:totalPeriodico24hP6(hidroVenosaDoseUnicaMl,s.hidroVenosaIntervaloUnicoMin||'')})} placeholder="500"/></Field><Field label="Intervalo"><SelectInput value={s.hidroVenosaIntervaloUnicoMin||''} onChange={hidroVenosaIntervaloUnicoMin=>set({hidroVenosaIntervaloUnicoMin,hidroVol:totalPeriodico24hP6(s.hidroVenosaDoseUnicaMl||'',hidroVenosaIntervaloUnicoMin)})} options={opcoesIntervaloEv}/></Field></>
         {s.hidroVia==='venosa'&&<Field label="Vazão (ml/h)">
           <TextInput type="number" value={s.hidroMlH ?? ''} onChange={(hidroMlH) => set({ hidroMlH })} placeholder="Ex: 83" />
         </Field>}
@@ -209,6 +219,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         {mlKg !== null && mlKg > 30 && (
           <Alert tone="danger">Volume {'>'} 30 ml/kg ({mlKg.toFixed(1)} ml/kg em 24h)!</Alert>
         )}
+        {totalIntervalo&&<Alert tone={Number(totalIntervalo)>3000?'danger':'info'}>Pelo volume e intervalo: {formatarTotal(totalIntervalo)} (total teórico).</Alert>}
+        {totalVazao&&<Alert tone={Number(totalVazao)>3000?'danger':'info'}>Se a vazão for contínua por 24h: {formatarTotal(totalVazao)}. Ajustar se a bolsa terminar ou a infusão for interrompida.</Alert>}
         <Alert tone="info">Avaliar diurese</Alert>
         </div>
       </div>}

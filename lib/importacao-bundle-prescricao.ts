@@ -1,15 +1,22 @@
-import {prescricaoAuto,type LeitoState} from './uti'
+import {prescricaoAuto,totalPeriodico24hP6,type LeitoState} from './uti'
 import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
 
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
 const limpar=(v:string)=>v.trim().replace(/^\s*(?:(?:\d+[.)-]|[-•])\s*)+/,'').replace(/^\(MAV\)\s*/i,'').trim()
 const vazao=(v:string)=>normal(v).match(/\b(\d+(?:[.,]\d+)?)\s*ML\s*(?:\/\s*H(?:ORA)?|POR\s+HORA|HORA)\b/)?.[1]?.replace(',','.')||''
 const dose=(v:string)=>normal(v).match(/\b(\d+(?:[.,]\d+)?)\s*ML\b(?!\s*\/\s*(?:H|24\s*H))/)?.[1]?.replace(',','.')||''
-const intervalo=(v:string)=>{
+const intervaloMin=(v:string)=>{
  const n=normal(v)
- const m=n.match(/\b(\d{1,2})\s*\/\s*\1\s*(?:H|HORAS?)?\b|\b(?:A\s+CADA|DE)\s+(\d{1,2})\s+EM\s+\2\s*H?(?:ORAS?)?\b|\b(?:A\s+CADA|DE)\s+(\d{1,2})\s*H(?:ORAS?)?\b/)
- return m?.[1]||m?.[2]||m?.[3]||''
+ const par=n.match(/\b(\d+(?:[.,]\d+)?)\s*\/\s*\1\s*(H|HORAS?|MIN|MINUTOS?)\b/)
+ if(par)return String(Number(par[1].replace(',','.'))*(par[2].startsWith('M')?1:60))
+ if(/\b(?:MEIA\s+HORA|30\s*(?:MIN|MINUTOS?))\b/.test(n)&&/\b(?:A\s+CADA|DE)\b/.test(n))return '30'
+ const porExtenso=n.match(/\b(?:A\s+CADA|DE)\s+(\d+(?:[.,]\d+)?)\s+EM\s+\1\s*(HORAS?|H|MINUTOS?|MIN)?\b/)
+ if(porExtenso)return String(Number(porExtenso[1].replace(',','.'))*((porExtenso[2]||'H').startsWith('M')?1:60))
+ const simples=n.match(/\b(?:A\s+CADA|DE)\s+(\d+(?:[.,]\d+)?)\s*(H|HORAS?|MIN|MINUTOS?)\b/)
+ return simples?String(Number(simples[1].replace(',','.'))*(simples[2].startsWith('M')?1:60)):''
 }
+const intervalo=(v:string)=>{const min=Number(intervaloMin(v));return min&&min%60===0?String(min/60):''}
+
 const inicio=(v:string)=>{
  const m=normal(v).match(/\b(?:D0|D\.?I\.?|INICIO|INICIADO(?:\s+EM)?|DATA\s+DE\s+INICIO)\s*[:：=-]?\s*(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\b/)
  if(!m)return ''
@@ -57,13 +64,9 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
    /\bGLICOFISIOLOGICA\b/.test(n)?'Solução Glicofisiológica':''
   if(!solucao)return null
   const explicito=n.match(/\b(\d+(?:[.,]\d+)?)\s*ML\s*(?:\/|EM|POR)\s*24\s*H(?:ORAS?)?\b/)?.[1]?.replace(',','.')||''
-  const periodicidade=intervalo(original)
+  const periodicidade=intervaloMin(original)
   const volumePorDose=dose(original)
-  // Apresentação de bolsa isolada (500 mL) não equivale ao total diário.
-  // Com intervalo explícito (500 mL 6/6h), 24/6 administrações por dia.
-  const horas=Number(periodicidade)
-  const total=volumePorDose&&horas>0&&24%horas===0?Number(volumePorDose)*(24/horas):null
-  const volume24h=explicito||(total!==null&&Number.isFinite(total)?String(Number(total.toFixed(2))):'')
+  const volume24h=explicito||totalPeriodico24hP6(volumePorDose,periodicidade)
   return {tipo:'hidratacao',via:'venosa',solucao,vazao:vazao(original),volume24h,volumeDose:volumePorDose,intervalo:periodicidade}
  }
  const atb=antibioticoNoInicioP6(original)
@@ -93,6 +96,8 @@ export function aplicarOrdemBundle(s:LeitoState,texto:string):{estado:LeitoState
    hidroVenosaSol:venosa?ordem.solucao:(s.hidroVenosaSol||(s.hidroVia==='venosa'?s.hidroSol:'')),
    hidroVenosaVol:venosa?(ordem.volume24h||s.hidroVenosaVol||''):(s.hidroVenosaVol||(s.hidroVia==='venosa'?s.hidroVol:'')),
    hidroVenosaMlH:venosa?(ordem.vazao||s.hidroVenosaMlH||''):(s.hidroVenosaMlH||(s.hidroVia==='venosa'?s.hidroMlH:'')),
+   hidroVenosaDoseMl:venosa?(ordem.volumeDose||s.hidroVenosaDoseMl||''):(s.hidroVenosaDoseMl||(s.hidroVia==='venosa'?s.hidroVenosaDoseUnicaMl:'')),
+   hidroVenosaIntervaloMin:venosa?(ordem.intervalo||s.hidroVenosaIntervaloMin||''):(s.hidroVenosaIntervaloMin||(s.hidroVia==='venosa'?s.hidroVenosaIntervaloUnicoMin:'')),
    hidroOralSol:venosa?(s.hidroOralSol||(s.hidroVia==='oral_gavagem'?s.hidroSol:'')):ordem.solucao,
    hidroOralDoseMl:venosa?(s.hidroOralDoseMl||(s.hidroVia==='oral_gavagem'?s.hidroDoseMl:'')):(ordem.volumeDose||s.hidroOralDoseMl||''),
    hidroOralIntervaloH:venosa?(s.hidroOralIntervaloH||(s.hidroVia==='oral_gavagem'?s.hidroIntervaloH:'')):(ordem.intervalo||s.hidroOralIntervaloH||'')
@@ -100,7 +105,7 @@ export function aplicarOrdemBundle(s:LeitoState,texto:string):{estado:LeitoState
   return {estado:preservarTextoOriginal(estado,texto,ordem.via),tipo:'hidratacao',manterNaPrescricao:false}
  }
  const estado:LeitoState=venosa?
-  {...s,hidroVia:'venosa',hidroSol:ordem.solucao,hidroMlH:ordem.vazao||s.hidroMlH||'',hidroVol:ordem.volume24h||s.hidroVol||''}:
+  {...s,hidroVia:'venosa',hidroSol:ordem.solucao,hidroMlH:ordem.vazao||s.hidroMlH||'',hidroVol:ordem.volume24h||s.hidroVol||'',hidroVenosaDoseUnicaMl:ordem.volumeDose||s.hidroVenosaDoseUnicaMl||'',hidroVenosaIntervaloUnicoMin:ordem.intervalo||s.hidroVenosaIntervaloUnicoMin||''}:
   {...s,hidroVia:'oral_gavagem',hidroSol:ordem.solucao,hidroDoseMl:ordem.volumeDose||s.hidroDoseMl||'',hidroIntervaloH:ordem.intervalo||s.hidroIntervaloH||'',hidroVol:''}
  return {estado:preservarTextoOriginal(estado,texto,ordem.via),tipo:'hidratacao',manterNaPrescricao:false}
 }

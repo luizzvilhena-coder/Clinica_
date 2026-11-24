@@ -235,9 +235,13 @@ export type LeitoState = {
   hidroVenosaSol?: string
   hidroVenosaVol?: string
   hidroVenosaMlH?: string
+  hidroVenosaDoseMl?: string
+  hidroVenosaIntervaloMin?: string
   hidroSol: string
   hidroVol: string
   hidroMlH?: string
+  hidroVenosaDoseUnicaMl?: string
+  hidroVenosaIntervaloUnicoMin?: string
   hidroDoseMl?: string
   hidroIntervaloH?: string
   tevSim: boolean
@@ -889,17 +893,32 @@ export function nomeProfilaxiaAtual(valor:string,tipo:'tev'|'lamg'){
  return limpo.split(/\s+[—–-]\s+/)[0].replace(/\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ui|g)\b.*$/i,'').trim()
 }
 
+export function totalPeriodico24hP6(volume:string,intervaloMin:string):string{
+ const ml=Number(volume.replace(',','.')),min=Number(intervaloMin.replace(',','.'))
+ if(!volume.trim()||!intervaloMin.trim()||!Number.isFinite(ml)||!Number.isFinite(min)||ml<=0||min<=0||min>1440)return ''
+ const total=ml*1440/min
+ return Number.isFinite(total)?String(Number(total.toFixed(2))):''
+}
+export function totalVazao24hP6(vazao:string):string{
+ const mlh=Number(vazao.replace(',','.'))
+ return vazao.trim()&&Number.isFinite(mlh)&&mlh>0?String(Number((mlh*24).toFixed(2))):''
+}
+export function intervaloHidratacaoP6(minutos:string):string{
+ const n=Number(minutos)
+ if(!minutos||!Number.isFinite(n)||n<=0)return ''
+ return n<60?'a cada '+minutos+' min':'a cada '+String(Number((n/60).toFixed(3))).replace('.',',')+'h'
+}
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
   if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
   // Dieta e hidratação vêm antes das profilaxias na lista e no PDF.
   if (s.hidroVia === 'ambas') {
-    if(s.hidroVenosaSol)itens.push(`Hidratação Venosa: ${s.hidroVenosaSol}${s.hidroVenosaVol?' — '+s.hidroVenosaVol+' ml/24h':''}${s.hidroVenosaMlH?' — '+s.hidroVenosaMlH+' ml/h':''}`)
+    if(s.hidroVenosaSol)itens.push(`Hidratação Venosa: ${s.hidroVenosaSol}${s.hidroVenosaDoseMl?' — '+s.hidroVenosaDoseMl+' mL':''}${s.hidroVenosaIntervaloMin?' '+intervaloHidratacaoP6(s.hidroVenosaIntervaloMin):''}${s.hidroVenosaMlH?' — '+s.hidroVenosaMlH+' mL/h':''}`)
     if(s.hidroOralSol)itens.push(`Hidratação Oral/Gavagem: ${s.hidroOralSol}${s.hidroOralDoseMl?' — '+s.hidroOralDoseMl+' mL por administração':''}${s.hidroOralIntervaloH?' a cada '+s.hidroOralIntervaloH+'h':''}`)
   }
   if (s.hidroVia && s.hidroVia !== 'ambas' && s.hidroSol && (s.hidroVol || s.hidroDoseMl || s.hidroMlH || s.hidroVia === 'venosa' || s.hidroVia === 'oral_gavagem')) {
     if (s.hidroVia === 'venosa') {
-      itens.push(`Hidratação Venosa: ${s.hidroSol}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}${s.hidroMlH ? ' — '+s.hidroMlH+' ml/h' : ''}`)
+      itens.push(`Hidratação Venosa: ${s.hidroSol}${s.hidroVenosaDoseUnicaMl?' — '+s.hidroVenosaDoseUnicaMl+' mL':''}${s.hidroVenosaIntervaloUnicoMin?' '+intervaloHidratacaoP6(s.hidroVenosaIntervaloUnicoMin):''}${s.hidroMlH?' — '+s.hidroMlH+' mL/h':''}`)
     } else if (s.hidroVia === 'oral_gavagem') {
       itens.push(`Hidratação Oral/Gavagem: ${s.hidroSol||'solução não especificada'}${s.hidroDoseMl ? ' — '+s.hidroDoseMl+' mL por administração' : ''}${s.hidroIntervaloH ? ' a cada '+s.hidroIntervaloH+'h' : ''}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}`)
     }
