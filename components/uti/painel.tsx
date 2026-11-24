@@ -1502,8 +1502,9 @@ export function Painel({ setor }: { setor: string }) {
           const grupo=alvo.closest<HTMLButtonElement>('.p6-grupo-cabecalho')
           const idGrupo=grupo?.closest<HTMLElement>('[data-grupo-card]')?.dataset.grupoCard
           if(idGrupo){
-            if(grupo?.getAttribute('aria-expanded')==='true')setTopicoAtivo('')
-            else marcarTopicoVisual(idGrupo)
+            // Ao fechar o Bundle (ou outro grupo), preserve a marcação do
+            // último fechado em vez de apagar a seleção na barra lateral.
+            marcarTopicoVisual(idGrupo)
             return
           }
           const idTopico=alvo.closest('summary')?.parentElement?.id
