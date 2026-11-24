@@ -43,7 +43,7 @@ export function aplicarInterfaceClinica(root: HTMLElement) {
  // The split summary has its own zoom-aware metrics. Only its evolution
  // text receives the requested desktop increase; never resize its controls.
  if(root.closest('.p6-resumo-popup,.p6-editor-card-resumo,.p6-editor-card-painel,.p6-evolucao-mobile,.p6-exportar-excel-modal')||root.querySelector(':scope > .p6-resumo-popup')){
-  root.classList.remove('p6-clinical-ui')
+  if(root.classList.contains('p6-clinical-ui'))root.classList.remove('p6-clinical-ui')
   for(const button of root.querySelectorAll<HTMLElement>('[data-p6-ui-action]')){delete button.dataset.p6UiAction;delete button.dataset.p6UiIcon}
   return
  }
@@ -63,22 +63,59 @@ export function aplicarInterfaceClinica(root: HTMLElement) {
  }
 }
 
+// Não observar as próprias alterações de classe feitas pela padronização.
 export function usePadraoSubcards(){
  useEffect(()=>{
   let frame=0
+  let aplicando=false
+  let pendente=false
+  const seletor=INTERFACE_CLINICA
+  const campoEvolucao=()=>document.activeElement?.matches('textarea[data-p6-digitacao-evolucao="true"]')===true
+  const encoberto=(root:Element)=>!!root.closest('[data-p6-painel-encoberto="true"]')
+  const config:MutationObserverInit={childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open','class','aria-pressed','data-expandido']}
   const aplicar=()=>{
    frame=0
-   document.querySelectorAll('.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel').forEach(root=>{aplicarPadraoSubcards(root);aplicarQuadrosUniformes(root)})
-   document.querySelectorAll<HTMLElement>(INTERFACE_CLINICA).forEach(aplicarInterfaceClinica)
+   if(campoEvolucao()){pendente=true;return}
+   if(aplicando)return
+   aplicando=true
+   pendente=false
+   // Até uma alteração de classList sem diferença pode notificar o observer.
+   // Desconectar durante as próprias escritas elimina a realimentação.
+   observer.disconnect()
+   try{
+    document.querySelectorAll('.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel').forEach(root=>{if(!encoberto(root)){aplicarPadraoSubcards(root);aplicarQuadrosUniformes(root)}})
+    document.querySelectorAll<HTMLElement>(seletor).forEach(root=>{if(!encoberto(root))aplicarInterfaceClinica(root)})
+   }finally{
+    aplicando=false
+    observer.observe(document.body,config)
+   }
   }
-  const agendar=()=>{if(!frame)frame=requestAnimationFrame(aplicar)}
-  aplicar()
-  const seletor=INTERFACE_CLINICA
+  const agendar=()=>{
+   if(campoEvolucao()){pendente=true;return}
+   if(!frame)frame=requestAnimationFrame(aplicar)
+  }
   const observer=new MutationObserver(mudancas=>{
-   if(mudancas.some(m=>m.target instanceof Element&&m.target.closest(seletor)||Array.from(m.addedNodes).some(n=>n instanceof Element&&(n.matches(seletor)||n.querySelector(seletor)))))agendar()
+   if(campoEvolucao()){pendente=true;return}
+   if(mudancas.some(m=>m.target instanceof Element&&!encoberto(m.target)&&(m.target.closest(seletor)||Array.from(m.addedNodes).some(n=>n instanceof Element&&(n.matches(seletor)||n.querySelector(seletor))))))agendar()
   })
+  const foco=()=>{
+   if(campoEvolucao()){
+    if(frame){cancelAnimationFrame(frame);frame=0;pendente=true}
+   }else if(pendente)agendar()
+  }
+  const sair=()=>{if(pendente&&!frame)frame=requestAnimationFrame(aplicar)}
   window.addEventListener('resize',agendar)
-  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open','class','aria-pressed','data-expandido']})
-  return()=>{window.removeEventListener('resize',agendar);observer.disconnect();if(frame)cancelAnimationFrame(frame)}
+  window.addEventListener('uti:retomar-painel',agendar)
+  document.addEventListener('focusin',foco)
+  document.addEventListener('focusout',sair)
+  aplicar()
+  return()=>{
+   window.removeEventListener('resize',agendar)
+   window.removeEventListener('uti:retomar-painel',agendar)
+   document.removeEventListener('focusin',foco)
+   document.removeEventListener('focusout',sair)
+   observer.disconnect()
+   if(frame)cancelAnimationFrame(frame)
+  }
  },[])
 }
