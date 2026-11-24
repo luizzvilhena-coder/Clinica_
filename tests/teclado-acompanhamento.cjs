@@ -10,7 +10,7 @@ rect={top:700,bottom:740};focarEAcompanhar(alvo,leito);assert.equal(deslocamento
 const source=fs.readFileSync('components/uti/painel.tsx','utf8'),inicio=source.indexOf('    const atalhos = (e: KeyboardEvent) => {'),fim=source.indexOf("    window.addEventListener('keydown', atalhos, true)",inicio);
 class Campo{constructor(tipo='button'){this.tipo=tipo;this.dataset={}}closest(q){return (q.startsWith('button,')||this.tipo==='textarea'&&q.startsWith('input,'))?this:null}matches(){return false}hasAttribute(){return false}getAttribute(){return null}}
 const a=new Campo(),b=new Campo(),seguidos=[];const root={querySelector:()=>null,contains:()=>true};
-const ctx={document:{querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>root},Element:Campo,HTMLElement:Campo,performance:{now:()=>0},navegador:false,evolucaoMobile:false,leitoAtivo:1,pendenciasAberto:false,pesquisaTopicoAberta:false,leitorNavegacao:{ler:()=>[a,b]},pausarAcompanhamentoAte:{current:0},idTopicoLeito:()=>'',setTopicoAtivo:()=>{},indiceAlvoTeclado:(i,n,s)=>(i+s+n)%n,setaDentroDoCampo:t=>t.tipo==='textarea',focarEAcompanhar:(x,l)=>{assert.equal(l,root);seguidos.push(x)}};
+const ctx={document:{querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>root},Element:Campo,HTMLElement:Campo,performance:{now:()=>0},navegador:false,evolucaoMobile:false,leitoAtivo:1,navegacaoPorSetasRef:{current:false},ultimoTopicoTecladoRef:{current:null},pendenciasAberto:false,pesquisaTopicoAberta:false,leitorNavegacao:{ler:()=>[a,b]},pausarAcompanhamentoAte:{current:0},idTopicoLeito:()=>'',setTopicoAtivo:()=>{},indiceAlvoTeclado:(i,n,s)=>(i+s+n)%n,setaDentroDoCampo:t=>t.tipo==='textarea',focarEAcompanhar:(x,l)=>{assert.equal(l,root);seguidos.push(x)}};
 vm.createContext(ctx);vm.runInContext(ts.transpileModule(source.slice(inicio,fim)+';globalThis.handler=atalhos',{compilerOptions:{target:99}}).outputText,ctx);
 const event=(key,target,shiftKey=false)=>({key,target,shiftKey,altKey:false,ctrlKey:false,metaKey:false,timeStamp:0,preventDefault(){this.prevented=true},stopImmediatePropagation(){}});
 for(const [key,target,shift,dest]of [['Tab',a,false,b],['Tab',b,true,a],['ArrowDown',a,false,b],['ArrowUp',b,false,a]]){const e=event(key,target,shift);ctx.handler(e);assert.equal(seguidos.at(-1),dest);assert.equal(e.prevented,true)}
@@ -35,4 +35,20 @@ assert.ok(posBundle>=0&&posEspecialistas===posBundle+1,'Especialistas deve segui
 assert.ok('filhos' in itensNavegacao[posBundle]&&itensNavegacao[posBundle].filhos.some(item=>item.id==='bundle-familia'))
 assert.ok(itensNavegacao[posEspecialistas].nome.toLocaleLowerCase('pt-BR').includes('especialista'))
 
-console.log('OK: setas preservam marcação após Bundle até Especialistas e navegação posterior.');
+
+// Na primeira rolagem pesada o teclado pode ficar na fila >180ms: a seta
+// precisa continuar navegando e o destaque deve permanecer no destino.
+const antesRolagem=seguidos.length,teclaPrimeiraRolagem=event('ArrowDown',a)
+teclaPrimeiraRolagem.timeStamp=100
+ctx.performance.now=()=>600
+ctx.handler(teclaPrimeiraRolagem)
+assert.equal(seguidos.length,antesRolagem+1,'primeira seta não pode ser descartada pela demora da rolagem')
+assert.equal(seguidos.at(-1),b)
+assert.equal(ctx.navegacaoPorSetasRef.current,true)
+assert.ok(source.includes('ultimoTopicoTecladoRef.current={leito:leitoAtivo,id:idDestino}'))
+assert.ok(source.includes('useLayoutEffect(()=>{'),'destaque da barra lateral deve ser ajustado depois do Bundle recolher')
+const leitoSource=fs.readFileSync('components/uti/leito-card.tsx','utf8')
+assert.equal((leitoSource.match(/if\(evento.detail>0\)preservarPosicaoAoAbrirTopico\(scrollX, scrollY\)/g)||[]).length,2,
+ 'apenas cliques com ponteiro podem restaurar posição; Enter não pode desfazer scroll da seta')
+
+console.log('OK: primeira rolagem do Bundle não perde teclas, foco nem destaque lateral.');

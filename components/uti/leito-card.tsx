@@ -1167,7 +1167,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           const scrollY = window.scrollY
           const grupo = target.closest<HTMLButtonElement>('button.p6-grupo-cabecalho')
           if (grupo) {
-            preservarPosicaoAoAbrirTopico(scrollX, scrollY)
+            // Cliques gerados por Enter/Espaço usam rolagem do teclado, não
+            // uma restauração de posição em dois frames que desfazia a seta.
+            if(evento.detail>0)preservarPosicaoAoAbrirTopico(scrollX, scrollY)
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
             return

@@ -12,7 +12,7 @@ import { setorTemPrescricaoP6, gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import type { JustificativaSaps3 } from '@/lib/uti'
 
-import { startTransition, useCallback, useEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
@@ -394,13 +394,14 @@ export function Painel({ setor }: { setor: string }) {
   // A seleção feita pelas setas tem prioridade sobre eventos de rolagem gerados
   // pelo próprio scrollIntoView; só uma rolagem manual retoma o acompanhamento.
   const navegacaoPorSetasRef = useRef(false)
+  const ultimoTopicoTecladoRef=useRef<{leito:number;id:string}|null>(null)
   const leitorNavegacao = useMemo(criarLeitorNavegacao,[])
   useEffect(()=>{
     const limpar=()=>leitorNavegacao.limpar()
     window.addEventListener('resize',limpar)
     return()=>{window.removeEventListener('resize',limpar);limpar()}
   },[leitorNavegacao,leitoAtivo,setor])
-  useEffect(()=>{navegacaoPorSetasRef.current=false;setTopicoAtivo('')},[leitoAtivo])
+  useEffect(()=>{navegacaoPorSetasRef.current=false;ultimoTopicoTecladoRef.current=null;setTopicoAtivo('')},[leitoAtivo])
   const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
   const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
   const iniciarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
@@ -571,12 +572,8 @@ export function Painel({ setor }: { setor: string }) {
       // Setas dentro de qualquer campo editável movimentam o cursor/seleção,
       // não percorrem tópicos (inclusive no início ou no fim da caixa).
       if(navegacaoVertical && editando)return
-      // Descarta apenas navegação que ficou na fila durante uma tarefa longa.
-      if(teclaNavegacao && !editando && e.timeStamp>0 && performance.now()-e.timeStamp>180){
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        return
-      }
+      // Mesmo na primeira rolagem, não descarte ↑/↓ por demora no layout:
+      // isso fazia a primeira passagem Bundle → Especialistas perder um passo.
       if (alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]') &&
           !atalhoGlobal && !navegacaoVertical && e.key!=='Tab') return
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'c') {
@@ -611,8 +608,15 @@ export function Painel({ setor }: { setor: string }) {
           const itens = leitorNavegacao.ler(leito, pesquisa)
           const origem = foco.closest<HTMLElement>('button,summary,input,select,textarea,a[href],[contenteditable="true"],[tabindex]')
           const lateral = origem?.dataset.p6NavTopic
-          const atual = itens.findIndex(item=>item===origem || !!lateral &&
+          let atual = itens.findIndex(item=>item===origem || !!lateral &&
             item.matches('summary,.p6-grupo-cabecalho') && idTopicoLeito(item,leitoAtivo)===lateral)
+          // Na primeira rolagem o navegador pode tirar o foco do summary.
+          // Continue do último título navegado em vez de voltar ao primeiro.
+          const focoPerdido=foco===document.body||(foco instanceof Element&&!foco.isConnected)
+          const ultimo=ultimoTopicoTecladoRef.current
+          if(atual<0&&focoPerdido&&ultimo?.leito===leitoAtivo){
+            atual=itens.findIndex(item=>idTopicoLeito(item,leitoAtivo)===ultimo.id)
+          }
           const cabecalho = foco===document.body ||
             (!!origem?.hasAttribute('data-p6-cabecalho-leito') && leito.contains(origem)) ||
             origem?.getAttribute('data-p6-seletor-leito')===String(leitoAtivo)
@@ -637,7 +641,9 @@ export function Painel({ setor }: { setor: string }) {
             const destino = itens[indiceAlvoTeclado(atual,itens.length,sentido,e.key==='ArrowDown' && !!pesquisa)]
             pausarAcompanhamentoAte.current=Date.now()+1500
             navegacaoPorSetasRef.current=true
-            setTopicoAtivo(idTopicoLeito(destino,leitoAtivo))
+            const idDestino=idTopicoLeito(destino,leitoAtivo)
+            if(idDestino)ultimoTopicoTecladoRef.current={leito:leitoAtivo,id:idDestino}
+            setTopicoAtivo(idDestino)
             focarEAcompanhar(destino,leito)
             return
           }
@@ -1063,6 +1069,7 @@ export function Painel({ setor }: { setor: string }) {
   }
   const marcarTopicoVisual=(id:string)=>{
     navegacaoPorSetasRef.current=false
+    if(leitoAtivo!==null&&id)ultimoTopicoTecladoRef.current={leito:leitoAtivo,id}
     setTopicoAtivo(id)
   }
   useEffect(()=>{
@@ -1079,6 +1086,7 @@ export function Painel({ setor }: { setor: string }) {
       const id=idTopicoLeito(titulo,leitoAtivo)
       if(id){
         pausarAcompanhamentoAte.current=Date.now()+1500
+        ultimoTopicoTecladoRef.current={leito:leitoAtivo,id}
         setTopicoAtivo(anterior=>anterior===id?anterior:id)
       }
     }
@@ -1093,14 +1101,25 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('uti:topico-navegado',aoNavegar)
     return()=>window.removeEventListener('uti:topico-navegado',aoNavegar)
   })
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!topicoAtivo||leitoAtivo===null)return
     const lateral=document.querySelector<HTMLElement>('aside[aria-label="Navegação dos tópicos"]')
     const item=lateral?.querySelector<HTMLElement>(`[data-p6-nav-topic="${topicoAtivo}"]`)
-    if(!lateral||!item?.getClientRects().length)return
-    const area=lateral.getBoundingClientRect(), botao=item.getBoundingClientRect()
-    const dist=botao.top<area.top ? botao.top-area.top : botao.bottom>area.bottom ? botao.bottom-area.bottom : 0
-    if(dist)lateral.scrollBy({top:dist/(area.height/lateral.offsetHeight||1),behavior:'instant'})
+    if(!lateral||!item)return
+    // Ao sair do Bundle, sua lista lateral recolhe e muda de altura.
+    // Alinhe Especialistas após essa mudança, antes da pintura e no frame
+    // seguinte, sem deslocar a rolagem principal do prontuário.
+    const acompanhar=()=>{
+      if(!lateral.isConnected||!item.isConnected||!item.getClientRects().length)return
+      const area=lateral.getBoundingClientRect(),botao=item.getBoundingClientRect()
+      const margem=8
+      const dist=botao.top<area.top+margem?botao.top-area.top-margem:
+        botao.bottom>area.bottom-margem?botao.bottom-area.bottom+margem:0
+      if(dist)lateral.scrollTop+=dist
+    }
+    acompanhar()
+    const frame=requestAnimationFrame(acompanhar)
+    return()=>cancelAnimationFrame(frame)
   },[topicoAtivo,leitoAtivo])
   useEffect(()=>{
     if(leitoAtivo===null || !['navegacao','vertical'].includes(modoLeitos))return
