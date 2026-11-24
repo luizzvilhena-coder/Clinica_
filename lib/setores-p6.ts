@@ -38,6 +38,7 @@ export function rotaSetor(caminho: string, setor: string) {
   return caminho + (caminho.includes('?') ? '&' : '?') + 'setor=' + encodeURIComponent(setor)
 }
 
-export function setorTemPrescricaoP6(setor: string) {
-  return setorP6(setor) !== 'UTI 2' && !gruposUti2.some(grupo => grupo.setor === setor)
+export function setorTemPrescricaoP6(_setor: string) {
+  // Prescrição deve permanecer acessível em todos os setores, inclusive UTI 2.
+  return true
 }
