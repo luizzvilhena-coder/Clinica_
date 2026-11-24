@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {NextRequest,NextResponse} from 'next/server'
 import {supabaseServer} from '@/lib/supabase-server'
 import {documentoEvolucoesValido} from '@/lib/documento-evolucoes'
@@ -11,7 +12,7 @@ function falha(erro:unknown){
  const mensagem=erro instanceof Error?erro.message:erro&&typeof erro==='object'&&'message' in erro?String(erro.message):'Não foi possível acessar a edição salva.'
  return mensagem.includes('CONFLITO_VERSAO')?responder({error:'Outra aba salvou uma edição mais recente. Sua cópia foi preservada. Abra a última salva antes de substituir.'},409):responder({error:mensagem},500)
 }
-export async function GET(req:NextRequest){
+async function GETAutenticado(req:NextRequest){
  if(!autorizado(req))return responder({error:'Faça login no painel para consultar a última edição.'},401)
  const chave=escopo(req);if(!chave)return responder({error:'Setor inválido.'},400)
  try{
@@ -20,7 +21,7 @@ export async function GET(req:NextRequest){
   return responder({documento:data?.documento||null,revisao:data?.revisao||0,atualizado_em:data?.atualizado_em||null})
  }catch(e){return falha(e)}
 }
-export async function POST(req:NextRequest){
+async function POSTAutenticado(req:NextRequest){
  if(!autorizado(req,true))return responder({error:'Acesso de edição necessário para salvar.'},403)
  const chave=escopo(req);if(!chave)return responder({error:'Setor inválido.'},400)
  try{
@@ -33,3 +34,6 @@ export async function POST(req:NextRequest){
   return responder({ok:true,revisao:data,atualizado_em:new Date().toISOString()})
  }catch(e){return falha(e)}
 }
+
+export const GET=comAutorRota(GETAutenticado)
+export const POST=comAutorRota(POSTAutenticado)

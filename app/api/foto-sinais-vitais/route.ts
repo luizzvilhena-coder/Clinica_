@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {NextRequest,NextResponse} from 'next/server'
 import {randomUUID} from 'node:crypto'
 import {supabaseServer} from '@/lib/supabase-server'
@@ -22,7 +23,7 @@ async function obterPaciente(req:NextRequest,numero:number){
 const falha=(mensagem:string,status:number)=>NextResponse.json({error:mensagem},{status,headers:{'Cache-Control':'no-store'}})
 const numeroValido=(n:number)=>Number.isInteger(n)&&n>=1&&n<=10
 
-export async function POST(req:NextRequest){
+async function POSTAutenticado(req:NextRequest){
  try{
   const form=await req.formData()
   const numero=Number(form.get('numero'))
@@ -47,7 +48,7 @@ export async function POST(req:NextRequest){
  }catch(e){return falha(e instanceof Error?e.message:'Erro ao salvar foto.',500)}
 }
 
-export async function GET(req:NextRequest){
+async function GETAutenticado(req:NextRequest){
  try{
   const numero=Number(req.nextUrl.searchParams.get('numero'))
   const id=req.nextUrl.searchParams.get('id')
@@ -66,7 +67,7 @@ export async function GET(req:NextRequest){
 }
 
 
-export async function DELETE(req:NextRequest){
+async function DELETEAutenticado(req:NextRequest){
  try{
   const {numero:rawNumero,id,nomeCompleto,dataNascimento}=await req.json()
   const numero=Number(rawNumero)
@@ -83,3 +84,7 @@ export async function DELETE(req:NextRequest){
   return NextResponse.json({excluida:true,id},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return falha(e instanceof Error?e.message:'Erro ao excluir foto.',500)}
 }
+
+export const POST=comAutorRota(POSTAutenticado)
+export const GET=comAutorRota(GETAutenticado)
+export const DELETE=comAutorRota(DELETEAutenticado)

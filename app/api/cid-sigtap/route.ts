@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { gunzipSync } from 'node:zlib'
 import { NextResponse } from 'next/server'
 import { SIGTAP_CID_DATA_GZIP_BASE64 } from '@/lib/sigtap-cid-data'
@@ -11,7 +12,7 @@ function getCatalog(): CatalogoCidSigtap {
 }
 function normalize(text: string) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('pt-BR').trim() }
 
-export async function GET(request: Request) {
+async function GETAutenticado(request: Request) {
   const params = new URL(request.url).searchParams
   const db = getCatalog()
   const cid = (params.get('cid') || '').trim().toUpperCase()
@@ -32,3 +33,5 @@ export async function GET(request: Request) {
   return NextResponse.json({ cids, competencia: db.competencia })
 }
 
+
+export const GET=comAutorRota(GETAutenticado)

@@ -1,13 +1,14 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
-export async function GET(){
+async function GETAutenticado(){
  try{
   const {data,error}=await supabaseServer().from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
   if(error)throw error
   return NextResponse.json({dados:data?.dados||null},{headers:{'Cache-Control':'no-store'}})
  }catch{return NextResponse.json({error:'Metadados indisponíveis'},{status:503})}
 }
-export async function PUT(req:Request){
+async function PUTAutenticado(req:Request){
  try{
   const {dados}=await req.json()
   if(!dados||typeof dados.hospital!=='string'||typeof dados.setor!=='string'||!dados.plantao||typeof dados.plantao.data!=='string'||typeof dados.plantao.turno!=='string')return NextResponse.json({error:'Dados inválidos'},{status:400})
@@ -17,3 +18,6 @@ export async function PUT(req:Request){
  }catch{return NextResponse.json({error:'Falha ao salvar'},{status:503})}
 }
 
+
+export const GET=comAutorRota(GETAutenticado)
+export const PUT=comAutorRota(PUTAutenticado)

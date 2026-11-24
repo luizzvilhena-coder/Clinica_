@@ -1,10 +1,11 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextResponse } from 'next/server'
 
 const SIGTAP_CODESYSTEM = 'https://fhir.saude.go.gov.br/r4/reds-go/CodeSystem-BRTabelaSUS.json'
 
 type Concept = { code?: unknown; display?: unknown }
 
-export async function GET(request: Request) {
+async function GETAutenticado(request: Request) {
   try {
     const todos = new URL(request.url).searchParams.get('todos') === '1'
     const response = await fetch(SIGTAP_CODESYSTEM, { next: { revalidate: 86400 } })
@@ -19,3 +20,5 @@ export async function GET(request: Request) {
   }
 }
 
+
+export const GET=comAutorRota(GETAutenticado)

@@ -1,4 +1,5 @@
 'use client'
+import {nomeAssinaturaDocumento} from './profissional-cliente'
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib'
 
 type Dados={nome:string;leito:number;data:string;hospital:string;profissional:string;prontuario:string;texto:string}
@@ -25,7 +26,7 @@ export async function downloadEvolucaoEditavelPdf(filename:string,dados:Dados){
   campo.addToPage(page,{x:36,y:103,width:523,height:642,borderWidth:0.8,borderColor:rgb(0.4,0.6,0.6),backgroundColor:rgb(1,1,1)})
   campo.setFontSize(9)
   campo.updateAppearances(font)
-  page.drawText(seguro('MEDICO: '+(dados.profissional||'NAO INFORMADO')).slice(0,90),{x:36,y:76,size:9,font:bold})
+  page.drawText(seguro('MEDICO: '+nomeAssinaturaDocumento(dados.profissional||'NAO INFORMADO')).slice(0,90),{x:36,y:76,size:9,font:bold})
   page.drawLine({start:{x:36,y:52},end:{x:290,y:52},thickness:0.7,color:rgb(0.3,0.3,0.3)})
   page.drawText('ASSINATURA / CARIMBO',{x:36,y:39,size:8,font})
  }

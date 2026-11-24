@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 import { createLeito } from '@/lib/uti'
@@ -32,7 +33,7 @@ function temDadosClinicos(atual: unknown, inicial: unknown): boolean {
 function falha(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
-export async function GET(req: NextRequest) {
+async function GETAutenticado(req: NextRequest) {
   try {
     const busca = normalizarNomePaciente(req.nextUrl.searchParams.get('q') || '')
     if (busca.length < 3) return NextResponse.json({ registros: [] }, { headers: { 'Cache-Control': 'no-store' } })
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
     return falha(e instanceof Error ? e.message : 'Falha ao buscar prontuários', 500)
   }
 }
-export async function POST(req: NextRequest) {
+async function POSTAutenticado(req: NextRequest) {
   try {
     if (req.cookies.get('clinica_mode')?.value === 'visualizacao')
       return falha('Acesso somente para visualização.', 403)
@@ -104,3 +105,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
+
+export const GET=comAutorRota(GETAutenticado)
+export const POST=comAutorRota(POSTAutenticado)

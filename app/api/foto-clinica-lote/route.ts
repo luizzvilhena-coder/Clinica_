@@ -1,9 +1,10 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {cookies} from 'next/headers'
 import {validPremiumCookie} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
 type RecordData={nomeCompleto:string;prontuario?:string;dataNascimento?:string;idade?:string;diag?:string;antecedentes?:string;alergias?:string;admissaoHospital?:string;admissaoSetor?:string;observacoes?:string}
-export async function POST(req:Request){
+async function POSTAutenticado(req:Request){
  const preview=process.env.VERCEL_ENV==='preview'||process.env.NODE_ENV!=='production'
  if(!preview&&!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
@@ -23,3 +24,5 @@ export async function POST(req:Request){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha na extração'},{status:500})}
 }
 
+
+export const POST=comAutorRota(POSTAutenticado)

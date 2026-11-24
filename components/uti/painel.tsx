@@ -1,4 +1,5 @@
 'use client'
+import {profissionalDaSessao} from '@/lib/profissional-cliente'
 import { usePadraoSubcards } from './padrao-subcards'
 import { ITENS_BUNDLE, resumoGlicemia, usaBundleUti } from '@/lib/bundle-uti'
 import { AvisosGlicemicos } from './protocolo-glicemico'
@@ -350,6 +351,8 @@ export function Painel({ setor }: { setor: string }) {
   const [relogioLocal,setRelogioLocal]=useState('')
   const [hospital,setHospital] = useState('')
   const [profissional,setProfissional] = useState('')
+  useEffect(()=>{const sincronizar=()=>{const identidade=profissionalDaSessao();if(identidade){setProfissional(identidade.perfil?.nomeProfissional||identidade.profissional||'');setSomenteLeitura(identidade.modo==='visualizacao')}};sincronizar();window.addEventListener('clinica:profissional',sincronizar);return()=>window.removeEventListener('clinica:profissional',sincronizar)},[])
+
   const [somenteLeitura,setSomenteLeitura] = useState(false)
   const [paleta,setPaleta] = useState<'turquesa'|'azul'|'rosa'>('azul')
   const [metaErro,setMetaErro]=useState(false)
@@ -752,8 +755,8 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('focus',atualizarLocal)
     window.addEventListener('pageshow',atualizarLocal)
     window.addEventListener('storage',atualizarLocal)
-    setProfissional(localStorage.getItem('uti-painel:profissional')||'')
-    setSomenteLeitura(localStorage.getItem('uti-painel:modo')==='visualizacao')
+    setProfissional(profissionalDaSessao()?.perfil?.nomeProfissional||profissionalDaSessao()?.profissional||localStorage.getItem('uti-painel:profissional')||'')
+    setSomenteLeitura(profissionalDaSessao()?profissionalDaSessao()!.modo==='visualizacao':localStorage.getItem('uti-painel:modo')==='visualizacao')
     // A escolha manual vale durante a sessão; cada abertura começa em azul.
     const paletaSalva=localStorage.getItem('uti-painel:paleta')
     setPaleta(paletaSalva==='rosa'||paletaSalva==='turquesa'?paletaSalva:'azul')

@@ -1,4 +1,5 @@
 'use client'
+import {rolarCardSuave} from '@/lib/rolagem-cards'
 import {createPortal} from 'react-dom'
 import { sincronizarCamposTexto } from './campo-texto-fluido'
 import {marcarAlteracoesResumoP6} from '@/lib/carimbos-resumo-p6'
@@ -114,89 +115,8 @@ function normalizarLeito(dados:Partial<LeitoState>|null|undefined):LeitoState {
  return merged
 }
 
-let rolagemLeito = 0
-
-function cabecalhoDoItem(item: Element | null): HTMLElement | null {
-  if (!item) return null
-  if (item instanceof HTMLElement && item.matches('summary,.p6-grupo-cabecalho')) return item
-  return item.querySelector<HTMLElement>(':scope > summary, :scope > .p6-grupo-cabecalho')
-}
-
-function ordemVisualDoTopico(item: Element): number {
-  const valorAtributo = item.getAttribute('data-posicao-topico')
-  const atributo = valorAtributo === null ? NaN : Number(valorAtributo)
-  if (Number.isFinite(atributo)) return atributo
-  const valorEstilo = getComputedStyle(item).getPropertyValue('--posicao-topico').trim()
-  const estilo = valorEstilo ? Number(valorEstilo) : NaN
-  return Number.isFinite(estilo) ? estilo : Number.MAX_SAFE_INTEGER
-}
-
-function contextoAnteriorDoTopico(alvo: HTMLElement): HTMLElement | null {
-  const item = alvo.matches('summary,.p6-grupo-cabecalho')
-    ? alvo.parentElement
-    : alvo
-  if (!item) return null
-  const estaNoGridPrincipal = item.parentElement?.classList.contains('p6-grupos-mobile')
-  if (!estaNoGridPrincipal) {
-    let anterior = item.previousElementSibling
-    while (anterior) {
-      const titulo = cabecalhoDoItem(anterior)
-      if (titulo?.getClientRects().length) return titulo
-      anterior = anterior.previousElementSibling
-    }
-  }
-  const grupo = item.parentElement?.closest<HTMLElement>('.p6-grupo-card')
-  if (grupo) {
-    const grid = grupo.parentElement?.closest<HTMLElement>('.p6-grupos-mobile')
-    const grupoAnterior = grid
-      ? Array.from(grid.children)
-        .filter(elemento => elemento !== grupo && ordemVisualDoTopico(elemento) < ordemVisualDoTopico(grupo))
-        .sort((a,b) => ordemVisualDoTopico(b) - ordemVisualDoTopico(a))[0]
-      : null
-    const tituloAnterior = cabecalhoDoItem(grupoAnterior || null)
-    if (tituloAnterior?.getClientRects().length) return tituloAnterior
-    return cabecalhoDoItem(grupo)
-  }
-  if (estaNoGridPrincipal) {
-    const grid = item.parentElement
-    const anterior = grid
-      ? Array.from(grid.children)
-        .filter(elemento => elemento !== item && ordemVisualDoTopico(elemento) < ordemVisualDoTopico(item))
-        .sort((a,b) => ordemVisualDoTopico(b) - ordemVisualDoTopico(a))[0]
-      : null
-    const titulo = cabecalhoDoItem(anterior || null)
-    if (titulo?.getClientRects().length) return titulo
-  }
-  return null
-}
-
-export function posicionarNoLeito(alvo: HTMLElement, incluirCabecalho = true, preservarContexto = false) {
-  cancelAnimationFrame(rolagemLeito)
-  rolagemLeito = requestAnimationFrame(() => {
-    rolagemLeito = requestAnimationFrame(() => {
-      if (!alvo.isConnected || !alvo.getClientRects().length) return
-      const cartao = alvo.closest('article[id^="leito-"]')
-      const painel = cartao?.parentElement?.closest('.p6-nextpep-shell')
-      const topo = painel?.querySelector<HTMLElement>(':scope > .p6-header')
-      const barra = painel?.querySelector<HTMLElement>('[data-p6-barra-leitos]')
-      const leito = incluirCabecalho ? cartao
-        ?.querySelector<HTMLElement>(':scope > .p6-leito-heading-active') : null
-      const altura = (elemento?: HTMLElement | null) => elemento?.getBoundingClientRect().height ?? 0
-      const limite = altura(topo) + altura(document.querySelector<HTMLElement>('.p6-diaria-painel')) + altura(barra) + altura(leito) + (leito ? 16 : 8)
-      const referencia = preservarContexto ? (contextoAnteriorDoTopico(alvo) || alvo) : alvo
-      const referenciaRect = referencia.getBoundingClientRect()
-      const faixaInferior = window.innerHeight - 72
-      if (referenciaRect.top >= limite - 24 && referenciaRect.bottom <= faixaInferior) return
-      const destino = Math.max(0, window.scrollY + referencia.getBoundingClientRect().top - limite)
-      if (Math.abs(destino - window.scrollY) > 3) window.scrollTo({top:destino,behavior:'instant'})
-    })
-  })
-}
-
-function preservarPosicaoAoAbrirTopico(scrollX: number, scrollY: number) {
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' })
-  }))
+export function posicionarNoLeito(alvo:HTMLElement,incluirCabecalho=true,preservarContexto=true){
+  rolarCardSuave(alvo,preservarContexto)
 }
 
 type LeitoCardProps = { perfilResumo?:ResumoPerfilP6; onPerfilEditar?:(leito:number)=>void; mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
@@ -1163,13 +1083,13 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             if(control&&!permitido){evento.preventDefault();evento.stopPropagation();return}
           }
           const grid = evento.currentTarget
-          const scrollX = window.scrollX
-          const scrollY = window.scrollY
+          
+          
           const grupo = target.closest<HTMLButtonElement>('button.p6-grupo-cabecalho')
           if (grupo) {
             // Cliques gerados por Enter/Espaço usam rolagem do teclado, não
             // uma restauração de posição em dois frames que desfazia a seta.
-            if(evento.detail>0)preservarPosicaoAoAbrirTopico(scrollX, scrollY)
+            // A abertura usa a rolagem suave comum a todos os cards.
             if (grupo.getAttribute('aria-expanded') === 'true') return
             grid.querySelectorAll<HTMLDetailsElement>('details[data-topico-leito][open]').forEach(card => { card.open = false })
             return
@@ -1177,7 +1097,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           const titulo = target.closest<HTMLElement>('summary')
           const topico = titulo?.parentElement
           if (!titulo || !(topico instanceof HTMLDetailsElement)) return
-          preservarPosicaoAoAbrirTopico(scrollX, scrollY)
+          
           if (topico.open) return
           if (!topico.hasAttribute('data-topico-leito')) {
             topico.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(irmao => { irmao.open = false })

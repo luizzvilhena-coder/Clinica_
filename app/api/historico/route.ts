@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {setorAtual,setorSolicitado,historicoExtra} from '@/lib/setor-api'
 import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
@@ -17,7 +18,7 @@ function pacienteIgual(a:PatientData,b:PatientData,mesmoLeito=false){
  return mesmoLeito&&!dataA&&!dataB&&!prontA&&!prontB
 }
 
-export async function GET(req:NextRequest){
+async function GETAutenticado(req:NextRequest){
  if(setorAtual(req)!=='UTI')return historicoExtra(req,setorAtual(req))
  try{
   const numero=Number(req.nextUrl.searchParams.get('numero'))
@@ -69,7 +70,7 @@ export async function GET(req:NextRequest){
   return NextResponse.json(Array.from(unicos.values()).map(({dados,...item}: any)=>({...item,ocultoHistorico:!!dados?.ocultoHistorico,saps3Justificativas:Array.isArray(dados?.saps3Justificativas)?dados.saps3Justificativas:[],idade:String(dados?.idade||''),nomeCompleto:String(dados?.nomeCompleto||''),dataNascimento:String(dados?.dataNascimento||''),prontuario:String(dados?.prontuario||''),...(controles?{controles:(Array.isArray(dados?.p6ControlesHistorico)?dados.p6ControlesHistorico:[]).map((snapshot:any)=>({...snapshot,data:snapshot.data||item.data_plantao||''}))}:{})})),{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico'},{status:500})}
 }
-export async function POST(req:Request){
+async function POSTAutenticado(req:Request){
  if(setorAtual(req)!=='UTI')return historicoExtra(req,setorAtual(req))
  try{
   const {numero,dados,hospital,data_plantao,turno}=await req.json()
@@ -86,7 +87,7 @@ export async function POST(req:Request){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao arquivar'},{status:500})}
 }
 
-export async function DELETE(req:NextRequest){
+async function DELETEAutenticado(req:NextRequest){
  if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para consultar ou gravar no histórico do setor correto.'},{status:409})
  try{
   const {numero,id,password}=await req.json().catch(()=>({}))
@@ -102,7 +103,7 @@ export async function DELETE(req:NextRequest){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao excluir histórico'},{status:500})}
 }
 
-export async function PATCH(req:NextRequest){
+async function PATCHAutenticado(req:NextRequest){
  if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para consultar ou gravar no histórico do setor correto.'},{status:409})
  try{
   const {numero,id,password,ocultar}=await req.json().catch(()=>({}))
@@ -120,3 +121,8 @@ export async function PATCH(req:NextRequest){
   return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha ao alterar histórico'},{status:500})}
 }
+
+export const GET=comAutorRota(GETAutenticado)
+export const POST=comAutorRota(POSTAutenticado)
+export const DELETE=comAutorRota(DELETEAutenticado)
+export const PATCH=comAutorRota(PATCHAutenticado)

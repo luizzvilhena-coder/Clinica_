@@ -1,6 +1,7 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
-export async function POST(request:Request){
+async function POSTAutenticado(request:Request){
  try{
   const key=process.env.OPENAI_API_KEY
   if(!key)return NextResponse.json({error:'Resumo por IA indisponível: configure OPENAI_API_KEY no ambiente deste deployment.'},{status:503})
@@ -23,3 +24,5 @@ export async function POST(request:Request){
  }catch{return NextResponse.json({error:'Falha ao gerar resumo clínico.'},{status:500})}
 }
 
+
+export const POST=comAutorRota(POSTAutenticado)

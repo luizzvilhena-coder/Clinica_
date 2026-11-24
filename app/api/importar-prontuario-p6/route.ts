@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextResponse } from 'next/server'
 import { DESTINOS_CLINICOS } from '@/lib/importacao-clinica'
 import {trechosSemCobertura} from '@/lib/cobertura-importacao'
@@ -173,7 +174,7 @@ function extrairDispositivosAusentes(texto:string,sugestoes:any[]) {
   })
 }
 
-export async function POST(request: Request) {
+async function POSTAutenticado(request: Request) {
   try {
     const body = await request.json()
     const texto = typeof body.texto === 'string' ? body.texto.trim() : ''
@@ -308,3 +309,5 @@ const campos = Array.from(CAMPOS).join(', ')
 }
 
 
+
+export const POST=comAutorRota(POSTAutenticado)

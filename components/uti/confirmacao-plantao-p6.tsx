@@ -1,4 +1,5 @@
 'use client'
+import {profissionalDaSessao} from '@/lib/profissional-cliente'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual} from '@/lib/plantao-atual'
@@ -41,12 +42,12 @@ export function ConfirmacaoPlantaoP6({profissional,somenteLeitura,onConfirmar,on
     return()=>eventos.forEach(tipo=>document.removeEventListener(tipo,conferir,true))
   },[somenteLeitura])
   const confirmar=()=>{
-    if(!nome.trim())return
+    const perfil=profissionalDaSessao()?.perfil;const responsavel=perfil?.nomeProfissional||nome.trim();if(!responsavel)return
     const atual=plantaoAtual()
     confirmadoRef.current=atual.chave
     if(lembrar)sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,atual.chave)
-    localStorage.setItem('uti-painel:profissional',nome.trim())
-    onConfirmar(nome.trim())
+    localStorage.setItem('uti-painel:profissional',responsavel)
+    onConfirmar(responsavel)
     abrirRef.current=false
     setAberto(false)
   }
@@ -54,8 +55,8 @@ export function ConfirmacaoPlantaoP6({profissional,somenteLeitura,onConfirmar,on
   return createPortal(<div data-confirmacao-plantao className="fixed inset-0 z-[20000] flex items-center justify-center bg-black/60 p-4">
     <form role="dialog" aria-modal="true" aria-labelledby="titulo-confirmar-plantao" className="w-full max-w-md space-y-3 rounded-xl border bg-card p-4 shadow-xl" onSubmit={e=>{e.preventDefault();confirmar()}} onKeyDown={e=>{if(e.key!=='Tab')return;const itens=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button:not([disabled])'));const primeiro=itens[0],ultimo=itens[itens.length-1];if(e.shiftKey&&document.activeElement===primeiro){e.preventDefault();ultimo?.focus()}else if(!e.shiftKey&&document.activeElement===ultimo){e.preventDefault();primeiro?.focus()}}}>
       <h2 id="titulo-confirmar-plantao" className="text-lg font-bold">Confirme o plantonista · {periodo}</h2>
-      <p className="text-sm">O plantão mudou. O profissional identificado é <b>{profissional||'não informado'}</b>. Você continua neste plantão? Confirme o nome ou informe quem assumiu antes de editar.</p>
-      <label className="block text-sm font-semibold">Profissional deste plantão<input autoFocus required value={nome} onChange={e=>setNome(e.target.value)} className="mt-1 w-full rounded border bg-background p-2 text-base"/></label>
+      <p className="text-sm">O plantão mudou. O profissional identificado é <b>{profissional||'não informado'}</b>. Você continua neste plantão? Confirme sua permanência no plantão; se outro médico assumiu, saia e entre com a conta dele.</p>
+      <label className="block text-sm font-semibold">Profissional deste plantão<input autoFocus required readOnly={!!profissionalDaSessao()?.perfil} value={profissionalDaSessao()?.perfil?.nomeProfissional||nome} onChange={e=>setNome(e.target.value)} className="mt-1 w-full rounded border bg-background p-2 text-base"/></label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={lembrar} onChange={e=>setLembrar(e.target.checked)}/><span>Não mostrar novamente neste plantão, mesmo ao recarregar a página.</span></label>
       <div className="flex flex-wrap gap-2"><button type="submit" disabled={!nome.trim()} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Confirmar plantonista</button><button type="button" className="rounded border px-3 py-2" onClick={onSair}>Sair e entrar novamente</button><button type="button" className="rounded border px-3 py-2" onClick={()=>{abrirRef.current=false;setAberto(false)}}>Cancelar</button></div>
       <p className="text-xs text-muted-foreground">Após confirmar, volte ao campo que deseja editar.</p>

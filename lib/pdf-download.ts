@@ -1,9 +1,10 @@
 'use client'
+import {nomeAssinaturaDocumento} from './profissional-cliente'
 
 const latin=(s:string)=>String(s||'').replace(/[–—]/g,'-').replace(/[•·]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,' ').replace(/\s{2,}/g,' ').trim()
 const abrirPdfNovaAba=(url:string)=>{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';document.body.appendChild(link);link.click();link.remove()}
 const formatPdfDate=(raw:unknown)=>String(raw??'').trim().replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/,(match,year,month,day)=>`${day.padStart(2,'0')}/${month.padStart(2,'0')}/${year}`)
-const cleanDoctorName=(raw:unknown)=>String(raw??'').replace(/\s*(?:[|,–—-]\s*)?CRM(?:\s*[-/]?\s*[A-Z]{2})?\s*[:.]?\s*\d+(?:[-/]\d+)?/gi,'').replace(/[|,–—-]+\s*$/,'').replace(/\s{2,}/g,' ').trim()
+const cleanDoctorName=(raw:unknown)=>nomeAssinaturaDocumento(String(raw??'').replace(/\s*(?:[|,–—-]\s*)?CRM(?:\s*[-/]?\s*[A-Z]{2})?\s*[:.]?\s*\d+(?:[-/]\d+)?/gi,'').replace(/[|,–—-]+\s*$/,'').replace(/\s{2,}/g,' ').trim())
 const esc=(s:string)=>latin(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')
 const wrap=(text:string,max=84)=>{const words=latin(text).split(/\s+/);const out:string[]=[];let line='';for(const w of words){if((line+' '+w).trim().length>max){if(line)out.push(line);line=w}else line=(line+' '+w).trim()}if(line)out.push(line);return out}
 
@@ -264,7 +265,7 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
   ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,760);ctx.lineTo(W-margin,760);ctx.stroke()
   const medico=cleanDoctorName(patient.profissional)
   ctx.fillStyle='#17312e';ctx.font=font(true,8.5);ctx.fillText('CARIMBO / ASSINATURA MÉDICA',margin,779)
-  ctx.font=font(true,10.5);ctx.fillText(medico||'MÉDICO RESPONSÁVEL',margin,801)
+  ctx.font=font(true,10.5);ctx.fillText(medico||'MÉDICO RESPONSÁVEL',margin,801,W-margin*2-190)
   ctx.strokeStyle='#738d88';ctx.strokeRect(W-220,773,181,37)
   ctx.fillStyle='#526965';ctx.font=font(false,7.5);ctx.fillText('ÁREA PARA CARIMBO',W-213,825)
   ctx.textAlign='right';ctx.fillText('PÁGINA '+String(canvases.length+1),W-margin,825);ctx.textAlign='left'
@@ -342,7 +343,7 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
  const finishPage=()=>{
   ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,768);ctx.lineTo(W-margin,768);ctx.stroke()
   ctx.fillStyle='#17312e';ctx.font=font(true,14)
-  const medico=cleanDoctorName(patient.profissional);if(medico)ctx.fillText(medico,margin,802)
+  const medico=cleanDoctorName(patient.profissional);if(medico)ctx.fillText(medico,margin,802,W-margin*2)
   ctx.textAlign='right';ctx.font=font(false,10);ctx.fillText('PÁGINA '+String(canvases.length+1),W-margin,803);ctx.textAlign='left'
   canvases.push(canvas)
  }

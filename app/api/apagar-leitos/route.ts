@@ -1,8 +1,9 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {NextRequest,NextResponse} from 'next/server'
 import {createHash,timingSafeEqual} from 'crypto'
 import {GET,PUT,DELETE} from '../leito/route'
 export const runtime='nodejs'
-export async function POST(req:NextRequest){
+async function POSTAutenticado(req:NextRequest){
  const apagados:number[]=[]
  try{
   const b=await req.json(),expected=process.env.APP_PASSWORD||''
@@ -28,3 +29,5 @@ export async function POST(req:NextRequest){
   return NextResponse.json({ok:true,apagados},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Falha na limpeza.',apagados},{status:409})}
 }
+
+export const POST=comAutorRota(POSTAutenticado)

@@ -1,9 +1,10 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextResponse } from 'next/server'
 import { setorSolicitado } from '@/lib/setor-api'
 import { setorP6 } from '@/lib/setores-p6'
 import { supabaseServer } from '@/lib/supabase-server'
 
-export async function POST(req: Request) {
+async function POSTAutenticado(req: Request) {
   try {
     const { origem, destino, geracao, versaoOrigem, versaoDestino, destinoSetor, troca = false } = await req.json()
     const origemSetor = setorSolicitado(req)
@@ -39,3 +40,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Não foi possível confirmar a operação. Consulte os leitos.' }, { status: 500 })
   }
 }
+
+export const POST=comAutorRota(POSTAutenticado)

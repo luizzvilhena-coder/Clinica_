@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 
@@ -7,8 +8,8 @@ const cors = {
   'Access-Control-Allow-Methods': 'POST,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 }
-export async function OPTIONS(){ return new NextResponse(null,{status:204,headers:cors}) }
-export async function POST(req:Request){
+async function OPTIONSAutenticado(){ return new NextResponse(null,{status:204,headers:cors}) }
+async function POSTAutenticado(req:Request){
   try{
     const origin=req.headers.get('origin')||''
     if(origin!==allowOrigin)return NextResponse.json({error:'Origem não autorizada'},{status:403,headers:cors})
@@ -32,3 +33,6 @@ export async function POST(req:Request){
   }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao importar'},{status:500,headers:cors})}
 }
 
+
+export const OPTIONS=comAutorRota(OPTIONSAutenticado)
+export const POST=comAutorRota(POSTAutenticado)

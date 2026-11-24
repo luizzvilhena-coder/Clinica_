@@ -1,26 +1,84 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { createHash, timingSafeEqual } from 'crypto'
-const tokenFor=(s:string)=>createHash('sha256').update(s).digest('hex')
+import {NextRequest,NextResponse} from 'next/server'
+import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
+import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
+import {validarPerfilProfissional,validarSenhaProfissional} from '@/lib/profissionais'
+type Bilhete={email:string;finalidade:'cadastro'|'recuperar';exp:number}
+const resposta=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
+const emailValido=(v:unknown):v is string=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+export async function GET(req:NextRequest){
+ try{
+  if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
+  const s=await contextoSessao(req)
+  if(s){const r=resposta({ok:true,modo:s.contexto.modo,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
+  const parcial=await sessaoProfissional(req)
+  if(parcial){const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional');if(bilhete&&bilhete.email===parcial.usuario.email){const r=resposta({ok:true,completarPerfil:!parcial.perfil,redefinirSenha:bilhete.finalidade==='recuperar',email:bilhete.email});if(parcial.sessao)gravarSessao(r,parcial.sessao);return r}}
+  return resposta({ok:false},401)
+ }catch{return resposta({error:'Não foi possível conferir o acesso.'},503)}
+}
 export async function POST(req:NextRequest){
- const body=await req.json().catch(()=>({password:'',hospital:'',modo:'plantao'}));
- const modo=body.modo==='visualizacao'?'visualizacao':'plantao'
- if(modo==='plantao'&&typeof body.profissional==='string'&&!body.profissional.trim())return NextResponse.json({ok:false},{status:400})
- const {password}=body; const expected=process.env.APP_PASSWORD||''
- if(!expected||typeof password!=='string') return NextResponse.json({ok:false},{status:401})
- const a=Buffer.from(tokenFor(password)),b=Buffer.from(tokenFor(expected))
- if(a.length!==b.length||!timingSafeEqual(a,b)) return NextResponse.json({ok:false},{status:401})
- const res=NextResponse.json({ok:true});res.cookies.set('clinica_auth',tokenFor('clinica-auth-v3:'+expected),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});res.cookies.set('clinica_mode',modo,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:2592000,path:'/'});return res
+ if(!mesmaOrigem(req))return resposta({error:'Origem inválida.'},403)
+ try{
+  const body=await req.json(),acao=String(body.acao||'legado')
+  if(acao==='visualizacao'||acao==='legado'){
+   const modo=acao==='visualizacao'||body.modo==='visualizacao'?'visualizacao':'legado'
+   if(modo==='legado'&&loginIndividualObrigatorio())return resposta({error:'Entre com sua conta profissional.'},403)
+   if(!await conferirSenhaAplicativo(body.password))return resposta({error:'Confira a senha de acesso.'},401)
+   const nome=typeof body.profissional==='string'?body.profissional.trim().slice(0,160):''
+   if(modo==='legado'&&!nome)return resposta({error:'Informe o profissional responsável.'},400)
+   const r=resposta({ok:true,modo,profissional:nome});limparSessao(r)
+   const c:ContextoProfissional={modo,autor:null,nomeLegado:nome,exp:Date.now()+24*60*60*1000}
+   r.cookies.set('clinica_auth',await assinarAcesso(c,'sessao-aplicativo'),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
+   r.cookies.set('clinica_mode',modo==='visualizacao'?'visualizacao':'plantao',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400});return r
+  }
+  if(acao==='login'){
+   if(!emailValido(body.email)||typeof body.password!=='string')return resposta({error:'Confira seu e-mail e senha.'},400)
+   const db=clienteAutenticacao(),{data,error}=await db.auth.signInWithPassword({email:body.email.trim().toLowerCase(),password:body.password})
+   if(error||!data.session||!data.user?.email_confirmed_at)return resposta({error:'E-mail ou senha inválidos, ou e-mail ainda não confirmado.'},401)
+   const perfil=await db.from('clinica_profissionais').select('*').eq('id',data.user.id).maybeSingle()
+   if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
+   if(!perfil.data?.ativo)return resposta({error:'Conclua o cadastro profissional antes de entrar.'},403)
+   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data)});gravarSessao(r,data.session);return r
+  }
+  if(acao==='enviar-codigo'){
+   if(!emailValido(body.email))return resposta({error:'Informe um e-mail válido.'},400)
+   const email=body.email.trim().toLowerCase(),finalidade=body.finalidade==='recuperar'?'recuperar':'cadastro'
+   if(finalidade==='cadastro'&&!await conferirSenhaAplicativo(body.codigoCadastro))return resposta({error:'Confira o código de cadastro (senha atual do aplicativo).'},403)
+   const {error}=await clienteAutenticacao().auth.signInWithOtp({email,options:{shouldCreateUser:finalidade==='cadastro'}})
+   if(error)return resposta({error:error.status===429?'Aguarde antes de solicitar outro código.':'O Supabase não conseguiu enviar a confirmação. Confira o envio de e-mail do projeto.'},error.status===429?429:503)
+   const r=resposta({ok:true,email});cookieCadastro(r,await assinarAcesso({email,finalidade,exp:Date.now()+1800000},'cadastro-profissional'));return r
+  }
+  if(acao==='verificar-codigo'){
+   const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
+   if(!bilhete)return resposta({error:'Solicite novamente o código de confirmação.'},401)
+   const token=String(body.codigo||'').trim();let tokenHash=''
+   if(/^https:\/\//i.test(token)){try{const u=new URL(token),origem=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL||'');if(u.origin!==origem.origin||!u.pathname.startsWith('/auth/v1/verify'))throw Error();tokenHash=u.searchParams.get('token')||u.searchParams.get('token_hash')||''}catch{return resposta({error:'Use o código ou link de confirmação enviado pelo Supabase.'},400)}}
+   if(!tokenHash&&!/^\d{6,10}$/.test(token))return resposta({error:'Digite o código de confirmação recebido por e-mail.'},400)
+   const db=clienteAutenticacao(),verificacao=tokenHash?{token_hash:tokenHash,type:'email' as const}:{email:bilhete.email,token,type:'email' as const}
+   const {data,error}=await db.auth.verifyOtp(verificacao)
+   if(error||!data.session||!data.user||data.user.email?.toLowerCase()!==bilhete.email||!data.user.email_confirmed_at)return resposta({error:'Código inválido ou expirado. Confira o e-mail ou solicite outro.'},401)
+   const existente=await db.from('clinica_profissionais').select('id').eq('id',data.user.id).maybeSingle();if(existente.error)throw Error('Não foi possível conferir o cadastro.')
+   if(bilhete.finalidade==='cadastro'&&existente.data)return resposta({error:'Esta conta já tem cadastro. Entre com sua senha ou use Recuperar senha.'},409)
+   if(bilhete.finalidade==='recuperar'&&!existente.data)return resposta({error:'Esta conta ainda não possui cadastro profissional.'},403)
+   const r=resposta({ok:true,completarPerfil:bilhete.finalidade==='cadastro',redefinirSenha:bilhete.finalidade==='recuperar'});gravarSessao(r,data.session);return r
+  }
+  if(acao==='concluir-cadastro'||acao==='redefinir-senha'){
+   const s=await sessaoProfissional(req),bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
+   if(!s||!bilhete||bilhete.email!==s.usuario.email)return resposta({error:'Confirme o e-mail antes de continuar.'},401)
+   if(acao==='concluir-cadastro'&&(bilhete.finalidade!=='cadastro'||s.perfil))return resposta({error:'Use o login da conta já cadastrada.'},409)
+   if(acao==='redefinir-senha'&&(bilhete.finalidade!=='recuperar'||!s.perfil))return resposta({error:'Confirme a recuperação de senha.'},403)
+   const password=validarSenhaProfissional(body.password),perfil=acao==='concluir-cadastro'?validarPerfilProfissional(body):null
+   await s.db.auth.setSession({access_token:s.acesso,refresh_token:s.renovacao})
+   const alteracao=await s.db.auth.updateUser({password});if(alteracao.error)throw Error('Não foi possível definir a senha. Confira os requisitos e tente novamente.')
+   if(perfil){const r=await clienteAutenticacao().from('clinica_profissionais').insert({id:s.usuario.id,nome_completo:perfil.nomeCompleto,nome_profissional:perfil.nomeProfissional,crm_numero:perfil.crmNumero,crm_uf:perfil.crmUf,data_nascimento:perfil.dataNascimento,cpf:perfil.cpf||null,cns:perfil.cns||null,ativo:true});if(r.error)throw Error('Não foi possível concluir o cadastro. Tente novamente ou entre se já foi concluído.')}
+   const atual=await s.db.auth.getSession();if(!atual.data.session)throw Error('Entre com sua nova senha para continuar.')
+   const r=resposta({ok:true});gravarSessao(r,atual.data.session);cookieCadastro(r,'');return r
+  }
+  return resposta({error:'Operação inválida.'},400)
+ }catch(e){return resposta({error:e instanceof Error?e.message:'Não foi possível concluir a operação.'},400)}
 }
-
-
-// Encerrar a sessão no mesmo domínio da preview, sem apagar dados clínicos.
-export async function DELETE(){
- const res=NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
- res.cookies.set('clinica_auth','',{
-  httpOnly:true,secure:process.env.NODE_ENV==='production',
-  sameSite:'lax',maxAge:0,path:'/'
- })
- res.cookies.set('clinica_mode','',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',maxAge:0,path:'/'})
- return res
+export async function DELETE(req:NextRequest){
+ if(!mesmaOrigem(req))return resposta({error:'Origem inválida.'},403)
+ const token=req.cookies.get(COOKIES_PROFISSIONAL.acesso)?.value
+ if(token){try{await clienteAutenticacao().auth.admin.signOut(token,'local')}catch{}}
+ const r=resposta({ok:true});limparSessao(r);return r
 }
-

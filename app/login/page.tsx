@@ -1,91 +1,48 @@
 'use client'
-
-import { FormEvent, useState } from 'react'
-import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
-import { Activity, Building2, LockKeyhole } from 'lucide-react'
+import {useEffect,useState,type FormEvent} from 'react'
+import {Activity} from 'lucide-react'
+import {CONFIG_PROFISSIONAL as config} from '@/lib/config-profissional'
+import {UFS_BRASIL,idadeProfissional,destinoAposLogin} from '@/lib/profissionais'
 import {CHAVE_LOCAL_PLANTAO} from '@/lib/local-plantao'
-
-export default function LoginPage() {
-  const [hospital, setHospital] = useState('')
-  const [profissional, setProfissional] = useState('')
-  const [modo, setModo] = useState<'plantao'|'visualizacao'>('plantao')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    const localHospital = hospital.trim()
-    try {
-      const body = { hospital: localHospital, profissional: profissional.trim(), password, modo }
-      const r = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (r.ok) {
-        sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,localHospital)
-        localStorage.setItem(CHAVE_LOCAL_PLANTAO,localHospital)
-        localStorage.setItem('uti-painel:modo', modo)
-        if (modo === 'plantao') localStorage.setItem('uti-painel:profissional', profissional.trim())
-        else localStorage.removeItem('uti-painel:profissional')
-        sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave)
-        location.replace(new URLSearchParams(location.search).get('next') || '/')
-        return
-      }
-      setError('Confira a senha e tente novamente.')
-    } catch {
-      setError('Não foi possível entrar. Tente novamente.')
-    }
-    setBusy(false)
+import {CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual} from '@/lib/plantao-atual'
+import {atualizarProfissionalDaSessao} from '@/lib/profissional-cliente'
+type Etapa='login'|'cadastro'|'codigo'|'perfil'|'recuperar'|'nova-senha'|'visualizacao'|'legado'
+const campo='mt-1 w-full min-w-0 rounded-lg border border-blue-400 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500'
+export default function LoginPage(){
+ const [etapa,setEtapa]=useState<Etapa>('login'),[hospital,setHospital]=useState<string>(config.hospitalPadrao),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[confirmacao,setConfirmacao]=useState(''),[codigo,setCodigo]=useState(''),[codigoCadastro,setCodigoCadastro]=useState(''),[nomeCompleto,setNomeCompleto]=useState(''),[nomeProfissional,setNomeProfissional]=useState(''),[crmNumero,setCrmNumero]=useState(''),[crmUf,setCrmUf]=useState('PA'),[nascimento,setNascimento]=useState(''),[cpf,setCpf]=useState(''),[cns,setCns]=useState(''),[finalidade,setFinalidade]=useState<'cadastro'|'recuperar'>('cadastro'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[legado,setLegado]=useState(false)
+ useEffect(()=>{fetch('/api/auth?config=1',{cache:'no-store'}).then(r=>r.json()).then(d=>setLegado(!d.individualObrigatorio)).catch(()=>{});fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.completarPerfil||d.redefinirSenha){setEmail(d.email||'');setEtapa(d.redefinirSenha?'nova-senha':'perfil')}}).catch(()=>{});if(config.localEditavel)setHospital(sessionStorage.getItem(CHAVE_LOCAL_PLANTAO)||'')},[])
+ const mudar=(e:Etapa)=>{setEtapa(e);setError('');setPassword('');setConfirmacao('');setCodigo('')}
+ const enviar=async(body:object)=>{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar.');return d}
+ const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());localStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());if(config.app!=='p6')localStorage.setItem('uti-painel:hospital',hospital.trim());localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{
+  if(['login','visualizacao','legado'].includes(etapa)){
+   if(!hospital.trim())throw Error('Informe o local do plantão.')
+   await enviar({acao:etapa,email:email.trim().toLowerCase(),password,profissional:nomeProfissional});await entrar()
+  }else if(etapa==='cadastro'||etapa==='recuperar'){
+   const f=etapa==='recuperar'?'recuperar':'cadastro';await enviar({acao:'enviar-codigo',email:email.trim().toLowerCase(),codigoCadastro,finalidade:f});setFinalidade(f);setEtapa('codigo')
+  }else if(etapa==='codigo'){
+   await enviar({acao:'verificar-codigo',codigo});setPassword('');setConfirmacao('');setCodigo('');setEtapa(finalidade==='recuperar'?'nova-senha':'perfil')
+  }else{
+   if(password!==confirmacao)throw Error('As senhas precisam ser iguais.')
+   await enviar({acao:etapa==='perfil'?'concluir-cadastro':'redefinir-senha',password,nomeCompleto,nomeProfissional,crmNumero,crmUf,dataNascimento:nascimento,cpf,cns});setPassword('');setConfirmacao('');setEtapa('login');setError('Cadastro / senha salvo. Entre com seu e-mail e senha própria.')
   }
-
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-sky-50 p-4 text-foreground sm:p-6">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-sky-50" />
-      <form onSubmit={submit} className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border-2 border-sky-200 bg-card shadow-2xl shadow-sky-200">
-        <div className="bg-cyan-700 px-6 py-6 text-white sm:px-8 sm:py-7">
-          <div className="mb-4 flex size-12 items-center justify-center rounded-xl border border-white/30 bg-white/15">
-            <Activity className="size-7" aria-hidden="true" />
-          </div>
-          <p className="text-xs font-bold uppercase tracking-widest text-cyan-100">UTI ADULTO · P6</p>
-          <h1 className="mt-2 text-2xl font-black tracking-tight">Painel da UTI</h1>
-          <p className="mt-2 text-sm text-cyan-50">Informações do plantão em um só lugar.</p>
-        </div>
-        <div className="space-y-4 p-6 sm:p-8">
-          <label className="block text-sm font-semibold" htmlFor="hospital">
-            Local do plantão
-            <span className="relative mt-2 block">
-              <Building2 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input id="hospital" autoFocus autoComplete="organization" required value={hospital} onChange={e => setHospital(e.target.value)} placeholder="Ex.: Guamá, Abelardo Santos" className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
-            </span>
-          </label>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold">Como deseja acessar?</legend>
-            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="radio" name="modo" checked={modo==='plantao'} onChange={()=>setModo('plantao')} /> Profissional do plantão (pode editar)</label>
-            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="radio" name="modo" checked={modo==='visualizacao'} onChange={()=>setModo('visualizacao')} /> Apenas visualização (sem editar)</label>
-          </fieldset>
-          {modo==='plantao'&&<label className="block text-sm font-semibold" htmlFor="profissional">
-            Profissional responsável
-            <input id="profissional" autoComplete="name" required value={profissional} onChange={e => setProfissional(e.target.value)} placeholder="Digite seu nome" className="mt-2 h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
-          </label>}
-          {<label className="block text-sm font-semibold" htmlFor="password">
-            Senha de acesso
-            <span className="relative mt-2 block">
-              <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input id="password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Senha" className="h-12 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20" />
-            </span>
-          </label>}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <button disabled={busy || !hospital.trim() || (modo==='plantao' && !profissional.trim()) || !password} className="h-12 w-full rounded-xl bg-cyan-700 font-bold text-white shadow-sm transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? 'Entrando…' : 'Entrar no P6'}
-          </button>
-          <p className="text-center text-xs text-muted-foreground">{modo==='visualizacao'?'Acesso compartilhado para consulta; alterações ficam bloqueadas.':'Informe os dados de acesso do plantão.'}</p>
-        </div>
-      </form>
-    </main>
-  )
+ }catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.')}finally{setBusy(false)}}
+ const senhaNova=etapa==='perfil'||etapa==='nova-senha',idade=idadeProfissional(nascimento)
+ const titulo={login:'Entrar',cadastro:'Criar conta',codigo:'Confirmar e-mail',perfil:'Cadastro profissional',recuperar:'Recuperar senha','nova-senha':'Definir nova senha',visualizacao:'Apenas visualização',legado:'Acesso atual por senha'}[etapa]
+ const nomeSugerido=()=>{const partes=nomeCompleto.trim().split(/\s+/);setNomeProfissional([partes[0],partes.length>1?partes.at(-1):''].filter(Boolean).join(' '))}
+ return <main className="flex min-h-screen items-center justify-center bg-sky-50 p-4 text-slate-900 sm:p-6"><section className={'w-full overflow-hidden rounded-2xl border border-blue-300 bg-white shadow-xl '+(etapa==='perfil'?'max-w-2xl':'max-w-md')}>
+ <header className="bg-blue-700 px-6 py-5 text-white"><Activity className="mb-2 size-8" aria-hidden="true"/><p className="text-xs font-semibold">{config.rotulo}</p><h1 className="text-xl font-bold">{config.titulo}</h1><p className="mt-1 text-sm">{titulo}</p></header>
+ <form data-preservar-minusculas onSubmit={submit} className="space-y-4 p-5 sm:p-6">
+ {['login','visualizacao','legado'].includes(etapa)&&<label className="block text-sm font-semibold">Local do plantão<input className={campo} required readOnly={!config.localEditavel} autoComplete="organization" value={hospital} onChange={e=>setHospital(e.target.value)} placeholder="Ex.: Guamá, Abelardo Santos"/></label>}
+ {['login','cadastro','recuperar'].includes(etapa)&&<label className="block text-sm font-semibold">E-mail<input className={campo} type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
+ {etapa==='cadastro'&&<label className="block text-sm font-semibold">Código de cadastro<input className={campo} type="password" required autoComplete="off" value={codigoCadastro} onChange={e=>setCodigoCadastro(e.target.value)}/><span className="mt-1 block text-xs font-normal text-slate-600">Use a senha atual do aplicativo. Ela é pedida só na criação da conta.</span></label>}
+ {etapa==='codigo'&&<><p className="text-sm">Confira o e-mail enviado para <b>{email}</b>.</p><label className="block text-sm font-semibold">Código de confirmação<input className={campo} required autoComplete="one-time-code" value={codigo} onChange={e=>setCodigo(e.target.value)} placeholder="Código recebido por e-mail"/></label><p className="text-xs text-slate-600">Se o e-mail trouxer um link de confirmação, também pode copiar o link e colar neste campo.</p></>}
+ {etapa==='perfil'&&<><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold sm:col-span-2">Nome completo<input className={campo} required autoComplete="name" value={nomeCompleto} onChange={e=>setNomeCompleto(e.target.value)} onBlur={()=>{if(!nomeProfissional)nomeSugerido()}}/></label><label className="block text-sm font-semibold sm:col-span-2">Nome e sobrenome para exibição<input className={campo} required value={nomeProfissional} onChange={e=>setNomeProfissional(e.target.value)}/><button type="button" className="mt-1 text-xs text-blue-700 underline" onClick={nomeSugerido}>Usar primeiro nome e último sobrenome</button></label><label className="block text-sm font-semibold">Número do CRM<input className={campo} required inputMode="numeric" value={crmNumero} onChange={e=>setCrmNumero(e.target.value.replace(/\D/g,''))}/></label><label className="block text-sm font-semibold">UF do CRM<select className={campo} required value={crmUf} onChange={e=>setCrmUf(e.target.value)}>{UFS_BRASIL.map(([uf,nome])=><option key={uf} value={uf}>{uf} — {nome}</option>)}</select></label><label className="block text-sm font-semibold">Data de nascimento<input className={campo} type="date" required autoComplete="bday" max={new Date().toLocaleDateString('sv-SE',{timeZone:'America/Belem'})} value={nascimento} onChange={e=>setNascimento(e.target.value)}/></label><div className="self-end rounded-lg border border-blue-300 bg-blue-50 px-3 py-3 text-sm">Idade: <b>{idade===null?'—':idade+' anos'}</b></div><label className="block text-sm font-semibold">CPF — opcional<input className={campo} inputMode="numeric" maxLength={14} value={cpf} onChange={e=>setCpf(e.target.value)}/></label><label className="block text-sm font-semibold">Cartão SUS — opcional<input className={campo} inputMode="numeric" maxLength={18} value={cns} onChange={e=>setCns(e.target.value)}/></label></div><p className="text-xs text-slate-600">CPF e Cartão SUS não são obrigatórios e não aparecem na identificação do plantão.</p></>}
+ {etapa==='legado'&&<label className="block text-sm font-semibold">Profissional responsável<input className={campo} required value={nomeProfissional} onChange={e=>setNomeProfissional(e.target.value)}/></label>}
+ {(['login','visualizacao','legado'].includes(etapa)||senhaNova)&&<label className="block text-sm font-semibold">{senhaNova?'Sua senha própria':etapa==='login'?'Senha da sua conta':'Senha do aplicativo'}<input className={campo} type="password" required minLength={senhaNova?10:undefined} maxLength={128} autoComplete={senhaNova?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/>{senhaNova&&<span className="mt-1 block text-xs font-normal text-slate-600">De 10 a 128 caracteres, com letras e números.</span>}</label>}
+ {senhaNova&&<label className="block text-sm font-semibold">Confirmar senha<input className={campo} type="password" required minLength={10} maxLength={128} autoComplete="new-password" value={confirmacao} onChange={e=>setConfirmacao(e.target.value)}/></label>}
+ {error&&<p role="status" className="rounded-lg border border-blue-300 bg-blue-50 p-3 text-sm">{error}</p>}
+ <button type="submit" disabled={busy} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{busy?'Aguarde…':etapa==='codigo'?'Confirmar código':etapa==='cadastro'||etapa==='recuperar'?'Enviar código':senhaNova?'Salvar cadastro / senha':'Entrar'}</button>
+ <nav aria-label="Opções de acesso" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm text-blue-800">{etapa!=='login'&&<button type="button" disabled={busy} onClick={()=>mudar('login')}>Voltar ao login</button>}{etapa==='login'&&<><button type="button" disabled={busy} onClick={()=>mudar('cadastro')}>Criar nova conta</button><button type="button" disabled={busy} onClick={()=>mudar('recuperar')}>Recuperar senha</button><button type="button" disabled={busy} onClick={()=>mudar('visualizacao')}>Apenas visualização</button>{legado&&<button type="button" disabled={busy} onClick={()=>mudar('legado')}>Acesso atual por senha</button>}</>}{etapa==='codigo'&&<button type="button" disabled={busy} onClick={()=>mudar(finalidade==='recuperar'?'recuperar':'cadastro')}>Solicitar outro código</button>}</nav>
+ </form></section></main>
 }
-

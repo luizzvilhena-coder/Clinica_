@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 import {setorP6} from '@/lib/setores-p6'
@@ -26,7 +27,7 @@ function responderErro(e:unknown,status=500){
   const conflito=m.includes('CONFLITO_VERSAO')
   return NextResponse.json({error:conflito?'A passagem foi salva por outra aba. Sua edição local foi preservada: copie-a antes de atualizar.':m},{status:conflito?409:status,headers:noCache})
 }
-export async function GET(req:NextRequest) {
+async function GETAutenticado(req:NextRequest) {
   if(!autorizado(req))return NextResponse.json({error:'Faça login no painel para consultar a passagem.'},{status:401,headers:noCache})
   const escopo=escopoAtual(req)
   if(!escopo)return NextResponse.json({error:'Setor inválido.'},{status:400,headers:noCache})
@@ -45,7 +46,7 @@ export async function GET(req:NextRequest) {
     return NextResponse.json({documento:data?.documento||null,revisao:data?.revisao||0,atualizado_em:data?.atualizado_em||null},{headers:noCache})
   }catch(e){return responderErro(e)}
 }
-export async function POST(req:NextRequest) {
+async function POSTAutenticado(req:NextRequest) {
   if(!autorizado(req,true))return NextResponse.json({error:'Acesso de edição necessário.'},{status:403,headers:noCache})
   const escopo=escopoAtual(req)
   if(!escopo)return NextResponse.json({error:'Setor inválido.'},{status:400,headers:noCache})
@@ -68,3 +69,6 @@ export async function POST(req:NextRequest) {
     return NextResponse.json({ok:true,revisao:data},{headers:noCache})
   }catch(e){return responderErro(e)}
 }
+
+export const GET=comAutorRota(GETAutenticado)
+export const POST=comAutorRota(POSTAutenticado)

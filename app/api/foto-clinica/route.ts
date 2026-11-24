@@ -1,3 +1,4 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {cookies} from 'next/headers'
 import {validPremiumCookie} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
@@ -161,7 +162,7 @@ function complementarPrescricao(campos:Record<string,string>,itens:string[],obse
 }
 
 const tipos=['identificacao','prescricao','controles','ventilador'] as const
-export async function POST(request:Request){
+async function POSTAutenticado(request:Request){
  const preview=process.env.VERCEL_ENV==='preview'||process.env.NODE_ENV!=='production'
  if(!preview&&!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
@@ -224,3 +225,5 @@ export async function POST(request:Request){
  }catch{return NextResponse.json({error:'Não foi possível interpretar a imagem.'},{status:500})}
 }
 
+
+export const POST=comAutorRota(POSTAutenticado)

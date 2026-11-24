@@ -1,10 +1,11 @@
+import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {setorAtual,setorSolicitado,leitoExtra} from '@/lib/setor-api'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 import { guardarHistoricoUnico } from '@/lib/historico-unico'
 async function generation(){const {data,error}=await supabaseServer().from('uti_painel_estado').select('geracao').eq('id',1).single();if(error)throw error;return Number(data.geracao)}
-export async function GET(req:NextRequest){if(req.nextUrl.searchParams.has('setor')&&!setorSolicitado(req))return NextResponse.json({error:'Setor inválido'},{status:400});if(setorAtual(req)!=='UTI')return leitoExtra(req,setorAtual(req));try{const db=supabaseServer();const todos=req.nextUrl.searchParams.get('todos')==='1';if(todos){const [{data,error},g]=await Promise.all([db.from('uti_leitos').select('numero,dados,saved_at,versao,updated_at').order('numero',{ascending:true}),generation()]);if(error)throw error;return NextResponse.json({leitos:(data||[]).map(row=>({...row,dados:row.dados&&Object.keys(row.dados).length?row.dados:null})),geracao:g},{headers:{'Cache-Control':'no-store'}})}const numero=Number(req.nextUrl.searchParams.get('numero'));if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400});const [{data,error},g]=await Promise.all([db.from('uti_leitos').select('numero,dados,saved_at,versao,updated_at').eq('numero',numero).maybeSingle(),generation()]);if(error)throw error;return NextResponse.json(data ? {...data,dados:data.dados&&Object.keys(data.dados).length?data.dados:null,geracao:g} : {numero,dados:null,saved_at:null,versao:0,updated_at:null,geracao:g},{headers:{'Cache-Control':'no-store'}})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}}
-export async function PUT(req:Request){
+async function GETAutenticado(req:NextRequest){if(req.nextUrl.searchParams.has('setor')&&!setorSolicitado(req))return NextResponse.json({error:'Setor inválido'},{status:400});if(setorAtual(req)!=='UTI')return leitoExtra(req,setorAtual(req));try{const db=supabaseServer();const todos=req.nextUrl.searchParams.get('todos')==='1';if(todos){const [{data,error},g]=await Promise.all([db.from('uti_leitos').select('numero,dados,saved_at,versao,updated_at').order('numero',{ascending:true}),generation()]);if(error)throw error;return NextResponse.json({leitos:(data||[]).map(row=>({...row,dados:row.dados&&Object.keys(row.dados).length?row.dados:null})),geracao:g},{headers:{'Cache-Control':'no-store'}})}const numero=Number(req.nextUrl.searchParams.get('numero'));if(!Number.isInteger(numero)||numero<1||numero>10)return NextResponse.json({error:'Leito inválido'},{status:400});const [{data,error},g]=await Promise.all([db.from('uti_leitos').select('numero,dados,saved_at,versao,updated_at').eq('numero',numero).maybeSingle(),generation()]);if(error)throw error;return NextResponse.json(data ? {...data,dados:data.dados&&Object.keys(data.dados).length?data.dados:null,geracao:g} : {numero,dados:null,saved_at:null,versao:0,updated_at:null,geracao:g},{headers:{'Cache-Control':'no-store'}})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}}
+async function PUTAutenticado(req:Request){
   if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para vincular o salvamento ao setor correto.'},{status:409})
  if(setorAtual(req)!=='UTI')return leitoExtra(req,setorAtual(req))
  try{
@@ -31,7 +32,7 @@ export async function PUT(req:Request){
   return NextResponse.json({...(data && typeof data==='object' ? data : {}),historicoSincronizado},{headers:{'Cache-Control':'no-store'}})
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}
 }
-export async function DELETE(req:NextRequest){if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para vincular o salvamento ao setor correto.'},{status:409});if(setorAtual(req)!=='UTI')return leitoExtra(req,setorAtual(req));try{
+async function DELETEAutenticado(req:NextRequest){if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para vincular o salvamento ao setor correto.'},{status:409});if(setorAtual(req)!=='UTI')return leitoExtra(req,setorAtual(req));try{
 if(req.nextUrl.searchParams.get('todos')==='1'){const geracao=Number(req.nextUrl.searchParams.get('geracao'));if(!Number.isInteger(geracao)||geracao<1)return NextResponse.json({error:'Geração obrigatória'},{status:400});const {data,error}=await supabaseServer().rpc('p6_novo_painel',{p_geracao:geracao,p_hospital:req.nextUrl.searchParams.get('hospital')||'',p_data:req.nextUrl.searchParams.get('data')||'',p_turno:req.nextUrl.searchParams.get('turno')||''});if(error)throw error;if(data?.error)return NextResponse.json(data,{status:409});return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}})}const numero=Number(req.nextUrl.searchParams.get('numero'));
 const geracao=Number(req.nextUrl.searchParams.get('geracao'));
 const versao=Number(req.nextUrl.searchParams.get('versao'));
@@ -45,3 +46,7 @@ if(error)throw error;
 if(data?.error)return NextResponse.json(data,{status:data.error==='painel_atualizado'?410:409});
 return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}})
 }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro'},{status:500})}}
+
+export const GET=comAutorRota(GETAutenticado)
+export const PUT=comAutorRota(PUTAutenticado)
+export const DELETE=comAutorRota(DELETEAutenticado)
