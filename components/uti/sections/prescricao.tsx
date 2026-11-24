@@ -297,7 +297,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     catch{setAvisoEvolucao('Não foi possível copiar. Selecione o texto para copiar.')}
   }
   const [abaPrescricao,setAbaPrescricao]=useState<'atual'|'acrescimos'>('atual')
-  const [dataPrescricao,setDataPrescricao]=useState(hoje)
+  const [dataPrescricao,setDataPrescricao]=useState(s.prescricaoDataAtualP6||hoje)
   const [dataAcrescimo,setDataAcrescimo]=useState(hoje)
   const [historicoAberto,setHistoricoAberto]=useState(false)
   const [verificacaoAberta,setVerificacaoAberta]=useState(false)
@@ -316,7 +316,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const atual={id:crypto.randomUUID(),data:dataPrescricao,profissional:profissional?.trim()||'Profissional não registrado',salvoEm:new Date().toISOString(),turno:plantaoAtual().turno,itens:todosComMarcadores.map(item=>item.texto),antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a})),snapshot}
   if(!window.confirm('Salvar prescrição de '+dataPrescricao+' para '+s.nomeCompleto+'?'))return
   setSalvandoPrescricao(true);setAvisoPrescricao('SALVANDO NO BANCO...')
-  update(old=>({...old,prescricaoHistorico:[...(old.prescricaoHistorico||[]),atual].sort((a,b)=>a.data.localeCompare(b.data))}))
+  update(old=>({...old,prescricaoDataAtualP6:dataPrescricao,prescricaoHistorico:[...(old.prescricaoHistorico||[]),atual].sort((a,b)=>a.data.localeCompare(b.data))}))
   const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoHistorico?.some(item=>item.id===atual.id&&mesmoConteudo(item,atual))))
   setSalvandoPrescricao(false)
   setAvisoPrescricao(confirmou?'PRESCRIÇÃO SALVA NO BANCO':'PRESCRIÇÃO AINDA NÃO CONFIRMADA NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
@@ -326,7 +326,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   if(!ultima){window.alert('Não há prescrição salva para replicar.');return}
   if(!window.confirm('Replicar a prescrição salva de '+ultima.data+'? Os itens e detalhes atuais serão substituídos.'))return
   const snap=ultima.snapshot
-  update(old=>snap?({...old,...snap}):({...old,prescManual:[...ultima.itens],prescOcultos:prescricaoAuto(old),atbs:[...ultima.antibioticos],atbSim:ultima.antibioticos.length>0}))
+  update(old=>snap?({...old,...snap,prescricaoDataAtualP6:ultima.data}):({...old,prescManual:[...ultima.itens],prescOcultos:prescricaoAuto(old),atbs:[...ultima.antibioticos],atbSim:ultima.antibioticos.length>0,prescricaoDataAtualP6:ultima.data}))
   setDataPrescricao(ultima.data)
   setAvisoPrescricao('PRESCRIÇÃO DE '+ultima.data+' REPLICADA. CONFIRA OS ITENS ANTES DE SALVAR.')
  }
@@ -602,7 +602,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" aria-expanded={historicoAberto} onClick={()=>setHistoricoAberto(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico ({(s.prescricaoHistorico||[]).length})</button>
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" onClick={replicarUltimaPrescricao}><RotateCcw aria-hidden="true" className="size-4 shrink-0"/>Replicar última</button>
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold text-primary" aria-expanded={evolucaoAberta} aria-controls={evolucaoId} onClick={()=>{setEvolucaoAberta(v=>!v);setAvisoEvolucao('')}}><FileText aria-hidden="true" className="size-4 shrink-0"/>Última evolução salva</button>
-          <label className="p6-prescricao-data flex min-w-0 flex-col justify-center text-[10px] font-semibold"><span className="sr-only">Data da prescrição</span><input aria-label="Data da prescrição atual" title="Data da prescrição" type="date" value={dataPrescricao} onChange={e=>setDataPrescricao(e.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-1.5 text-xs font-normal"/></label>
+          <label className="p6-prescricao-data flex min-w-0 flex-col justify-center text-[10px] font-semibold"><span className="sr-only">Data da prescrição</span><input aria-label="Data da prescrição atual" title="Data da prescrição" type="date" value={dataPrescricao} onChange={e=>{setDataPrescricao(e.target.value);set({prescricaoDataAtualP6:e.target.value})}} className="h-10 w-full min-w-0 rounded-md border bg-background px-1.5 text-xs font-normal"/></label>
           <button type="button" className="p6-prescricao-acao p6-save-prescricao rounded-md border-2 border-[#056579] bg-[#056579] px-3 text-xs font-bold text-white shadow-sm" onClick={()=>void salvarPrescricaoDia()} disabled={salvandoPrescricao}><Save aria-hidden="true" className="size-4 shrink-0"/>{salvandoPrescricao?'SALVANDO...':'SALVAR PRESCRIÇÃO'}</button>
           <button type="button" aria-label="Gerar PDF da prescrição" className="p6-prescricao-acao rounded-md bg-[#056579] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#034b5a]" onClick={abrirEditorPdf}>Gerar PDF</button>
         </div>

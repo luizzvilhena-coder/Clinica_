@@ -383,6 +383,8 @@ export type LeitoState = {
   /** Acréscimos de medicamentos separados por data. */
   prescricaoAcrescimos?: Array<{data:string;itens:string[]}>
   prescricaoAcrescimosHistorico?: Array<{id:string;data:string;geradoEm:string;itens:string[]}>
+  /** Data selecionada na prescrição atual, visível também no atalho Resumo dos Leitos. */
+  prescricaoDataAtualP6?: string
   prescricaoHistorico?: {id?:string; data:string; profissional?:string; salvoEm?:string; turno?:string; itens:string[]; antibioticos:Atb[]; snapshot?: Partial<LeitoState>}[]
   prescManual: string[]
   pendencias: Record<string, boolean>
