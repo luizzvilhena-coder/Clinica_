@@ -242,6 +242,28 @@ function lerPlanilhaClinica(original:string,ano:number):TrechoRapido[]|null{
  }
  return saida.sort((a,b)=>a.inicio-b.inicio)
 }
+/**
+ * Extracts only explicit, current diet records from an admission/evolution
+ * section. Narrative mention of a historical, withheld or planned diet is
+ * NOT a prescription and must not populate the active diet card.
+ */
+export function dietasAtuaisEmNotaP6(texto:string):Array<{valor:string;evidencia:string}>{
+ const saida:Array<{valor:string;evidencia:string}>=[]
+ for(const linha of texto.split(/\r?\n/)){
+  const original=linha.trim()
+  const semMarcador=original.replace(/^(?:[-•*]\s*)+/,'').trim()
+  const item=/^(?:DIETA(?:\s+(?:ATUAL|EM USO|PRESCRITA))?|EM DIETA)\s*(?:[:：=–—-]\s*)?(.+)$/i.exec(semMarcador)
+  if(!item)continue
+  const valor=item[1].split(/\s+[|;]\s+/)[0].trim().replace(/[.]+$/,'').trim()
+  const n=norm(valor)
+  if(!valor||/^(?:nao informada|sem informacao|a definir|pendente|ignorada|nao prescrita)$/i.test(n))continue
+  if(/\b(?:suspensa?|suspendid[ao]|interrompid[ao]|descontinuad[ao]|cancelad[ao]|retirad[ao]|previa|anterior(?:mente)?|historica?|passad[ao]|planejad[ao]|programad[ao]|sugerid[ao]|iniciar se|aguarda(?:ndo)?)\b/.test(n))continue
+  if(!reconhecerOrdemBundle('DIETA '+valor))continue
+  if(!saida.some(x=>norm(x.valor)===n))saida.push({valor,evidencia:original})
+ }
+ return saida
+}
+
 function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
   const linhas=Array.from(texto.matchAll(/[^\r\n]+/g))
   const primeiraLinha=linhas.find(m=>m[0].trim())
@@ -311,6 +333,12 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
     const fim=cabecalhos[i+1]?.inicio??texto.length
     const corpo=[c.valor,texto.slice(c.aposLinha,fim).trim()].filter(Boolean).join('\n')
     const add=(destino:string,valor=corpo,extra:Partial<TrechoRapido>={})=>adicionar(destino,valor,c.inicio,fim,extra)
+    // A dieta explicitamente registrada numa evolução ou admissão deve
+    // aparecer como sugestão independente para o card Dieta/Bundle de UTI.
+    // O texto completo do prontuário continua preservado na sua seção.
+    if(c.destino==='evolucaoRascunhoP6'||c.destino==='admissao'){
+      for(const dieta of dietasAtuaisEmNotaP6(corpo))add('dietaVia',dieta.valor)
+    }
     if(identidade.has(c.destino)||c.destino==='identificacao'){
       const partes=corpo.split(inlineIdentidade)
       if(c.destino!=='identificacao')cadastrar(c.destino,partes.shift()||'',c.inicio,fim)
