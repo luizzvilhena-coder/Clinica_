@@ -1,3 +1,4 @@
+import {lerConfirmacaoEmail} from '@/lib/confirmacao-email'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
 import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
@@ -50,13 +51,16 @@ export async function POST(req:NextRequest){
   if(acao==='verificar-codigo'){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
    if(!bilhete)return resposta({error:'Solicite novamente o código de confirmação.'},401)
-   const token=String(body.codigo||'').trim();let tokenHash=''
-   if(/^https:\/\//i.test(token)){try{const u=new URL(token),origem=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL||'');if(u.origin!==origem.origin||!u.pathname.startsWith('/auth/v1/verify'))throw Error();tokenHash=u.searchParams.get('token')||u.searchParams.get('token_hash')||''}catch{return resposta({error:'Use o código ou link de confirmação enviado pelo Supabase.'},400)}}
-   if(!tokenHash&&!/^\d{6,10}$/.test(token))return resposta({error:'Digite o código de confirmação recebido por e-mail.'},400)
-   const db=clienteAutenticacao(),verificacao=tokenHash?{token_hash:tokenHash,type:'email' as const}:{email:bilhete.email,token,type:'email' as const}
-   const {data,error}=await db.auth.verifyOtp(verificacao)
-   if(error||!data.session||!data.user||data.user.email?.toLowerCase()!==bilhete.email||!data.user.email_confirmed_at)return resposta({error:'Código inválido ou expirado. Confira o e-mail ou solicite outro.'},401)
-   const existente=await db.from('clinica_profissionais').select('id').eq('id',data.user.id).maybeSingle();if(existente.error)throw Error('Não foi possível conferir o cadastro.')
+   const confirmacao=lerConfirmacaoEmail(String(body.codigo||''),process.env.NEXT_PUBLIC_SUPABASE_URL||'',new URL(req.url).origin)
+   const db=clienteAutenticacao()
+   const resultado=confirmacao.tipo==='sessao'
+    ?await db.auth.setSession({access_token:confirmacao.acesso,refresh_token:confirmacao.renovacao})
+    :await db.auth.verifyOtp(confirmacao.tipo==='hash'?{token_hash:confirmacao.tokenHash,type:'email'}:{email:bilhete.email,token:confirmacao.token,type:'email'})
+   const {data,error}=resultado
+   // setSession may read cached JWT claims; getUser independently validates the credential.
+   const usuario=data.session?(await db.auth.getUser(data.session.access_token)).data.user:null
+   if(error||!data.session||!usuario||usuario.email?.toLowerCase()!==bilhete.email||!usuario.email_confirmed_at)return resposta({error:'Confirmação inválida ou expirada. Solicite outra pelo aplicativo.'},401)
+   const existente=await db.from('clinica_profissionais').select('id').eq('id',usuario.id).maybeSingle();if(existente.error)throw Error('Não foi possível conferir o cadastro.')
    if(bilhete.finalidade==='cadastro'&&existente.data)return resposta({error:'Esta conta já tem cadastro. Entre com sua senha ou use Recuperar senha.'},409)
    if(bilhete.finalidade==='recuperar'&&!existente.data)return resposta({error:'Esta conta ainda não possui cadastro profissional.'},403)
    const r=resposta({ok:true,completarPerfil:bilhete.finalidade==='cadastro',redefinirSenha:bilhete.finalidade==='recuperar'});gravarSessao(r,data.session);return r
