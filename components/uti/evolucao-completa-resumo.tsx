@@ -58,9 +58,15 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
+ const textoAtual=useRef(origem)
  const aguardandoEspelho=useRef<string|null>(null)
  const origemAtual=useRef(origem);origemAtual.current=origem
  const identidade=identidadeCondutas(numero,setor,s)
+ const aplicarTexto=(valor:string)=>{
+   textoAtual.current=valor
+   if(ref.current&&ref.current.value!==valor)ref.current.value=valor
+   setTexto(valor)
+ }
  useEffect(()=>{
    const viewport=window.visualViewport
    const verificar=()=>{
@@ -93,10 +99,12 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(pendente.current===null)return
    const valor=pendente.current
    pendente.current=null
+   setTexto(valor)
    enviarRascunho(valor)
  }
  const editarTexto=(valor:string)=>{
-   setTexto(valor)
+   // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
+   textoAtual.current=valor
    pendente.current=valor
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=setTimeout(confirmarRascunho,PAUSA_DIGITACAO_MS)
@@ -105,21 +113,21 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  useEffect(()=>{
    if(aguardandoEspelho.current===origem)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
-   if(pendente.current===null&&aguardandoEspelho.current===null)setTexto(origem)
+   if(pendente.current===null&&aguardandoEspelho.current===null)aplicarTexto(origem)
  },[origem])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',confirmarRascunho,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',confirmarRascunho,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
    const plantao=plantaoAtual()
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,texto,premium),s,plantao.data,setor,numero,plantao.turno,hospital)
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,textoAtual.current,premium),s,plantao.data,setor,numero,plantao.turno,hospital)
    if(timer.current!==null)clearTimeout(timer.current)
-   timer.current=null;pendente.current=null;setTexto(gerado);enviarRascunho(gerado)
+   timer.current=null;pendente.current=null;aplicarTexto(gerado);enviarRascunho(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
    ref.current?.focus()
  }
  const voltar=()=>{flush();onVoltar?.()}
- const abrirPdf=()=>{flush();const plantao=plantaoAtual();const conteudo=texto.trim()||montarEvolucaoP6(s,plantao.data,setor,'').map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n');setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,s,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
+ const abrirPdf=()=>{flush();const plantao=plantaoAtual();const conteudo=textoAtual.current.trim()||montarEvolucaoP6(s,plantao.data,setor,'').map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n');setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,s,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
    if(pdfCarregando)return
    setPdfCarregando(true)
@@ -142,7 +150,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
 
   </div>}
-  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" value={texto} placeholder="Escreva a evolução, incluindo as condutas ao final." onPaste={e=>{
+  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={origem} data-p6-digitacao-evolucao="true" placeholder="Escreva a evolução, incluindo as condutas ao final." onPaste={e=>{
     if(somenteLeitura)return
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
     if(!colado)return
@@ -152,9 +160,10 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     const fim=campo.selectionEnd
     const proximo=campo.value.slice(0,inicio)+colado+campo.value.slice(fim)
     setAviso('Texto colado com espaçamento entre as linhas')
+    campo.value=proximo
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onChange={e=>{setAviso('Sincronização automática');editarTexto(e.target.value)}} onBlur={flush}/>
+  }} onChange={e=>editarTexto(e.target.value)} onBlur={flush}/>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
@@ -162,11 +171,11 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
    <button type="button" disabled={somenteLeitura||!original||salvando} title={original?'Copiar o texto integral para esta evolução':'Nenhum texto original salvo neste leito'} className={btn+' bg-background'} onClick={()=>{
     if(!original||somenteLeitura)return
-    if(texto.trim()&&texto!==original.texto&&!window.confirm('Substituir a evolução atual deste leito pelo texto original selecionado?'))return
+    if(textoAtual.current.trim()&&textoAtual.current!==original.texto&&!window.confirm('Substituir a evolução atual deste leito pelo texto original selecionado?'))return
     if(timer.current)clearTimeout(timer.current)
     timer.current=null
     pendente.current=null
-    setTexto(original.texto)
+    aplicarTexto(original.texto)
     setSalvando(true)
     setAviso('Salvando evolução…')
     aguardandoEspelho.current=original.texto===origemAtual.current?null:original.texto

@@ -2992,3 +2992,8 @@ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] 
  html body .p6-bundle .p6-bundle-previas::before,
  html body .p6-bundle .p6-bundle-previas::after{content:none!important;display:none!important}
 }
+
+/* Limit repaints to the textarea itself, without containing PDF/Excel dialogs. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-evolucao-coluna textarea[data-p6-digitacao-evolucao="true"]{contain:paint}
+}

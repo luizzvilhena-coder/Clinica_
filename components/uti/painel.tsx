@@ -445,7 +445,9 @@ export function Painel({ setor }: { setor: string }) {
   useEffect(() => {
     if (!navegador) { setPopupHeight(null); return }
     const viewport = window.visualViewport
-    const updateHeight = () => {
+    let frameAltura=0
+    const medirAltura = () => {
+      frameAltura=0
       const topo=viewport?.offsetTop??0
       const altura=viewport?.height??window.innerHeight
       const numeros=document.querySelector<HTMLElement>('nav[aria-label="Atalhos dos leitos"]')
@@ -455,16 +457,17 @@ export function Painel({ setor }: { setor: string }) {
       setPopupHeight(Math.max(100,Math.round(limite-topo)))
       setPopupTop(Math.round(topo))
     }
+    const updateHeight=()=>{if(!frameAltura)frameAltura=requestAnimationFrame(medirAltura)}
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    updateHeight()
+    medirAltura()
     const atalhos=document.querySelector('nav[aria-label="Atalhos dos leitos"]')
     const tamanho=typeof ResizeObserver!=='undefined'?new ResizeObserver(updateHeight):null
     if(atalhos)tamanho?.observe(atalhos)
     viewport?.addEventListener('resize', updateHeight)
     viewport?.addEventListener('scroll', updateHeight)
     window.addEventListener('resize', updateHeight)
-    return () => { tamanho?.disconnect();document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
+    return () => { if(frameAltura)cancelAnimationFrame(frameAltura);tamanho?.disconnect();document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
   }, [navegador])
   const [iniciaisAtivas, setIniciaisAtivas] = useState('')
   const [darkMode, setDarkMode] = useState(false)
@@ -823,7 +826,9 @@ export function Painel({ setor }: { setor: string }) {
       }catch{if(active)setMetaErro(true)}
     }
     void pull()
-    const timer=window.setInterval(()=>{if(!['INPUT','SELECT'].includes(document.activeElement?.tagName||''))void pull()},2000)
+    // Metadados não precisam ser consultados durante a edição de texto.
+    // A sincronização clínica dos leitos permanece independente.
+    const timer=window.setInterval(()=>{if(document.visibilityState==='visible'&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName||''))void pull()},10000)
     return()=>{active=false;window.clearInterval(timer)}
   },[])
   const alterarEscala = (valor: number) => { setEscala(valor) }
