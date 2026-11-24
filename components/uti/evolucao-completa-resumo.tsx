@@ -55,6 +55,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const origem=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
+ const [evolucaoDoDia,setEvolucaoDoDia]=useState<string|null>(null)
+ const [avisoCopia,setAvisoCopia]=useState('')
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
@@ -144,6 +146,12 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
    ref.current?.focus()
  }
+ const abrirEvolucaoDoDia=()=>{setAvisoCopia('');setEvolucaoDoDia(evolutionText(s,plantaoAtual().data))}
+ const copiarEvolucaoDoDia=async()=>{
+   if(evolucaoDoDia===null)return
+   try{await navigator.clipboard.writeText(evolucaoDoDia);setAvisoCopia('Evolução do dia copiada.')}
+   catch{setAvisoCopia('Não foi possível copiar automaticamente. Selecione o texto e copie pelo teclado.')}
+ }
  const voltar=()=>{flush();onVoltar?.()}
  const abrirPdf=()=>{flush();const plantao=plantaoAtual();const conteudo=textoAtual.current.trim()||montarEvolucaoP6(s,plantao.data,setor,'').map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n');setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,s,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
@@ -182,7 +190,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
   }} onChange={e=>{const entrada=e.nativeEvent as InputEvent;if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;editarTexto(e.target.value)}} onBlur={flush}/>
-  <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
+  <div className={'p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 '+(premium?'md:grid-cols-5':'md:grid-cols-4')} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
@@ -200,6 +208,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     aguardandoEspelho.current=original.texto===origemAtual.current?null:original.texto
     enviar(original.texto,true)
    }}>Usar admissão salva</button>
+   {premium&&<button type="button" className={btn+' hidden bg-background md:flex'} onClick={abrirEvolucaoDoDia}>Gerar evolução do dia</button>}
   </div>
 {premium&&<>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
@@ -211,6 +220,13 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   </>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
+  {evolucaoDoDia!==null&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Evolução do dia gerada" onClick={()=>setEvolucaoDoDia(null)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEvolucaoDoDia(null)}}}>
+    <div className="p6-clinical-dialog-panel flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-xl bg-background p-3 shadow-2xl" onClick={e=>e.stopPropagation()}>
+      <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-3 py-2"><strong>Evolução do dia gerada</strong><button type="button" aria-label="Fechar evolução gerada" className="rounded border px-3 py-1" onClick={()=>setEvolucaoDoDia(null)}>×</button></header>
+      <textarea readOnly aria-label="Texto gerado da evolução do dia" value={evolucaoDoDia} className="min-h-40 flex-1 resize-y rounded border bg-background p-3 text-sm leading-relaxed" rows={16}/>
+      <footer className="p6-clinical-dialog-actions mt-2 flex shrink-0 items-center justify-end gap-2"><span role="status" className="mr-auto text-xs">{avisoCopia}</span><button type="button" className="rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>void copiarEvolucaoDoDia()}>Copiar evolução</button></footer>
+    </div>
+  </div>}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>
