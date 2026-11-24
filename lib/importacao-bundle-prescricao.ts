@@ -5,7 +5,11 @@ const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpp
 const limpar=(v:string)=>v.trim().replace(/^\s*(?:(?:\d+[.)-]|[-•])\s*)+/,'').replace(/^\(MAV\)\s*/i,'').trim()
 const vazao=(v:string)=>normal(v).match(/\b(\d+(?:[.,]\d+)?)\s*ML\s*(?:\/\s*H(?:ORA)?|POR\s+HORA|HORA)\b/)?.[1]?.replace(',','.')||''
 const dose=(v:string)=>normal(v).match(/\b(\d+(?:[.,]\d+)?)\s*ML\b(?!\s*\/\s*(?:H|24\s*H))/)?.[1]?.replace(',','.')||''
-const intervalo=(v:string)=>{const m=normal(v).match(/\b(\d{1,2})\s*\/\s*\1\s*H\b|\bA\s+CADA\s+(\d{1,2})\s*H\b/);return m?.[1]||m?.[2]||''}
+const intervalo=(v:string)=>{
+ const n=normal(v)
+ const m=n.match(/\b(\d{1,2})\s*\/\s*\1\s*(?:H|HORAS?)?\b|\b(?:A\s+CADA|DE)\s+(\d{1,2})\s+EM\s+\2\s*H?(?:ORAS?)?\b|\b(?:A\s+CADA|DE)\s+(\d{1,2})\s*H(?:ORAS?)?\b/)
+ return m?.[1]||m?.[2]||m?.[3]||''
+}
 const inicio=(v:string)=>{
  const m=normal(v).match(/\b(?:D0|D\.?I\.?|INICIO|INICIADO(?:\s+EM)?|DATA\s+DE\s+INICIO)\s*[:：=-]?\s*(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\b/)
  if(!m)return ''
@@ -40,6 +44,7 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
   return {tipo:'hidratacao',via:'oral_gavagem',solucao,vazao:'',volume24h:'',volumeDose:dose(original),intervalo:intervalo(original)}
  }
  const venosa=/^(?:HIDRATACAO\s+(?:VENOSA|EV|IV)|SORO\s+FISIOLOGICO|SF\s*\d|CLORETO\s+DE\s+SODIO\s+\d|RINGER(?:\s+LACTATO)?|SORO\s+GLICOSADO|SG\s*\d|SOLUCAO\s+GLICOFISIOLOGICA)\b/.test(n)
+  ||/^\d+(?:[.,]\d+)?\s*(?:ML|L)\s+D[EOA]\s+(?:SORO\s+(?:FISIOLOGICO|GLICOSADO)|SF\s*\d|SG\s*\d|RINGER\b|CLORETO\s+DE\s+SODIO\s+\d)/.test(n)
  if(venosa){
   const solucao=/\b(?:SF\s*0[,.]9|FISIOLOGICO\s*0[,.]9|SODIO\s*0[,.]9)\s*%?/.test(n)?'SF 0,9%':
    /\b(?:SF\s*0[,.]45|SODIO\s*0[,.]45)\s*%?/.test(n)?'SF 0,45%':
@@ -51,9 +56,15 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
    /\b(?:SG|GLICOSADO)\s*50\s*%/.test(n)?'SG 50%':
    /\bGLICOFISIOLOGICA\b/.test(n)?'Solução Glicofisiológica':''
   if(!solucao)return null
-  const volume24h=n.match(/\b(\d+(?:[.,]\d+)?)\s*ML\s*(?:\/|EM|POR)\s*24\s*H(?:ORAS?)?\b/)?.[1]?.replace(',','.')||''
-  // 500 mL is the bag presentation, not necessarily the 24-hour volume.
-  return {tipo:'hidratacao',via:'venosa',solucao,vazao:vazao(original),volume24h,volumeDose:'',intervalo:''}
+  const explicito=n.match(/\b(\d+(?:[.,]\d+)?)\s*ML\s*(?:\/|EM|POR)\s*24\s*H(?:ORAS?)?\b/)?.[1]?.replace(',','.')||''
+  const periodicidade=intervalo(original)
+  const volumePorDose=dose(original)
+  // Apresentação de bolsa isolada (500 mL) não equivale ao total diário.
+  // Com intervalo explícito (500 mL 6/6h), 24/6 administrações por dia.
+  const horas=Number(periodicidade)
+  const total=volumePorDose&&horas>0&&24%horas===0?Number(volumePorDose)*(24/horas):null
+  const volume24h=explicito||(total!==null&&Number.isFinite(total)?String(Number(total.toFixed(2))):'')
+  return {tipo:'hidratacao',via:'venosa',solucao,vazao:vazao(original),volume24h,volumeDose:volumePorDose,intervalo:periodicidade}
  }
  const atb=antibioticoNoInicioP6(original)
  return atb?{tipo:'atb',nome:atb.nome,data:inicio(original)}:null

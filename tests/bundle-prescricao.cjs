@@ -46,4 +46,26 @@ novo=limparOrdensManuaisEspelhadas(novo,['DIETA LÍQUIDA OU PASTOSA VIA ORAL ASS
 assert.deepEqual(novo.prescManual,['DIPIRONA 1G EV 6/6H',''])
 assert.equal(novo.prescManualDetalhes['0'].via,'EV')
 assert.equal(prescricaoVisualAtual(novo).filter(x=>/DIPIRONA|DIETA|SF 0,9%/i.test(x.texto)).length,3)
+
+const {lerPrescricaoImportada:lerCompleta}=load('lib/leitor-prescricao-importada.ts')
+const textoAtbs='PRESCRIÇÃO:\nTAZOCIN 4,5G EV 6/6H\nVANCO 1G EV 12/12H\nMERO 1G EV 8/8H\nCONDUTA: MONITORAR'
+const itensAtb=lerCompleta(textoAtbs).itens
+assert.equal(itensAtb.length,3,'três antibióticos distintos devem ser aceitos')
+assert.equal(new Set(itensAtb.map(x=>reconhecerOrdemBundle(x.texto)?.nome)).size,3)
+assert.ok(itensAtb.every(x=>!x.duplicada),'ATBs diferentes não são duplicados')
+assert.equal(reconhecerOrdemBundle('SF 0,9% 500 ML EV')?.volume24h,'','bolsa isolada sem periodicidade não informa volume diário')
+const six=reconhecerOrdemBundle('500 ML DE SORO FISIOLÓGICO 0,9% DE 6 EM 6 HORAS')
+assert.equal(six?.tipo,'hidratacao')
+assert.equal(six?.via,'venosa')
+assert.equal(six?.intervalo,'6')
+assert.equal(six?.volumeDose,'500')
+assert.equal(six?.volume24h,'2000')
+assert.equal(reconhecerOrdemBundle('SF 0,9% 500 ML 6/6H')?.volume24h,'2000')
+const totalizado=aplicar(createLeito(),'500 ML DE SORO FISIOLÓGICO 0,9% DE 6 EM 6 HORAS')
+assert.equal(totalizado.hidroVia,'venosa')
+assert.equal(totalizado.hidroSol,'SF 0,9%')
+assert.equal(totalizado.hidroVol,'2000')
+assert.equal(totalizado.hidroMlH||'','','não inferir velocidade de infusão a partir da frequência')
+assert.equal(aplicar(totalizado,'DIETA ZERO + SNG ABERTA').dietaVia,'Zero')
+
 console.log('OK: dieta, água livre, SF BIC, ATB sem repetição e admissão com prescrição explícita')

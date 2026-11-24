@@ -3,7 +3,7 @@ import {useState} from 'react'
 import type {ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {lerPrescricaoImportada} from '@/lib/leitor-prescricao-importada'
 import {identificacaoDivergente} from '@/lib/identidade-prontuario'
-import {atualizarPrescricaoManual,prescricaoVisualAtual} from '@/lib/uti'
+import {atualizarPrescricaoManual} from '@/lib/uti'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {aplicarOrdemBundle,reconhecerOrdemBundle,limparOrdensManuaisEspelhadas} from '@/lib/importacao-bundle-prescricao'
 import type {SectionProps} from './types'
@@ -13,8 +13,19 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
  const ler=()=>{
   const inicio=performance.now(),leitura=lerPrescricaoImportada(texto)
   if(identificacaoDivergente(s,leitura.identificacao)){setAviso('A identificação da prescrição diverge do paciente deste leito. Confira o documento antes de importar.');setItens([]);return}
-  const atuais=prescricaoVisualAtual(s).map(x=>x.texto.toLocaleUpperCase('pt-BR').trim())
-  setItens(leitura.itens.map(item=>{const ordem=reconhecerOrdemBundle(item.texto);const jaExisteAtb=ordem?.tipo==='atb'&&(s.atbs||[]).some(a=>a.nome.split(' — ')[0].toLocaleUpperCase('pt-BR')===ordem.nome.toLocaleUpperCase('pt-BR'));const duplicada=item.duplicada||atuais.includes(item.texto.toLocaleUpperCase('pt-BR').trim())||!!jaExisteAtb;return {...item,duplicada,incluir:!duplicada&&!item.revisar}}))
+  // Ter múltiplos ATBs atuais é esperado. Apenas a mesma substância repetida
+  // na colagem ou a mesma ordem já presente na prescrição é duplicidade.
+  const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/\s+/g,' ').trim()
+  const atuais=(s.prescManual||[]).filter(Boolean).map(norm)
+  const atbsLidos=new Set<string>()
+  setItens(leitura.itens.map(item=>{
+    const ordem=reconhecerOrdemBundle(item.texto)
+    const atb=ordem?.tipo==='atb'?norm(ordem.nome):''
+    const repetidoNaColagem=atb?atbsLidos.has(atb):false
+    if(atb)atbsLidos.add(atb)
+    const duplicada=item.duplicada||atuais.includes(norm(item.texto))||repetidoNaColagem
+    return {...item,duplicada,incluir:!duplicada&&!item.revisar}
+  }))
   setRestantes(leitura.naoClassificados)
   setAviso(leitura.itens.length?`${leitura.itens.length} item(ns) separado(s) em ${(performance.now()-inicio).toFixed(1)} ms. Confira os textos completos, inclusive doses, diluições e condições SOS/ACM.`:'Nenhum item de prescrição reconhecido. Cole uma prescrição ou uma admissão contendo uma seção identificada como Prescrição; confira os trechos não classificados.')
  }
