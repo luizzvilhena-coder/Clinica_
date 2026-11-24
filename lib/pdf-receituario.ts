@@ -1,33 +1,79 @@
 import {PDFDocument,StandardFonts,rgb,type PDFFont} from 'pdf-lib'
 import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
 import {conferirReceituario,type DadosReceituario} from './receituario'
+
 const textoSeguro=(s:string)=>s.replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g,' ').replace(/\r\n?/g,'\n')
-function linhasTexto(texto:string,font:PDFFont,size:number,width:number){return textoSeguro(texto).split('\n').flatMap(linha=>{if(!linha.trim())return [''];const saida:string[]=[];let atual='';for(const palavra of linha.trim().split(/\s+/)){if(font.widthOfTextAtSize((atual?' '+atual:'').trim()+(atual?' ':'')+palavra,size)>width){if(atual){saida.push(atual);atual=''}let pedaco='';for(const c of palavra){if(pedaco&&font.widthOfTextAtSize(pedaco+c,size)>width){saida.push(pedaco);pedaco=c}else pedaco+=c}atual=pedaco}else atual+=(atual?' ':'')+palavra}if(atual)saida.push(atual);return saida})}
+function linhasTexto(texto:string,font:PDFFont,size:number,width:number){
+ const saida:string[]=[]
+ for(const linha of textoSeguro(texto).split('\n')){
+  if(!linha.trim()){saida.push('');continue}
+  let atual=''
+  for(const palavra of linha.trim().split(/\s+/)){
+   const tentativa=atual?atual+' '+palavra:palavra
+   if(font.widthOfTextAtSize(tentativa,size)<=width){atual=tentativa;continue}
+   if(atual){saida.push(atual);atual=''}
+   let pedaco=''
+   for(const char of palavra){
+    if(pedaco&&font.widthOfTextAtSize(pedaco+char,size)>width){saida.push(pedaco);pedaco=''}
+    pedaco+=char
+   }
+   atual=pedaco
+  }
+  saida.push(atual)
+ }
+ return saida
+}
+/** Duas vias em cada A4 horizontal; uma ocupa exatamente cada metade. */
 export async function gerarPdfReceituario(dados:DadosReceituario){
  conferirReceituario(dados)
- const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold)
- const hospital=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===dados.hospitalCnes)!,data=dados.data.split('-').reverse().join('/'),size=12,lineHeight=18,porPagina=29
- const linhas=linhasTexto(dados.texto,font,size,511),paginas=Math.max(1,Math.ceil(linhas.length/porPagina))
- pdf.setTitle('Receituário em duas vias');pdf.setAuthor(`${dados.autor.nomeCompleto} - CRM ${dados.autor.crmUf} ${dados.autor.crmNumero}`)
- for(let via=1;via<=2;via++)for(let indice=0;indice<paginas;indice++){
-  const page=pdf.addPage([595.28,841.89]),ink=rgb(.06,.08,.12)
-  const centro=(texto:string,y:number,tamanho:number,negrito=false)=>{const f=negrito?bold:font,s=textoSeguro(texto);page.drawText(s,{x:(595.28-f.widthOfTextAtSize(s,tamanho))/2,y,size:tamanho,font:f,color:ink})}
-  centro('Prefeitura do Município de Belém',790,14,true);centro('Secretaria Municipal de Saúde',771,11)
-  centro(hospital.nome,750,9.3,true);centro('CNES '+hospital.cnes,735,8)
-  page.drawLine({start:{x:42,y:722},end:{x:553,y:722},thickness:.8,color:ink})
-  centro('RECEITUÁRIO',696,16,true)
-  page.drawText(`${via}ª via${paginas>1?' - página '+(indice+1)+'/'+paginas:''}`,{x:452,y:699,size:9,font,color:ink})
-  const nomes=linhasTexto('Paciente: '+dados.paciente,bold,11,511)
-  nomes.slice(0,2).forEach((t,i)=>page.drawText(t,{x:42,y:666-i*15,size:11,font:bold,color:ink}))
-  page.drawText('Data: '+data,{x:42,y:627,size:10,font,color:ink})
-  if(dados.prontuario)page.drawText(textoSeguro('Prontuário: '+dados.prontuario).slice(0,65),{x:264,y:627,size:9,font,color:ink})
-  let y=596;for(const linha of linhas.slice(indice*porPagina,(indice+1)*porPagina)){if(linha)page.drawText(linha,{x:42,y,size,font,color:ink});y-=lineHeight}
-  page.drawLine({start:{x:42,y:61},end:{x:324,y:61},thickness:.6,color:ink})
-  const medico=linhasTexto(dados.autor.nomeCompleto,bold,10,282)
-  medico.slice(0,2).forEach((t,i)=>page.drawText(t,{x:42,y:46-i*12,size:10,font:bold,color:ink}))
-  page.drawText(`CRM ${dados.autor.crmUf} ${dados.autor.crmNumero}`,{x:42,y:18,size:9,font,color:ink})
-  page.drawRectangle({x:350,y:17,width:203,height:65,borderWidth:.6,borderColor:rgb(.5,.5,.5)})
-  page.drawText('Assinatura e carimbo',{x:403,y:23,size:8,font,color:ink})
+ const pdf=await PDFDocument.create()
+ const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold)
+ const hospital=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===dados.hospitalCnes)!
+ const data=dados.data.split('-').reverse().join('/')
+ const largura=841.89,altura=595.28,metade=largura/2,margem=23
+ const area=metade-2*margem,tamanho=10,alturaLinha=12.2,porPagina=26
+ const linhas=linhasTexto(dados.texto,font,tamanho,area)
+ const paginas=Math.max(1,Math.ceil(linhas.length/porPagina))
+ const ink=rgb(.06,.08,.12)
+ pdf.setTitle('Receituário - duas vias lado a lado - A4 horizontal')
+ pdf.setAuthor(`${dados.autor.nomeCompleto} - CRM ${dados.autor.crmUf} ${dados.autor.crmNumero}`)
+ for(let indice=0;indice<paginas;indice++){
+  const page=pdf.addPage([largura,altura])
+  page.drawLine({start:{x:metade,y:17},end:{x:metade,y:altura-17},thickness:.65,color:rgb(.65,.68,.73),dashArray:[4,4]})
+  for(let via=0;via<2;via++){
+   const base=via*metade,x=base+margem,centro=base+metade/2
+   const centralizar=(texto:string,y:number,size:number,forte=false)=>{
+    const valor=textoSeguro(texto),f=forte?bold:font
+    const larguraTexto=f.widthOfTextAtSize(valor,size)
+    // Cabeçalhos longos precisam permanecer na metade da folha.
+    const tamanhoReal=larguraTexto>area?size*area/larguraTexto:size
+    page.drawText(valor,{x:centro-f.widthOfTextAtSize(valor,tamanhoReal)/2,y,size:tamanhoReal,font:f,color:ink})
+   }
+   centralizar('Prefeitura do Município de Belém',561,10.2,true)
+   centralizar('Secretaria Municipal de Saúde',545,9)
+   centralizar(hospital.nome,527,9,true)
+   centralizar('CNES '+hospital.cnes,512,8)
+   page.drawLine({start:{x,y:504},end:{x:x+area,y:504},thickness:.7,color:ink})
+   centralizar('RECEITUÁRIO',484,13.5,true)
+   centralizar(`${via+1}ª VIA${paginas>1?' - PÁGINA '+(indice+1)+'/'+paginas:''}`,468,8.5)
+   const paciente=linhasTexto('PACIENTE: '+dados.paciente,bold,9.6,area)
+   paciente.slice(0,2).forEach((linha,i)=>page.drawText(linha,{x,y:450-i*12,size:9.6,font:bold,color:ink}))
+   page.drawText('DATA: '+data,{x,y:414,size:9.5,font,color:ink})
+   if(dados.prontuario){
+    const prontuario=linhasTexto('PRONTUÁRIO: '+dados.prontuario,font,8.5,area-140)
+    if(prontuario[0])page.drawText(prontuario[0],{x:x+140,y:414,size:8.5,font,color:ink})
+   }
+   let y=393
+   for(const linha of linhas.slice(indice*porPagina,(indice+1)*porPagina)){
+    if(linha)page.drawText(linha,{x,y,size:tamanho,font,color:ink})
+    y-=alturaLinha
+   }
+   page.drawLine({start:{x,y:66},end:{x:x+area*.62,y:66},thickness:.6,color:ink})
+   const medico=linhasTexto(dados.autor.nomeCompleto,bold,8.5,area)
+   medico.slice(0,2).forEach((linha,i)=>page.drawText(linha,{x,y:52-i*10,size:8.5,font:bold,color:ink}))
+   page.drawText(`CRM ${dados.autor.crmUf} ${dados.autor.crmNumero}`,{x,y:23,size:8,font,color:ink})
+   page.drawText('Assinatura / carimbo',{x:x+area*.64,y:23,size:8,font,color:ink})
+  }
  }
  return pdf.save()
 }
