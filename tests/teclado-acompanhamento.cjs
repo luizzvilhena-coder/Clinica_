@@ -51,4 +51,26 @@ const leitoSource=fs.readFileSync('components/uti/leito-card.tsx','utf8')
 assert.equal((leitoSource.match(/if\(evento.detail>0\)preservarPosicaoAoAbrirTopico\(scrollX, scrollY\)/g)||[]).length,2,
  'apenas cliques com ponteiro podem restaurar posição; Enter não pode desfazer scroll da seta')
 
-console.log('OK: primeira rolagem do Bundle não perde teclas, foco nem destaque lateral.');
+
+// A partir do Bundle, a seleção da lateral tem de marcar o card CENTRAL.
+// Isto permanece independente de :focus-visible e da primeira rolagem.
+const {localizarCardCentralP6}=load('components/uti/teclado-leito.ts')
+const cardEspecialistas={id:'leito-1-topico-11',dataset:{}}
+const cardBundle={id:'',dataset:{grupoCard:'bundle'}}
+const cardFechamento={id:'leito-1-topico-bundle-familia',dataset:{}}
+const falsoLeito={
+ querySelector:seletor=>seletor.includes('topico-11')?cardEspecialistas:
+  seletor.includes('topico-bundle-familia')?cardFechamento:null,
+ querySelectorAll:seletor=>seletor==='[data-grupo-card]'?[cardBundle]:[],
+}
+assert.equal(localizarCardCentralP6(falsoLeito,1,'bundle'),cardBundle)
+assert.equal(localizarCardCentralP6(falsoLeito,1,'bundle-familia'),cardFechamento)
+assert.equal(localizarCardCentralP6(falsoLeito,1,'11'),cardEspecialistas)
+assert.equal(localizarCardCentralP6(falsoLeito,1,'11')?.id,'leito-1-topico-11')
+assert.ok(source.includes("central.dataset.p6TopicoCentralAtivo='true'"))
+assert.ok(source.includes("delete central.dataset.p6TopicoCentralAtivo"))
+const estiloCards=fs.readFileSync('app/globals.css','utf8')
+assert.match(estiloCards,/\[data-p6-topico-central-ativo="true"\]\s*\{\s*border-color:#1d4ed8 !important/,
+ 'card central deve ter destaque mesmo quando o foco visual se perder')
+
+console.log('OK: seta marca o card central após o Bundle, inclusive na primeira rolagem.');

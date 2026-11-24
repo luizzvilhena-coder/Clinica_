@@ -2848,3 +2848,22 @@ html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card[a
   border-color:#93c5fd !important;
  }
 }
+
+
+/* A barra lateral e o card central têm uma única fonte de seleção.
+   Rolar/fechar o Bundle não remove o destaque do próximo card central. 
+   O destaque muda somente a COR da borda de 1px, sem contorno duplo. */
+@layer p6-interface {
+ html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+ > :is(details[data-topico-leito],section.p6-grupo-card)[data-p6-topico-central-ativo="true"] {
+   border-color:#1d4ed8 !important;
+ }
+ html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+ .p6-grupo-subtopicos > details[data-topico-leito][data-p6-topico-central-ativo="true"] {
+   border-color:#1d4ed8 !important;
+ }
+ html.dark body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile
+ :is(details[data-topico-leito],section.p6-grupo-card)[data-p6-topico-central-ativo="true"] {
+   border-color:#93c5fd !important;
+ }
+}

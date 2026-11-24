@@ -58,6 +58,16 @@ export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | nu
   return [...alvos]
 }
 
+/** Resolve o card CENTRAL real para o id destacado na barra esquerda.
+ * Em grupos como Bundle o elemento central é section; nos demais details. */
+export function localizarCardCentralP6(leito:HTMLElement,numero:number,id:string):HTMLElement|null{
+ if(!id)return null
+ const direto=leito.querySelector<HTMLElement>(`[id="leito-${numero}-topico-${id}"]`)
+ if(direto)return direto
+ return Array.from(leito.querySelectorAll<HTMLElement>('[data-grupo-card]'))
+  .find(item=>item.dataset.grupoCard===id)||null
+}
+
 export function idTopicoLeito(alvo: Element, numero: number) {
   const prefixo = `leito-${numero}-topico-`
   return alvo.closest(`details[data-posicao-topico][id^="${prefixo}"]`)?.id.slice(prefixo.length) ??

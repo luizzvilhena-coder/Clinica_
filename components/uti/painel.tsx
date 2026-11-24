@@ -28,7 +28,7 @@ import { GuiaPacientes } from './guia-pacientes'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
 import {PerfilPacienteModal} from './perfil-paciente-modal'
 import {mapaPerfisP6} from '@/lib/perfil-paciente-p6'
-import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar } from './teclado-leito'
+import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar, localizarCardCentralP6 } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ExportacaoIaClinica } from './exportacao-ia-clinica'
@@ -1101,6 +1101,19 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('uti:topico-navegado',aoNavegar)
     return()=>window.removeEventListener('uti:topico-navegado',aoNavegar)
   })
+  useLayoutEffect(()=>{
+    if(!topicoAtivo||leitoAtivo===null)return
+    const leito=document.getElementById(`leito-${leitoAtivo}`)
+    if(!leito)return
+    // A borda do card CENTRAL segue exatamente o mesmo tópico que a barra
+    // esquerda. Não depende de :focus-visible, que pode se perder na primeira
+    // rolagem automática ao sair do Bundle.
+    const central=localizarCardCentralP6(leito,leitoAtivo,topicoAtivo)
+    if(!central)return
+    central.dataset.p6TopicoCentralAtivo='true'
+    return()=>{delete central.dataset.p6TopicoCentralAtivo}
+  },[topicoAtivo,leitoAtivo])
+
   useLayoutEffect(()=>{
     if(!topicoAtivo||leitoAtivo===null)return
     const lateral=document.querySelector<HTMLElement>('aside[aria-label="Navegação dos tópicos"]')
