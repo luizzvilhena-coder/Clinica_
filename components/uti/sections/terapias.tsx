@@ -423,12 +423,12 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
       <div className="grid grid-cols-1 gap-2">
       <details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia TEV</summary><div data-p6-frame="none" className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><div className="p6-profilaxia-linha"><YesNo label="Profilaxia TEV / Anticoagulação" value={s.tevSim} onChange={(tevSim)=>set({ tevSim })}/>{s.tevSim&&<div className="min-w-0">
         <SelectInput value={nomeProfilaxiaAtual(s.tevTxt,'tev')} onChange={(tevTxt)=>set({ tevTxt })} placeholder="Selecione o medicamento" options={['Enoxaparina','Heparina não fracionada']} /></div>}</div>
-      {s.tevTxt.trim()&&s.tevTxt.trim()!==nomeProfilaxiaAtual(s.tevTxt,'tev')&&<p className="whitespace-pre-wrap break-words text-sm">{s.tevTxt}</p>}
+      <details className="mt-1"><summary className="cursor-pointer text-xs font-semibold">Editar texto da profilaxia TEV</summary><label className="block text-xs">Medicamento e observações<textarea className="mt-1 w-full rounded border bg-background p-2" value={s.tevTxt} onChange={e=>set({tevTxt:e.target.value})}/></label></details>
       </div></details>
 
       <details><summary><Pill aria-hidden="true" className="p6-subtopico-icone"/>Profilaxia LAMG</summary><div data-p6-frame="none" className="min-w-0 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-950 dark:border-sky-900 dark:bg-sky-950/25 dark:text-sky-100"><div className="p6-profilaxia-linha"><YesNo label="Profilaxia LAMG" value={s.lamgSim} onChange={(lamgSim)=>set({ lamgSim })}/>{s.lamgSim&&<div className="min-w-0">
         <SelectInput value={nomeProfilaxiaAtual(s.lamgTxt,'lamg')} onChange={(lamgTxt)=>set({ lamgTxt })} placeholder="Selecione o medicamento" options={['Omeprazol','Pantoprazol','Famotidina']} /></div>}</div>
-      {s.lamgTxt.trim()&&s.lamgTxt.trim()!==nomeProfilaxiaAtual(s.lamgTxt,'lamg')&&<p className="whitespace-pre-wrap break-words text-sm">{s.lamgTxt}</p>}
+      <details className="mt-1"><summary className="cursor-pointer text-xs font-semibold">Editar texto da profilaxia LAMG</summary><label className="block text-xs">Medicamento e observações<textarea className="mt-1 w-full rounded border bg-background p-2" value={s.lamgTxt} onChange={e=>set({lamgTxt:e.target.value})}/></label></details>
       </div></details>
 
       </div>
