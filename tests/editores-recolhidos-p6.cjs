@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const load=require('./helpers/carregar-ts.cjs')()
+const {createLeito}=load('lib/uti.ts')
+const {montarEvolucaoP6}=load('components/uti/documentos-evolucao-p6.tsx')
+const dados=createLeito()
+dados.examesImagem=[{id:'tc',tipo:'TC DE CRÂNIO',data:'2026-11-23',laudo:'Primeiro achado.\nSegundo achado.'}]
+dados.avaliacoesEspecialistasP6=[{id:'cir',especialidade:'Cirurgia Geral',data:'2026-11-23',conduta:'Primeira recomendação.\nSegunda recomendação.'}]
+const secoes=montarEvolucaoP6(dados,'2026-11-23','UTI','')
+const imagem=secoes.find(x=>x.heading==='EXAMES DE IMAGEM:').lines
+const especialista=secoes.find(x=>x.heading==='AVALIAÇÕES DE ESPECIALISTAS:').lines
+assert.equal(imagem.filter(x=>x.startsWith('- TC DE CRÂNIO')).length,1)
+assert.equal(especialista.filter(x=>x.startsWith('- CIRURGIA GERAL')).length,1)
+assert.match(imagem[0],/PRIMEIRO ACHADO\.\nSEGUNDO ACHADO\./)
+assert.match(especialista[0],/PRIMEIRA RECOMENDAÇÃO\.\nSEGUNDA RECOMENDAÇÃO\./)
+assert.ok(!imagem[0].includes('\n- SEGUNDO'))
+assert.ok(!especialista[0].includes('\n- SEGUNDA'))
+const pareceres=fs.readFileSync('components/uti/sections/problemas.tsx','utf8')
+assert.doesNotMatch(pareceres,/importacoesProcessadas/)
+const editores=fs.readFileSync('components/uti/registros-resumo-editor.tsx','utf8')
+assert.match(editores,/\.map\(ex=><details/)
+assert.match(editores,/return <details key=/)
+assert.match(fs.readFileSync('components/uti/form.tsx','utf8'),/detailsOpen, setDetailsOpen\] = useState\(false\)/)
+assert.match(fs.readFileSync('components/uti/sections/terapias.tsx','utf8'),/useFecharEdicaoAoRecolherP6/)
+console.log('OK: Laudos e pareceres corridos; editores fechados até o clique.')
