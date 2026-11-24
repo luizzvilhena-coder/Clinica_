@@ -557,18 +557,29 @@ export function Painel({ setor }: { setor: string }) {
       if (e.isComposing) return
       // Alt + a physical number key switches the entire patient, even while typing.
       // Ordinary arrows remain available to move the caret inside the evolution.
-      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && /^(?:Digit|Numpad)[0-9]$/.test(e.code)) {
-        const digito=Number(e.code.slice(-1))
-        const destino=digito===0?10:digito
-        if(LEITOS.includes(destino)){
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        // Teclados externos no tablet podem informar apenas key ou keyCode.
+        // Priorizar code conserva o atalho quando Alt transforma o caractere.
+        const codigo=e.code||''
+        const tecla=e.key||''
+        const legado=e.keyCode||e.which||0
+        const digito=/^(?:Digit|Numpad)[0-9]$/.test(codigo)
+          ? Number(codigo.slice(-1))
+          : /^[0-9]$/.test(tecla)
+            ? Number(tecla)
+            : legado>=48&&legado<=57
+              ? legado-48
+              : legado>=96&&legado<=105 ? legado-96 : null
+        const destino=digito===null?null:digito===0?10:digito
+        if(destino!==null&&LEITOS.includes(destino)){
           e.preventDefault()
           e.stopImmediatePropagation()
           if(navegador){
             selecionarResumo(destino)
             if(evolucaoMobile)setEvolucaoMobile(true)
           }else irParaLeito(destino)
+          return
         }
-        return
       }
       const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
       const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]')
