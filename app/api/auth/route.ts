@@ -13,6 +13,8 @@ export async function GET(req:NextRequest){
   if(s){const r=resposta({ok:true,modo:s.contexto.modo,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
   const parcial=await sessaoProfissional(req)
   if(parcial){const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional');if(bilhete&&bilhete.email===parcial.usuario.email){const r=resposta({ok:true,completarPerfil:!parcial.perfil,redefinirSenha:bilhete.finalidade==='recuperar',email:bilhete.email});if(parcial.sessao)gravarSessao(r,parcial.sessao);return r}}
+  const pendente=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
+  if(pendente)return resposta({ok:true,aguardandoCodigo:true,email:pendente.email,finalidade:pendente.finalidade})
   return resposta({ok:false},401)
  }catch{return resposta({error:'Não foi possível conferir o acesso.'},503)}
 }
