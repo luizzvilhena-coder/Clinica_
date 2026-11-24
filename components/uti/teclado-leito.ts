@@ -94,7 +94,7 @@ export function criarLeitorNavegacao() {
       }
       if(observer?.takeRecords().length)invalidar()
       if(pesquisaAnterior!==pesquisa){pesquisaAnterior=pesquisa;invalidar()}
-      if(!itens)itens=alvosTecladoLeito(leito,pesquisa)
+      if(!itens)itens=alvosTecladoLeito(leito,pesquisa,false)
       return itens
     },
     limpar() {

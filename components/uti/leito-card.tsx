@@ -592,7 +592,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     const aoOcultar=()=>{if(document.visibilityState==='hidden'){persistirLocal();if(dirtyRef.current)void sincronizarLeito()}}
     window.addEventListener('pagehide',aoSair)
     document.addEventListener('visibilitychange',aoOcultar)
-    const remotoTimer=dirtyRef.current?window.setTimeout(()=>{void sincronizarLeito()},5000):undefined
+    // Aguarda 7s sem novas alterações antes de gravar no Supabase; cache local continua imediato.
+    const remotoTimer=dirtyRef.current?window.setTimeout(()=>{void sincronizarLeito()},7000):undefined
     return()=>{
       window.clearTimeout(localTimer)
       window.clearTimeout(remotoTimer)
