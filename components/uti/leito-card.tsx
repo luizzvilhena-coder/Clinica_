@@ -406,12 +406,26 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       finally{consultando=false}
     }
     void pull()
-    const poll=window.setInterval(()=>{if(document.visibilityState==='visible')void pull()},12000)
+    // Evitar dez respostas grandes no mesmo instante. Durante a evolução,
+    // apenas os OUTROS leitos podem adiar uma consulta (máximo de um ciclo).
+    let ultimoPoll=Date.now()
+    let poll:number|undefined
+    const consultarPeriodico=()=>{
+      if(document.visibilityState!=='visible')return
+      const campo=document.activeElement as HTMLElement|null
+      const outroLeito=campo?.dataset.p6DigitacaoEvolucao==='true'&&campo.dataset.p6EvolucaoSetor===setor&&campo.dataset.p6EvolucaoLeito!==String(numero)
+      if(outroLeito&&Date.now()-ultimoPoll<24000)return
+      ultimoPoll=Date.now();void pull()
+    }
+    const inicioPoll=window.setTimeout(()=>{
+      consultarPeriodico()
+      poll=window.setInterval(consultarPeriodico,12000)
+    },12000+numero*350)
     const onFocus=()=>{if(document.visibilityState==='visible'){if(dirtyRef.current)cacheRestauradoRef.current=true;void pull()}}
     window.addEventListener('focus',onFocus)
     window.addEventListener('online',onFocus)
     document.addEventListener('visibilitychange',onFocus)
-    return()=>{cancelled=true;window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);document.removeEventListener('visibilitychange',onFocus)}
+    return()=>{cancelled=true;window.clearTimeout(inicioPoll);if(poll!==undefined)window.clearInterval(poll);window.removeEventListener('focus',onFocus);window.removeEventListener('online',onFocus);document.removeEventListener('visibilitychange',onFocus)}
   },[numero,setor,receberSnapshot])
 
   const sincronizarLeito = useCallback(async (duranteLimpeza=false):Promise<boolean>=>{
@@ -829,12 +843,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
-      const id=crypto.randomUUID(),salvoEm=new Date().toISOString(),data=salvoEm.slice(0,10)
+      if(!d.salvar&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===d.texto)return
+      const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=salvoEm.slice(0,10)
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
         return {...atual,evolucaoRascunhoP6:d.texto,...(d.salvar?{evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:d.texto,hda:registro.hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
-      })
+      // Só a narrativa mudou; não recalcular problemas, exames ou carimbos clínicos.
+      },true)
       if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===d.texto))).then(d.concluir).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)

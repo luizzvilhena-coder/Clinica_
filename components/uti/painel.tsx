@@ -441,6 +441,16 @@ export function Painel({ setor }: { setor: string }) {
   const [popupHeight, setPopupHeight] = useState<number | null>(null)
   const [popupTop, setPopupTop] = useState(0)
   const [popupMounted, setPopupMounted] = useState(false)
+  const paineisEncobertosRef=useRef<HTMLDivElement>(null)
+  // O resumo é um portal opaco; não recalcular/pintar todos os prontuários atrás dele.
+  // Manter o DOM montado (inclusive listeners de salvamento e estados dos cards).
+  useLayoutEffect(()=>{
+    const painel=paineisEncobertosRef.current
+    if(!navegador||!popupMounted||!painel)return
+    painel.style.setProperty('--p6-altura-encoberta',`${painel.offsetHeight}px`)
+    painel.dataset.p6PainelEncoberto='true'
+    return()=>{delete painel.dataset.p6PainelEncoberto;painel.style.removeProperty('--p6-altura-encoberta')}
+  },[navegador,popupMounted])
   useEffect(() => { setPopupMounted(true) }, [])
   useEffect(() => {
     if (!navegador) { setPopupHeight(null); return }
@@ -1157,7 +1167,7 @@ export function Painel({ setor }: { setor: string }) {
     return()=>cancelAnimationFrame(frame)
   },[topicoAtivo,leitoAtivo])
   useEffect(()=>{
-    if(leitoAtivo===null || !['navegacao','vertical'].includes(modoLeitos))return
+    if(navegador||leitoAtivo===null || !['navegacao','vertical'].includes(modoLeitos))return
     let frame=0
     const seguir=()=>{
       if(navegacaoPorSetasRef.current||Date.now()<pausarAcompanhamentoAte.current)return
@@ -1192,7 +1202,7 @@ export function Painel({ setor }: { setor: string }) {
       window.removeEventListener('wheel',rolandoManualmente)
       window.removeEventListener('touchmove',rolandoManualmente)
     }
-  },[leitoAtivo,modoLeitos])
+  },[leitoAtivo,modoLeitos,navegador])
   useEffect(()=>{
     if(!pesquisaTopicoAberta)return
     const nav=document.querySelector<HTMLElement>('[aria-label="Selecionar leito da pesquisa"]')
@@ -1285,7 +1295,7 @@ export function Painel({ setor }: { setor: string }) {
     return ()=>{observador.disconnect();window.removeEventListener('resize',atualizar);window.visualViewport?.removeEventListener('resize',atualizar)}
   },[escala,atalhosMoveis.length,modoLeitos])
   useEffect(()=>{
-    if(!mostrarPaineisLeito)return
+    if(navegador||!mostrarPaineisLeito)return
     const paineis=document.querySelectorAll<HTMLElement>('[data-p6-resumo-lateral]')
     const atalhos=document.querySelectorAll<HTMLElement>(
       'nav[aria-label="Atalhos dos leitos"],nav[aria-label="Ações rápidas do leito"],.p6-atalhos-desktop'
@@ -1324,10 +1334,10 @@ export function Painel({ setor }: { setor: string }) {
       viewport?.removeEventListener('scroll',agendar)
       viewport?.removeEventListener('resize',agendar)
     }
-  },[mostrarPaineisLeito,leitoAtivo,mobileLeitoView,escala,atalhosMoveis.length,modoLeitos,alturaCabecalho,alturaBarraLeitos])
+  },[mostrarPaineisLeito,leitoAtivo,mobileLeitoView,escala,atalhosMoveis.length,modoLeitos,alturaCabecalho,alturaBarraLeitos,navegador])
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
-    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-diaria-aberta={alturaDiaria>0}>
+    <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`
@@ -1533,7 +1543,7 @@ export function Painel({ setor }: { setor: string }) {
             <button type="button" role="tab" aria-selected={mobileLeitoView==='resumo'} onClick={()=>setMobileLeitoView('resumo')} className={`rounded-md px-3 py-2 text-sm font-bold ${mobileLeitoView==='resumo'?'bg-primary text-primary-foreground':'bg-background text-foreground'}`}>Resumo</button>
           </div>}
         </div>}
-                <div data-p6-paineis-leito={mostrarPaineisLeito?'true':undefined} onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' md:grid-cols-[minmax(145px,26fr)_minmax(0,74fr)] lg:grid-cols-[minmax(150px,20fr)_minmax(0,54fr)_minmax(185px,26fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
+                <div ref={paineisEncobertosRef} data-p6-paineis-leito={mostrarPaineisLeito?'true':undefined} onTouchStartCapture={iniciarGestoAbas} onTouchEndCapture={finalizarGestoAbas} className={(modoLeitos==='navegacao'||modoLeitos==='vertical')?'col-span-full grid w-full min-w-0 grid-cols-1 items-start gap-1.5 lg:gap-2'+(mostrarPaineisLeito?' md:grid-cols-[minmax(145px,26fr)_minmax(0,74fr)] lg:grid-cols-[minmax(150px,20fr)_minmax(0,54fr)_minmax(185px,26fr)] xl:grid-cols-[minmax(190px,20.24fr)_minmax(0,49.76fr)_minmax(215px,30fr)]':''):'contents'}>
           {mostrarPaineisLeito&&<aside aria-label="Navegação dos tópicos"
             className={`p6-lateral-rolavel p6-navegacao-lateral sticky hidden min-h-0 min-w-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm ${mobileLeitoView==='resumo'?'lg:flex':'md:flex'}`}>
             <p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}{(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim())&&
