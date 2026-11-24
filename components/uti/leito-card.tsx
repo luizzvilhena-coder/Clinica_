@@ -327,6 +327,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const readyRef = useRef(false)
   const retryRef = useRef(0)
   const recuperarSubstituindoRef = useRef(false)
+  const ultimoErroGravacao = useRef('')
   const [syncErro,setSyncErro] = useState('')
   const editSeqRef = useRef(0)
   const dirtyRef = useRef(false)
@@ -488,6 +489,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       return true
     }catch(e){
       const msg=e instanceof Error?e.message:'Erro desconhecido ao gravar'
+      ultimoErroGravacao.current=msg
       setSyncErro(msg)
       setSyncStatus('erro')
       retryRef.current++
@@ -622,13 +624,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     }
   },[numero,hospital,hoje,turno,sincronizarLeito,receberSnapshot,setor,somenteLeitura])
 
-  const update = useCallback((fn: (s: LeitoState) => LeitoState) => {
+  const update = useCallback((fn: (s: LeitoState) => LeitoState, restaurarIntegral=false) => {
     // Read-only mode keeps navigation available while blocking all mutations.
     if(somenteLeitura||limpandoRef.current)return
     setLimpezaAviso('')
     // A alteração permanece recuperável mesmo ao trocar de preview.
     const anterior=stateRef.current
-    const atualizado=marcarAlteracoesResumoP6(anterior,reconcileProblems(anterior,fn(anterior)))
+    const proximo=fn(anterior)
+    const atualizado=restaurarIntegral?proximo:marcarAlteracoesResumoP6(anterior,reconcileProblems(anterior,proximo))
     if(!dirtyRef.current)try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     stateRef.current=atualizado
     setState(atualizado)
@@ -981,20 +984,35 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       if(!window.confirm('ATENÇÃO: DESCARTAR MUDANÇAS ATUAIS?\\n\\nAo continuar, o conteúdo exibido neste leito será substituído pelo prontuário recuperado. As alterações atuais não salvas serão descartadas.\\n\\nConfirmar substituição?'))return
       // Uma única atualização; o autosave normal confirmará o novo estado no banco.
       // Não alterar nem apagar o registro original da tabela de histórico.
+      sincronizarCamposTexto()
+      if(sendingRef.current||limpandoRef.current||!readyRef.current)throw Error('Aguarde a sincronização atual do leito e toque em Recuperar novamente.')
+      const destino=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
+      if(!destino.ok)throw Error('Não foi possível conferir o leito de destino ('+destino.status+').')
+      const remoto=await destino.json()
+      if(leitoOcupado(remoto.dados)&&mudouPaciente(recuperado,remoto.dados))throw Error('O leito está ocupado por outro paciente. Escolha um leito livre para recuperar o prontuário.')
+      if(sendingRef.current||limpandoRef.current||Number(remoto.versao)!==versionRef.current||Number(remoto.geracao)!==generationRef.current)throw Error('O leito está sendo atualizado. Confira o destino e tente novamente.')
+      ultimoErroGravacao.current=''
       recuperarSubstituindoRef.current=true
-      update(()=>recuperado)
+      update(()=>recuperado,true)
       setHistoricoAviso('RECUPERAÇÃO CONFIRMADA — SALVANDO NO SUPABASE...')
       const gravado=await sincronizarLeito()
       if(gravado){
         const resposta=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
         const banco=resposta.ok?await resposta.json():null
-        if(banco?.dados && mesmoConteudo(normalizarLeito(banco.dados),recuperado)){
+        // O nonce autoriza a escrita das condutas e muda a cada gravação.
+        // Compare todos os campos clínicos, inclusive a lista completa de condutas.
+        const conteudoClinico=(dados:LeitoState)=>{
+          const copia={...dados} as LeitoState & {_edicaoCondutasP6?:unknown}
+          delete copia._edicaoCondutasP6
+          return copia
+        }
+        if(banco?.dados && mesmoConteudo(conteudoClinico(normalizarLeito(banco.dados)),conteudoClinico(recuperado))){
           setHistoricoAviso('PACIENTE RECUPERADO E CONFIRMADO NO BANCO')
           return
         }
       }
       setHistoricoAviso('RECUPERAÇÃO VISÍVEL NESTA ABA, MAS NÃO CONFIRMADA NO BANCO')
-      setHistoricoErro('A gravação não foi confirmada. Preserve esta aba. '+(syncErro||''))
+      setHistoricoErro(ultimoErroGravacao.current || 'O conteúdo lido do banco ainda não corresponde ao prontuário recuperado. Mantenha esta aba aberta. O histórico foi preservado.')
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao recuperar')}
   }
 
