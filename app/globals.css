@@ -2896,11 +2896,11 @@ html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica .p6-nav-card[a
 }
 
 
-/* Bundle UTI: stronger light blue for cards and compact information previews.
-   Keep the editor surface neutral and preserve the clinical status colors. */
+/* Central Bundle UTI: white cards with stronger light-blue information previews.
+   The separate left navigation retains its existing palette. */
 .p6-bundle{
- --p6-bundle-card-blue:#bfdbfe;
- --p6-bundle-preview-blue:#dbeafe;
+ --p6-bundle-card-blue:#fff;
+ --p6-bundle-preview-blue:#bfdbfe;
  --p6-bundle-blue-border:#60a5fa;
  --p6-bundle-blue-text:#172554;
 }
