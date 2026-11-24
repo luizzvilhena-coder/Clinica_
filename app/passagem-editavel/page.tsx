@@ -5,6 +5,13 @@ import type {PassagemEditavel} from '@/components/uti/relatorio-plantao'
 
 type Doc={title:string;beds:PassagemEditavel;filename:string;premium?:boolean;setor?:string}
 type Versao={id:number;documento:Doc;revisao:number;motivo:string;criado_em:string}
+const numeroDoLeito=(bed:PassagemEditavel[number])=>{
+  if(typeof bed.leito==='number'&&Number.isInteger(bed.leito)&&bed.leito>0)return bed.leito
+  // Recupera a ordem de passagens antigas salvas antes do campo "leito".
+  const encontrado=/^\s*(?:LEITO|BOX)\s*(\d+)\b/i.exec(bed.title)
+  return encontrado?Number(encontrado[1]):Number.MAX_SAFE_INTEGER
+}
+const ordenarPorLeito=(beds:PassagemEditavel)=>beds.slice().sort((a,b)=>numeroDoLeito(a)-numeroDoLeito(b))
 const setorAtual=()=>new URLSearchParams(window.location.search).get('setor')||'UTI'
 const api=()=>'/api/passagem-editavel-persistida?setor='+encodeURIComponent(setorAtual())
 const backupKey=()=> 'p6-passagem-editavel-rascunho:'+setorAtual()
@@ -56,8 +63,9 @@ export default function PassagemEditavelPage(){
  const mountedRef=useRef(true)
 
  const mudar=(prox:Doc,registrar=true)=>{
-   documentoRef.current=prox;setDoc(prox);alteradoRef.current=true
-   salvarLocal(prox)
+   const ordenado={...prox,beds:ordenarPorLeito(prox.beds)}
+   documentoRef.current=ordenado;setDoc(ordenado);alteradoRef.current=true
+   salvarLocal(ordenado)
    if(registrar){setSequencia(v=>v+1);setStatus('Alterações aguardando confirmação no Supabase');setErro('')}
  }
  const alterar=(fn:(d:Doc)=>void)=>{
@@ -145,7 +153,7 @@ export default function PassagemEditavelPage(){
  },[sequencia,loading])
 
  const gerarPdf=(d:Doc)=>{
-   downloadPlantaoColumnsPdf(d.filename,d.title.toLocaleUpperCase('pt-BR'),d.beds.map(b=>({...b,title:b.title.toLocaleUpperCase('pt-BR'),columns:Array.from({length:5},(_,i)=>({title:['IDENTIFICAÇÃO','TERAPIAS','EXAMES','PENDÊNCIAS','CONDUTAS'][i],entries:b.columns.filter(c=>!/^(SINAIS VITAIS|PRESCRIÇÃO)$/i.test(c.title)).filter((_,j)=>j%5===i).flatMap(c=>c.entries.map((e,k)=>({label:/^SINAIS VITAIS(?: DO LEITO)?$/i.test(e.label.trim())?e.label:k===0?c.title.toLocaleUpperCase('pt-BR'):'',text:e.text.toLocaleUpperCase('pt-BR')})))}))})))
+   downloadPlantaoColumnsPdf(d.filename,d.title.toLocaleUpperCase('pt-BR'),ordenarPorLeito(d.beds).map(b=>({...b,title:b.title.toLocaleUpperCase('pt-BR'),columns:Array.from({length:5},(_,i)=>({title:['IDENTIFICAÇÃO','TERAPIAS','EXAMES','PENDÊNCIAS','CONDUTAS'][i],entries:b.columns.filter(c=>!/^(SINAIS VITAIS|PRESCRIÇÃO)$/i.test(c.title)).filter((_,j)=>j%5===i).flatMap(c=>c.entries.map((e,k)=>({label:/^SINAIS VITAIS(?: DO LEITO)?$/i.test(e.label.trim())?e.label:k===0?c.title.toLocaleUpperCase('pt-BR'):'',text:e.text.toLocaleUpperCase('pt-BR')})))}))})))
  }
  const salvarExplicitamente=async()=>{
    const atual=documentoRef.current
@@ -202,7 +210,7 @@ export default function PassagemEditavelPage(){
    </section>}
   <div className="mx-auto max-w-[1191px] bg-white p-4 uppercase">
    <textarea aria-label="Título" value={doc.title} onChange={e=>alterar(d=>{d.title=e.target.value})} rows={2} className="mb-3 w-full font-bold"/>
-   {doc.beds.map((bed,bi)=><section key={bi} className="mb-3">
+   {doc.beds.map((bed,bi)=>({bed,bi})).sort((a,b)=>numeroDoLeito(a.bed)-numeroDoLeito(b.bed)).map(({bed,bi})=><section key={bi} className="mb-3">
       <input aria-label={'Leito '+(bi+1)} value={bed.title} onChange={e=>alterar(d=>{d.beds[bi].title=e.target.value})} className="mb-1 w-full bg-blue-100 p-2 text-sm font-bold"/>
       <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
        {bed.columns.map((col,ci)=><div key={ci} className="min-w-0">

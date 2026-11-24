@@ -196,7 +196,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
  <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
-export type PassagemEditavel={title:string;perfil?:{categoria:CategoriaPerfilP6;numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
+export type PassagemEditavel={title:string;leito?:number;perfil?:{categoria:CategoriaPerfilP6;numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
 export async function montarPassagem(hoje:string,setor:string,premium=false,editavel=false):Promise<PassagemEditavel>{
  const resposta=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
  if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')
@@ -220,15 +220,12 @@ export async function montarPassagem(hoje:string,setor:string,premium=false,edit
     return {title:title.toLocaleUpperCase('pt-BR'),entries:entries.map(item=>({label:item.label.toLocaleUpperCase('pt-BR'),text:item.text.toLocaleUpperCase('pt-BR')}))}
    })
    const perfil=prioridades[i+1]
-   return {title:('Leito '+rotuloLeitoP6(setor,i+1)+(perfil?' — '+rotuloPassagemPerfilP6(perfil):'')+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),
+   return {leito:i+1,title:('Leito '+rotuloLeitoP6(setor,i+1)+(perfil?' — '+rotuloPassagemPerfilP6(perfil):'')+(dados.nomeCompleto?' — '+sentence(dados.nomeCompleto):'')).toLocaleUpperCase('pt-BR'),
     perfil:perfil?{categoria:perfil.categoria,numero:perfil.ordemGrupo,rotulo:perfil.rotulo}:undefined,columns}
   }).filter((x):x is NonNullable<typeof x>=>x!==null)
-  beds.sort((a,b)=>{
-   const pa=a.perfil?({instavel:0,observacao:1,estavel:2} as const)[a.perfil.categoria]:3
-   const pb=b.perfil?({instavel:0,observacao:1,estavel:2} as const)[b.perfil.categoria]:3
-   return pa-pb||(a.perfil?.numero||99)-(b.perfil?.numero||99)
-  })
-  return beds
+  // A passagem é organizada pelo número físico do leito, NUNCA
+  // pela categoria/ordem de instabilidade (que é apenas um selo visual).
+  return beds.sort((a,b)=>(a.leito||0)-(b.leito||0))
 }
 export function tituloPassagem(plantao:Plantao,hoje:string,hospital:string,setor:string){return ('PASSAGEM DE PLANTÃO - '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO')+' | '+(hospital||'Hospital não informado')+' | '+dataCurta(plantao.data||hoje)).toLocaleUpperCase('pt-BR')}
 export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=false}:{plantao:Plantao;hoje:string;hospital:string;setor:string;premium?:boolean}){
