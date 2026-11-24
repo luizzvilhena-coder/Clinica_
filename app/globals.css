@@ -2967,10 +2967,28 @@ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] 
   }
   html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-bundle-previas{
    display:flex!important;flex:1 1 0%;flex-wrap:nowrap!important;align-items:center;min-width:0;
-   margin:0!important;gap:.35rem!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+   margin:0!important;gap:.35rem!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
   }
   html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary .p6-bundle-previas > span{
    flex:0 0 auto;max-width:none;white-space:nowrap!important;overflow-wrap:normal!important;
   }
  }
+}
+
+/* Only the individual information chips have a visible contour.
+   Keep the horizontal strip itself invisible, including its scrollbar. */
+@layer p6-interface {
+ html body .p6-nextpep-shell .p6-navegacao-lateral .p6-nav-clinica
+ [data-p6-nav-topic="11"] .p6-previa-compacta > span{
+  background:#fff!important;color:#172554!important;
+ }
+ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] > summary
+ .p6-bundle-previas{
+  background:transparent!important;border:0!important;outline:0!important;
+  box-shadow:none!important;border-radius:0!important;padding:0!important;
+  scrollbar-width:none;
+ }
+ html body .p6-bundle .p6-bundle-previas::-webkit-scrollbar{display:none;width:0;height:0}
+ html body .p6-bundle .p6-bundle-previas::before,
+ html body .p6-bundle .p6-bundle-previas::after{content:none!important;display:none!important}
 }
