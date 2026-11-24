@@ -28,6 +28,10 @@ assert.equal(mapaPerfisP6(leitos)[5].ordemGrupo,1)
 assert.equal(mapaPerfisP6(leitos)[5].ordemGeral,3)
 assert.deepEqual(reordenarPerfisP6(leitos,7,'estavel',1),[],'leito sem identificação não pode receber perfil')
 
+// Regressão: editar uma classificação e escolher 1º / 2º não pode
+// chamar uma variável inexistente (antigo erro "Can't find variable").
+assert.ok(!/\bcategoriaValida\(/.test(require('node:fs').readFileSync('lib/perfil-paciente-p6.ts','utf8')))
+assert.equal(mapaPerfisP6(leitos)[5].categoria,'observacao')
 const {classificarPerfilP6}=load('lib/perfil-paciente-p6.ts')
 const pendentes={
  1:paciente('INSTÁVEL UM'),2:paciente('INSTÁVEL DOIS'),3:paciente('OBSERVAÇÃO TRÊS'),

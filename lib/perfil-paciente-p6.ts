@@ -61,7 +61,7 @@ export function reordenarPerfisP6(estados:Record<number,LeitoState>,leito:number
  const classificados=listarPerfisP6(estados).filter(x=>x.leito!==leito&&x.ordemGrupo!==undefined)
  const anterior=paciente.perfilPacienteP6?.categoria
  const grupos=Object.fromEntries(PERFIS_P6.map(c=>[c.id,classificados.filter(x=>x.categoria===c.id).map(x=>x.leito)])) as Record<CategoriaPerfilP6,number[]>
- if(categoriaValida(categoria)){
+ if(categoriaValidaP6(categoria)){
   const destino=grupos[categoria]
   destino.splice(Math.max(0,Math.min(destino.length,Math.floor(Number(posicao)||1)-1)),0,leito)
  }
