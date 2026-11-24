@@ -103,3 +103,30 @@ export function avaliarCondutaFluidos(d:Record<string,string>,peso:string,alerta
  if(d.fluidosResponsividade==='Responsivo'&&!hipoperfusao)orientacoes.push('Responsividade a fluidos isolada não é indicação de expansão na ausência de hipoperfusão ou outra necessidade clínica.')
  return {titulo,tom,orientacoes}
 }
+
+/** Missing inputs are explained separately for each independent calculation. */
+export function pendenciasCalculoFluidos(d:Record<string,string>,peso:string){
+ d=dadosParaCalculoFluidos(d)
+ const horas=n(d.fluidosHoras||''),horasPlano=n(d.fluidosHorasPlano??(d.fluidosHoras||'24'))
+ const periodo=horas>0&&horas<=168
+ const du=Number.isFinite(n(d.fluidosDiurese||''))
+ const diurese:string[]=[],balanco:string[]=[],manutencao:string[]=[]
+ if(!(n(peso)>0))diurese.push('peso do paciente maior que zero')
+ if(!periodo){diurese.push('período avaliado maior que zero e até 168 h');balanco.push('período avaliado maior que zero e até 168 h')}
+ if(!du){diurese.push('diurese em mL, inclusive zero');balanco.push('diurese em mL, inclusive zero')}
+ if(d.fluidosEntradasModo==='detalhar'){
+  entradasFluidos.forEach(([k,label])=>{if(!Number.isFinite(n(d[k]||'')))balanco.push(label+' em mL, inclusive zero')})
+ }else if(!Number.isFinite(n(d.fluidosEntradas||'')))balanco.push('entradas totais em mL, inclusive zero')
+ if(!Number.isFinite(n(d.fluidosOutrasPerdas||'')))balanco.push('outras perdas medidas em mL, inclusive zero')
+ if(!(horasPlano>0&&horasPlano<=24))manutencao.push('período do planejamento maior que zero e até 24 h')
+ if(d.fluidosAlvoModo==='total'){
+  if(!Number.isFinite(n(d.fluidosAlvoTotal||'')))manutencao.push('alvo total em mL')
+ }else{
+  if(!(n(d.fluidosPesoCalculo??peso)>0))manutencao.push('peso de cálculo maior que zero')
+  const alvo=n(d.fluidosAlvoKgDia||'')
+  if(!(alvo>0&&alvo<=100))manutencao.push('alvo definido maior que zero e até 100 mL/kg/dia')
+ }
+ if(!Number.isFinite(n(d.fluidosAportePlanejado||'')))manutencao.push('outros aportes planejados em mL, inclusive zero')
+ if(!Number.isFinite(n(d.fluidosReposicao||'')))manutencao.push('reposição adicional em mL, inclusive zero')
+ return {diurese,balanco,manutencao}
+}

@@ -57,3 +57,21 @@ export function dispositivosLegadosBundle(s:LeitoState){
  const candidatos=[s.cvcSim?{nome:'CVC',data:s.cvcImplante,local:s.cvcTxt}:null,s.svdSim?{nome:'SVD',data:s.svdImplante,local:''}:null,s.sngSim?{nome:'SNG',data:s.sngImplante,local:''}:null]
  return candidatos.filter((r):r is {nome:string;data:string;local:string}=>!!r).filter(r=>!integrados.some(d=>!d.retirado&&d.nome.toUpperCase()===r.nome))
 }
+
+/** A disclosure level follows the nearest owning details, across layout wrappers. */
+export function sincronizarAcordeaoBundle(raiz:HTMLElement,atual:HTMLDetailsElement){
+ if(!raiz.contains(atual))return
+ const fechar=(el:HTMLDetailsElement)=>{
+  el.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(filho=>{filho.open=false})
+  el.open=false
+ }
+ if(!atual.open){atual.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(fechar);return}
+ const dono=(el:HTMLDetailsElement)=>{
+  const pai=el.parentElement?.closest('details')
+  return pai&&raiz.contains(pai)?pai:null
+ }
+ const pai=dono(atual)
+ raiz.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(irmao=>{
+  if(irmao!==atual&&dono(irmao)===pai)fechar(irmao)
+ })
+}

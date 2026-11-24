@@ -221,3 +221,32 @@
   }
  }
 }
+
+
+/* Bundle workflows share the existing title hierarchy and continuous frames. */
+@layer p6-interface {
+ .p6-clinical-ui .p6-bundle .p6-bundle-etapas {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .5rem;
+  min-width: 0;
+ }
+ .p6-clinical-ui .p6-bundle .p6-bundle-etapas > details {
+  margin: 0 !important;
+  padding: 0 !important;
+ }
+ .p6-clinical-ui .p6-bundle .p6-bundle-resultado {
+  min-width: 0;
+  width: 100%;
+  background: var(--p6-ui-preview) !important;
+  border: 1px solid var(--p6-ui-line) !important;
+  color: var(--p6-ui-ink) !important;
+  font-size: calc(var(--p6-ui-body) * var(--p6-fator-fonte,1)) !important;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+ }
+ .p6-clinical-ui .p6-bundle .p6-bundle-resultado :is(b,small) {
+  font-size: inherit !important;
+ }
+ .p6-clinical-ui .p6-bundle .p6-bundle-resultado b { font-weight: 600 !important; }
+}
