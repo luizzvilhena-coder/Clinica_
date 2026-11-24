@@ -391,13 +391,16 @@ export function Painel({ setor }: { setor: string }) {
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
   const [topicoAtivo,setTopicoAtivo]=useState<string>('')
   const pausarAcompanhamentoAte = useRef(0)
+  // A seleção feita pelas setas tem prioridade sobre eventos de rolagem gerados
+  // pelo próprio scrollIntoView; só uma rolagem manual retoma o acompanhamento.
+  const navegacaoPorSetasRef = useRef(false)
   const leitorNavegacao = useMemo(criarLeitorNavegacao,[])
   useEffect(()=>{
     const limpar=()=>leitorNavegacao.limpar()
     window.addEventListener('resize',limpar)
     return()=>{window.removeEventListener('resize',limpar);limpar()}
   },[leitorNavegacao,leitoAtivo,setor])
-  useEffect(()=>setTopicoAtivo(''),[leitoAtivo])
+  useEffect(()=>{navegacaoPorSetasRef.current=false;setTopicoAtivo('')},[leitoAtivo])
   const [mobileLeitoView,setMobileLeitoView]=useState<'topicos'|'resumo'>('topicos')
   const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
   const iniciarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
@@ -632,7 +635,8 @@ export function Painel({ setor }: { setor: string }) {
             e.stopImmediatePropagation()
             const sentido = e.key==='ArrowUp' || (e.key==='Tab' && e.shiftKey) ? -1 : 1
             const destino = itens[indiceAlvoTeclado(atual,itens.length,sentido,e.key==='ArrowDown' && !!pesquisa)]
-            pausarAcompanhamentoAte.current=Date.now()+350
+            pausarAcompanhamentoAte.current=Date.now()+1500
+            navegacaoPorSetasRef.current=true
             setTopicoAtivo(idTopicoLeito(destino,leitoAtivo))
             focarEAcompanhar(destino,leito)
             return
@@ -1058,8 +1062,29 @@ export function Painel({ setor }: { setor: string }) {
     }, 180)
   }
   const marcarTopicoVisual=(id:string)=>{
+    navegacaoPorSetasRef.current=false
     setTopicoAtivo(id)
   }
+  useEffect(()=>{
+    if(leitoAtivo===null)return
+    const leito=document.getElementById(`leito-${leitoAtivo}`)
+    if(!leito)return
+    // O foco em um título central é a fonte de verdade do destaque lateral,
+    // inclusive após o último subcard do Bundle e no próximo Especialistas.
+    const acompanharFoco=(evento:FocusEvent)=>{
+      const alvo=evento.target
+      if(!(alvo instanceof Element))return
+      const titulo=alvo.closest<HTMLElement>('summary,.p6-grupo-cabecalho')
+      if(!titulo||!leito.contains(titulo))return
+      const id=idTopicoLeito(titulo,leitoAtivo)
+      if(id){
+        pausarAcompanhamentoAte.current=Date.now()+1500
+        setTopicoAtivo(anterior=>anterior===id?anterior:id)
+      }
+    }
+    leito.addEventListener('focusin',acompanharFoco)
+    return()=>leito.removeEventListener('focusin',acompanharFoco)
+  },[leitoAtivo])
   useEffect(()=>{
     const aoNavegar=(event:Event)=>{
       const detail=(event as CustomEvent<{numero:number;id:string}>).detail
@@ -1081,10 +1106,10 @@ export function Painel({ setor }: { setor: string }) {
     if(leitoAtivo===null || !['navegacao','vertical'].includes(modoLeitos))return
     let frame=0
     const seguir=()=>{
-      if(Date.now()<pausarAcompanhamentoAte.current)return
+      if(navegacaoPorSetasRef.current||Date.now()<pausarAcompanhamentoAte.current)return
       cancelAnimationFrame(frame)
       frame=requestAnimationFrame(()=>{
-        if(Date.now()<pausarAcompanhamentoAte.current || document.querySelector('[role="dialog"]'))return
+        if(navegacaoPorSetasRef.current||Date.now()<pausarAcompanhamentoAte.current || document.querySelector('[role="dialog"]'))return
         const leito=document.getElementById(`leito-${leitoAtivo}`)
         if(!leito)return
         const topo=leito.querySelector<HTMLElement>('[data-p6-cabecalho-leito]')?.getBoundingClientRect().bottom??0
@@ -1100,7 +1125,9 @@ export function Painel({ setor }: { setor: string }) {
     }
     const rolandoManualmente=(e:Event)=>{
       if(e.target instanceof Element && e.target.closest('aside, [role="dialog"]'))return
+      navegacaoPorSetasRef.current=false
       pausarAcompanhamentoAte.current=0
+      seguir()
     }
     window.addEventListener('scroll',seguir,{passive:true})
     window.addEventListener('wheel',rolandoManualmente,{passive:true})

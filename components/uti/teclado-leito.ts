@@ -89,11 +89,12 @@ export function criarLeitorNavegacao() {
         invalidar()
         observer?.observe(leito,{
           subtree:true,childList:true,attributes:true,
-          attributeFilter:['open','hidden','disabled','aria-disabled','aria-expanded','tabindex'],
+          attributeFilter:['open','hidden','disabled','aria-disabled','aria-expanded','tabindex','data-expandido','data-mobile-grupo'],
         })
       }
       if(observer?.takeRecords().length)invalidar()
       if(pesquisaAnterior!==pesquisa){pesquisaAnterior=pesquisa;invalidar()}
+      if(itens?.some(item=>!item.isConnected||!podeFocar(item)))invalidar()
       if(!itens)itens=alvosTecladoLeito(leito,pesquisa,false)
       return itens
     },

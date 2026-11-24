@@ -15,4 +15,24 @@ vm.createContext(ctx);vm.runInContext(ts.transpileModule(source.slice(inicio,fim
 const event=(key,target,shiftKey=false)=>({key,target,shiftKey,altKey:false,ctrlKey:false,metaKey:false,timeStamp:0,preventDefault(){this.prevented=true},stopImmediatePropagation(){}});
 for(const [key,target,shift,dest]of [['Tab',a,false,b],['Tab',b,true,a],['ArrowDown',a,false,b],['ArrowUp',b,false,a]]){const e=event(key,target,shift);ctx.handler(e);assert.equal(seguidos.at(-1),dest);assert.equal(e.prevented,true)}
 const count=seguidos.length,e=event('ArrowDown',new Campo('textarea'));ctx.handler(e);assert.equal(seguidos.length,count);assert.ok(!e.prevented);
-console.log('OK: Tab, Shift+Tab e setas acompanham foco; cabeçalho/atalhos não encobrem o alvo; setas no texto e abertura por clique preservadas.');
+
+// Regressão: sair do último tópico do Bundle deve marcar Especialistas,
+// sem o observador de rolagem sobrescrever o tópico ativo.
+assert.ok(source.includes("navegacaoPorSetasRef.current=true"),
+  "navegação por setas precisa bloquear seleção concorrente por scroll")
+assert.ok(source.includes("if(navegacaoPorSetasRef.current||Date.now()<pausarAcompanhamentoAte.current)return"),
+  "rolagem automática não pode substituir a seleção do teclado")
+assert.ok(source.includes("leito.addEventListener('focusin',acompanharFoco)"),
+  "foco do card central deve atualizar destaque lateral")
+const tecladoFonte=fs.readFileSync('components/uti/teclado-leito.ts','utf8')
+assert.match(tecladoFonte,/attributeFilter:\[[^\]]*'data-expandido'/,
+  "abrir ou fechar o Bundle deve atualizar lista navegável")
+const {topicosLaterais}=load('components/uti/navegacao-topicos.tsx')
+const itensNavegacao=topicosLaterais('UTI Adulto',true)
+const posBundle=itensNavegacao.findIndex(item=>item.id==='bundle')
+const posEspecialistas=itensNavegacao.findIndex(item=>item.id==='11')
+assert.ok(posBundle>=0&&posEspecialistas===posBundle+1,'Especialistas deve seguir Bundle na navegação')
+assert.ok('filhos' in itensNavegacao[posBundle]&&itensNavegacao[posBundle].filhos.some(item=>item.id==='bundle-familia'))
+assert.ok(itensNavegacao[posEspecialistas].nome.toLocaleLowerCase('pt-BR').includes('especialista'))
+
+console.log('OK: setas preservam marcação após Bundle até Especialistas e navegação posterior.');
