@@ -1,5 +1,6 @@
 import {escalaNeurologica} from '@/lib/escala-neurologica'
-import { DVAS, SEDATIVOS, glasgowTotal, infusaoAtiva, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, glasgowTotal, infusaoAtiva, doseDva, type LeitoState } from '@/lib/uti'
+import { doseSedo, unidadeDoseDva, referenciaSedo } from '@/lib/preparos-infusao'
 import { previaGasometria } from '@/lib/previas-clinicas'
 
 export function ResumoGasometria({ s, className }: { s: LeitoState; className?: string }) {
@@ -31,9 +32,24 @@ export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?
     parametros?.volumeMinuto?.trim()&&`VM ${parametros.volumeMinuto} L/min`,
     s.vmParams?.trim(),
   ].filter(Boolean).join(' · '):''
-  const infusao=(nome:string,vazao?:string)=>{const valor=vazao?.trim();return valor?`${nome} · ${/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor}`:nome}
-  const drogas = s.dvaStop && !s.dvaSim ? [] : DVAS.filter(droga => infusaoAtiva(s.dva?.[droga.k])).map(droga => infusao(droga.n,s.dva?.[droga.k]?.vazao))
-  const sedativos = s.sedoSim ? SEDATIVOS.filter(droga => s.sedo?.[droga.k]?.on).map(droga => infusao(droga.n,s.sedo?.[droga.k]?.vazao)) : []
+  // Espelha as doses reais dos editores, sem inferir concentração ou usar dose-alvo.
+  const infusao=(nome:string,vazao?:string,dose?:string)=>{
+    const valor=vazao?.trim()
+    return [nome,valor?(/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor):'',dose].filter(Boolean).join(' · ')
+  }
+  const drogas = s.dvaStop && !s.dvaSim ? [] : DVAS.filter(droga => infusaoAtiva(s.dva?.[droga.k])).map(droga => {
+    const registro=s.dva[droga.k]
+    const dose=doseDva(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
+    const calculada=dose!==null&&Number.isFinite(dose)?dose.toFixed(droga.k==='vasopressina'?3:2)+' '+unidadeDoseDva(droga.k):undefined
+    return infusao(droga.n,registro.vazao,calculada)
+  })
+  const sedativos = s.sedoSim ? SEDATIVOS.filter(droga => s.sedo?.[droga.k]?.on).map(droga => {
+    const registro=s.sedo[droga.k]
+    const cfg=referenciaSedo(droga.k)
+    const dose=doseSedo(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
+    const calculada=cfg&&dose!==null&&Number.isFinite(dose)?dose.toFixed(3)+' '+cfg.unit:undefined
+    return infusao(droga.n,registro.vazao,calculada)
+  }) : []
   const glasgow = glasgowTotal(s)
   const neurologia = [
     ...sedativos,
