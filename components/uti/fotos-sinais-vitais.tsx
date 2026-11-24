@@ -8,6 +8,32 @@ import type {SectionProps} from './types'
 type Foto=NonNullable<LeitoState['fotosSinaisVitais']>[number]
 const dataBR=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
 
+// Leave room for multipart fields below the hosting platform's request limit.
+async function prepararFoto(file: File): Promise<Blob> {
+ const limite = 4_000_000
+ if (file.size <= limite) return file
+ const url = URL.createObjectURL(file)
+ try {
+  const imagem = new Image()
+  imagem.src = url
+  try { await imagem.decode() } catch { throw Error('Não foi possível reduzir esta imagem. Exporte a foto como JPEG e tente novamente.') }
+  const escala = Math.min(1, 3200 / Math.max(imagem.naturalWidth, imagem.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(imagem.naturalWidth * escala))
+  canvas.height = Math.max(1, Math.round(imagem.naturalHeight * escala))
+  const contexto = canvas.getContext('2d')
+  if (!contexto) throw Error('Não foi possível preparar a imagem neste navegador.')
+  contexto.fillStyle = '#fff'
+  contexto.fillRect(0, 0, canvas.width, canvas.height)
+  contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height)
+  for (const qualidade of [0.9, 0.8, 0.65]) {
+   const copia = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', qualidade))
+   if (copia && copia.size <= limite) return copia
+  }
+  throw Error('A imagem continua grande. Selecione uma cópia menor para enviar.')
+ } finally { URL.revokeObjectURL(url) }
+}
+
 /** Os binários ficam no Storage privado; o prontuário armazena apenas referências. */
 export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'|'hoje'|'numero'>){
  const arquivoRef=useRef<HTMLInputElement>(null)
@@ -31,13 +57,15 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero}:Pic
   setEnviando(true)
   try{
    const dados=new FormData()
-   dados.set('foto',file)
+   const fotoEnvio = await prepararFoto(file)
+   dados.set('foto', fotoEnvio, fotoEnvio === file ? file.name : 'foto.jpg')
    dados.set('numero',String(numero))
    dados.set('nomeCompleto',s.nomeCompleto)
    dados.set('dataNascimento',s.dataNascimento)
    dados.set('data',data)
    const resp=await fetch('/api/foto-sinais-vitais',{method:'POST',body:dados,cache:'no-store'})
    const json=await resp.json().catch(()=>({}))
+   if(resp.status===413)throw Error('O servidor recusou o tamanho da imagem. Tente uma cópia menor.')
    if(!resp.ok||!json.foto)throw Error(String(json.error||'Não foi possível armazenar a foto.'))
    const foto=json.foto as Foto
    update(atual=>({...atual,fotosSinaisVitais:[...(atual.fotosSinaisVitais||[]).filter(f=>f.id!==foto.id),foto]}))
