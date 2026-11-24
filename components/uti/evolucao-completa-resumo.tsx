@@ -4,6 +4,7 @@ import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {montarEvolucaoP6} from './documentos-evolucao-p6'
+import {atualizarCabecalhoEvolucaoMedicaP6} from '@/lib/cabecalho-evolucao-p6'
 import {evolutionText} from './evolucao-plantao'
 import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {ExportarExcelModal} from './exportar-excel-modal'
@@ -78,14 +79,15 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',ocultar);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)}},[identidade])
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
-   const gerado=gerarTextoEvolucaoResumo(s,plantaoAtual().data,setor,texto,premium)
+   const plantao=plantaoAtual()
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,texto,premium),s,plantao.data,setor,numero,plantao.turno,hospital)
    setTexto(gerado);pendente.current=null;enviar(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
    ref.current?.focus()
  }
  const voltar=()=>{flush();onVoltar?.()}
- const abrirPdf=()=>{flush();setPdfDraft(texto.trim()||montarEvolucaoP6(s,plantaoAtual().data,setor,'').map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n'));setPdfAberto(true)}
+ const abrirPdf=()=>{flush();const plantao=plantaoAtual();const conteudo=texto.trim()||montarEvolucaoP6(s,plantao.data,setor,'').map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n');setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,s,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
    if(pdfCarregando)return
    setPdfCarregando(true)

@@ -18,6 +18,7 @@ import {lerLocalPlantao} from '@/lib/local-plantao'
 import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
+import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
 import { Activity, Moon, Sun, X, Search } from 'lucide-react'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
@@ -196,6 +197,9 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   const faixa=(xs:number[])=>xs.length?(Math.min(...xs)===Math.max(...xs)?String(xs[0]):Math.min(...xs)+'–'+Math.max(...xs)):''
   const pa=snap?.paAfericoes||[],pas=pa.map(x=>x.pas).filter(Number.isFinite),pad=pa.map(x=>x.pad).filter(Number.isFinite)
   const out:BadgeClinicaP6[]=[]
+  const ultimaAlteracao=dataUltimaAlteracaoResumoP6(s.datasUltimaAlteracaoTopicosP6?.vitais)
+  if(ultimaAlteracao)out.push({label:'Atualizado '+ultimaAlteracao,kind:'controles'})
+  else if(snap?.data)out.push({label:'Registro '+dataAtbP6(snap.data),kind:'controles'})
   const fc=faixa(nums('fcAfericoes')),spo=faixa(nums('spo2Afericoes')),temp=faixa(nums('tempAfericoes')),glicemia=faixa(nums('glicemiaAfericoes'))
   if(fc||s.fc)out.push({label:'FC '+(fc||s.fc),kind:'controles'})
   if(pas.length&&pad.length)out.push({label:'PA '+faixa(pas)+'/'+faixa(pad),kind:'controles'});else if(s.pa)out.push({label:s.pa,kind:'controles'})
@@ -204,11 +208,11 @@ function badgesTopicoP6(s:LeitoState|undefined,id:string,setor?:string):BadgeCli
   if(glicemia||s.glicemiaValor)out.push({label:'Glicemia '+(glicemia||s.glicemiaValor),kind:'controles'})
   const du=s.svdDebito||s.p6Integracoes?.diureseMl
   if(du||s.balanco)out.push({label:[du?'DU '+du+(s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''):'',s.balanco?'BH '+s.balanco:''].filter(Boolean).join(' · '),kind:'controles'})
-  return out.slice(0,7)
+  return out.slice(0,8)
  }
  if(id==='8'){
   const labs=currentLab(s),ordem=['hb','ht','leuco','plaquetas','creat','ureia','sodio','potassio','inr','tp','ttpa','pas','amilase','gamaGt','pcr'],mapa=new Map(LAB_FIELDS.map(([key,label])=>[key,label]))
-  const valores=ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,8).map(key=>String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs]);const extras=(labs.outrosExames||[]).slice(0,4).map(x=>x.nome+' '+x.valor);const coleta=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;return valores.length||extras.length?[{label:[coleta?dataAtbP6(coleta):'',...valores,...extras].filter(Boolean).join(' | '),kind:'laboratorio' as const}]:[]
+  const valores=ordem.filter(key=>labs[key as keyof typeof labs]).slice(0,8).map(key=>String(mapa.get(key as never)||key)+' '+labs[key as keyof typeof labs]);const extras=(labs.outrosExames||[]).slice(0,4).map(x=>x.nome+' '+x.valor);const coleta=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.date;const alterado=dataUltimaAlteracaoResumoP6(s.datasUltimaAlteracaoTopicosP6?.laboratorio);return valores.length||extras.length?[{label:[alterado?'Atualizado '+alterado:'',coleta?'Coleta '+dataAtbP6(coleta):'',...valores,...extras].filter(Boolean).join(' | '),kind:'laboratorio' as const}]:[]
  }
  if(id==='17')return (s.examesImagem||[]).filter(x=>x?.tipo?.trim()||x?.laudo?.trim()).slice(-4).map(x=>({label:[x.tipo||'Imagem',x.data?dataAtbP6(x.data):''].filter(Boolean).join(' — '),kind:'imagem' as const}))
  if(id==='11')return previasEspecialistas(s).map(label=>({label,kind:'especialista' as const}))

@@ -1,6 +1,7 @@
 'use client'
 import {createPortal} from 'react-dom'
 import { sincronizarCamposTexto } from './campo-texto-fluido'
+import {marcarAlteracoesResumoP6} from '@/lib/carimbos-resumo-p6'
 import { useHistoricoCards } from './historico-cards'
 import { PreviasCompactas } from './cartoes-resumo-clinico'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
@@ -706,7 +707,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     if(somenteLeitura||limpandoRef.current)return
     setLimpezaAviso('')
     // A alteração permanece recuperável mesmo ao trocar de preview.
-    const atualizado=reconcileProblems(stateRef.current,fn(stateRef.current))
+    const anterior=stateRef.current
+    const atualizado=marcarAlteracoesResumoP6(anterior,reconcileProblems(anterior,fn(anterior)))
     if(!dirtyRef.current)try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     stateRef.current=atualizado
     setState(atualizado)

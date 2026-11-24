@@ -160,6 +160,7 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
 
 export type LeitoState = {
+  datasUltimaAlteracaoTopicosP6?: {laboratorio?:string;vitais?:string}
   perfilPacienteP6?: {categoria:'instavel'|'observacao'|'estavel';ordem:number}
   bundleUtiP6?: BundleUtiP6
   /** Discussões clínicas geradas pelo ChatGPT e confirmadas para este paciente. */
