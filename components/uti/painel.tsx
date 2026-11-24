@@ -1266,7 +1266,7 @@ export function Painel({ setor }: { setor: string }) {
             .p6-grupos-mobile{overflow-anchor:none}
             .p6-grupos-mobile > details[data-topico-leito],.p6-grupos-mobile > .p6-grupo-card{scroll-margin-top:10rem}
             .p6-grupos-mobile > details[data-topico-leito],.p6-grupos-mobile > .p6-grupo-card{background:#fff;color:#172554;border-color:#bfdbfe}
-            .p6-grupos-mobile > details[data-faixa-topico="true"],.p6-grupos-mobile > .p6-grupo-card[data-grupo-card="exames"],.p6-grupos-mobile > .p6-grupo-card[data-grupo-card="plano"]{background:#eff6ff;color:#172554;border-color:#93c5fd}
+            .p6-grupos-mobile > details[data-faixa-topico="true"]{background:#eff6ff;color:#172554}
             .p6-grupos-mobile > details[data-topico-leito] > summary{display:flex;align-items:center;gap:.5rem;font-size:calc(1rem * var(--p6-fator-fonte, 1));font-weight:600;color:inherit}
             .p6-grupos-mobile > details[data-topico-leito] > summary > .p6-topic-topline{flex:1;min-width:0}
             .p6-grupos-mobile > details[data-topico-leito] > summary:after{content:'';width:.55rem;height:.55rem;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
