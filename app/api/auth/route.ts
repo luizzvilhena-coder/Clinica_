@@ -42,6 +42,16 @@ export async function POST(req:NextRequest){
    if(!perfil.data?.ativo)return resposta({error:'Conclua o cadastro profissional antes de entrar.'},403)
    const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data)});gravarSessao(r,data.session);return r
   }
+  if(acao==='retomar-cadastro'){
+   const pendente=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
+   const email=typeof body.email==='string'?body.email.trim().toLowerCase():''
+   if(pendente&&(!email||email===pendente.email))return resposta({ok:true,email:pendente.email,finalidade:pendente.finalidade})
+   if(!emailValido(email))return resposta({error:'Informe o e-mail usado no cadastro para continuar.'},400)
+   if(!await conferirSenhaAplicativo(body.codigoCadastro))return resposta({error:'Informe o código de cadastro (senha atual do aplicativo) para retomar a confirmação já recebida.'},403)
+   const r=resposta({ok:true,email,finalidade:'cadastro'})
+   cookieCadastro(r,await assinarAcesso({email,finalidade:'cadastro',exp:Date.now()+1800000},'cadastro-profissional'))
+   return r
+  }
   if(acao==='enviar-codigo'){
    if(!emailValido(body.email))return resposta({error:'Informe um e-mail válido.'},400)
    const email=body.email.trim().toLowerCase(),finalidade=body.finalidade==='recuperar'?'recuperar':'cadastro'
