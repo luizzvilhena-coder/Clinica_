@@ -7,7 +7,7 @@ for(const [name,source,kind] of [['api',api,ts.ScriptKind.TS],['page',page,ts.Sc
  const tree=ts.createSourceFile(name,source,ts.ScriptTarget.Latest,true,kind)
  assert.equal(tree.parseDiagnostics.length,0,name+' sem erros de sintaxe')
 }
-assert.match(api,/admin=!bilhete&&body.metodo==='otp-admin'/)
+assert.match(api,/admin=body.metodo==='otp-admin'/)
 assert.match(api,/type:admin\?'recovery':'email'/)
 assert.match(api,/if\(admin\)cookieCadastro/)
 assert.match(api,/usuario.email\?\.toLowerCase\(\)!==emailEsperado\|\|!usuario.email_confirmed_at/)

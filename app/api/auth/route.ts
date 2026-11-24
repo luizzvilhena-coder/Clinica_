@@ -112,7 +112,7 @@ export async function POST(req:NextRequest){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
    // Código de recovery emitido pela administração do Supabase, não por
    // uma rota pública do P6. O próprio Auth verifica esse OTP e o email.
-   const admin=!bilhete&&body.metodo==='otp-admin'
+   const admin=body.metodo==='otp-admin'
    const emailAdmin=typeof body.email==='string'?body.email.trim().toLowerCase():''
    if(!bilhete&&!admin)return resposta({error:'Solicite novamente o código de confirmação.'},401)
    if(admin&&!emailValido(emailAdmin))return resposta({error:'Informe o e-mail da conta confirmada.'},400)
