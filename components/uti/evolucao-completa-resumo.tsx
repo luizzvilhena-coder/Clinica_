@@ -59,6 +59,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
  const textoAtual=useRef(origem)
+ const valorInicial=useRef(origem)
+ const normalizarAoSair=useRef(false)
  const aguardandoEspelho=useRef<string|null>(null)
  const origemAtual=useRef(origem);origemAtual.current=origem
  const identidade=identidadeCondutas(numero,setor,s)
@@ -109,15 +111,30 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=setTimeout(confirmarRascunho,PAUSA_DIGITACAO_MS)
  }
- const flush=()=>{confirmarRascunho();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
+ // A caixa longa nunca é reescrita enquanto o usuário digita. A convenção
+ // de maiúsculas é aplicada somente quando termina a edição do campo.
+ const concluirEdicao=()=>{
+   if(normalizarAoSair.current){
+     normalizarAoSair.current=false
+     const atual=textoAtual.current
+     const maiusculo=atual.toLocaleUpperCase('pt-BR')
+     if(maiusculo!==atual){
+       aplicarTexto(maiusculo)
+       pendente.current=maiusculo
+     }
+   }
+   confirmarRascunho()
+ }
+ const flush=()=>{concluirEdicao();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
  useEffect(()=>{
    if(aguardandoEspelho.current===origem)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
    if(pendente.current===null&&aguardandoEspelho.current===null)aplicarTexto(origem)
  },[origem])
- useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',confirmarRascunho,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',confirmarRascunho,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
+ useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
+   normalizarAoSair.current=false
    const plantao=plantaoAtual()
    const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,textoAtual.current,premium),s,plantao.data,setor,numero,plantao.turno,hospital)
    if(timer.current!==null)clearTimeout(timer.current)
@@ -150,7 +167,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
 
   </div>}
-  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={origem} data-p6-digitacao-evolucao="true" placeholder="Escreva a evolução, incluindo as condutas ao final." onPaste={e=>{
+  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" spellCheck={false} autoCorrect="off" autoComplete="off" autoCapitalize="characters" placeholder="Escreva a evolução, incluindo as condutas ao final." onPaste={e=>{
     if(somenteLeitura)return
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
     if(!colado)return
@@ -163,7 +180,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     campo.value=proximo
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onChange={e=>editarTexto(e.target.value)} onBlur={flush}/>
+  }} onChange={e=>{const entrada=e.nativeEvent as InputEvent;if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;editarTexto(e.target.value)}} onBlur={flush}/>
   <div className="p6-evolucao-botoes grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4" aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
@@ -175,6 +192,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     if(timer.current)clearTimeout(timer.current)
     timer.current=null
     pendente.current=null
+    normalizarAoSair.current=false
     aplicarTexto(original.texto)
     setSalvando(true)
     setAviso('Salvando evolução…')

@@ -7,7 +7,7 @@ export function TextoMaiusculoAutomaticoP6() {
     const emComposicao=new WeakSet<Element>()
     const campo=(alvo:EventTarget|null)=>{
       if(!(alvo instanceof HTMLInputElement||alvo instanceof HTMLTextAreaElement))return null
-      if(alvo.disabled||alvo.readOnly||alvo.closest('[data-preservar-minusculas]'))return null
+      if(alvo.disabled||alvo.readOnly||alvo.hasAttribute('data-p6-digitacao-evolucao')||alvo.closest('[data-preservar-minusculas]'))return null
       if(alvo instanceof HTMLInputElement&&!['text','search','tel',''].includes(alvo.type))return null
       if(['email','url'].includes(alvo.inputMode))return null
       return alvo

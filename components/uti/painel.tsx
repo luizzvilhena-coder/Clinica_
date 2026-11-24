@@ -551,6 +551,9 @@ export function Painel({ setor }: { setor: string }) {
   }, [])
   useEffect(() => {
     const atalhos = (e: KeyboardEvent) => {
+      // Não varrer toda a interface para teclas comuns de edição.
+      const alvoDigitacao=e.target
+      if(alvoDigitacao instanceof HTMLTextAreaElement && !e.altKey && !e.ctrlKey && !e.metaKey && !['Escape','Tab'].includes(e.key))return
       if(document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal'))return
       if(document.querySelector('[data-p6-foto-sinais-vitais-aberta]'))return
       const alvo = e.target as HTMLElement | null
