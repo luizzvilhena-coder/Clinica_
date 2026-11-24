@@ -26,7 +26,7 @@ export function downloadTextPdf(filename:string,title:string,sections:{heading:s
 
 
 /** Real downloadable PDF: rasterized text preserves Unicode glyphs and accents. */
-export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
+export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
  const W=1191,H=842,margin=24,gap=10,cw=(W-48-40)/5
  const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
@@ -71,7 +71,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   }
   return {title:c.title.toLocaleUpperCase('pt-BR'),lines}
  })}))
- const pages:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero:number;rotulo:string};cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
+ const pages:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero?:number;rotulo:string};cols:{title:string;lines:L[]}[];top:number;height:number;lineH:number}[][]=[]
  const headerH=24,blockHeader=43,bottom=18
  const countLines=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.length))
  let current:typeof pages[number]=[],used=headerH
@@ -110,7 +110,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
    const top=block.top
    ctx.fillStyle='#e6f0fb';ctx.fillRect(margin,top,W-margin*2,24)
    ctx.fillStyle='#10243b';ctx.font=font(true,14)
-   const nomePerfil=block.perfil?block.perfil.rotulo.toLocaleUpperCase('pt-BR')+' '+block.perfil.numero:''
+   const nomePerfil=block.perfil?block.perfil.rotulo.toLocaleUpperCase('pt-BR')+(block.perfil.numero?' '+block.perfil.numero:' · ORDEM PENDENTE'):''
    const marcador=nomePerfil?' — '+nomePerfil:''
    const indice=marcador?block.title.indexOf(marcador):-1
    if(block.perfil&&indice>=0){

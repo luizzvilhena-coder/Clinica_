@@ -196,7 +196,7 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
  <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
  </div></section>`
 }
-export type PassagemEditavel={title:string;perfil?:{categoria:CategoriaPerfilP6;numero:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
+export type PassagemEditavel={title:string;perfil?:{categoria:CategoriaPerfilP6;numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
 export async function montarPassagem(hoje:string,setor:string,premium=false,editavel=false):Promise<PassagemEditavel>{
  const resposta=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
  if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')

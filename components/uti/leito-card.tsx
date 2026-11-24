@@ -1139,16 +1139,16 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         </button>
         {s.nomeCompleto?.trim()&&(perfilResumo?
           <button type="button" disabled={somenteLeitura} onClick={()=>onPerfilEditar?.(numero)}
-            aria-label={'Editar perfil do paciente: '+perfilResumo.rotulo+' '+perfilResumo.ordemGrupo+', prioridade geral '+perfilResumo.ordemGeral}
-            title={perfilResumo.rotulo+' '+perfilResumo.ordemGrupo+' · prioridade geral '+perfilResumo.ordemGeral+' · clique para reordenar'}
-            className="flex min-h-[52px] min-w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border-2 px-1.5 text-xs font-extrabold shadow-sm disabled:opacity-75"
+            aria-label={'Editar perfil do paciente: '+perfilResumo.rotulo+(perfilResumo.ordemGrupo?' '+perfilResumo.ordemGrupo:' · ordem pendente')}
+            title={perfilResumo.rotulo+(perfilResumo.ordemGrupo?' · prioridade geral '+perfilResumo.ordemGeral:' · ordem pendente; clique para definir')}
+            className="flex h-[40px] min-h-[40px] min-w-[54px] shrink-0 self-center flex-col items-center justify-center gap-0 rounded-lg border-2 px-1.5 py-0.5 text-xs font-extrabold shadow-sm disabled:opacity-75 sm:h-auto sm:min-h-[52px] sm:gap-0.5 sm:py-1"
             style={{borderColor:perfilResumo.categoria==='instavel'?'#b91c1c':perfilResumo.categoria==='observacao'?'#ca8a04':'#16a34a',backgroundColor:perfilResumo.categoria==='instavel'?'#fee2e2':perfilResumo.categoria==='observacao'?'#fef9c3':'#dcfce7',color:perfilResumo.categoria==='instavel'?'#991b1b':perfilResumo.categoria==='observacao'?'#854d0e':'#166534'}}>
-            <span className="text-xl font-black leading-none tabular-nums">{perfilResumo.ordemGeral}</span>
+            <span className="text-base font-black leading-none tabular-nums sm:text-xl">{perfilResumo.ordemGeral??'—'}</span>
             <span className="max-w-[74px] truncate text-[9px] leading-tight">{perfilResumo.rotulo}</span>
           </button>:
           <button type="button" disabled={somenteLeitura} onClick={()=>onPerfilEditar?.(numero)} title="Classificar o perfil deste paciente"
             aria-label={'Adicionar perfil do paciente no leito '+rotuloLeitoP6(setor,numero)}
-            className="flex min-h-[52px] shrink-0 flex-col items-center justify-center rounded-lg border border-sky-400 bg-sky-100 px-2 text-sky-900 disabled:opacity-60">
+            className="flex h-[40px] min-h-[40px] shrink-0 self-center flex-col items-center justify-center rounded-lg border border-sky-400 bg-sky-100 px-2 py-0.5 text-sky-900 disabled:opacity-60 sm:h-auto sm:min-h-[52px] sm:py-1">
             <span className="text-[11px] font-extrabold">Perfil +</span><span className="text-[9px] font-semibold">paciente</span>
           </button>)}
       </h2>

@@ -27,4 +27,28 @@ aplicar(reordenarPerfisP6(leitos,5,'observacao',1))
 assert.equal(mapaPerfisP6(leitos)[5].ordemGrupo,1)
 assert.equal(mapaPerfisP6(leitos)[5].ordemGeral,3)
 assert.deepEqual(reordenarPerfisP6(leitos,7,'estavel',1),[],'leito sem identificação não pode receber perfil')
-console.log('OK: perfis reordenados por gravidade e posição dentro do grupo, com numeração própria para a passagem de plantão.')
+
+const {classificarPerfilP6}=load('lib/perfil-paciente-p6.ts')
+const pendentes={
+ 1:paciente('INSTÁVEL UM'),2:paciente('INSTÁVEL DOIS'),3:paciente('OBSERVAÇÃO TRÊS'),
+ 4:paciente('ESTÁVEL QUATRO'),
+}
+const atualizar=(alteracoes)=>{for(const {leito,perfil} of alteracoes)pendentes[leito]={...pendentes[leito],perfilPacienteP6:perfil||undefined}}
+atualizar(classificarPerfilP6(pendentes,1,'instavel'))
+atualizar(classificarPerfilP6(pendentes,2,'instavel'))
+atualizar(classificarPerfilP6(pendentes,3,'observacao'))
+atualizar(classificarPerfilP6(pendentes,4,'estavel'))
+assert.ok(Object.values(pendentes).every(x=>x.perfilPacienteP6&&!x.perfilPacienteP6.ordem),'classificar não atribui números')
+assert.ok(listarPerfisP6(pendentes).every(x=>x.ordemGeral===undefined&&x.ordemGrupo===undefined))
+assert.equal(rotuloPassagemPerfilP6(mapaPerfisP6(pendentes)[1]),'Instável · ordem pendente')
+atualizar(reordenarPerfisP6(pendentes,2,'instavel',1))
+assert.equal(pendentes[1].perfilPacienteP6.ordem,undefined,'outro instável continua sem ordem')
+assert.equal(mapaPerfisP6(pendentes)[2].ordemGeral,1)
+atualizar(reordenarPerfisP6(pendentes,1,'instavel',1))
+assert.deepEqual(listarPerfisP6(pendentes).filter(x=>x.categoria==='instavel').map(x=>[x.leito,x.ordemGrupo]),[[1,1],[2,2]])
+assert.equal(mapaPerfisP6(pendentes)[3].ordemGeral,undefined,'observação continua aguardando')
+atualizar(classificarPerfilP6(pendentes,2,'observacao'))
+assert.equal(pendentes[2].perfilPacienteP6.ordem,undefined,'mudar categoria remove numeração e aguarda ordem')
+assert.equal(mapaPerfisP6(pendentes)[1].ordemGrupo,1,'remover de grupo compacta números')
+
+console.log('OK: classificação salva sem número; prioridades atribuídas somente quando escolhidas.')

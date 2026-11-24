@@ -161,7 +161,7 @@ export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string
 
 export type LeitoState = {
   datasUltimaAlteracaoTopicosP6?: {laboratorio?:string;vitais?:string}
-  perfilPacienteP6?: {categoria:'instavel'|'observacao'|'estavel';ordem:number}
+  perfilPacienteP6?: {categoria:'instavel'|'observacao'|'estavel';ordem?:number}
   bundleUtiP6?: BundleUtiP6
   /** Discussões clínicas geradas pelo ChatGPT e confirmadas para este paciente. */
   discussoesIAP6?: Array<{id:string;dataHora:string;texto:string;origem:'chatgpt'}>
