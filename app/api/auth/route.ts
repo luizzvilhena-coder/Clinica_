@@ -3,16 +3,37 @@ import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
 import {clienteAutenticacao,COOKIES_PROFISSIONAL,contextoSessao,cookieCadastro,gravarSessao,limparSessao,sessaoProfissional,perfilDaLinha} from '@/lib/autenticacao-profissional'
 import {validarPerfilProfissional,validarSenhaProfissional} from '@/lib/profissionais'
-type Bilhete={email:string;finalidade:'cadastro'|'recuperar';exp:number}
+type Bilhete={email:string;finalidade:'cadastro'|'recuperar';metodo?:'senha-existente';exp:number}
 const resposta=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}})
 const emailValido=(v:unknown):v is string=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+/** Somente uma sessão Supabase autenticada pode completar um perfil pendente.
+ * Conhecer o e-mail ou a senha coletiva do aplicativo não dá acesso à conta. */
+async function liberarCadastro(email:string,sessao:import('@supabase/supabase-js').Session,senhaExistente:boolean){
+ const r=resposta({ok:true,completarPerfil:true,senhaExistente,email})
+ gravarSessao(r,sessao)
+ cookieCadastro(r,await assinarAcesso({email,finalidade:'cadastro',
+  ...(senhaExistente?{metodo:'senha-existente' as const}:{}),exp:Date.now()+1800000
+ },'cadastro-profissional'))
+ return r
+}
 export async function GET(req:NextRequest){
  try{
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
   if(s){const r=resposta({ok:true,modo:s.contexto.modo,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
   const parcial=await sessaoProfissional(req)
-  if(parcial){const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional');if(bilhete&&bilhete.email===parcial.usuario.email){const r=resposta({ok:true,completarPerfil:!parcial.perfil,redefinirSenha:bilhete.finalidade==='recuperar',email:bilhete.email});if(parcial.sessao)gravarSessao(r,parcial.sessao);return r}}
+  if(parcial){
+   const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
+   if(bilhete&&bilhete.email===parcial.usuario.email){
+    const r=resposta({ok:true,completarPerfil:!parcial.perfil,redefinirSenha:bilhete.finalidade==='recuperar',senhaExistente:bilhete.metodo==='senha-existente',email:bilhete.email})
+    if(parcial.sessao)gravarSessao(r,parcial.sessao)
+    return r
+   }
+   if(!parcial.perfil&&parcial.usuario.email){
+    const ativada=await parcial.db.auth.setSession({access_token:parcial.acesso,refresh_token:parcial.renovacao})
+    if(ativada.data.session)return liberarCadastro(parcial.usuario.email.toLowerCase(),ativada.data.session,false)
+   }
+  }
   const pendente=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
   if(pendente)return resposta({ok:true,aguardandoCodigo:true,email:pendente.email,finalidade:pendente.finalidade})
   return resposta({ok:false},401)
@@ -39,8 +60,35 @@ export async function POST(req:NextRequest){
    if(error||!data.session||!data.user?.email_confirmed_at)return resposta({error:'E-mail ou senha inválidos, ou e-mail ainda não confirmado.'},401)
    const perfil=await db.from('clinica_profissionais').select('*').eq('id',data.user.id).maybeSingle()
    if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
-   if(!perfil.data?.ativo)return resposta({error:'Conclua o cadastro profissional antes de entrar.'},403)
+   if(!perfil.data)return liberarCadastro(data.user.email!.toLowerCase(),data.session,true)
+   if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
    const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data)});gravarSessao(r,data.session);return r
+  }
+  if(acao==='continuar-cadastro'){
+   const email=typeof body.email==='string'?body.email.trim().toLowerCase():''
+   const senha=typeof body.password==='string'?body.password:''
+   let usuario:import('@supabase/supabase-js').User|null=null
+   let sessao:import('@supabase/supabase-js').Session|null=null
+   let senhaExistente=false
+   if(senha){
+    if(!emailValido(email))return resposta({error:'Informe o e-mail confirmado.'},400)
+    const login=await clienteAutenticacao().auth.signInWithPassword({email,password:senha})
+    if(login.error||!login.data.user?.email_confirmed_at||!login.data.session)
+     return resposta({error:'E-mail ou senha inválidos. Para continuar sem outro e-mail, use a senha da conta já confirmada.'},401)
+    usuario=login.data.user;sessao=login.data.session;senhaExistente=true
+   }else{
+    const anterior=await sessaoProfissional(req)
+    if(!anterior||(email&&email!==anterior.usuario.email?.toLowerCase()))
+     return resposta({error:'Não encontrei uma sessão válida neste navegador. Informe a senha da conta para continuar sem outro e-mail.'},401)
+    usuario=anterior.usuario
+    const restaurar=await anterior.db.auth.setSession({access_token:anterior.acesso,refresh_token:anterior.renovacao})
+    sessao=restaurar.data.session
+   }
+   if(!usuario?.email_confirmed_at||!usuario.email||!sessao)return resposta({error:'Confirme sua identidade para continuar.'},401)
+   const perfil=await clienteAutenticacao().from('clinica_profissionais').select('id,ativo').eq('id',usuario.id).maybeSingle()
+   if(perfil.error)throw Error('Não foi possível conferir o cadastro profissional.')
+   if(perfil.data)return resposta({error:'Seu cadastro profissional já existe. Use Entrar com sua senha.'},409)
+   return liberarCadastro(usuario.email.toLowerCase(),sessao,senhaExistente)
   }
   if(acao==='retomar-cadastro'){
    const pendente=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')
@@ -82,9 +130,15 @@ export async function POST(req:NextRequest){
    if(!s||!bilhete||bilhete.email!==s.usuario.email)return resposta({error:'Confirme o e-mail antes de continuar.'},401)
    if(acao==='concluir-cadastro'&&(bilhete.finalidade!=='cadastro'||s.perfil))return resposta({error:'Use o login da conta já cadastrada.'},409)
    if(acao==='redefinir-senha'&&(bilhete.finalidade!=='recuperar'||!s.perfil))return resposta({error:'Confirme a recuperação de senha.'},403)
-   const password=validarSenhaProfissional(body.password),perfil=acao==='concluir-cadastro'?validarPerfilProfissional(body):null
-   await s.db.auth.setSession({access_token:s.acesso,refresh_token:s.renovacao})
-   const alteracao=await s.db.auth.updateUser({password});if(alteracao.error)throw Error('Não foi possível definir a senha. Confira os requisitos e tente novamente.')
+   const senhaExistente=acao==='concluir-cadastro'&&bilhete.metodo==='senha-existente'
+   const password=senhaExistente?null:validarSenhaProfissional(body.password)
+   const perfil=acao==='concluir-cadastro'?validarPerfilProfissional(body):null
+   const ativada=await s.db.auth.setSession({access_token:s.acesso,refresh_token:s.renovacao})
+   if(ativada.error||!ativada.data.session)throw Error('Sua sessão expirou. Use Concluir cadastro e entre com sua senha.')
+   if(password){
+    const alteracao=await s.db.auth.updateUser({password})
+    if(alteracao.error)throw Error('Não foi possível definir a senha. Confira os requisitos e tente novamente.')
+   }
    if(perfil){const r=await clienteAutenticacao().from('clinica_profissionais').insert({id:s.usuario.id,nome_completo:perfil.nomeCompleto,nome_profissional:perfil.nomeProfissional,crm_numero:perfil.crmNumero,crm_uf:perfil.crmUf,data_nascimento:perfil.dataNascimento,cpf:perfil.cpf||null,cns:perfil.cns||null,ativo:true});if(r.error)throw Error('Não foi possível concluir o cadastro. Tente novamente ou entre se já foi concluído.')}
    const atual=await s.db.auth.getSession();if(!atual.data.session)throw Error('Entre com sua nova senha para continuar.')
    const r=resposta({ok:true});gravarSessao(r,atual.data.session);cookieCadastro(r,'');return r
