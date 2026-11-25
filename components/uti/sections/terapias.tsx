@@ -32,7 +32,7 @@ import {
   type Atb,
   type LeitoState,
 } from '@/lib/uti'
-import { Alert, AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, TextInput, YesNo } from '../form'
+import { Alert, AutoCompleteInput, Checkbox, Field, Grid, Result, Section, SelectInput, Segmented, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
 
 const RASS = [
