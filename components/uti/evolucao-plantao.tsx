@@ -1,6 +1,7 @@
 'use client'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
+import { LAB_FIELDS, separarLaboratoriosPorData } from '@/lib/lab-history'
 
 import { FileDown } from 'lucide-react'
 import { DVAS, SEDATIVOS, infusaoAtiva, doseDva, glasgowTotal, alertaRestricaoHidrica, type LeitoState } from '@/lib/uti'
@@ -28,7 +29,7 @@ function informed(value?: string, fallback = 'NÃO INFORMADO') {
 
 function concordancia(value: string, sexo: LeitoState['sexo']) {
   const fem=sexo==='Feminino'
-  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA'],['SEDADO','SEDADA'],['INTUBADO','INTUBADA'],['EXTUBADO','EXTUBADA'],['ORIENTADO','ORIENTADA'],['DESORIENTADO','DESORIENTADA'],['AGITADO','AGITADA'],['SONOLENTO','SONOLENTA'],['NORMOTÉRMICO','NORMOTÉRMICA'],['AFEBRIL','AFEBRIL']]
+  const pares:[string,string][]=[['NORMOCÁRDICO','NORMOCÁRDICA'],['TAQUICÁRDICO','TAQUICÁRDICA'],['BRADICÁRDICO','BRADICÁRDICA'],['NORMOTENSO','NORMOTENSA'],['HIPOTENSO','HIPOTENSA'],['HIPERTENSO','HIPERTENSA'],['EUGLICÊMICO','EUGLICÊMICA'],['HIPERGLICÊMICO','HIPERGLICÊMICA'],['HIPOGLICÊMICO','HIPOGLICÊMICA'],['EUPNEICO','EUPNEICA'],['ACOPLADO','ACOPLADA'],['SINCRÔNICO','SINCRÔNICA'],['ANÚRICO','ANÚRICA'],['SEDADO','SEDADA'],['INTUBADO','INTUBADA'],['EXTUBADO','EXTUBADA'],['ORIENTADO','ORIENTADA'],['DESORIENTADO','DESORIENTADA'],['AGITADO','AGITADA'],['SONOLENTO','SONOLENTA'],['NORMOTÉRMICO','NORMOTÉRMICA'],['AFEBRIL','AFEBRIL'],['HIPOTÉRMICO','HIPOTÉRMICA']]
   let result=value.toUpperCase()
   for(const [masc,mulher] of pares) result=result.replaceAll(masc,fem?mulher:masc).replaceAll(mulher,fem?mulher:masc)
   return result.replaceAll('(A)','').replaceAll('[A]','')
@@ -54,7 +55,7 @@ function respiratoryText(s: LeitoState) {
 
   const interfaceName = String(s.o2Interface || '').toLowerCase()
   if (interfaceName !== 'iot' && interfaceName !== 'tqt') {
-    return 'EM SUPORTE DE O2 POR ' + informed(s.o2Interface).toUpperCase()
+    return 'EM SUPORTE DE O2 POR ' + informed(s.o2Interface).toUpperCase()+(s.o2Litros?.trim()?' A '+s.o2Litros.trim()+' L/MIN':'')
   }
 
   const parts: string[] = []
@@ -82,7 +83,7 @@ function sedationText(s: LeitoState) {
   const g=glasgowTotal(s)
   const avaliacao=escalaNeurologica(s)==='rass'
     ? (s.rass?'RASS '+s.rass.split(' ')[0]:'RASS NÃO INFORMADO')
-    : (g!==null?'GLASGOW '+g+(s.glasgowVerbal==='T'?'T':''):'GLASGOW NÃO INFORMADO')
+    : (g!==null?'GLASGOW '+g+(s.glasgowVerbal==='T'?'T':'')+' (AO '+s.glasgowOcular+', RV '+s.glasgowVerbal+', RM '+s.glasgowMotora+')':'GLASGOW NÃO INFORMADO')
   const drugs=s.sedoSim?SEDATIVOS.filter(item=>s.sedo[item.k]?.on).map(item=>{
     const rate=s.sedo[item.k]?.vazao
     return item.n+(rate?' '+rate+' ML/H':'')
@@ -118,15 +119,19 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   sections.push(sedationText(s))
   if (s.dvaSim) {
     const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!infusaoAtiva(x))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':d.k==='nitroglicerina'?' MCG/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
-    sections.push('EM USO DE DROGAS VASOATIVAS' + (drogas.length ? ': ' + drogas.join(', ') : ''))
+    sections.push('HEMODINAMICAMENTE ESTÁVEL, EM USO DE '+(drogas.length?drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DROGAS VASOATIVAS'))
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)]
   const temperatura=String(s.temp||'').trim().replace('.',',')
-  const normotermia=!s.febreSim&&!s.hipotermiaSim
-  if((s as typeof s & {tempStatus?:string}).tempStatus==='Subfebril') controls.push('SUBFEBRIL'+(temperatura?' '+temperatura+' °C':''))
-  else if(temperatura) controls.push((normotermia?'AFEBRIL ':'T AX MÁX ')+temperatura+' °C')
-  else controls.push(normotermia?'AFEBRIL':'T AX MÁX NÃO INFORMADA')
+  const statusTermico=(s as LeitoState & {tempStatus?:string}).tempStatus
+  const numeroTemperatura=Number(temperatura.replace(',','.'))
+  const perfilTermico=statusTermico==='Subfebril'?'SUBFEBRIL'
+    :statusTermico==='Febre'||s.febreSim?'FEBRIL'
+    :statusTermico==='Hipotermia'||s.hipotermiaSim?'HIPOTÉRMICO'
+    :statusTermico==='Normotermia'||statusTermico==='Afebril'?'AFEBRIL'
+    :temperatura&&Number.isFinite(numeroTemperatura)?(numeroTemperatura>37.8?'FEBRIL':numeroTemperatura<35?'HIPOTÉRMICO':'AFEBRIL'):''
+  controls.push(perfilTermico+(temperatura?' '+temperatura+' °C':perfilTermico?' — TEMPERATURA NÃO INFORMADA':'TEMPERATURA NÃO INFORMADA'))
   if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
   if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')
   const v=s as LeitoState & {pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string}
@@ -174,19 +179,26 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   else if (s.evac === 'nao') nutrition.push('SEM REGISTRO DE EVACUAÇÕES NO PERÍODO')
   else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
   sections.push(nutrition.join(', '))
+  if(s.sngSim&&(s.sngDebito?.trim()||s.sngAspecto?.trim())){
+    sections.push((s.sngImplante===dataPlantao?'REALIZADA PASSAGEM DE SNG':'SNG')+(s.sngDebito?.trim()?' COM DÉBITO DE '+s.sngDebito.trim()+' ML':'')+(s.sngAspecto?.trim()?' DE CONTEÚDO '+s.sngAspecto.trim().toUpperCase():''))
+  }
 
-  // O campo bruto é limpo depois que o laboratório é confirmado. Os registros
-  // persistidos ficam em labHistory e precisam continuar disponíveis no PDF.
-  // Mantemos até as duas coletas mais recentes, no mesmo padrão do resumo.
-  const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2).flatMap(item=>{
-    const texto=String(item.text||'').trim()
-    if(texto)return [texto]
-    const valores=Object.entries(item.values||{}).filter(([,value])=>String(value??'').trim()).map(([key,value])=>key.toUpperCase()+' '+value).join(' | ')
-    return valores?[valores]:[]
-  })
-  // Leitura dos exames da caixa corrida: preservar vírgulas decimais.
-  const source=[...labsSalvos,s.outrosLaboratorios||''].filter(Boolean).join(' ').trim()
-  const labs:string[]=[]
+  // Usa uma única coleta. Os campos estruturados confirmados são a fonte
+  // principal; o texto de importação não deve reintroduzir resultados antigos.
+  const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]
+  const textoMaisRecente=(texto:string)=>{
+    if(!texto.trim())return ''
+    const blocos=separarLaboratoriosPorData(texto,Number(dataPlantao.slice(0,4))||new Date().getFullYear())
+    const datados=blocos.filter(bloco=>bloco.date).sort((a,b)=>b.date.localeCompare(a.date))
+    return datados[0]?.text||texto
+  }
+  const valores=ultimo?.values
+  const temValores=valores&&Object.entries(valores).some(([key,value])=>key==='outrosExames'?Array.isArray(value)&&value.length>0:typeof value==='string'&&value.trim())
+  const source=temValores?[
+    ...LAB_FIELDS.flatMap(([key,label])=>valores[key]?.trim()?[label+' '+valores[key]]:[]),
+    ...(valores.outrosExames||[]).map(item=>item.nome+' '+item.valor)
+  ].join(' | '):textoMaisRecente(ultimo?ultimo.text||'':s.outrosLaboratorios||'')
+  const labsPorExame=new Map<string,string>()
   const unrecognized:string[]=[]
   const numeric=(raw:string)=>{const n=Number(raw.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null}
   const aliases=[
@@ -222,22 +234,25 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   let cursor=0
   for(const match of matches){
     const start=(match.index||0)+match[1].length
-    const prefix=clean.slice(cursor,start).replace(/[\s,;\/\-–—:.]+/g,' ').trim()
+    const prefix=clean.slice(cursor,start).replace(/[\s,;|\/\-–—:.]+/g,' ').trim()
     if(prefix)unrecognized.push(prefix)
     const label=match[2],raw=match[3],def=aliases.find(x=>x.re.test(label))
     const n=numeric(raw)
     if(!def||n===null){unrecognized.push(label+' '+raw)}
     else{
       const v=def.count&&n<100?n*1000:n
-      if(v<def.low||v>def.high)labs.push((v<def.low?def.below:def.above)+' '+raw+(def.unit?'('+def.unit+')':''))
+      const chave=def.re.source
+      if(v<def.low||v>def.high)labsPorExame.set(chave,(v<def.low?def.below:def.above)+' '+raw+(def.unit?' ('+def.unit+')':''))
+      else labsPorExame.delete(chave)
     }
     cursor=start+match[0].length-match[1].length
   }
-  const remainder=clean.slice(cursor).replace(/[\s,;\/\-–—:.]+/g,' ').trim()
+  const remainder=clean.slice(cursor).replace(/[\s,;|\/\-–—:.]+/g,' ').trim()
   if(remainder)unrecognized.push(remainder)
+  const labs=[...labsPorExame.values()]
   if(labs.length)sections.push('AO LABORATÓRIO: '+labs.join(', '))
   else if(source&&unrecognized.length===0)sections.push('AO LABORATÓRIO, SEM ALTERAÇÕES SIGNIFICATIVAS')
-  if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+unrecognized.join('; ').toUpperCase())
+  if(unrecognized.length)sections.push('EXAMES SEM INTERPRETAÇÃO AUTOMÁTICA: '+[...new Set(unrecognized)].join('; ').toUpperCase())
   // Normal measurements are intentionally omitted from the narrative.
 
   return concordancia(sections.join('. ').replace('VASOATIVAS. AOS CONTROLES:','VASOATIVAS, AOS CONTROLES:') + '.',s.sexo)
