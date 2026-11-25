@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import {abrirUltimaEvolucaoEditavel,buscarCopiasLocaisEvolucoes,consultarUltimasEvolucoes,salvarUltimasEvolucoes} from '@/lib/abrir-evolucoes-editaveis'
 import {documentoEvolucoesValido,setorDocumentoEvolucoes,type DocumentoEvolucoesEditaveis} from '@/lib/documento-evolucoes'
 import {baixarEvolucoesPorLeitoPdf} from '@/lib/pdf-evolucoes-por-leito'
+import {AjusteFonteEvolucao} from '@/components/uti/ajuste-fonte-evolucao'
 
 export default function EvolucoesEditaveisPage(){
  const [doc,setDoc]=useState<DocumentoEvolucoesEditaveis|null>(null)
@@ -66,13 +67,14 @@ export default function EvolucoesEditaveisPage(){
    <button type="button" onClick={()=>abrirUltimaEvolucaoEditavel(setor)} className="rounded border px-3 py-2 text-sm font-semibold">Abrir última edição salva</button>
    <button type="button" onClick={()=>void executar()} disabled={ocupado} className="rounded border px-3 py-2 text-sm font-semibold disabled:opacity-50">{ocupado?'Salvando…':'Salvar alterações'}</button>
    <button type="button" onClick={()=>void executar(true)} disabled={ocupado} className="rounded bg-blue-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Salvar e gerar PDF editável</button>
+   <AjusteFonteEvolucao chave="por-leito" seletor="[data-fonte-evolucao-por-leito]" global />
    <p role="status" className="w-full text-xs">{status}</p>
   </header>
   <div className="mx-auto max-w-4xl space-y-3">
    <label className="block rounded-lg bg-white p-3 text-sm font-semibold">Título<input aria-label="Título das evoluções" value={doc.titulo} onChange={event=>alterar({...doc,titulo:event.target.value})} className="mt-1 w-full rounded border p-2"/></label>
    {doc.secoes.map((secao,i)=><section key={i} className="rounded-lg border bg-white p-3 shadow-sm">
     <input aria-label={`Identificação da evolução ${i+1}`} value={secao.titulo} onChange={event=>alterar({...doc,secoes:doc.secoes.map((s,j)=>j===i?{...s,titulo:event.target.value}:s)})} className="mb-2 w-full rounded bg-blue-50 p-2 font-bold"/>
-    <textarea aria-label={`Texto da evolução ${i+1}`} value={secao.texto} onChange={event=>alterar({...doc,secoes:doc.secoes.map((s,j)=>j===i?{...s,texto:event.target.value}:s)})} rows={12} className="w-full resize-y rounded border p-3 text-sm leading-relaxed"/>
+    <textarea data-fonte-evolucao-por-leito aria-label={`Texto da evolução ${i+1}`} value={secao.texto} onChange={event=>alterar({...doc,secoes:doc.secoes.map((s,j)=>j===i?{...s,texto:event.target.value}:s)})} rows={12} className="w-full resize-y rounded border p-3 text-sm leading-relaxed"/>
    </section>)}
    <p className="pb-4 text-xs text-slate-600">Use Salvar alterações para recuperar esta edição depois. A cópia editável é salva separadamente dos prontuários dos leitos.</p>
   </div>
