@@ -190,6 +190,11 @@ export type LeitoState = {
   avaliacaoBeiraLeitoP6?: {data:string;hora:string}
   saturacaoAcima94P6?: 'sim'|'nao'|''
   controlesSemAlteracoesDataP6?: string
+  controlesSemAlteracoesAnteriorP6?: {
+    fc:string;fcManual?:boolean;pa:string;paManual?:boolean
+    tempStatus?:string;temperaturaConfirmada?:boolean;febreSim:boolean;hipotermiaSim:boolean
+    glicemia:string;glicemiaConfirmada?:boolean
+  }
  /** Fotos armazenadas no Supabase Storage privado, sem uso de IA. */
  fotosSinaisVitais?: Array<{id:string;data:string;criadoEm:number;caminho:string;formato:string}>
  metasHistoricoP6?: MetaP6[]

@@ -3,6 +3,7 @@ import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
 import { FotoClinica } from '../foto-clinica'
 import { FotosSinaisVitais } from '../fotos-sinais-vitais'
+import { alternarControlesSemAlteracoes, controlesSemAlteracoesAtivo } from '@/lib/controles-sem-alteracoes'
 import { IntegracoesP6 } from './integracoes-p6'
 import { Field, Section, SelectInput, Segmented, SubBox, TextInput, YesNo } from '../form'
 import type { SectionProps } from '../types'
@@ -69,8 +70,8 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
     <Section index={2} title="Controles Clínicos"><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero}/><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-2"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
        <GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]}
-         semAlteracoesAtivo={s.controlesSemAlteracoesDataP6===hoje&&s.fc===gendered('Normocárdico')&&s.pa===gendered('Normotenso')&&s.glicemia===gendered('Euglicêmico')&&(s as typeof s & {tempStatus?:string}).tempStatus==='Afebril'}
-         semAlteracoes={()=>set({fc:gendered('Normocárdico'),fcManual:true,pa:gendered('Normotenso'),paManual:true,tempStatus:'Afebril',temperaturaConfirmada:true,febreSim:false,hipotermiaSim:false,glicemia:gendered('Euglicêmico'),confirmacoes:{...s.confirmacoes,glicemia:true},controlesSemAlteracoesDataP6:hoje} as any)} />
+         semAlteracoesAtivo={controlesSemAlteracoesAtivo(s,hoje)}
+         semAlteracoes={()=>update(atual=>alternarControlesSemAlteracoes(atual,hoje))} />
       <div className="p6-controles-grade-area"><div className="p6-grade-sinais p6-vitals-form grid gap-2">
         <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
