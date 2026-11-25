@@ -187,6 +187,8 @@ export type LeitoState = {
  vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoInspiratoria:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string; volumeMinuto:string }
  vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto';modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoInspiratoria:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string;volumeMinuto:string};observacoes:string}>
  p6ControlesHistorico?: ControleSnapshotP6[]
+  avaliacaoBeiraLeitoP6?: {data:string;hora:string}
+  saturacaoAcima94P6?: 'sim'|'nao'|''
  /** Fotos armazenadas no Supabase Storage privado, sem uso de IA. */
  fotosSinaisVitais?: Array<{id:string;data:string;criadoEm:number;caminho:string;formato:string}>
  metasHistoricoP6?: MetaP6[]
