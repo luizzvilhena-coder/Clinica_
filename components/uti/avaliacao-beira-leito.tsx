@@ -35,7 +35,6 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
   id:2|3|4|5;numero?:number;titulo:string;icone:ReactNode;previa:ReactNode;rapido?:ReactNode;onAbrir?:()=>void;children:ReactNode
 }){
   const posicao={2:50,3:60,4:70,5:80}[id]
-  const [aberto,setAberto]=useState(false)
   const idDetalhes=`leito-${numero}-topico-${id}`
   return <article className="min-w-0 self-start rounded-lg border border-border bg-background p-3">
     <div className="mb-1 flex items-center gap-2 text-sm font-extrabold text-primary">
@@ -44,14 +43,11 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
     </div>
     <div className="min-h-8 break-words pl-9 text-xs">{previa}</div>
     {rapido&&<div className={id===3?'mt-1 grid grid-cols-2 gap-1':'mt-1 space-y-1'}>{rapido}</div>}
-    <button type="button" aria-expanded={aberto} aria-controls={idDetalhes}
-      onClick={()=>{const el=document.getElementById(idDetalhes) as HTMLDetailsElement|null;if(el)el.open=!el.open}}
-      className="mt-2 rounded-md border border-primary/35 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary">Detalhes</button>
     <details id={idDetalhes} data-topico-leito="true" data-mobile-grupo="suporte"
-      data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{setAberto(e.currentTarget.open);if(e.currentTarget.open)onAbrir?.()}}
+      data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{if(e.currentTarget.open)onAbrir?.()}}
       style={{'--posicao-topico':posicao} as CSSProperties}
       className="min-w-0">
-      <summary style={{display:'none'}}>Detalhes de {titulo}</summary>
+      <summary className="cursor-pointer">Detalhes de {titulo}</summary>
       <div className="mt-2 min-w-0 border-t border-border p-1 pt-2">{children}</div>
     </details>
   </article>
