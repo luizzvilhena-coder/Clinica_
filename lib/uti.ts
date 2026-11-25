@@ -189,6 +189,7 @@ export type LeitoState = {
  p6ControlesHistorico?: ControleSnapshotP6[]
   avaliacaoBeiraLeitoP6?: {data:string;hora:string}
   saturacaoAcima94P6?: 'sim'|'nao'|''
+  controlesSemAlteracoesDataP6?: string
  /** Fotos armazenadas no Supabase Storage privado, sem uso de IA. */
  fotosSinaisVitais?: Array<{id:string;data:string;criadoEm:number;caminho:string;formato:string}>
  metasHistoricoP6?: MetaP6[]
