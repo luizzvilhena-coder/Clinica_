@@ -42,7 +42,7 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
       <strong className="min-w-0 flex-1">{titulo}</strong>
     </div>
     <div className="min-h-8 break-words pl-9 text-xs">{previa}</div>
-    {rapido&&<div className={id===3?'mt-1 grid grid-cols-2 gap-1':'mt-1 space-y-1'}>{rapido}</div>}
+    {rapido&&<div className={(id===3||id===4)?'mt-1 grid grid-cols-2 gap-1':'mt-1 space-y-1'}>{rapido}</div>}
     <details id={idDetalhes} data-topico-leito="true" data-mobile-grupo="suporte"
       data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{if(e.currentTarget.open)onAbrir?.()}}
       style={{'--posicao-topico':posicao} as CSSProperties}
@@ -57,8 +57,15 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
   const props={s,update,numero,hoje,bundleAtivo,...resto}
   const dvas=DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
   const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on)
-  const registrados=s.p6Integracoes?.dispositivos?.filter(x=>!x.retirado).map(x=>x.nome).filter(Boolean)||[]
-  const dispositivos=[...new Set([...registrados,s.cvcSim?'CVC':'',s.sngSim?'SNG':'',s.svdSim?'SVD':'',s.o2Interface==='iot'?'TOT':'',s.o2Interface==='tqt'?'TQT':''].filter(Boolean))]
+  const dataCurta=(data?:string)=>{if(!data)return '';const iso=data.match(/^(\d{4})-(\d{2})-(\d{2})/);if(iso)return iso[3]+'/'+iso[2];const br=data.match(/^(\d{1,2})\/(\d{1,2})/);return br?br[1].padStart(2,'0')+'/'+br[2].padStart(2,'0'):''}
+  const registros=s.p6Integracoes?.dispositivos?.filter(x=>!x.retirado&&x.nome?.trim())||[]
+  const dispositivos=registros.map(x=>[x.nome,dataCurta(x.data)].filter(Boolean).join(' · '))
+  const adicionar=(nome:string,data?:string)=>{if(!registros.some(x=>x.nome.trim().toUpperCase()===nome))dispositivos.push([nome,dataCurta(data)].filter(Boolean).join(' · '))}
+  if(s.cvcSim)adicionar('CVC',s.cvcImplante)
+  if(s.sngSim)adicionar('SNG',s.sngImplante)
+  if(s.svdSim)adicionar('SVD',s.svdImplante)
+  if(s.o2Interface==='iot')adicionar('TOT',s.viaAereaImplante)
+  if(s.o2Interface==='tqt')adicionar('TQT',s.viaAereaImplante)
   return <div aria-label="Suportes intensivos" className="mb-2 p-1">
     <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
       <CardSuporte id={2} numero={numero} onAbrir={onAbrir} titulo="Suporte de O₂ e ventilatório" icone={<Wind size={18}/>} 
