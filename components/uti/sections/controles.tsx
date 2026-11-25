@@ -113,11 +113,11 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':'')}>
+        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':s.confirmacoes?.glicemia?s.glicemia:'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput
-                value={s.glicemia && (s.glicemia !== 'Euglicêmico' && s.glicemia !== 'Euglicêmica' || !!s.glicemiaValor) ? gendered(s.glicemia) : ''}
+                value={s.glicemia && (s.confirmacoes?.glicemia || s.glicemia !== 'Euglicêmico' && s.glicemia !== 'Euglicêmica' || !!s.glicemiaValor) ? gendered(s.glicemia) : ''}
                 onChange={(glicemia) => set({ glicemia,confirmacoes:{...s.confirmacoes,glicemia:true} } as any)}
                 placeholder="Selecione..."
                 options={glicOptions.filter(x=>x!=='Sem registro de glicemias')}
