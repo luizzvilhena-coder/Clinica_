@@ -41,12 +41,12 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
     <div className="mb-1 flex items-center gap-2 text-sm font-extrabold text-primary">
       <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center">{icone}</span>
       <strong className="min-w-0 flex-1">{titulo}</strong>
-      <button type="button" aria-expanded={aberto} aria-controls={idDetalhes}
-        onClick={()=>{const el=document.getElementById(idDetalhes) as HTMLDetailsElement|null;if(el)el.open=!el.open}}
-        className="shrink-0 rounded-md border border-primary/35 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary">Detalhes</button>
     </div>
     <div className="min-h-8 break-words pl-9 text-xs">{previa}</div>
-    {rapido&&<div className="mt-1 space-y-1">{rapido}</div>}
+    {rapido&&<div className={id===3?'mt-1 grid grid-cols-2 gap-1':'mt-1 space-y-1'}>{rapido}</div>}
+    <button type="button" aria-expanded={aberto} aria-controls={idDetalhes}
+      onClick={()=>{const el=document.getElementById(idDetalhes) as HTMLDetailsElement|null;if(el)el.open=!el.open}}
+      className="mt-2 rounded-md border border-primary/35 bg-primary/5 px-2.5 py-1.5 text-xs font-bold text-primary">Detalhes</button>
     <details id={idDetalhes} data-topico-leito="true" data-mobile-grupo="suporte"
       data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{setAberto(e.currentTarget.open);if(e.currentTarget.open)onAbrir?.()}}
       style={{'--posicao-topico':posicao} as CSSProperties}

@@ -286,13 +286,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     window.addEventListener('keydown',fecharEmCascata,true)
     return()=>window.removeEventListener('keydown',fecharEmCascata,true)
   },[open,seletorTopicos,active,onToggle,numero])
-  // Abrir um leito não deve reabrir automaticamente o último tópico usado.
-  // A abertura de tópicos fica explícita pelo clique, Ir para ou navegação.
+  // Cada leito começa pela identificação ao ser aberto.
   useEffect(()=>{
     if(!open)return
     const root=rootRef.current
     root?.querySelectorAll<HTMLDetailsElement>('details[id*="-topico-"]').forEach(details=>{details.open=false})
     root?.querySelectorAll<HTMLDetailsElement>('#leito-'+numero+'-topico-saps3 details').forEach(details=>{details.open=false})
+    const identificacao=root?.querySelector<HTMLDetailsElement>('#leito-'+numero+'-topico-1')
+    if(identificacao)identificacao.open=true
     setGrupoMobile(null)
     if (root) posicionarNoLeito(root, false)
   },[open])
@@ -1245,7 +1246,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
             <button type="button" disabled={historicoCarregando} onClick={() => { if(acaoPainel==='historico'){setAcaoPainel(null);return} setAcaoPainel('historico');void consultarHistorico() }} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-600/30 bg-sky-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Consultar histórico</span></button>
             <button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>
-            <button data-p6-import type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700"><span>Admissão completa</span></button>
+            <button data-p6-import type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className={cn("flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700",!s.importacoesOriginaisP6?.length&&acaoPainel!=='admissao'&&"motion-safe:animate-pulse")}><span>Importar admissão</span></button>
           </div>
           {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
