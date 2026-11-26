@@ -13,7 +13,7 @@ type Item = Topico | Grupo
 
 const topico = (id: string, nome: string, Icone: LucideIcon): Topico => ({ id, nome, Icone })
 
-export function topicosLaterais(setor: string, temPrescricao: boolean): Item[] {
+export function topicosLaterais(setor: string, temPrescricao: boolean, premium = false): Item[] {
   const gasometria = topico('gasometria', 'Gasometria', Activity)
   const culturas = topico('culturas', 'Culturas', FlaskConical)
   return [
@@ -52,6 +52,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean): Item[] {
         topico('15', 'Plano de cuidado', Target),
       ],
     },
+    ...(premium ? [topico('condutas-especificas', 'Condutas específicas', ClipboardCheck)] : []),
     topico('escores', 'Escores clínicos', ListChecks),
     topico('criterios', 'Critérios diagnósticos', ClipboardCheck),
     ...(setor !== 'Enfermaria' ? [topico('protocolos', 'Protocolos clínicos', ListChecks)] : []),

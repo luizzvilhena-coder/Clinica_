@@ -1614,7 +1614,7 @@ export function Painel({ setor }: { setor: string }) {
             className={`p6-lateral-rolavel p6-navegacao-lateral sticky hidden min-h-0 min-w-0 flex-col overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm ${mobileLeitoView==='resumo'?'lg:flex':'md:flex'}`}>
             <p className="mb-1 shrink-0 text-sm font-extrabold tracking-wide">Tópicos do leito {rotuloLeitoP6(setor,leitoAtivo)}{(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim())&&
               <span className="ml-1 font-semibold">· {(estadosLeitos[leitoAtivo]?.nomeCompleto?.trim()||estadosLeitos[leitoAtivo]?.iniciais?.trim()||'').split(/\s+/)[0]}</span>}</p>
-            <NavegacaoTopicos itens={topicosLaterais(setor, setorTemPrescricaoP6(setor))} numero={leitoAtivo} ativo={topicoAtivo}
+            <NavegacaoTopicos itens={topicosLaterais(setor, setorTemPrescricaoP6(setor), premium)} numero={leitoAtivo} ativo={topicoAtivo}
               previas={id=>previasNavegacaoP6(estadosLeitos[leitoAtivo],id,setor,hoje+':'+plantao.turno)}
               abrir={id=>abrirTopicoLateral(id,undefined,true)}
               alternarGrupo={id=>{
@@ -1743,7 +1743,6 @@ export function Painel({ setor }: { setor: string }) {
     </div>
   )
 }
-
 
 
 

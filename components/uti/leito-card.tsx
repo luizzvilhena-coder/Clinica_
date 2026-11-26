@@ -1,6 +1,7 @@
 'use client'
 import {rolarCardSuave} from '@/lib/rolagem-cards'
 import {createPortal} from 'react-dom'
+import dynamic from 'next/dynamic'
 import { sincronizarCamposTexto } from './campo-texto-fluido'
 import {marcarAlteracoesResumoP6} from '@/lib/carimbos-resumo-p6'
 import { useHistoricoCards } from './historico-cards'
@@ -64,6 +65,8 @@ import { PediatriaHidratacao } from './pediatria-hidratacao'
 import { PediatriaInfusoes } from './pediatria-infusoes'
 import { PediatriaSalina3 } from './pediatria-salina3'
 
+const CondutasEspecificas = dynamic(() => import('./condutas-especificas').then(m => m.CondutasEspecificas), {loading:()=> <p className="p-3">Abrindo condutas específicas…</p>})
+
 const BUSCA_TOPICOS_P6 = [
   {label:'Prontuário — HDA, admissão e evolução', id:'18'},
   {label:'Suporte de O2 e ventilatório — O2, IOT, TQT, VM, modo e parâmetros', id:'2'},
@@ -78,6 +81,7 @@ const BUSCA_TOPICOS_P6 = [
   {label:'Profilaxias — TEV e LAMG', id:'9'},
   {label:'Antibióticos atuais — esquemas em uso', id:'21'},
   {label:'Prescrição — medicamentos, horários, diluições, SOS e ACM', id:'10'},
+  {label:'Condutas específicas — doenças, tratamentos, doses, vias, intervalos e diluições', id:'condutas-especificas'},
   {label:'Escores clínicos', id:'escores'},
   {label:'Critérios diagnósticos', id:'criterios'},
   {label:'Protocolos clínicos — SCA, TEP, sepse, AVC, emergência', id:'protocolos'},
@@ -136,6 +140,7 @@ const LeitoCardMemo = memo(LeitoCardConteudo)
 
 function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar }: LeitoCardProps) {
   const bundleAtivo=usaBundleUti(setor)
+  const [condutasEspecificasAberta,setCondutasEspecificasAberta]=useState(false)
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
   const [grupoMobile,setGrupoMobile]=useState<'exames'|'plano'|'suporte'|'bundle'|null>(null)
   const [localOpen, setLocalOpen] = useState(false)
@@ -834,7 +839,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const sugestoesBusca=(()=>{const q=normalizaBusca(buscaTopico.trim());if(!q)return []
     const leitos=Array.from({length:10},(_,i)=>({label:'Leito '+rotuloLeitoP6(setor,i+1),id:'__leito-'+(i+1)})).filter(item=>normalizaBusca(item.label).includes(q))
     const paciente=s.nomeCompleto?.trim()&&normalizaBusca('Paciente '+s.nomeCompleto).includes(q)?[{label:'Paciente '+s.nomeCompleto,id:'__leito-'+numero}]:[]
-    const topicos=BUSCA_TOPICOS_P6.filter(item=>(!item.id.startsWith('bundle-')||bundleAtivo)&&(item.id!=='10'||setorTemPrescricaoP6(setor))&&normalizaBusca(item.label).includes(q))
+    const topicos=BUSCA_TOPICOS_P6.filter(item=>(item.id!=='condutas-especificas'||Boolean(premium))&&(!item.id.startsWith('bundle-')||bundleAtivo)&&(item.id!=='10'||setorTemPrescricaoP6(setor))&&normalizaBusca(item.label).includes(q))
     return [...leitos,...paciente,...topicos].slice(0,8)
   })()
   const abrirResultadoBusca=(item:{label:string;id:string})=>{
@@ -1241,6 +1246,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
                 setGrupoMobile(null)
               }}>↑ Retrair tópico</button>}</div>
           </section>
+          {premium&&<details data-topico-leito="true" data-posicao-topico="215" data-faixa-topico="true" style={{'--posicao-topico':215} as CSSProperties} id={`leito-${numero}-topico-condutas-especificas`} onToggle={e=>{if(e.target===e.currentTarget)setCondutasEspecificasAberta(e.currentTarget.open)}} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background">
+            <summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><ClipboardCheck aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-blue-600"/><span className="p6-topic-label">Condutas específicas</span><span className="ml-1 text-xs text-muted-foreground">Premium</span></span></summary>
+            {condutasEspecificasAberta&&<AtalhoErrorBoundary inline nome="Condutas específicas" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-condutas-especificas') as HTMLDetailsElement|null;if(el)el.open=false}}><CondutasEspecificas idade={s.idade} setor={setor}/></AtalhoErrorBoundary>}{botaoRetrairTopico()}
+          </details>}
           <details data-topico-leito="true" data-posicao-topico="10" data-faixa-topico="false" style={{'--posicao-topico':10} as CSSProperties} id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Identificação</span></span></summary><div className="px-1 pb-2">        <div className="p6-history-panel w-full min-w-0 mb-2 rounded-md border p-2 text-xs">
           <div className="p6-patient-actions grid grid-cols-2 gap-2">
             <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
@@ -1381,7 +1390,6 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     </article>
   )
 }
-
 
 
 
