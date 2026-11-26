@@ -20,7 +20,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const add=(heading:string,...values:unknown[])=>{
   // Um hífen por TC ou especialista; texto de cada laudo/parecer corrido,
   // sem adicionar hífens por quebra de linha no próprio registro.
-  const corrido=heading==='EXAMES DE IMAGEM:'||heading==='AVALIAÇÕES DE ESPECIALISTAS:'
+  const corrido=heading==='EXAMES DE IMAGEM:'||heading==='AVALIAÇÃO:'
   const itens=corrido?values.map(v=>String(v??'').split(/\r?\n/)
     .map(l=>l.trim().replace(/^[-•*]\s*/, '')).join('\n').trim())
     .filter(Boolean).map(upper):linhas(...values)
@@ -165,10 +165,14 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   ...(s.tcOutros||[]).filter(value=>value.texto.trim()).map(value=>[value.texto,value.data?fmtDate(value.data):''].filter(Boolean).join(' | '))
  ]
  add('EXAMES DE IMAGEM:',...imagens)
- const pareceres=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,item])=>s.avaliacaoPreviaEspecialistas?.[nome]&&item.conduta?.trim()).map(([nome,item])=>[nome,item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
- const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>[item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
- const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>[item.data?fmtDate(item.data):'',item.texto].filter(Boolean).join(' | '))
- add('AVALIAÇÕES DE ESPECIALISTAS:',...pareceres,...avaliacoesImportadas,...outrosPareceres)
+ const textoAvaliacao=(nome:string,data:string|undefined,texto:string)=>{
+  const corpo=texto.split(/\r?\n/).map(l=>l.trim().replace(/^[-•*]\s*/, '')).filter(Boolean).join(' ')
+  return [[nome,data?fmtDate(data):''].filter(Boolean).join(' — '),corpo].filter(Boolean).join('\n')
+ }
+ const pareceres=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,item])=>s.avaliacaoPreviaEspecialistas?.[nome]&&item.conduta?.trim()).map(([nome,item])=>textoAvaliacao(nome,item.data,item.conduta))
+ const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>textoAvaliacao(item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data,item.conduta))
+ const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>textoAvaliacao('',item.data,item.texto))
+ add('AVALIAÇÃO:',...pareceres,...avaliacoesImportadas,...outrosPareceres)
  const autoProblemas=computeAutoProblems(s)
  const problemas=[
   ...PROBLEMAS.filter(p=>isProblemaAtivo(s,p.k,autoProblemas)).map(p=>[p.label,detalheLaboratorialProblema(s,p.k)].filter(Boolean).join(' — ')),

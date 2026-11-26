@@ -112,7 +112,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
   const raw=limparMetadadosLaboratorio(separarGasometrias(text,ano).restante)
   if(!raw)return []
   const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|(?:DATA(?:[ \t]+E[ \t]+HORA)?[ \t]+(?:DA|DE)[ \t]+)?COLETA|COLETAD[OA][ \t]+EM)`
-  const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*[/.\-][ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`
+  const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`
   const cabecalho=new RegExp(
     String.raw`(^|[;|][ \t]*|[ \t]+)([ \t]*(?:[-•#*>][ \t]*)*(?:${rotulo}[ \t]*[:：–—-]?\s*)?[\[(]?[ \t]*)${data}[ \t]*[\])]?(?:[ \t]*[:：,–—-])?(?=[ \t\n]|$|[a-zÀ-ÿ])`,
     'gim',
@@ -129,7 +129,8 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
       const finalDaLinha=/^[ \t]*(?:\n|$)/.test(raw.slice(m.index+m[0].length))
       const depois=raw.slice(m.index+m[0].length).trimStart()
       const segueResultado=LAB_FIELDS.some(([, , pattern])=>pattern.exec(depois)?.index===0)
-      if(!coleta&&!(inicioDaLinha&&(dataDemarcada||segueResultado||finalDaLinha)))return []
+      // Uma data seguida de HB/HT/etc. também inicia coleta no texto corrido.
+      if(!coleta&&!segueResultado&&!(inicioDaLinha&&(dataDemarcada||finalDaLinha)))return []
     }
     if(!marcado&&!m[0].includes('/')&&!anoTexto&&!/[:：–—-]$/.test(m[0]))return []
     const a=anoTexto?(anoTexto.length===2?2000+Number(anoTexto):Number(anoTexto)):ano

@@ -8,11 +8,11 @@ dados.examesImagem=[{id:'tc',tipo:'TC DE CRÂNIO',data:'2026-11-23',laudo:'Prime
 dados.avaliacoesEspecialistasP6=[{id:'cir',especialidade:'Cirurgia Geral',data:'2026-11-23',conduta:'Primeira recomendação.\nSegunda recomendação.'}]
 const secoes=montarEvolucaoP6(dados,'2026-11-23','UTI','')
 const imagem=secoes.find(x=>x.heading==='EXAMES DE IMAGEM:').lines
-const especialista=secoes.find(x=>x.heading==='AVALIAÇÕES DE ESPECIALISTAS:').lines
+const especialista=secoes.find(x=>x.heading==='AVALIAÇÃO:').lines
 assert.equal(imagem.filter(x=>x.startsWith('- TC DE CRÂNIO')).length,1)
 assert.equal(especialista.filter(x=>x.startsWith('- CIRURGIA GERAL')).length,1)
 assert.match(imagem[0],/PRIMEIRO ACHADO\.\nSEGUNDO ACHADO\./)
-assert.match(especialista[0],/PRIMEIRA RECOMENDAÇÃO\.\nSEGUNDA RECOMENDAÇÃO\./)
+assert.match(especialista[0],/CIRURGIA GERAL — 23\/11\/2026\nPRIMEIRA RECOMENDAÇÃO\. SEGUNDA RECOMENDAÇÃO\./)
 assert.ok(!imagem[0].includes('\n- SEGUNDO'))
 assert.ok(!especialista[0].includes('\n- SEGUNDA'))
 const pareceres=fs.readFileSync('components/uti/sections/problemas.tsx','utf8')

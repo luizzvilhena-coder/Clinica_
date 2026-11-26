@@ -31,13 +31,23 @@ function normalizarEvolucaoColada(valor:string){
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string){
  const secoes=montarEvolucaoP6(s,data,setor,'')
  const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').trim().toUpperCase()
- const alvos=new Set(['ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','SEDACAO','DROGAS VASOATIVAS','PARAMETROS VENTILATORIOS','PROBLEMAS ATIVOS'])
+ const alvos=new Set(['ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','SEDACAO','DROGAS VASOATIVAS','PARAMETROS VENTILATORIOS','AVALIACAO','PROBLEMAS ATIVOS'])
  const atuais=secoes.filter(sec=>alvos.has(norm(sec.heading)))
  if(!atuais.length)return texto
  const partes=texto.split(/(?=^[ \t]*#[ \t]*[^\r\n]+)/m).filter(Boolean).map(t=>t.trimEnd())
- const chave=(bloco:string)=>norm(bloco.match(/^[ \t]*#[ \t]*([^\r\n]+)/)?.[1]||'')
+ const chave=(bloco:string)=>{
+  const nome=norm(bloco.match(/^[ \t]*#[ \t]*([^\r\n]+)/)?.[1]||'')
+  return ['AVALIACOES DE ESPECIALISTAS','AVALIACAO DE ESPECIALISTAS'].includes(nome)?'AVALIACAO':nome
+ }
  for(const sec of atuais){
   const nome=norm(sec.heading)
+  if(nome==='AVALIACAO'&&!sec.lines.length){
+   for(let i=0;i<partes.length;i++)if(chave(partes[i])===nome){
+    const corpo=partes[i].replace(/^[^\r\n]*\r?\n?/,'').split(/\r?\n/).map(l=>l.trim().replace(/^[-•*]\s*/, '')).filter(Boolean).join(' ')
+    partes[i]='# AVALIAÇÃO:'+(corpo?'\n- '+corpo:'')
+   }
+   if(partes.some(p=>chave(p)===nome))continue
+  }
   for(let i=partes.length-1;i>=0;i--)if(chave(partes[i])===nome)partes.splice(i,1)
   const anteriores=secoes.slice(0,secoes.indexOf(sec)).map(s=>norm(s.heading)).reverse()
   const ancora=anteriores.map(nome=>partes.findIndex(p=>chave(p)===nome)).find(i=>i>=0)

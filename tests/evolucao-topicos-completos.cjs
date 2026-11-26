@@ -28,7 +28,7 @@ assert.match(sec('SEDAÇÃO:'),/STOP PROPOFOL.*25\/11\/2026.*16:10/);
 assert.match(sec('PARÂMETROS VENTILATÓRIOS:'),/VM.*PCV.*FIO2 40 %.*PEEP 8/);
 const nomes=secoes.map(x=>x.heading);
 assert.equal(nomes.indexOf('PARÂMETROS VENTILATÓRIOS:'),nomes.indexOf('PROFILAXIAS:')+1);
-assert.equal(nomes.indexOf('PROBLEMAS ATIVOS:'),nomes.indexOf('AVALIAÇÕES DE ESPECIALISTAS:')+1);
+assert.equal(nomes.indexOf('PROBLEMAS ATIVOS:'),nomes.indexOf('AVALIAÇÃO:')+1);
 assert.match(sec('PROBLEMAS ATIVOS:'),/FEBRE/);assert.match(sec('PROBLEMAS ATIVOS:'),/PROBLEMA REGISTRADO.*EM INVESTIGAÇÃO/);assert.doesNotMatch(sec('PROBLEMAS ATIVOS:'),/PROBLEMA RESOLVIDO/);
 const antigo='# NOME COMPLETO:\nPACIENTE DE TESTE\n\n# EVOLUÇÃO:\n- NARRATIVA REVISADA MANUALMENTE\n\n# PROFILAXIAS:\n- TEXTO REVISTO\n\n# AVALIAÇÕES DE ESPECIALISTAS:\n- PARECER MANUAL\n\n# CONDUTA:\n- CONDUTA REVISADA';
 for(const premium of [false,true]){
@@ -36,10 +36,11 @@ for(const premium of [false,true]){
  assert.ok(atual.includes('# ANTIBIÓTICOS ATUAIS:'));assert.ok(atual.includes('# CULTURAS:'));assert.ok(atual.includes('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.includes('# PROBLEMAS ATIVOS:'));
  assert.ok(atual.includes('- NARRATIVA REVISADA MANUALMENTE'));assert.ok(atual.includes('- CONDUTA REVISADA'));assert.ok(atual.includes('- PARECER MANUAL'));assert.ok(atual.includes('- TEXTO REVISTO'));
  assert.equal(resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',atual,premium),atual,'Gerar duas vezes não duplica tópicos');
- assert.ok(atual.indexOf('# PROFILAXIAS:')<atual.indexOf('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.indexOf('# AVALIAÇÕES DE ESPECIALISTAS:')<atual.indexOf('# PROBLEMAS ATIVOS:'));
+ assert.ok(atual.indexOf('# PROFILAXIAS:')<atual.indexOf('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.indexOf('# AVALIAÇÃO:')<atual.indexOf('# PROBLEMAS ATIVOS:'));
 }
 assert.match(docs.montarEvolucaoP6({...s,o2Sim:false,o2Interface:'Cateter Nasal'},'2026-11-26','UTI').find(x=>x.heading==='PARÂMETROS VENTILATÓRIOS:').lines[0],/AR AMBIENTE/);
 assert.match(docs.montarEvolucaoP6({...s,o2Sim:true,o2Interface:'Máscara',o2Litros:'2'},'2026-11-26','UTI').find(x=>x.heading==='PARÂMETROS VENTILATÓRIOS:').lines[0],/MÁSCARA A 2 L\/MIN/);
 const semHora=docs.montarEvolucaoP6({...s,dvaStopHora:undefined},'2026-11-26','UTI').find(x=>x.heading==='DROGAS VASOATIVAS:').lines.join();
 assert.match(semHora,/HORÁRIO NÃO INFORMADO/);assert.doesNotMatch(semHora,/15:40/);
 console.log('OK: ATB/culturas com datas, STOP com nomes/data/hora, suporte respiratório, problemas ativos na ordem e atualização idempotente sem apagar narrativa.');
+
