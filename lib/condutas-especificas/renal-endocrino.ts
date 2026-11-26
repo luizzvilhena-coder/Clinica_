@@ -43,7 +43,7 @@ const fontes = {
 const insulinaDiluicao = 'Insulina regular U-100: 50 UI em SF 0,9% q.s.p. volume final de 50 mL (1 UI/mL); bomba e linha exclusiva conforme rotina de preparo do serviço.'
 const hidroDiluicao = 'Succinato, frasco de 100 mg: reconstituir com 2 mL do diluente da bula (50 mg/mL); 50 mg = 1 mL. Injeção IV lenta: 100 mg em pelo menos 30 s, conforme produto. Infusão: SF 0,9% ou SG 5%, com concentração e estabilidade validadas para a apresentação.'
 
-export const protocolosRenalEndocrino: ProtocoloConduta[] = [
+const protocolosRenalEndocrinoBase: ProtocoloConduta[] = [
   {
     id: 'lesao-renal-aguda', titulo: 'Lesão renal aguda', categoria: 'Renal e eletrólitos', aliases: ['LRA', 'IRA', 'Insuficiência renal aguda', 'Disfunção renal no paciente crítico'],
     contexto: 'Adulto com elevação aguda da creatinina e/ou oligúria. Estadiar pela creatinina basal e pelo débito urinário.',
@@ -240,3 +240,65 @@ export const protocolosRenalEndocrino: ProtocoloConduta[] = [
     alertas: ['Recuperação da retenção de água pode acelerar correção do Na: monitorar frequentemente.', 'Crise adrenal e choque séptico podem coexistir; não encerrar investigação após corticoide.'], fontes: [fontes.adrenal, fontes.hidrocortisona], revisadoEm,
   },
 ]
+
+// Complementos após comparar apenas os trechos terapêuticos do exemplar enviado.
+// As recomendações atuais prevalecem quando há diferenças de regime no tratado.
+const tratado = (capitulo:string,paginas:string) => fonte('Tratado de Medicina Intensiva AMIB–SPCI, cap. '+capitulo+', p. '+paginas+' — referência bibliográfica do exemplar fornecido','https://amib.org.br/publicacoes-amib/tratado-de-medicina-intensiva/','2025')
+type ComplementoRenal = Partial<Pick<ProtocoloConduta,'conduta'|'medicacoes'|'alertas'|'fontes'>>
+const complementosRenais:Record<string,ComplementoRenal>={
+  'lesao-renal-aguda':{
+    conduta:['Após desobstrução urinária, vigiar diurese pós-obstrutiva e perdas de Na/K/Mg; reposição deve seguir volume, perfusão e controles, sem substituir automaticamente toda a urina por um volume fixo. Se causa intrínseca permanece incerta ou função não recupera, discutir investigação dirigida e eventual biópsia com nefrologia.'],
+    fontes:[tratado('71','843–849')],
+  },
+  hiponatremia:{
+    medicacoes:[{nome:'Desmopressina — resgate de sobrecorreção, com especialista',dose:'2 microgramas IV quando selecionada para controlar aquarese e interromper elevação excessiva do Na.',via:'IV',intervalo:'Não repetir em intervalo menor que 8 h; cada dose depende de Na e diurese.',diluicao:'Exemplo da apresentação 4 microgramas/mL: 0,5 mL = 2 microgramas; usar a apresentação parenteral e preparo da bula. Não converter a dose para spray nasal.',observacoes:'Uso fora de bula para sobrecorreção. Suspender o tratamento corretor e discutir água livre/SG 5% para relowering. Exige controle frequente de Na, balanço e diurese; pode causar retenção hídrica/queda excessiva do Na. Não é rotina em toda hiponatremia.'}],
+    alertas:['Vigiar aquarese após recuperar volemia, suspender tiazídico ou tratar deficiência de cortisol: a autocorreção pode exceder o previsto mesmo após suspender salina. Não usar desmopressina sem controle da água administrada.'],
+    fontes:[tratado('69','831–832'),fonte('ESE/ESICM/ERA — hiponatremia, seção 7.5: sobrecorreção','https://academic.oup.com/ejendo/article/170/3/G1/6668028','2014'),fontes.ddavp],
+  },
+  hipocalemia:{
+    medicacoes:[{nome:'Cloreto de potássio enteral — alternativa no paciente estável',dose:'Hipocalemia leve: 24 mmol (mEq) por dose; moderada: 24–36 mmol por dose, reduzidos conforme função renal.',via:'VO/sonda com absorção preservada e apresentação apropriada.',intervalo:'Leve: até 2–3 vezes/dia; moderada: até 3–4 vezes/dia, condicionadas a nova dosagem e perdas. Não somar automaticamente à reposição IV.',diluicao:'Exemplo de solução oral de KCl 7,5%: aproximadamente 1 mmol/mL; 24 mmol correspondem a 24 mL. Conferir rótulo e diluição enteral do produto. Não usar ampola injetável no lugar do xarope sem validação farmacêutica.',observacoes:'Administrar com/após alimentação; doses grandes causam intolerância gastrointestinal. Evitar se íleo/absorção insuficiente ou necessidade de correção imediata; não triturar comprimido de liberação modificada.'}],
+    alertas:['O tratado descreve reposições concentradas de KCl, que não devem ser extrapoladas para acesso periférico de rotina. Concentração, acesso e velocidade continuam sujeitos às barreiras de segurança indicadas acima.'],
+    fontes:[tratado('69','833'),fontes.hipoK],
+  },
+  hipercalemia:{
+    medicacoes:[{nome:'Ciclossilicato de zircônio sódico — remoção enteral adjuvante',dose:'10 g por dose na fase inicial, se selecionado e disponível.',via:'VO; via por sonda somente após confirmar compatibilidade do produto.',intervalo:'3 vezes/dia por até 48 h no esquema da bula citada; reavaliar K antes de manutenção. Paciente em hemodiálise tem regime próprio.',diluicao:'Suspender o conteúdo do sachê em aproximadamente 45 mL de água; mexer e ingerir imediatamente. Enxaguar o copo para completar a dose. Não administrar por via IV.',observacoes:'Não substitui cálcio, insulina/glicose ou diálise na emergência ameaçadora. Separar outros fármacos orais por pelo menos 2 h. Evitar em obstrução/constipação grave; vigiar edema/carga de sódio e hipocalemia.'}],
+    fontes:[tratado('69','833–834'),fonte('DailyMed — Lokelma: fase de correção, preparo e interações','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8833d6e6-33ab-4ea9-b78f-3ec30a904ef8','2024; consulta 2026')],
+  },
+  hipocalcemia:{
+    medicacoes:[{nome:'Gluconato de cálcio — infusão após resgate se hipocalcemia persiste',dose:'Referência de manutenção: 1,1–2,2 mmol de cálcio elementar/h, titulados pelo cálcio ionizado e sintomas.',via:'IV em bomba, acesso pérvio; ECG conforme gravidade.',intervalo:'Contínua até a causa ser tratada e o cálcio estabilizar; repetir cálcio ionizado para ajustar.',diluicao:'Exemplo calculado para o alvo SfE: 100 mL de gluconato 10% (10 g do sal; aproximadamente 22 mmol de Ca) + 900 mL de SF 0,9% ou SG 5% = 1.000 mL FINAIS, aproximadamente 22 mmol/L. A 50–100 mL/h fornece 1,1–2,2 mmol/h. Conferir cálcio elementar real do produto com a farmácia.',observacoes:'Não é uma segunda carga rápida. Na insuficiência renal avançada/diálise, hiperfosfatemia ou congestão, definir preparo e indicação com nefrologia. Não co-infundir com fosfato/bicarbonato; vigiar extravasamento.'}],
+    fontes:[tratado('69','834–835'),fonte('Society for Endocrinology — adendo de equivalência e manutenção do cálcio','https://pmc.ncbi.nlm.nih.gov/articles/PMC8117371/','2019')],
+  },
+  hipercalcemia:{
+    conduta:['Na hipercalcemia grave da malignidade, calcitonina pode fazer a ponte enquanto o antirreabsortivo age. Escolher bisfosfonato OU denosumabe conforme etiologia, rim, tratamento anterior e disponibilidade; não somar todos os agentes automaticamente.'],
+    medicacoes:[
+      {nome:'Calcitonina de salmão — redução rápida temporária',dose:'4 UI/kg por dose; resposta insuficiente em 1–2 dias pode justificar 8 UI/kg por dose com especialista.',via:'SC ou IM.',intervalo:'Inicialmente 12/12 h; limitar o curso a 48–72 h por taquifilaxia no contexto de hipercalcemia da malignidade.',diluicao:'Apresentação de referência 200 UI/mL, pronta para SC/IM, sem diluição. Conferir concentração; se volume >2 mL, a bula prefere IM com divisão dos locais.',observacoes:'Não usar apresentação nasal como resgate. Vigiar hipocalcemia e hipersensibilidade a salmão. Não substitui hidratação individualizada nem antirreabsortivo quando indicado.'},
+      {nome:'Pamidronato — alternativa ao zoledrônico em indicação oncológica',dose:'60–90 mg; na hipercalcemia grave da malignidade, referência de bula 90 mg.',via:'IV em linha exclusiva.',intervalo:'Dose única em 2–24 h; infusão mais longa pode reduzir toxicidade renal. Não repetir antes de 7 dias e nova avaliação.',diluicao:'Bula citada para hipercalcemia: dose de 60–90 mg em 1.000 mL de SF 0,9%, SF 0,45% ou SG 5%. Conferir volume final real e apresentação; não usar Ringer ou solução com cálcio.',observacoes:'Alternativa, não associação rotineira a outro bisfosfonato. O volume pode ser inadequado no congesto; nesse caso rever escolha/preparo com farmácia e especialista. Verificar creatinina antes e suspender se deterioração renal.'},
+      {nome:'Denosumabe — opção especializada na hipercalcemia da malignidade',dose:'120 mg.',via:'SC, nunca IV ou IM.',intervalo:'Dias 1, 8 e 15 do primeiro mês; depois a cada 4 semanas, segundo resposta e indicação especializada.',diluicao:'Xgeva de referência: 120 mg/1,7 mL (70 mg/mL), pronto para SC; não diluir nem trocar por seringa de 60 mg para osteoporose.',observacoes:'Bula inclui malignidade refratária a bisfosfonato; diretriz também o admite como opção inicial especializada. DRC avançada/diálise elevam muito o risco de hipocalcemia; avaliar vitamina D, Ca/Mg/P e risco de osteonecrose de mandíbula. Não é resgate imediato de qualquer hipercalcemia.'},
+    ],
+    fontes:[tratado('69','835'),fonte('Endocrine Society — tratamento da hipercalcemia da malignidade','https://academic.oup.com/jcem/article/108/3/507/6916871','2023'),fonte('DailyMed — calcitonina de salmão injetável','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=26f19d56-44fd-dc7a-46e8-afaaaba5734f','2025'),fonte('DailyMed — pamidronato: hipercalcemia e diluição específica','https://dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=c2ca033e-fa5f-4141-b702-11f8b4303da1&type=display','consulta 2026'),fonte('DailyMed — Xgeva: hipercalcemia e administração','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=628f0998-1206-4001-aeee-18133aa9f3bf','2026')],
+  },
+  'crise-tireotoxica':{
+    conduta:['Se refratária ao tratamento máximo ou tionamidas contraindicadas, discutir troca plasmática como ponte e tireoidectomia urgente com centro experiente. Lítio tem risco de toxicidade e não deve ser alternativa automática na UTI.'],
+    medicacoes:[
+      {nome:'Esmolol — alternativa titulável ao propranolol, se hemodinamicamente elegível',dose:'Carga opcional de 500 microgramas/kg em 1 min; depois 50 microgramas/kg/min, ajustando até 200 microgramas/kg/min.',via:'IV em bomba.',intervalo:'Contínuo; ajustar em intervalos de pelo menos 4 min, conforme FC/perfusão.',diluicao:'Apresentação pronta 2.500 mg/250 mL = 10 mg/mL, sem diluição adicional. Conferir se o produto é bolsa pronta ou concentrado antes de preparar.',observacoes:'Uso por consenso na crise tireotóxica. Omitir carga se risco de hipotensão conforme especialista. Choque cardiogênico, IC descompensada, BAV e bradicardia são contraindicações da bula: meia-vida curta não torna seguro bloquear resposta compensatória no choque.'},
+      {nome:'Colestiramina — adjuvante na tireotoxicose grave/refratária',dose:'4 g de resina por dose.',via:'VO; sonda somente após validação de preparo/permeabilidade.',intervalo:'8/8 h no consenso conjunto de 2026; curso e retirada conforme controle hormonal.',diluicao:'Suspender a dose em aproximadamente 60–180 mL de água/bebida não gaseificada conforme bula; nunca administrar pó seco. Peso total do sachê pode ser maior que os 4 g de resina ativa.',observacoes:'Uso fora de bula; não substitui tionamida/iodeto/corticoide. Administrar outros medicamentos pelo menos 1 h antes ou 4–6 h depois; vigiar constipação/íleo e interferência na absorção dos próprios antitireóideos.'},
+    ],
+    alertas:['O tratado cita colestiramina 4 g 4 vezes/dia; o regime complementar aqui segue o consenso de 2026 (3 vezes/dia). Não acumular os dois esquemas.'],
+    fontes:[tratado('82','951–953'),fonte('DailyMed — esmolol, apresentação pronta e contraindicações','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=01ad7942-99c3-40ee-9cfb-272fb6c44e2b','2026'),fonte('DailyMed — colestiramina: suspensão e separação de outros fármacos','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=06261db5-1435-4b91-8b54-71bfcfb1368c','2025')],
+  },
+  'coma-mixedematoso':{
+    medicacoes:[{nome:'Liotironina (T3) — resgate selecionado associado à T4',dose:'2,5–10 microgramas por dose; usar a menor dose em idoso/cardiopatia. Não iniciar carga alta automaticamente.',via:'IV, somente se formulação apropriada estiver disponível.',intervalo:'8/8 h, com endocrinologia; considerar sobretudo se resposta insuficiente após aproximadamente 24 h de levotiroxina.',diluicao:'Exemplo de solução IV pronta 10 microgramas/1 mL: retirar 0,25–1 mL para 2,5–10 microgramas. Preparo/administração devem seguir a apresentação adquirida; comprimidos não servem para preparo IV.',observacoes:'Opção controversa, não rotina nem substituto da T4. O esquema cauteloso é do consenso de 2026 e difere da carga maior da bula antiga; excesso pode causar isquemia/arrítmias fatais. Ajustar por evolução e T3/T4, não por TSH isolado.'}],
+    alertas:['O livro descreve associação inicial de T3/T4; o consenso de 2026 permite estratégia inicial só com T4 e reserva T3 à resposta insatisfatória. Não tratar síndrome do eutireoidiano doente com este esquema.'],
+    fontes:[tratado('82','949'),fonte('DailyMed — liotironina IV: apresentação e risco cardiovascular','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a8b39730-de19-497d-bde8-6594aa528403','2023')],
+  },
+  'cetoacidose-diabetica':{
+    conduta:['Antes de suspender insulina IV, confirmar β-hidroxibutirato <0,6 mmol/L e pH venoso ≥7,3 OU bicarbonato ≥18 mmol/L; idealmente glicemia <200 mg/dL. Planejar insulina basal/bolus SC com sobreposição de 1–2 h para evitar recidiva.'],
+    alertas:['O capítulo de glicose descreve abordagens históricas; manter o limiar atual de K >3,5 mmol/L para início da insulina, a redução para 0,05 UI/kg/h com glicose <250 mg/dL e critérios de resolução do consenso de 2024 já adotados nesta entrada.'],
+    fontes:[tratado('81','944–946')],
+  },
+}
+
+export const protocolosRenalEndocrino:ProtocoloConduta[]=protocolosRenalEndocrinoBase.map(p=>{
+  const c=complementosRenais[p.id]
+  return c?{...p,conduta:[...p.conduta,...(c.conduta||[])],medicacoes:[...p.medicacoes,...(c.medicacoes||[])],alertas:[...p.alertas,...(c.alertas||[])],fontes:[...p.fontes,...(c.fontes||[])]}:p
+})
