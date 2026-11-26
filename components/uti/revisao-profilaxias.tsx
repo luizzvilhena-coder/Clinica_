@@ -1,0 +1,56 @@
+'use client'
+import type {LeitoState} from '@/lib/uti'
+import {CAPRINI,PADUA,criteriosLamg,revisarLamg,revisarTev,selecionarCriterioTev} from '@/lib/revisao-profilaxias'
+import {Checkbox,Field,SelectInput,TextArea} from './form'
+export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;hoje:string}){
+ const dados=s.revisoesProfilaxiasP6?.[hoje]||{}
+ const modelo=dados.tevModelo||'padua',lista=modelo==='caprini'?CAPRINI:PADUA
+ const campoCriterios=modelo==='caprini'?'tevCaprini':'tevPadua'
+ const ids=(dados[campoCriterios]||'').split('|').filter(Boolean)
+ const dado=(k:string,v:string)=>update(atual=>({...atual,revisoesProfilaxiasP6:{...atual.revisoesProfilaxiasP6,[hoje]:{...atual.revisoesProfilaxiasP6?.[hoje],[k]:v,...(k==='conclusao'?{conclusaoRevisar:''}:atual.revisoesProfilaxiasP6?.[hoje]?.conclusao?{conclusaoRevisar:'sim'}:{}),...(k.startsWith('tev')&&k!=='tevRevisado'?{tevRevisado:''}:{}),...(k.startsWith('lamg')&&k!=='lamgRevisada'?{lamgRevisada:''}:{})}}}))
+ const lamg=revisarLamg(dados),tev=revisarTev(dados)
+ const escolha=(label:string,k:string,options:string[])=><Field label={label}><SelectInput placeholder="Selecionar" value={dados[k]||''} onChange={v=>dado(k,v)} options={options}/></Field>
+ const idade=parseFloat(s.idade)
+ if(Number.isFinite(idade)&&idade<18)return <p>Revisão de profilaxias por estas diretrizes disponível para adultos. Na pediatria, utilizar protocolo específico.</p>
+ return <details><summary>Revisão de profilaxias</summary><div className="space-y-2 p-2">
+ <p>Adultos · avaliação de {hoje.split('-').reverse().join('/')} · critérios e conclusões guardados nesta data.</p>
+ <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-2">
+ <section className="min-w-0 space-y-2 rounded border p-2" aria-label="Revisão LAMG">
+ <h3 className="font-bold">LAMG — proteção da mucosa gástrica</h3>
+ {criteriosLamg.map(([k,label])=><Checkbox key={k} checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox>)}
+ {escolha('Sangramento digestivo ativo','lamgSangramento',['Não','Sim','Não avaliado'])}
+ {escolha('Outra indicação de supressão ácida (ex.: úlcera / esofagite)','lamgOutraIndicacao',['Não','Sim','Não avaliada'])}
+ {escolha('Nutrição enteral em curso','lamgEnteral',['Não','Sim','Não avaliada'])}
+ <p>VM isolada não confirma indicação. Nutrição enteral não exclui profilaxia se houver fator de risco.</p>
+ <Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox>
+ <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div>
+ </section>
+ <section className="min-w-0 space-y-2 rounded border p-2" aria-label="Revisão TEV">
+ <h3 className="font-bold">TEV — risco e indicação</h3>
+ <Field label="Modelo de risco"><SelectInput value={modelo} onChange={v=>dado('tevModelo',v)} options={[{value:'padua',label:'Pádua — clínicos'},{value:'caprini',label:'Caprini 2005 — cirúrgicos'}]}/></Field>
+ <Field label="Contexto assistencial"><SelectInput placeholder="Selecionar" value={dados.tevContexto||''} onChange={v=>dado('tevContexto',v)} options={[{value:'clinico',label:'Paciente clínico fora da UTI'},{value:'uti',label:'Paciente clínico crítico / UTI / sepse'},{value:'cirurgico',label:'Cirurgia geral / abdominopélvica'},{value:'especial',label:'Ortopedia, neurocirurgia, trauma, AVC ou outra cirurgia'}]}/></Field>
+ <details><summary>Marcar critérios — {modelo==='caprini'?'Caprini':'Pádua'}: {tev.pontos} pontos</summary><div className="mt-2 space-y-1">{lista.map(c=><Checkbox key={c.id} checked={ids.includes(c.id)} onChange={v=>dado(campoCriterios,selecionarCriterioTev(modelo,ids,c.id,v).join('|'))}>{c.label} (+{c.pontos})</Checkbox>)}</div></details>
+ <output className="block rounded border p-2">{modelo==='caprini'?'Caprini':'Pádua'}: <b>{tev.pontos} pontos · {tev.risco}</b></output>
+ {escolha('Sangramento ativo ou risco hemorrágico inaceitável','tevSangramento',['Não','Sim','Não avaliado'])}
+ {escolha('Anticoagulação terapêutica em curso','tevTerapeutica',['Não','Sim','Não avaliada'])}
+ {escolha('Contraindicação a heparinas / história de HIT','tevContraHeparina',['Não','Sim','Não avaliada'])}
+ {escolha('Disfunção renal relevante para agente/dose','tevDisfuncaoRenal',['Não','Sim','Não avaliada'])}
+ <Checkbox checked={dados.tevRevisado==='sim'} onChange={v=>dado('tevRevisado',v?'sim':'')}>Revisei riscos e contraindicações para paciente adulto nesta data</Checkbox>
+ <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{tev.titulo}</b><p>{tev.texto}</p></div>
+ <p>Idade, tipo de cirurgia e graus de imobilidade não são somados entre si dentro da mesma categoria. Conferir função renal, plaquetas, peso e procedimentos antes de definir fármaco, dose e horário.</p>
+ </section>
+ </div>
+ <button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)}>Registrar conclusões da revisão</button>
+ {dados.conclusaoRevisar==='sim'&&<p role="status">Critérios alterados após a conclusão registrada: revise e registre uma nova conclusão.</p>}
+ <Field label="Conclusões / plano de profilaxias"><TextArea value={dados.conclusao||''} onChange={v=>dado('conclusao',v)}/></Field>
+ <details><summary>Referências e escopo</summary><p>Conferidas em 26/11/2026. Pádua original; Caprini 2005 (tabela CHEST 2012), com cortes de conduta para cirurgia geral/abdominopélvica. Modelos não intercambiáveis.</p>
+ <ul className="list-disc pl-5">
+ <li><a className="underline" href="https://sccm.org/clinical-resources/guidelines/guidelines/sccm-ashp-guideline-prevention-of-ugib" target="_blank" rel="noreferrer">SCCM/ASHP 2024 — LAMG</a></li>
+ <li><a className="underline" href="https://www.hematology.org/resources/clinical-practice-guidelines/venous-thromboembolism-guidelines/prophylaxis-for-medical-patients" target="_blank" rel="noreferrer">ASH 2018 — pacientes clínicos e críticos</a></li>
+ <li><a className="underline" href="https://doi.org/10.1111/j.1538-7836.2010.04044.x" target="_blank" rel="noreferrer">Pádua — Barbar et al., 2010</a></li>
+ <li><a className="underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3278061/" target="_blank" rel="noreferrer">CHEST/ACCP 2012 — Caprini e cirurgia não ortopédica</a></li>
+ <li><a className="underline" href="https://sccm.org/clinical-resources/guidelines/guidelines/surviving-sepsis-campaign-international-guidelines-for-management-of-sepsis-and-septic-shock-2026" target="_blank" rel="noreferrer">SSC 2026 — sepse e profilaxia de TEV</a></li>
+ </ul></details>
+ </div></details>
+}
+

@@ -29,7 +29,7 @@ open(menu);open(deep);menu.open=false;helper.sincronizarAcordeaoBundle(root,menu
 outside.open=true;helper.sincronizarAcordeaoBundle(root,outside);assert.equal(diet.open,true,'outside event cannot close bundle');
 console.log('OK: accordion across wrappers, all depths, manual close, reopen and isolation.');
 // Hydration: independent results, no invented measured zeros, explicit shortcuts and persistence.
-const fluidUI=load('components/uti/revisao-fluidos.tsx',k=>k==='@/lib/revisao-fluidos'?fluidos:k==='./form'?form:require(k));
+const fluidUI=load('components/uti/revisao-fluidos.tsx',k=>k==='@/lib/revisao-fluidos'?fluidos:k==='./form'?form:k==='./calculadora-insensiveis'?{CalculadoraInsensiveis:()=>null}:require(k));
 let patient={peso:'65',p6Integracoes:{diureseMl:'300',diureseHoras:'12'}},dados={};
 const renderFluid=()=>fluidUI.RevisaoFluidos({s:patient,dados,dado:(k,v)=>{dados={...dados,[k]:v}},onPeso:peso=>{patient={...patient,peso}},hoje:'2026-11-23'});
 let tree=renderFluid(),steps=childDetails(tree);assert.equal(steps.length,4);assert.ok(steps.every(n=>n.props.open!==true),'all hydration steps start closed');assert.match(text(tree),/outras perdas medidas em mL/);
@@ -51,7 +51,7 @@ console.log('OK: hydration steps, imported urine/period, exact pending fields, e
 // Initial insulin conversion stays visible without pretending the clinical indication is complete.
 const fake=()=>null,icons=new Proxy({},{get:()=>fake}),therapy={Terapias:fake,ProfilaxiasAtb:fake},integrations={IntegracoesP6:fake,IconeDispositivo:fake};
 const protoPlaceholder=()=>null;
-const bundleEffects=[];const bundleUI=load('components/uti/sections/bundle-uti.tsx',k=>k==='react'?{...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:fn=>{bundleEffects.push(fn)}}:k==='@/lib/bundle-uti'?helper:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k.includes('/form')?form:k==='lucide-react'?icons:k.endsWith('/terapias')?therapy:k.endsWith('/integracoes-p6')?integrations:k.endsWith('/revisao-fluidos')?{RevisaoFluidos:fake}:k.endsWith('/protocolo-glicemico')?{ProtocoloGlicemico:protoPlaceholder}:k.endsWith('/cam-icu')?{CamIcu:fake}:require(k));
+const bundleEffects=[];const bundleUI=load('components/uti/sections/bundle-uti.tsx',k=>k==='react'?{...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:fn=>{bundleEffects.push(fn)}}:k==='@/lib/bundle-uti'?helper:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k.includes('/form')?form:k==='lucide-react'?icons:k.endsWith('/terapias')?therapy:k.endsWith('/integracoes-p6')?integrations:k.endsWith('/revisao-fluidos')?{RevisaoFluidos:fake}:k.endsWith('/revisao-dieta')?{RevisaoDieta:fake}:k.endsWith('/protocolo-glicemico')?{ProtocoloGlicemico:protoPlaceholder}:k.endsWith('/cam-icu')?{CamIcu:fake}:require(k));
 const stamp=new Date(Date.now()-60000).toLocaleString('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(' ','T'),[date,time]=stamp.split('T');
 let state={nomeCompleto:'Paciente sintético',prontuario:'TESTE',peso:'65',sedo:{},atbs:[],camIcu:[],p6Integracoes:{},p6ControlesHistorico:[{data:date,criadoEm:1,glicemiaAfericoes:[{valor:'220',hora:time}]}]};
 const renderBundle=()=>bundleUI.BundleUti({s:state,set:v=>{state={...state,...v}},update:fn=>{state=fn(state)},hoje:date,turno:'Diurno',setor:'UTI',numero:1,expandido:true,onExpandir:()=>{}});
@@ -77,7 +77,7 @@ global.HTMLDetailsElement=previous;global.document=prevDoc;global.window=prevWin
 console.log('OK: visible arithmetic, clinical checks, explicit handoff, stale draft rejection, glucose step structure and closed assessments.');
 // Following a first measurement, the old imported value must not become the next hourly reading.
 const values=[];let cursor=0;const hooks={...React,useEffect:()=>{},useState:init=>{const i=cursor++;if(!(i in values))values[i]=typeof init==='function'?init():init;return[values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v}]}};
-const protoUI=load('components/uti/protocolo-glicemico.tsx',k=>k==='react'?hooks:k==='react-dom'?{createPortal:v=>v}:k==='@/lib/protocolo-glicemico'?glicemico:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k==='./form'?form:require(k));
+const protoUI=load('components/uti/protocolo-glicemico.tsx',k=>k==='react'?hooks:k==='react-dom'?{createPortal:v=>v}:k==='@/lib/protocolo-glicemico'?glicemico:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k==='./form'?form:k==='./calculadora-insensiveis'?{CalculadoraInsensiveis:()=>null}:require(k));
 let pState={nomeCompleto:'Paciente sintético',prontuario:'TESTE'};
 const renderProto=extra=>{cursor=0;return protoUI.ProtocoloGlicemico({s:pState,update:fn=>{pState=fn(pState)},profissional:'Teste',glicemiaInicial:'220',horarioInicial:stamp,vazaoInicial:'6.5',...extra})};
 const aria=(tree,label)=>{const node=walk(tree,n=>n.props?.['aria-label']===label);assert.ok(node,label);return node};

@@ -1,4 +1,5 @@
 import {FaixaVazao} from '../faixa-vazao'
+import {RevisaoProfilaxias} from '../revisao-profilaxias'
 import {atualizarStopInfusao} from '@/lib/stop-infusao'
 import {PreparoMedicacao} from '../preparo-medicacao'
 import {aplicarPadraoSeguro,referenciaSedo,referenciaDva,unidadeDoseDva,doseSedo} from '@/lib/preparos-infusao'
@@ -396,22 +397,6 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   )
 }
 
-const PADUA_CRITERIOS: readonly [string,number][] = [
-  ['Câncer ativo',3],['TEV prévio (exceto trombose superficial)',3],['Mobilidade reduzida por ≥ 3 dias',3],['Trombofilia conhecida',3],
-  ['Trauma ou cirurgia recente (≤ 1 mês)',2],['Idade ≥ 70 anos',1],['Insuficiência cardíaca ou respiratória',1],
-  ['Infarto agudo do miocárdio ou AVC isquêmico',1],['Infecção aguda ou doença reumatológica',1],['Obesidade (IMC ≥ 30)',1],['Tratamento hormonal em curso',1],
-]
-function EscorePadua() {
-  const [selecionados,setSelecionados]=useState<number[]>([])
-  const pontos=PADUA_CRITERIOS.reduce((soma,[,peso],i)=>soma+(selecionados.includes(i)?peso:0),0)
-  return <details className="rounded-md border border-border bg-card p-2 text-xs">
-    <summary className="cursor-pointer font-semibold">Escore de Pádua — toque para calcular</summary>
-    <div className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">{PADUA_CRITERIOS.map(([criterio,peso],i)=><label key={criterio} className="flex cursor-pointer items-start gap-2 rounded border p-2"><input type="checkbox" checked={selecionados.includes(i)} onChange={e=>setSelecionados(v=>e.target.checked?[...v,i]:v.filter(x=>x!==i))}/><span>{criterio} (+{peso})</span></label>)}</div>
-    <div className="mt-2 rounded bg-muted p-2 font-semibold">Pádua: {pontos} pontos — {pontos>=4?'Alto risco (≥4): considerar profilaxia farmacológica se não houver contraindicações.':'Baixo risco (<4): profilaxia farmacológica geralmente não indicada apenas pelo escore.'}</div>
-    <p className="mt-1 text-muted-foreground">Avaliar sangramento, plaquetas e contraindicações. Aplicável a pacientes clínicos hospitalizados; não substitui avaliação individual.</p>
-  </details>
-}
-
 export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtivo = false }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'|'atb';bundleAtivo?:boolean}) {
   const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
@@ -433,6 +418,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
       </div></details>
 
       </div>
+      <RevisaoProfilaxias s={s} update={update} hoje={hoje}/>
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border border-sky-200 bg-sky-50 p-2 dark:border-sky-900 dark:bg-sky-950/25">

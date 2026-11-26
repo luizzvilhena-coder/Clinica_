@@ -160,6 +160,7 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
 
 export type LeitoState = {
+  revisoesProfilaxiasP6?: Record<string,Record<string,string>>
   datasUltimaAlteracaoTopicosP6?: {laboratorio?:string;vitais?:string}
   perfilPacienteP6?: {categoria:'instavel'|'observacao'|'estavel';ordem?:number}
   bundleUtiP6?: BundleUtiP6
@@ -205,7 +206,7 @@ export type LeitoState = {
   pendenciasAjustesP6?:Record<string,{texto:string;excluida?:boolean}>;
   p6Pendencias?:Array<{id:string;nome:string;detalhe:string;prazo:string;status:string}>;
   condutasEditadas?:Record<string,string>;
-  p6Integracoes?: { acessoHd?:string; hdData?:string; hdStatus?:string; evacData?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;viaAereaPosTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
+  p6Integracoes?: { revisaoSedacao?:string; acessoHd?:string; hdData?:string; hdStatus?:string; evacData?:string; dispositivos?: Array<{id:string;nome:string;data:string;local:string;debito:string;aspecto:string;revisao:string;justificativa:string;retirado?:string}>; viaUrinaria?:string;padraoUrinario?:string;aspectoUrinario?:string;diureseMl?:string;diureseHoras?:string;choque?:string;metaPam?:string;lactatoAnterior?:string;extremidades?:string;reavaliarPerfusao?:string;rassMeta?:string;indicacaoProfunda?:string;despertar?:string;tre?:string;resultadoTre?:string;viaAereaPosTre?:string;atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
   desfecho: Desfecho
   diag: string
   cid?: string

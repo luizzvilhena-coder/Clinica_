@@ -1,4 +1,68 @@
 const n=(s:string)=>s.trim()!==''&&/^\d+(?:[.,]\d+)?$/.test(s.trim())?Number(s.replace(',','.')):NaN
+
+
+// Estimativa operacional de perdas não medidas, não uma dose de reposição.
+// NCBI Bookshelf NBK544219 (2025): 10 mL/kg/d + 1 mL/kg/d/°C acima de 37.
+// Ajuste térmico proporcional às horas informadas; sudorese visível é separada.
+export function estimarPerdasInsensiveis(d:Record<string,string>,peso:string){
+ const p=n(peso),h=n(d.fluidosHoras||''),base=n(d.piBaseKgDia??'10')
+ const faltam:string[]=[]
+ if(!(Number.isFinite(p)&&p>0))faltam.push('peso maior que zero e finito')
+ if(!(h>0&&h<=168))faltam.push('período válido')
+ if(!(base>=0&&base<=30))faltam.push('estimativa basal entre 0 e 30 mL/kg/dia')
+ let febre=0,suor=0
+ if(d.piFebre==='sim'){
+  const temp=n(d.piTemperatura||''),horas=n(d.piHorasFebre||''),fator=n(d.piFatorFebre??'1')
+  if(!(temp>=35&&temp<=43))faltam.push('temperatura entre 35 e 43 °C')
+  if(!(horas>=0&&horas<=h))faltam.push('horas de febre dentro do período')
+  if(!(fator>=0&&fator<=5))faltam.push('fator térmico entre 0 e 5')
+  febre=p*Math.max(0,temp-37)*fator*horas/24
+ }
+ if(d.piSudorese==='sim'){
+  const taxa=n(d.piSuorMlHora||''),horas=n(d.piHorasSuor||'')
+  if(!Number.isFinite(taxa))faltam.push('taxa estimada de sudorese em mL/h')
+  if(!(horas>=0&&horas<=h))faltam.push('horas de sudorese dentro do período')
+  if(!['sim','nao'].includes(d.piSuorJaContado))faltam.push('confirmar se a sudorese já foi contada nas outras perdas')
+  if(d.piSuorJaContado!=='sim')suor=taxa*horas
+ }
+ if(faltam.length)return {faltam,basal:null,febre:null,sudorese:null,total:null,metodo:''}
+ const basal=p*base*h/24,total=basal+febre+suor
+ const metodo=base+' mL/kg/dia × '+p+' kg × '+h+'/24 h; adicional térmico '+febre.toFixed(0)+' mL; sudorese não contabilizada '+suor.toFixed(0)+' mL'
+ return {faltam,basal,febre,sudorese:suor,total,metodo}
+}
+export function aplicarPerdasInsensiveis(d:Record<string,string>,peso:string){
+ if(d.fluidosInsensiveisModo!=='calculado')return d
+ const e=estimarPerdasInsensiveis(d,peso)
+ return {...d,fluidosInsensiveis:e.total===null?'':String(e.total),fluidosMetodo:e.metodo}
+}
+export const criteriosTrs=[
+ ['trsHipercalemia','Hipercalemia ameaçadora / refratária ao tratamento clínico'],
+ ['trsAcidose','Acidose metabólica grave / refratária ao tratamento clínico'],
+ ['trsUremia','Complicação urêmica: encefalopatia, pericardite ou sangramento atribuível'],
+ ['trsSobrecarga','Sobrecarga / edema pulmonar refratário ao tratamento clínico'],
+] as const
+export function avaliarSuporteRenal(d:Record<string,string>,peso:string,alertaRenal=false){
+ const r=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),peso)
+ const presentes=criteriosTrs.filter(([k])=>d[k]==='Sim').map(([,label])=>label)
+ if(presentes.length)return {urgencia:'imediata',titulo:'Discutir TRS imediatamente',texto:'Há complicação potencialmente indicativa de TRS: '+presentes.join('; ')+'. Acionar nefrologia/intensivista para início oportuno conforme avaliação, resposta ao tratamento e objetivos de cuidado.'}
+ if(d.fluidosRenal==='Terapia renal substitutiva')return {urgencia:'acompanhamento',titulo:'Paciente já em TRS',texto:'Revisar modalidade, meta de ultrafiltração, perfusão e eletrólitos com a equipe responsável.'}
+ const oliguria=r.diureseKgHora!==null&&r.diureseKgHora<.5&&n(d.fluidosHoras||'')>=6
+ if(alertaRenal||oliguria||d.fluidosRenal==='Disfunção renal'||d.fluidosCongestao==='Sinais de congestão'&&d.fluidosDiureticoResposta==='Insuficiente')
+  return {urgencia:'prioritaria',titulo:'Solicitar avaliação da nefrologia / discutir em até 24 h',texto:'Há oligúria persistente, piora renal ou dificuldade de controle de volume. Rever causas reversíveis, tendência renal e resposta terapêutica. Creatinina, ureia e balanço isolados não definem início de TRS.'}
+ const incompletos=criteriosTrs.some(([k])=>!['Sim','Não'].includes(d[k]))
+ return {urgencia:incompletos?'pendente':'acompanhamento',titulo:incompletos?'Completar avaliação de indicação de TRS':'Sem indicação urgente de TRS identificada nesta revisão',texto:incompletos?'Marque a presença ou ausência das complicações abaixo. Não é possível excluir indicação com campos pendentes.':'Manter vigilância clínica e laboratorial. Reavaliar prontamente se houver hipercalemia, acidose, complicações urêmicas ou sobrecarga refratárias.'}
+}
+export function sugerirAlvoManutencao(d:Record<string,string>,peso:string,alertaRenal=false){
+ const r=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),peso)
+ const renal=avaliarSuporteRenal(d,peso,alertaRenal)
+ if(renal.urgencia==='imediata'||d.fluidosRenal==='Disfunção renal'||d.fluidosRenal==='Terapia renal substitutiva'||alertaRenal||r.diureseKgHora!==null&&r.diureseKgHora<.5||d.fluidosCongestao==='Sinais de congestão'||d.fluidosEdemaPulmonar==='Sim'||d.fluidosPerfusao==='Comprometida'||d.fluidosFase==='Expansão necessária / DVA em escalada'||d.fluidosCasoComplexo==='Sim')
+  return {alvo:null,faixa:'Individualizar',texto:'O cenário exige avaliação hemodinâmica/renal; não selecionar 20, 25 ou 30 mL/kg/dia apenas pelo balanço. Reduzir aportes dispensáveis se congesto e definir a estratégia à beira-leito.'}
+ if(!(Number.isFinite(n(d.fluidosPesoCalculo??peso))&&n(d.fluidosPesoCalculo??peso)>0)||r.balanco===null||r.diureseKgHora===null||d.fluidosInsensiveisModo==='calculado'&&estimarPerdasInsensiveis(d,peso).total===null||renal.urgencia==='pendente'||d.fluidosPerfusao!=='Adequada'||d.fluidosCongestao!=='Sem sinais identificados'||d.fluidosFase!=='Estabilizado / sem necessidade de expansão'||!['Sem disfunção identificada','Doença renal crônica estável'].includes(d.fluidosRenal)||d.fluidosEletrolitos!=='Sem alteração relevante'||d.fluidosCasoComplexo!=='Não')
+  return {alvo:null,faixa:'Completar avaliação',texto:'Completar balanço, diurese, estimativa selecionada, perfusão, congestão, fase hemodinâmica, função renal, eletrólitos e situações complexas antes de sugerir manutenção.'}
+ const reduzir=d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
+ return {alvo:reduzir?20:25,faixa:reduzir?'20–25 mL/kg/dia':'25–30 mL/kg/dia',texto:reduzir?'Referência inicial menor para idoso/frágil, insuficiência cardíaca/renal estável ou risco de realimentação: considerar 20 mL/kg/dia e titular na faixa de 20–25.':'Para manutenção simples em paciente estável, considerar 25 mL/kg/dia como referência inicial; titular entre 25–30 conforme avaliação e perdas. Não corresponde a bolus de expansão.'}
+}
+
 export function calcularRevisaoFluidos(d:Record<string,string>,peso:string){
  const horas=n(d.fluidosHoras||''),p=n(peso),du=n(d.fluidosDiurese||''),entradas=n(d.fluidosEntradas||''),outras=n(d.fluidosOutrasPerdas||''),ins=n(d.fluidosInsensiveis||'')
  const periodo=horas>0&&horas<=168
