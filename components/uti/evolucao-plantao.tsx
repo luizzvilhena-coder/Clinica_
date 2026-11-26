@@ -50,7 +50,7 @@ function tendency(value?: string) {
   return (map[text] || text || 'NÃO INFORMADO').toUpperCase()
 }
 
-function respiratoryText(s: LeitoState) {
+export function respiratoryText(s: LeitoState) {
   if (!s.o2Sim) return s.o2Interface === 'tqt' ? 'EM TRAQUEOSTOMIA, EM AR AMBIENTE' : 'EUPNEICO(A) EM AR AMBIENTE'
 
   const interfaceName = String(s.o2Interface || '').toLowerCase()

@@ -1,0 +1,45 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
+function load(file,imports={}){
+ const exports={};
+ new Function('exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(exports,p=>imports[p]||{});
+ return exports;
+}
+const escala=load('lib/escala-neurologica.ts');
+const gaso=load('lib/gasometria.ts');
+const labs=load('lib/lab-history.ts',{'./gasometria':gaso});
+const profilaxias=load('lib/profilaxias-prescricao.ts');
+const uti=load('lib/uti.ts',{'@/lib/lab-history':labs,'./preparos-infusao':{padraoInfusao:()=>({})},'./escala-neurologica':escala,'./profilaxias-prescricao':profilaxias});
+const stop=load('lib/stop-infusao.ts',{'./uti':uti});
+const evo=load('components/uti/evolucao-plantao.tsx',{'@/lib/uti':uti,'@/lib/lab-history':labs,'@/lib/escala-neurologica':escala});
+const docs=load('components/uti/documentos-evolucao-p6.tsx',{'@/lib/uti':uti,'./evolucao-plantao':evo,'@/lib/stop-infusao':stop,'./pendencias-alertas-p6':{pendenciasVisiveisP6:()=>[]}});
+const resumo=load('components/uti/evolucao-completa-resumo.tsx',{'./documentos-evolucao-p6':docs,'./evolucao-plantao':evo});
+let s={...uti.createLeito(),nomeCompleto:'PACIENTE DE TESTE',atbSim:true,atbs:[{nome:'Meropenem',data:'2026-11-20',conc:'',vazao:''}],atbPrevSim:true,atbsPrev:[{nome:'Ceftriaxona',data:'2026-11-16',fim:'2026-11-19',conc:'',vazao:''}],culturas:{Hemocultura:{on:true,data:'2026-11-21',detalhe:'E. coli',resultadoData:'2026-11-23',sensibilidade:'Sensível a meropenem'}},o2Sim:true,o2Interface:'iot',vmModo:'PCV',vmAcoplado:true,vmParametrosP6:{fio2:'40',peep:'8',pressaoInspiratoria:'18'},p6Problemas:[{id:'ativo',nome:'Problema registrado',detalhe:'Em investigação',status:'Ativo'},{id:'resolvido',nome:'Problema resolvido',detalhe:'',status:'Resolvido'}],probOverride:{febre:true},dvaSim:true,dva:{noradrenalina:{on:true,conc:'',vazao:''}},sedoSim:true,sedo:{propofol:{on:true,conc:'',vazao:''}}};
+s=stop.atualizarStopInfusao(s,'dva',true,'2026-11-25','15:40');
+s=stop.atualizarStopInfusao(s,'sedo',true,'2026-11-25','16:10');
+assert.equal(s.dvaSim,false);assert.equal(s.sedoSim,false);assert.equal(s.dva.noradrenalina.on,false);assert.equal(s.sedo.propofol.on,false);
+assert.deepEqual(s.dvaStopDrogas,['Noradrenalina']);assert.deepEqual(s.sedoStopDrogas,['Propofol']);
+const secoes=docs.montarEvolucaoP6(s,'2026-11-26','UTI','NARRATIVA MANUAL');
+const sec=t=>secoes.find(x=>x.heading===t)?.lines.join('\n')||'';
+assert.match(sec('ANTIBIÓTICOS ATUAIS:'),/MEROPENEM.*20\/11\/2026/);
+assert.match(sec('ANTIBIÓTICOS PRÉVIOS:'),/CEFTRIAXONA.*16\/11\/2026.*19\/11\/2026/);
+assert.match(sec('CULTURAS:'),/HEMOCULTURA.*21\/11\/2026.*23\/11\/2026.*E. COLI/);
+assert.match(sec('DROGAS VASOATIVAS:'),/STOP NORADRENALINA.*25\/11\/2026.*15:40/);
+assert.match(sec('SEDAÇÃO:'),/STOP PROPOFOL.*25\/11\/2026.*16:10/);
+assert.match(sec('PARÂMETROS VENTILATÓRIOS:'),/VM.*PCV.*FIO2 40 %.*PEEP 8/);
+const nomes=secoes.map(x=>x.heading);
+assert.equal(nomes.indexOf('PARÂMETROS VENTILATÓRIOS:'),nomes.indexOf('PROFILAXIAS:')+1);
+assert.equal(nomes.indexOf('PROBLEMAS ATIVOS:'),nomes.indexOf('AVALIAÇÕES DE ESPECIALISTAS:')+1);
+assert.match(sec('PROBLEMAS ATIVOS:'),/FEBRE/);assert.match(sec('PROBLEMAS ATIVOS:'),/PROBLEMA REGISTRADO.*EM INVESTIGAÇÃO/);assert.doesNotMatch(sec('PROBLEMAS ATIVOS:'),/PROBLEMA RESOLVIDO/);
+const antigo='# NOME COMPLETO:\nPACIENTE DE TESTE\n\n# EVOLUÇÃO:\n- NARRATIVA REVISADA MANUALMENTE\n\n# PROFILAXIAS:\n- TEXTO REVISTO\n\n# AVALIAÇÕES DE ESPECIALISTAS:\n- PARECER MANUAL\n\n# CONDUTA:\n- CONDUTA REVISADA';
+for(const premium of [false,true]){
+ const atual=resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',antigo,premium);
+ assert.ok(atual.includes('# ANTIBIÓTICOS ATUAIS:'));assert.ok(atual.includes('# CULTURAS:'));assert.ok(atual.includes('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.includes('# PROBLEMAS ATIVOS:'));
+ assert.ok(atual.includes('- NARRATIVA REVISADA MANUALMENTE'));assert.ok(atual.includes('- CONDUTA REVISADA'));assert.ok(atual.includes('- PARECER MANUAL'));assert.ok(atual.includes('- TEXTO REVISTO'));
+ assert.equal(resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',atual,premium),atual,'Gerar duas vezes não duplica tópicos');
+ assert.ok(atual.indexOf('# PROFILAXIAS:')<atual.indexOf('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.indexOf('# AVALIAÇÕES DE ESPECIALISTAS:')<atual.indexOf('# PROBLEMAS ATIVOS:'));
+}
+assert.match(docs.montarEvolucaoP6({...s,o2Sim:false,o2Interface:'Cateter Nasal'},'2026-11-26','UTI').find(x=>x.heading==='PARÂMETROS VENTILATÓRIOS:').lines[0],/AR AMBIENTE/);
+assert.match(docs.montarEvolucaoP6({...s,o2Sim:true,o2Interface:'Máscara',o2Litros:'2'},'2026-11-26','UTI').find(x=>x.heading==='PARÂMETROS VENTILATÓRIOS:').lines[0],/MÁSCARA A 2 L\/MIN/);
+const semHora=docs.montarEvolucaoP6({...s,dvaStopHora:undefined},'2026-11-26','UTI').find(x=>x.heading==='DROGAS VASOATIVAS:').lines.join();
+assert.match(semHora,/HORÁRIO NÃO INFORMADO/);assert.doesNotMatch(semHora,/15:40/);
+console.log('OK: ATB/culturas com datas, STOP com nomes/data/hora, suporte respiratório, problemas ativos na ordem e atualização idempotente sem apagar narrativa.');

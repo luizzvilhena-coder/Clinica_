@@ -1,6 +1,8 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual} from '@/lib/uti'
+import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo,detalheLaboratorialProblema} from '@/lib/uti'
+import {respiratoryText} from './evolucao-plantao'
+import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
@@ -108,14 +110,23 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const v=s.sedo[d.k]
   return [d.n,v.conc?'CONCENTRAÇÃO: '+v.conc:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')
  })
- add('SEDAÇÃO:',...sedativos)
+ const linhaStop=(tipo:'dva'|'sedo')=>{
+  const stop=tipo==='dva'?s.dvaStop:s.sedoStop
+  if(!stop)return []
+  const nomes=nomesStopInfusao(s,tipo)
+  const data=tipo==='dva'?s.dvaStopData:s.sedoStopData
+  const hora=tipo==='dva'?s.dvaStopHora:s.sedoStopHora
+  return (nomes.length?nomes:[tipo==='dva'?'DROGAS VASOATIVAS':'SEDAÇÃO']).map(nome=>['STOP '+nome,data?fmtDate(data):'DATA NÃO INFORMADA',hora?'ÀS '+hora:'HORÁRIO NÃO INFORMADO'].join(' | '))
+ }
+ add('SEDAÇÃO:',...sedativos,...linhaStop('sedo'))
  const dvas=DVAS.flatMap(d=>{
   const v=s.dva?.[d.k]
   if(!s.dvaSim||!infusaoAtiva(v))return []
   return [[d.n,v.conc?'CONCENTRAÇÃO: '+v.conc+' '+d.unidade:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')]
  })
- add('DROGAS VASOATIVAS:',...dvas)
+ add('DROGAS VASOATIVAS:',...dvas,...linhaStop('dva'))
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG: NÃO')
+ add('PARÂMETROS VENTILATÓRIOS:',respiratoryText(s))
 
  const hda=x.hdaP6||ultima?.hda||''
  if(hda.trim())add('HDA:',hda)
@@ -158,6 +169,14 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>[item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data?fmtDate(item.data):'',item.conduta].filter(Boolean).join(' | '))
  const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>[item.data?fmtDate(item.data):'',item.texto].filter(Boolean).join(' | '))
  add('AVALIAÇÕES DE ESPECIALISTAS:',...pareceres,...avaliacoesImportadas,...outrosPareceres)
+ const autoProblemas=computeAutoProblems(s)
+ const problemas=[
+  ...PROBLEMAS.filter(p=>isProblemaAtivo(s,p.k,autoProblemas)).map(p=>[p.label,detalheLaboratorialProblema(s,p.k)].filter(Boolean).join(' — ')),
+  ...(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),
+  s.outrosSim?s.outrosTxt:''
+ ]
+ const problemasVistos=new Set<string>()
+ add('PROBLEMAS ATIVOS:',...problemas.filter(item=>{const chave=norm(item);if(!chave||problemasVistos.has(chave))return false;problemasVistos.add(chave);return true}))
 
  const pendencias=pendenciasVisiveisP6(s)
  const vistos=new Set<string>()

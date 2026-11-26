@@ -265,9 +265,12 @@ export type LeitoState = {
   outrasCulturas: OutroComData[]
   dvaStop: boolean
   dvaStopData: string
+  dvaStopHora?: string
+  dvaStopDrogas?: string[]
   sedoStop: boolean
   sedoStopData: string
   sedoStopHora?: string
+  sedoStopDrogas?: string[]
   pcrData?: string
   pcrHora?: string
   pcrCiclos?: string
