@@ -62,7 +62,7 @@ function navegarLeito(leitos: readonly number[], atual: number, direcao: -1 | 1)
 const prescricaoCompletaResumo=(s:LeitoState,item:{texto:string;sourceText?:string;index?:number},indice:number)=>{
   const chave=item.sourceText??String(item.index??indice)
   const detalhe=item.sourceText?s.prescEditadosDetalhes?.[chave]:s.prescManualDetalhes?.[chave]
-  const base=item.texto.trim()
+  const base=item.texto.trim().replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'')
   const normalizar=(valor:string)=>valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR')
   const baseNormalizado=normalizar(base)
   const extras:(string|undefined)[]=[
@@ -1666,12 +1666,12 @@ export function Painel({ setor }: { setor: string }) {
         </nav>
         {popupMounted && navegador && <AtalhoErrorBoundary nome="Ir para leito" onClose={()=>setNavegador(false)}>{createPortal(<div className={paleta==='azul'?'p6-resumo-azul fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1':'p6-resumo-turquesa fixed inset-x-0 z-[9999] flex items-start justify-center overflow-hidden bg-card p-0 sm:bg-black/70 sm:p-1'} style={{top: `${popupTop+alturaDiaria}px`,height: popupHeight ? `${Math.max(100,popupHeight-alturaDiaria)}px` : `calc(100dvh - ${alturaDiaria}px)`}} onClick={fecharNavegador}>
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()} onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao}>
-            <div className="p6-resumo-zoom-barra"><ControleZoom valor={escalaResumo} onChange={setEscalaResumo} padrao={ZOOM_RESUMO_PADRAO} rotulo="Zoom do resumo"/></div>
+            
             <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+(dividirEvolucao?'p6-resumo-com-evolucao':'')}>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             <div className="p6-resumo-header mb-1 flex shrink-0 items-center gap-2">
               <button type="button" aria-label="Leito anterior no resumo" title="Leito anterior" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,-1))}>←</button>
-              <div className="p6-resumo-titulo min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><span className="p6-resumo-dica-atalho hidden md:inline">Alt + número do leito</span></div>
+              <div className="p6-resumo-titulo min-w-0 flex-1"><b className="text-lg lg:text-2xl">Resumo do paciente</b><ControleZoom valor={escalaResumo} onChange={setEscalaResumo} padrao={ZOOM_RESUMO_PADRAO} rotulo="Zoom do resumo" emLinha/></div>
               {!dividirEvolucao&&<button type="button" className="hidden rounded border px-2 py-1 text-xs font-semibold md:inline-flex" onClick={()=>setDividirEvolucao(true)}>Ver evolução completa</button>}
               <button type="button" aria-label="Próximo leito no resumo" title="Próximo leito" className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg font-bold disabled:opacity-40" disabled={leitosNavegacao.length===1&&leitosNavegacao[0]===leitoSelecionado} onClick={()=>selecionarResumo(navegarLeito(leitosNavegacao,leitoSelecionado??0,1))}>→</button>
               <button type="button" onClick={fecharNavegador} aria-label="Fechar resumo do paciente" className="flex size-9 shrink-0 items-center justify-center rounded-full border"><X className="size-5"/></button>
