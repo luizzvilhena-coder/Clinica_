@@ -1,4 +1,7 @@
 'use client'
+import './login.css'
+import {LoginBackground} from '@/components/login-background'
+import {limparZoomSessao} from '@/lib/zoom-sessao'
 import {useEffect,useState,type FormEvent} from 'react'
 import {Activity} from 'lucide-react'
 import {CONFIG_PROFISSIONAL as config} from '@/lib/config-profissional'
@@ -23,7 +26,7 @@ export default function LoginPage(){
  const mudar=(e:Etapa)=>{setEtapa(e);setError('');setPassword('');setPremiumPassword('');setConfirmacao('');setCodigo('');setMetodoRecebido('codigo');if(e!=='perfil')setPerfilComSenhaExistente(false)}
  const enviar=async(body:object)=>{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar.');return d}
 
- const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());localStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());if(config.app!=='p6')localStorage.setItem('uti-painel:hospital',hospital.trim());localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);sessionStorage.setItem('p6:avisos-login',Date.now().toString(36));location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
+ const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');limparZoomSessao(sessionStorage);sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());localStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());if(config.app!=='p6')localStorage.setItem('uti-painel:hospital',hospital.trim());localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);sessionStorage.setItem('p6:avisos-login',Date.now().toString(36));location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
  async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{
   if(etapa==='recebido'){
    if(metodoRecebido==='confirmado'){
@@ -73,7 +76,7 @@ export default function LoginPage(){
  const senhaNova=(etapa==='perfil'&&!perfilComSenhaExistente)||etapa==='nova-senha',idade=idadeProfissional(nascimento)
  const titulo={login:'Entrar',premium:'Entrar no aplicativo e na área Premium',recebido:'Já recebi o e-mail','login-codigo':'Entrar por código de e-mail','codigo-login':'Confirmar código de acesso',retomar:'Concluir cadastro','recuperar-admin':'Recuperar cadastro com código',cadastro:'Criar conta',codigo:'Confirmar e-mail',perfil:'Cadastro profissional',recuperar:'Recuperar senha','nova-senha':'Definir nova senha',visualizacao:'Apenas visualização',legado:'Acesso atual por senha'}[etapa]
  const nomeSugerido=()=>{const partes=nomeCompleto.trim().split(/\s+/);setNomeProfissional([partes[0],partes.length>1?partes.at(-1):''].filter(Boolean).join(' '))}
- return <main className="flex min-h-screen items-center justify-center bg-sky-50 p-4 text-slate-900 sm:p-6"><section className={'w-full overflow-hidden rounded-2xl border border-blue-300 bg-white shadow-xl '+(etapa==='perfil'?'max-w-2xl':'max-w-md')}>
+ return <main className="login-shell"><LoginBackground/><section className={'login-panel'+(etapa==='perfil'?' login-panel-profile':'')}>
  <header className="bg-blue-700 px-6 py-5 text-white"><Activity className="mb-2 size-8" aria-hidden="true"/><p className="text-xs font-semibold">{config.rotulo}</p><h1 className="text-xl font-bold">{config.titulo}</h1><p className="mt-1 text-sm">{titulo}</p></header>
  <form data-preservar-minusculas onSubmit={submit} className="space-y-4 p-5 sm:p-6">
  {['login','premium','recebido','login-codigo','visualizacao','legado'].includes(etapa)&&<label className="block text-sm font-semibold">Local do plantão<input className={campo} required readOnly={!config.localEditavel} autoComplete="organization" value={hospital} onChange={e=>setHospital(e.target.value)} placeholder="Ex.: Guamá, Abelardo Santos"/></label>}

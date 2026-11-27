@@ -3,7 +3,7 @@ import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
 import {contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
 export async function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
- if(path==='/login'||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
+ if(path==='/login'||path.startsWith('/login/')||path.startsWith('/api/auth/')||path==='/api/auth'||path.startsWith('/_next/')||path==='/favicon.ico'||path==='/manifest.json'||/^\/(?:icon|apple-icon|placeholder)/.test(path)||path.startsWith('/formularios/')||path.startsWith('/documentos/'))return NextResponse.next()
  try{
   const sessao=await contextoSessao(req)
   if(sessao){

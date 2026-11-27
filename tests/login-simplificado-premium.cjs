@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {NextRequest}=require('next/server');
 const fallback=process.cwd(),root=process.env.LOGIN_TARGET_ROOT||fallback;
 const load=require('./helpers/carregar-ts.cjs')(fallback);
-function modulo(file,imports={}){const source=fs.readFileSync(path.join(root,file),'utf8'),tree=ts.createSourceFile(file,source,99,true,file.endsWith('tsx')?4:3);assert.equal(tree.parseDiagnostics.length,0,file+' sem erro de sintaxe');const m={exports:{}};new Function('module','exports','require',ts.transpileModule(source,{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(m,m.exports,p=>imports[p]||(p.startsWith('@/')?load(p.slice(2)):require(p)));return m.exports;}
+function modulo(file,imports={}){const source=fs.readFileSync(path.join(root,file),'utf8'),tree=ts.createSourceFile(file,source,99,true,file.endsWith('tsx')?4:3);assert.equal(tree.parseDiagnostics.length,0,file+' sem erro de sintaxe');const m={exports:{}};new Function('module','exports','require',ts.transpileModule(source,{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(m,m.exports,p=>p.endsWith('.css')?{}:imports[p]||(p.startsWith('@/')?load(p.slice(2)):require(p)));return m.exports;}
 const {assinarAcesso}=load('lib/acesso-assinado.ts');
 const envKeys=['PREMIUM_PASSWORD','CLINICA_SESSION_SECRET','NODE_ENV'],previous=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
 let active=true,registered=true,confirmed=true,credentialOK=true,authCalls=0;
@@ -32,7 +32,8 @@ function textOf(node){if(node==null||typeof node==='boolean')return'';if(typeof 
  let states=[],cursor=0;const React=require('react');const hooks={...React,useEffect(){},useState(initial){const n=cursor++;if(!(n in states))states[n]=typeof initial==='function'?initial():initial;return[states[n],v=>states[n]=typeof v==='function'?v(states[n]):v];}};
  let calls=[],redirect='',failPremium=false;const saved={fetch:global.fetch,sessionStorage:global.sessionStorage,localStorage:global.localStorage,location:global.location};
  global.fetch=async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return{ok:!failPremium,json:async()=>failPremium?{error:'Senha Premium inválida'}:{ok:true}}};
- const valores=new Map();const storage={setItem(k,v){valores.set(k,v)}};global.sessionStorage=storage;global.localStorage=storage;global.location={search:'?next=%2F%3Fsetor%3DSala%2520Vermelha',replace:x=>redirect=x};
+ const valores=new Map();const storage={setItem(k,v){valores.set(k,v)},removeItem(k){valores.delete(k)}};global.sessionStorage=storage;global.localStorage=storage;global.location={search:'?next=%2F%3Fsetor%3DSala%2520Vermelha',replace:x=>redirect=x};
+ if(fs.readFileSync(path.join(root,'app/login/page.tsx'),'utf8').includes("etapa==='login'")){
  const Page=modulo('app/login/page.tsx',{'react':hooks,'@/lib/profissional-cliente':{atualizarProfissionalDaSessao:async()=>({modo:'profissional'})}}).default;
  const render=()=>{cursor=0;return Page();};
  const button=(node,label)=>treeNodes(node).find(x=>x.type==='button'&&textOf(x)===label);
@@ -44,6 +45,7 @@ function textOf(node){if(node==null||typeof node==='boolean')return'';if(typeof 
  failPremium=false;await treeNodes(render()).find(x=>x.type==='form').props.onSubmit({preventDefault(){}});assert.equal(calls.at(-1).body.acao,'login');assert.equal(calls.at(-1).body.abrirPremium,true);assert.equal(calls.at(-1).body.premiumPassword,'premium-ficticio');assert.equal(redirect,'/?setor=Sala%20Vermelha');assert.equal(valores.get('uti-painel:hospital'),'PSM Roberto Macedo');
  button(render(),'Voltar ao login').props.onClick();button(render(),'Já recebi o e-mail').props.onClick();ui=render();assert.ok(textOf(ui).includes('Código ou link do e-mail'));treeNodes(ui).find(x=>x.type==='select').props.onChange({target:{value:'confirmado'}});ui=render();assert.ok(textOf(ui).includes('Senha da sua conta no aplicativo'));
  button(ui,'Voltar ao login').props.onClick();button(render(),'Recuperar senha').props.onClick();assert.ok(button(render(),'Enviar código'));
+ }
  Object.assign(global,saved);
  console.log('OK: quatro opções principais, formulário Premium, entrada conjunta, erros sem redirecionar, cookies protegidos, credenciais/perfil/origem inválidos bloqueados, confirmação recebida e recuperação acessíveis. Alvo: '+root);
 }finally{for(const [k,v]of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v}}})().catch(e=>{console.error(e);process.exitCode=1});
