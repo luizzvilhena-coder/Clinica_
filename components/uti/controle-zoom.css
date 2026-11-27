@@ -33,3 +33,21 @@
  .p6-evolucao-mobile .p6-evolucao-navegacao nav button{height:29px!important;min-height:29px!important;max-height:29px!important;padding:2px 4px!important}
  .p6-evolucao-mobile .p6-evolucao-navegacao nav{gap:4px!important}
 }
+
+.p6-resumo-popup .p6-laboratorio-comparativo{font-size:.75em!important;line-height:1.15!important;font-weight:400!important;color:#6b7280!important}
+@media(max-width:1023px){
+ .p6-nextpep-shell nav[aria-label="Atalhos dos leitos"],
+ .p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{height:calc(39px / var(--p6-interface-escala,1))!important;min-height:0!important;max-height:calc(39px / var(--p6-interface-escala,1))!important;inset-inline:calc(4px / var(--p6-interface-escala,1))!important;padding:calc(4px / var(--p6-interface-escala,1))!important;border-width:calc(1px / var(--p6-interface-escala,1))!important;gap:calc(4px / var(--p6-interface-escala,1))!important;align-items:stretch!important;box-sizing:border-box!important}
+ .p6-nextpep-shell nav[aria-label="Atalhos dos leitos"]{bottom:calc((env(safe-area-inset-bottom) + 4px) / var(--p6-interface-escala,1))!important}
+ .p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{bottom:calc((env(safe-area-inset-bottom) + 47px) / var(--p6-interface-escala,1))!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .p6-nextpep-shell nav[aria-label="Atalhos dos leitos"]>button,
+ .p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"] button{display:flex!important;align-items:center;justify-content:center;gap:calc(4px / var(--p6-interface-escala,1));height:calc(29px / var(--p6-interface-escala,1))!important;min-height:calc(29px / var(--p6-interface-escala,1))!important;max-height:calc(29px / var(--p6-interface-escala,1))!important;width:100%!important;max-width:none!important;min-width:0!important;padding:calc(2px / var(--p6-interface-escala,1))!important;font-size:calc(11px / var(--p6-interface-escala,1))!important;line-height:1.1!important;box-sizing:border-box!important;border-radius:6px!important}
+ .p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"] .p6-atalho-resumo{height:100%;min-height:0}
+ .p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]>*,.p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]>div{grid-column:auto!important}
+ .p6-nextpep-shell nav[aria-label="Atalhos dos leitos"]>button[aria-label*="Isolamento"]{font-size:calc(8px / var(--p6-interface-escala,1))!important}
+ .p6-nextpep-shell nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"] button svg{width:calc(12px / var(--p6-interface-escala,1))!important;height:calc(12px / var(--p6-interface-escala,1))!important;margin:0!important;flex:none}
+ .p6-evolucao-mobile .p6-evolucao-navegacao nav{height:39px!important;padding:4px!important;gap:4px!important;box-sizing:border-box}
+ .p6-evolucao-mobile .p6-evolucao-navegacao nav button{height:29px!important;min-height:29px!important;max-height:29px!important;font-size:11px!important;line-height:1.1!important;border-radius:6px!important}
+}
+
+html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-dica-atalho{display:inline!important}
