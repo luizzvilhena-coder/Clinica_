@@ -4,6 +4,7 @@ import { usePadraoSubcards } from './padrao-subcards'
 import { ITENS_BUNDLE, resumoGlicemia, usaBundleUti } from '@/lib/bundle-uti'
 import { AvisosGlicemicos } from './protocolo-glicemico'
 import {ApagarLeitosButton} from './apagar-leitos-button'
+import {AvisosAberturaP6} from './avisos-abertura-p6'
 import { EvolucaoDiariaPainel } from './evolucao-diaria'
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from '@/lib/previas-clinicas'
 import { ResumoGasometria, ResumoSuportes, previasDvaComDose, previasSedoComDose, previaSuporteVentilatorio } from './cartoes-resumo-clinico'
@@ -341,20 +342,6 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
 }
 export function Painel({ setor }: { setor: string }) {
   usePadraoSubcards()
-  const [avisoInicial,setAvisoInicial]=useState<0|1|2>(0)
-  useEffect(()=>{
-    if(setor!=='UTI'&&setor!=='Enfermaria'){setAvisoInicial(0);return}
-    const sessao=sessionStorage.getItem('p6:avisos-login')
-    if(!sessao){setAvisoInicial(0);return}
-    const chave='p6:avisos:'+sessao+':'+setor
-    const etapa=sessionStorage.getItem(chave)
-    setAvisoInicial(etapa==='concluido'?0:etapa==='imagem'?2:1)
-  },[setor])
-  const dispensarAviso=()=>{
-    const sessao=sessionStorage.getItem('p6:avisos-login')
-    if(sessao)sessionStorage.setItem('p6:avisos:'+sessao+':'+setor,avisoInicial===1?'imagem':'concluido')
-    setAvisoInicial(avisoInicial===1?2:0)
-  }
   const premium=usePremium()
   const carrosselRef = useRef<HTMLElement | null>(null)
   const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1403,7 +1390,7 @@ export function Painel({ setor }: { setor: string }) {
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
-      {avisoInicial>0&&typeof document!=='undefined'&&createPortal(<div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="p6-aviso-titulo"><div className="w-full max-w-md rounded-xl border bg-background p-6 text-center shadow-xl"><h2 id="p6-aviso-titulo" className="text-xl font-bold text-primary">{avisoInicial===1?'Abrir prontuários no RBE':'Abrir exames de imagem e culturas'}</h2><button type="button" onClick={dispensarAviso} className="mt-5 min-h-11 rounded-lg bg-primary px-5 py-2 font-bold text-primary-foreground">Não repetir este aviso</button></div></div>,document.body)}
+      <AvisosAberturaP6 key={setor} setor={setor}/>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`
