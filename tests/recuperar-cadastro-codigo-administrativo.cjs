@@ -12,6 +12,7 @@ assert.match(api,/type:admin\?'recovery':'email'/)
 assert.match(api,/if\(admin\)cookieCadastro/)
 assert.match(api,/usuario.email\?\.toLowerCase\(\)!==emailEsperado\|\|!usuario.email_confirmed_at/)
 assert.doesNotMatch(api,/auth.admin.generateLink/)
-assert.match(page,/Esqueci a senha — código do Supabase/)
+assert.match(page,/Usar código temporário/)
 assert.match(page,/acao:'verificar-codigo',metodo:'otp-admin'/)
 console.log('OK: recovery OTP validado pelo Supabase sem expor geração administrativa.')
+

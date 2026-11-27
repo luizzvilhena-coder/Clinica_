@@ -1,3 +1,4 @@
+import {conferirSenhaPremium,premiumSecret,gravarAcessoPremium} from '@/lib/premium-auth'
 import {lerConfirmacaoEmail} from '@/lib/confirmacao-email'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,conferirSenhaAplicativo,lerAcesso,loginIndividualObrigatorio,mesmaOrigem,type ContextoProfissional} from '@/lib/acesso-assinado'
@@ -56,13 +57,19 @@ export async function POST(req:NextRequest){
   }
   if(acao==='login'){
    if(!emailValido(body.email)||typeof body.password!=='string')return resposta({error:'Confira seu e-mail e senha.'},400)
+   const abrirPremium=body.abrirPremium===true
+   if(abrirPremium&&!premiumSecret())return resposta({error:'Acesso Premium não configurado no servidor.'},503)
+   if(abrirPremium&&!conferirSenhaPremium(body.premiumPassword))return resposta({error:'Confira a senha da área Premium.'},401)
    const db=clienteAutenticacao(),{data,error}=await db.auth.signInWithPassword({email:body.email.trim().toLowerCase(),password:body.password})
    if(error||!data.session||!data.user?.email_confirmed_at)return resposta({error:'E-mail ou senha inválidos, ou e-mail ainda não confirmado.'},401)
    const perfil=await db.from('clinica_profissionais').select('*').eq('id',data.user.id).maybeSingle()
    if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
    if(!perfil.data)return liberarCadastro(data.user.email!.toLowerCase(),data.session,true)
    if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
-   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data)});gravarSessao(r,data.session);return r
+   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:abrirPremium});gravarSessao(r,data.session)
+   if(abrirPremium)gravarAcessoPremium(r)
+   else r.cookies.set('p6_premium','',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0})
+   return r
   }
   if(acao==='continuar-cadastro'){
    const email=typeof body.email==='string'?body.email.trim().toLowerCase():''
@@ -87,7 +94,10 @@ export async function POST(req:NextRequest){
    if(!usuario?.email_confirmed_at||!usuario.email||!sessao)return resposta({error:'Confirme sua identidade para continuar.'},401)
    const perfil=await clienteAutenticacao().from('clinica_profissionais').select('id,ativo').eq('id',usuario.id).maybeSingle()
    if(perfil.error)throw Error('Não foi possível conferir o cadastro profissional.')
-   if(perfil.data)return resposta({error:'Seu cadastro profissional já existe. Use Entrar com sua senha.'},409)
+   if(perfil.data){
+    if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
+    const r=resposta({ok:true,loginConcluido:true});gravarSessao(r,sessao);return r
+   }
    return liberarCadastro(usuario.email.toLowerCase(),sessao,senhaExistente)
   }
   if(acao==='retomar-cadastro'){
