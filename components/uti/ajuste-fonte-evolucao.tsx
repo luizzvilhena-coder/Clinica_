@@ -1,5 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {ControleZoom} from './controle-zoom'
+import {limitarZoom} from '@/lib/zoom-sessao'
 
 type Props={chave:string;seletor:string;global?:boolean}
 
@@ -9,7 +11,7 @@ export function AjusteFonteEvolucao({chave,seletor,global=false}:Props){
  useEffect(()=>{
   try{
    const valor=Number(localStorage.getItem('p6-fonte-evolucao-'+chave))
-   if(Number.isInteger(valor)&&valor>=50&&valor<=200)setPercentual(valor)
+   if(Number.isInteger(valor)&&valor>=1)setPercentual(limitarZoom(valor))
   }catch{}
  },[chave])
  useEffect(()=>{
@@ -27,15 +29,9 @@ export function AjusteFonteEvolucao({chave,seletor,global=false}:Props){
   return()=>window.removeEventListener('resize',aplicar)
  },[percentual,seletor,global])
  const ajustar=(valor:number)=>{
-  const proximo=Math.max(50,Math.min(200,valor))
+  const proximo=limitarZoom(valor)
   setPercentual(proximo)
   try{localStorage.setItem('p6-fonte-evolucao-'+chave,String(proximo))}catch{}
  }
- return <div ref={container} className="flex shrink-0 flex-wrap items-center gap-1" role="group" aria-label="Tamanho da fonte da evolução">
-  <span>Fonte</span>
-  <button type="button" aria-label="Diminuir fonte em 1%" disabled={percentual<=50} onClick={()=>ajustar(percentual-1)} className="rounded border bg-background px-2 py-1 disabled:opacity-50">A−</button>
-  <output aria-live="polite" className="min-w-10 text-center">{percentual}%</output>
-  <button type="button" aria-label="Aumentar fonte em 1%" disabled={percentual>=200} onClick={()=>ajustar(percentual+1)} className="rounded border bg-background px-2 py-1 disabled:opacity-50">A+</button>
-  <button type="button" onClick={()=>ajustar(100)} className="rounded border bg-background px-2 py-1">Padrão</button>
- </div>
+ return <div ref={container} className="flex shrink-0 items-center gap-1" role="group" aria-label="Tamanho da fonte da evolução"><ControleZoom valor={percentual} onChange={ajustar} padrao={100} rotulo="Fonte da evolução"/></div>
 }

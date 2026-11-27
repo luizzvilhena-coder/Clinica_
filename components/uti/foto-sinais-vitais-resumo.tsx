@@ -1,4 +1,5 @@
 'use client'
+import {ControleZoom} from './controle-zoom'
 import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {createPortal} from 'react-dom'
 import {Image as ImageIcon,X} from 'lucide-react'
@@ -75,7 +76,7 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI'}:{s:LeitoState;nume
       }}
       onLostPointerCapture={()=>{gesto.current=null}}>
      <strong className="min-w-0 text-xs">⠿ Arrastar · {dataBR(aberta.data)}</strong>
-     <div className="flex shrink-0 gap-1"><button type="button" aria-label="Diminuir zoom" disabled={zoom<=1} onClick={()=>setZoom(z=>Math.max(1,z-.5))}>−</button><span className="text-xs">{zoom*100}%</span><button type="button" aria-label="Aumentar zoom" disabled={zoom>=4} onClick={()=>setZoom(z=>Math.min(4,z+.5))}>＋</button><button type="button" aria-label="Girar foto para a esquerda" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+270)%360)}>↶</button><button type="button" aria-label="Girar foto para a direita" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+90)%360)}>↷</button>
+     <div className="flex shrink-0 gap-1"><ControleZoom valor={Math.round(zoom*100)} onChange={valor=>setZoom(valor/100)} padrao={100} rotulo="Zoom da foto" emLinha/><button type="button" aria-label="Girar foto para a esquerda" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+270)%360)}>↶</button><button type="button" aria-label="Girar foto para a direita" className="rounded border px-2 py-1 text-xs" onClick={()=>setRotacao(r=>(r+90)%360)}>↷</button>
      <button type="button" onClick={fechar} aria-label="Fechar foto dos sinais vitais" className="inline-flex items-center justify-center rounded-md border p-1 text-xs font-bold"><X size={16} aria-hidden="true"/></button></div>
     </header>
     {fotos.length>1&&<label className="flex flex-wrap items-center gap-2 text-xs font-semibold">Fotos salvas<select aria-label="Selecionar foto dos sinais vitais" value={aberta.id} onChange={event=>abrir(event.target.value)} className="min-h-9 rounded-md border bg-background px-2">{fotos.map((foto,i)=><option key={foto.id} value={foto.id}>{dataBR(foto.data)} · Foto {i+1}</option>)}</select></label>}

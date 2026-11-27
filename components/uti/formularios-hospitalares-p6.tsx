@@ -1,4 +1,5 @@
 'use client'
+import {ControleZoom} from './controle-zoom'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LAYOUTS } from '@/lib/formularios-layout-p6'
@@ -336,7 +337,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     </details>)}
     </div>
     <section className="min-w-0 space-y-2" aria-label="Documento original editável">
-      <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><label className="ml-auto flex items-center gap-2 text-xs">Zoom<select aria-label="Zoom do documento" className="rounded border bg-background p-1" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>{[75,100,125,150,200].map(z=><option key={z} value={z}>{z}%</option>)}</select></label></div>
+      <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
       {(layout.paginas||1)>1&&<div className="flex gap-2" aria-label="Páginas do formulário">{Array.from({length:layout.paginas||1},(_,i)=><button key={i} type="button" className={'rounded-md border px-3 py-1.5 text-sm '+(pagina===i?'bg-primary text-primary-foreground':'')} onClick={()=>setPagina(i)}>Página {i+1}</button>)}</div>}
       {distribuicao.erros.map(erro=><p key={erro} role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-xs text-amber-900">{erro} O texto completo permanece nos campos ao lado.</p>)}
       <div className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">

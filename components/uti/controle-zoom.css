@@ -19,3 +19,17 @@
 .p6-resumo-popup .p6-resumo-header .p6-zoom-em-linha input{width:32px!important;min-height:26px!important;padding:1px!important;font-size:12px!important}
 .p6-resumo-popup .p6-resumo-header .p6-zoom-em-linha label>span{font-size:11px!important}
 @media(max-width:639px){.p6-resumo-popup .p6-resumo-header .p6-resumo-titulo{gap:4px}.p6-resumo-popup .p6-resumo-header>button{padding:2px!important}}
+
+/* Uma altura física comum para ações e navegação no resumo móvel. */
+@media(max-width:767px){
+ .p6-evolucao-completa-resumo>.p6-evolucao-botoes{zoom:1!important;gap:4px!important}
+ .p6-evolucao-completa-resumo>.p6-evolucao-acoes-principais{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .p6-evolucao-completa-resumo>.p6-evolucao-ia{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .p6-evolucao-completa-resumo.p6-evolucao-completa-resumo.p6-evolucao-completa-resumo .p6-evolucao-botoes .p6-evolucao-botao{height:29px!important;min-height:29px!important;max-height:29px!important;padding:2px 4px!important;line-height:1.1!important}
+ .p6-resumo-popup.p6-resumo-popup>.p6-resumo-acoes-integradas{padding:3px!important;gap:4px!important}
+ .p6-resumo-popup.p6-resumo-popup>.p6-resumo-acoes-integradas>button{height:29px!important;min-height:29px!important;max-height:29px!important;padding:2px 4px!important;font-size:10px!important;line-height:1.1!important}
+ .p6-nextpep-shell nav[aria-label="Atalhos dos leitos"]>button{height:calc(29px / var(--p6-interface-escala,1))!important;min-height:calc(29px / var(--p6-interface-escala,1))!important;max-height:calc(29px / var(--p6-interface-escala,1))!important}
+ .p6-evolucao-mobile .p6-evolucao-navegacao{zoom:1!important}
+ .p6-evolucao-mobile .p6-evolucao-navegacao nav button{height:29px!important;min-height:29px!important;max-height:29px!important;padding:2px 4px!important}
+ .p6-evolucao-mobile .p6-evolucao-navegacao nav{gap:4px!important}
+}
