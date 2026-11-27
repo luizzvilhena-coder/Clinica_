@@ -1,4 +1,5 @@
 import type {LeitoState} from './uti'
+import {atualizarIdentificacaoPediatrica} from './evolucao-pediatrica'
 
 export function iniciaisIdentificacaoP6(nome?:string){
  const palavras=(nome||'').trim().split(/\s+/).filter(Boolean)
@@ -27,6 +28,7 @@ export function montarCabecalhoEvolucaoMedicaP6(s:LeitoState,data:string,setor:s
   'IDENTIFICAÇÃO: '+iniciais+' · LEITO '+String(numero).padStart(2,'0')].join('\n')
 }
 export function atualizarCabecalhoEvolucaoMedicaP6(texto:string,s:LeitoState,data:string,setor:string,numero:number,turno:string,hospital=''):string{
+ if(setor==='Pediatria')return atualizarIdentificacaoPediatrica(texto,s,data)
  const partes=texto.trim().split(/(?=^#\s+\S)/gm)
  const clinico=partes.filter(parte=>
   !/^\s*#\s*(?:NOME COMPLETO|IDADE)\s*:/i.test(parte)&&

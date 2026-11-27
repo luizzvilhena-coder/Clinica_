@@ -4,6 +4,7 @@ import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoP
 import {respiratoryText} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
+import {montarSecoesEvolucaoPediatrica} from '@/lib/evolucao-pediatrica'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
 export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucaoAtual?:string):Sec[]{
@@ -193,8 +194,9 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>[item.nome,item.prazo?'SOLICITADA EM '+fmtDate(item.prazo):'',item.detalhe].filter(Boolean).join(' | ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('CONDUTA:',...(s.condutas||[]))
 
- return secoes
+ return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,secoes,prescricaoVisualAtual(s).map(item=>item.texto)):secoes
 }
+
 
 
 

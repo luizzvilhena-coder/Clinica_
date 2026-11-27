@@ -12,6 +12,7 @@ export function DosePediatricaConduta({ protocoloId, medicacao, regimesPediatric
   const [confirmado, setConfirmado] = useState<{ chave: string; peso: string; idade: string; resultado: ResultadoDosePediatrica } | null>(null)
   const chave = `${protocoloId}:${medicacao.nome}`
   const regimes = regimesPediatricosDaMedicacao(protocoloId, medicacao.nome, regimesPediatricos)
+  if (!regimes.length) return null
   // Além dos handlers, a chave impede que um resultado de outro card reapareça.
   const resultado = confirmado?.chave === chave && confirmado.peso === peso && confirmado.idade === idade ? confirmado.resultado : null
   const faixa = (a: number, b: number) => a === b ? numero(a) : `${numero(a)}–${numero(b)}`

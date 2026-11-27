@@ -172,12 +172,13 @@ export type LeitoState = {
   saps3Justificativas?: JustificativaSaps3[]
  pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
  pediatricPAT?: PediatriaPAT
-  pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; prematuridadeSemanas?:string; prematuridadeMotivo?:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string }
+  pediatricHistory?: { gestacao:string; parto:string; prematuridade:string; prematuridadeSemanas?:string; prematuridadeMotivo?:string; apgar1:string; apgar5:string; desenvolvimento:string; alimentacao:string; antecedentes:string; cirurgias?:string; internacoes?:string; alergias?:string; familiares?:string }
  pediatricVaccines?: PediatriaVacina[]
   pediatricMilestones?: Record<string, 'atingido' | 'nao_atingido'>
   pediatricGrowth?: Array<{id:string;data:string;meses:number;alturaCm:number;sexo:'Masculino'|'Feminino'}>
   idadeMesesPediatria?: string
   idadeUnidadePediatria?: 'meses' | 'anos'
+  pcalPediatria?: string
  pediatricVitals?: { fc:string; fr:string; pas:string; spo2:string; temp:string }
  pediatricCalc?: PediatriaCalculo
  pediatricHidratacao?: { percentual:string; intervaloHoras:string; pesoKg:string; base:string; baseVolumeMl:string; naclConcentracao:string; naclAlvoMeqL:string; kclConcentracao:string; kclAlvoMeqL:string; glicoseConcentracao:string; glicoseAlvoPercentual:string }
@@ -1192,4 +1193,5 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 

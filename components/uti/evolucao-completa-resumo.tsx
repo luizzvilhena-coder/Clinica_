@@ -12,6 +12,7 @@ import {ExportacaoIaClinica} from './exportacao-ia-clinica'
 import {DiscussaoChatgpt} from './discussao-chatgpt'
 import {usePremium} from './premium-access'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
+import {aplicarModeloEvolucaoPediatrica,textoSecoesPediatricas} from '@/lib/evolucao-pediatrica'
 
 const PAUSA_DIGITACAO_MS=1800
 
@@ -61,6 +62,11 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
 // Existing document sections and manually written narratives are preserved.
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean){
  let atual=texto.trim()
+ if(setor==='Pediatria'){
+  const documento=/^\s*#\s*(?:ID\s*:|NOME|IDADE|HD\s*:|HDA|EXAME|EVOLU[ÇC][ÃA]O)/im.test(atual)
+  const secoes=montarEvolucaoP6(s,data,setor,documento?'':atual)
+  return documento?aplicarModeloEvolucaoPediatrica(secoes,atual):textoSecoesPediatricas(secoes)
+ }
  const documento=/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(atual)
  if(documento){
    atual=completarTopicosEvolucao(s,data,setor,atual)
@@ -179,7 +185,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
    ref.current?.focus()
  }
- const abrirEvolucaoDoDia=()=>{setAvisoCopia('');setEvolucaoDoDia(evolutionText(s,plantaoAtual().data))}
+ const abrirEvolucaoDoDia=()=>{setAvisoCopia('');const data=plantaoAtual().data;setEvolucaoDoDia(setor==='Pediatria'?gerarTextoEvolucaoResumo(s,data,setor,'',premium):evolutionText(s,data))}
  const copiarEvolucaoDoDia=async()=>{
    if(evolucaoDoDia===null)return
    try{await navigator.clipboard.writeText(evolucaoDoDia);setAvisoCopia('Evolução do dia copiada.')}
@@ -270,3 +276,4 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   </div>}
  </section>
 }
+

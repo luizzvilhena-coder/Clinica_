@@ -19,10 +19,10 @@ assert.deepEqual(filtrarCondutas(ps,'LITIO').map(p=>p.id),filtrarCondutas(ps,'l�
 for(const p of ps.filter(p=>p.medicacoes.length)){const t=textoConduta(p);assert.ok(t.includes('Preparo / diluição:'));assert.ok(t.includes(p.fontes[0].url));assert.ok(t.includes('revisar indicação'))}
 const {DetalheConduta,DetalhePediatrico,CondutasEspecificas}=load('components/uti/condutas-especificas.tsx');
 const escolhido=ps.find(p=>p.medicacoes.length);
-const html=renderToStaticMarkup(React.createElement(DetalheConduta,{protocolo:escolhido,regimesPediatricos:regimes}));
+const html=renderToStaticMarkup(React.createElement(DetalheConduta,{protocolo:escolhido}));
 for(const texto of ['Dose','Via','Intervalo / duração','Preparo / diluição','Cuidados e ajustes','Diretrizes, bulas'])assert.ok(html.includes(texto));
-assert.ok(renderToStaticMarkup(React.createElement(CondutasEspecificas,{idade:'12'})).includes('protocolos pediátricos'));
-assert.ok(html.includes('Adulto: '));assert.ok(html.includes('Dose pediátrica'),'calculadora ao lado da dose adulta');
+assert.ok(renderToStaticMarkup(React.createElement(CondutasEspecificas,{idade:'12',setor:'Pediatria'})).includes('protocolos pediátricos'));
+assert.ok(!html.includes('Dose pediátrica'),'opção pediátrica ausente nos cards adultos');
 const meningite=ps.find(p=>p.id==='infeccao-meningite'),pediatricoHtml=renderToStaticMarkup(React.createElement(DetalhePediatrico,{protocolo:meningite,regimesPediatricos:regimes}));
 assert.ok(pediatricoHtml.includes('Dose pediátrica'));assert.ok(pediatricoHtml.includes('Ceftriaxona'));
 assert.ok(!pediatricoHtml.includes('Copiar referência'));
@@ -42,5 +42,5 @@ const route={};new Function('exports','require',ts.transpileModule(fs.readFileSy
  assert.ok(wrapped,'acesso profissional preservado');
  for(const value of [undefined,'invalido']){const r=await route.GET({cookies:{get:()=>value?{value}:undefined}});assert.equal(r.status,403);const data=await r.json();assert.ok(!data.protocolos);assert.ok(!data.regimesPediatricos)}
  const r=await route.GET({cookies:{get:()=>({value:auth.signPremiumCookie()})}});assert.equal(r.status,200);const data=await r.json();assert.equal(data.protocolos.length,ps.length);assert.equal(data.regimesPediatricos.length,regimes.length);assert.match(r.headers.get('cache-control'),/private, no-store/);assert.equal(r.headers.get('vary'),'Cookie');
- console.log('OK: '+ps.length+' protocolos, campos/fontes, busca/siglas/acentos, navegação Premium, cálculo ao lado da dose adulta, consulta pediátrica sem condutas adultas e proteção real de cookie.');
+ console.log('OK: '+ps.length+' protocolos, campos/fontes, busca/siglas/acentos, navegação Premium, cálculo exclusivo da Pediatria, consulta pediátrica sem condutas adultas e proteção real de cookie.');
 }finally{if(secretAnterior===undefined)delete process.env.PREMIUM_PASSWORD;else process.env.PREMIUM_PASSWORD=secretAnterior}})().catch(e=>{console.error(e);process.exitCode=1});

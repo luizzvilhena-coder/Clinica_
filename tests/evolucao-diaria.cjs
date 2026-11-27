@@ -1,4 +1,5 @@
 const fs=require('fs'),assert=require('assert/strict'),path=require('path'),ts=require('typescript');
+const utiFixture=()=>require('./helpers/carregar-ts.cjs')()('lib/uti.ts').createLeito();
 const compile=(s,p='x.tsx')=>ts.transpileModule(s,{fileName:p,compilerOptions:{module:1,target:99,jsx:4}}).outputText;
 function modulo(repo,file,imports={},globals={}){const m={exports:{}};const g={module:m,exports:m.exports,console,Date,...globals,require:p=>imports[p]||{}};new Function(...Object.keys(g),compile(fs.readFileSync(repo+'/'+file,'utf8'),file))(...Object.values(g));return m.exports}
 function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
@@ -11,7 +12,7 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  const g={localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},window:{setTimeout:(f)=>{timers.set(++id,f);return id},clearTimeout:k=>timers.delete(k),addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k),dispatchEvent:e=>{calls++;listeners.get(e.type)?.(e);onSave?.(e.detail,e.type)},confirm:()=>true,alert:()=>{}},Event:class{constructor(t){this.type=t}},ResizeObserver:class{observe(){}disconnect(){}},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o.detail}},document:{body:{},querySelector:()=>null,visibilityState:'visible',addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)}};
  const diaria=modulo(repo,'lib/evolucao-diaria.ts',{'./identidade-condutas':ident},g);
  let gerado,pdf;
- const api=modulo(repo,'components/uti/evolucao-diaria.tsx',{'react':react,'react-dom':{createPortal:child=>child},'@/lib/evolucao-diaria':diaria,'@/lib/pdf-evolucao-editavel':{downloadEvolucaoEditavelPdf:async(nome,dados)=>pdf={nome,dados}},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'@/lib/identidade-condutas':ident,'@/lib/setores-p6':{rotuloLeitoP6:(_,n)=>String(n),numeroFisicoLeito:(_,n)=>n},'./evolucao-plantao':{evolutionText:(s,d)=>{gerado={s,d};return 'TEXTO DO PDF PREMIUM'}}},g);
+ const api=modulo(repo,'components/uti/evolucao-diaria.tsx',{'react':react,'react-dom':{createPortal:child=>child},'@/lib/evolucao-diaria':diaria,'@/lib/pdf-evolucao-editavel':{downloadEvolucaoEditavelPdf:async(nome,dados)=>pdf={nome,dados}},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'@/lib/identidade-condutas':ident,'@/lib/setores-p6':{rotuloLeitoP6:(_,n)=>String(n),numeroFisicoLeito:(_,n)=>n},'./documentos-evolucao-p6':require('./helpers/carregar-ts.cjs')(repo)('components/uti/documentos-evolucao-p6.tsx'),'@/lib/evolucao-pediatrica':require('./helpers/carregar-ts.cjs')(repo)('lib/evolucao-pediatrica.ts'),'./evolucao-plantao':{evolutionText:(s,d)=>{gerado={s,d};return 'TEXTO DO PDF PREMIUM'}}},g);
  const walk=(n,f)=>{if(Array.isArray(n))return n.forEach(x=>walk(x,f));if(!n||typeof n!=='object')return;f(n);walk(n.props?.children,f)};
  return {api,ident,timers,listeners,storage,get pdf(){return pdf},get gerado(){return gerado},get calls(){return calls},render(next=props){props=next;let limit=0;do{dirty=false;hook=ri=ei=0;tree=api[componente](props);const effects=queue;queue=[];effects.forEach(f=>f());assert.ok(++limit<15)}while(dirty);return tree},find(pred){let found;walk(tree,n=>{if(!found&&pred(n))found=n});return found},unmount(){deps.forEach(d=>d?.cleanup?.())},tick(){const pending=[...timers.values()];timers.clear();pending.forEach(f=>f())}};
 }
@@ -44,6 +45,13 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  await b.find(n=>n.type==='button'&&n.props.children==='PDF editável').props.onClick();
  assert.equal(b.pdf.dados.leito,5);assert.equal(b.pdf.dados.nome,p.dados.nomeCompleto);assert.equal(b.pdf.dados.texto,'EDIÇÃO EM ANDAMENTO');
  b.unmount();
+ const ped=ambiente(repo,e=>e.concluir?.(true));
+ ped.render({...p,setor:'Pediatria',identidade:ident.identidadeCondutas(5,'Pediatria',p.dados),dados:{...utiFixture(),...p.dados,idade:'4',peso:'15',pcalPediatria:'12,5'}});
+ ped.find(n=>n.type==='button'&&n.props.children==='Gerar evolução').props.onClick();ped.render();
+ assert.match(ped.find(n=>n.type==='textarea').props.value,/^# ID:/);
+ assert.match(ped.find(n=>n.type==='textarea').props.value,/PESO: 15 KG \/\/ PCAL: 12,5 KCAL/);
+ assert.equal(ped.gerado,undefined,'Pediatria não usa narrativa adulta');ped.unmount();
+
  // O atalho usa o leito aberto, permite trocar e reabre cada texto no seu paciente.
  const pacientes={1:paciente(1),2:{nomeCompleto:'PACIENTE TESTE 2',prontuario:'2'},3:paciente(3)};let escolhido;
  const ctl=ambiente(repo,(d,t)=>{if(t==='uti:ler-leito-evolucao-diaria')d.receber(pacientes[d.numero])},'EvolucaoDiariaPainel');
@@ -63,9 +71,9 @@ function ambiente(repo,onSave,componente='EditorDiarioPaciente'){
  const jsx=(type,props)=>({type,props});
  const gaso=fs.existsSync(repo+'/lib/gasometria.ts')?modulo(repo,'lib/gasometria.ts'):{};
  const labs=modulo(repo,'lib/lab-history.ts',{'./gasometria':gaso});
- const uti=modulo(repo,'lib/uti.ts',{'@/lib/lab-history':labs,'./protocolos-macedo':{condutasProtocolos:()=>[]}});
+ const uti=require('./helpers/carregar-ts.cjs')(repo)('lib/uti.ts');
  let secoes;
- const evo=modulo(repo,'components/uti/evolucao-plantao.tsx',{'@/lib/uti':uti,'@/lib/setores-p6':{rotuloLeitoP6:(_,n)=>String(n),nomeSetorP6:s=>s},'react/jsx-runtime':{jsx,jsxs:jsx},'@/lib/abrir-evolucoes-editaveis':{abrirEvolucoesEditaveis:(f,t,secoesGeradas)=>secoes=secoesGeradas},'@/lib/leito-storage':{loadLeito:()=>null}});
+ const evo=modulo(repo,'components/uti/evolucao-plantao.tsx',{'@/lib/escala-neurologica':require('./helpers/carregar-ts.cjs')(repo)('lib/escala-neurologica.ts'),'@/lib/uti':uti,'@/lib/setores-p6':{rotuloLeitoP6:(_,n)=>String(n),nomeSetorP6:s=>s},'react/jsx-runtime':{jsx,jsxs:jsx},'@/lib/abrir-evolucoes-editaveis':{abrirEvolucoesEditaveis:(f,t,secoesGeradas)=>secoes=secoesGeradas},'@/lib/leito-storage':{loadLeito:()=>null}});
  const fixture={...uti.createLeito(),nomeCompleto:'PACIENTE FICTÍCIO',iniciais:'PF'};
  const pdfBotao=evo.EvolucaoPlantaoButton({plantao:{data:p.hoje},states:{1:fixture},premium:true,setor});
  pdfBotao.props.children[0].props.onClick();

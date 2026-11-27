@@ -16,7 +16,7 @@ export function DetalhePediatrico({protocolo:p,regimesPediatricos=[]}:{protocolo
   </article>
 }
 
-export function DetalheConduta({protocolo:p,regimesPediatricos=[]}:{protocolo:ProtocoloConduta;regimesPediatricos?:readonly RegimeDosePediatrica[]}){
+export function DetalheConduta({protocolo:p}:{protocolo:ProtocoloConduta}){
   const [copia,setCopia]=useState('')
   async function copiar(){
     try{await navigator.clipboard.writeText(textoConduta(p));setCopia('Referência copiada para revisão médica.')}
@@ -29,7 +29,7 @@ export function DetalheConduta({protocolo:p,regimesPediatricos=[]}:{protocolo:Pr
     <div><h4 className="font-bold">Avaliação inicial</h4><ul className="list-disc space-y-1 pl-5">{p.avaliacao.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
     <div><h4 className="font-bold">Tratamento</h4><ol className="list-decimal space-y-1 pl-5">{p.conduta.map((x,i)=><li key={i}>{x}</li>)}</ol></div>
     {p.medicacoes.length>0&&<div><h4 className="mb-2 font-bold">Medicações e preparo</h4><div className="space-y-2">{p.medicacoes.map((m,i)=><section key={m.nome+i} className="min-w-0 rounded-md border border-blue-200 bg-blue-50/50 p-2.5 dark:border-blue-800 dark:bg-blue-950/20"><h5 className="font-bold">{m.nome}</h5><dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-      <div className="sm:col-span-2"><dt className="font-semibold">Dose</dt><dd className="m-0 grid min-w-0 grid-cols-1 gap-2 break-words sm:grid-cols-2"><div><span className="font-medium">Adulto: </span>{m.dose}</div><DosePediatricaConduta protocoloId={p.id} medicacao={m} regimesPediatricos={regimesPediatricos}/></dd></div>
+      <div><dt className="font-semibold">Dose</dt><dd className="m-0 break-words">{m.dose}</dd></div>
       {[['Via',m.via],['Intervalo / duração',m.intervalo],['Preparo / diluição',m.diluicao],['Cuidados e ajustes',m.observacoes]].map(([titulo,texto])=><div key={titulo} className={titulo==='Cuidados e ajustes'?'sm:col-span-2':''}><dt className="font-semibold">{titulo}</dt><dd className="m-0 break-words">{texto}</dd></div>)}
     </dl></section>)}</div></div>}
     <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100"><h4 className="font-bold">Cuidados e contraindicações</h4><ul className="list-disc space-y-1 pl-5">{p.alertas.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
@@ -37,11 +37,11 @@ export function DetalheConduta({protocolo:p,regimesPediatricos=[]}:{protocolo:Pr
   </article>
 }
 
-export function CondutasEspecificas({idade,setor}:{idade?:string;setor?:string}){
+export function CondutasEspecificas({setor}:{idade?:string;setor?:string}){
   const id=useId(),[protocolos,setProtocolos]=useState<ProtocoloConduta[]>([]),[erro,setErro]=useState(''),[carregando,setCarregando]=useState(true),[tentativa,setTentativa]=useState(0)
   const [regimesPediatricos,setRegimesPediatricos]=useState<RegimeDosePediatrica[]>([])
   const [busca,setBusca]=useState(''),[categoria,setCategoria]=useState(''),[selecionado,setSelecionado]=useState(''),[limite,setLimite]=useState(30)
-  const pediatrico=setor==='Pediatria'||(idade?.trim()&&Number.isFinite(Number(idade.replace(',','.')))&&Number(idade.replace(',','.'))<18)
+  const pediatrico=setor==='Pediatria'
   useEffect(()=>{
     const controller=new AbortController();setCarregando(true);setErro('')
     fetch('/api/condutas-especificas',{cache:'no-store',signal:controller.signal}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||'Não foi possível consultar as condutas.');if(!Array.isArray(data.protocolos)||!Array.isArray(data.regimesPediatricos))throw Error('Resposta inválida. Tente novamente.');setProtocolos(data.protocolos);setRegimesPediatricos(data.regimesPediatricos)}).catch(e=>{if(e.name!=='AbortError')setErro(e.message||'Falha de conexão.')}).finally(()=>{if(!controller.signal.aborted)setCarregando(false)})
@@ -57,7 +57,7 @@ export function CondutasEspecificas({idade,setor}:{idade?:string;setor?:string})
     {carregando?<p role="status">Carregando condutas específicas…</p>:erro?<div role="alert"><p>{erro}</p><button type="button" className="mt-2 rounded border px-3 py-2" onClick={()=>setTentativa(v=>v+1)}>Tentar novamente</button></div>:<>
       <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2"><label htmlFor={id+'-busca'} className="block font-semibold">Pesquisar doença, sigla ou medicação<input id={id+'-busca'} type="search" value={busca} onChange={e=>{setBusca(e.target.value);setLimite(30);setSelecionado('')}} className="mt-1 block w-full min-w-0 rounded-md border bg-background p-2 font-normal" placeholder="Ex.: sepse, TEP, hipercalemia, metanol"/></label><label htmlFor={id+'-categoria'} className="block font-semibold">Área<select id={id+'-categoria'} value={categoria} onChange={e=>{setCategoria(e.target.value);setLimite(30);setSelecionado('')}} className="mt-1 block w-full min-w-0 rounded-md border bg-background p-2 font-normal"><option value="">Todas as áreas</option>{categorias.map(c=><option key={c}>{c}</option>)}</select></label></div>
       <p role="status" className="text-xs text-muted-foreground">{filtrados.length} de {disponiveis.length} {pediatrico?'indicações com cálculo pediátrico':'condutas'}</p>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(180px,1fr)_minmax(0,2fr)]"><nav aria-label="Doenças e condições" className="max-h-72 space-y-1 overflow-y-auto rounded-md border p-1 xl:max-h-[65vh]">{filtrados.length===0?<p className="p-2">Nenhum resultado. Pesquise outro nome ou limpe o filtro.</p>:filtrados.slice(0,limite).map(p=><button key={p.id} type="button" aria-pressed={selecionado===p.id} className={'block w-full rounded-md border p-2 text-left '+(selecionado===p.id?'border-blue-500 bg-blue-100 text-blue-950 dark:bg-blue-950 dark:text-blue-100':'bg-background hover:bg-muted')} onClick={()=>setSelecionado(p.id)}><span className="block font-semibold">{pediatrico?tituloPediatrico(p):p.titulo}</span><span className="text-xs">{p.categoria}</span></button>)}{filtrados.length>limite&&<button type="button" className="w-full rounded border px-3 py-2 font-semibold" onClick={()=>setLimite(v=>v+30)}>Mostrar mais doenças</button>}</nav><div className="min-w-0">{ativo?(pediatrico?<DetalhePediatrico key={ativo.id} protocolo={ativo} regimesPediatricos={regimesPediatricos}/>:<DetalheConduta key={ativo.id} protocolo={ativo} regimesPediatricos={regimesPediatricos}/>):<p className="rounded-md border p-3">{pediatrico?'Selecione uma indicação para calcular doses pediátricas.':'Selecione uma doença para consultar avaliação, tratamento, medicações e referências.'}</p>}</div></div>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(180px,1fr)_minmax(0,2fr)]"><nav aria-label="Doenças e condições" className="max-h-72 space-y-1 overflow-y-auto rounded-md border p-1 xl:max-h-[65vh]">{filtrados.length===0?<p className="p-2">Nenhum resultado. Pesquise outro nome ou limpe o filtro.</p>:filtrados.slice(0,limite).map(p=><button key={p.id} type="button" aria-pressed={selecionado===p.id} className={'block w-full rounded-md border p-2 text-left '+(selecionado===p.id?'border-blue-500 bg-blue-100 text-blue-950 dark:bg-blue-950 dark:text-blue-100':'bg-background hover:bg-muted')} onClick={()=>setSelecionado(p.id)}><span className="block font-semibold">{pediatrico?tituloPediatrico(p):p.titulo}</span><span className="text-xs">{p.categoria}</span></button>)}{filtrados.length>limite&&<button type="button" className="w-full rounded border px-3 py-2 font-semibold" onClick={()=>setLimite(v=>v+30)}>Mostrar mais doenças</button>}</nav><div className="min-w-0">{ativo?(pediatrico?<DetalhePediatrico key={ativo.id} protocolo={ativo} regimesPediatricos={regimesPediatricos}/>:<DetalheConduta key={ativo.id} protocolo={ativo}/>):<p className="rounded-md border p-3">{pediatrico?'Selecione uma indicação para calcular doses pediátricas.':'Selecione uma doença para consultar avaliação, tratamento, medicações e referências.'}</p>}</div></div>
     </>}
   </div>
 }

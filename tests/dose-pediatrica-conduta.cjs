@@ -99,7 +99,7 @@ input('idadeMeses').props.onChange({ target: { value: '100' } }); assert.doesNot
 assert.match(submit(), /Dose pediátrica: 1\.500 mg por dose/)
 props = { ...props, protocoloId: 'infeccao-meningite' }; assert.doesNotMatch(render(), /Dose pediátrica:/)
 input('pesoKg').props.onChange({ target: { value: '70kg' } }); render(); assert.match(submit(), /role="alert"/)
-props = { ...props, protocoloId: 'hda-varicosa' }; assert.match(render(), /Sem cálculo pediátrico padronizado/); assert.equal(find(tree, n => n.type === 'form'), null)
+props = { ...props, protocoloId: 'hda-varicosa' }; assert.equal(render(), ''); assert.equal(tree, null,'sem opção quando não há dose pediátrica');
 props = { protocoloId: 'intoxicacao-exogena', medicacao: protocolosCondutas.find(p => p.id === 'intoxicacao-exogena').medicacoes.find(m => m.nome.startsWith('Naloxona')), regimesPediatricos: regras }; render()
 input('pesoKg').props.onChange({ target: { value: '20' } }); render()
 assert.match(submit(), /Dose pediátrica: 200 mcg \(0,2 mg\) por dose/)

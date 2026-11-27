@@ -6,7 +6,7 @@ import {idadePediatricaMeses} from '@/lib/pediatria-idade'
 import {MARCOS_PEDIATRICOS} from '@/lib/pediatria-marcos'
 import {vacinas} from './pediatria-modulos'
 
-const CAMPOS=[['gestacao','Gestação'],['parto','Parto'],['prematuridade','Prematuridade'],['alimentacao','Alimentação'],['antecedentes','Doenças prévias'],['cirurgias','Cirurgias'],['internacoes','Internações']] as const
+const CAMPOS=[['gestacao','Gestação'],['parto','Parto'],['prematuridade','Prematuridade'],['alimentacao','Alimentação'],['antecedentes','Doenças prévias'],['familiares','Antecedentes familiares'],['cirurgias','Cirurgias'],['internacoes','Internações']] as const
 type Campo=typeof CAMPOS[number][0]
 const vazio={gestacao:'',parto:'',prematuridade:'',apgar1:'',apgar5:'',desenvolvimento:'',alimentacao:'',antecedentes:''}
 

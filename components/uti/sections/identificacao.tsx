@@ -29,6 +29,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
         <Field label="Peso (kg)"><TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="kg" /></Field>
         {pediatria?<Field label="Idade pediátrica"><div className="flex min-w-0 gap-1"><TextInput type="number" min={0} value={s.idadeUnidadePediatria==='anos'?s.idade:s.idadeMesesPediatria ?? (s.idade ? String(Number(s.idade)*12) : '')} onChange={(valor) => set(s.idadeUnidadePediatria==='anos'?{idade:valor,idadeMesesPediatria:valor!==''?String(Math.round(Number(valor)*12)):''}:{idadeMesesPediatria:valor,idade:valor!==''?String(Math.floor(Number(valor)/12)):''})} placeholder={s.idadeUnidadePediatria==='anos'?'anos':'meses'} /><select aria-label="Unidade da idade pediátrica" value={s.idadeUnidadePediatria||'meses'} onChange={e=>set({idadeUnidadePediatria:e.target.value as 'anos'|'meses'})} className="rounded border bg-background px-1 text-xs"><option value="meses">meses</option><option value="anos">anos</option></select></div></Field>:<Field label="Idade (anos)"><TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="anos" /></Field>}
       </div>
+      {pediatria&&<Field label="PCAL (kcal)"><TextInput value={s.pcalPediatria||''} onChange={pcalPediatria=>set({pcalPediatria})} placeholder="Ex.: 12,5" /></Field>}
       <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
