@@ -96,8 +96,65 @@ export function resumirValoresLaboratorio(valores: LabValues, incluirDetalhes: b
   return {values,text}
 }
 
+// Preserva separadores que desaparecem no Ctrl+A/Ctrl+C de portais e PDFs.
+function normalizarLaudo(texto:string){
+ return texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\ufeff]/g,'')
+  .replace(/([^\n[(])(?=(?:\[?DATA\s+(?:DA\s+|DE\s+)?COLETA\s*:|MATERIAL\s*[:\-]|M[ÉE]TODO\s*:|RESULTADO\b|(?:VALORES?\s+DE|INTERVALO\s+DE)\s+REFER[ÊE]NCIA\b))/gi,'$1\n')
+}
+function resultadosDoLaudo(texto:string){
+ type Marca={key:LabField;inicio:number;fim:number;nome:string;excluir:boolean}
+ const marcas:Marca[]=[]
+ for(const[key,,alias]of LAB_FIELDS){
+  if(key==='eas'||key==='sorologias')continue
+  for(const m of texto.matchAll(new RegExp(alias.source,'gi'))){
+   const inicio=m.index!,fim=inicio+m[0].length,apos=texto.slice(fim)
+   // "mg/dL" é unidade, não o exame magnésio. Idem outras siglas em unidades.
+   if(/^\s*\//.test(apos))continue
+   const linhaAntes=texto.slice(texto.lastIndexOf('\n',inicio-1)+1,inicio)
+   const imediato=/^[ \t]*(?:[.:=]+[ \t]*)?[<>≤≥]?[ \t]*[+-]?\d/.test(apos)
+   if(m[0].length<=3&&!imediato&&!/^[\s|;#*•-]*$/.test(linhaAntes))continue
+   if(/(?:refer[êe]ncia|rela[cç][aã]o|depura[cç][aã]o|clearance)\b/i.test(linhaAntes))continue
+   const excluir=key==='creat'&&/^[ \t,]*(?:(?:na|em|de)\s+)?(?:urina|urin[aá]ri[ao])\b/i.test(apos)
+   marcas.push({key,inicio,fim,nome:m[0],excluir})
+  }
+ }
+ // Nomes maiores vencem aliases contidos (hemoglobina glicada, CK-MB, etc.).
+ marcas.sort((a,b)=>a.inicio-b.inicio||b.fim-a.fim)
+ const unicas=marcas.filter((m,i)=>!marcas.slice(0,i).some(a=>a.inicio<=m.inicio&&a.fim>=m.fim))
+ const values:LabValues={},vistos=new Set<LabField>()
+ for(const[mIndex,m]of unicas.entries()){
+  vistos.add(m.key)
+  if(m.excluir)continue
+  const proxima=unicas.slice(mIndex+1).find(n=>n.key!==m.key||n.excluir)
+  let corpo=texto.slice(m.fim,proxima?.inicio??texto.length).replace(/^[ \t]*(?:2[ \t]*\+|[+−])[ \t]*/, '')
+  // Nunca buscar o resultado do exame seguinte para preencher um exame pendente.
+  if(/^[\s\S]*?\b(?:aguardando|pendente|em processamento|n[aã]o realizad[oa])\b/i.test(corpo.split(/\bRESULTADO\s*[:=]/i)[0]))continue
+  const temResultado=/\bRESULTADO\b(?!\s*(?:s?\s+anteriores?|hist[oó]rico))/i.test(corpo)
+  let referencia=false
+  for(let linha of corpo.split('\n')){
+   linha=linha.trim()
+   if(!linha)continue
+   if(/^(?:[\[(]?data\b|coleta\b|coletad[oa]\b|material\b|amostra\b|m[ée]todo\b|paciente\b|idade\b|nascimento\b|libera[cç][aã]o\b|assinad[oa]\b|resp\.|p[aá]g(?:ina)?\b)/i.test(linha))continue
+   if(/^(?:resultados?\s+anteriores?|hist[oó]rico|resultado\s+anterior)\b/i.test(linha))break
+   if(/^(?:valores?\s+de\s+refer[êe]ncia|intervalo\s+de\s+refer[êe]ncia|refer[êe]ncia)\b/i.test(linha)){
+    // Cabeçalho de coluna sem números pode vir antes do resultado, após RESULTADO.
+    referencia=!temResultado||/\d/.test(linha);if(referencia)break;continue
+   }
+   linha=linha.replace(/^RESULTADO\b\s*(?:\([^)]*\))?\s*/i,'').replace(new RegExp('^'+LAB_FIELDS.find(x=>x[0]===m.key)![2].source,'i'),'')
+    .replace(/^[ \t,]*(?:s[ée]rica?|soro|plasma|sangue)\b[ \t,]*/i,'').replace(/^\s*\((?:mg|g|mEq|mmol|U)[^)]*\)\s*/i,'')
+   const n=/^[\s.:=|*–—]*([<>≤≥]?\s*[+-]?\d+(?:[.,]\d+)*(?:\s*\*+)?)(?!\d)/.exec(linha)
+   if(!n)continue
+   const depois=linha.slice(n[0].length)
+   if(/^\s*(?:a\s+\d|[-–]\s*\d|\/\s*\d|:\s*\d)/i.test(depois))continue
+   if(!values[m.key])values[m.key]=n[1].replace(/\*/g,'').trim()
+   break
+  }
+ }
+ return {values,vistos}
+}
+
 function limparMetadadosLaboratorio(texto: string) {
-  return texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').split('\n').map(linha=>
+  return normalizarLaudo(texto).split('\n').map(linha=>
     linha.split('|').map(trecho=>trecho.trim()).filter(trecho=>{
       if(!trecho)return false
       if(/\b(?:www\.|https?:\/\/|[\w.-]+@[\w.-]+|endere[cç]o|cnpj|cep|bairro|respons[aá]vel t[eé]cnico|assinad[oa] eletronicamente|raz[aã]o social)\b/i.test(trecho))return false
@@ -109,12 +166,12 @@ function limparMetadadosLaboratorio(texto: string) {
 
 /** Divide um laboratório corrido em blocos por data, sem usar IA. */
 export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear(),soColetas=false):LabImportBlock[] {
-  const raw=limparMetadadosLaboratorio(separarGasometrias(text,ano).restante)
+  const raw=normalizarLaudo(separarGasometrias(text,ano).restante)
   if(!raw)return []
   const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|(?:DATA(?:[ \t]+E[ \t]+HORA)?[ \t]+(?:DA|DE)[ \t]+)?COLETA|COLETAD[OA][ \t]+EM)`
   const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`
   const cabecalho=new RegExp(
-    String.raw`(^|[;|][ \t]*|[ \t]+)([ \t]*(?:[-•#*>][ \t]*)*(?:${rotulo}[ \t]*[:：–—-]?\s*)?[\[(]?[ \t]*)${data}[ \t]*[\])]?(?:[ \t]*[:：,–—-])?(?=[ \t\n]|$|[a-zÀ-ÿ])`,
+    String.raw`(^|[;|][ \t]*|[ \t]+)([ \t]*(?:[-•#*>][ \t]*)*[\[(]?(?:${rotulo}[ \t]*[:：–—-]?\s*)?[\[(]?[ \t]*)${data}[ \t]*[\])]?(?:[ \t]*[:：,–—-])?(?=[ \t\n]|$|[a-zÀ-ÿ])`,
     'gim',
   )
   const blocos:LabImportBlock[]=[]
@@ -137,7 +194,20 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
     const d=new Date(Date.UTC(a,Number(mes)-1,Number(dia)))
     const valida=d.getUTCFullYear()===a&&d.getUTCMonth()===Number(mes)-1&&d.getUTCDate()===Number(dia)
     if(!valida&&(soColetas||!marcado&&/^[ \t]+$/.test(limite)))return []
-    return [{inicio:m.index+limite.length,fim:m.index+m[0].length,date:valida?d.toISOString().slice(0,10):''}]
+    let inicio=m.index+limite.length
+    // O título pode vir imediatamente antes da data de coleta de cada exame.
+    const antes=raw.slice(0,inicio),linhaInicio=antes.lastIndexOf('\n')+1
+    const prefixo=antes.slice(linhaInicio)
+    if(!prefixo.trim()||/coleta/i.test(prefixo)){
+      let cursor=linhaInicio
+      while(cursor>0){
+        const anteriores=raw.slice(0,cursor).trimEnd(),ultimaInicio=anteriores.lastIndexOf('\n')+1,ultima=anteriores.slice(ultimaInicio).trim()
+        if(LAB_FIELDS.some(([, ,alias])=>{const x=alias.exec(ultima);return x?.index===0&&!/\d/.test(ultima.slice(x[0].length))})){inicio=ultimaInicio;break}
+        if(!/^(?:material\b|m[ée]todo\b|amostra\b|\[?$)/i.test(ultima))break
+        cursor=ultimaInicio
+      }
+    }
+    return [{inicio,fim:m.index+m[0].length,date:valida?d.toISOString().slice(0,10):''}]
   })
   const adicionar=(date:string,text:string,values:LabValues)=>{
     if(!text.trim()||(soColetas&&!Object.keys(values).some(k=>k!=='outrosExames')))return
@@ -157,18 +227,22 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
   for(const [i,data] of datas.entries()){
     const fim=datas[i+1]?.inicio??raw.length
     const resultados=raw.slice(data.fim,fim).trim()
-    if(resultados)adicionar(data.date,raw.slice(data.inicio,fim),parseLabText(resultados))
+    if(resultados)adicionar(data.date,raw.slice(data.inicio,fim),parseLabText(raw.slice(data.inicio,fim)))
   }
   return blocos
 }
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const bruto=limparMetadadosLaboratorio(separarGasometrias(text).restante).replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
+  const original=normalizarLaudo(separarGasometrias(text).restante)
+  const bruto=limparMetadadosLaboratorio(original).replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
   const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
   const trechoUrina=easMatch?bruto.slice(easMatch.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0].trim():''
   const brutoNumerico=easMatch?bruto.slice(0,easMatch.index)+bruto.slice(easMatch.index+trechoUrina.length):bruto
+  const easOriginal=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(original)
+  const urinaOriginal=easOriginal?original.slice(easOriginal.index).split(/\r?\n\s*\r?\n/)[0].split(proximoExame)[0]:''
+  const estruturado=resultadosDoLaudo(easOriginal?original.slice(0,easOriginal.index)+original.slice(easOriginal.index+urinaOriginal.length):original)
   const numero=/[+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?/
   const nomesLongos:Partial<Record<LabField,RegExp>>={
     hb:/\b(?:hemoglobina|hgb|hb)\b/i,ht:/\b(?:hemat[oó]crito|hct|ht)\b/i,leuco:/\b(?:leuc[oó]citos?|leuco|leu|leuc|wbc|gb)\b/i,plaquetas:/\b(?:plaquetas?|plaquetometria|plaq|plq|plt)\b/i,
@@ -181,10 +255,9 @@ export function parseLabText(text:string):LabValues {
     if(key==='eas'||key==='sorologias')continue
     const fonte=(nomesLongos[key]||alias).source
     const direto=new RegExp(`${fonte}\\s*(?:[:=.]\\s*)?(${numero.source})`,'i').exec(brutoNumerico)
-    const porResultado=new RegExp(`${fonte}[\\s\\S]{0,300}?Resultado\\s*[:=.]?\\s*(${numero.source})`,'i').exec(brutoNumerico)
-    const match=direto||porResultado
-    if(match)result[key]=match[1]
+    if(direto&&!estruturado.vistos.has(key))result[key]=direto[1]
   }
+  Object.assign(result,estruturado.values)
   const tokens=brutoNumerico.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
   const sorologias:Array<[RegExp,string]>=[
     [/\bhiv(?:\s*1\s*[/+&]?\s*2)?\b/i,'HIV'],
@@ -202,7 +275,7 @@ export function parseLabText(text:string):LabValues {
   for(const token of tokens){
     if(/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.test(token))continue
     for(const [key,,alias] of LAB_FIELDS){
-      if(result[key]||key==='eas'||key==='sorologias')continue
+      if(result[key]||estruturado.vistos.has(key)||key==='eas'||key==='sorologias')continue
       const match=alias.exec(token)
       if(!match)continue
       const after=token.slice(match.index+match[0].length)
@@ -220,7 +293,7 @@ export function parseLabText(text:string):LabValues {
   const semAcentos=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()
   for(const tokenOriginal of tokens){
     const token=tokenOriginal.trim().replace(/^[-•*\s]+/,'')
-    if(!token)continue
+    if(!token||/^(?:[\[(]?data\b|resultado\b|adultos?\b|homens\b|mulheres\b|\d[\d.,]*\s+a\s+\d)/i.test(token))continue
     let nome='',valor=''
     const delimitado=/^(.{2,70}?)\s*[:=]\s*(.{1,120})$/.exec(token)
     if(delimitado){
@@ -239,7 +312,7 @@ export function parseLabText(text:string):LabValues {
     const conhecido=LAB_FIELDS.find(([, , alias])=>{alias.lastIndex=0;return alias.test(nome)})
     if(conhecido){
       const key=conhecido[0]
-      if(!result[key])result[key]=valor
+      if(!result[key]&&!estruturado.vistos.has(key))result[key]=valor
       continue
     }
     const chave=semAcentos(nome)
@@ -271,3 +344,4 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
+

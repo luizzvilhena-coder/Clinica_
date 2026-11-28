@@ -12,8 +12,9 @@ import {atualizarProfissionalDaSessao} from '@/lib/profissional-cliente'
 type Etapa='login'|'premium'|'recebido'|'login-codigo'|'codigo-login'|'retomar'|'recuperar-admin'|'cadastro'|'codigo'|'perfil'|'recuperar'|'nova-senha'|'visualizacao'|'legado'
 const campo='mt-1 w-full min-w-0 rounded-lg border border-blue-400 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500'
 export default function LoginPage(){
+ const [administracao,setAdministracao]=useState(false)
  const [etapa,setEtapa]=useState<Etapa>('login'),[hospital,setHospital]=useState<string>(config.hospitalPadrao),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[premiumPassword,setPremiumPassword]=useState(''),[metodoRecebido,setMetodoRecebido]=useState<'codigo'|'confirmado'>('codigo'),[confirmacao,setConfirmacao]=useState(''),[codigo,setCodigo]=useState(''),[codigoCadastro,setCodigoCadastro]=useState(''),[nomeCompleto,setNomeCompleto]=useState(''),[nomeProfissional,setNomeProfissional]=useState(''),[crmNumero,setCrmNumero]=useState(''),[crmUf,setCrmUf]=useState('PA'),[nascimento,setNascimento]=useState(''),[cpf,setCpf]=useState(''),[cns,setCns]=useState(''),[finalidade,setFinalidade]=useState<'cadastro'|'recuperar'>('cadastro'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[legado,setLegado]=useState(false),[perfilComSenhaExistente,setPerfilComSenhaExistente]=useState(false)
- useEffect(()=>{fetch('/api/auth?config=1',{cache:'no-store'}).then(r=>r.json()).then(d=>setLegado(!d.individualObrigatorio)).catch(()=>{});fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.aguardandoCodigo){setEmail(d.email||'');setFinalidade(d.finalidade==='recuperar'?'recuperar':'cadastro');setEtapa(d.finalidade==='login'?'codigo-login':'codigo')}if(d.completarPerfil||d.redefinirSenha){setEmail(d.email||'');setPerfilComSenhaExistente(!!d.senhaExistente);setEtapa(d.redefinirSenha?'nova-senha':'perfil')}}).catch(()=>{});if(config.localEditavel)setHospital(sessionStorage.getItem(CHAVE_LOCAL_PLANTAO)||'')},[])
+ useEffect(()=>{setAdministracao(destinoAposLogin(new URLSearchParams(location.search).get('next'))==='/admin');fetch('/api/auth?config=1',{cache:'no-store'}).then(r=>r.json()).then(d=>setLegado(!d.individualObrigatorio)).catch(()=>{});fetch('/api/auth',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.aguardandoCodigo){setEmail(d.email||'');setFinalidade(d.finalidade==='recuperar'?'recuperar':'cadastro');setEtapa(d.finalidade==='login'?'codigo-login':'codigo')}if(d.completarPerfil||d.redefinirSenha){setEmail(d.email||'');setPerfilComSenhaExistente(!!d.senhaExistente);setEtapa(d.redefinirSenha?'nova-senha':'perfil')}}).catch(()=>{});if(config.localEditavel)setHospital(sessionStorage.getItem(CHAVE_LOCAL_PLANTAO)||'')},[])
  useEffect(()=>{
   const params=new URLSearchParams(window.location.hash.slice(1))
   if(params.has('error')){window.history.replaceState(null,'',window.location.pathname+window.location.search);setError(params.get('error_code')==='otp_expired'?'Este link já foi usado ou expirou. Use uma nova confirmação do e-mail mais recente.':'O Supabase recusou a confirmação do e-mail.');return}
@@ -26,7 +27,7 @@ export default function LoginPage(){
  const mudar=(e:Etapa)=>{setEtapa(e);setError('');setPassword('');setPremiumPassword('');setConfirmacao('');setCodigo('');setMetodoRecebido('codigo');if(e!=='perfil')setPerfilComSenhaExistente(false)}
  const enviar=async(body:object)=>{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar.');return d}
 
- const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');limparZoomSessao(sessionStorage);sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());localStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());if(config.app!=='p6')localStorage.setItem('uti-painel:hospital',hospital.trim());localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);sessionStorage.setItem('p6:avisos-login',Date.now().toString(36));location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
+ const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');limparZoomSessao(sessionStorage);if(hospital.trim()&&!administracao){sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());localStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());if(config.app!=='p6')localStorage.setItem('uti-painel:hospital',hospital.trim())};localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);sessionStorage.setItem('p6:avisos-login',Date.now().toString(36));location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
  async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{
   if(etapa==='recebido'){
    if(metodoRecebido==='confirmado'){
@@ -42,12 +43,10 @@ export default function LoginPage(){
     setEtapa(d.redefinirSenha?'nova-senha':'perfil')
    }
   }else if(etapa==='login-codigo'){
-   if(!hospital.trim())throw Error('Informe o local do plantão.')
    await enviar({acao:'enviar-codigo',finalidade:'login',email:email.trim().toLowerCase()});setEtapa('codigo-login')
   }else if(etapa==='codigo-login'){
    await enviar({acao:'verificar-codigo',codigo});setCodigo('');await entrar()
   }else if(['login','premium','visualizacao','legado'].includes(etapa)){
-   if(!hospital.trim())throw Error('Informe o local do plantão.')
    const login=await enviar({acao:etapa==='premium'?'login':etapa,email:email.trim().toLowerCase(),password,profissional:nomeProfissional,...(etapa==='premium'?{abrirPremium:true,premiumPassword}:{})})
    setPremiumPassword('')
    if(login.completarPerfil){setEmail(login.email||email);setPerfilComSenhaExistente(!!login.senhaExistente);setEtapa('perfil');setPassword('');return}
@@ -79,7 +78,7 @@ export default function LoginPage(){
  return <main className="login-shell"><LoginBackground/><section className={'login-panel'+(etapa==='perfil'?' login-panel-profile':'')}>
  <header className="bg-blue-700 px-6 py-5 text-white"><Activity className="mb-2 size-8" aria-hidden="true"/><p className="text-xs font-semibold">{config.rotulo}</p><h1 className="text-xl font-bold">{config.titulo}</h1><p className="mt-1 text-sm">{titulo}</p></header>
  <form data-preservar-minusculas onSubmit={submit} className="space-y-4 p-5 sm:p-6">
- {['login','premium','recebido','login-codigo','visualizacao','legado'].includes(etapa)&&<label className="block text-sm font-semibold">Local do plantão<input className={campo} required readOnly={!config.localEditavel} autoComplete="organization" value={hospital} onChange={e=>setHospital(e.target.value)} placeholder="Ex.: Guamá, Abelardo Santos"/></label>}
+ {!administracao&&['login','premium','recebido','login-codigo','visualizacao','legado'].includes(etapa)&&<label className="block text-sm font-semibold">Local do plantão — opcional<input className={campo} readOnly={!config.localEditavel} autoComplete="organization" value={hospital} onChange={e=>setHospital(e.target.value)} placeholder="Ex.: Guamá, Abelardo Santos"/></label>}
  {['login','premium','recebido','login-codigo','cadastro','recuperar','retomar','recuperar-admin'].includes(etapa)&&<label className="block text-sm font-semibold">E-mail<input className={campo} type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
  {etapa==='premium'&&<p className="text-sm text-slate-600">Use a senha da sua conta no aplicativo e a senha da área Premium para liberar os dois acessos.</p>}
  {etapa==='recebido'&&<>

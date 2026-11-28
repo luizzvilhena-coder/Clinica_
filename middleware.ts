@@ -12,7 +12,7 @@ export async function middleware(req:NextRequest){
    if((path==='/admin'||path.startsWith('/api/admin'))&&!sessao.contexto.administrador)return NextResponse.json({error:'Área exclusiva do administrador.'},{status:403,headers:{'Cache-Control':'no-store'}})
    if(await setoresNegados(req,sessao.contexto)){
     if(!path.startsWith('/api/')&&path!=='/admin'&&sessao.contexto.setoresPermitidos?.length){const u=req.nextUrl.clone();u.pathname='/';u.search='';u.searchParams.set('setor',sessao.contexto.setoresPermitidos[0]);return NextResponse.redirect(u)}
-    return NextResponse.json({error:'Setor não autorizado. Aguarde a liberação do administrador.'},{status:403,headers:{'Cache-Control':'no-store'}})
+    return NextResponse.json({error:'Sua conta não possui acesso a este setor.'},{status:403,headers:{'Cache-Control':'no-store'}})
    }
 
    const grava=!['GET','HEAD','OPTIONS'].includes(req.method)
