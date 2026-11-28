@@ -6,7 +6,7 @@ import {useEffect,useState,type FormEvent} from 'react'
 import {Activity} from 'lucide-react'
 import {CONFIG_PROFISSIONAL as config} from '@/lib/config-profissional'
 import {UFS_BRASIL,idadeProfissional,destinoAposLogin} from '@/lib/profissionais'
-import {CHAVE_LOCAL_PLANTAO} from '@/lib/local-plantao'
+import {CHAVE_LOCAL_PLANTAO,gravarLocalPlantao} from '@/lib/local-plantao'
 import {CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual} from '@/lib/plantao-atual'
 import {atualizarProfissionalDaSessao} from '@/lib/profissional-cliente'
 type Etapa='login'|'premium'|'recebido'|'login-codigo'|'codigo-login'|'retomar'|'recuperar-admin'|'cadastro'|'codigo'|'perfil'|'recuperar'|'nova-senha'|'visualizacao'|'legado'
@@ -27,7 +27,7 @@ export default function LoginPage(){
  const mudar=(e:Etapa)=>{setEtapa(e);setError('');setPassword('');setPremiumPassword('');setConfirmacao('');setCodigo('');setMetodoRecebido('codigo');if(e!=='perfil')setPerfilComSenhaExistente(false)}
  const enviar=async(body:object)=>{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar.');return d}
 
- const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');limparZoomSessao(sessionStorage);if(hospital.trim()&&!administracao){sessionStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());localStorage.setItem(CHAVE_LOCAL_PLANTAO,hospital.trim());if(config.app!=='p6')localStorage.setItem('uti-painel:hospital',hospital.trim())};localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);sessionStorage.setItem('p6:avisos-login',Date.now().toString(36));location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
+ const entrar=async()=>{const s=await atualizarProfissionalDaSessao();if(!s)throw Error('Não foi possível confirmar a sessão. Entre novamente.');limparZoomSessao(sessionStorage);if(!administracao)gravarLocalPlantao(localStorage,sessionStorage,hospital);localStorage.setItem('uti-painel:modo',s.modo==='visualizacao'?'visualizacao':'plantao');sessionStorage.setItem(CHAVE_CONFIRMACAO_PLANTAO,plantaoAtual().chave);sessionStorage.setItem('p6:avisos-login',Date.now().toString(36));location.replace(destinoAposLogin(new URLSearchParams(location.search).get('next')))}
  async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{
   if(etapa==='recebido'){
    if(metodoRecebido==='confirmado'){

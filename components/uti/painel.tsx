@@ -37,6 +37,7 @@ import {PerfilPacienteModal} from './perfil-paciente-modal'
 import {mapaPerfisP6} from '@/lib/perfil-paciente-p6'
 import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar, localizarCardCentralP6 } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
+import {AdministracaoAccess} from './administracao-access'
 import { PremiumAccess, usePremium } from './premium-access'
 import { ExportacaoIaClinica } from './exportacao-ia-clinica'
 import { DiscussaoChatgpt } from './discussao-chatgpt'
@@ -1513,7 +1514,7 @@ export function Painel({ setor }: { setor: string }) {
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
-              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p><h1 title={hospital} className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()||'Painel de UTI'}</h1><p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
+              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p>{hospital.trim()&&<h1 title={hospital} className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()}</h1>}<p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
             <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
               <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
@@ -1558,7 +1559,7 @@ export function Painel({ setor }: { setor: string }) {
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="min-w-0"><PremiumAccess /></div>
+          <div className="flex min-w-0 flex-wrap items-start gap-2"><div className="min-w-0 flex-1 [&_input]:min-w-0 [&_input]:max-w-full"><PremiumAccess /></div><AdministracaoAccess /></div>
           {premium&&<section className="hidden min-w-0 rounded-lg border bg-card p-2 sm:col-span-2 xl:col-span-2 md:block" aria-label="IA clínica Premium">
             <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-xs">IA clínica · escolha o leito</strong><select aria-label="Leito para IA clínica" value={iaLeito} onChange={e=>{setIaLeito(Number(e.target.value));setIaFerramenta(null)}} className="h-9 rounded border bg-background px-2 text-xs">{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)} · {estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</option>)}</select><button type="button" aria-pressed={iaFerramenta==='gemini'} onClick={()=>setIaFerramenta(v=>v==='gemini'?null:'gemini')} className="h-9 rounded border border-emerald-500 px-3 text-xs font-bold aria-pressed:bg-emerald-500 aria-pressed:text-white">Gemini</button><button type="button" aria-pressed={iaFerramenta==='chatgpt'} onClick={()=>setIaFerramenta(v=>v==='chatgpt'?null:'chatgpt')} className="h-9 rounded border border-sky-500 px-3 text-xs font-bold aria-pressed:bg-sky-600 aria-pressed:text-white">ChatGPT</button></div>
             {iaFerramenta&&estadosLeitos[iaLeito]&&<div className="mt-2">{iaFerramenta==='gemini'?<ExportacaoIaClinica key={'gemini-'+iaLeito} s={estadosLeitos[iaLeito]}/>:<DiscussaoChatgpt key={'chatgpt-'+iaLeito} s={estadosLeitos[iaLeito]}/>}</div>}

@@ -21,7 +21,7 @@ export async function GET(req:NextRequest){
  try{
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
-  if(s){const r=resposta({ok:true,modo:s.contexto.modo,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
+  if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}
   const parcial=await sessaoProfissional(req)
   if(parcial){
    const bilhete=await lerAcesso<Bilhete>(req.cookies.get(COOKIES_PROFISSIONAL.cadastro)?.value,'cadastro-profissional')

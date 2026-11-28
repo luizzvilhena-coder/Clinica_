@@ -172,7 +172,7 @@ export function lerAdmissaoRapida(original:string,ano=new Date().getFullYear()):
  const planilha=lerPlanilhaClinica(original,ano)
  if(planilha)return planilha
  const limpo=normalizarColagemClinica(original)
- return lerTextoNormalizado(limpo.texto,ano).map(item=>{const range=limpo.origem(item.inicio,item.fim);return {...item,...range,evidencia:original.slice(range.inicio,range.fim).trim()}})
+ return lerTextoNormalizado(limpo.texto,ano,(inicio,fim)=>{const faixa=limpo.origem(inicio,fim);return original.slice(original.lastIndexOf('\n',faixa.inicio-1)+1,faixa.fim)}).map(item=>{const range=limpo.origem(item.inicio,item.fim);return {...item,...range,evidencia:original.slice(range.inicio,range.fim).trim()}})
 }
 /** Recognize the legacy ward worksheet only with its complete identity signature.
  * Each cell remains a source unit: nested headings in a specialist's note must
@@ -269,7 +269,7 @@ export function dietasAtuaisEmNotaP6(texto:string):Array<{valor:string;evidencia
  return saida
 }
 
-function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
+function lerTextoNormalizado(texto: string, ano: number, linhaOriginal?:(inicio:number,fim:number)=>string): TrechoRapido[] {
   const linhas=Array.from(texto.matchAll(/[^\r\n]+/g))
   const primeiraLinha=linhas.find(m=>m[0].trim())
   const tituloDaNota=primeiraLinha&&/^[ \t]*#+[ \t]*evolu[cç][aã]o\b/i.test(primeiraLinha[0])?primeiraLinha:null
@@ -278,10 +278,25 @@ function lerTextoNormalizado(texto: string, ano: number): TrechoRapido[] {
   const notaTemCabecalho=Boolean(tituloDaNota&&dataDaNota&&!tituloDaNota[0].includes(':'))
   let secaoAnterior=''
   let dentroPrescricao=false
+  let parecerAtual=''
   const cabecalhos=linhas.map(m=>{
     if(m===tituloDaNota&&notaTemCabecalho)return null
     const l=lerCabecalho(m[0],ano)
     if(l?.destino==='parecer'&&secaoAnterior==='exameFisicoP6'&&/^(?:neuro|cardio)$/.test(norm(l.titulo))&&!l.data)return null
+    if(parecerAtual&&l){
+      const titulo=norm(l.titulo),linha=m[0]
+      const original=linhaOriginal?.(m.index,m.index+m[0].length)||linha
+      const marcaGlobal=/^[ \t]*#+[ \t]*/.test(linha)||/^[ \t]*(?:\*\*|__)/.test(original)
+      const tituloEspacado=/^(?:[a-z] ){3,}[a-z]$/.test(titulo)
+      const novaEspecialidade=l.destino==='parecer'&&(Boolean(l.data)||l.detalhe!==parecerAtual)
+      const imagemIndependente=l.destino==='imagem'&&Boolean(l.data)&&/^[ \t]*[-•*#>]/.test(linha)
+      const secaoGlobal=(marcaGlobal||tituloEspacado)&&l.destino!=='parecer'&&!/^(?:cd|c\.d|hd|h\.d)$/.test(titulo)
+      // HD, CD/Conduta, evolução, exame físico e exames citados no parecer
+      // pertencem ao especialista. Só um novo bloco explícito encerra a nota.
+      if(!novaEspecialidade&&!imagemIndependente&&!secaoGlobal)return null
+      parecerAtual=''
+    }
+    if(l?.destino==='parecer')parecerAtual=l.detalhe||''
     const tituloPrescricao=l?.destino==='semDestino'&&/^(?:prescricao(?: medica| atual)?|prescricoes|medicacoes)$/.test(norm(l.titulo))
     if(tituloPrescricao)dentroPrescricao=true
     else if(dentroPrescricao&&l&&['dietaVia','atbAtualP6','grupo-dispositivos'].includes(l.destino)){
@@ -511,4 +526,5 @@ export function mesclarLaboratorioDatado(historico: LabSnapshot[], data: string,
   const outrosExames=[...new Map(extras.map(x=>[norm(x.nome),x])).values()]
   return [...historico.filter(x=>x.date!==data),{date:data,text:textoFinal,values:{...anterior?.values,...values,...(outrosExames.length?{outrosExames}:{})}}].sort((a,b)=>a.date.localeCompare(b.date))
 }
+
 

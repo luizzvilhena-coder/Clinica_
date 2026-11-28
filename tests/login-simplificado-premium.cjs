@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {NextRequest}=require('next/server');
 const fallback=process.cwd(),root=process.env.LOGIN_TARGET_ROOT||fallback;
 const load=require('./helpers/carregar-ts.cjs')(fallback);
-function modulo(file,imports={}){const source=fs.readFileSync(path.join(root,file),'utf8'),tree=ts.createSourceFile(file,source,99,true,file.endsWith('tsx')?4:3);assert.equal(tree.parseDiagnostics.length,0,file+' sem erro de sintaxe');const m={exports:{}};new Function('module','exports','require',ts.transpileModule(source,{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(m,m.exports,p=>p.endsWith('.css')?{}:imports[p]||(p.startsWith('@/')?load(p.slice(2)):require(p)));return m.exports;}
+function modulo(file,imports={}){const source=fs.readFileSync(path.join(root,file),'utf8'),tree=ts.createSourceFile(file,source,99,true,file.endsWith('tsx')?4:3);assert.equal(tree.parseDiagnostics.length,0,file+' sem erro de sintaxe');const m={exports:{}};new Function('module','exports','require',ts.transpileModule(source,{fileName:file,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(m,m.exports,p=>p.endsWith('.css')?{}:imports[p]||(p==='@/lib/local-plantao'?modulo('lib/local-plantao.ts'):null)||(p.startsWith('@/')?load(p.slice(2)):require(p)));return m.exports;}
 const {assinarAcesso}=load('lib/acesso-assinado.ts');
 const envKeys=['PREMIUM_PASSWORD','CLINICA_SESSION_SECRET','NODE_ENV'],previous=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
 let active=true,registered=true,confirmed=true,credentialOK=true,authCalls=0;

@@ -39,7 +39,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   const h=await headers(),c=await lerAcesso<ContextoProfissional>(h.get('x-clinica-contexto')||undefined,'contexto-rota')
-  const identidade=c?{modo:c.modo,perfil:c.autor,profissional:c.autor?.nomeProfissional||c.nomeLegado||''}:null
+  const identidade=c?{modo:c.modo,administrador:c.administrador===true,perfil:c.autor,profissional:c.autor?.nomeProfissional||c.nomeLegado||''}:null
   return (
     <html lang="pt-BR" className={`light ${inter.variable}`}>
       <body className="font-sans antialiased">
