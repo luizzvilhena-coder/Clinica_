@@ -1,7 +1,10 @@
+import {setorAtual} from '@/lib/setor-api'
+import {painelPrivado} from '@/lib/painel-privado'
 import {comAutorRota} from '@/lib/contexto-profissional-server'
 import { NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
-async function GETAutenticado(){
+async function GETAutenticado(req:Request){
+ if(painelPrivado(setorAtual(req)))return NextResponse.json({dados:null},{headers:{"Cache-Control":"no-store"}})
  try{
   const {data,error}=await supabaseServer().from('uti_painel_metadados').select('dados').eq('id',1).maybeSingle()
   if(error)throw error
@@ -11,6 +14,7 @@ async function GETAutenticado(){
 async function PUTAutenticado(req:Request){
  try{
   const {dados}=await req.json()
+  if(painelPrivado(setorAtual(req)))return NextResponse.json({ok:true})
   if(!dados||typeof dados.hospital!=='string'||typeof dados.setor!=='string'||!dados.plantao||typeof dados.plantao.data!=='string'||typeof dados.plantao.turno!=='string')return NextResponse.json({error:'Dados inválidos'},{status:400})
   const {error}=await supabaseServer().from('uti_painel_metadados').upsert({id:1,dados})
   if(error)throw error

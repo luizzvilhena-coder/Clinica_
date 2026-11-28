@@ -1,4 +1,5 @@
 'use client'
+import {painelPrivado} from '@/lib/painel-privado'
 import {ControleZoom} from './controle-zoom'
 import {useZoomSessao} from './use-zoom-sessao'
 import {ZOOM_APLICATIVO_PADRAO,ZOOM_RESUMO_PADRAO,limparZoomSessao} from '@/lib/zoom-sessao'
@@ -960,7 +961,19 @@ export function Painel({ setor }: { setor: string }) {
     }catch{setAvisoSalvamento('Não foi possível sair. Tente novamente.')}
   }
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
+  const [meusPaineis,setMeusPaineis]=useState<{setor:string;nome:string}[]>([])
+  const [criandoPainel,setCriandoPainel]=useState(false)
+  useEffect(()=>{let ativo=true;void fetch('/api/paineis',{cache:'no-store'}).then(async r=>{if(!r.ok)return;const j=await r.json();if(ativo)setMeusPaineis(j.paineis||[])}).catch(()=>{});return()=>{ativo=false}},[])
+  const criarPainel=async()=>{
+    if(criandoPainel||somenteLeitura)return
+    const nome=window.prompt('Nome do novo painel (privado, disponível apenas para sua conta/CRM):')?.trim()
+    if(!nome)return
+    setCriandoPainel(true)
+    try{const r=await fetch('/api/paineis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome})}),j=await r.json();if(!r.ok)throw Error(j.error||'Não foi possível criar o painel.');alterarSetor(j.setor)}catch(e){setAvisoSalvamento(e instanceof Error?e.message:'Não foi possível criar o painel.')}finally{setCriandoPainel(false)}
+  }
+  const opcoesPaineis=<>{painelPrivado(setor)&&!meusPaineis.some(p=>p.setor===setor)&&<option className="text-slate-900" value={setor}>{nomeSetorP6(setor)}</option>}{meusPaineis.length>0&&<optgroup label="Meus painéis (privados)">{meusPaineis.map(p=><option className="text-slate-900" key={p.setor} value={p.setor}>{p.nome}</option>)}</optgroup>}{!somenteLeitura&&<option className="text-slate-900" disabled={criandoPainel} value="__novo_painel">{criandoPainel?'Criando…':'+ Novo painel'}</option>}</>
   const alterarSetor = (valor: string) => {
+    if(valor==='__novo_painel'){void criarPainel();return}
     if(!setorP6(valor))return
     document.cookie='app_setor_p6='+encodeURIComponent(valor)+'; path=/; max-age=31536000; samesite=lax'
     localStorage.setItem('uti-painel:setor',valor)
@@ -1514,18 +1527,18 @@ export function Painel({ setor }: { setor: string }) {
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
-              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{setor.toLocaleUpperCase('pt-BR')} · P6</p>{hospital.trim()&&<h1 title={hospital} className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()}</h1>}<p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
+              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{nomeSetorP6(setor).toLocaleUpperCase('pt-BR')} · P6</p>{hospital.trim()&&<h1 title={hospital} className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()}</h1>}<p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
             </div>
             <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
               <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
               <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-8 min-w-[145px] max-w-[230px] rounded-md border border-white/60 bg-[#073b3b] px-2 text-xs font-extrabold text-white">
                 <option value="UTI">UTI — 10 leitos</option>
                 <optgroup label="UTI 2 · 40 leitos">{gruposUti2.map(grupo=><option key={grupo.setor} value={grupo.setor}>{grupo.rotulo} — 10 leitos</option>)}</optgroup>
-                <option value="UTI 2">UTI 2 · Registros anteriores (1 a 10)</option>
+                <option value="UTI 2">UTI 2</option>
                 <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
                 <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
                 <option value="Enfermaria">Enfermaria — 10 leitos</option>
-                <option value="Pediatria">Pediatria — 10 leitos</option>
+                <option value="Pediatria">Pediatria — 10 leitos</option>{opcoesPaineis}
               </select>
               <span className="hidden truncate text-[10px] font-medium text-white/90 xl:inline">Leitos independentes · Leito 10: isolamento</span>
             </div>
@@ -1545,7 +1558,7 @@ export function Painel({ setor }: { setor: string }) {
     <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul"|"rosa")} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option><option className="text-slate-900" value="rosa">Rosa pastel</option></select>
     <ControleZoom valor={escala} onChange={alterarEscala} padrao={ZOOM_APLICATIVO_PADRAO} rotulo="Zoom do aplicativo" compacto/>
     {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?"Salvando":"Salvar"}</button>}
-    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="UTI">UTI</option><optgroup label="UTI 2 · 40 leitos">{gruposUti2.map(grupo=><option className="text-slate-900" key={grupo.setor} value={grupo.setor}>{grupo.rotulo}</option>)}</optgroup><option className="text-slate-900" value="UTI 2">UTI 2 · Anteriores</option><option className="text-slate-900" value="Sala Vermelha">Vermelha</option><option className="text-slate-900" value="Sala Amarela">Amarela</option><option className="text-slate-900" value="Enfermaria">Enferm.</option><option className="text-slate-900" value="Pediatria">Pediatria</option></select>
+    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="UTI">UTI</option><optgroup label="UTI 2 · 40 leitos">{gruposUti2.map(grupo=><option className="text-slate-900" key={grupo.setor} value={grupo.setor}>{grupo.rotulo}</option>)}</optgroup><option className="text-slate-900" value="UTI 2">UTI 2</option><option className="text-slate-900" value="Sala Vermelha">Vermelha</option><option className="text-slate-900" value="Sala Amarela">Amarela</option><option className="text-slate-900" value="Enfermaria">Enferm.</option><option className="text-slate-900" value="Pediatria">Pediatria</option>{opcoesPaineis}</select>
     <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-0.5 text-[10px] font-bold text-white disabled:opacity-60">Sair</button>
   </div>
 </div>
@@ -1570,7 +1583,7 @@ export function Painel({ setor }: { setor: string }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)}</option>)}</select>
             <span aria-hidden="true">→</span>
-            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>{setTransferenciaSetorDestino(e.target.value);setTransferenciaDestino('')}}>{setores.map(x=><option key={x} value={x}>{nomeSetorP6(x)}</option>)}</select>
+            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>{setTransferenciaSetorDestino(e.target.value);setTransferenciaDestino('')}}>{(painelPrivado(setor)?[setor]:setores).map(x=><option key={x} value={x}>{nomeSetorP6(x)}</option>)}</select>
             <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(transferenciaSetorDestino,n)}</option>)}</select>
             <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Consultando leitos...':'Revisar transferência ou troca'}</button>
           </div>
