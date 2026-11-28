@@ -4,7 +4,8 @@ import {useEffect,useState,type CSSProperties,type ReactNode} from 'react'
 import {Wind,Brain,HeartPulse,GitFork} from 'lucide-react'
 import {DVAS,SEDATIVOS,doseDva,infusaoAtiva} from '@/lib/uti'
 import {doseSedo,referenciaSedo,unidadeDoseDva} from '@/lib/preparos-infusao'
-import {previaSuporteVentilatorio} from './cartoes-resumo-clinico'
+import {textoStopInfusao} from '@/lib/stop-infusao'
+import {previasDvaComDose,previasSedoComDose,previaSuporteVentilatorio} from './cartoes-resumo-clinico'
 import {Terapias} from './sections/terapias'
 import {CamIcu} from './sections/cam-icu'
 import type {SectionProps} from './types'
@@ -27,7 +28,7 @@ function VazaoRapida({nome,valor,unidade='mL/h',dose,confirmar}:{
       onChange={e=>{setRascunho(e.target.value);setErro(false)}} onBlur={salvar}
       onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
       className="mt-1 h-10 w-full rounded border bg-background px-2 text-sm tabular-nums" placeholder="Vazão" />
-    {erro?<span className="block text-red-700">Confira a vazão.</span>:dose&&<span className="mt-0.5 block font-normal text-muted-foreground">{dose(rascunho)||'Dose depende do preparo e peso'}</span>}
+    {erro?<span className="block text-red-700">Confira a vazão.</span>:dose&&<span className="mt-0.5 block font-normal p6-suporte-previa text-muted-foreground">{dose(rascunho)||'Dose depende do preparo e peso'}</span>}
   </label>
 }
 
@@ -41,7 +42,7 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
       <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center">{icone}</span>
       <strong className="min-w-0 flex-1">{titulo}</strong>
     </div>
-    <div className="min-h-8 break-words pl-9 text-xs">{previa}</div>
+    <div className="p6-suporte-previa min-h-8 break-words pl-9 text-xs">{previa}</div>
     {rapido&&<div className={(id===3||id===4)?'mt-1 grid grid-cols-2 gap-1':'mt-1 space-y-1'}>{rapido}</div>}
     <details id={idDetalhes} data-topico-leito="true" data-mobile-grupo="suporte"
       data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{if(e.currentTarget.open)onAbrir?.()}}
@@ -76,7 +77,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
         <Terapias {...props} part="oxigenio" pediatria={pediatria}/>
       </CardSuporte>
       <CardSuporte id={4} numero={numero} onAbrir={onAbrir} titulo="Drogas vasoativas" icone={<HeartPulse size={18}/>} 
-        previa={dvas.length?dvas.map(d=>d.n+' '+(s.dva[d.k].vazao||'—')+' mL/h').join(' · '):s.confirmacoes?.dva&&!s.dvaSim?'Sem DVA':'Nenhuma DVA registrada'}
+        previa={dvas.length?previasDvaComDose(s).join(' · '):s.dvaStop?textoStopInfusao(s,'dva'):s.confirmacoes?.dva&&!s.dvaSim?'Sem DVA':'Nenhuma DVA registrada'}
         rapido={dvas.map(d=>{
           const registro=s.dva[d.k]
           return <div key={d.k} className="mt-1 rounded border px-2 py-1">
@@ -88,7 +89,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
         <Terapias {...props} part="dva" pediatria={pediatria}/>
       </CardSuporte>
       <CardSuporte id={3} numero={numero} onAbrir={onAbrir} titulo="Sedação e avaliação neurológica" icone={<Brain size={18}/>} 
-        previa={<>{s.rass?'RASS '+s.rass+' · ':''}{s.bps?'BPS '+s.bps+' · ':''}{sedativos.length?sedativos.map(d=>d.n+' '+(s.sedo[d.k].vazao||'—')+' mL/h').join(' · '):s.sedoStop?'Sedação suspensa':'Sem sedativo ativo registrado'}</>}
+        previa={<>{s.rass?'RASS '+s.rass+' · ':''}{s.bps?'BPS '+s.bps+' · ':''}{sedativos.length?previasSedoComDose(s).join(' · '):s.sedoStop?textoStopInfusao(s,'sedo'):'Sem sedativo ativo registrado'}</>}
         rapido={sedativos.map(d=>{
           const registro=s.sedo[d.k],cfg=referenciaSedo(d.k)
           return <div key={d.k} className="mt-1 rounded border px-2 py-1">

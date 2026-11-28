@@ -117,13 +117,10 @@ export default function LoginPage(){
    {etapa==='codigo'&&<button type="button" disabled={busy} className="col-span-2 py-1" onClick={()=>mudar(finalidade==='recuperar'?'recuperar':'cadastro')}>Solicitar outro código</button>}
   </>}
  </nav>
- {etapa==='login'&&<details className="text-center text-sm text-slate-600"><summary className="cursor-pointer">Outras formas de acesso</summary><div className="mt-2 flex flex-wrap justify-center gap-3">
-  {config.app!=='p6'&&<button type="button" disabled={busy} onClick={()=>mudar('login-codigo')}>Entrar com código por e-mail</button>}
-  <button type="button" disabled={busy} onClick={()=>mudar('visualizacao')}>Apenas visualização</button>
-  {legado&&<button type="button" disabled={busy} onClick={()=>mudar('legado')}>Acesso por senha do aplicativo</button>}
- </div></details>}
+
  {etapa==='recuperar'&&<details className="text-center text-sm text-slate-600"><summary className="cursor-pointer">Tenho um código de recuperação</summary><button type="button" disabled={busy} className="mt-2" onClick={()=>mudar('recuperar-admin')}>Usar código temporário</button></details>}
 
+ <a href="/admin" className="block text-center text-sm font-semibold text-blue-800">Administração</a>
  </form></section></main>
 }
 

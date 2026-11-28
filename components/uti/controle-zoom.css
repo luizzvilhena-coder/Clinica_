@@ -51,3 +51,8 @@
 }
 
 html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-dica-atalho{display:inline!important}
+
+.p6-suporte-previa{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important;display:block!important;-webkit-line-clamp:unset!important}
+@media(max-width:767px){.p6-campo-data-limpar{display:flex!important;flex-direction:column!important;align-items:stretch!important}.p6-campo-data-limpar .p6-limpar-data{position:static!important;display:block!important;clear:both;width:100%;margin-top:4px;min-height:20px;white-space:nowrap}}
+
+@media(max-width:767px){.p6-identificacao .p6-data-com-limpar{flex-direction:column!important;align-items:stretch!important}.p6-identificacao .p6-data-com-limpar>button{width:100%!important;position:static!important;white-space:nowrap;min-height:26px;height:auto!important;margin-top:3px}}

@@ -1,3 +1,5 @@
+import {setorAtual} from '@/lib/setor-api'
+import {setoresNegados} from '@/lib/permissoes-setores'
 import {NextRequest,NextResponse} from 'next/server'
 import {assinarAcesso,mesmaOrigem} from '@/lib/acesso-assinado'
 import {contextoSessao,gravarSessao} from '@/lib/autenticacao-profissional'
@@ -7,11 +9,18 @@ export async function middleware(req:NextRequest){
  try{
   const sessao=await contextoSessao(req)
   if(sessao){
+   if((path==='/admin'||path.startsWith('/api/admin'))&&!sessao.contexto.administrador)return NextResponse.json({error:'Área exclusiva do administrador.'},{status:403,headers:{'Cache-Control':'no-store'}})
+   if(await setoresNegados(req,sessao.contexto)){
+    if(!path.startsWith('/api/')&&path!=='/admin'&&sessao.contexto.setoresPermitidos?.length){const u=req.nextUrl.clone();u.pathname='/';u.search='';u.searchParams.set('setor',sessao.contexto.setoresPermitidos[0]);return NextResponse.redirect(u)}
+    return NextResponse.json({error:'Setor não autorizado. Aguarde a liberação do administrador.'},{status:403,headers:{'Cache-Control':'no-store'}})
+   }
+
    const grava=!['GET','HEAD','OPTIONS'].includes(req.method)
    if(grava&&(sessao.contexto.modo==='visualizacao'||!mesmaOrigem(req)))return NextResponse.json({error:'Acesso somente para visualização.'},{status:403})
    const headers=new Headers(req.headers);headers.delete('x-clinica-contexto');headers.delete('x-clinica-autor')
    headers.set('x-clinica-contexto',await assinarAcesso({...sessao.contexto,metodo:req.method,caminho:path},'contexto-rota'))
-   const res=NextResponse.next({request:{headers}})
+   const escopo=req.nextUrl.clone();if(path.startsWith('/api/')&&Array.isArray(sessao.contexto.setoresPermitidos)&&!sessao.contexto.administrador)escopo.searchParams.set('setor',path.startsWith('/api/enfermaria')?'Enfermaria':setorAtual(req))
+   const res=escopo.href!==req.nextUrl.href?NextResponse.rewrite(escopo,{request:{headers}}):NextResponse.next({request:{headers}})
    if(sessao.sessao)gravarSessao(res,sessao.sessao)
    res.headers.set('Cache-Control','private, no-store');return res
   }

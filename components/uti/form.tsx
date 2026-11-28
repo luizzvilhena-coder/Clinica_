@@ -56,7 +56,7 @@ export function TextInput({
 }) {
   const campo = useCampoTextoFluido(value, onChange)
   return (
-    <div className={type === 'date' ? 'flex min-w-0 items-center gap-1' : 'min-w-0'}>
+    <div className={type === 'date' ? 'p6-data-com-limpar flex min-w-0 items-center gap-1' : 'min-w-0'}>
     <input
       type={type}
       inputMode={type === 'number' ? 'decimal' : undefined}

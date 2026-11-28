@@ -1,3 +1,4 @@
+import {textoStopInfusao} from '@/lib/stop-infusao'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { DVAS, SEDATIVOS, glasgowTotal, infusaoAtiva, doseDva, type LeitoState } from '@/lib/uti'
 import { doseSedo, unidadeDoseDva, referenciaSedo } from '@/lib/preparos-infusao'
@@ -15,10 +16,10 @@ export function ResumoGasometria({ s, className }: { s: LeitoState; className?: 
 // Uma única apresentação para o resumo lateral, o resumo dos leitos e as prévias.
 function textoInfusao(nome:string,vazao?:string,dose?:string){
  const valor=vazao?.trim()
- return [nome,valor?(/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor):'',dose].filter(Boolean).join(' · ')
+ return [nome,dose,valor?'('+(/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor)+')':''].filter(Boolean).join(' · ')
 }
 export function previasDvaComDose(s:LeitoState){
- if(s.dvaStop&&!s.dvaSim)return []
+ if(s.dvaStop&&!s.dvaSim)return [textoStopInfusao(s,'dva')]
  return DVAS.filter(droga=>infusaoAtiva(s.dva?.[droga.k])).map(droga=>{
   const registro=s.dva[droga.k]
   const dose=doseDva(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
@@ -27,7 +28,7 @@ export function previasDvaComDose(s:LeitoState){
  })
 }
 export function previasSedoComDose(s:LeitoState){
- if(!s.sedoSim)return []
+ if(!s.sedoSim)return s.sedoStop?[textoStopInfusao(s,'sedo')]:[]
  return SEDATIVOS.filter(droga=>s.sedo?.[droga.k]?.on).map(droga=>{
   const registro=s.sedo[droga.k],cfg=referenciaSedo(droga.k)
   const dose=doseSedo(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
@@ -70,7 +71,7 @@ export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?
   const glasgow = glasgowTotal(s)
   const neurologia = [
     ...sedativos,
-    !s.sedoSim && s.sedoStop && 'Sedação suspensa',
+    !sedativos.length && !s.sedoSim && s.sedoStop && textoStopInfusao(s,'sedo'),
     escalaNeurologica(s)==='rass' && s.rass && 'RASS ' + s.rass,
     escalaNeurologica(s)==='glasgow' && glasgow !== null && 'Glasgow ' + glasgow + (s.glasgowVerbal === 'T' ? 'T' : '/15'),
   ].filter(Boolean).join(' · ')
@@ -87,7 +88,7 @@ export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?
   ].filter(Boolean))]
   const itens = [
     ['Suporte de O₂ e ventilatório', oxigenio],
-    ['Drogas vasoativas', drogas.join(' · ') || (s.dvaStop ? 'DVA suspensas' : s.confirmacoes?.dva && !s.dvaSim ? 'Sem DVA' : '')],
+    ['Drogas vasoativas', drogas.join(' · ') || (s.dvaStop ? textoStopInfusao(s,'dva') : s.confirmacoes?.dva && !s.dvaSim ? 'Sem DVA' : '')],
     ['Sedação e avaliação neurológica', neurologia],
     ['Cateteres e dispositivos', dispositivos.join(' · ')],
   ]

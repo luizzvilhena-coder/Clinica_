@@ -46,7 +46,7 @@ export async function POST(req:NextRequest){
   const body=await req.json(),acao=String(body.acao||'legado')
   if(acao==='visualizacao'||acao==='legado'){
    const modo=acao==='visualizacao'||body.modo==='visualizacao'?'visualizacao':'legado'
-   if(modo==='legado'&&loginIndividualObrigatorio())return resposta({error:'Entre com sua conta profissional.'},403)
+   if(loginIndividualObrigatorio())return resposta({error:'Entre com sua conta profissional.'},403)
    if(!await conferirSenhaAplicativo(body.password))return resposta({error:'Confira a senha de acesso.'},401)
    const nome=typeof body.profissional==='string'?body.profissional.trim().slice(0,160):''
    if(modo==='legado'&&!nome)return resposta({error:'Informe o profissional responsável.'},400)
@@ -66,6 +66,7 @@ export async function POST(req:NextRequest){
    if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
    if(!perfil.data)return liberarCadastro(data.user.email!.toLowerCase(),data.session,true)
    if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
+   if(!perfil.data.administrador&&Array.isArray(perfil.data.setores_permitidos)&&!perfil.data.setores_permitidos.length)return resposta({error:'Seu cadastro aguarda liberação de setores pelo administrador.'},403)
    const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:abrirPremium});gravarSessao(r,data.session)
    if(abrirPremium)gravarAcessoPremium(r)
    else r.cookies.set('p6_premium','',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0})
