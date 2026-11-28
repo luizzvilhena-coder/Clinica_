@@ -28,8 +28,23 @@ export function rolarCardSuave(alvo:HTMLElement,contexto=true){
 }
 export function observarRolagemCards(raiz:Document|HTMLElement=document){
  const clinico=(el:Element)=>!!el.closest('.p6-nextpep-shell,.p6-clinical-ui,.p6-editor-card-painel,.p6-prontuario-conteudo')
- const aoAlternar=(e:Event)=>{if(e.target instanceof HTMLDetailsElement&&e.target.open&&clinico(e.target))rolarCardSuave(e.target)}
- const aoClicar=(e:Event)=>{if(!(e.target instanceof Element))return;const botao=e.target.closest<HTMLElement>('button.p6-grupo-cabecalho,button.p6-subtopico-prontuario,button.p6-nav-card[aria-expanded]');if(!botao||!clinico(botao))return;requestAnimationFrame(()=>{if(botao.getAttribute('aria-expanded')==='true')rolarCardSuave(botao)})}
+ const aberturas=new WeakMap<HTMLDetailsElement,number>()
+ const semRolagem=(el:Element)=>!!el.closest('[data-p6-sem-rolagem-automatica]')
+ const aoAlternar=(e:Event)=>{
+  if(!(e.target instanceof HTMLDetailsElement))return
+  const quando=aberturas.get(e.target);aberturas.delete(e.target)
+  // Montagem, importação e atualização de dados também disparam toggle.
+  // Só reposicionar após abertura explícita pelo summary correspondente.
+  if(e.target.open&&quando!==undefined&&Date.now()-quando<1500&&clinico(e.target)&&!semRolagem(e.target))rolarCardSuave(e.target)
+ }
+ const aoClicar=(e:Event)=>{
+  if(!(e.target instanceof Element)||semRolagem(e.target))return
+  const summary=e.target.closest('summary'),details=summary?.parentElement
+  if(details instanceof HTMLDetailsElement&&!details.open&&clinico(details))aberturas.set(details,Date.now())
+  const botao=e.target.closest<HTMLElement>('button.p6-grupo-cabecalho,button.p6-subtopico-prontuario,button.p6-nav-card[aria-expanded]')
+  if(!botao||!clinico(botao))return
+  requestAnimationFrame(()=>{if(botao.isConnected&&botao.getAttribute('aria-expanded')==='true')rolarCardSuave(botao)})
+ }
  raiz.addEventListener('toggle',aoAlternar,true);raiz.addEventListener('click',aoClicar,true)
  return()=>{raiz.removeEventListener('toggle',aoAlternar,true);raiz.removeEventListener('click',aoClicar,true);cancelAnimationFrame(frame);cancelAnimationFrame(segundo)}
 }

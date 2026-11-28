@@ -41,7 +41,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
           </Field>
         </div>
       )}
-      <div className={espelho?"grid grid-cols-3 gap-1 [&>*]:min-w-0":"p6-identificacao-datas grid grid-cols-3 gap-1 [&>*]:min-w-0"}>
+      <div className={"p6-identificacao-datas grid grid-cols-3 gap-1 [&>*]:min-w-0"}>
         <Field label="Data de nascimento"><TextInput type="date" value={s.dataNascimento ?? ''} onChange={(dataNascimento) => set({ dataNascimento, idade: idadePelaData(dataNascimento), ...(pediatria?{idadeMesesPediatria:mesesPelaData(dataNascimento)?.toString()??''}:{}) })} /></Field>
         <Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field>
         <Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field>

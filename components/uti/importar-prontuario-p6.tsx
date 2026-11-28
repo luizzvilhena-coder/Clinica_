@@ -1,4 +1,5 @@
 'use client'
+import {guardarPosicaoRolagem} from '@/lib/posicao-rolagem'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
@@ -547,6 +548,12 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const frameMedidaRef=useRef<number|null>(null)
   const coordenadasAlcaRef=useRef<{x:number;y:number}|null>(null)
   const destinoRef=useRef<HTMLDivElement|null>(null)
+  const importadorRef=useRef<HTMLDivElement|null>(null)
+  const restaurarRolagemRef=useRef<null|(()=>void)>(null)
+  function preservarRolagem(){if(!restaurarRolagemRef.current)restaurarRolagemRef.current=guardarPosicaoRolagem(importadorRef.current)}
+  useLayoutEffect(()=>{const restaurar=restaurarRolagemRef.current;restaurarRolagemRef.current=null;restaurar?.()})
+  function mudarAba(proxima:'texto'|'trechos'){preservarRolagem();setAba(proxima)}
+  function mudarIndice(proximo:number){preservarRolagem();setIndice(proximo)}
   useEffect(()=>()=> {
     if(timerEspelhoRef.current)clearTimeout(timerEspelhoRef.current)
     if(frameRolagemRef.current!==null)cancelAnimationFrame(frameRolagemRef.current)
@@ -616,7 +623,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     setTextoRevisado(value)
   }
   useEffect(()=>{
-    if(aba!=='trechos'||!atual)return
+    if(aba!=='trechos'||!detalhado||!atual)return
     const origem=origemRef.current
     if(!origem)return
     const textoAtual=textoRevisadoRef.current
@@ -634,14 +641,13 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if(fim>inicio){
       selecaoProgramaticaRef.current=true
       selecaoInicialRef.current={inicio,fim}
-      origem.focus({preventScroll:true})
       origem.setSelectionRange(inicio,fim)
       selecaoRef.current={inicio,fim}
       setSelecao({inicio,fim})
       requestAnimationFrame(()=>{selecaoProgramaticaRef.current=false})
     }else{selecaoRef.current=null;setSelecao(null)}
     requestAnimationFrame(sincronizarFonte)
-  },[aba,atual?.id,atual?.inicio,atual?.fim])
+  },[aba,detalhado,atual?.id,atual?.inicio,atual?.fim])
   useEffect(()=>{
     if(aba!=='trechos'||typeof ResizeObserver==='undefined')return
     const caixa=caixaFonteRef.current
@@ -774,8 +780,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       fim:trecho.fim
     }
     setRows(prev=>[...prev,nova])
-    setIndice(rows.length)
-    setAba('trechos')
+    mudarIndice(rows.length)
+    mudarAba('trechos')
     setErro('')
     setAviso(destino==='semDestino'?'Trecho adicionado. Escolha o destino manualmente.':'Trecho adicionado e destino sugerido pelo cabeçalho. Confira antes de aplicar.')
   }
@@ -791,8 +797,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     espelhoFinalRef.current=null
     selecaoRef.current=null
     setSelecao(null)
-    setIndice(seguinte)
-    setAba('trechos')
+    mudarIndice(seguinte)
+    mudarAba('trechos')
     if(seguinte>=rows.length){
       setAviso('Revisão concluída: '+(aplicadas+(descartou?0:1))+' sugestão(ões) aplicadas e '+(descartadas+(descartou?1:0))+' descartada(s). O texto original continua disponível para conferência.')
     }else{
@@ -826,8 +832,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if(anterior?.descartada)setDescartadas(n=>Math.max(0,n-1))
     camposAplicadosRef.current=new Set(rows.filter(row=>row.aplicada&&row.id!==anterior?.id).map(row=>row.destino))
     setRows(prev=>prev.map(row=>row.id===anterior?.id?{...row,aplicada:false,descartada:false}:row))
-    setIndice(alvo)
-    setAba('trechos')
+    mudarIndice(alvo)
+    mudarAba('trechos')
     selecaoRef.current=null
     setSelecao(null)
     setErro('')
@@ -846,7 +852,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     importacaoAtualRef.current=novoId()
     camposAplicadosRef.current.clear()
     setDetalhado(false)
-    setErro('');setAviso('');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
+    setErro('');setAviso('');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
     const reversa=lerEvolucaoGeradaP6(texto)
@@ -856,7 +862,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         confianca:item.destino==='semDestino'?'baixa':'alta',
         incluir:item.destino!=='semDestino',modo:'substituir',origem:'evolucao-gerada'
       }))
-      setRows(candidatos);setAba('trechos')
+      setRows(candidatos);mudarAba('trechos')
       setAviso('Modelo de evolução reconhecido. Revise os '+candidatos.length+' trechos e confirme cada bloco antes de aplicar; campos vazios não substituem dados salvos.')
       return
     }
@@ -864,7 +870,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     const trechos=lerAdmissaoRapida(texto)
     if(trechos.some(trecho=>trecho.destino!=='semDestino')&&!forcarIA){
       setRows(sugestoesLocais(trechos))
-      setAba('trechos')
+      mudarAba('trechos')
       setAviso(avisoLeitura({texto,trechos,tempoMs:performance.now()-inicioLeitura}))
       return
     }
@@ -907,8 +913,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         setAviso('Confira cada recorte. Se faltar um bloco, selecione-o no texto original e crie uma nova sugestão.')
       }
       setRows(all)
-      setIndice(0)
-      setAba('trechos')
+      mudarIndice(0)
+      mudarAba('trechos')
     }catch(e){setErro(e instanceof Error?e.message:'Falha ao interpretar o prontuário. Nada foi aplicado.')}
     finally{setBusy(false)}
   }
@@ -949,6 +955,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       }
       preparados.push({...row,valor,especialidade})
     }
+    preservarRolagem()
     let dadosAplicados:LeitoState|undefined
     try{
       if(preparados.length)update(prev=>{
@@ -962,6 +969,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }
     preparados.forEach(row=>camposAplicadosRef.current.add(row.destino))
     if(!(await confirmarAdmissoesDefinitivas(preparados,dadosAplicados)))return
+    preservarRolagem()
     const todosIds=new Set(bloco.itens.map(row=>row.id))
     const aplicadosIds=new Set(preparados.map(row=>row.id))
     setRows(prev=>prev.map(row=>todosIds.has(row.id)?{...row,aplicada:aplicadosIds.has(row.id),descartada:!aplicadosIds.has(row.id)}:row))
@@ -995,6 +1003,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       return
     }
     try{
+      preservarRolagem()
       let registro:AppliedSnapshot|null=null
       update(prev=>{
         const before=copyLeito(prev)
@@ -1040,6 +1049,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         if(row.destino==='laboratorioDatadoP6'&&(!isoDate(row.data)||!mesclarLaboratorioDatado([],isoDate(row.data),row.valor).length))throw Error('Revise a data e os resultados do laboratório.')
         if(row.destino==='avaliacaoEspecialistaP6'&&!resolverEspecialidade(row.especialidade,row.evidencia,row.valor))throw Error('Informe a especialidade do parecer.')
       }
+      preservarRolagem()
       setAplicando(true)
       let esperado:LeitoState|undefined
       update(prev=>{
@@ -1062,11 +1072,11 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const divergenciasIdentidade=divergenciasIdentidadeImportacao(s,rows)
   const botaoAba=(id:'texto'|'trechos',titulo:string,numero:string)=>{
     const selecionada=aba===id
-    return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>setAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
+    return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>mudarAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
       <span className="mr-1 opacity-75">{numero}</span>{titulo}
     </button>
   }
-  return <div data-p6-importar-admissao className="p6-import-clinical min-w-0 w-full rounded border p-2">
+  return <div ref={importadorRef} data-p6-importar-admissao data-p6-sem-rolagem-automatica style={{overflowAnchor:'none'}} className="p6-import-clinical min-w-0 w-full rounded border p-2">
     <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
     <fieldset disabled={aplicando||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
       <legend className="font-semibold">Como atualizar este leito?</legend>
@@ -1080,7 +1090,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     </section>}
     {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':'Substituir campos selecionados'}</button>}
     <HistoricoTextosOriginais s={s} update={update} registros={s.importacoesOriginaisP6} onUse={registro=>{
-      if(aplicando)return;setIdentidadesConfirmadas(new Set());setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);setAba('texto');setRows([]);setIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
+      if(aplicando)return;setIdentidadesConfirmadas(new Set());setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);mudarAba('texto');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
     }} onDelete={id=>{
       if(!window.confirm('Excluir somente esta cópia do texto original? Os campos já importados permanecerão no prontuário.'))return
       update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
@@ -1096,12 +1106,12 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
 
       {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
         <p className="text-xs font-semibold">Texto corrido completo</p>
-        <textarea aria-label="Texto completo do prontuário" disabled={aplicando} rows={12} value={texto} onChange={e=>{setIdentidadesConfirmadas(new Set());if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);setIndice(0);setSelecao(null);setAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
+        <textarea aria-label="Texto completo do prontuário" disabled={aplicando} rows={12} value={texto} onChange={e=>{setIdentidadesConfirmadas(new Set());if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);mudarIndice(0);setSelecao(null);mudarAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
         <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
         <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>Revisar prontuário completo com IA</button>
       </section>}
 
-      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setDetalhado(v=>!v)}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button><button type="button" disabled={busy||aplicando} className="rounded border border-primary px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{busy?'Complementando…':'Complementar leitura com IA'}</button></div>}
+      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>{preservarRolagem();setDetalhado(v=>!v)}}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button><button type="button" disabled={busy||aplicando} className="rounded border border-primary px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{busy?'Complementando…':'Complementar leitura com IA'}</button></div>}
       {aba==='trechos'&&!detalhado&&bloco&&<section key={bloco.titulo} role="tabpanel" aria-label={bloco.titulo} className="space-y-3 rounded border bg-muted/20 p-3">
         <div><h3 className="font-semibold">{bloco.titulo}</h3><p className="text-xs text-muted-foreground">{blocos.length} {blocos.length===1?'bloco restante':'blocos restantes'}</p></div>
         {bloco.itens.map(row=>{
@@ -1211,4 +1221,5 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     </div>
   </div>
 }
+
 

@@ -56,3 +56,15 @@ html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-dica-atalho{displ
 @media(max-width:767px){.p6-campo-data-limpar{display:flex!important;flex-direction:column!important;align-items:stretch!important}.p6-campo-data-limpar .p6-limpar-data{position:static!important;display:block!important;clear:both;width:100%;margin-top:4px;min-height:20px;white-space:nowrap}}
 
 @media(max-width:767px){.p6-identificacao .p6-data-com-limpar{flex-direction:column!important;align-items:stretch!important}.p6-identificacao .p6-data-com-limpar>button{width:100%!important;position:static!important;white-space:nowrap;min-height:26px;height:auto!important;margin-top:3px}}
+
+/* Campos nativos de data precisam de largura mínima, inclusive sob zoom. */
+@media(max-width:767px){
+ .p6-identificacao .p6-identificacao-datas{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))!important;align-items:start!important;gap:.5rem!important}
+ .p6-identificacao-datas>label,.p6-identificacao-datas .p6-data-com-limpar{min-width:0!important;max-width:100%!important}
+ .p6-identificacao-datas .p6-field-label{white-space:normal!important;overflow-wrap:anywhere}
+ .p6-identificacao-datas input[type="date"]{box-sizing:border-box;min-width:0!important;width:100%!important;max-width:100%!important}
+ .p6-identificacao-datas input[type="date"]::-webkit-date-and-time-value{min-width:0;text-align:left}
+ .p6-suporte-o2-controles>div{flex-direction:column!important;align-items:stretch!important}
+ .p6-suporte-o2-controles>div>div{width:100%;min-width:0}
+ .p6-o2-interface select{width:100%!important;max-width:100%!important;min-width:0!important}
+}

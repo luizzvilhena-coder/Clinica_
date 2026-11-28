@@ -346,9 +346,9 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
       </div>}
 
-      {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div data-p6-frame="none" className="grid grid-cols-2 gap-2 items-start rounded-md border border-blue-500/35 bg-blue-500/5 p-1.5 [&>*]:min-w-0"><div className={bundleAtivo?"col-span-2 min-w-0":"min-w-0"}><YesNo inline label="Suporte de O2" pending={!s.confirmacoes?.o2} value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim,vmAcoplado:o2Sim?s.vmAcoplado:false,confirmacoes:{...s.confirmacoes,o2:true} } as any)} actions={<Segmented label="Saturação > 94%?" value={s.saturacaoAcima94P6||''} onChange={saturacaoAcima94P6=>set({saturacaoAcima94P6:saturacaoAcima94P6 as 'sim'|'nao'|''})} options={[{value:'',label:'—'},{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]}/>}>
+      {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div data-p6-frame="none" className="grid grid-cols-2 gap-2 items-start rounded-md border border-blue-500/35 bg-blue-500/5 p-1.5 [&>*]:min-w-0"><div className="p6-suporte-o2-controles col-span-2 min-w-0"><YesNo inline label="Suporte de O2" pending={!s.confirmacoes?.o2} value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim,vmAcoplado:o2Sim?s.vmAcoplado:false,confirmacoes:{...s.confirmacoes,o2:true} } as any)} actions={<Segmented label="Saturação > 94%?" value={s.saturacaoAcima94P6||''} onChange={saturacaoAcima94P6=>set({saturacaoAcima94P6:saturacaoAcima94P6 as 'sim'|'nao'|''})} options={[{value:'',label:'—'},{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]}/>}>
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
-        <div className="[&_select]:font-semibold"><Field label="Interface">
+        <div className="p6-o2-interface col-span-2 min-w-0 sm:col-span-1 [&_select]:font-semibold"><Field label="Interface">
           <SelectInput
             value={s.o2Interface}
             onChange={(o2Interface) => set({ o2Interface,vmAcoplado:o2Interface===s.o2Interface?s.vmAcoplado:false })}
