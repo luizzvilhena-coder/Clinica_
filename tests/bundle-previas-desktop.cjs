@@ -3,7 +3,7 @@ const source=fs.readFileSync('lib/bundle-uti.ts','utf8')
 const tsx=fs.readFileSync('components/uti/sections/bundle-uti.tsx','utf8')
 assert.equal(ts.createSourceFile('bundle.ts',source,99,true,3).parseDiagnostics.length,0)
 assert.equal(ts.createSourceFile('bundle.tsx',tsx,99,true,4).parseDiagnostics.length,0)
-const m={};new Function('exports',ts.transpileModule(source,{compilerOptions:{module:1,target:99}}).outputText)(m)
+const m=require('./helpers/carregar-ts.cjs')()('lib/bundle-uti.ts')
 const key='2026-11-24:Diurno'
 const s={dietaVia:'Via Oral',dietaTipo:'Assistida',hidroVia:'venosa',hidroSol:'SF 0,9%',hidroVol:'1000',
  bps:'4',sedo:{fentanil:{on:true}},atbSim:true,atbs:[{nome:'Meropenem',data:'2026-11-23'}],
@@ -31,3 +31,4 @@ const css=fs.readFileSync('app/globals.css','utf8')
 assert.match(css,/desktop|Desktop/)
 assert.match(css,/data-p6-bundle-card="true"/)
 console.log('OK: previews do Bundle, alertas e TEV/LAMG em tablet/PC sem inferência')
+

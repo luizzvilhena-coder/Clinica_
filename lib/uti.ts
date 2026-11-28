@@ -1,3 +1,4 @@
+import type {ParametrosVentilacaoP6,SincroniaVmP6} from './revisao-ventilatoria'
 import type { BundleUtiP6 } from './bundle-uti'
 import {lerProfilaxiaPrescrita} from './profilaxias-prescricao'
 import {padraoInfusao,type PreparoInfusao} from './preparos-infusao'
@@ -186,8 +187,8 @@ export type LeitoState = {
  labTexto?: string
  outrosLabs?: string
  leito?: number
- vmParametrosP6?: { fio2:string; peep:string; volumeCorrente:string; frequencia:string; pressaoSuporte:string; pressaoInspiratoria:string; pressaoPico:string; pressaoPlato:string; relacaoIE:string; volumeMinuto:string }
- vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto';modo:string;parametros:{fio2:string;peep:string;volumeCorrente:string;frequencia:string;pressaoSuporte:string;pressaoInspiratoria:string;pressaoPico:string;pressaoPlato:string;relacaoIE:string;volumeMinuto:string};observacoes:string}>
+ vmParametrosP6?: ParametrosVentilacaoP6
+ vmHistoricoP6?: Array<{id:string;data:string;hora:string;criadoEm?:number;origem?:'manual'|'foto'|'revisao';modo:string;parametros:ParametrosVentilacaoP6;observacoes:string;sincronia?:SincroniaVmP6}>
  p6ControlesHistorico?: ControleSnapshotP6[]
   avaliacaoBeiraLeitoP6?: {data:string;hora:string}
   saturacaoAcima94P6?: 'sim'|'nao'|''
@@ -305,6 +306,8 @@ export type LeitoState = {
   vmAcoplado: boolean
   vmSincronico: boolean
   vmAssincronico?: boolean
+  vmAssincroniaTipoP6?: string
+  vmAssincroniasAssociadasP6?: string[]
   sngSim: boolean
   sngAspecto?: string
   svdAspecto?: string

@@ -1,3 +1,4 @@
+import {SeletorAssincronia} from '../seletor-assincronia'
 import {FaixaVazao} from '../faixa-vazao'
 import {RevisaoProfilaxias} from '../revisao-profilaxias'
 import {atualizarStopInfusao} from '@/lib/stop-infusao'
@@ -382,9 +383,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             {s.o2Interface==='tqt'&&<Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado,o2Sim:vmAcoplado?true:s.o2Sim })}>Acoplado à ventilação mecânica</Checkbox>}
             {(s.o2Interface==='iot'||s.vmAcoplado)&&<><div className="grid grid-cols-3 gap-1 items-start [&_label]:min-w-0">
               {s.o2Interface==='iot'&&<Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado })}>Acoplado</Checkbox>}
-              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico })}>Sincrônico</Checkbox>
-              <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico })}>Assincrônico</Checkbox>
+              <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico, ...(vmSincronico?{vmAssincroniaTipoP6:'',vmAssincroniasAssociadasP6:[]}: {}) })}>Sincrônico</Checkbox>
+              <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico, ...(!vmAssincronico?{vmAssincroniaTipoP6:'',vmAssincroniasAssociadasP6:[]}: {}) })}>Assincrônico</Checkbox>
             </div>
+            {s.vmAssincronico&&<SeletorAssincronia tipo={s.vmAssincroniaTipoP6||''} associadas={s.vmAssincroniasAssociadasP6||[]} onTipo={vmAssincroniaTipoP6=>set({vmAssincroniaTipoP6,vmAssincroniasAssociadasP6:[]})} onAssociadas={vmAssincroniasAssociadasP6=>set({vmAssincroniasAssociadasP6})}/>}
             <VentiladorP6 s={s} set={set} update={update} hoje={hoje}/></>}
           </div>
         </div>

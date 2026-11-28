@@ -1,3 +1,4 @@
+import {sincroniaAtualVm,textoSincroniaVm} from '@/lib/revisao-ventilatoria'
 import {textoStopInfusao} from '@/lib/stop-infusao'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { DVAS, SEDATIVOS, glasgowTotal, infusaoAtiva, doseDva, type LeitoState } from '@/lib/uti'
@@ -59,9 +60,9 @@ export function previaSuporteVentilatorio(s:LeitoState){
  // Nunca misturar parâmetros de duas configurações ou apresentar histórico como atual.
  if(!atuais.length&&!s.vmParams?.trim()&&ultimo){
   const data=ultimo.data?.slice(0,10).split('-').reverse().join('/')
-  return [via,'VM','Último registro salvo '+[data,ultimo.hora].filter(Boolean).join(' '),ultimo.modo,...listarParametrosVM(ultimo.parametros),ultimo.observacoes].filter(Boolean).join(' · ')
+  return [via,'VM','Último registro salvo '+[data,ultimo.hora].filter(Boolean).join(' '),ultimo.modo,...listarParametrosVM(ultimo.parametros),ultimo.observacoes,ultimo.sincronia?textoSincroniaVm(ultimo.sincronia):''].filter(Boolean).join(' · ')
  }
- return [via,'VM',s.vmModo,...atuais,s.vmParams?.trim()].filter(Boolean).join(' · ')
+ return [via,'VM',s.vmModo,...atuais,s.vmSincronico||s.vmAssincronico?textoSincroniaVm(sincroniaAtualVm(s)):'',s.vmParams?.trim()].filter(Boolean).join(' · ')
 }
 
 export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?: boolean }) {

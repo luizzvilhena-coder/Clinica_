@@ -1,12 +1,13 @@
+import {emVentilacaoMecanica,sincroniaAtualVm,textoSincroniaVm,type RevisaoVmPlantaoP6} from './revisao-ventilatoria'
 import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
 export const ITENS_BUNDLE = [
- ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
+ ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização e ventilação mecânica'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
 ] as const
 export type ItemBundle = typeof ITENS_BUNDLE[number][0]
 export type StatusBundle = 'pendente'|'realizado'|'nao-indicado'|'contraindicado'
 export type ChecagemBundle = { status:StatusBundle; observacao:string; avaliadoEm:string; profissional:string }
-export type PlantaoBundle = { dados?:Record<string,string>; checagens?:Partial<Record<ItemBundle,ChecagemBundle>>; contatoId?:string }
+export type PlantaoBundle = { ventilacao?:RevisaoVmPlantaoP6; dados?:Record<string,string>; checagens?:Partial<Record<ItemBundle,ChecagemBundle>>; contatoId?:string }
 export type ContatoBundle = { id:string; plantao:string; atualizadoEm:string; profissional:string; status:string; nome:string; vinculo:string; forma:string; horario:string; resumo:string; pendencias:string; motivo:string }
 export type RevisaoDispositivoBundle = { funcionamento?:string; curativo?:string; acao?:string; dataReferencia?:string; intervaloDias?:string; protocolo?:string }
 export type BundleUtiP6 = { glicemico?:ProtocoloGlicemicoP6; plantoes?:Record<string,PlantaoBundle>; contatos?:Record<string,ContatoBundle>; dispositivos?:Record<string,RevisaoDispositivoBundle> }
@@ -46,7 +47,7 @@ export function pendenciasBundle(s:LeitoState,chave:string){
   if(id==='21')return !s.confirmacoes?.atb
   if(id==='bundle-atb')return !!s.atbSim&&(s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'})
   if(id==='bundle-cabeceira')return !s.cabeceiraGraus||!dados.cabeceiraAlvo||!dados.cabeceiraMotivo
-  if(id==='bundle-mobilizacao')return !dados.imsAtual||!dados.imsAlvo
+  if(id==='bundle-mobilizacao')return !dados.imsAtual||!dados.imsAlvo||(emVentilacaoMecanica(s)&&!plantao?.ventilacao?.historico?.length)
   if(id==='bundle-familia'){const f=s.bundleUtiP6?.contatos?.[plantao?.contatoId||''];return !f?.status||f.status==='Pendente'||f.status==='Realizada'&&(!f.nome.trim()||!f.forma||!f.horario||!f.resumo.trim())||['Tentativa sem sucesso','Não se aplica'].includes(f.status)&&!f.motivo.trim()}
   return false
  }).map(([,nome])=>nome)
@@ -83,7 +84,7 @@ export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemB
   'bundle-tre':list([x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre)].filter(Boolean).join(' · '):'']),
   'bundle-delirium':cam?.resultado?['CAM-ICU '+cam.resultado]:[],
   '9':[],
-  'bundle-mobilizacao':list([clean(dados.imsAtual)?'IMS atual '+dados.imsAtual:'',clean(dados.imsAlvo)?'IMS alvo '+dados.imsAlvo:'']),
+  'bundle-mobilizacao':list([clean(dados.imsAtual)?'IMS atual '+dados.imsAtual:'',clean(dados.imsAlvo)?'IMS alvo '+dados.imsAlvo:'',emVentilacaoMecanica(s)?textoSincroniaVm(sincroniaAtualVm(s)):'']),
   'bundle-dispositivos':dispositPreview,
   '21':s.atbSim?(s.atbs||[]).filter(a=>a.nome?.trim()).map(a=>[clean(a.nome).split(' — ')[0],clean(a.data)?'D1 '+date(a.data):''].filter(Boolean).join(' · ')):[],
   'bundle-atb':[],

@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert/strict'),ts=require('typescript'),React=require('react');
 const compile=s=>{const r=ts.transpileModule(s,{compilerOptions:{target:99,module:1,jsx:4},reportDiagnostics:true});assert.equal((r.diagnostics||[]).filter(x=>x.category===1).length,0,'TS/JSX válido');return r.outputText};
 const load=(path,resolve)=>{const m={};new Function('exports','require',compile(fs.readFileSync(path,'utf8')))(m,resolve||require);return m};
-const helper=load('lib/bundle-uti.ts'),fluidos=load('lib/revisao-fluidos.ts'),glicemico=load('lib/protocolo-glicemico.ts');
+const helper=require('./helpers/carregar-ts.cjs')()('lib/bundle-uti.ts'),fluidos=load('lib/revisao-fluidos.ts'),glicemico=load('lib/protocolo-glicemico.ts');
 const form=Object.fromEntries(['Field','Grid','TextInput','TextArea','SelectInput','Checkbox','Alert','Result'].map(k=>[k,()=>null]));
 const walk=(n,f)=>{if(!n||typeof n!=='object')return null;if(f(n))return n;for(const c of [n.props?.children].flat(Infinity)){const v=walk(c,f);if(v)return v}return null};
 const all=(n,f,out=[])=>{if(!n||typeof n!=='object')return out;if(f(n))out.push(n);for(const c of [n.props?.children].flat(Infinity))all(c,f,out);return out};
@@ -51,7 +51,7 @@ console.log('OK: hydration steps, imported urine/period, exact pending fields, e
 // Initial insulin conversion stays visible without pretending the clinical indication is complete.
 const fake=()=>null,icons=new Proxy({},{get:()=>fake}),therapy={Terapias:fake,ProfilaxiasAtb:fake},integrations={IntegracoesP6:fake,IconeDispositivo:fake};
 const protoPlaceholder=()=>null;
-const bundleEffects=[];const bundleUI=load('components/uti/sections/bundle-uti.tsx',k=>k==='react'?{...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:fn=>{bundleEffects.push(fn)}}:k==='@/lib/bundle-uti'?helper:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k.includes('/form')?form:k==='lucide-react'?icons:k.endsWith('/terapias')?therapy:k.endsWith('/integracoes-p6')?integrations:k.endsWith('/revisao-fluidos')?{RevisaoFluidos:fake}:k.endsWith('/revisao-dieta')?{RevisaoDieta:fake}:k.endsWith('/protocolo-glicemico')?{ProtocoloGlicemico:protoPlaceholder}:k.endsWith('/cam-icu')?{CamIcu:fake}:require(k));
+const bundleEffects=[];const bundleUI=load('components/uti/sections/bundle-uti.tsx',k=>k==='react'?{...React,useState:v=>[typeof v==='function'?v():v,()=>{}],useEffect:fn=>{bundleEffects.push(fn)}}:k==='@/lib/bundle-uti'?helper:k==='@/lib/setores-p6'?{rotuloLeitoP6:(_,n)=>String(n)}:k.includes('/form')?form:k==='lucide-react'?icons:k.endsWith('/terapias')?therapy:k.endsWith('/integracoes-p6')?integrations:k.endsWith('/revisao-fluidos')?{RevisaoFluidos:fake}:k.endsWith('/revisao-dieta')?{RevisaoDieta:fake}:k.endsWith('/protocolo-glicemico')?{ProtocoloGlicemico:protoPlaceholder}:k.endsWith('/revisao-ventilatoria')?{RevisaoVentilatoria:fake}:k.endsWith('/cam-icu')?{CamIcu:fake}:require(k));
 const stamp=new Date(Date.now()-60000).toLocaleString('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace(' ','T'),[date,time]=stamp.split('T');
 let state={nomeCompleto:'Paciente sintético',prontuario:'TESTE',peso:'65',sedo:{},atbs:[],camIcu:[],p6Integracoes:{},p6ControlesHistorico:[{data:date,criadoEm:1,glicemiaAfericoes:[{valor:'220',hora:time}]}]};
 const renderBundle=()=>bundleUI.BundleUti({s:state,set:v=>{state={...state,...v}},update:fn=>{state=fn(state)},hoje:date,turno:'Diurno',setor:'UTI',numero:1,expandido:true,onExpandir:()=>{}});
