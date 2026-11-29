@@ -57,7 +57,6 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
     topico('criterios', 'Critérios diagnósticos', ClipboardCheck),
     ...(setor !== 'Enfermaria' ? [topico('protocolos', 'Protocolos clínicos', ListChecks)] : []),
     topico('16', 'Desfecho', Flag),
-    topico('20', 'Documentos do prontuário', FileText),
   ]
 }
 

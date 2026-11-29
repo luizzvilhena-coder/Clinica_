@@ -358,6 +358,7 @@ export function Painel({ setor }: { setor: string }) {
 
   const [navegador, setNavegador] = useState(false)
   const [resumoBundleLeito,setResumoBundleLeito]=useState<number|null>(null)
+  const origemBundle=useRef<{navegador:boolean;evolucaoMobile:boolean;pesquisa:boolean;pendencias:boolean;foco:HTMLElement|null}|null>(null)
   useEffect(()=>setResumoBundleLeito(null),[setor])
   const [evolucaoMobile,setEvolucaoMobile]=useState(false)
   const gestoEvolucaoRef=useRef<{x:number;y:number}|null>(null)
@@ -569,7 +570,7 @@ export function Painel({ setor }: { setor: string }) {
       const alvo = e.target as HTMLElement | null
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
-      if (e.isComposing) return
+      if (e.isComposing || e.repeat&&e.altKey) return
       // Alt + a physical number key switches the entire patient, even while typing.
       // Ordinary arrows remain available to move the caret inside the evolution.
       if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
@@ -596,7 +597,6 @@ export function Painel({ setor }: { setor: string }) {
           return
         }
       }
-      if(alvo?.closest('[data-p6-editor-diario]'))return
       const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
       const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]')
       // Setas dentro de qualquer campo editável movimentam o cursor/seleção,
@@ -629,6 +629,7 @@ export function Painel({ setor }: { setor: string }) {
         else abrirNavegador()
         return
       }
+      if(alvo?.closest('[data-p6-editor-diario]'))return
       if (leitoAtivo !== null && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey &&
         !navegador && !pesquisaTopicoAberta && !pendenciasAberto &&
         ['ArrowUp','ArrowDown','Escape','Tab'].includes(e.key) && !document.querySelector('[role="dialog"]')) {
@@ -1077,7 +1078,13 @@ export function Painel({ setor }: { setor: string }) {
     const copia=condutasResumoRef.current[n]
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
   }
+  const fecharResumoBundle=()=>{
+    const origem=origemBundle.current;origemBundle.current=null
+    setResumoBundleLeito(null)
+    if(origem){setNavegador(origem.navegador);setEvolucaoMobile(origem.evolucaoMobile);setPesquisaTopicoAberta(origem.pesquisa);setPendenciasAberto(origem.pendencias);requestAnimationFrame(()=>{if(origem.foco?.isConnected)origem.foco.focus({preventScroll:true})})}
+  }
   const abrirResumoBundle=()=>{
+    origemBundle.current={navegador,evolucaoMobile,pesquisa:pesquisaTopicoAberta,pendencias:pendenciasAberto,foco:document.activeElement instanceof HTMLElement?document.activeElement:null}
     const atual=leitoAtivo??leitoSelecionado
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'))
     window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
@@ -1661,7 +1668,7 @@ export function Painel({ setor }: { setor: string }) {
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {rotuloLeitoP6(setor,leitoAtivo)}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
 
         {!navegador&&<NavegacaoResumos area="app" leitos={atalhosMoveis} leito={leitoAtivo} setor={setor} onLeito={irParaLeito} onResumo={abrirNavegador} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined} onPesquisar={()=>{origemPesquisa.current=document.activeElement as HTMLElement;pesquisaPeloTeclado.current=false;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}}/>}
-        {popupMounted&&resumoBundleLeito!==null&&createPortal(<AtalhoErrorBoundary nome="Revisão do bundle" onClose={()=>setResumoBundleLeito(null)}><ResumoBundle escalaAtalhos={escala} s={dadosLeito(resumoBundleLeito)} leito={resumoBundleLeito} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} onLeito={setResumoBundleLeito} onClose={()=>setResumoBundleLeito(null)} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>{const n=resumoBundleLeito;setResumoBundleLeito(null);if(n)irParaLeito(n)}} onResumo={()=>{const n=resumoBundleLeito;setResumoBundleLeito(null);if(n){setLeitoSelecionado(n);setLeitoAtivo(n);setResumo(dadosLeito(n));setNavegador(true)}}}/></AtalhoErrorBoundary>,document.body)}
+        {popupMounted&&resumoBundleLeito!==null&&createPortal(<AtalhoErrorBoundary nome="Revisão do bundle" onClose={fecharResumoBundle}><ResumoBundle escalaAtalhos={escala} s={dadosLeito(resumoBundleLeito)} leito={resumoBundleLeito} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} onLeito={setResumoBundleLeito} onClose={fecharResumoBundle} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>{const n=resumoBundleLeito;origemBundle.current=null;setResumoBundleLeito(null);if(n)irParaLeito(n)}} onResumo={()=>{const n=resumoBundleLeito;origemBundle.current=null;setResumoBundleLeito(null);if(n){setLeitoSelecionado(n);setLeitoAtivo(n);setResumo(dadosLeito(n));setNavegador(true)}}}/></AtalhoErrorBoundary>,document.body)}
         {perfilLeito!==null&&<PerfilPacienteModal key={setor+'-'+perfilLeito} leito={perfilLeito} setor={setor} estados={estadosLeitos} somenteLeitura={somenteLeitura} onClose={()=>setPerfilLeito(null)}/>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">Alt + número: ir ao leito · ↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>

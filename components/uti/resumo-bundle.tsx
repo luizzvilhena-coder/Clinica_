@@ -14,6 +14,8 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
   const anterior=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow
   document.body.style.overflow='hidden';painel.current?.focus({preventScroll:true})
   const tecla=(e:KeyboardEvent)=>{
+   if(e.isComposing||e.repeat&&e.altKey)return
+   if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyC'||e.key.toLocaleLowerCase()==='c')){e.preventDefault();e.stopImmediatePropagation();fechar.current();return}
    if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){const codigo=e.code||'',k=/^(?:Digit|Numpad)[0-9]$/.test(codigo)?codigo.slice(-1):e.key;if(/^[0-9]$/.test(k)){const n=Number(k)===0?10:Number(k);if(navegacao.current.leitos.includes(n)){e.preventDefault();e.stopImmediatePropagation();navegacao.current.onLeito(n);return}}}
    if((e.key==='Shift'&&e.altKey||e.key==='Alt'&&e.shiftKey)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();irResumo.current();return}
    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();fechar.current();return}

@@ -1,7 +1,7 @@
 'use client'
 import {EvolucaoCompletaResumo} from '../evolucao-completa-resumo'
 import { numeroFisicoLeito, rotuloLeitoP6 } from '@/lib/setores-p6'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {Activity,ChevronDown,ClipboardList,PenLine,PersonStanding} from 'lucide-react'
 import {ImportarRegistrosP6} from './importar-registros-p6'
 import {extrairHdaAdmissoes as extrair} from '@/lib/importar-hda-admissoes'
@@ -66,12 +66,12 @@ function textoEvolucaoDoDocumento(texto:string){
  if(/^EVOLUÇÃO MÉDICA\s*[-—]/im.test(texto))return ''
  return texto.trim()
 }
-export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao,hospital='',profissional='',turno='',numero=0,pediatria=false,setor='UTI',premium=false,somenteLeitura=false}:{setor?:string;s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>;hoje:string;hospital?:string;profissional?:string;turno?:string;numero?:number;premium?:boolean;somenteLeitura?:boolean;pediatria?:boolean}){
+export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao,hospital='',profissional='',turno='',numero=0,pediatria=false,setor='UTI',premium=false,somenteLeitura=false,documentos}:{documentos?:ReactNode;setor?:string;s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>;hoje:string;hospital?:string;profissional?:string;turno?:string;numero?:number;premium?:boolean;somenteLeitura?:boolean;pediatria?:boolean}){
  // A data da evolução é a data civil atual, nunca a data antiga do plantão sincronizada entre dispositivos.
  const hoje=plantaoAtual().data
  const st=s as EstadoComHistorico,estruturadas=st.evolucoesEstruturadasP6||[],legadas=(st.evolucoesClinicasP6||[]).map(item=>({data:item.data,hda:'',evolucao:item.texto,exameFisico:''} as EvolucaoP6)),historico=(estruturadas.length?estruturadas:legadas).slice().sort((a,b)=>new Date(a.salvoEm||a.data).getTime()-new Date(b.salvoEm||b.data).getTime()),admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
- const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|'pediatrico'|'crescimento'|'diaria'|null>(null)
+ const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|'pediatrico'|'crescimento'|'diaria'|'documentos'|null>(null)
  const [editandoHda,setEditandoHda]=useState(false)
  const [novaAdmissao,setNovaAdmissao]=useState(false)
  const [hda,setHda]=useState(st.hdaRascunhoP6||'')
@@ -89,7 +89,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const [salvando,setSalvando]=useState(false),[erroSave,setErroSave]=useState(false),[historicoHdaAberto,setHistoricoHdaAberto]=useState(false),[historicoAdmissaoAberto,setHistoricoAdmissaoAberto]=useState(false),[historicoExameAberto,setHistoricoExameAberto]=useState(false)
  useEffect(()=>{
   const abrirSubtopico=(event:Event)=>{
-   const detalhe=(event as CustomEvent<{numero:number;aba:'hda'|'exame'|'evolucao'}>).detail
+   const detalhe=(event as CustomEvent<{numero:number;aba:'hda'|'exame'|'evolucao'|'documentos'}>).detail
    if(detalhe?.numero!==numero||!detalhe.aba)return
    setAba(detalhe.aba)
   }
@@ -284,8 +284,10 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   {id:'exame',titulo:'Exame físico',Icone:PersonStanding,mostrar:true},
   {id:'crescimento',titulo:'Curvas de crescimento',Icone:Activity,mostrar:pediatria},
   {id:'evolucao',titulo:'Evolução',Icone:PenLine,mostrar:true},
+  {id:'documentos',titulo:'Documentos do prontuário',Icone:ClipboardList,mostrar:!!documentos},
  ] as const
  const conteudoAtual=(<>
+  {aba==='documentos'&&documentos}
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
   {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
   {aba==='hda'&&<div className="space-y-3 rounded-md border p-3">
