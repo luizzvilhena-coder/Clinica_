@@ -320,9 +320,10 @@ export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto
 
 /** Gera o receituário preenchido no modelo visual do P6 (A4 paisagem). */
 export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;setor?:string;data?:string;hospital?:string;profissional?:string}, items:string[]){
- const W=1191,H=842,scale=3,margin=42,cols=[42,87,702,902,1149]
+ const W=1191,H=842,scale=3,margin=42,cols=[42,87,825.5,1025.5,1149]
  const canvases:HTMLCanvasElement[]=[]
- let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=158
+ let canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,y=117,rowsOnPage=0
+ const bodySize=11.5,lineHeight=13,contentBottom=775,maxItems=20
  const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
  const wrap=(value:string,width:number,size:number)=>{
   ctx.font=font(false,size);const lines:string[]=[];let line=''
@@ -343,46 +344,55 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   const context=canvas.getContext('2d');if(!context)throw Error('Canvas indisponível')
   ctx=context;ctx.scale(scale,scale)
   ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
-  ctx.fillStyle='#08645d';ctx.fillRect(margin,20,W-margin*2,48)
   const hospital=(patient.hospital||'').trim().toLocaleUpperCase('pt-BR')
   let size=20;ctx.font=font(true,size)
   while(size>12&&ctx.measureText(hospital).width>W*.53){size--;ctx.font=font(true,size)}
-  ctx.fillStyle='#fff';if(hospital)ctx.fillText(hospital,margin+18,50)
-  ctx.textAlign='right';ctx.font=font(true,17);ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin-18,50);ctx.textAlign='left'
+  ctx.fillStyle='#000';if(hospital)ctx.fillText(hospital,margin,28)
+  ctx.textAlign='right';ctx.font=font(true,17);const titleWidth=ctx.measureText('PRESCRIÇÃO MÉDICA').width;ctx.fillText('PRESCRIÇÃO MÉDICA',W-margin,52);ctx.textAlign='left'
   ctx.fillStyle='#17312e'
   const nome=(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')
   size=15;ctx.font=font(true,size)
-  while(size>12&&ctx.measureText(nome).width>W-margin*2){size--;ctx.font=font(true,size)}
-  ctx.fillText(nome,margin,91)
+  while(size>12&&ctx.measureText(nome).width>W-margin*2-titleWidth-28){size--;ctx.font=font(true,size)}
+  ctx.fillText(nome,margin,52)
   ctx.font=font(false,11)
-  ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,108)
-  ctx.fillStyle='#08645d';ctx.fillRect(margin,124,W-margin*2,30)
-  ctx.fillStyle='#fff';ctx.font=font(true,12)
-  ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10],['OBSERVAÇÕES / CHECAGEM',cols[3]+10]].forEach(([label,x])=>ctx.fillText(String(label),Number(x),144))
-  y=158
+  ctx.fillText([patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.setor||'UTI',formatPdfDate(patient.data)].filter(Boolean).join('  |  '),margin,70)
+  ctx.fillStyle='#eef2f5';ctx.fillRect(margin,83,W-margin*2,30)
+  ctx.fillStyle='#000';ctx.font=font(true,12)
+  ;[['Nº',cols[0]+12],['PRESCRIÇÃO / MEDICAÇÃO',cols[1]+10],['APRAZAMENTO',cols[2]+10]].forEach(([label,x])=>ctx.fillText(String(label),Number(x),101))
+  ctx.font=font(true,12);ctx.fillText('CHECAGEM',cols[3]+8,101)
+  y=117;rowsOnPage=0
  }
  const finishPage=()=>{
-  ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,768);ctx.lineTo(W-margin,768);ctx.stroke()
+  ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,788);ctx.lineTo(W-margin,788);ctx.stroke()
   ctx.fillStyle='#17312e';ctx.font=font(true,14)
-  const medico=cleanDoctorName(patient.profissional);if(medico)ctx.fillText(medico,margin,802,W-margin*2)
-  ctx.textAlign='right';ctx.font=font(false,10);ctx.fillText('PÁGINA '+String(canvases.length+1),W-margin,803);ctx.textAlign='left'
+  const medico=cleanDoctorName(patient.profissional);if(medico)ctx.fillText(medico,margin,809,W-margin*2-155)
+  ctx.textAlign='right';ctx.fillStyle='#000';ctx.font=font(true,17);ctx.fillText(formatPdfDate(patient.data),W-margin,809);ctx.textAlign='left'
   canvases.push(canvas)
  }
  startPage()
  const rows=items.map(item=>item.trim()).filter(Boolean)
  if(!rows.length)rows.push('Nenhum item informado.')
  rows.forEach((item,index)=>{
-  const lines=wrap(item,cols[2]-cols[1]-20,16)
-  const rowH=Math.max(43,lines.length*21+13)
-  if(y+rowH>750&&y>222){finishPage();startPage()}
-  const itemSOS=/\b(?:SOS|SN|S\s*\/\s*N|SE NECESS[ÁA]RIO)\b/i.test(item)
-  ctx.fillStyle=itemSOS?'#e3eae8':index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
-  ctx.strokeStyle=itemSOS?'#a8b9b5':'#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
-  cols.slice(1,-1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+rowH);ctx.stroke()})
-  ctx.fillStyle='#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+26)
-  ctx.font=font(false,16);lines.forEach((line,j)=>ctx.fillText(line,cols[1]+10,y+25+j*21))
-  ctx.font=font(false,13);ctx.fillText('________________________',cols[3]+10,y+26)
-  y+=rowH
+  const lines=wrap(item,cols[2]-cols[1]-20,bodySize)
+  let offset=0
+  while(offset<lines.length){
+   if(rowsOnPage>=maxItems||contentBottom-y<29){finishPage();startPage()}
+   const continuation=offset>0
+   const capacity=Math.floor((contentBottom-y-6)/lineHeight)-(continuation?1:0)
+   if(capacity<1){finishPage();startPage();continue}
+   const chunk=lines.slice(offset,offset+capacity)
+   const visible=continuation?['CONTINUAÇÃO DO ITEM '+String(index+1).padStart(2,'0'),...chunk]:chunk
+   const rowH=Math.max(29,visible.length*lineHeight+6)
+   const itemSOS=/\b(?:SOS|SN|S\s*\/\s*N|SE NECESS[ÁA]RIO)\b/i.test(item)
+   ctx.fillStyle=itemSOS?'#e3eae8':index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
+   ctx.strokeStyle=itemSOS?'#a8b9b5':'#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
+   cols.slice(1,-1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+rowH);ctx.stroke()})
+   ctx.fillStyle='#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+19)
+   ctx.font=font(false,bodySize);visible.forEach((line,j)=>ctx.fillText(line,cols[1]+10,y+16+j*lineHeight))
+   ctx.font=font(false,13);let check='________________________';while(ctx.measureText(check).width>cols[4]-cols[3]-20)check=check.slice(0,-1);ctx.fillText(check,cols[3]+10,y+19)
+   y+=rowH;rowsOnPage++;offset+=chunk.length
+   if(offset<lines.length){finishPage();startPage()}
+  }
  })
  finishPage()
  downloadCanvasPagesPdf(filename,canvases,842,595)
