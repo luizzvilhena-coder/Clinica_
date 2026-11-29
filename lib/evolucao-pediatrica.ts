@@ -1,4 +1,5 @@
 import type {LeitoState} from './uti'
+import {pesoCaloricoPediatrico,formatarPcalPediatrico} from './peso-calorico-pediatria'
 
 type Secao={heading:string;lines:string[]}
 const upper=(v:unknown)=>String(v??'').trim().toLocaleUpperCase('pt-BR')
@@ -7,6 +8,7 @@ const dataBR=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().jo
 const linhas=(v:string)=>v.split(/\r?\n/).map(l=>upper(l.replace(/^\s*[-•*]\s*/,''))).filter(Boolean)
 
 export function identificacaoEvolucaoPediatrica(s:LeitoState,data:string):Secao{
+ const pcal=pesoCaloricoPediatrico(s.peso)
  const nome=(s.nomeCompleto||s.iniciais||'').trim()
  const palavras=nome.split(/\s+/).filter(Boolean)
  const iniciais=/^(?:\p{L}\.?){1,12}$/u.test(nome)&&nome.includes('.')
@@ -24,7 +26,7 @@ export function identificacaoEvolucaoPediatrica(s:LeitoState,data:string):Secao{
  const idade=meses===null?'NÃO INFORMADA':meses<24?unidade(meses,'MÊS','MESES'):unidade(anos,'ANO','ANOS')+(resto?' E '+unidade(resto,'MÊS','MESES'):'')
  return {heading:'ID: '+(iniciais||'NÃO INFORMADO'),lines:[
   'IDADE: '+idade,
-  'PESO: '+(s.peso?.trim()?upper(s.peso).replace('.',',')+' KG':'NÃO INFORMADO')+' // PCAL: '+(s.pcalPediatria?.trim()?upper(s.pcalPediatria).replace('.',',')+' KCAL':'NÃO INFORMADO'),
+  'PESO: '+(s.peso?.trim()?upper(s.peso).replace('.',',')+' KG':'NÃO INFORMADO')+' // PCAL: '+(pcal?formatarPcalPediatrico(pcal.pcal)+' (×100 KCAL)':'NÃO INFORMADO'),
   'ALERGIAS: '+(upper(s.alergias)||'NÃO INFORMADAS'),
   'DIH: '+(s.admissaoHospital?dataBR(s.admissaoHospital):'NÃO INFORMADA')
  ]}

@@ -3,6 +3,7 @@ import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { mesesPelaData } from '@/lib/pediatria-idade'
+import {pesoCaloricoPediatrico,formatarPcalPediatrico} from '@/lib/peso-calorico-pediatria'
 
 function idadePelaData(data: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return ''
@@ -16,6 +17,7 @@ function idadePelaData(data: string): string {
 }
 
 export function Identificacao({ s, set, update, hoje, espelho = false, pediatria = false,onPerfilEditar }: SectionProps & {espelho?:boolean;pediatria?:boolean;onPerfilEditar?:()=>void}) {
+  const pcal=pediatria?pesoCaloricoPediatrico(s.peso):null
   return (
     <div className={espelho?"p6-identificacao p6-identificacao-espelho flex flex-col gap-1":"p6-identificacao flex flex-col gap-3"}>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
@@ -30,7 +32,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
         <Field label="Peso (kg)"><TextInput type="number" value={s.peso} onChange={(peso) => set({ peso })} placeholder="kg" /></Field>
         {pediatria?<Field label="Idade pediátrica"><div className="flex min-w-0 gap-1"><TextInput type="number" min={0} value={s.idadeUnidadePediatria==='anos'?s.idade:s.idadeMesesPediatria ?? (s.idade ? String(Number(s.idade)*12) : '')} onChange={(valor) => set(s.idadeUnidadePediatria==='anos'?{idade:valor,idadeMesesPediatria:valor!==''?String(Math.round(Number(valor)*12)):''}:{idadeMesesPediatria:valor,idade:valor!==''?String(Math.floor(Number(valor)/12)):''})} placeholder={s.idadeUnidadePediatria==='anos'?'anos':'meses'} /><select aria-label="Unidade da idade pediátrica" value={s.idadeUnidadePediatria||'meses'} onChange={e=>set({idadeUnidadePediatria:e.target.value as 'anos'|'meses'})} className="rounded border bg-background px-1 text-xs"><option value="meses">meses</option><option value="anos">anos</option></select></div></Field>:<Field label="Idade (anos)"><TextInput type="number" value={s.idade} onChange={(idade) => set({ idade })} placeholder="anos" /></Field>}
       </div>
-      {pediatria&&<Field label="PCAL (kcal)"><TextInput value={s.pcalPediatria||''} onChange={pcalPediatria=>set({pcalPediatria})} placeholder="Ex.: 12,5" /></Field>}
+      {pediatria&&<div className="grid grid-cols-2 gap-1"><label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">PCAL (×100 kcal) · automático<input readOnly aria-label="Peso calórico calculado" className="h-10 min-w-0 rounded border bg-muted px-2" value={pcal?formatarPcalPediatrico(pcal.pcal):''} placeholder="Informe o peso"/></label><label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Manutenção de referência (mL/24h)<input readOnly className="h-10 min-w-0 rounded border bg-muted px-2" value={pcal?formatarPcalPediatrico(pcal.manutencaoMlDia):''}/></label></div>}
       <Field label="Hipótese diagnóstica (HD)">
         <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
