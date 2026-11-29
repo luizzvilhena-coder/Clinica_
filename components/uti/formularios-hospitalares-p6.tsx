@@ -69,6 +69,8 @@ function tituloCampo(nome: string, modelo: ModeloHospitalar) {
     if (nome === 'fill_34') return 'Data do preenchimento'
   }
   if (modelo === 'antimicrobiano') {
+    const rotulos:Record<string,string>={S:'Sim',N:'Não',EA:'Em andamento',C:'Cultura',VD:'Visualização direta',T:'Terapêutico',P:'Profilático'}
+    if(rotulos[nome])return rotulos[nome]
     if (/^Dia\d+$/.test(nome)) return `Dia ${nome.slice(3)}`
     if (/^Qte\d+$/.test(nome)) return `Quantidade ${nome.slice(3)}`
   }
@@ -179,7 +181,15 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const oficial = modelo === 'AIH' || modelo === 'APAC'
   const [pagina,setPagina] = useState(0)
   const [zoom,setZoom]=useState(100)
-  const [hospitalAntimicrobiano,setHospitalAntimicrobiano]=useState<'humberto'|'pinotti'>('humberto')
+  const [cnes,setCnes]=useState('')
+  const hospitalEscolhido=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)
+  const cabecalhos=modelo==='antimicrobiano'?[{x:225,y:31,w:137,h:10,size:7.5},{x:646,y:31,w:137,h:10,size:7.5}]:
+    modelo==='controlados'?Array.from({length:6},(_,i)=>({x:73+(i%2)*297.6,y:55+Math.floor(i/2)*280.7,w:190,h:7,size:5.3})):
+    modelo==='sumarioAlta'?[{x:82,y:62,w:470,h:14,size:11}]:[]
+  const nomeCabecalho=modelo==='antimicrobiano'?'MÁRIO PINOTTI':hospitalEscolhido?.nome||''
+  const [larguraDisponivel,setLarguraDisponivel]=useState(760)
+  const previewRef=useRef<HTMLDivElement>(null)
+  useEffect(()=>{const el=previewRef.current;if(!el)return;const medir=()=>setLarguraDisponivel(Math.max(1,el.clientWidth-16));medir();const ro=new ResizeObserver(medir);ro.observe(el);return()=>ro.disconnect()},[])
   const catalogoFormulario=modelo==='controlados'?Array.from(new Set([...catalogo,'Haloperidol'])):catalogo
   const fonteRef=useRef<PDFFont|null>(null)
   const modeloRef=useRef<PDFDocument|null>(null)
@@ -189,7 +199,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const [gerando, setGerando] = useState(false)
   const [buscas, setBuscas] = useState<Record<string,string>>({})
   const automaticos = {...valoresAutomaticos(modelo, idadePaciente, dataHoje, dataAdmissao, setor),...dadosAutomaticos,...Object.fromEntries(config.nomes.map(nome=>[nome,nomePaciente]))}
-  const alterarCampo=(nome:string,valor:string)=>{if(config.nomes.includes(nome))config.nomes.forEach(chave=>onChange(chave,valor));else onChange(nome,valor)}
+  const alterarCampo=(nome:string,valor:string)=>{
+    if(modelo==='antimicrobiano'&&valor==='sim'){
+      const grupo=['T','P'].includes(nome)?['T','P']:['S','N','EA'].includes(nome)?['S','N','EA']:[]
+      grupo.filter(chave=>chave!==nome).forEach(chave=>onChange(chave,''))
+    }
+    if(config.nomes.includes(nome))config.nomes.forEach(chave=>onChange(chave,valor));else onChange(nome,valor)
+  }
   const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
   const campoMedicamento=(nome:string)=>modelo==='antimicrobiano'?nome==='Medicamento':modelo==='controlados'&&/^Medicamento(?:_[2-6])?$/.test(nome)
   const valorSecao=(secao:SecaoSumario)=>Object.prototype.hasOwnProperty.call(valores,'secao:'+secao.chave)
@@ -236,9 +252,17 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     }else alterarCampo(nome,valor)
   }
   const medirTexto=(texto:string)=>{try{return fonteRef.current?.widthOfTextAtSize(texto.replace(/\n/g,' '),1)||0}catch{return texto.length*0.55}}
-  const escalaDocumento=Math.max(layout.largura,760)*zoom/100/layout.largura
+  const escalaDocumento=larguraDisponivel*zoom/100/layout.largura
+  const faltantes:string[]=[]
+  if(!oficial&&!hospitalEscolhido)faltantes.push('Hospital do cabeçalho')
+  if(modelo==='antimicrobiano'){
+    for(const nome of ['Medicamento','Via adm','Diagnóstico infeccioso','Dose diária'])if(!valorCampo(nome).trim())faltantes.push(tituloCampo(nome,modelo))
+    if(['T','P'].filter(nome=>valorCampo(nome)==='sim').length!==1)faltantes.push('Uso terapêutico ou profilático')
+    if(!['S','N','EA','C','VD'].some(nome=>valorCampo(nome)==='sim'))faltantes.push('Identificação do microrganismo')
+  }
 
   async function gerarPdf() {
+    if(faltantes.length){setMensagem('Preencha os campos obrigatórios: '+faltantes.join(', '));return}
     if (!nomePaciente.trim()) { setMensagem('Preencha o nome completo em Identificação antes de gerar o PDF.'); return }
     const visualizacao=window.open('', '_blank')
     if(!visualizacao){setMensagem('Permita abrir uma nova aba para visualizar o documento.');return}
@@ -273,11 +297,12 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           : tamanhoCampo(field,texto,tamanhoBase,textoAtual=>fonte.widthOfTextAtSize(textoAtual,1)))
       }
       form.updateFieldAppearances(fonte)
-      if(modelo==='antimicrobiano'&&hospitalAntimicrobiano==='pinotti'){
-        const page=pdf.getPages()[0],fonteCabecalho=await pdf.embedFont(StandardFonts.HelveticaBold),altura=page.getHeight()
-        for(const x of [225,646]){
-          page.drawRectangle({x,y:altura-41,width:137,height:10,color:rgb(1,1,1)})
-          page.drawText('MÁRIO PINOTTI',{x:x+1,y:altura-38,size:7.5,font:fonteCabecalho,color:rgb(0,0,0)})
+      if(!oficial&&hospitalEscolhido?.cnes==='2337339'){
+        const page=pdf.getPages()[0],fonteCabecalho=await pdf.embedFont(modelo==='controlados'?StandardFonts.TimesRoman:StandardFonts.HelveticaBold),altura=page.getHeight()
+        for(const c of cabecalhos){
+          const size=Math.min(c.size,(c.w-2)/Math.max(1,fonteCabecalho.widthOfTextAtSize(nomeCabecalho,1)))
+          page.drawRectangle({x:c.x,y:altura-c.y-c.h,width:c.w,height:c.h,color:rgb(1,1,1)})
+          page.drawText(nomeCabecalho,{x:modelo==='controlados'?c.x+(c.w-fonteCabecalho.widthOfTextAtSize(nomeCabecalho,size))/2:c.x+1,y:altura-c.y-c.h+(c.h-size)/2+1,size,font:fonteCabecalho,color:rgb(0,0,0)})
         }
       }
       const bytes = await pdf.save()
@@ -301,13 +326,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   }, {})
 
   return <div className="mt-3 rounded-lg border border-primary/30 p-3">
-    <h3 className="text-sm font-bold">{config.titulo}{oficial?'':modelo==='antimicrobiano'?` — ${hospitalAntimicrobiano==='pinotti'?'MÁRIO PINOTTI':'Dr. HUMBERTO MARADEI PEREIRIA'}`:' — HUMBERTO MARADEI PEREIRIA'}</h3>
+    <h3 className="text-sm font-bold">{config.titulo}</h3>
     {oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital<select aria-label="Hospital e CNES do documento" className="max-w-full rounded-md border bg-background px-2 py-1.5" value={HOSPITAIS_DOCUMENTOS.some(item=>item.cnes===valorCampo('cnes'))?valorCampo('cnes'):''} onChange={event=>{const hospital=HOSPITAIS_DOCUMENTOS.find(item=>item.cnes===event.target.value);if(hospital)for(const [nome,valor] of Object.entries({hospital:hospital.nome,cnes:hospital.cnes,executante:hospital.nome,cnesExecutante:hospital.cnes}))onChange(nome,valor)}}><option value="" disabled>Escolha o hospital</option>{HOSPITAIS_DOCUMENTOS.map(item=><option key={item.cnes} value={item.cnes}>{item.rotulo} — CNES {item.cnes}</option>)}</select></label>}
-    {modelo==='antimicrobiano'&&<label className="mt-2 inline-flex items-center gap-2 text-sm font-semibold">Cabeçalho do hospital<select aria-label="Hospital no formulário de antimicrobiano" className="rounded-md border bg-background px-2 py-1.5" value={hospitalAntimicrobiano} onChange={e=>setHospitalAntimicrobiano(e.target.value as 'humberto'|'pinotti')}><option value="humberto">Dr. Humberto Maradei Pereira</option><option value="pinotti">Mário Pinotti</option></select></label>}
-    <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos ao lado ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
-    <div className="mt-3 grid min-w-0 gap-3 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
-    <div className="min-w-0">
-    {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="mt-2 rounded-md border bg-background p-2">
+    {!oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital do cabeçalho — obrigatório<select aria-label="Hospital do cabeçalho" className="rounded-md border bg-background px-2 py-1.5" value={cnes} onChange={e=>setCnes(e.target.value)}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>}
+    <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos acima ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
+    <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
+    <div className="flex min-w-0 flex-wrap items-start gap-2">
+    {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="min-w-0 flex-1 basis-52 rounded-md border bg-background p-2">
       <summary className="cursor-pointer text-sm font-semibold">{grupo} · {itens.length} campos</summary>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {itens.map(campo => {
@@ -317,7 +342,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
             <textarea className="mt-1 w-full resize-y rounded-md border bg-background px-2 py-2 text-base" rows={Math.min(7,Math.max(3,secao.campos.length))} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} placeholder="Escreva livremente; o PDF distribui o texto nas linhas desta seção." />
           </label>
           if (campo.tipo === 'marcacao') return <label key={campo.nome} className="flex items-center gap-2 rounded border px-2 py-2 text-sm">
-            <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => onChange(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
+            <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => alterarCampo(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
           </label>
           const med = campoMedicamento(campo.nome)
           const encontrados = catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
@@ -340,10 +365,10 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
       {(layout.paginas||1)>1&&<div className="flex gap-2" aria-label="Páginas do formulário">{Array.from({length:layout.paginas||1},(_,i)=><button key={i} type="button" className={'rounded-md border px-3 py-1.5 text-sm '+(pagina===i?'bg-primary text-primary-foreground':'')} onClick={()=>setPagina(i)}>Página {i+1}</button>)}</div>}
       {distribuicao.erros.map(erro=><p key={erro} role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-xs text-amber-900">{erro} O texto completo permanece nos campos ao lado.</p>)}
-      <div className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
+      <div ref={previewRef} className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
         <div className="p6-formulario-documento relative shrink-0 bg-white text-black shadow" style={{width:layout.largura*escalaDocumento,height:layout.altura*escalaDocumento}}>
           <img src={'/formularios/'+modelo+'-original'+(pagina?'-'+(pagina+1):'')+'.png'} alt={config.titulo+' — modelo original'} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
-          {modelo==='antimicrobiano'&&hospitalAntimicrobiano==='pinotti'&&[225,646].map((x,i)=><div key={'hospital-overlay-'+i} aria-hidden="true" className="pointer-events-none absolute flex items-center overflow-hidden bg-white font-sans font-bold text-black" style={{left:x*escalaDocumento,top:31*escalaDocumento,width:137*escalaDocumento,height:10*escalaDocumento,fontSize:7.5*escalaDocumento,lineHeight:1,whiteSpace:'nowrap'}}>MÁRIO PINOTTI</div>)}
+          {!oficial&&hospitalEscolhido?.cnes==='2337339'&&cabecalhos.map((c,i)=><div key={'hospital-overlay-'+i} aria-hidden="true" className="pointer-events-none absolute flex items-center overflow-hidden bg-white text-black" style={{left:c.x*escalaDocumento,top:c.y*escalaDocumento,width:c.w*escalaDocumento,height:c.h*escalaDocumento,fontFamily:modelo==='controlados'?'Times New Roman':'Arial',fontWeight:modelo==='controlados'?400:700,fontSize:Math.min(c.size,(c.w-2)/Math.max(1,nomeCabecalho.length*.56))*escalaDocumento,lineHeight:1,justifyContent:modelo==='controlados'?'center':'flex-start',whiteSpace:'nowrap'}}>{nomeCabecalho}</div>)}
           {campos.length>0&&layout.campos.filter(campo=>(campo.pagina||0)===pagina).map((campo,i)=>{
             const base=modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11
             const texto=valorNoDocumento(campo.nome)
@@ -354,7 +379,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
             const estilo={position:'absolute' as const,left:campo.x*escalaDocumento,top:campo.y*escalaDocumento,width:campo.w*escalaDocumento,height:campo.h*escalaDocumento,boxSizing:'border-box' as const}
             const rotulo=tituloCampo(campo.nome,modelo)+' — campo '+(i+1)
             const ControleTexto = campo.multilinha ? 'textarea' : 'input'
-            return campo.tipo==='marcacao'?<input key={i} type="checkbox" aria-label={rotulo} title={rotulo} style={estilo} className="m-0 cursor-pointer accent-sky-600" checked={texto==='sim'} onChange={e=>onChange(campo.nome,e.target.checked?'sim':'')} ref={el=>{if(el){el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('padding','0','important')}}}/>:<ControleTexto key={i} aria-label={rotulo} title={rotulo} list={campoMedicamento(campo.nome)?'p6-medicamentos-'+modelo:undefined} maxLength={campo.comb} style={{...estilo,resize:'none',...(campo.comb?{letterSpacing:(campo.w/campo.comb-tamanho/escalaDocumento*0.556)*escalaDocumento}:{} )}} className={'m-0 rounded-none border font-sans text-black outline-none focus:z-10 focus:bg-sky-100 '+(campoAtivo===campo.nome?'border-sky-700 bg-sky-100/80':'border-sky-300/50 bg-sky-100/20')} value={texto} onFocus={()=>setCampoAtivo(campo.nome)} onBlur={()=>setCampoAtivo('')} onChange={e=>alterarNoDocumento(campo.nome,e.target.value)} ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el){/* Preserva a geometria do PDF diante dos estilos globais do prontuário. */el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('max-height','none','important');el.style.setProperty('border-radius','0','important');el.style.setProperty('background',campoAtivo===campo.nome?'rgba(224,242,254,.8)':'rgba(224,242,254,.2)','important');el.style.setProperty('border','1px solid '+(campoAtivo===campo.nome?'rgb(3,105,161)':'rgba(125,211,252,.5)'),'important');el.style.setProperty('color','#000','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('font-size',tamanho+'px','important');el.style.setProperty('line-height',campo.multilinha?'1.2':'1','important');el.style.setProperty('padding','0 '+(campo.comb?Math.max(0,(campo.w/campo.comb-tamanho/escalaDocumento*0.556)/2):2)*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important')}}}/>
+            return campo.tipo==='marcacao'?<input key={i} type="checkbox" aria-label={rotulo} title={rotulo} style={estilo} className="m-0 cursor-pointer accent-sky-600" checked={texto==='sim'} onChange={e=>alterarCampo(campo.nome,e.target.checked?'sim':'')} ref={el=>{if(el){el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('padding','0','important')}}}/>:<ControleTexto key={i} aria-label={rotulo} title={rotulo} list={campoMedicamento(campo.nome)?'p6-medicamentos-'+modelo:undefined} maxLength={campo.comb} style={{...estilo,resize:'none',...(campo.comb?{letterSpacing:(campo.w/campo.comb-tamanho/escalaDocumento*0.556)*escalaDocumento}:{} )}} className={'m-0 rounded-none border font-sans text-black outline-none focus:z-10 focus:bg-sky-100 '+(campoAtivo===campo.nome?'border-sky-700 bg-sky-100/80':'border-sky-300/50 bg-sky-100/20')} value={texto} onFocus={()=>setCampoAtivo(campo.nome)} onBlur={()=>setCampoAtivo('')} onChange={e=>alterarNoDocumento(campo.nome,e.target.value)} ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el){/* Preserva a geometria do PDF diante dos estilos globais do prontuário. */el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('max-height','none','important');el.style.setProperty('border-radius','0','important');el.style.setProperty('background',campoAtivo===campo.nome?'rgba(224,242,254,.8)':'rgba(224,242,254,.2)','important');el.style.setProperty('border','1px solid '+(campoAtivo===campo.nome?'rgb(3,105,161)':'rgba(125,211,252,.5)'),'important');el.style.setProperty('color','#000','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('font-size',tamanho+'px','important');el.style.setProperty('line-height',campo.multilinha?'1.2':'1','important');el.style.setProperty('padding','0 '+(campo.comb?Math.max(0,(campo.w/campo.comb-tamanho/escalaDocumento*0.556)/2):2)*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important')}}}/>
           })}
         </div>
       </div>
@@ -364,8 +389,9 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogoFormulario.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
-      <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
+      <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0 || faltantes.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
     </div>
+    {faltantes.length>0&&<p role="status" className="mt-2 text-xs text-amber-700">Obrigatório para gerar: {faltantes.join(' · ')}</p>}
     {avisoSalvamento&&<p role={avisoSalvamento.includes('AINDA NÃO')?'alert':'status'} className={'mt-2 rounded border p-2 text-sm font-bold '+(avisoSalvamento.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{avisoSalvamento}</p>}
     {mensagem && <p role="status" className="mt-2 text-xs">{mensagem}</p>}
   </div>

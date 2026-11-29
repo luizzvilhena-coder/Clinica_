@@ -284,7 +284,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   {id:'exame',titulo:'Exame físico',Icone:PersonStanding,mostrar:true},
   {id:'crescimento',titulo:'Curvas de crescimento',Icone:Activity,mostrar:pediatria},
   {id:'evolucao',titulo:'Evolução',Icone:PenLine,mostrar:true},
-  {id:'documentos',titulo:'Documentos do prontuário',Icone:ClipboardList,mostrar:!!documentos},
+  {id:'documentos',titulo:'Impressos médicos',Icone:ClipboardList,mostrar:!!documentos},
  ] as const
  const conteudoAtual=(<>
   {aba==='documentos'&&documentos}

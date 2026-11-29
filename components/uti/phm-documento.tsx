@@ -48,8 +48,8 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
  }
  return <div className="mt-3 rounded-lg border border-primary/30 p-3">
   <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div>
-  <p className="mt-1 text-sm text-muted-foreground">Dados do paciente, data e hora aparecem automaticamente. Edite nos campos ao lado ou diretamente no documento. As duas páginas ficam sincronizadas.</p>
-  <div className="mt-3 grid min-w-0 gap-3 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+  <p className="mt-1 text-sm text-muted-foreground">Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.</p>
+  <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
    <div className="min-w-0">
     <details open className="rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Dados do pedido</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
      {lista.map(f=><label key={f.key} className={'flex min-w-0 flex-col gap-1 text-sm font-semibold '+(f.multi?'sm:col-span-2':'')}>{f.label}{f.multi?<textarea className="rounded-md border bg-background px-2 py-2 text-base" rows={3} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input className="w-full min-w-0 rounded-md border bg-background px-2 py-2 text-base" value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}

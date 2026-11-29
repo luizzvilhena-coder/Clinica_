@@ -95,7 +95,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '14', label: 'Condutas', aliases: 'conduta plano ação' },
   { id: '15', label: 'Metas / plano de cuidado', aliases: 'metas plano cuidado objetivos' },
   { id: '16', label: 'Desfecho', aliases: 'desfecho transferência alta óbito encerramento' },
-  { id: '20', label: 'Documentos do prontuário', aliases: 'documentos pdf passagem importar' },
+  { id: '20', label: 'Impressos médicos', aliases: 'documentos pdf passagem importar' },
 ] as const
 const BUSCA_PRIORITARIOS_P6 = ['8','7','21','12','14','1'] as const
 

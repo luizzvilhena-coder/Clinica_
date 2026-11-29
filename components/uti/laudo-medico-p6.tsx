@@ -1,5 +1,6 @@
 'use client'
 import {useState} from 'react'
+import {HOSPITAIS_DOCUMENTOS} from '@/lib/hospitais-documentos-p6'
 import {FileText} from 'lucide-react'
 import {profissionalDaSessao} from '@/lib/profissional-cliente'
 import type {LeitoState} from '@/lib/uti'
@@ -13,7 +14,7 @@ type Props={
  hospital:string
  profissional:string
 }
-type Rascunho={identidade:string;paciente:string;data:string;texto:string}
+type Rascunho={identidade:string;paciente:string;data:string;texto:string;hospitalCnes?:string}
 const input='mt-1 w-full rounded-md border border-sky-400 bg-background px-3 py-2 text-sm'
 const dados=(s:LeitoState)=>((s as LeitoState&{documentosP6?:{laudoMedico?:Rascunho}}).documentosP6||{}).laudoMedico
 export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profissional}:Props){
@@ -22,18 +23,20 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
  const [paciente,setPaciente]=useState(salvo?.paciente||s.nomeCompleto||'')
  const [data,setData]=useState(salvo?.data||hoje)
  const [texto,setTexto]=useState(salvo?.texto||'')
+ const [cnes,setCnes]=useState('')
+ const hospitalEscolhido=HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)
  const [busy,setBusy]=useState(false)
  const [aviso,setAviso]=useState('')
  const sessao=profissionalDaSessao()
  const somenteLeitura=sessao?.modo==='visualizacao'
- const registro:Rascunho={identidade,paciente,data,texto}
+ const registro:Rascunho={identidade,paciente,data,texto,hospitalCnes:cnes}
  const atualizar=(campos:Partial<Rascunho>)=>{
   const atual={...registro,...campos}
   update(old=>({...old,documentosP6:{...((old as LeitoState&{documentosP6?:Record<string,unknown>}).documentosP6||{}),laudoMedico:atual}} as LeitoState))
  }
  const salvar=async()=>{
   setBusy(true);setAviso('')
-  const atual={identidade,paciente,data,texto}
+  const atual={identidade,paciente,data,texto,hospitalCnes:cnes}
   atualizar({})
   try{
    const ok=await confirmarSalvamento(next=>{
@@ -44,6 +47,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   }catch{setAviso('Não foi possível confirmar o salvamento.')}finally{setBusy(false)}
  }
  const gerar=async()=>{
+  if(!hospitalEscolhido){setAviso('Selecione o hospital do cabeçalho.');return}
   const janela=window.open('about:blank','_blank')
   if(janela)janela.opener=null
   setBusy(true);setAviso('')
@@ -51,7 +55,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
    const [{gerarPdfLaudoMedico}]=await Promise.all([import('@/lib/pdf-laudo-medico')])
    const perfil=profissionalDaSessao()?.perfil
    const pdf:DadosLaudoMedicoP6={
-    paciente,data,texto,hospital,
+    paciente,data,texto,hospital:hospitalEscolhido.nome,
     medico:perfil?.nomeCompleto||profissional,
     crmNumero:perfil?.crmNumero,crmUf:perfil?.crmUf
    }
@@ -69,6 +73,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
  return <section className="mt-3 space-y-3 rounded-lg border border-sky-300 bg-card p-3">
   <div className="flex items-center gap-2 font-bold"><FileText className="size-4 text-sky-700"/> LAUDO MÉDICO — A4</div>
   <p className="text-xs text-muted-foreground">Uma via em folha A4 vertical. Nome do paciente e data vêm preenchidos do prontuário; revise antes de imprimir.</p>
+  <label className="block text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={somenteLeitura} onChange={e=>{setCnes(e.target.value);atualizar({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>
   <div className="grid gap-3 sm:grid-cols-2">
    <label className="text-sm font-semibold">Nome do paciente<input className={input} value={paciente} readOnly={somenteLeitura} onChange={e=>{setPaciente(e.target.value);atualizar({paciente:e.target.value})}}/></label>
    <label className="text-sm font-semibold">Data<input type="date" className={input} value={data} disabled={somenteLeitura} onChange={e=>{setData(e.target.value);atualizar({data:e.target.value})}}/></label>
@@ -76,7 +81,7 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   <label className="block text-sm font-semibold">Texto do laudo médico<textarea className={input+' min-h-72 resize-y leading-relaxed'} value={texto} readOnly={somenteLeitura} onChange={e=>{setTexto(e.target.value);atualizar({texto:e.target.value})}} placeholder="Digite o laudo médico. Este texto será impresso em uma via no A4."/></label>
   {!somenteLeitura&&<div className="flex flex-wrap gap-2">
    <button type="button" disabled={busy||!paciente.trim()||!texto.trim()} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()}>{busy?'Processando…':'Salvar rascunho no leito'}</button>
-   <button type="button" disabled={busy||!paciente.trim()||!texto.trim()||!data} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()}>Gerar laudo médico em A4</button>
+   <button type="button" disabled={busy||!paciente.trim()||!texto.trim()||!data||!hospitalEscolhido} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()}>Gerar laudo médico em A4</button>
   </div>}
   {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
