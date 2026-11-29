@@ -1,4 +1,5 @@
 'use client'
+import {estruturarPrescricaoImportada,seccionarPrescricao} from '@/lib/seccionar-prescricao'
 import {useState} from 'react'
 import type {ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {lerPrescricaoImportada} from '@/lib/leitor-prescricao-importada'
@@ -16,7 +17,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   // Ter múltiplos ATBs atuais é esperado. Apenas a mesma substância repetida
   // na colagem ou a mesma ordem já presente na prescrição é duplicidade.
   const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/\s+/g,' ').trim()
-  const atuais=(s.prescManual||[]).filter(Boolean).map(norm)
+  const atuais=(s.prescManual||[]).map((texto,i)=>s.prescManualDetalhes?.[String(i)]?.textoOriginal||texto).filter(Boolean).map(norm)
   const atbsLidos=new Set<string>()
   setItens(leitura.itens.map(item=>{
     const ordem=reconhecerOrdemBundle(item.texto)
@@ -46,10 +47,11 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
     else if(!lista.some(x=>x.toLocaleUpperCase('pt-BR').trim()===item.toLocaleUpperCase('pt-BR').trim()))lista.push(item)
    }
    estado=aplicarProfilaxiasPrescritas(atualizarPrescricaoManual(estado,[...lista,'']),manuais)
+   estado=estruturarPrescricaoImportada(estado,manuais)
    return {...estado,importacoesOriginaisP6:[...(old.importacoesOriginaisP6||[]),{id,importadoEm,texto}]}
   })
   try{
-   const ok=await confirmarSalvamento?.(atual=>Boolean(atual.importacoesOriginaisP6?.some(x=>x.id===id))&&manuais.every(x=>atual.prescManual.includes(x)))
+   const ok=await confirmarSalvamento?.(atual=>Boolean(atual.importacoesOriginaisP6?.some(x=>x.id===id))&&manuais.every(x=>atual.prescManual.some((nome,i)=>nome===seccionarPrescricao(x).nome&&atual.prescManualDetalhes?.[String(i)]?.textoOriginal===x)))
    setAviso(ok?'Prescrição importada e confirmada no banco.':'Itens adicionados ao leito. A confirmação no banco ainda está pendente.')
    setItens(prev=>prev.map(x=>({...x,incluir:false})))
   }catch{setAviso('Itens adicionados ao leito; confira a conexão para confirmar o salvamento.')}

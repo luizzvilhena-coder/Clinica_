@@ -389,11 +389,11 @@ export type LeitoState = {
   /** Marcações SOS/ACM escolhidas para linhas editadas da prescrição. */
   prescEditadosMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Via, aprazamento e modo de administração para itens automáticos, indexados pelo texto original do tópico. */
-  prescEditadosDetalhes?: Record<string, { via?: string; aprazamento?: string; dose?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
+  prescEditadosDetalhes?: Record<string, { via?: string; aprazamento?: string; dose?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string; unidade?: string; textoOriginal?: string; revisaoImportacao?: string }>
   /** Marcações SOS/ACM para itens manuais, indexadas pela posição da linha. */
   prescManualMarcadores?: Record<string, { sos?: boolean; acm?: boolean }>
   /** Via, aprazamento e instrução de administração para cada medicamento manual. */
-  prescManualDetalhes?: Record<string, { via?: string; aprazamento?: string; dose?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string }>
+  prescManualDetalhes?: Record<string, { via?: string; aprazamento?: string; dose?: string; diluicao?: string; modoAdministracao?: string; apresentacao?: string; quantidade?: string; unidade?: string; textoOriginal?: string; revisaoImportacao?: string }>
   /** Itens automáticos mantidos nos tópicos, mas ocultados apenas da prescrição. */
   prescOcultos?: string[]
   /** Acréscimos de medicamentos separados por data. */
