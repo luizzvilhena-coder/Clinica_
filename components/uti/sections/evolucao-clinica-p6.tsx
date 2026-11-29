@@ -72,6 +72,8 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const st=s as EstadoComHistorico,estruturadas=st.evolucoesEstruturadasP6||[],legadas=(st.evolucoesClinicasP6||[]).map(item=>({data:item.data,hda:'',evolucao:item.texto,exameFisico:''} as EvolucaoP6)),historico=(estruturadas.length?estruturadas:legadas).slice().sort((a,b)=>new Date(a.salvoEm||a.data).getTime()-new Date(b.salvoEm||b.data).getTime()),admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
  const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|'pediatrico'|'crescimento'|'diaria'|null>(null)
+ const [editandoHda,setEditandoHda]=useState(false)
+ const [novaAdmissao,setNovaAdmissao]=useState(false)
  const [hda,setHda]=useState(st.hdaRascunhoP6||'')
  const [evolucao,setEvolucao]=useState(st.evolucaoRascunhoP6||'')
  const evolucaoPendente=useRef<string|null>(null)
@@ -185,9 +187,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
    const atual=prev as EstadoComHistorico
    const existentes=atual.admissoesP6||[]
    const incluir=novas.filter(item=>!existentes.some(x=>x.local===item.local&&x.data===item.data&&x.texto===item.texto))
-   return {...prev,hdaP6:texto,hdaDataP6:hoje,hdaRascunhoP6:'',hdaHistoricoP6:[...(atual.hdaHistoricoP6||[]),{id,data:hoje,texto}],admissoesP6:[...existentes,...incluir]} as LeitoState
+   return {...prev,hdaP6:texto,hdaDataP6:hoje,hdaRascunhoP6:'',hdaHistoricoP6:[...(atual.hdaHistoricoP6||[]).filter(x=>x.texto!==atual.hdaP6),{id,data:hoje,texto}],admissoesP6:[...existentes,...incluir]} as LeitoState
   })
-  if(await confirmar(dados=>{const x=dados as EstadoComHistorico;return x.hdaP6===texto&&Boolean(x.hdaHistoricoP6?.some(item=>item.id===id))&&novas.every(item=>x.admissoesP6?.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto))},novas.length?'HDA E '+novas.length+' ADMISSÃO(ÕES) SALVAS NO BANCO':'HDA SALVA NO BANCO'))setHda('')
+  if(await confirmar(dados=>{const x=dados as EstadoComHistorico;return x.hdaP6===texto&&Boolean(x.hdaHistoricoP6?.some(item=>item.id===id))&&novas.every(item=>x.admissoesP6?.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto))},novas.length?'HDA E '+novas.length+' ADMISSÃO(ÕES) SALVAS NO BANCO':'HDA SALVA NO BANCO')){setHda('');setEditandoHda(false)}
  }
  const periodoRegistro=(registro?:EvolucaoP6)=>{
   if(registro?.turno)return registro.turno
@@ -223,7 +225,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   if(!local.trim()||!admissao.trim()){setAviso('INFORME SETOR E TEXTO DA ADMISSÃO; A DATA PODE FICAR EM BRANCO.');return}
   const item={id:admissaoEditId||crypto.randomUUID(),local:local.trim(),data,texto:admissao.trim()}
   update(prev=>{const antigas=(prev as Estado).admissoesP6||[];return {...prev,admissoesP6:antigas.some(a=>a.id===item.id)?antigas.map(a=>a.id===item.id?item:a):antigas.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto)?antigas:[...antigas,item]} as LeitoState})
-  if(await confirmar(dados=>Boolean((dados as Estado).admissoesP6?.some(x=>x.local===item.local&&x.data===item.data&&x.texto===item.texto)),'ADMISSÃO SALVA NO BANCO')){setAdmissaoEditId('');editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}
+  if(await confirmar(dados=>Boolean((dados as Estado).admissoesP6?.some(x=>x.local===item.local&&x.data===item.data&&x.texto===item.texto)),'ADMISSÃO SALVA NO BANCO')){setNovaAdmissao(false);setAdmissaoEditId('');editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}
  }
  const salvarImportadas=async()=>{
   if(salvando)return
@@ -286,25 +288,13 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const conteudoAtual=(<>
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
   {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
-  {aba==='hda'&&<div data-p6-frame="none" className="space-y-3 rounded-md border p-3">
-   {st.hdaP6&&<div data-p6-frame="none" className="space-y-2 rounded-md border bg-muted/20 p-2">
-    <p className="font-semibold">HDA registrada</p>
-    <p className="whitespace-pre-wrap break-words">{st.hdaP6}</p>
-    <button type="button" className="rounded border px-2 py-1" onClick={()=>editarHda(st.hdaP6||'')}>Carregar para edição</button>
-   </div>}
-   <label className="block font-semibold">HDA<AutoGrowTextarea className={area} value={hda} onChange={editarHda} placeholder="História da doença atual"/></label>
-   <div className="flex flex-wrap gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarHda()}>{salvando?'SALVANDO...':'💾 SALVAR HDA'}</button><button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>setHistoricoHdaAberto(v=>!v)}>CONSULTAR HISTÓRICO DA HDA ({(st.hdaHistoricoP6||[]).length})</button></div>
-   {historicoHdaAberto&&<div data-p6-frame="none" className="max-h-64 space-y-2 overflow-y-auto rounded-md border p-2">{(st.hdaHistoricoP6||[]).length?(st.hdaHistoricoP6||[]).slice().reverse().map(item=><article key={item.id} className="rounded border p-2"><strong>{fmt(item.data)}</strong><p className="whitespace-pre-wrap">{item.texto}</p><div className="mt-1 flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>editarHda(item.texto)}>CARREGAR PARA EDIÇÃO</button><button type="button" disabled={salvando} className="rounded border border-red-500/60 px-2 py-1 font-semibold text-red-700 disabled:opacity-50 dark:text-red-300" onClick={()=>void excluirRegistro('hda',item.id,item.data,item.texto)}>EXCLUIR ESTE REGISTRO</button></div></article>):st.hdaP6?<p className="whitespace-pre-wrap">{st.hdaP6}</p>:<p>Nenhuma HDA salva no banco.</p>}</div>}
-  </div>}
-  {aba==='hda'&&<div data-p6-frame="none" className="space-y-2 rounded-md border p-3">
-   <div className="grid grid-cols-2 gap-2"><label>SETOR<input type="text" className={area} value={local} onChange={e=>editarSetorAdmissao(e.target.value)} placeholder="UTI ADULTO"/></label><label>DATA<input type="date" className={area} value={data} onChange={e=>editarDataAdmissao(e.target.value)}/></label></div>
-   <label className="block">TEXTO DA ADMISSÃO<AutoGrowTextarea className={area} value={admissao} onChange={editarAdmissao} placeholder="Registro da admissão no setor"/></label>
-   <div className="flex flex-wrap gap-2">
-    <button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void adicionarAdmissao()}>{salvando?'SALVANDO...':admissaoEditId?'💾 SALVAR ALTERAÇÕES DA ADMISSÃO':'💾 SALVAR ADMISSÃO'}</button>
-    <button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>setHistoricoAdmissaoAberto(v=>!v)}>CONSULTAR HISTÓRICO DAS ADMISSÕES ({admissoes.length})</button>
-    {admissaoEditId&&<button type="button" className="rounded border px-3 py-2" onClick={()=>{setAdmissaoEditId('');editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}}>CANCELAR EDIÇÃO</button>}
-   </div>
-   {historicoAdmissaoAberto&&<div className="max-h-64 space-y-2 overflow-y-auto">{admissoes.length?admissoes.slice().reverse().map(a=><article key={a.id} className="rounded border p-2"><strong>{a.local.toLocaleUpperCase('pt-BR')}{a.data?' — '+fmt(a.data):' — sem data informada'}</strong><button type="button" className="ml-2 rounded border px-2 py-1" onClick={()=>{setAdmissaoEditId(a.id);editarSetorAdmissao(a.local);editarDataAdmissao(a.data);editarAdmissao(a.texto)}}>EDITAR</button><p className="whitespace-pre-wrap">{a.texto}</p><button type="button" disabled={salvando} className="mt-1 rounded border border-red-500/60 px-2 py-1 font-semibold text-red-700 disabled:opacity-50 dark:text-red-300" onClick={()=>void excluirRegistro('admissao',a.id,a.data,a.texto)}>EXCLUIR ESTA ADMISSÃO</button></article>):<p>Nenhuma admissão salva no banco.</p>}</div>}
+  {aba==='hda'&&<div className="space-y-3 rounded-md border p-3">
+   <strong>HDA</strong>
+   {st.hdaP6&&!editandoHda?<article className="space-y-2 rounded-md border bg-muted/20 p-2"><p className="whitespace-pre-wrap break-words">{st.hdaP6}</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={()=>{editarHda(st.hdaP6||'');setEditandoHda(true)}}>Editar</button><button type="button" disabled={salvando} className="rounded border px-3 py-1 text-destructive" onClick={async()=>{if(!window.confirm('Excluir a HDA atual deste paciente?'))return;update(prev=>({...prev,hdaP6:'',hdaDataP6:'',hdaRascunhoP6:''}));setHda('');setEditandoHda(false);await confirmar(d=>!(d as Estado).hdaP6,'HDA EXCLUÍDA')}}>Excluir</button></div></article>:<><AutoGrowTextarea className={area} value={hda} onChange={editarHda} placeholder="História da doença atual"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarHda()}>Salvar HDA</button>{st.hdaP6&&<button type="button" className="rounded border px-3 py-1" onClick={()=>{editarHda('');setEditandoHda(false)}}>Cancelar</button>}</div></>}
+   <strong className="block">Admissões</strong>
+   {admissoes.map(a=><article key={a.id} className="space-y-2 rounded-md border bg-muted/20 p-2"><strong>{a.local}{a.data?' — '+fmt(a.data):''}</strong>{admissaoEditId!==a.id&&<><p className="whitespace-pre-wrap break-words">{a.texto}</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={()=>{setAdmissaoEditId(a.id);editarSetorAdmissao(a.local);editarDataAdmissao(a.data);editarAdmissao(a.texto);setNovaAdmissao(false)}}>Editar</button><button type="button" disabled={salvando} className="rounded border px-3 py-1 text-destructive" onClick={()=>void excluirRegistro('admissao',a.id,a.data,a.texto)}>Excluir</button></div></>}</article>)}
+   {(!!admissaoEditId||novaAdmissao||!admissoes.length)&&<div className="space-y-2"><div className="grid grid-cols-2 gap-2"><label>Setor<input className={area} value={local} onChange={e=>editarSetorAdmissao(e.target.value)}/></label><label>Data<input type="date" className={area} value={data} onChange={e=>editarDataAdmissao(e.target.value)}/></label></div><AutoGrowTextarea className={area} value={admissao} onChange={editarAdmissao} placeholder="Texto da admissão"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void adicionarAdmissao()}>Salvar admissão</button><button type="button" className="rounded border px-3 py-1" onClick={()=>{setAdmissaoEditId('');setNovaAdmissao(false);editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}}>Cancelar</button></div></div>}
+   {admissoes.length>0&&!novaAdmissao&&!admissaoEditId&&<button type="button" className="rounded border px-3 py-1" onClick={()=>setNovaAdmissao(true)}>Nova admissão</button>}
   </div>}
   {aba==='hda'&&<ImportarRegistrosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
   {aba==='hda'&&admissoesParaRevisar.length>0&&<section className="space-y-3 rounded-lg border border-sky-500/40 p-3" aria-label="Revisão de múltiplas admissões">

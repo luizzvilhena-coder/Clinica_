@@ -1,4 +1,6 @@
 'use client'
+import {Hemocomponentes} from './hemocomponentes'
+import type {LeitoState} from '@/lib/uti'
 import {useEffect,useId,useMemo,useState} from 'react'
 import type {ProtocoloConduta} from '@/lib/condutas-especificas/types'
 import {filtrarCondutas,textoConduta} from '@/lib/condutas-especificas/consulta'
@@ -37,7 +39,7 @@ export function DetalheConduta({protocolo:p}:{protocolo:ProtocoloConduta}){
   </article>
 }
 
-export function CondutasEspecificas({setor}:{idade?:string;setor?:string}){
+export function CondutasEspecificas({setor,s}:{idade?:string;setor?:string;s?:LeitoState}){
   const id=useId(),[protocolos,setProtocolos]=useState<ProtocoloConduta[]>([]),[erro,setErro]=useState(''),[carregando,setCarregando]=useState(true),[tentativa,setTentativa]=useState(0)
   const [regimesPediatricos,setRegimesPediatricos]=useState<RegimeDosePediatrica[]>([])
   const [busca,setBusca]=useState(''),[categoria,setCategoria]=useState(''),[selecionado,setSelecionado]=useState(''),[limite,setLimite]=useState(30)
@@ -54,6 +56,7 @@ export function CondutasEspecificas({setor}:{idade?:string;setor?:string}){
   return <div className="min-w-0 space-y-3 px-2 pb-3 text-sm">
     {pediatrico?<p className="rounded-md border bg-blue-50 p-2 dark:bg-blue-950/20">Calculadoras de doses de protocolos pediátricos por indicação. Informe peso e idade em cada card. Confirme alergias, função renal/hepática e apresentação disponível; recém-nascidos exigem protocolo neonatal. Esta lista reúne as indicações com cálculo disponível.</p>:<><p className="rounded-md border bg-blue-50 p-2 dark:bg-blue-950/20">Referência para adultos, organizada por doença. Confirmar diagnóstico, alergias, peso, função renal/hepática, gestação e apresentação disponível antes de prescrever. Doses usuais são condicionadas à indicação de cada medicamento.</p>
     <p>Preparo: respeite o volume final, o diluente e a velocidade descritos; confirme compatibilidade e bula da apresentação utilizada com a farmácia clínica. A consulta permite copiar a referência para revisão médica.</p></>}
+    {!pediatrico&&<Hemocomponentes s={s}/>}
     {carregando?<p role="status">Carregando condutas específicas…</p>:erro?<div role="alert"><p>{erro}</p><button type="button" className="mt-2 rounded border px-3 py-2" onClick={()=>setTentativa(v=>v+1)}>Tentar novamente</button></div>:<>
       <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2"><label htmlFor={id+'-busca'} className="block font-semibold">Pesquisar doença, sigla ou medicação<input id={id+'-busca'} type="search" value={busca} onChange={e=>{setBusca(e.target.value);setLimite(30);setSelecionado('')}} className="mt-1 block w-full min-w-0 rounded-md border bg-background p-2 font-normal" placeholder="Ex.: sepse, TEP, hipercalemia, metanol"/></label><label htmlFor={id+'-categoria'} className="block font-semibold">Área<select id={id+'-categoria'} value={categoria} onChange={e=>{setCategoria(e.target.value);setLimite(30);setSelecionado('')}} className="mt-1 block w-full min-w-0 rounded-md border bg-background p-2 font-normal"><option value="">Todas as áreas</option>{categorias.map(c=><option key={c}>{c}</option>)}</select></label></div>
       <p role="status" className="text-xs text-muted-foreground">{filtrados.length} de {disponiveis.length} {pediatrico?'indicações com cálculo pediátrico':'condutas'}</p>
