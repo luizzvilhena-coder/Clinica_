@@ -24,7 +24,7 @@ export function montagemAporte(s:LeitoState){
 }
 export function textoAporte(s:LeitoState){
  const a=montagemAporte(s)
- if(!a?.compativel)return 'Aporte glicêmico — definir montagem na prescrição'
+ if(!a?.compativel){const q=s.hidroVia==='ambas'?s.hidroVenosaMlH:s.hidroMlH;return 'Aporte glicêmico'+(q?' — '+q+' ML/H':'')}
  return `Aporte glicêmico: SG ${s.aporteConcentracao}% ${decimalAporte(a.sg)} ML${a.sf>0?' + SF 0,9% '+decimalAporte(a.sf)+' ML':''} EV ${decimalAporte(a.vazao)} ML/H, INFUNDIR EM 24H`
 }
 export const dietaComVazao=(via:string)=>/enteral|parenteral|npt/i.test(via)

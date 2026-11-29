@@ -1,29 +1,33 @@
 'use client'
 import {MetasNutricionais} from './metas-nutricionais'
 import type {LeitoState} from '@/lib/uti'
-import {criteriosAdiarDieta,revisarDieta} from '@/lib/revisao-dieta'
-import {Field,Grid,SelectInput,TextInput,TextArea,Checkbox} from './form'
+import {dietaZeroExclusiva} from '@/lib/avaliacao-nutricional'
+import {criteriosAdiarDieta} from '@/lib/revisao-dieta'
+import {Checkbox} from './form'
+export const CRITERIOS_RETORNO=[
+ ['retornoPerfusao','Perfusão restabelecida e choque controlado'],
+ ['retornoRespiratorio','Sem hipoxemia, hipercapnia ou acidose ameaçadoras não controladas'],
+ ['retornoSangramento','Sem sangramento digestivo ativo não controlado'],
+ ['retornoIntestinal','Sem isquemia, obstrução ou síndrome compartimental abdominal'],
+ ['retornoAcesso','Via planejada viável; deglutição segura para VO ou acesso enteral adequado'],
+ ['retornoProcedimento','Jejum de procedimento encerrado ou com liberação definida'],
+ ['retornoTolerancia','Tolerância, eletrólitos e risco de realimentação avaliados'],
+] as const
 export function RevisaoDieta({s,dados,dado,hoje}:{s:LeitoState;dados:Record<string,string>;dado:(k:string,v:string)=>void;hoje:string}){
  const idade=parseFloat(s.idade||'')
- if(Number.isFinite(idade)&&idade<18)return <p>Revisão nutricional por estas diretrizes disponível para adultos; utilizar protocolo pediátrico nesta faixa etária.</p>
- const data=dados.dietaDataRevisao||hoje
- const r=revisarDieta(s,dados,data)
- return <details><summary>Revisão da dieta</summary><div className="space-y-2 p-2">
- <p>Dieta registrada: {s.dietaVia||'não informada'} · {s.dietaTipo||'tipo não informado'}{s.dietaVazao?' · '+s.dietaVazao+' mL/h':''}.</p>
- <Grid><Field label="Data da avaliação"><TextInput type="date" value={data} onChange={v=>{dado('dietaDataRevisao',v);dado('dietaRevisada','')}}/></Field><Field label="Tolerância da dieta"><SelectInput value={dados.dietaTolerancia||''} placeholder="Selecionar" options={['Tolerada','Não tolerada','Interrompida','Em jejum / dieta zero','Não se aplica']} onChange={v=>dado('dietaTolerancia',v)}/></Field></Grid>
- <Grid><Field label="Evacuação — tipo"><SelectInput value={dados.dietaEvacTipo??(s.evac==='sim'?s.evacAspecto:'')} placeholder="Selecionar / conferir registro" options={['Formada','Pastosa','Diarreica','Sem evacuação no período']} onChange={v=>{dado('dietaEvacTipo',v);dado('dietaRevisada','')}}/></Field><Field label="Data da evacuação"><TextInput type="date" value={r.dataEvac} onChange={v=>{dado('dietaEvacData',v);dado('dietaRevisada','')}}/></Field></Grid>
- <p>O tipo de evacuação só participa da orientação se a data coincidir com a avaliação.</p>
- <details><summary>Indicações para adiar a dieta e critérios de retorno</summary><div className="space-y-2 p-2">
- <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">{criteriosAdiarDieta.map(([key,label])=><Checkbox key={key} checked={dados[key]==='sim'} onChange={v=>{dado(key,v?'sim':'nao');dado('dietaRevisada','')}}>{label}</Checkbox>)}</div>
- <Checkbox checked={dados.dietaRevisada==='sim'} onChange={v=>dado('dietaRevisada',v?'sim':'')}>Critérios revisados para esta data</Checkbox>
- <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{r.titulo}</b>{r.orientacoes.map((p,i)=><p key={i}>{p}</p>)}</div>
- <p>Reiniciar após controle do choque e perfusão, interrupção do sangramento sem ressangramento e resolução do impedimento intestinal; começar com oferta baixa e monitorar tolerância.</p>
- </div></details>
- <MetasNutricionais s={s} dados={dados} dado={dado}/>
- <Field label="Motivo / plano nutricional"><TextArea value={dados.dietaMotivo||''} onChange={v=>dado('dietaMotivo',v)}/></Field>
- <button type="button" className="rounded border px-3 py-2" onClick={()=>dado('dietaMotivo',data+' — '+r.titulo+'\n'+r.orientacoes.join('\n'))}>Usar orientação no plano nutricional</button>
- <details><summary>Referências — dieta</summary><p>ESPEN 2023 e ESICM 2017, conferidas em 26/11/2026.</p><a className="underline" href="https://www.espen.org/files/ESPEN-Guidelines/ESPEN_practical_and_partially_revised_guideline_Clinical_nutrition_in_the_intensive_care_unit.pdf" target="_blank" rel="noreferrer">ESPEN — nutrição na UTI</a><p><a className="underline" href="https://link.springer.com/article/10.1007/s00134-016-4665-0" target="_blank" rel="noreferrer">ESICM — nutrição enteral precoce, inclusive na diarreia</a></p></details>
+ if(Number.isFinite(idade)&&idade<18)return <p>Revisão nutricional disponível para adultos; utilizar protocolo pediátrico nesta faixa etária.</p>
+ if(!s.dietaVia.trim())return null
+ const zero=dietaZeroExclusiva(s.dietaVia),data=dados.dietaDataRevisao||hoje
+ const confirmados=CRITERIOS_RETORNO.filter(([k])=>dados[k]==='sim').length
+ const impedimentos=criteriosAdiarDieta.filter(([k])=>dados[k]==='sim')
+ return <details className="mt-2 rounded-lg border border-blue-300/60 p-2"><summary className="text-xs font-bold">{zero?'Dieta zero · critérios de retorno':'Revisão da dieta · VET e proteína'}</summary><div className="mt-2 space-y-3">
+ <label className="flex max-w-52 flex-col gap-1 text-[11px] font-semibold">Data da avaliação<input aria-label="Data da revisão da dieta" type="date" className="h-9 rounded-md border bg-background px-2 text-xs" value={data} onChange={e=>{dado('dietaDataRevisao',e.target.value);dado('dietaPodeProgredir','');for(const [k] of CRITERIOS_RETORNO)dado(k,'')}}/></label>
+ {zero?<>
+ <section className="space-y-2 rounded-lg border bg-blue-50/50 p-2.5 text-xs dark:bg-blue-950/20"><b>CRITÉRIOS PARA RETORNAR A ALIMENTAÇÃO</b><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{CRITERIOS_RETORNO.map(([k,label])=><Checkbox key={k} checked={dados[k]==='sim'} onChange={v=>{dado(k,v?'sim':'nao');dado('dietaPodeProgredir','')}}>{label}</Checkbox>)}</div><p>{confirmados}/{CRITERIOS_RETORNO.length} critérios confirmados.</p>{impedimentos.length>0&&<p className="font-semibold">Impedimentos ainda registrados: {impedimentos.map(([,label])=>label).join('; ')}. Reavaliar antes de liberar a dieta.</p>}</section>
+ <details className="rounded-lg border p-2 text-xs"><summary>Critérios para manter dieta zero</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">{criteriosAdiarDieta.map(([k,label])=><Checkbox key={k} checked={dados[k]==='sim'} onChange={v=>{dado(k,v?'sim':'nao');dado('dietaPodeProgredir','')}}>{label}</Checkbox>)}</div></details>
+ <div className="rounded-lg border p-2.5"><b className="text-xs">PODE PROGREDIR A DIETA?</b><div className="mt-2 flex gap-2">{['Sim','Não'].map(v=><button key={v} type="button" aria-pressed={dados.dietaPodeProgredir===v} className={'flex-1 rounded-md border px-3 py-2 text-xs font-bold '+(dados.dietaPodeProgredir===v?'border-blue-700 bg-blue-700 text-white':'bg-background')} onClick={()=>dado('dietaPodeProgredir',v)}>{v}</button>)}</div>{dados.dietaPodeProgredir==='Sim'&&(confirmados<CRITERIOS_RETORNO.length||impedimentos.length>0)&&<p className="mt-2 text-xs">Há critérios não confirmados ou impedimentos registrados; revisar a decisão e o plano.</p>}<p className="mt-2 text-[11px]">Decisão registrada para {data}. Retorno progressivo conforme via, perfusão e tolerância; a escolha não altera automaticamente a dieta nem a prescrição.</p></div>
+ </>:<MetasNutricionais s={s} dados={dados} dado={dado}/>}
+ <label className="flex flex-col gap-1 text-[11px] font-semibold">Plano nutricional<textarea aria-label="Plano nutricional" rows={2} className="w-full rounded-md border bg-background p-2 text-xs font-normal" value={dados.dietaMotivo||''} onChange={e=>dado('dietaMotivo',e.target.value)}/></label>
+ <details className="text-[11px]"><summary>Referências da revisão</summary><a className="block underline" href="https://braspenjournal.org/journal/braspen/article/doi/10.37111/braspenj.diretrizDOENTEGRAVE" target="_blank" rel="noreferrer">BRASPEN — paciente grave</a><a className="block underline" href="https://www.espen.org/files/ESPEN-Guidelines/ESPEN_practical_and_partially_revised_guideline_Clinical_nutrition_in_the_intensive_care_unit.pdf" target="_blank" rel="noreferrer">ESPEN 2023 — UTI</a><a className="block underline" href="https://link.springer.com/article/10.1007/s00134-016-4665-0" target="_blank" rel="noreferrer">ESICM — início / adiamento da nutrição enteral</a></details>
  </div></details>
 }
-
-
