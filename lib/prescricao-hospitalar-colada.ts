@@ -14,6 +14,13 @@ const cabCuidado=(r:Linha)=>r.cells.length===2&&norm(r.cells[0])==='NOME'&&norm(
 const separador=(r:Linha)=>r.cells.every(c=>/^[:\- ]*$/.test(c))
 const dataISO=(v:string)=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);if(!m)return '';const d=m[3]+'-'+m[2]+'-'+m[1],x=new Date(d+'T12:00:00Z');return Number.isFinite(x.getTime())&&x.toISOString().slice(0,10)===d?d:''}
 const viaNormal=(v:string)=>{const n=norm(v);return /\b(?:EV|ENDOVENOSA|INTRAVENOSA)\b/.test(n)?'EV':/\b(?:VO|ORAL)\b/.test(n)?'VO':/\b(?:IM|INTRAMUSCULAR)\b/.test(n)?'IM':/\b(?:SC|SUBCUTANEA)\b/.test(n)?'SC':v}
+function lerQuantidadeUnidade(pos:string){
+ const m=/^(\d+(?:[.,]\d+)?)\s*(frasco[ -]?ampola|ampolas?|frascos?|unidades?|comprimidos?|c[aá]psulas?|bolsas?|gotas?|seringas?|sach[eê]s?|ml)(?:\s*\(s\))?\s*[-–—]?\s*(.*)$/i.exec(pos.trim())
+ if(!m)return {quantidade:'',unidade:'',horario:pos.trim()}
+ const u=norm(m[2])
+ const unidade=/^FRASCO[ -]?AMPOLA/.test(u)?'Frasco-ampola':/^AMPOLA/.test(u)?'Ampola':/^FRASCO/.test(u)?'Frasco':/^UNIDADE/.test(u)?'Unidade':/^COMPRIMIDO/.test(u)?'Comprimido':/^CAPSULA/.test(u)?'Cápsula':/^BOLSA/.test(u)?'Bolsa':/^GOTA/.test(u)?'Gotas':/^SERINGA/.test(u)?'Seringa':/^SACHE/.test(u)?'Sachê':u==='ML'?'mL':''
+ return {quantidade:m[1].replace(/^0+(?=\d)/,''),unidade,horario:m[3].trim()}
+}
 function camposMedicamento(r:Linha){
  const [col,pos='',via='',hora='',q='',dia='',noite='']=r.cells
  const marcador=/-?\s*(?:DILUI[CÇ][AÃ]O|OBS\.?|OBSERVA[CÇ][AÃ]O)\s*:/gi
@@ -26,9 +33,13 @@ function camposMedicamento(r:Linha){
  // A blank aprazamento is lost by some clipboard exporters. A solitary
  // integer immediately after the route is dispensing, never a schedule.
  const deslocado=/^\d+$/.test(hora)&&!q&&!dia&&!noite
- const aprazamento=deslocado?'':hora
- const quantidade=deslocado?hora:q
- return ['Nome: '+nome,'Apresentação: '+rotulo,'Posologia original: '+pos,'Via: '+viaNormal(via),'Aprazamento: '+aprazamento,'Dispensação (farmácia): '+[quantidade&&'Qtd '+quantidade,dia&&'Dia '+dia,noite&&'Noite '+noite].filter(Boolean).join(' · '),'Diluição: '+diluicao,'Modo de administração: '+obs].join('\n')
+ const info=lerQuantidadeUnidade(pos)
+ const horario=(!deslocado&&hora?hora:info.horario).trim()
+ // Qtd do documento é dispensação. A quantidade com unidade da posologia
+ // tem precedência, sem converter frascos/ampolas em dose administrada.
+ const quantidade=info.quantidade
+ const apresentar=rotulo.replace(/^\(MAV\)\s*/i,'')
+ return ['Nome: '+nome,'Apresentação: '+apresentar,'Quantidade: '+quantidade,'Unidade: '+info.unidade,'Via: '+viaNormal(via),'Horário: '+horario,'Diluição: '+diluicao,'Administração: '+obs].filter(l=>!l.endsWith(': ')).join('\n')
 }
 
 // PDF clipboard sometimes serializes cells one beneath another, including
@@ -145,12 +156,14 @@ export function lerPrescricaoHospitalarColada(original:string):TrechoRapido[]|nu
 export function lerCamposOrdemHospitalar(texto:string){
  if(!/^Nome:\s*[^\n]+\nApresentação:/i.test(texto))return null
  const campo=(rotulo:string)=>texto.split('\n').find(l=>l.startsWith(rotulo+':'))?.slice(rotulo.length+1).trim()||''
- return {nome:campo('Nome'),apresentacao:campo('Apresentação'),posologia:campo('Posologia original'),via:campo('Via'),aprazamento:campo('Aprazamento'),dispensacao:campo('Dispensação (farmácia)'),diluicao:campo('Diluição'),modoAdministracao:campo('Modo de administração')}
+ const antiga=lerQuantidadeUnidade(campo('Posologia original'))
+ const horario=campo('Horário')||campo('Aprazamento')||antiga.horario
+ return {nome:campo('Nome'),apresentacao:campo('Apresentação'),posologia:horario,via:campo('Via'),aprazamento:horario,quantidade:campo('Quantidade')||antiga.quantidade,unidade:campo('Unidade')||antiga.unidade,diluicao:campo('Diluição'),modoAdministracao:campo('Administração')||campo('Modo de administração')}
 }
 export function detalhesOrdemHospitalar(texto:string){
  const d=lerCamposOrdemHospitalar(texto);if(!d)return null
  const flags=norm(d.posologia+' '+d.modoAdministracao)
- return {nome:d.nome,detalhes:{via:d.via,aprazamento:d.aprazamento,apresentacao:d.apresentacao,dose:'',quantidade:'',unidade:'',diluicao:d.diluicao,modoAdministracao:[d.modoAdministracao,d.posologia&&'Posologia original: '+d.posologia,d.dispensacao&&'Dispensação (farmácia): '+d.dispensacao].filter(Boolean).join('\n'),textoOriginal:texto,camposAdministracaoSeparados:true,revisaoImportacao:'Conferir dose administrada. Apresentação e dispensação não são dose.'},marcadores:{sos:/\bSOS\b|\bS\/N\b/.test(flags),acm:/\bACM\b/.test(flags)}}
+ return {nome:d.nome,detalhes:{via:d.via,aprazamento:d.aprazamento,apresentacao:d.apresentacao,dose:'',quantidade:d.quantidade,unidade:d.unidade,diluicao:d.diluicao,modoAdministracao:d.modoAdministracao,textoOriginal:texto,camposAdministracaoSeparados:true,revisaoImportacao:''},marcadores:{sos:/\bSOS\b|\bS\/N\b/.test(flags),acm:/\bACM\b/.test(flags)}}
 }
 export function adicionarOrdemHospitalar(s:LeitoState,texto:string):LeitoState{
  const ordem=detalhesOrdemHospitalar(texto)
