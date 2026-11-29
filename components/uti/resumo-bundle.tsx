@@ -5,8 +5,8 @@ import {gerarResumoBundle,textoResumoBundle} from '@/lib/resumo-bundle'
 import {rotuloLeitoP6} from '@/lib/setores-p6'
 import {NavegacaoResumos} from './navegacao-resumos'
 import {ControleZoom} from './controle-zoom'
-type Props={s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void}
-export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp}:Props){
+type Props={s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number}
+export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos}:Props){
  const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose)
  fechar.current=onClose
  const [copia,setCopia]=useState('')
@@ -32,6 +32,6 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
   <header className="p6-bundle-resumo-cabecalho"><h2 id="p6-bundle-resumo-titulo">LEITO {rotuloLeitoP6(setor,leito)}{s?.nomeCompleto||s?.iniciais?' — '+(s.nomeCompleto||s.iniciais):''}</h2><button type="button" aria-label="Fechar revisão do bundle" onClick={onClose}>×</button></header>
   <div className="p6-bundle-resumo-barra"><ControleZoom valor={zoom} onChange={onZoom} padrao={padrao} rotulo="Zoom do bundle" emLinha/><button type="button" disabled={!s} onClick={async()=>{try{await navigator.clipboard.writeText(`LEITO ${rotuloLeitoP6(setor,leito)}${s?.iniciais?' — '+s.iniciais:''}\nREVISÃO DO BUNDLE — ${data} · ${turno}\n\n`+textoResumoBundle(s!,chave));setCopia('Copiado')}catch{setCopia('Não foi possível copiar')}}}>{copia||'Copiar'}</button></div>
   <div data-bundle-papel-rolagem className="p6-bundle-resumo-rolagem">{s?<article className="p6-bundle-resumo-papel" style={{zoom:zoom/100}}><p className="p6-bundle-resumo-nota">Tratamentos atuais e revisões registradas. Registros de revisão por plantão: {data} · {turno}.</p>{secoes.map(sec=><section key={sec.id}><h4>{sec.titulo}</h4>{sec.atual.length>0&&<p><b>Atual: </b>{sec.atual.join(' ')}</p>}{sec.revisao.length>0?<p><b>Revisão: </b>{sec.revisao.join(' ')}</p>:<p className="p6-bundle-resumo-sem-registro">Sem revisão específica registrada neste plantão.</p>}</section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
- <NavegacaoResumos area="bundle" leitos={leitos} leito={leito} setor={setor} onLeito={onLeito} onApp={onApp} onResumo={onResumo}/>
+ <NavegacaoResumos area="bundle" escala={escalaAtalhos} leitos={leitos} leito={leito} setor={setor} onLeito={onLeito} onApp={onApp} onResumo={onResumo}/>
  </div></div>
 }

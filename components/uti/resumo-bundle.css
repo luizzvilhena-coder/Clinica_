@@ -49,3 +49,9 @@
 @media(min-width:1024px){.p6-navegacao-resumos[data-area="app"] .p6-resumos-leitos{display:none}}
 
 @media(max-width:1023px){.p6-navegacao-resumos .p6-resumos-acoes,.p6-navegacao-resumos .p6-resumos-leitos{border:1px solid var(--border,#94a3b8);border-radius:8px;padding:4px!important;background:var(--card,#fff)}}
+
+/* App navigation already inherits shell zoom; portal footers receive it explicitly. */
+.p6-navegacao-resumos[data-area="resumo"],.p6-navegacao-resumos[data-area="bundle"]{width:auto!important;align-self:stretch;box-sizing:border-box;direction:ltr}
+.p6-resumo-popup{padding-inline:0!important}
+.p6-bundle-resumo-fundo{padding-inline:0}
+.p6-bundle-resumo-painel{width:100%;max-width:none}
