@@ -211,7 +211,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   }
   const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
   const leitoSelecionado=(via:number)=>Number(valores['meta:leito:'+via]||leitoOrigem||0)
-  const outraIdentificacao=(modelo==='controlados'||modelo==='sumarioAlta')&&Object.entries(valores).some(([k,v])=>k.startsWith('meta:leito:')&&Number(v)!==leitoOrigem)
+  const normalizarNome=(nome:string)=>nome.trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR')
+  const outraIdentificacao=(modelo==='controlados'||modelo==='sumarioAlta')&&(Object.entries(valores).some(([k,v])=>k.startsWith('meta:leito:')&&Number(v)!==leitoOrigem)||config.nomes.some(nome=>valorCampo(nome).trim()&&normalizarNome(valorCampo(nome))!==normalizarNome(nomePaciente)))
   const campoMedicamento=(nome:string)=>modelo==='antimicrobiano'?nome==='Medicamento':modelo==='controlados'&&/^Medicamento(?:_[2-6])?$/.test(nome)
   const valorSecao=(secao:SecaoSumario)=>Object.prototype.hasOwnProperty.call(valores,'secao:'+secao.chave)
     ? valores['secao:'+secao.chave]
@@ -416,7 +417,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando||outraIdentificacao}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
       <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0 || faltantes.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
     </div>
-    {outraIdentificacao&&<p role="status" className="mt-2 text-xs text-amber-700">Impressão com paciente de outro leito: o rascunho não será salvo no prontuário deste paciente. Revise a identidade antes de imprimir.</p>}
+    {outraIdentificacao&&<p role="status" className="mt-2 text-xs text-amber-700">Impressão com identificação diferente do leito de origem: o rascunho não será salvo neste prontuário. Revise a identidade antes de imprimir.</p>}
     {faltantes.length>0&&<p role="status" className="mt-2 text-xs text-amber-700">Obrigatório para gerar: {faltantes.join(' · ')}</p>}
     {avisoSalvamento&&<p role={avisoSalvamento.includes('AINDA NÃO')?'alert':'status'} className={'mt-2 rounded border p-2 text-sm font-bold '+(avisoSalvamento.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{avisoSalvamento}</p>}
     {mensagem && <p role="status" className="mt-2 text-xs">{mensagem}</p>}
