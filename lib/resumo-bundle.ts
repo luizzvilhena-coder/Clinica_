@@ -1,19 +1,19 @@
 import {SEDATIVOS, type LeitoState} from './uti'
-import {previasBundleUti,dispositivosLegadosBundle,resumoGlicemia} from './bundle-uti'
+import {previasBundleUti,dispositivosLegadosBundle,resumoGlicemia,dorSedacaoNaoAplicavel,treNaoAplicavel} from './bundle-uti'
 import {alvosNutricionais,avaliarOfertas,lerOfertas,dietaZeroExclusiva} from './avaliacao-nutricional'
 import {totalOutrasCalorias} from './outras-calorias'
 import {linhasDietaHidratacao,aporteGlicemico,decimalAporte} from './dieta-hidratacao'
 import {glicosePorPeso} from './metas-nutricionais'
 import {dadosFluidosComProntuario,dadosParaCalculoFluidos,aplicarPerdasInsensiveis,calcularRevisaoFluidos} from './revisao-fluidos'
 import {textoSincroniaVm,CAMPOS_PARAMETROS_VM} from './revisao-ventilatoria'
-export type SecaoResumoBundle={id:string;titulo:string;atual:string[];revisao:string[]}
+export type SecaoResumoBundle={id:string;titulo:string;atual:string[];revisao:string[];naoAvaliavel?:boolean}
 const limpar=(v:unknown)=>String(v??'').trim()
 const presentes=(xs:(string|false|null|undefined)[])=>xs.filter((x):x is string=>typeof x==='string'&&!!x.trim())
 const registrado=(v:unknown)=>!!limpar(v)&&!/^(?:pendente|não avaliad[oa])$/i.test(limpar(v))
 const fmt=decimalAporte
 export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]{
  const p=s.bundleUtiP6?.plantoes?.[chave],d=p?.dados||{},x=s.p6Integracoes||{},prev=previasBundleUti(s,chave)
- const seccao=(id:string,titulo:string,atual:(string|false|null|undefined)[],revisao:(string|false|null|undefined)[]):SecaoResumoBundle=>{const nota=Object.entries(p?.checagens||{}).find(([k])=>k===(id==='dieta'?'6':id))?.[1]?.observacao;return {id,titulo,atual:presentes(atual),revisao:presentes([...revisao,nota&&'Observação registrada: '+nota])}}
+ const seccao=(id:string,titulo:string,atual:(string|false|null|undefined)[],revisao:(string|false|null|undefined)[]):SecaoResumoBundle=>{const nota=Object.entries(p?.checagens||{}).find(([k])=>k===(id==='dieta'?'6':id))?.[1]?.observacao;const naoAvaliavel=id==='bundle-tre'&&treNaoAplicavel(s)||id==='bundle-dor'&&dorSedacaoNaoAplicavel(s);return {id,titulo,atual:presentes(atual),revisao:naoAvaliavel?[]:presentes([...revisao,nota&&'Observação registrada: '+nota]),naoAvaliavel}}
  const dieta=linhasDietaHidratacao(s).filter(x=>/^Dieta/i.test(x))
  const hidr=linhasDietaHidratacao(s).filter(x=>/^Hidrata/i.test(x))
  const alvo=alvosNutricionais(s,d),r=avaliarOfertas(lerOfertas(s,d),alvo.vet,alvo.proteina,/parenteral.*perif/i.test(s.dietaVia),totalOutrasCalorias(d))
@@ -42,7 +42,7 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
  const sedativos=s.sedoSim?SEDATIVOS.filter(a=>s.sedo?.[a.k]?.on).map(a=>a.n+(s.sedo[a.k].vazao?' '+s.sedo[a.k].vazao+' mL/h':'')):[]
  return [
   seccao('dieta','Dieta',dieta,revisaoDieta),seccao('hidratacao','Hidratação',[...hidr,s.balanco&&'Balanço informado no prontuário: '+s.balanco+' mL.'],fPlano),
-  seccao('bundle-dor','Dor e sedação',[s.bps&&'BPS atual: '+s.bps+'.',s.rass&&'RASS atual: '+s.rass+'.',...sedativos,x.rassMeta&&`Meta RASS: ${x.rassMeta}.`,x.revisaoSedacao&&`Revisão cadastrada: ${x.revisaoSedacao}.`,x.indicacaoProfunda&&`Indicação de sedação profunda: ${x.indicacaoProfunda}.`],[d.revisaoSedacao&&`Revisão: ${d.revisaoSedacao}.`,d.sedacaoPlano]),
+  seccao('bundle-dor','Dor e sedação',dorSedacaoNaoAplicavel(s)?['Não avaliável — meta RASS não se aplica (Glasgow, sem sedação).']: [s.bps&&'BPS atual: '+s.bps+'.',s.rass&&'RASS atual: '+s.rass+'.',...sedativos,x.rassMeta&&`Meta RASS: ${x.rassMeta}.`,x.revisaoSedacao&&`Revisão cadastrada: ${x.revisaoSedacao}.`,x.indicacaoProfunda&&`Indicação de sedação profunda: ${x.indicacaoProfunda}.`],[d.revisaoSedacao&&`Revisão: ${d.revisaoSedacao}.`,d.sedacaoPlano]),
   seccao('bundle-tre','Despertar e teste de respiração espontânea',[(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))?registrado(x.despertar)&&`Despertar: ${x.despertar}.`:'Não avaliável — sem ventilação mecânica invasiva.',x.tre==='Realizado'?`TRE previamente registrado${x.resultadoTre?': '+x.resultadoTre:''}.`:s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&registrado(x.tre)&&`TRE: ${x.tre}.`,x.tre==='Realizado'&&x.viaAereaPosTre&&`Via aérea após TRE: ${x.viaAereaPosTre}.`],s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)?[d.despertarMotivo,d.treMotivo]:[]),
   seccao('bundle-delirium','Delirium e sono',[],[delirium&&`CAM-ICU registrado: ${delirium.resultado}.`,medidas.length>0&&`Medidas registradas: ${medidas.join('; ')}.`,d.sono]),
   seccao('9','Profilaxias',[s.tevSim&&s.tevTxt&&`TEV: ${s.tevTxt}.`,s.lamgSim&&s.lamgTxt&&`Proteção gástrica: ${s.lamgTxt}.`],[profilaxias.conclusaoRevisar==='sim'?'Critérios de profilaxia alterados após a conclusão registrada; rever o plano.':profilaxias.conclusao&&'Conclusão da revisão de '+chave.split(':')[0]+': '+profilaxias.conclusao]),
@@ -54,4 +54,4 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
   seccao('bundle-familia','Comunicação com família',[],[contato&&registrado(contato.status)&&`Contato: ${contato.status}${contato.nome?' — '+contato.nome:''}${contato.forma?', '+contato.forma:''}${contato.horario?' às '+contato.horario:''}.`,contato?.resumo,contato?.pendencias&&`Retorno / apoio: ${contato.pendencias}.`,contato?.motivo])
  ]
 }
-export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+x.atual.join(' ')+'\n':'')+(x.revisao.length?'Revisão: '+x.revisao.join(' '):'Sem revisão específica registrada neste plantão.')).join('\n\n')}
+export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+x.atual.join(' ')+'\n':'')+(x.revisao.length?'Revisão: '+x.revisao.join(' '):x.naoAvaliavel?'Não avaliável.':'Sem revisão específica registrada neste plantão.')).join('\n\n')}

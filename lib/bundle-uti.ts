@@ -33,11 +33,13 @@ export function resumoGlicemia(s:LeitoState){
  const min=numeroBundle(ext.glicemiaMin),max=numeroBundle(ext.glicemiaMax)
  return {min:min>0?min:leituras.length?Math.min(...leituras.map(x=>x.valor)):null,max:max>0?max:leituras.length?Math.max(...leituras.map(x=>x.valor)):null,ultima:ordenadas.at(-1)||null}
 }
+export const dorSedacaoNaoAplicavel=(s:LeitoState)=>s.escalaNeuroP6==='glasgow'&&!s.sedoSim
+export const treNaoAplicavel=(s:LeitoState)=>!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))
 export function pendenciasBundle(s:LeitoState,chave:string){
  const plantao=s.bundleUtiP6?.plantoes?.[chave],x=s.p6Integracoes||{},dados=plantao?.dados||{}
  return ITENS_BUNDLE.filter(([id])=>{
   const c=plantao?.checagens?.[id]
-  if(id==='bundle-tre'&&!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)))return false
+  if(id==='bundle-tre'&&treNaoAplicavel(s)||id==='bundle-dor'&&dorSedacaoNaoAplicavel(s))return false
   if(!c||c.status==='pendente')return true
   if(c.status!=='realizado')return !(c.observacao||'').trim()
   if(id==='6')return !dados.dietaTolerancia||['Não tolerada','Interrompida'].includes(dados.dietaTolerancia)&&!dados.dietaMotivo?.trim()
@@ -81,7 +83,7 @@ export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemB
  const familia=contato?.status&&contato.status!=='Pendente'?[clean(contato.status)==='Realizada'?'Comunicação realizada':clean(contato.status),clean(contato.forma),clean(contato.horario)].filter(Boolean).join(' · '):''
  return {
   '6':list([dieta,...hidr,clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
-  'bundle-dor':list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
+  'bundle-dor':dorSedacaoNaoAplicavel(s)?['Não avaliável — Glasgow / sem sedação']:list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
   'bundle-tre':list([!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))?'Não avaliável — sem VMI':'',s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre),clean(x.viaAereaPosTre)].filter(Boolean).join(' · '):'']),
   'bundle-delirium':cam?.resultado?['CAM-ICU '+cam.resultado]:[],
   '9':[],

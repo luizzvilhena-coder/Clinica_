@@ -3,13 +3,14 @@ import {ControleZoom} from './controle-zoom'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LAYOUTS } from '@/lib/formularios-layout-p6'
+import { associadosImpressos, chaveImpresso, formasImpresso, sugestaoOrdemImpressos, type OrdemImpresso } from '@/lib/impressos-prescricao-p6'
 import { HOSPITAIS_DOCUMENTOS } from '@/lib/hospitais-documentos-p6'
 import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, layoutMultilineText, TextAlignment, type PDFFont } from 'pdf-lib'
 
 export type ModeloHospitalar = 'antimicrobiano' | 'controlados' | 'sumarioAlta' | 'AIH' | 'APAC'
 type Campo = { nome: string; tipo: 'texto' | 'marcacao' }
 type SecaoSumario = { chave: string; titulo: string; campos: string[] }
-type PacienteDocumento={leito:number;nome:string;setor:string;medicamentos:string[];sumario:Record<string,string>}
+type PacienteDocumento={leito:number;nome:string;setor:string;medicamentos:string[];ordens?:OrdemImpresso[];sumario:Record<string,string>}
 type Props = {
   pacientesDocumentos?:PacienteDocumento[]
   leitoOrigem?:number
@@ -193,7 +194,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const [larguraDisponivel,setLarguraDisponivel]=useState(760)
   const previewRef=useRef<HTMLDivElement>(null)
   useEffect(()=>{const el=previewRef.current;if(!el)return;const medir=()=>setLarguraDisponivel(Math.max(1,el.clientWidth-16));medir();const ro=new ResizeObserver(medir);ro.observe(el);return()=>ro.disconnect()},[])
-  const catalogoFormulario=modelo==='controlados'?Array.from(new Set([...catalogo,'Haloperidol'])):catalogo
+  const catalogoFormulario=modelo==='controlados'?Array.from(new Set([...catalogo,'Haloperidol','Tramadol','Clonazepam'])):catalogo
   const fonteRef=useRef<PDFFont|null>(null)
   const modeloRef=useRef<PDFDocument|null>(null)
   const [campoAtivo,setCampoAtivo]=useState('')
@@ -208,12 +209,35 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       grupo.filter(chave=>chave!==nome).forEach(chave=>onChange(chave,''))
     }
     onChange(nome,valor)
+    if(campoMedicamento(nome)&&valor.trim()&&catalogoFormulario.some(n=>chaveImpresso(n)===chaveImpresso(valor)&&(n.trim().toLocaleLowerCase('pt-BR')===valor.trim().toLocaleLowerCase('pt-BR')||['TRAMAL','HALDOL','ALOPERIDOL','RIVOTRIL','DIMORF','MERONEM','VANCOCIN','TAZOCIN'].includes(valor.trim().toUpperCase()))))preencherMedicamento(nome,valor)
   }
   const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
   const leitoSelecionado=(via:number)=>Number(valores['meta:leito:'+via]||leitoOrigem||0)
   const normalizarNome=(nome:string)=>nome.trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR')
   const outraIdentificacao=(modelo==='controlados'||modelo==='sumarioAlta')&&(Object.entries(valores).some(([k,v])=>k.startsWith('meta:leito:')&&Number(v)!==leitoOrigem)||config.nomes.some(nome=>valorCampo(nome).trim()&&normalizarNome(valorCampo(nome))!==normalizarNome(nomePaciente)))
   const campoMedicamento=(nome:string)=>modelo==='antimicrobiano'?nome==='Medicamento':modelo==='controlados'&&/^Medicamento(?:_[2-6])?$/.test(nome)
+  const selecionarMedicamento=(campo:string,nome:string)=>{onChange(campo,nome);preencherMedicamento(campo,nome)}
+  const preencherMedicamento=(campo:string,nome:string)=>{
+    const via=modelo==='controlados'?Number(campo.match(/_(\d+)$/)?.[1]||1):1
+    const pac=pacientesDocumentos.find(p=>p.leito===(modelo==='controlados'?leitoSelecionado(via):leitoOrigem))
+    const ordens=pac?.ordens||[]
+    const sugestao=sugestaoOrdemImpressos(ordens,nome)
+    // Do not transfer treatment from a different patient if the name was edited manually.
+    const campoPaciente=modelo==='controlados'?config.nomes[via-1]:'NOME'
+    if(!pac||normalizarNome(valorCampo(campoPaciente))!==normalizarNome(pac.nome)){
+      setMensagem('Identificação editada: confira a prescrição deste paciente e preencha os dados manualmente.');return
+    }
+    if(modelo==='antimicrobiano'){
+      onChange('Via adm',sugestao.via)
+      onChange('Dose diária',sugestao.doseDiaria)
+      onChange('Antibióticos associados',associadosImpressos(ordens,nome))
+    }else if(modelo==='controlados'){
+      const sufixo=via===1?'':'_'+via
+      onChange('Dosagem'+sufixo,sugestao.dose)
+      const formas=formasImpresso(nome)
+      onChange('Forma Farmacêutica'+sufixo,sugestao.forma||(formas.length===1?formas[0]:''))
+    }
+  }
   const valorSecao=(secao:SecaoSumario)=>Object.prototype.hasOwnProperty.call(valores,'secao:'+secao.chave)
     ? valores['secao:'+secao.chave]
     : secao.campos.some(nome=>Object.prototype.hasOwnProperty.call(valores,nome))?secao.campos.map(nome=>valores[nome]||'').join('\n'):dadosAutomaticos['secao:'+secao.chave]||''
@@ -372,14 +396,18 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           const med = campoMedicamento(campo.nome)
           const sugestoesVia=modelo==='controlados'?(pacientesDocumentos.find(p=>p.leito===leitoSelecionado(Number(grupo.slice(4))))?.medicamentos||[]):sugestoes
           const encontrados = catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
+          const formaCampo=modelo==='controlados'&&/^Forma Farmacêutica(?:_[2-6])?$/.test(campo.nome)
+          const medicamentoDaVia=formaCampo?valorCampo('Medicamento'+(campo.nome.match(/_[2-6]$/)?.[0]||'')):''
+          const formas=formaCampo?formasImpresso(medicamentoDaVia):[]
           return <div key={campo.nome} className="min-w-0"><label className="text-sm font-semibold">{tituloCampo(campo.nome, modelo)}
             {layout.campos.find(item=>item.nome===campo.nome)?.multilinha?<textarea rows={4} className="mt-1 w-full rounded-md border bg-background px-2 py-2 text-base" value={valorCampo(campo.nome)} onChange={e=>alterarCampo(campo.nome,e.target.value)}/>:(<input className="mt-1 w-full rounded-md border bg-background px-2 py-2 text-base" value={valorCampo(campo.nome)} onChange={e => alterarCampo(campo.nome, e.target.value)} list={med?'p6-medicamentos-'+modelo:undefined} />)}
           </label>
+          {formaCampo&&formas.length>0&&<label className="mt-1 block text-xs">Selecionar forma farmacêutica<select className="mt-1 w-full rounded border bg-background px-2 py-1" value={formas.includes(valorCampo(campo.nome))?valorCampo(campo.nome):''} onChange={e=>{if(e.target.value)alterarCampo(campo.nome,e.target.value)}}><option value="">Selecione (ou edite acima)</option>{formas.map(forma=><option key={forma}>{forma}</option>)}</select></label>}
           {med && <div className="mt-1 text-xs">
-            {sugestoesVia.length>0 && <div className="mb-1 flex flex-wrap gap-1"><span className="w-full font-semibold">Registrados na prescrição:</span>{sugestoesVia.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 bg-primary/5 px-2 py-1 font-medium" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>}
+            {sugestoesVia.length>0 && <div className="mb-1 flex flex-wrap gap-1"><span className="w-full font-semibold">Registrados na prescrição:</span>{sugestoesVia.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 bg-primary/5 px-2 py-1 font-medium" onClick={()=>selecionarMedicamento(campo.nome,nome)}>{nome}</button>)}</div>}
             <details className="rounded-md border bg-background p-2"><summary className="cursor-pointer font-semibold">Selecionar {modelo==='antimicrobiano'?'antimicrobiano':'medicação da sedação'} ({catalogoFormulario.length})</summary>
               <input aria-label="Buscar nome da medicação" type="search" className="mt-2 w-full rounded border bg-background px-2 py-1.5 text-sm" value={buscas[campo.nome]||''} onChange={e=>setBuscas(anteriores=>({...anteriores,[campo.nome]:e.target.value}))} placeholder="Buscar pelo nome" />
-              <div className="mt-2 flex max-h-48 flex-wrap gap-1 overflow-auto">{encontrados.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 px-2 py-1 text-left" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>
+              <div className="mt-2 flex max-h-48 flex-wrap gap-1 overflow-auto">{encontrados.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 px-2 py-1 text-left" onClick={()=>selecionarMedicamento(campo.nome,nome)}>{nome}</button>)}</div>
             </details>
           </div>}
           </div>
