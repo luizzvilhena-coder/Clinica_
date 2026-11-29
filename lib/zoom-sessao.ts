@@ -10,3 +10,13 @@ export function zoomResumoPorDispositivo(largura:number,agente='',plataforma='',
  const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(android&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
  return celular?55:ipad||android||largura>=640?65:55
 }
+
+// O Bundle mantém o padrão anterior. Só aplicativo e resumo mudam no PC.
+export function zoomPadraoPorDispositivo(area:keyof typeof CHAVES_ZOOM_SESSAO,padrao:number,largura:number,agente='',plataforma='',toques=0,ponteiroGrosso=false){
+ const ipad=/iPad/i.test(agente)||(plataforma==='MacIntel'&&toques>1)
+ const android=/Android/i.test(agente)
+ const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(android&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
+ const tablet=ipad||(android&&!celular)||(!celular&&largura>=640&&ponteiroGrosso)
+ if(area!=='bundle'&&!celular&&!tablet&&largura>=640)return 80
+ return area==='aplicativo'?padrao:zoomResumoPorDispositivo(largura,agente,plataforma,toques)
+}

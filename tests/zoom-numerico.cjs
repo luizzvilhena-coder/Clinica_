@@ -16,3 +16,11 @@ let written;const previous=global.localStorage;global.localStorage={getItem:()=>
 const evo=fs.readFileSync(path.join(root,'components/uti/evolucao-completa-resumo.tsx'),'utf8');assert.ok(evo.includes('p6-evolucao-acoes-principais grid shrink-0 grid-cols-3'));assert.ok(evo.includes('p6-evolucao-ia grid shrink-0 grid-cols-2'));for(const label of ['Gerar evolução em texto','Voltar ao resumo','Usar admissão salva','Discutir com Gemini','Discutir com ChatGPT'])assert.ok(evo.includes(label));
 const css=fs.readFileSync(path.join(root,'components/uti/controle-zoom.css'),'utf8');for(const selector of ['.p6-evolucao-acoes-principais','.p6-evolucao-ia','.p6-resumo-acoes-integradas','Atalhos dos leitos','.p6-evolucao-navegacao'])assert.ok(css.includes(selector));assert.ok(css.includes('height:29px!important'));assert.ok(css.includes('29px / var(--p6-interface-escala,1)'));
 console.log('OK: porcentagem digitada e confirmada de 1 a 150, sem +/− em todas as variantes; fonte migrada; resumo móvel padrão 55%; ações móveis em três e duas colunas com altura comum.');
+
+for(const area of ['aplicativo','resumo','bundle']){
+ const padrao=area==='aplicativo'?65:55
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1440,'Mozilla Windows','Win32',0,false),area==='bundle'?65:80)
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1024,'Mozilla Android','Linux',5,true),65)
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1024,'Mozilla Macintosh','MacIntel',5,true),65)
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,390,'iPhone','iPhone',5,true),area==='aplicativo'?65:55)
+}

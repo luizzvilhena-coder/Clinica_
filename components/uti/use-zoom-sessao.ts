@@ -1,10 +1,10 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {CHAVES_ZOOM_SESSAO,limitarZoom,zoomResumoPorDispositivo} from '@/lib/zoom-sessao'
+import {CHAVES_ZOOM_SESSAO,limitarZoom,zoomPadraoPorDispositivo} from '@/lib/zoom-sessao'
 export function useZoomSessao(area:keyof typeof CHAVES_ZOOM_SESSAO,padrao:number){
  const [valor,setValor]=useState(padrao),[padraoEfetivo,setPadraoEfetivo]=useState(padrao)
  useEffect(()=>{
-  const inicial=(area==='resumo'||area==='bundle')&&typeof window!=='undefined'?zoomResumoPorDispositivo(window.innerWidth,navigator.userAgent,navigator.platform,navigator.maxTouchPoints):padrao
+  const inicial=typeof window!=='undefined'?zoomPadraoPorDispositivo(area,padrao,window.innerWidth,navigator.userAgent,navigator.platform,navigator.maxTouchPoints,window.matchMedia('(pointer: coarse)').matches):padrao
   setPadraoEfetivo(inicial)
   try{const salvo=sessionStorage.getItem(CHAVES_ZOOM_SESSAO[area]);setValor(salvo!==null&&Number.isFinite(Number(salvo))?limitarZoom(Number(salvo)):inicial)}catch{setValor(inicial)}
  },[area,padrao])
