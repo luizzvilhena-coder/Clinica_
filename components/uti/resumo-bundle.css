@@ -67,3 +67,6 @@
 .p6-evolucao-atalho-restaurado>button+button{background:var(--card,#fff);color:var(--primary,#2563eb)}
 
 .p6-cabecalho-resumo-unico .p6-zoom-controle :is(input,span,label){font-size:11px!important;line-height:1.2!important}
+
+.p6-navegacao-resumos .p6-resumos-acoes>button .p6-atalho-tecla{font-size:.7em!important;font-weight:600;line-height:1.1;white-space:nowrap;opacity:.8}
+@media(min-width:640px){.p6-evolucao-atalho-restaurado{display:none!important}}

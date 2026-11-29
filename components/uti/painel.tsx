@@ -606,7 +606,11 @@ export function Painel({ setor }: { setor: string }) {
       // isso fazia a primeira passagem Bundle → Especialistas perder um passo.
       if (alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]') &&
           !atalhoGlobal && !navegacaoVertical && e.key!=='Tab') return
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLocaleLowerCase() === 'c') {
+      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.code==='KeyC'||e.key.toLocaleLowerCase()==='c')){
+        if(usaBundleUti(setor)){e.preventDefault();e.stopImmediatePropagation();abrirResumoBundle()}
+        return
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.code==='KeyX'||e.key.toLocaleLowerCase() === 'x')) {
         e.preventDefault()
         e.stopImmediatePropagation()
         setPendenciasAberto(false)
@@ -618,7 +622,7 @@ export function Painel({ setor }: { setor: string }) {
         }
         return
       }
-      if (e.key === 'Shift' && e.altKey && !e.ctrlKey && !e.metaKey) {
+      if ((e.key === 'Shift' && e.altKey || e.key === 'Alt' && e.shiftKey) && !e.ctrlKey && !e.metaKey) {
         e.preventDefault()
         e.stopImmediatePropagation()
         if (navegador) fecharNavegador()

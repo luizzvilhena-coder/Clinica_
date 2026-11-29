@@ -7,13 +7,14 @@ import {NavegacaoResumos} from './navegacao-resumos'
 import {CabecalhoResumo} from './cabecalho-resumo'
 type Props={s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number}
 export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos}:Props){
- const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose)
- fechar.current=onClose
+ const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose),irResumo=useRef(onResumo)
+ fechar.current=onClose;irResumo.current=onResumo
  const [copia,setCopia]=useState('')
  useEffect(()=>{
   const anterior=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow
   document.body.style.overflow='hidden';painel.current?.focus({preventScroll:true})
   const tecla=(e:KeyboardEvent)=>{
+   if((e.key==='Shift'&&e.altKey||e.key==='Alt'&&e.shiftKey)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();irResumo.current();return}
    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();fechar.current();return}
    if(e.key!=='Tab')return
    const xs=Array.from(painel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')||[])
