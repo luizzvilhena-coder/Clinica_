@@ -163,6 +163,7 @@ function novoId() {
 }
 
 const ESPECIALIDADES_P6: Array<[RegExp,string]> = [
+  [/\b(?:cipe|cip|cirurg(?:ia|ica)\s+pediatrica)\b/,'Cirurgia Pediátrica'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/,'Cirurgia Torácica'],
   [/\b(?:cirurg(?:ia|ica|ico|iao|a)\s+)?vascular\b/,'Vascular'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/,'Cirurgia Geral'],
@@ -193,7 +194,7 @@ function resolverEspecialidade(explicita:string|undefined,...fontes:(string|unde
 function pareceParecerEspecialista(...fontes:string[]) {
   const texto=norm(fontes.join(' '))
   return /\b(?:parecer|avaliacao|interconsultas?|consultoria|acompanhamento|seguimento)\b/.test(texto)||
-    /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(texto)
+    /\b(?:nefro|cardio|neuro|cipe|cip|cirurg(?:ia|ica)(?:\s+pediatrica)?|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(texto)
 }
 function isoDate(raw?:string) {
   if (!raw) return ''
@@ -425,7 +426,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
           solicitacao:typeof x.solicitacao==='string'?x.solicitacao:''
         }))
       const especialidade=resolverEspecialidade(row.especialidade,row.evidencia,row.valor)||String(row.especialidade||'Especialidade não informada').trim()
-      const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?: GERAL| TORÁCICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
+      const conduta=value.replace(/^\s*(?:[-•]\s*)?(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIPE|CIP|CIRURGIA(?: GERAL| TORÁCICA| PEDI[AÁ]TRICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|NUTRI(?:ÇÃO)?|FISIO(?:TERAPIA)?|GASTRO(?:ENTEROLOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|ESPECIALISTA)\b\s*(?:\(\s*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})?\s*(?:[-—:]?\s*(?:CD|CONDUTA|PARECER)\s*:?\s*)?/i,'').trim()||value
       const importacaoId=novoId()
       const existente=atuais.findIndex((x:any)=>x.data===date&&norm(x.especialidade)===norm(especialidade)&&norm(x.conduta)===norm(conduta))
       if(existente>=0){

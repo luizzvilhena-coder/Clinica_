@@ -87,6 +87,7 @@ const especialidades: Record<string, string> = {
   infecto:'Infectologia', infectologia:'Infectologia', infectologista:'Infectologia',
   pneumo:'Pneumologia', pneumologia:'Pneumologia', cirurgia:'Cirurgia Geral', 'cirurgia geral':'Cirurgia Geral',
   cirurgica:'Cirurgia Geral', cirugica:'Cirurgia Geral',
+  cipe:'Cirurgia Pediátrica', cip:'Cirurgia Pediátrica', 'cirurgia pediatrica':'Cirurgia Pediátrica', 'cirurgica pediatrica':'Cirurgia Pediátrica',
   vascular:'Vascular', 'cirurgia vascular':'Vascular', 'cirurgia toracica':'Cirurgia Torácica',
   uro:'Urologia', urologia:'Urologia', ortopedia:'Ortopedia', hematologia:'Hematologia', oncologia:'Oncologia',
   gastroenterologia:'Gastroenterologia', endocrinologia:'Endocrinologia', psiquiatria:'Psiquiatria',

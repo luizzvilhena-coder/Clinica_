@@ -32,7 +32,7 @@ export const DVAS = [
 export const DIETAS = ['Zero', 'Enteral', 'Via Oral', 'Mista', 'Parenteral Total'] as const
 
 export const HEMODERIVADOS = ['Plaquetas', 'Concentrado de hemácias', 'PFC'] as const
-export const ESPECIALIDADES = ['Nefrologia', 'Cirurgia Geral', 'Neurologia', 'Vascular', 'Cirurgia Torácica', 'Urologia', 'Reumatologia', 'Hematologia', 'Cardiologia', 'Paliativista', 'Infectologia'] as const
+export const ESPECIALIDADES = ['Nefrologia', 'Cirurgia Geral', 'Cirurgia Pediátrica', 'Neurologia', 'Vascular', 'Cirurgia Torácica', 'Urologia', 'Reumatologia', 'Hematologia', 'Cardiologia', 'Paliativista', 'Infectologia'] as const
 
 export const CULTURAS = ['Secreção traqueal', 'Urocultura', 'Hemocultura', 'LCR', 'Baciloscopia', 'Culturas diversas'] as const
 export const ANTIBIOTICOS = ['Meropenem','Piperacilina/Tazobactam','Ceftriaxona','Cefepime','Ceftazidima','Ceftazidima/Avibactam','Ceftolozano/Tazobactam','Vancomicina','Teicoplanina','Linezolida','Daptomicina','Oxacilina','Ampicilina','Ampicilina/Sulbactam','Amoxicilina/Clavulanato','Cefazolina','Cefuroxima','Cefotaxima','Ciprofloxacino','Levofloxacino','Moxifloxacino','Azitromicina','Claritromicina','Clindamicina','Metronidazol','Gentamicina','Amicacina','Tobramicina','Polimixina B','Colistina','Ertapenem','Imipenem/Cilastatina','Sulfametoxazol/Trimetoprim','Doxiciclina','Tigeciclina','Fluconazol','Anfotericina B','Micafungina','Anidulafungina','Caspofungina','Aciclovir','Ganciclovir','Oseltamivir'] as const

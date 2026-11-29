@@ -16,4 +16,9 @@ for(const[especialidade,nota]of notas)for(const cd of ['CD:','C.D.:','CONDUTA:']
 const seq=notas.map(x=>x[1]).join('\n')+'\n# CONDUTA:\nPLANO ATUAL.';
 const rs=lerAdmissaoRapida(seq,2026);assert.deepEqual(rs.filter(x=>x.destino==='avaliacaoEspecialistaP6').map(x=>x.especialidade),notas.map(x=>x[0]));assert.equal(rs.find(x=>x.destino==='condutasP6').valor,'PLANO ATUAL.');n++;
 const repetidas=lerAdmissaoRapida('# AVALIAÇÕES DE ESPECIALISTAS 23/11/2026\nNEFROLOGIA\nNEFROLOGIA\nHD: PRIMEIRA HIPÓTESE\nCD: PRIMEIRA ORIENTAÇÃO\nNEFROLOGIA 24/11/2026\nCD: SEGUNDA ORIENTAÇÃO\n# EVOLUÇÃO:\nEVOLUÇÃO ATUAL',2026).filter(x=>x.destino==='avaliacaoEspecialistaP6');assert.equal(repetidas.length,2);assert.deepEqual(repetidas.map(x=>x.data),['2026-11-23','2026-11-24']);assert.ok(repetidas[0].valor.includes('PRIMEIRA ORIENTAÇÃO'));assert.ok(repetidas[1].valor.includes('SEGUNDA ORIENTAÇÃO'));n++;
+for(const titulo of ['CIPE','CIP','CIRURGIA PEDIÁTRICA']){
+ const entrada='- '+titulo+' (29/11/26): AVALIAÇÃO REGISTRADA.\nCD: ORIENTAÇÃO PEDIÁTRICA.\n# EVOLUÇÃO:\nEVOLUÇÃO DO PLANTÃO.'
+ const rows=lerAdmissaoRapida(entrada,2026),pareceres=rows.filter(r=>r.destino==='avaliacaoEspecialistaP6')
+ assert.equal(pareceres.length,1);assert.equal(pareceres[0].especialidade,'Cirurgia Pediátrica');assert.equal(pareceres[0].data,'2026-11-29');assert.ok(pareceres[0].valor.includes('ORIENTAÇÃO PEDIÁTRICA.'));assert.equal(pareceres[0].valor.includes('EVOLUÇÃO DO PLANTÃO'),false);n++
+}
 console.log('OK: '+n+' cenários; subtítulos e CD preservados em cada parecer, datas e especialidades separadas, laudos independentes e plano atual preservados, evidência literal intacta.');

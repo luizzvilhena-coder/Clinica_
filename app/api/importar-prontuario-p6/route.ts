@@ -15,6 +15,7 @@ const CAMPOS = new Set<string>([
 ])
 
 const ESPECIALIDADES = [
+  [/\b(?:cipe|cip|cirurg(?:ia|ica)\s+pediatrica)\b/, 'Cirurgia Pediátrica'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+torac(?:ica|o)?\b/, 'Cirurgia Torácica'],
   [/\b(?:cirurg(?:ia|ica|ico|iao|a)\s+)?vascular\b/, 'Vascular'],
   [/\bcirurg(?:ia|ica|ico|iao|a)\s+geral\b/, 'Cirurgia Geral'],
@@ -45,7 +46,7 @@ function resolveEspecialidade(...values: unknown[]) {
 function pareceParecerEspecialista(value: string) {
   const normalized = value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
   return /\b(?:parecer|avaliacao|interconsultas?|consultoria|acompanhamento|seguimento)\b/.test(normalized) ||
-    /\b(?:nefro|cardio|neuro|cirurg(?:ia|ica)|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(normalized)
+    /\b(?:nefro|cardio|neuro|cipe|cip|cirurg(?:ia|ica)(?:\s+pediatrica)?|infecto|pneumo|uro|nutri|fisio|gastro|hemato|onco|paliativ|endocrino)\b.{0,70}\b(?:cd|conduta|sugiro|recomendo|orientacao)\b/.test(normalized)
 }
 
 const SOROLOGIAS_IMPORTACAO: Array<[RegExp,string]> = [
@@ -77,12 +78,12 @@ function extrairSorologias(texto:string, existentes:any[]) {
 }
 
 function completarParecerDoOriginal(texto:string,evidencia:string,valor:string) {
-  const linha=evidencia.split(/\r?\n/).map(x=>x.trim()).find(x=>/\b(?:parecer|avaliacao|neuro|vascular|cirurg|nefro|cardio|infecto|pneumo)\b/i.test(x))
+  const linha=evidencia.split(/\r?\n/).map(x=>x.trim()).find(x=>/\b(?:parecer|avaliacao|neuro|vascular|cirurg|cipe|cip|nefro|cardio|infecto|pneumo)\b/i.test(x))
   if(!linha)return valor
   const inicio=texto.indexOf(linha)
   if(inicio<0)return valor
   const restante=texto.slice(inicio)
-  const proximo=/\n\s*(?:[-•#]\s*)?(?:HDA|ADMISS[AÃ]O|EVOLU[CÇ][AÃ]O|EXAME\s+F[IÍ]SICO|LABORAT[OÓ]RIO|EXAMES?\s+DE\s+IMAGEM|CONDUTAS?|METAS?|PEND[EÊ]NCIAS?|PARECER|AVALIA[CÇ][AÃ]O|SUPORTE\s+CL[IÍ]NICO|NEFRO|CARDIO|NEURO|CIRURGIA|VASCULAR|INFECTO)\b/i
+  const proximo=/\n\s*(?:[-•#]\s*)?(?:HDA|ADMISS[AÃ]O|EVOLU[CÇ][AÃ]O|EXAME\s+F[IÍ]SICO|LABORAT[OÓ]RIO|EXAMES?\s+DE\s+IMAGEM|CONDUTAS?|METAS?|PEND[EÊ]NCIAS?|PARECER|AVALIA[CÇ][AÃ]O|SUPORTE\s+CL[IÍ]NICO|NEFRO|CARDIO|NEURO|CIPE|CIP|CIRURGIA|VASCULAR|INFECTO)\b/i
   const match=proximo.exec(restante.slice(linha.length))
   const bloco=restante.slice(0,match?linha.length+match.index:restante.length).trim()
   const base=textoNormalizado(valor)
@@ -109,7 +110,7 @@ function extrairAdmissoesExplicitas(texto:string) {
     boundary.lastIndex=inicio
     const proximo=boundary.exec(texto)
     let fim=proximo?proximo.index:texto.length
-    const especialista=/(?:^|[\r\n>])\s*(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIRURGIA(?:\s+GERAL|\s+TOR[AÁ]CICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?)\b\s*(?:\(\s*\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}\s*\)|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})?\s*:/gim
+    const especialista=/(?:^|[\r\n>])\s*(?:NEFRO(?:LOGIA)?|CARDIO(?:LOGIA)?|NEURO(?:LOGIA)?|CIPE|CIP|CIRURGIA(?:\s+GERAL|\s+TOR[AÁ]CICA|\s+PEDI[AÁ]TRICA)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?)\b\s*(?:\(\s*\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}\s*\)|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})?\s*:/gim
     especialista.lastIndex=inicio
     const parecer=especialista.exec(texto)
     if(parecer)fim=Math.min(fim,parecer.index)
@@ -190,7 +191,7 @@ async function POSTAutenticado(request: Request) {
   amp:'antecedentes', app:'antecedentes', comorbidade:'antecedentes', comorbidades:'antecedentes',
   ampcomorbidades:'antecedentes', appcomorbidades:'antecedentes', antecedentescomorbidades:'antecedentes',
   parecer:'avaliacaoEspecialistaP6', parecerespecialista:'avaliacaoEspecialistaP6', avaliacao:'avaliacaoEspecialistaP6', avaliacaoespecialista:'avaliacaoEspecialistaP6', consultadeespecialista:'avaliacaoEspecialistaP6', interconsulta:'avaliacaoEspecialistaP6', interconsultas:'avaliacaoEspecialistaP6',
-  nefro:'avaliacaoEspecialistaP6', nefrologia:'avaliacaoEspecialistaP6', nefrologista:'avaliacaoEspecialistaP6', cardio:'avaliacaoEspecialistaP6', cardiologia:'avaliacaoEspecialistaP6', neuro:'avaliacaoEspecialistaP6', neurologia:'avaliacaoEspecialistaP6',
+  nefro:'avaliacaoEspecialistaP6', nefrologia:'avaliacaoEspecialistaP6', nefrologista:'avaliacaoEspecialistaP6', cardio:'avaliacaoEspecialistaP6', cardiologia:'avaliacaoEspecialistaP6', neuro:'avaliacaoEspecialistaP6', neurologia:'avaliacaoEspecialistaP6', cipe:'avaliacaoEspecialistaP6', cip:'avaliacaoEspecialistaP6', cirurgiapediatrica:'avaliacaoEspecialistaP6',
   imagem:'exameImagemP6', examesdeimagem:'exameImagemP6', tomografia:'exameImagemP6',
   gasometria:'gasometriaP6', gaso:'gasometriaP6', gasometriaarterial:'gasometriaP6', gasometriavenosa:'gasometriaP6', laboratorio:'outrosLaboratorios', exameslaboratoriais:'outrosLaboratorios', culturas:'culturasP6',
   antibioticoprevio:'atbPrevioP6', antibioticosprevios:'atbPrevioP6', antibioticoatual:'atbAtualP6', antibioticosatuais:'atbAtualP6',
@@ -216,7 +217,7 @@ const campos = Array.from(CAMPOS).join(', ')
       'Extraia cada diagnóstico e CID explícitos e as alergias. Para AMP, APP, COMORBIDADES e AMP/COMORBIDADES, leia todos os itens e preserve a lista no campo antecedentes; SAPS não deve ser inventado. Para laboratório, preserve todos os resultados no campo outrosLaboratorios. Para cada exame de imagem (TC, RX, USG, ultrassom, ressonância), gere uma sugestão separada em exameImagemP6, preservando modalidade, data, achados e conclusão. Para cada cultura, gere uma sugestão separada em culturasP6. Preserve o nome literal do tipo no início do valor: HEMOCULTURA, UROCULTURA, SECREÇÃO TRAQUEAL, LCR ou BACILOSCOPIA, a data e o resultado como escritos. Não agrupe culturas diferentes; resultado pendente não equivale a resultado liberado.',
       'Separe cada gasometria em gasometriaP6 com tipo de amostra, data e valores literais de pH, PCO2, HCO3, PO2 e BE, quando informados. Preserve a unidade e não combine coletas.',
       'No laboratório, reconheça Na+, K+, Ca++, Ca2+, Mg2+, Cl−, PO4−, BIC, HCO3−; glicose, glicemia, GLIC e GC em contexto laboratorial. Preserve EAS/urina 1/urina tipo 1 e seus achados, além de sorologias e resultados textuais sem inventar números. Inclua lactato, albumina, bilirrubinas, DHL/LDH, FA, GGT, amilase e lipase quando presentes.',
-      'Para cada parecer, avaliação de especialista ou interconsulta realizada, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade e nunca a deixe vazia quando ela estiver no cabeçalho ou no trecho (normalize NEFRO/NEFROLOGIA/NEFROLOGISTA para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia). A data explícita vai em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
+      'Para cada parecer, avaliação de especialista ou interconsulta realizada, gere uma sugestão separada em avaliacaoEspecialistaP6. Coloque a especialidade em especialidade e nunca a deixe vazia quando ela estiver no cabeçalho ou no trecho (normalize NEFRO/NEFROLOGIA/NEFROLOGISTA para Nefrologia, CARDIO para Cardiologia, NEURO para Neurologia, CIPE/CIP/CIRURGIA PEDIÁTRICA para Cirurgia Pediátrica, CIRURGIA/CIRÚRGICA para Cirurgia Geral e INFECTO para Infectologia). A data explícita vai em data e o texto completo do parecer em valor. Preserve principalmente o conteúdo após CD/conduta/recomendação.',
       'Procure cateteres, dispositivos e cuidados especiais em todo o texto, inclusive dentro de admissões, evoluções e parágrafos corridos: SVD/sonda vesical de demora, SNG/sonda nasogástrica, SNE/sonda nasoenteral, CVC/cateter venoso central, IOT/TOT/tubo orotraqueal, TQT/cânula de traqueostomia, drenos, PICC, acessos, DVE, cateteres de hemodiálise, ostomias como colostomia e ileostomia, curativo por pressão negativa e feridas/curativos descritos. Gere uma sugestão própria por item, mesmo se vários aparecerem na mesma frase. Estomia é cuidado anatômico, não cateter; preserve seu nome específico. Preserve o nome e o contexto literal em evidencia; separe status ativo de retirado apenas quando o texto disser isso, sem inferir. Informe lateralidade/local e datas explícitos. Para trechos de status ambíguo, use naoClassificado para revisão humana.',
       'Extraia sedoanalgesia e drogas vasoativas: cada medicamento em infusão contínua atual deve gerar sugestão própria em sedativoP6 ou vasoativoP6. Inclua nome, situação, concentração final com unidade, vazão em mL/h e preparo/dose exatamente como escritos no valor. Reconheça fentanil/fentanila, midazolam/dormonid, propofol, dexmedetomidina/precedex, cetamina/ketamina, morfina, noradrenalina/nora/norepinefrina, adrenalina, dobutamina, dopamina, vasopressina, nitroprussiato/nipride e nitroglicerina/tridil. Nunca junte medicamentos diferentes; não atribua a vazão de um medicamento a outro. Texto que só cita uma medicação administrada na admissão, para intubação ou em bolus NÃO confirma infusão atual: preserve em prescManualP6 ou naoClassificado.',
       'Extraia declarações explícitas SEM DVA/SEM SEDAÇÃO e STOP em dvaSituacaoP6/sedacaoSituacaoP6. Preserve datas e horas explícitas. Diferencie indicação futura, uso prévio, medicamento suspenso e uso atual. Não transforme referência histórica em uso atual. Cada sugestão permanece sujeita à revisão humana.',
