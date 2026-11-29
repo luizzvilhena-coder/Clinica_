@@ -63,6 +63,8 @@ export function RevisaoFluidos({s,dados,dado,hoje,onPeso}:{s:LeitoState;dados:Re
  {plano.restante!==null?<div className="rounded-md border border-primary/40 bg-blue-50 p-2 dark:bg-blue-950/30"><b>Restante EV simulado: {fmt(plano.restante)} mL · {fmt(plano.mlHora!)} mL/h</b>{!plano.elegivel&&<p>Simulação aritmética; conferir a avaliação clínica antes de definir o aporte.</p>}{plano.excesso!>0&&<p>Aportes planejados excedem o alvo ajustado em <b>{fmt(plano.excesso!)} mL</b>; revisar os aportes.</p>}</div>:<p role="status">Preencher para calcular: {faltam.manutencao.join('; ')}.</p>}
  </div></details>
  <details><summary><ArrowRight aria-hidden="true" className="p6-bundle-seta size-4 shrink-0 text-blue-600"/>4. Plano e reavaliação</summary><div className="space-y-2 p-2">
+ {escolha('Ajuste de hidratação realizado','fluidosAjusteRealizado',['Não','Sim'])}
+ {dados.fluidosAjusteRealizado==='Sim'&&<Field label="Ajuste realizado"><TextArea compact value={dados.fluidosAjusteDescricao||''} onChange={v=>dado('fluidosAjusteDescricao',v)}/></Field>}
  <Field label="Reavaliar em / próximo horário"><TextInput placeholder="Ex.: em 2h; antes se piora" value={dados.fluidosReavaliar||''} onChange={v=>dado('fluidosReavaliar',v)}/></Field>
  <div className="space-y-1 rounded-md border p-2"><b>Plano de revisão</b><p>Reavaliar perfusão, oxigenação, diurese, balanço, peso e eletrólitos após mudanças no aporte ou diurético.</p><button type="button" className={botao} onClick={()=>dado('fluidosPlano',[...plano.sugestoes,'Manutenção: '+sugestao.faixa+'. '+sugestao.texto,renal.titulo+': '+renal.texto,...(r.balancoEstimado!==null?['Balanço medido '+fmt(r.balanco!)+' mL; estimado com perdas não medidas '+fmt(r.balancoEstimado)+' mL.']:[])].join('\n'))}>Usar sugestão no plano</button></div>
  <details><summary>Referências da revisão</summary><p>Conferidas em 26/11/2026. Manutenção: NICE CG174; suporte renal: NICE NG148 e KDIGO 2012; sepse e retirada de fluidos após ressuscitação: SSC 2026. O documento KDIGO 2026 ainda está em revisão pública e não foi tratado como diretriz final.</p><p><a className="underline" href="https://www.nice.org.uk/guidance/cg174/chapter/recommendations" target="_blank" rel="noreferrer">NICE CG174</a> · <a className="underline" href="https://kdigo.org/guidelines/acute-kidney-injury/" target="_blank" rel="noreferrer">KDIGO — situação da atualização de LRA</a> · <a className="underline" href="https://sccm.org/clinical-resources/guidelines/guidelines/surviving-sepsis-campaign-international-guidelines-for-management-of-sepsis-and-septic-shock-2026" target="_blank" rel="noreferrer">SSC 2026</a></p></details>
@@ -70,4 +72,5 @@ export function RevisaoFluidos({s,dados,dado,hoje,onPeso}:{s:LeitoState;dados:Re
  </div></details>
  </div></details>
 }
+
 

@@ -1,12 +1,12 @@
 import type {LeitoState} from './uti'
 import {FORMULAS_NUTRICIONAIS} from './formulas-nutricionais'
 import {PERFIS_NUTRICIONAIS,numeroNutri} from './metas-nutricionais'
-export type OfertaNutricional={id:string;via:'enteral'|'oral'|'parenteral';tipo?:string;formula:string;modo:'volume'|'vazao';valor:string;horas:string;kcal?:string;proteina?:string}
+export type OfertaNutricional={id:string;via:'enteral'|'oral'|'parenteral';tipo?:string;digestao?:string;caracteristicas?:string[];formula:string;modo:'volume'|'vazao';valor:string;horas:string;kcal?:string;proteina?:string;artesanalBase?:'bolsa'|'total';bolsas?:string}
 export const dietaZeroExclusiva=(via:string)=>/^(?:zero|jejum|npo|dieta\s+zero)$/i.test(via.trim())
 export function viaNutricional(via:string):OfertaNutricional['via']{return /parenteral|npt/i.test(via)?'parenteral':/oral|\bvo\b/i.test(via)&&!/mista|enteral|sonda/i.test(via)?'oral':'enteral'}
 export function ofertaInicial(s:LeitoState):OfertaNutricional{
  const via=viaNutricional(s.dietaVia)
- return {id:'principal',via,formula:'',modo:via==='enteral'?'vazao':'volume',valor:via==='enteral'?s.dietaVazao||'':'',horas:'24'}
+ return {id:'principal',via,formula:via==='enteral'&&/artesanal/i.test(s.dietaVia)?'artesanal':'',artesanalBase:'bolsa',modo:via==='enteral'?'vazao':'volume',valor:via==='enteral'?s.dietaVazao||'':'',horas:'24'}
 }
 export function lerOfertas(s:LeitoState,d:Record<string,string>):OfertaNutricional[]{
  try{const xs=JSON.parse(d.nutriOfertasV2||'null');if(Array.isArray(xs)&&xs.length&&(!d.nutriViaReferencia||d.nutriViaReferencia===s.dietaVia)&&xs.every(x=>x&&typeof x.id==='string'&&typeof x.formula==='string'&&typeof x.valor==='string'&&typeof x.horas==='string'&&['volume','vazao'].includes(x.modo)&&['oral','enteral','parenteral'].includes(x.via)))return xs}catch{}
@@ -30,6 +30,11 @@ export function alvosNutricionais(s:LeitoState,d:Record<string,string>){
 export function calcularOferta(x:OfertaNutricional,periferica=false){
  const f=FORMULAS_NUTRICIONAIS.find(f=>f.id===x.formula&&f.via===x.via)
  const n=(v?:string)=>{const a=numeroNutri(v);return Number.isFinite(a)&&a>=0?a:null}
+ if(x.via==='enteral'&&x.formula==='artesanal'){
+  const quantidade=x.artesanalBase==='total'?1:n(x.bolsas),kcal=n(x.kcal),proteina=n(x.proteina)
+  const multiplicar=(v:number|null)=>v!==null&&quantidade!==null&&Number.isFinite(v*quantidade)?v*quantidade:null
+  return {formula:null,volume:null,kcal:multiplicar(kcal),proteina:multiplicar(proteina),motivo:quantidade===null?'Informar quantas bolsas foram recebidas no dia.':kcal===null?'Informar a energia declarada pelo hospital.':proteina===null?'Proteína não quantificada pelo hospital.':''}
+ }
  if(x.via==='oral'&&x.formula==='refeicao')return {formula:null,volume:null,kcal:n(x.kcal),proteina:n(x.proteina),motivo:n(x.kcal)===null?'Quantificar a refeição ingerida com a nutrição.':''}
  if(!f)return {formula:null,volume:null,kcal:null,proteina:null,motivo:'Selecionar a formulação.'}
  if(periferica&&f.acesso==='central')return {formula:f,volume:null,kcal:null,proteina:null,motivo:'Formulação central incompatível com a via periférica selecionada.'}

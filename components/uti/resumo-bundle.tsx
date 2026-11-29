@@ -1,0 +1,35 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import type {LeitoState} from '@/lib/uti'
+import {gerarResumoBundle,textoResumoBundle} from '@/lib/resumo-bundle'
+import {rotuloLeitoP6} from '@/lib/setores-p6'
+import {ControleZoom} from './controle-zoom'
+type Props={s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number}
+export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao}:Props){
+ const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose)
+ fechar.current=onClose
+ const [copia,setCopia]=useState('')
+ useEffect(()=>{
+  const anterior=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow
+  document.body.style.overflow='hidden';painel.current?.focus({preventScroll:true})
+  const tecla=(e:KeyboardEvent)=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();fechar.current();return}
+   if(e.key!=='Tab')return
+   const xs=Array.from(painel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')||[])
+   const primeiro=xs[0],ultimo=xs.at(-1)
+   if(e.shiftKey&&(document.activeElement===primeiro||document.activeElement===painel.current)){e.preventDefault();ultimo?.focus()}
+   else if(!e.shiftKey&&(document.activeElement===ultimo||!painel.current?.contains(document.activeElement))){e.preventDefault();primeiro?.focus()}
+  }
+  window.addEventListener('keydown',tecla,true)
+  return()=>{window.removeEventListener('keydown',tecla,true);document.body.style.overflow=overflow;if(anterior?.isConnected)anterior.focus({preventScroll:true})}
+ },[])
+ useEffect(()=>{setCopia('');painel.current?.querySelector('[data-bundle-papel-rolagem]')?.scrollTo({top:0})},[leito,chave])
+ const secoes=s?gerarResumoBundle(s,chave):[]
+ const data=chave.split(':')[0].split('-').reverse().join('/'),turno=chave.split(':').slice(1).join(':')
+ return <div data-p6-resumo-bundle className="p6-bundle-resumo-fundo" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+ <div ref={painel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="p6-bundle-resumo-titulo" className="p6-bundle-resumo-painel">
+  <header className="p6-bundle-resumo-cabecalho"><div><h2 id="p6-bundle-resumo-titulo">Revisão do bundle</h2><p>{data} · {turno}</p></div><button type="button" aria-label="Fechar revisão do bundle" onClick={onClose}>×</button></header>
+  <div className="p6-bundle-resumo-barra"><label>Leito<select aria-label="Leito da revisão do bundle" value={leito} onChange={e=>onLeito(Number(e.target.value))}>{leitos.map(n=><option key={n} value={n}>{rotuloLeitoP6(setor,n)}</option>)}</select></label><ControleZoom valor={zoom} onChange={onZoom} padrao={padrao} rotulo="Zoom do bundle" emLinha/><button type="button" disabled={!s} onClick={async()=>{try{await navigator.clipboard.writeText(`LEITO ${rotuloLeitoP6(setor,leito)}${s?.iniciais?' — '+s.iniciais:''}\nREVISÃO DO BUNDLE — ${data} · ${turno}\n\n`+textoResumoBundle(s!,chave));setCopia('Copiado')}catch{setCopia('Não foi possível copiar')}}}>{copia||'Copiar'}</button></div>
+  <div data-bundle-papel-rolagem className="p6-bundle-resumo-rolagem">{s?<article className="p6-bundle-resumo-papel" style={{zoom:zoom/100}}><h3>LEITO {rotuloLeitoP6(setor,leito)}{s.iniciais?' — '+s.iniciais:''}</h3><p className="p6-bundle-resumo-nota">Tratamentos atuais e revisões registradas. Registros de revisão por plantão: {data} · {turno}.</p>{secoes.map(sec=><section key={sec.id}><h4>{sec.titulo}</h4>{sec.atual.length>0&&<p><b>Atual: </b>{sec.atual.join(' ')}</p>}{sec.revisao.length>0?<p><b>Revisão: </b>{sec.revisao.join(' ')}</p>:<p className="p6-bundle-resumo-sem-registro">Sem revisão específica registrada neste plantão.</p>}</section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
+ </div></div>
+}

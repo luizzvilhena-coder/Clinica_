@@ -1,4 +1,6 @@
 'use client'
+import {ResumoBundle} from './resumo-bundle'
+import './resumo-bundle.css'
 import {resumoPrescricaoLeitos} from '@/lib/resumo-prescricao-leitos'
 import {painelPrivado} from '@/lib/painel-privado'
 import {ControleZoom} from './controle-zoom'
@@ -353,6 +355,8 @@ export function Painel({ setor }: { setor: string }) {
 
 
   const [navegador, setNavegador] = useState(false)
+  const [resumoBundleLeito,setResumoBundleLeito]=useState<number|null>(null)
+  useEffect(()=>setResumoBundleLeito(null),[setor])
   const [evolucaoMobile,setEvolucaoMobile]=useState(false)
   const gestoEvolucaoRef=useRef<{x:number;y:number}|null>(null)
   const iniciarGestoEvolucao=(e:React.TouchEvent<HTMLDivElement>)=>{
@@ -528,7 +532,7 @@ export function Painel({ setor }: { setor: string }) {
   const revisaoLocalRef = useRef(0)
   const revisaoLeitoRef = useRef<Record<number,number>>({})
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
-    if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal'))return;
+    if(document.querySelector('[data-p6-resumo-bundle],[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal'))return;
     if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
     if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();fecharNavegador();return}
@@ -558,7 +562,7 @@ export function Painel({ setor }: { setor: string }) {
       const alvoDigitacao=e.target
       if(alvoDigitacao instanceof HTMLTextAreaElement && !e.altKey && !e.ctrlKey && !e.metaKey && !['Escape','Tab'].includes(e.key))return
       if(document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal'))return
-      if(document.querySelector('[data-p6-foto-sinais-vitais-aberta]'))return
+      if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],[data-p6-resumo-bundle]'))return
       const alvo = e.target as HTMLElement | null
       if(alvo?.closest('[data-p6-editor-diario]'))return
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
@@ -1065,6 +1069,13 @@ export function Painel({ setor }: { setor: string }) {
     const dados=filaResumoRef.current[n]?.dados??estadosLeitos[n]??loadLeito(n,setor)?.data??null
     const copia=condutasResumoRef.current[n]
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
+  }
+  const abrirResumoBundle=()=>{
+    const atual=leitoAtivo??leitoSelecionado
+    window.dispatchEvent(new Event('uti:flush-evolucao-completa'))
+    window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
+    setPesquisaTopicoAberta(false);setPendenciasAberto(false);setEvolucaoMobile(false);setNavegador(false)
+    setResumoBundleLeito(atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]??1)
   }
   const leitoPendencias=(navegador?leitoSelecionado??leitoAtivo:leitoAtivo??leitoSelecionado)??1
   const salvarCondutasResumo=(numero:number,identidade:string,texto:string)=>{
@@ -1642,10 +1653,12 @@ export function Painel({ setor }: { setor: string }) {
         </div>
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {rotuloLeitoP6(setor,leitoAtivo)}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
 
-        <div className="p6-atalhos-pareados p6-atalhos-desktop fixed bottom-5 inset-x-3 mx-auto max-w-screen-2xl z-40 hidden grid-cols-4 justify-items-stretch gap-4 2xl:gap-6 lg:grid">
+        <div data-p6-tres-atalhos={usaBundleUti(setor)||undefined} className={(usaBundleUti(setor)?'p6-atalhos-tres ':'')+"p6-atalhos-pareados p6-atalhos-desktop fixed bottom-5 inset-x-3 mx-auto max-w-screen-2xl z-40 hidden grid-cols-4 justify-items-stretch gap-4 2xl:gap-6 lg:grid"}>
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Pesquisar tópico central (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl"><Search className="mr-1 inline-block size-3"/>PESQUISAR <span className="ml-1 text-[10px] font-semibold opacity-80">(Alt+C)</span></button>
           <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Resumo dos Leitos (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="flex-1 min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">RESUMO DOS LEITOS <span className="text-[10px] font-semibold opacity-80">(Alt+Shift)</span></button></div>
+          {usaBundleUti(setor)&&<button type="button" onClick={abrirResumoBundle} aria-label="Abrir revisão do bundle" className="p6-atalho-bundle w-full min-w-0 min-h-14 whitespace-normal rounded-full border-2 border-primary bg-primary px-4 py-2 text-center text-sm 2xl:text-base font-extrabold leading-tight text-primary-foreground shadow-xl">BUNDLE</button>}
         </div>
+        {popupMounted&&resumoBundleLeito!==null&&createPortal(<AtalhoErrorBoundary nome="Revisão do bundle" onClose={()=>setResumoBundleLeito(null)}><ResumoBundle s={dadosLeito(resumoBundleLeito)} leito={resumoBundleLeito} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} onLeito={setResumoBundleLeito} onClose={()=>setResumoBundleLeito(null)} zoom={escalaResumo} onZoom={setEscalaResumo} padrao={padraoResumo}/></AtalhoErrorBoundary>,document.body)}
         {perfilLeito!==null&&<PerfilPacienteModal key={setor+'-'+perfilLeito} leito={perfilLeito} setor={setor} estados={estadosLeitos} somenteLeitura={somenteLeitura} onClose={()=>setPerfilLeito(null)}/>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>
         <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">Alt + número: ir ao leito · ↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
@@ -1655,9 +1668,10 @@ export function Painel({ setor }: { setor: string }) {
             focarCampo={pesquisaPeloTeclado.current} onClose={fecharPesquisa} onLeito={n=>{setLeitoAtivo(n);setLeitoSelecionado(n)}}
             onAbrir={(id,subtopico)=>{setPesquisaTopicoAberta(false);abrirTopicoLateral(id,subtopico)}}/>
         </AtalhoErrorBoundary>}
-        <nav aria-label="Ações rápidas do leito" className="p6-atalhos-pareados fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 md:gap-3 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden">
+        <nav aria-label="Ações rápidas do leito" data-p6-tres-atalhos={usaBundleUti(setor)||undefined} className={(usaBundleUti(setor)?'p6-atalhos-tres ':'')+"p6-atalhos-pareados fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-[10002] grid grid-cols-4 gap-0.5 md:gap-3 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden"}>
           <button type="button" data-p6-pesquisa-global aria-keyshortcuts="Alt+C" title="Buscar neste leito (Alt+C)" onClick={e=>{origemPesquisa.current=e.currentTarget;pesquisaPeloTeclado.current=e.detail===0;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}} className="p6-atalho-pesquisa p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground"><Search className="mx-auto size-4"/>PESQUISAR</button>
           <div className="p6-atalho-resumo flex min-w-0 items-center gap-2"><button type="button" aria-keyshortcuts="Alt+Shift" title="Abrir Resumo dos Leitos (Alt+Shift)" onClick={()=>{if(navegador)fecharNavegador();else abrirNavegador()}} className="p6-shortcut-nav-button flex-1 min-w-8 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">RESUMO DOS LEITOS</button></div>
+          {usaBundleUti(setor)&&<button type="button" onClick={abrirResumoBundle} aria-label="Abrir revisão do bundle" className="p6-atalho-bundle p6-shortcut-nav-button min-w-0 h-14 min-h-14 md:h-16 md:min-h-16 md:text-sm rounded-full bg-primary px-1 py-2 font-bold leading-tight text-primary-foreground">BUNDLE</button>}
         </nav>
         {atalhosMoveis.length>0&&<nav aria-label="Atalhos dos leitos" className="fixed inset-x-1 bottom-[calc(env(safe-area-inset-bottom)+4.8rem)] md:bottom-[calc(env(safe-area-inset-bottom)+5.4rem)] z-[10001] grid gap-0.5 rounded-full border border-primary/30 bg-card/95 p-0.5 shadow-xl backdrop-blur lg:hidden" style={{gridTemplateColumns:`repeat(${atalhosMoveis.length}, minmax(0, 1fr))`}}>
           {atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ir para leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={(navegador?leitoSelecionado:leitoAtivo)===n} onClick={()=>{if(navegador)selecionarResumo(n);else irParaLeito(n)}} className={`flex h-[52px] min-w-0 items-center justify-center rounded-full border border-primary/40 text-xs font-bold tabular-nums ${(navegador?leitoSelecionado:leitoAtivo)===n?"bg-primary text-primary-foreground":"bg-card text-primary"}`}>{rotuloLeitoP6(setor,n)}</button>)}
