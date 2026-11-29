@@ -16,10 +16,12 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
  const [texto,setTexto]=useState(''),[itens,setItens]=useState<(ItemPrescricaoTexto&{incluir:boolean})[]>([]),[restantes,setRestantes]=useState<string[]>([]),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false)
  const [leituraHospitalar,setLeituraHospitalar]=useState<{texto:string;trechos:NonNullable<ReturnType<typeof lerPrescricaoHospitalarColada>>;tempoMs:number}|null>(null)
  const ler=()=>{
-  const inicio=performance.now(),hospitalar=lerPrescricaoHospitalarColada(texto),leitura=lerPrescricaoImportada(texto)
+  const inicio=performance.now(),hospitalar=lerPrescricaoHospitalarColada(texto)
   if(hospitalar&&camposIdentificacaoProntuario.some(c=>new Set(hospitalar.filter(x=>x.destino===c).map(x=>x.valor)).size>1)){setAviso('O texto contém identificações diferentes. Cole apenas a prescrição de um paciente.');setItens([]);return}
-  if(identificacaoDivergente(s,leitura.identificacao)){const nomes={nomeCompleto:'Nome',prontuario:'Prontuário',dataNascimento:'Nascimento'};const dif=camposIdentificacaoDivergentes(s,leitura.identificacao).map(k=>nomes[k]+': no leito '+s[k]+' / na prescrição '+leitura.identificacao[k]);setAviso('Confira a identificação antes de importar. '+dif.join(' · '));setItens([]);return}
   if(hospitalar){setLeituraHospitalar({texto,trechos:hospitalar,tempoMs:performance.now()-inicio});setItens([]);return}
+  const leitura=lerPrescricaoImportada(texto)
+  if(identificacaoDivergente(s,leitura.identificacao)){const nomes={nomeCompleto:'Nome',prontuario:'Prontuário',dataNascimento:'Nascimento'};const dif=camposIdentificacaoDivergentes(s,leitura.identificacao).map(k=>nomes[k]+': no leito '+s[k]+' / na prescrição '+leitura.identificacao[k]);setAviso('Confira a identificação antes de importar. '+dif.join(' · '));setItens([]);return}
+
   // Ter múltiplos ATBs atuais é esperado. Apenas a mesma substância repetida
   // na colagem ou a mesma ordem já presente na prescrição é duplicidade.
   const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/\s+/g,' ').trim()

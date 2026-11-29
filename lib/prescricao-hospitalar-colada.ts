@@ -89,8 +89,8 @@ function linhasTextoHospitalar(original:string):Linha[]{
 }
 
 export function lerPrescricaoHospitalarColada(original:string):TrechoRapido[]|null{
- const tabela=linhasTabela(original)
- const linhas=tabela.some(cabMedic)?tabela:linhasTextoHospitalar(original)
+ const grade=linhasTabela(original)
+ const linhas=grade.some(cabMedic)?grade:linhasTextoHospitalar(original)
  if(!linhas.some(cabMedic))return null
  const saida:TrechoRapido[]=[],identidades=new Set<string>(),ordens=new Set<string>()
  const add=(destino:string,valor:string,r:{inicio:number;fim:number},extra:Partial<TrechoRapido>={})=>{

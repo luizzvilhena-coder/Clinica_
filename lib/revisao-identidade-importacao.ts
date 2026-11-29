@@ -22,5 +22,5 @@ export function divergenciasIdentidadeImportacao(atual:IdentidadeProntuario,entr
  return out
 }
 export function conferirRevisaoIdentidade(atual:IdentidadeProntuario,entradas:Entrada[],confirmadas:ReadonlySet<string>=new Set()){
- if(divergenciasIdentidadeImportacao(atual,entradas).some(d=>!confirmadas.has(d.chave)))throw Error('Há diferenças na identificação. Confira a comparação e marque “Confirmo substituir os dados de identificação selecionados” para continuar.')
+ if(divergenciasIdentidadeImportacao(atual,entradas).some(d=>!confirmadas.has(d.chave)))throw Error('Há diferenças na identificação. Confira os dados do leito e do documento e marque a confirmação de identificação para continuar.')
 }
