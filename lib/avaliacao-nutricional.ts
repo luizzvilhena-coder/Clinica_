@@ -22,10 +22,10 @@ export function alvosNutricionais(s:LeitoState,d:Record<string,string>){
  const kcalKg=numeroNutri(d.nutriKcalKg||String(faixa[0]))
  const ci=numeroNutri(d.nutriCalorimetria)
  const inicial=perfil?.id==='uti-inicial'||(!perfil?.energia&&d.nutriFase!=='recuperacao')
- const fracao=numeroNutri(d.nutriFracaoCI||(inicial||perfil?.id.startsWith('obeso')?'0.7':'1'))
- const calculado=perfil?(ci>0?(fracao>0&&fracao<=1?ci*fracao:null):pesoEnergia>0&&kcalKg>0?pesoEnergia*kcalKg:null):null
+ const fracao=numeroNutri(d.nutriPercentualMeta?String(numeroNutri(d.nutriPercentualMeta)/100):d.nutriFracaoCI||(inicial||perfil?.id.startsWith('obeso')?'0.7':'1'))
+ const calculado=perfil?(ci>0?(fracao>0&&fracao<=1?ci*fracao:null):pesoEnergia>0&&kcalKg>0?pesoEnergia*kcalKg*(d.nutriPercentualMeta?numeroNutri(d.nutriPercentualMeta)/100:1):null):null
  const teto=numeroNutri(d.nutriTetoKcal),vet=calculado!==null&&teto>0?Math.min(calculado,teto):calculado
- return {perfil,peso,pesoEnergia,faixa,kcalKg,vet:vet!==null&&Number.isFinite(vet)?vet:null,proteina:peso>0&&meta>0&&Number.isFinite(peso*meta)?peso*meta:null,meta,ci,fracao}
+ return {perfil,peso,pesoEnergia,faixa,kcalKg,vet:vet!==null&&Number.isFinite(vet)&&vet>0&&(!d.nutriPercentualMeta||numeroNutri(d.nutriPercentualMeta)>0&&numeroNutri(d.nutriPercentualMeta)<=100)?vet:null,proteina:peso>0&&meta>0&&Number.isFinite(peso*meta)?peso*meta:null,meta,ci,fracao}
 }
 export function calcularOferta(x:OfertaNutricional,periferica=false){
  const f=FORMULAS_NUTRICIONAIS.find(f=>f.id===x.formula&&f.via===x.via)

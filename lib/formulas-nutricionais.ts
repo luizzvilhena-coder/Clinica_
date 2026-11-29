@@ -1,4 +1,4 @@
-export type FormulaNutricional={id:string;nome:string;via:'enteral'|'oral'|'parenteral';tipo:string;kcalMl:number;proteinaGL:number;volumes:number[];fonte:string;edicao:string;acesso?:'central'|'periferico';mercado?:string;maxMlKgH?:number;maxMlKgDia?:number}
+export type FormulaNutricional={id:string;nome:string;via:'enteral'|'oral'|'parenteral';tipo:string;kcalMl:number;proteinaGL:number;volumes:number[];fonte:string;edicao:string;acesso?:'central'|'periferico';mercado?:string;maxMlKgH?:number;maxMlKgDia?:number;semEletrolitosAdicionados?:boolean}
 const danone='https://danonenutricia.com.br/produtos/details/'
 const guiaDanone='https://www.danonehealthacademy.com.br/content/dam/sn/local/bra/academia/material-cientifico/institucional/guia-produtos-hospitalar/guia-produtos-adultos-hospitalar-2024.pdf'
 const nestle='https://www.avantenestle.com.br/sites/default/files/2022-08/Pocket%20UTI%202021.pdf'
@@ -42,5 +42,6 @@ export const FORMULAS_NUTRICIONAIS:FormulaNutricional[]=[
  pn('olimel-n9-1','OLIMEL N9E 1000 ML',1000,1070,56.9,baxter),
  pn('olimel-n9-2','OLIMEL N9E 2000 ML',2000,2140,113.8,baxter),
  ...[[650,620,49.4],[1000,950,75.9],[1500,1420,113.9],[2000,1900,151.9]].map(([v,k,p])=>pn('olimel-n12-'+v,'OLIMEL N12E '+v+' ML',v,k,p,baxter)),
+ ...[986,1477,1970,2463].map(v=>pn('smof-ef-'+v,'SMOFKABIVEN ELECTROLYTE FREE '+v+' ML — FICHA INTERNACIONAL',v,v*1.1,v*51/1000,'https://www.fresenius-kabi.com/content/dam/fresenius-kabi/medical-nutrition/content/documents/parenteral-nutrition/SmofKabiven_Central.pdf.coredownload.inline.pdf','central',{semEletrolitosAdicionados:true,maxMlKgH:2,mercado:'Ficha internacional — conferir rótulo e disponibilidade local',edicao:'Fresenius Kabi, maio/2024; sem eletrólitos adicionados'})),
  ...[['4.25/5',340,42.5,'periferico'],['4.25/10',510,42.5,'central'],['5/15',710,50,'central'],['5/20',880,50,'central'],['6/5',410,60,'periferico'],['8/10',663,80,'central'],['8/14',797,80,'central']].map(([nome,k,p,acesso])=>pn('clinimix-'+nome,'CLINIMIX '+nome+' — RÓTULO EUA',1000,Number(k),Number(p),clinimix,acesso as 'central'|'periferico',{tipo:'2 em 1',volumes:[],mercado:'EUA — não implica disponibilidade no Brasil'})),
 ]
