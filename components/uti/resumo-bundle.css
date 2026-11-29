@@ -40,3 +40,12 @@
 .p6-bundle-resumo-painel{font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
 .p6-bundle-resumo-papel,.p6-bundle-resumo-papel :is(section,p,b,strong,span,li){font-size:14px!important;line-height:1.3!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
 .p6-bundle-resumo-papel :is(h3,h4){font-size:16px!important;line-height:1.22!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
+
+/* Shared by the app, bed summary and bundle: no reserved empty columns. */
+.p6-navegacao-resumos[data-area="app"]{position:fixed;inset-inline:4px;bottom:8px;z-index:10002;width:auto}
+.p6-navegacao-resumos .p6-resumos-acoes{display:grid!important;gap:8px!important;padding:0!important;width:100%!important}
+.p6-navegacao-resumos .p6-resumos-acoes>button:nth-child(n){grid-column:auto!important;width:100%!important;max-width:none!important;min-width:0!important;text-transform:uppercase;font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif!important;box-sizing:border-box}
+.p6-navegacao-resumos .p6-resumos-leitos:empty{display:none}
+@media(min-width:1024px){.p6-navegacao-resumos[data-area="app"] .p6-resumos-leitos{display:none}}
+
+@media(max-width:1023px){.p6-navegacao-resumos .p6-resumos-acoes,.p6-navegacao-resumos .p6-resumos-leitos{border:1px solid var(--border,#94a3b8);border-radius:8px;padding:4px!important;background:var(--card,#fff)}}
