@@ -299,8 +299,10 @@ function mergeAtbs(list:Atb[], raw:string, data?:string, unicoPorNome=false) {
   }
   return out.length?out:[{nome:'',data:'',conc:'',vazao:''}]
 }
+// Uma prescrição de outro paciente não pode escapar da conferência só porque o cabeçalho foi desmarcado.
+function identidadeParaConferencia(rows:Candidate[]){return rows.map(row=>row.origem==='prescricao-hospitalar'&&camposIdentificacaoProntuario.some(c=>c===row.destino)?{...row,incluir:true,descartada:false}:row)}
 function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[],confirmadas:ReadonlySet<string>=new Set()) {
-  conferirRevisaoIdentidade(prev,rows,confirmadas)
+  conferirRevisaoIdentidade(prev,identidadeParaConferencia(rows),confirmadas)
 }
 
 function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,identidadeConfirmada=false) {
@@ -1084,7 +1086,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     finally{setAplicando(false)}
   }
   function descartarAtual() { if(atual)avancar(true) }
-  const divergenciasIdentidade=divergenciasIdentidadeImportacao(s,rows)
+  const divergenciasIdentidade=divergenciasIdentidadeImportacao(s,identidadeParaConferencia(rows))
   const botaoAba=(id:'texto'|'trechos',titulo:string,numero:string)=>{
     const selecionada=aba===id
     return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>mudarAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
@@ -1139,6 +1141,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
               <input type="checkbox" className="mt-1 size-4 shrink-0" checked={row.incluir} disabled={row.destino==='semDestino'} onChange={e=>patch(row.id,{incluir:e.target.checked})}/>
               <span className="min-w-0"><b>{campo}{contexto?' · '+contexto:''}</b><span className="block whitespace-pre-wrap break-words">{row.valor}</span></span>
             </label>
+            {row.origem==='prescricao-hospitalar'&&<label className="block text-xs font-semibold">Destino<select aria-label={'Destino do trecho '+row.id} className="mt-1 block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino',modo:'acrescentar'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
             {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
             <CamposAdmissaoDefinitiva row={row} onChange={changes=>patch(row.id,changes)}/>
             {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
@@ -1150,7 +1153,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
             <details className="text-xs">
               <summary className="cursor-pointer">Editar campo</summary>
               <div className="mt-2 space-y-2">
-                {row.destino==='semDestino'&&<label className="block">Destino<select className="block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+                {row.origem!=='prescricao-hospitalar'&&row.destino==='semDestino'&&<label className="block">Destino<select className="block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
                 <label className="block">Conteúdo<textarea className="block w-full rounded border bg-background p-2" rows={3} value={row.valor} onChange={e=>patch(row.id,{valor:e.target.value})}/></label>
                 {temData&&<label className="block">Data<input type="date" className="block rounded border bg-background p-2" value={isoDate(row.data)||''} onChange={e=>patch(row.id,{data:e.target.value})}/></label>}
                 {row.destino==='admissaoImportadaP6'&&<label className="block">Setor<input className="block w-full rounded border bg-background p-2" value={row.local||''} onChange={e=>patch(row.id,{local:e.target.value})}/></label>}
