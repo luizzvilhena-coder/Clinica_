@@ -304,7 +304,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         <div className="p6-o2-interface col-span-2 min-w-0 sm:col-span-1 [&_select]:font-semibold"><Field label="Interface">
           <SelectInput
             value={s.o2Interface}
-            onChange={(o2Interface) => set({ o2Interface,vmAcoplado:o2Interface===s.o2Interface?s.vmAcoplado:false })}
+            placeholder="Selecionar"
+            onChange={(o2Interface) => update(atual=>({...atual,o2Interface,vmAcoplado:o2Interface===atual.o2Interface?atual.vmAcoplado:false,...(o2Interface!==atual.o2Interface?{viaAereaImplante:'',viaAereaTroca:''}:{})}))}
             options={[
               'Cateter Nasal',
               { value: 'MNR', label: 'Máscara não reinalante' },
@@ -317,8 +318,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal' || s.o2Interface === 'tqt' || pediatria && ['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)) && <Field label={s.o2Interface==='tqt'?'Fluxo pela cânula (L/min)':'Fluxo O₂ (L/min)'}><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Fluxo ajustado" /></Field>}
         {pediatria&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)&&<Field label="FiO₂ ajustada no dispositivo (%)"><TextInput type="number" min={21} max={100} step="1" value={s.o2FiO2??''} onChange={(o2FiO2)=>set({o2FiO2})} placeholder="Ex: 40" /></Field>}
         </div>
-      }{!s.o2Sim&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={s.o2Interface==='tqt'} onChange={e=>set({o2Interface:e.target.checked?'tqt':'Cateter Nasal',vmAcoplado:false})}/> Traqueostomia</label>}</div>
-      {(s.o2Interface === 'tqt' || s.o2Sim && s.o2Interface === 'iot') && <details className="col-span-2 min-w-0 rounded-md border border-blue-600/40 bg-blue-500/10 p-3">
+      }{!s.o2Sim&&s.o2Interface!=='tqt'&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={false} onChange={e=>{if(e.target.checked)update(atual=>({...atual,o2Interface:'tqt',vmAcoplado:false,viaAereaImplante:'',viaAereaTroca:''}))}}/> Traqueostomia</label>}{s.o2Interface==='tqt'&&<div className="mt-2 flex flex-wrap items-center gap-2"><Checkbox checked={!!s.vmAcoplado} onChange={vmAcoplado=>update(atual=>({...atual,vmAcoplado,o2Sim:vmAcoplado?true:atual.o2Sim}))}>Acoplado à ventilação mecânica</Checkbox><button type="button" className="rounded border border-red-500 px-2 py-1 text-xs font-semibold text-red-700" onClick={()=>{if(!window.confirm('Registrar retirada da traqueostomia? Confira o suporte de O₂ após a retirada.'))return;update(atual=>{if(atual.o2Interface!=='tqt')return atual;return {...atual,o2Interface:atual.o2Sim?'':'Cateter Nasal',vmAcoplado:false,viaAereaImplante:'',viaAereaTroca:'',o2Litros:'',o2FiO2:'',confirmacoes:{...atual.confirmacoes,o2:!atual.o2Sim},...(atual.p6Integracoes?{p6Integracoes:{...atual.p6Integracoes,dispositivos:atual.p6Integracoes.dispositivos?.map(d=>!d.retirado&&/^(?:TQT|TRAQUEOSTOMIA)$/i.test(d.nome.trim())?{...d,retirado:hoje}:d)}}:{})}})}}>Retirar traqueostomia</button></div>}</div>
+      {(s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt' && s.vmAcoplado)) && <details className="col-span-2 min-w-0 rounded-md border border-blue-600/40 bg-blue-500/10 p-3">
         <summary className="cursor-pointer text-base font-extrabold"><span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><AirVent className="size-5" aria-hidden="true"/>{s.o2Interface==='tqt'?'Traqueostomia · ventilação opcional':'Ventilação mecânica · parâmetros'}<span className="text-sm font-semibold text-muted-foreground">{(s.o2Interface==='iot'||s.vmAcoplado)&&[s.vmModo,...([['FiO₂',s.vmParametrosP6?.fio2,'%'],['PEEP',s.vmParametrosP6?.peep,'cmH₂O'],['FR',s.vmParametrosP6?.frequencia,'irpm'],['PS',s.vmParametrosP6?.pressaoSuporte,'cmH₂O'],['VC',s.vmParametrosP6?.volumeCorrente,'mL']] as const).filter(([,value])=>value?.trim()).map(([label,value,unit])=>`${label} ${value}${unit==='%'?'%':' '+unit}`)].filter(Boolean).join(' · ')}</span></span></summary>
         <div className="mt-2">
 <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
@@ -326,7 +327,6 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
               <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>
               <Field label="Data de troca"><TextInput type="date" value={s.viaAereaTroca} onChange={(viaAereaTroca) => set({ viaAereaTroca })} /></Field>
             </Grid>
-            {s.o2Interface==='tqt'&&<Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado,o2Sim:vmAcoplado?true:s.o2Sim })}>Acoplado à ventilação mecânica</Checkbox>}
             {(s.o2Interface==='iot'||s.vmAcoplado)&&<><div className="grid grid-cols-3 gap-1 items-start [&_label]:min-w-0">
               {s.o2Interface==='iot'&&<Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado })}>Acoplado</Checkbox>}
               <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico, ...(vmSincronico?{vmAssincroniaTipoP6:'',vmAssincroniasAssociadasP6:[]}: {}) })}>Sincrônico</Checkbox>
