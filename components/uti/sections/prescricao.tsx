@@ -531,6 +531,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
 
       <div className="rounded-md border border-primary/20 bg-primary/5 p-2">
         <button type="button" className="mb-2 rounded border border-primary bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>setPadraoAberto(true)}>ADICIONAR PRESCRIÇÃO PADRÃO</button>
+      {padraoAberto&&<PrescricaoPadrao onClose={()=>setPadraoAberto(false)} onAdicionar={itens=>{const idade=Number(String(s.idade||'').match(/^\s*(\d+)/)?.[1]);if(Number.isFinite(idade)&&idade<18)throw Error('MODELO DE ADULTOS. UTILIZE PRESCRIÇÃO PEDIÁTRICA INDIVIDUALIZADA.');update(old=>adicionarPrescricaoPadrao(old,itens));setPadraoAberto(false);setOcultarSOS(false);setOcultarACM(false)}}/>}
         <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p><div className="my-1 flex flex-wrap gap-3 text-[10px]"><label><input type="checkbox" checked={ocultarSOS} onChange={e=>setOcultarSOS(e.target.checked)}/> Ocultar SOS/SN</label><label><input type="checkbox" checked={ocultarACM} onChange={e=>setOcultarACM(e.target.checked)}/> Ocultar ACM</label></div>
         {todos.length===0&&<p className="mt-1.5 text-sm text-muted-foreground">Adicione uma medicação ou utilize a prescrição padrão.</p>}
         <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero})=>item?.sourceText?renderAutomatico(item,numero-1):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero))}</ol>
@@ -562,7 +563,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
         <p className="border-t border-amber-700/20 pt-2 text-[10px] leading-relaxed">Avisos pontuais para conferência; não substituem análise clínica, reconciliação medicamentosa ou base completa de interações. Referências oficiais: <a className="underline" href="https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=42c92fcc-21d2-d32a-e063-6294a90a8312" target="_blank" rel="noreferrer">cloreto de potássio</a> · <a className="underline" href="https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=11d06acd-1351-4afd-a16a-f035758e2a27" target="_blank" rel="noreferrer">espironolactona</a> · <a className="underline" href="https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d978e06e-b758-460b-81d3-69f7a5b89b00" target="_blank" rel="noreferrer">enoxaparina</a>.</p>
         </div>
       </section>}
-      {padraoAberto&&<PrescricaoPadrao onClose={()=>setPadraoAberto(false)} onAdicionar={itens=>{const idade=Number(String(s.idade||'').match(/^\s*(\d+)/)?.[1]);if(Number.isFinite(idade)&&idade<18)throw Error('MODELO DE ADULTOS. UTILIZE PRESCRIÇÃO PEDIÁTRICA INDIVIDUALIZADA.');update(old=>adicionarPrescricaoPadrao(old,itens));setPadraoAberto(false);setOcultarSOS(false);setOcultarACM(false)}}/>}
+
       {antibioticoRenal&&<AjusteRenalAtbPopup fixo medicamento={antibioticoRenal} dados={s} onClose={()=>setAntibioticoRenal(null)}/>}
     </Section>
   )
