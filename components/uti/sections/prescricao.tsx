@@ -1,3 +1,6 @@
+import {DietaHidratacao} from '../dieta-hidratacao'
+import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
+import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {separarAdministracao} from '@/lib/prescricao-administracao'
 import {PrescricaoPadrao} from '../prescricao-padrao'
 import {adicionarPrescricaoPadrao,ordenarPrescricaoSOS,itemPrescricaoSOS} from '@/lib/prescricao-padrao'
@@ -16,6 +19,12 @@ import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import type { LeitoState } from '@/lib/uti'
 
+const tipoDietaHidro=(fonte:string)=>/^Dieta\b/i.test(fonte)?'dieta':/^Hidrata[çc][aã]o\b/i.test(fonte)?'hidratacao':null
+const chaveDietaHidro=(fonte:string)=>/^Dieta\b/i.test(fonte)?'dieta':/Oral/i.test(fonte)?'hidro-oral':'hidro-venosa'
+function sincronizarMedicamento(s:LeitoState,texto:string){
+ const ordem=reconhecerOrdemBundle(texto)
+ return aplicarProfilaxiasPrescritas(ordem?.tipo==='atb'?aplicarOrdemBundle(s,texto).estado:s,[texto])
+}
 export function NumberedList({
   items,
   offset = 0,
@@ -132,18 +141,7 @@ const OPCOES_MEDICAMENTOS_COM_APRESENTACOES=Array.from(new Set([...FORMATOS_MEDI
 // Mostra somente o item a prescrever: os valores clínicos ficam nos tópicos de origem.
 function linhaAutomaticaBasicaP6(origem:string,s:SectionProps['s']):string{
  const linha=origem.trim()
- if(/^Hidrata[çc][aã]o Venosa\s*:/i.test(linha)){
-   return linha.replace(/^Hidrata[çc][aã]o Venosa\s*:\s*/i,'').split(/\s+[—–]\s+/)[0].trim()
- }
- if(/^Hidrata[çc][aã]o Oral\/Gavagem\s*:/i.test(linha)){
-   const solucao=linha.replace(/^Hidrata[çc][aã]o Oral\/Gavagem\s*:\s*/i,'').split(/\s+[—–]\s+/)[0].trim()
-   if(/^[aá]gua\b/i.test(solucao)){
-     const dose=s.hidroVia==='ambas'?s.hidroOralDoseMl:s.hidroDoseMl
-     const intervalo=s.hidroVia==='ambas'?s.hidroOralIntervaloH:s.hidroIntervaloH
-     return [solucao+' por gavagem',dose?dose+' mL':'',intervalo?'a cada '+intervalo+' h':''].filter(Boolean).join(' ')
-   }
-   return solucao
- }
+ if(/^Hidrata[çc][aã]o\b/i.test(linha))return linha.replace(/^Hidrata[çc][aã]o (?:Venosa|Oral\/Gavagem)\s*:\s*/i,'')
  if(/^Antibi[oó]tico\s*:/i.test(linha)){
    return linha.replace(/^Antibi[oó]tico\s*:\s*/i,'').replace(/\s*\(In[ií]cio:\s*[^)]*\)/ig,'').split(/\s+[—–]\s+/)[0].trim()
  }
@@ -269,7 +267,7 @@ export function PrescricaoResumo({ s, update, confirmarSalvamento }: SectionProp
     update(old=>{
       const detalhes=escolhida?{apresentacao:escolhida.apresentacao,unidade:unidadeApresentacao(escolhida.apresentacao)}:null
       if(item.sourceText)return {...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText]:nome},...(detalhes?{prescEditadosDetalhes:{...(old.prescEditadosDetalhes||{}),[item.sourceText]:{...(old.prescEditadosDetalhes?.[item.sourceText]||{}),...detalhes}}}:{})}
-      if(item.index!==undefined)return {...old,prescManual:old.prescManual.map((texto,index)=>index===item.index?nome:texto),...(detalhes?{prescManualDetalhes:{...(old.prescManualDetalhes||{}),[String(item.index)]:{...(old.prescManualDetalhes?.[String(item.index)]||{}),...detalhes}}}:{})}
+      if(item.index!==undefined)return {...sincronizarMedicamento(old,nome),prescManual:old.prescManual.map((texto,index)=>index===item.index?nome:texto),...(detalhes?{prescManualDetalhes:{...(old.prescManualDetalhes||{}),[String(item.index)]:{...(old.prescManualDetalhes?.[String(item.index)]||{}),...detalhes}}}:{})}
       return old
     })
   }
@@ -290,7 +288,8 @@ export function PrescricaoResumo({ s, update, confirmarSalvamento }: SectionProp
   }
   return <div className="space-y-1.5">{renalResumo&&<AjusteRenalAtbPopup fixo medicamento={renalResumo} dados={s} onClose={()=>setRenalResumo(null)}/>}
     {itens.length===0?<p className="rounded border p-2 text-xs text-muted-foreground">Nenhum medicamento registrado neste leito.</p>:<ol className="space-y-1">{itens.map((item,i)=>{
-      const chave=chaveItem(item,i), detalhe=detalheItem(item,i), aberto=!!abertos[chave]
+      const tipo=tipoDietaHidro(item.sourceText||'');const chave=tipo?chaveDietaHidro(item.sourceText||''):chaveItem(item,i), detalhe=detalheItem(item,i), aberto=!!abertos[chave]
+      if(tipo)return <li key={chave} className={classeCardPrescricao(i)}><span>{i+1}.</span><span className="min-w-0 flex-1 whitespace-pre-wrap text-[10px]">{item.texto}</span><button type="button" aria-label={'Editar '+tipo} className="rounded border px-2" onClick={()=>setAbertos(v=>({...v,[chave]:!v[chave]}))}>{aberto?'✓':'✎'}</button><button type="button" aria-label={'Remover '+item.texto} className="rounded border px-2 text-destructive" onClick={()=>update(old=>removerItemPrescricao(old,item))}>×</button>{aberto&&<DietaHidratacao s={s} set={v=>update(old=>({...old,...v}))} parte={tipo} prescricao/>}</li>
       const cor=itemPrescricaoSOS(item,s)?'border-blue-400 bg-blue-200/90 text-slate-900 dark:border-blue-600 dark:bg-blue-900/65 dark:text-blue-100':'border-sky-400/80 bg-sky-50 text-slate-900 dark:bg-sky-950/50 dark:text-sky-100'
       const resumo=[detalhe.quantidade,detalhe.apresentacao,detalhe.aprazamento,VIA_SIGLA[detalhe.via||'']||detalhe.via].filter(Boolean).join(' · ')
       return <li key={chave} className={"min-w-0 rounded border px-1.5 py-1 text-[11px] leading-tight "+cor}>
@@ -343,7 +342,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const [detalhesAbertos,setDetalhesAbertos]=useState<Record<string,boolean>>({})
  const salvarPrescricaoDia=async()=>{
   if(!s.nomeCompleto?.trim()){window.alert('Identifique o paciente antes de salvar a prescrição.');return}
-  const snapshot={prescManual:[...s.prescManual],prescManualMarcadores:s.prescManualMarcadores,prescManualDetalhes:s.prescManualDetalhes,prescEditados:s.prescEditados,prescEditadosMarcadores:s.prescEditadosMarcadores,prescEditadosDetalhes:s.prescEditadosDetalhes,prescOcultos:s.prescOcultos,atbs:[...(s.atbs||[])],atbSim:s.atbSim,tevSim:s.tevSim,tevTxt:s.tevTxt,lamgSim:s.lamgSim,lamgTxt:s.lamgTxt,dietaVia:s.dietaVia,dietaTipo:s.dietaTipo,dietaVazao:s.dietaVazao,hidroVia:s.hidroVia,hidroSol:s.hidroSol,hidroVol:s.hidroVol,hidroMlH:s.hidroMlH,hidroDoseMl:s.hidroDoseMl,hidroIntervaloH:s.hidroIntervaloH,hidroOralSol:s.hidroOralSol,hidroOralDoseMl:s.hidroOralDoseMl,hidroOralIntervaloH:s.hidroOralIntervaloH,hidroVenosaSol:s.hidroVenosaSol,hidroVenosaVol:s.hidroVenosaVol,hidroVenosaMlH:s.hidroVenosaMlH}
+  const snapshot={prescManual:[...s.prescManual],prescManualMarcadores:s.prescManualMarcadores,prescManualDetalhes:s.prescManualDetalhes,prescEditados:s.prescEditados,prescEditadosMarcadores:s.prescEditadosMarcadores,prescEditadosDetalhes:s.prescEditadosDetalhes,prescOcultos:s.prescOcultos,atbs:[...(s.atbs||[])],atbSim:s.atbSim,tevSim:s.tevSim,tevTxt:s.tevTxt,lamgSim:s.lamgSim,lamgTxt:s.lamgTxt,dietaVia:s.dietaVia,dietaTipo:s.dietaTipo,dietaVazao:s.dietaVazao,dietaHorario:s.dietaHorario,dietaDrc:s.dietaDrc,dietaDiabetico:s.dietaDiabetico,dietaHipertenso:s.dietaHipertenso,aporteMeta:s.aporteMeta,aporteUnidade:s.aporteUnidade,aporteConcentracao:s.aporteConcentracao,hidroVenosaDoseMl:s.hidroVenosaDoseMl,hidroVenosaIntervaloMin:s.hidroVenosaIntervaloMin,hidroVenosaDoseUnicaMl:s.hidroVenosaDoseUnicaMl,hidroVenosaIntervaloUnicoMin:s.hidroVenosaIntervaloUnicoMin,hidroVia:s.hidroVia,hidroSol:s.hidroSol,hidroVol:s.hidroVol,hidroMlH:s.hidroMlH,hidroDoseMl:s.hidroDoseMl,hidroIntervaloH:s.hidroIntervaloH,hidroOralSol:s.hidroOralSol,hidroOralDoseMl:s.hidroOralDoseMl,hidroOralIntervaloH:s.hidroOralIntervaloH,hidroVenosaSol:s.hidroVenosaSol,hidroVenosaVol:s.hidroVenosaVol,hidroVenosaMlH:s.hidroVenosaMlH}
   const atual={id:crypto.randomUUID(),data:dataPrescricao,profissional:profissional?.trim()||'Profissional não registrado',salvoEm:new Date().toISOString(),turno:plantaoAtual().turno,itens:todosComMarcadores.map(item=>item.texto),antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a})),snapshot}
   if(!window.confirm('Salvar prescrição de '+dataPrescricao+' para '+s.nomeCompleto+'?'))return
   setSalvandoPrescricao(true);setAvisoPrescricao('SALVANDO NO BANCO...')
@@ -388,7 +387,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       const semSOSACM=/DIETA|HIDRATA[ÇC]|PROFILAXIA|ANTIBI[ÓO]TICO/i.test(fonte)||ehProfilaxia
       const sufixos=semSOSACM?[]:[(marcadores?.sos||/\bSOS\b|\bS\/N\b/i.test(conteudo))?'SOS':'',(marcadores?.acm||/\bACM\b/i.test(conteudo))?'ACM':''].filter(Boolean)
       const detalhes={...sugestaoDetalhes(conteudo),...(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:undefined)}
-      const linhaBase=formatarLinhaCardPrescricao(conteudo,detalhes)
+      const linhaBase=tipoDietaHidro(item.sourceText||'')?conteudo.toLocaleUpperCase('pt-BR'):formatarLinhaCardPrescricao(conteudo,detalhes)
       const textoFinal=[linhaBase,...sufixos.filter(flag=>!new RegExp('\\b'+flag+'\\b','i').test(linhaBase))].filter(Boolean).join(' ')
 
       return {texto:textoFinal,origem:item.origem==='topico'?'tópico':'adicionada',index:item.index,sourceText:item.sourceText,editado,visivelNaLista:visivel(item.texto)&&semOcultos(item.texto)&&!(ocultarSOS&&itemPrescricaoSOS(item,s)),semSOSACM}
@@ -487,7 +486,11 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoAcrescimosHistorico?.some(item=>item.id===registro.id&&mesmoConteudo(item,registro))))
     setAvisoAcrescimo(confirmou?'ACRÉSCIMO SALVO NO HISTÓRICO':'HISTÓRICO AINDA NÃO CONFIRMADO NO BANCO. MANTENHA ESTA ABA ABERTA E TENTE SALVAR TUDO.')
   }
+  const setNutri=(v:Partial<LeitoState>)=>update(old=>({...old,...v}))
   const renderAutomatico=(item:typeof itensVisiveis[number],i:number)=>{
+              const tipo=tipoDietaHidro(item.sourceText||'')
+              const chave=chaveDietaHidro(item.sourceText||'')
+              if(tipo)return <li key={chave} className={classeCardPrescricao(i)}><span className="w-5 shrink-0 text-right font-semibold">{i+1}.</span><span className="min-w-0 flex-1 whitespace-pre-wrap text-[10px]">{item.texto}</span><button type="button" aria-label={'Editar '+tipo} className="rounded border px-2" onClick={()=>setDetalhesAbertos(v=>({...v,[chave]:!v[chave]}))}>{detalhesAbertos[chave]?'✓':'✎'}</button><button type="button" aria-label={'Remover '+item.texto+' somente da prescrição'} className="rounded border px-2 text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>{detalhesAbertos[chave]&&<DietaHidratacao s={s} set={setNutri} parte={tipo} prescricao/>}</li>
               const baseDetalhes=item.sourceText?(s.prescEditados?.[item.sourceText]??linhaAutomaticaBasicaP6(item.sourceText,s)):item.texto
               const detalhes={...sugestaoDetalhes(baseDetalhes),...(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined)}
               const detalheKey=item.sourceText?`auto-${item.sourceText}`:''
@@ -520,14 +523,14 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
               return <li key={'manual-'+i} className={classeCardPrescricao(numero-1,itemPrescricaoSOS({texto:value,index:i},s))+' p6-prescricao-manual-item'}>
                 <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero?numero+'.':'+'}</span>
                 <div className={manuaisEditando[i]?"min-w-[130px] flex-[1_1_180px]":"min-w-0 flex-1"}>
-                  {value.trim()&&!manuaisEditando[i]?<button type="button" className="w-full min-w-0 whitespace-pre-wrap break-words text-left text-[10px] font-medium" onClick={()=>{setManuaisEditando(v=>({...v,[i]:true}));setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}}>{formatarLinhaCardPrescricao(value,detalhes)}{itemPrescricaoSOS({texto:value,index:i},s)&&<b className="ml-1 font-bold text-blue-950 dark:text-blue-100">SOS</b>}</button>:<AutoCompleteInput value={value} onChange={v=>{const escolhida=sugestaoApresentacao(v);setManuaisEditando(st=>({...st,[i]:!escolhida}));if(escolhida)setDetalhesAbertos(st=>({...st,[detalheKey]:true}));update(p=>{const atualizado=atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,escolhida?.medicamento.toLocaleUpperCase('pt-BR')||v));return escolhida?{...atualizado,prescManualDetalhes:{...(atualizado.prescManualDetalhes||{}),[String(i)]:{...(atualizado.prescManualDetalhes?.[String(i)]||{}),apresentacao:escolhida.apresentacao,unidade:unidadeApresentacao(escolhida.apresentacao)}}}:atualizado})}} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione a medicação" ariaLabel={`Item de prescrição ${numero}`}/>}
+                  {value.trim()&&!manuaisEditando[i]?<button type="button" className="w-full min-w-0 whitespace-pre-wrap break-words text-left text-[10px] font-medium" onClick={()=>{setManuaisEditando(v=>({...v,[i]:true}));setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}}>{formatarLinhaCardPrescricao(value,detalhes)}{itemPrescricaoSOS({texto:value,index:i},s)&&<b className="ml-1 font-bold text-blue-950 dark:text-blue-100">SOS</b>}</button>:<AutoCompleteInput value={value} onChange={v=>{const escolhida=sugestaoApresentacao(v);setManuaisEditando(st=>({...st,[i]:!escolhida}));if(escolhida)setDetalhesAbertos(st=>({...st,[detalheKey]:true}));update(p=>{const atualizado=sincronizarMedicamento(atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,escolhida?.medicamento.toLocaleUpperCase('pt-BR')||v)),escolhida?.medicamento||'');return escolhida?{...atualizado,prescManualDetalhes:{...(atualizado.prescManualDetalhes||{}),[String(i)]:{...(atualizado.prescManualDetalhes?.[String(i)]||{}),apresentacao:escolhida.apresentacao,unidade:unidadeApresentacao(escolhida.apresentacao)}}}:atualizado})}} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione a medicação" ariaLabel={`Item de prescrição ${numero}`}/>}
 
                 </div>
                 {value.trim()&&!aberto&&<button type="button" aria-label={manuaisEditando[i]?'Confirmar edição':'Editar item'} className="rounded border border-sky-500 px-2 py-0.5 text-xs text-primary" onClick={()=>{if(manuaisEditando[i]){update(p=>({...p,prescManualDetalhes:{...(p.prescManualDetalhes||{}),[String(i)]:{...sugestaoDetalhes(value),...(p.prescManualDetalhes?.[String(i)]||{})}}}))}setManuaisEditando(v=>({...v,[i]:!v[i]}));setDetalhesAbertos(v=>({...v,[detalheKey]:!manuaisEditando[i]}))}}>{manuaisEditando[i]?'✓':'✎'}</button>}
 
                 {value.trim()&&<button type="button" aria-label={`Remover ${value}`} title="Remover medicamento" className="rounded border border-destructive/40 px-1.5 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerPrescManual(i)}>×</button>}
                 {value.trim()&&aberto&&identificarAtbRenal(value)&&<button type="button" className="rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenal(value)}>⚠ Avaliar ajuste renal</button>}
-                {value.trim()&&aberto&&<CompactoDetalhesPrescricao medicamento={value} detalhe={detalhes} onConfirm={()=>{update(old=>({...old,prescManual:old.prescManual.map((t,n)=>n===i?t.toLocaleUpperCase('pt-BR'):t)}));setManuaisEditando(v=>({...v,[i]:false}));setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}} flags={s.prescManualMarcadores?.[String(i)]} onFlags={(tipo,valor)=>atualizarMarcadorManual(i,tipo,valor)} onChange={(campo,valor)=>atualizarDetalheManual(i,campo,valor)}/>}
+                {value.trim()&&aberto&&<CompactoDetalhesPrescricao medicamento={value} detalhe={detalhes} onConfirm={()=>{update(old=>sincronizarMedicamento({...old,prescManual:old.prescManual.map((t,n)=>n===i?t.toLocaleUpperCase('pt-BR'):t)},value));setManuaisEditando(v=>({...v,[i]:false}));setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}} flags={s.prescManualMarcadores?.[String(i)]} onFlags={(tipo,valor)=>atualizarMarcadorManual(i,tipo,valor)} onChange={(campo,valor)=>atualizarDetalheManual(i,campo,valor)}/>}
 
               </li>
   }
@@ -541,7 +544,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       {padraoAberto&&<PrescricaoPadrao s={s} onClose={()=>setPadraoAberto(false)} onAdicionar={itens=>{const idade=Number(String(s.idade||'').match(/^\s*(\d+)/)?.[1]);if(Number.isFinite(idade)&&idade<18)throw Error('MODELO DE ADULTOS. UTILIZE PRESCRIÇÃO PEDIÁTRICA INDIVIDUALIZADA.');update(old=>adicionarPrescricaoPadrao(old,itens));setPadraoAberto(false);setOcultarSOS(false);setOcultarACM(false)}}/>}
         <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p><div className="my-1 flex flex-wrap gap-3 text-[10px]"><label><input type="checkbox" checked={ocultarSOS} onChange={e=>setOcultarSOS(e.target.checked)}/> Ocultar SOS/SN</label><label><input type="checkbox" checked={ocultarACM} onChange={e=>setOcultarACM(e.target.checked)}/> Ocultar ACM</label></div>
         {todos.length===0&&<p className="mt-1.5 text-sm text-muted-foreground">Adicione uma medicação ou utilize a prescrição padrão.</p>}
-        <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero})=>item?.sourceText?renderAutomatico(item,numero-1):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero))}</ol>
+        <details className="my-2 rounded border p-2 text-xs"><summary className="cursor-pointer font-semibold">DIETA E HIDRATAÇÃO</summary><div className="mt-2 space-y-2"><DietaHidratacao s={s} set={setNutri} parte="dieta" prescricao/><DietaHidratacao s={s} set={setNutri} parte="hidratacao" prescricao/></div></details><ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero})=>item?.sourceText?renderAutomatico(item,numero-1):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero))}</ol>
 
         <div className="p6-prescricao-acoes mt-2 grid grid-cols-2 items-stretch gap-2 border-t border-primary/30 pt-2 sm:grid-cols-3">
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" aria-expanded={historicoAberto} onClick={()=>setHistoricoAberto(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico ({(s.prescricaoHistorico||[]).length})</button>

@@ -1,3 +1,4 @@
+import {linhasDietaHidratacao} from './dieta-hidratacao'
 import type {ParametrosVentilacaoP6,SincroniaVmP6} from './revisao-ventilatoria'
 import type { BundleUtiP6 } from './bundle-uti'
 import {lerProfilaxiaPrescrita} from './profilaxias-prescricao'
@@ -232,6 +233,10 @@ export type LeitoState = {
 
   dietaVia: string
   dietaTipo?: string
+  dietaHorario?: string
+  aporteMeta?: string
+  aporteUnidade?: 'mg/kg/min' | 'g/dia'
+  aporteConcentracao?: string
   dietaVazao?: string
   restricaoHidrica?: boolean
   limiteHidrico24h?: string
@@ -929,19 +934,7 @@ export function intervaloHidratacaoP6(minutos:string):string{
 }
 export function prescricaoAuto(s: LeitoState): string[] {
   const itens: string[] = []
-  if (s.dietaVia) itens.push(s.dietaVia === 'Zero' ? 'Dieta zero' : `Dieta: ${s.dietaVia}${s.dietaTipo ? ' — '+s.dietaTipo : ''}${[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).length ? ' — Adequações: '+[s.dietaDrc&&'DRC',s.dietaDiabetico&&'Diabético',s.dietaHipertenso&&'Hipertenso'].filter(Boolean).join(', ') : ''}${s.dietaVazao ? ' — '+s.dietaVazao+' ml/h' : ''}`)
-  // Dieta e hidratação vêm antes das profilaxias na lista e no PDF.
-  if (s.hidroVia === 'ambas') {
-    if(s.hidroVenosaSol)itens.push(`Hidratação Venosa: ${s.hidroVenosaSol}${s.hidroVenosaDoseMl?' — '+s.hidroVenosaDoseMl+' mL':''}${s.hidroVenosaIntervaloMin?' '+intervaloHidratacaoP6(s.hidroVenosaIntervaloMin):''}${s.hidroVenosaMlH?' — '+s.hidroVenosaMlH+' mL/h':''}`)
-    if(s.hidroOralSol)itens.push(`Hidratação Oral/Gavagem: ${s.hidroOralSol}${s.hidroOralDoseMl?' — '+s.hidroOralDoseMl+' mL por administração':''}${s.hidroOralIntervaloH?' a cada '+s.hidroOralIntervaloH+'h':''}`)
-  }
-  if (s.hidroVia && s.hidroVia !== 'ambas' && s.hidroSol && (s.hidroVol || s.hidroDoseMl || s.hidroMlH || s.hidroVia === 'venosa' || s.hidroVia === 'oral_gavagem')) {
-    if (s.hidroVia === 'venosa') {
-      itens.push(`Hidratação Venosa: ${s.hidroSol}${s.hidroVenosaDoseUnicaMl?' — '+s.hidroVenosaDoseUnicaMl+' mL':''}${s.hidroVenosaIntervaloUnicoMin?' '+intervaloHidratacaoP6(s.hidroVenosaIntervaloUnicoMin):''}${s.hidroMlH?' — '+s.hidroMlH+' mL/h':''}`)
-    } else if (s.hidroVia === 'oral_gavagem') {
-      itens.push(`Hidratação Oral/Gavagem: ${s.hidroSol||'solução não especificada'}${s.hidroDoseMl ? ' — '+s.hidroDoseMl+' mL por administração' : ''}${s.hidroIntervaloH ? ' a cada '+s.hidroIntervaloH+'h' : ''}${s.hidroVol ? ' — '+s.hidroVol+' ml/24h' : ''}`)
-    }
-  }
+  itens.push(...linhasDietaHidratacao(s))
   // O nome da categoria TEV/LAMG já está no tópico clínico; na prescrição,
   // manter somente o medicamento selecionado e seus ajustes.
   if (s.tevSim && s.tevTxt.trim()) itens.push(nomeProfilaxiaAtual(s.tevTxt,'tev'))
@@ -1048,6 +1041,14 @@ export function removerItemPrescricao(s:LeitoState,item:PrescricaoVisualItem):Le
   prescManualDetalhes[String(indiceManual!==undefined&&index>indiceManual?index-1:index)]=detalhes
  }
  const prescOcultos=[...(s.prescOcultos||[])]
+ // A prescription-created antibiotic/prophylaxis also lives in the bundle.
+ // Removing its manual row must not recreate a bare automatic row.
+ if(indiceManual!==undefined){
+  const chave=chaveMedicamentoPrescricao(s.prescManual[indiceManual]||item.texto)
+  if(chave)for(const automatico of prescricaoAuto({...s,prescManual})){
+   if(chaveMedicamentoPrescricao(automatico)===chave&&!prescricaoItemOculto(automatico,prescOcultos))prescOcultos.push(automatico)
+  }
+ }
  if(item.origem==='topico'&&item.sourceText&&!prescricaoItemOculto(item.sourceText,prescOcultos))prescOcultos.push(item.sourceText)
  const indiceAuto=item.origem==='topico'&&item.sourceText?prescricaoAuto(s).findIndex(texto=>texto===item.sourceText):-1
  const prescEscolhas:NonNullable<LeitoState['prescEscolhas']>={}
