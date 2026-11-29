@@ -3016,3 +3016,12 @@ html body .p6-perfil-paciente-botao span:last-child{max-width:100%!important;fon
 html body .p6-aviso-glicemia-leito{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05!important;min-height:25px!important;max-width:100%;padding:2px 5px!important;border:1px solid #d97706!important;border-radius:5px;background:#fef3c7!important;color:#78350f!important;font-size:10px!important;font-weight:700!important;white-space:nowrap}
 html body .p6-aviso-glicemia-leito :is(span,strong){color:#78350f!important;font-size:inherit!important;line-height:inherit!important}
 @media(min-width:768px){html body .p6-perfil-paciente-botao{height:48px!important;min-height:48px!important;max-height:48px!important}}
+
+/* Atalhos pertencem exclusivamente à coluna de resumo; a evolução ocupa a altura inteira. */
+.p6-resumo-popup .p6-resumo-coluna-com-atalhos{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.p6-resumo-popup .p6-resumo-coluna-com-atalhos>.p6-resumo-content{flex:1 1 0!important;min-height:0;overflow-y:auto!important;overflow-x:hidden}
+.p6-resumo-popup .p6-resumo-coluna-com-atalhos>.p6-navegacao-resumos,.p6-resumo-popup .p6-resumo-coluna-com-atalhos>.p6-evolucao-atalho-restaurado{flex:0 0 auto;min-width:0;max-width:100%;box-sizing:border-box}
+.p6-resumo-popup .p6-resumo-coluna-com-atalhos .p6-resumos-leitos{min-width:0;grid-auto-flow:column;gap:2px}
+.p6-resumo-popup .p6-resumo-coluna-com-atalhos .p6-resumos-leitos>button{min-width:0!important;width:100%!important;max-width:100%;padding-inline:0!important;font-size:clamp(10px,1.6vw,20px)!important}
+.p6-resumo-popup .p6-resumo-coluna-com-atalhos .p6-resumos-acoes>button{min-width:0!important;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:767px){.p6-resumo-popup .p6-resumo-workspace{overflow:hidden!important}.p6-resumo-popup .p6-resumo-coluna-com-atalhos{flex:1 1 0}}

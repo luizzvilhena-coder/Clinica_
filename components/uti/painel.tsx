@@ -1683,6 +1683,7 @@ export function Painel({ setor }: { setor: string }) {
             
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={escalaResumo} onZoom={setEscalaResumo} padrao={padraoResumo} zoomSeparado={dividirEvolucao} acoes={usaBundleUti(setor)&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={fecharNavegador} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
             <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+(dividirEvolucao?'p6-resumo-com-evolucao':'')}>
+            <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {dividirEvolucao&&<div className="p6-resumo-zoom-separado hidden md:flex"><ControleZoom valor={escalaResumo} onChange={setEscalaResumo} padrao={padraoResumo} rotulo="Zoom do resumo" emLinha/></div>}
             {leitoSelecionado && resumo ? <div className="p6-resumo-sections space-y-1.5" data-p6-zoom-resumo={escalaResumo} style={{zoom:escalaResumo/100,'--p6-resumo-escala':1,'--p6-resumo-fonte':'18px','--p6-resumo-conteudo-fonte':'14px','--p6-resumo-titulo':'21px','--p6-resumo-espaco':'9px','--p6-resumo-padding':'8px','--p6-resumo-titulo-card':'16px','--p6-resumo-identidade-titulo':'15px','--p6-resumo-secao-titulo':'13px','--p6-resumo-rx-fonte':'16px','--p6-shortcut-font':'14px','--p6-shortcut-title':'16px'} as CSSProperties}>
@@ -1701,22 +1702,17 @@ export function Painel({ setor }: { setor: string }) {
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>}
             </div>
 
+          {!evolucaoMobile&&leitoSelecionado&&resumo&&<div className="p6-evolucao-atalho-restaurado" style={{zoom:escala/100}}><button type="button" onClick={()=>{if(window.matchMedia('(max-width:639px)').matches)setEvolucaoMobile(true);else setDividirEvolucao(true)}}>Ver evolução completa →</button><button type="button" aria-label="Fechar resumo do leito" onClick={fecharNavegador}>×</button></div>}
+          {!evolucaoMobile&&<NavegacaoResumos area="resumo" escala={escala} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}
+            </div>
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
              
-                         <footer className="p6-evolucao-navegacao shrink-0 space-y-1 border-t bg-card p-1 pb-[max(.25rem,env(safe-area-inset-bottom))]">
-              <nav aria-label="Atalhos na evolução" className="p6-evolucao-atalhos grid grid-cols-2 gap-1 rounded-lg border border-primary/30 p-1">
-               <button type="button" onClick={()=>{fecharNavegador();setPesquisaTopicoAberta(true)}} className="rounded-md bg-primary text-center text-xs font-bold text-primary-foreground">Pesquisar</button>
-               <button type="button" onClick={()=>setEvolucaoMobile(false)} className="rounded-md bg-primary text-center text-xs font-bold text-primary-foreground">Resumo dos leitos</button>
-              </nav>
-              <span className="p6-leitos-legenda">Alt + número do leito · Alt+0: leito 10</span>
-              <nav aria-label="Trocar leito na evolução" className="grid gap-1 rounded-lg border border-primary/30 p-1" style={{gridTemplateColumns:`repeat(${atalhosMoveis.length},minmax(0,1fr))`}}>{atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ver evolução do leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={leitoSelecionado===n} className={`h-9 min-w-0 rounded-md border border-primary/40 text-center font-bold tabular-nums ${leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-card text-primary'}`} onClick={()=>{selecionarResumo(n);setEvolucaoMobile(true)}}>{rotuloLeitoP6(setor,n)}</button>)}</nav>
-             </footer>
+
             </div>,document.body)}
             {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
             </div>
-          {!evolucaoMobile&&leitoSelecionado&&resumo&&<div className="p6-evolucao-atalho-restaurado" style={{zoom:escala/100}}><button type="button" onClick={()=>{if(window.matchMedia('(max-width:639px)').matches)setEvolucaoMobile(true);else setDividirEvolucao(true)}}>Ver evolução completa →</button><button type="button" aria-label="Fechar resumo do leito" onClick={fecharNavegador}>×</button></div>}
-          {!evolucaoMobile&&<NavegacaoResumos area="resumo" escala={escala} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}
+
 
             {antibioticoRenalSelecionado&&resumo&&<AjusteRenalAtbPopup medicamento={antibioticoRenalSelecionado} dados={resumo} pediatria={setor==='Pediatria'} onClose={()=>setAntibioticoRenalSelecionado(null)}/>}
 
