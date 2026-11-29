@@ -4,7 +4,9 @@ import {estruturarPrescricaoImportada,seccionarPrescricao} from '@/lib/seccionar
 import {useState} from 'react'
 import type {ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {lerPrescricaoImportada} from '@/lib/leitor-prescricao-importada'
-import {identificacaoDivergente} from '@/lib/identidade-prontuario'
+import {camposIdentificacaoDivergentes,identificacaoDivergente,camposIdentificacaoProntuario} from '@/lib/identidade-prontuario'
+import {lerPrescricaoHospitalarColada} from '@/lib/prescricao-hospitalar-colada'
+import {ImportarProntuarioP6} from './importar-prontuario-p6'
 import {atualizarPrescricaoManual} from '@/lib/uti'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {aplicarOrdemBundle,reconhecerOrdemBundle,limparOrdensManuaisEspelhadas} from '@/lib/importacao-bundle-prescricao'
@@ -12,9 +14,12 @@ import type {SectionProps} from './types'
 
 export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'>&{onClose:()=>void}){
  const [texto,setTexto]=useState(''),[itens,setItens]=useState<(ItemPrescricaoTexto&{incluir:boolean})[]>([]),[restantes,setRestantes]=useState<string[]>([]),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false)
+ const [leituraHospitalar,setLeituraHospitalar]=useState<{texto:string;trechos:NonNullable<ReturnType<typeof lerPrescricaoHospitalarColada>>;tempoMs:number}|null>(null)
  const ler=()=>{
-  const inicio=performance.now(),leitura=lerPrescricaoImportada(texto)
-  if(identificacaoDivergente(s,leitura.identificacao)){setAviso('A identificação da prescrição diverge do paciente deste leito. Confira o documento antes de importar.');setItens([]);return}
+  const inicio=performance.now(),hospitalar=lerPrescricaoHospitalarColada(texto),leitura=lerPrescricaoImportada(texto)
+  if(hospitalar&&camposIdentificacaoProntuario.some(c=>new Set(hospitalar.filter(x=>x.destino===c).map(x=>x.valor)).size>1)){setAviso('O texto contém identificações diferentes. Cole apenas a prescrição de um paciente.');setItens([]);return}
+  if(identificacaoDivergente(s,leitura.identificacao)){const nomes={nomeCompleto:'Nome',prontuario:'Prontuário',dataNascimento:'Nascimento'};const dif=camposIdentificacaoDivergentes(s,leitura.identificacao).map(k=>nomes[k]+': no leito '+s[k]+' / na prescrição '+leitura.identificacao[k]);setAviso('Confira a identificação antes de importar. '+dif.join(' · '));setItens([]);return}
+  if(hospitalar){setLeituraHospitalar({texto,trechos:hospitalar,tempoMs:performance.now()-inicio});setItens([]);return}
   // Ter múltiplos ATBs atuais é esperado. Apenas a mesma substância repetida
   // na colagem ou a mesma ordem já presente na prescrição é duplicidade.
   const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/\s+/g,' ').trim()
@@ -59,6 +64,7 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   }catch{setAviso('Itens adicionados ao leito; confira a conexão para confirmar o salvamento.')}
   finally{setBusy(false)}
  }
+ if(leituraHospitalar)return <section className="space-y-2"><div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>setLeituraHospitalar(null)}>Voltar à colagem</button><button type="button" className="rounded border px-2 py-1" onClick={onClose}>Fechar importação</button></div><ImportarProntuarioP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} leituraInicial={leituraHospitalar}/></section>
  return <section aria-label="Importar prescrição em texto" className="space-y-2 rounded-md border border-primary p-2">
   <div className="flex items-center justify-between gap-2"><strong>Importar prescrição em texto</strong><button type="button" className="rounded border px-2 py-1" onClick={onClose}>Fechar importação</button></div>
   <textarea aria-label="Colar prescrição hospitalar em texto" value={texto} onChange={e=>{setTexto(e.target.value);setItens([]);setRestantes([]);setAviso('')}} rows={7} className="w-full resize-y rounded border bg-background p-2 text-xs" placeholder="Cole o texto copiado da prescrição: medicamento, posologia, via, frequência, diluição e observações. Pode colar a tabela inteira ou a admissão completa: só serão sugeridos itens da seção de prescrição."/>

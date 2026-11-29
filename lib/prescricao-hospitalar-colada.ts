@@ -30,8 +30,67 @@ function camposMedicamento(r:Linha){
  const quantidade=deslocado?hora:q
  return ['Nome: '+nome,'Apresentação: '+rotulo,'Posologia original: '+pos,'Via: '+viaNormal(via),'Aprazamento: '+aprazamento,'Dispensação (farmácia): '+[quantidade&&'Qtd '+quantidade,dia&&'Dia '+dia,noite&&'Noite '+noite].filter(Boolean).join(' · '),'Diluição: '+diluicao,'Modo de administração: '+obs].join('\n')
 }
+
+// PDF clipboard sometimes serializes cells one beneath another, including
+// the first page's drug rows BEFORE the repeated document header.
+function linhasTextoHospitalar(original:string):Linha[]{
+ const n=norm(original)
+ if(!/\bNOME POSOLOGIA VIA APRAZAMENTO QTD DIA NOITE\b/.test(n)||!/\bPRESCRICAO MEDICA\b/.test(n))return []
+ const linhas=Array.from(original.matchAll(/[^\r\n]+/g),m=>({v:limpar(m[0]),inicio:m.index!,fim:m.index!+m[0].length})).filter(x=>x.v)
+ const out:Linha[]=[]
+ const cab=(med:boolean,i:number)=>out.push({cells:med?['Nome','Posologia','Via','Aprazamento','Qtd','DIA','NOITE']:['Nome','Posologia'],inicio:i,fim:i})
+ const add=(cells:string[],i:number,j:number)=>out.push({cells,inicio:linhas[i].inicio,fim:linhas[j].fim})
+ const texto=(i:number,j:number)=>linhas.slice(i,j+1).map(x=>x.v).join(' ')
+ const cuidado=(v:string)=>/^(?:DIETA\b|OXIGENOTERAPIA\b|CHECAGEM\b|CONTROLE DE\b|CUIDADOS?\b|MONITORIZACAO\b)/.test(norm(v))
+ const meta=(v:string)=>/^(?:PAGINA\s*:|OBSERVACAO DA PRESCRICAO\s*:|PREFEITURA\b|SECRETARIA\b|HPSM\b|CLASSIFICACAO\s*:|AMARELO$|VERMELHO$|VERDE$|AZUL$|PACIENTE\s*:|PRONTUARIO\s*\/|DATA NASC\s*:|HIPOTESE\/DIAGNOSTICO\s*:|COMORBIDADES\s*:|CARTAO SUS\s*:|PRESCRICAO MEDICA\b|CPF\s*:|MEDICAMENTOS\b|TURNO\s*\(FARMACIA\)|.* - MEDICO\b)/.test(norm(v))
+ const pos=/^\d+(?:[.,]\d+)?\s*(?:AMPOLAS?|FRASCOS?(?:[- ]AMPOLA)?|UNIDADES?|COMPRIMIDOS?|CAPSULAS?|BOLSAS?|GOTAS?|SERINGAS?|SACHES?)(?:\s*\(S\))?(?:\s*[-–—].*|\s*)$/i
+ const viaCurta=/^[-–—]?\s*(EV|IV|VO|IM|SC|SL|SNG|SNE|INAL)\b(?:\s+(\d+))?$/i
+ const viaLonga=/^(?:ENDOVENOSA|INTRAVENOSA|ORAL|INTRAMUSCULAR|SUBCUTANEA|SUBLINGUAL|INALATORIA)(?:\s+.*)?$/
+ let modo='med',inicio=-1,ultima=-1
+ cab(true,linhas[0]?.inicio||0)
+ for(let i=0;i<linhas.length;i++){
+  const v=linhas[i].v,k=norm(v)
+  if(/^NOME POSOLOGIA VIA APRAZAMENTO QTD DIA NOITE$/.test(k)){modo='med';inicio=-1;cab(true,linhas[i].inicio);continue}
+  if(/^NOME POSOLOGIA$/.test(k)){modo='cuidado';inicio=-1;cab(false,linhas[i].inicio);continue}
+  if(meta(v)){
+   inicio=-1;modo='fora'
+   const paciente=v.match(/^Paciente\s*:\s*(.+)$/i)
+   if(paciente)add(['Paciente:',paciente[1]],i,i)
+   else if(/^(?:PRONTUARIO\s*\/|DATA NASC\s*:)/.test(k))add([v],i,i)
+   continue
+  }
+  if(modo==='cuidado'){
+   if(!cuidado(v)&&!/^FREQUENCIA\s*:/.test(norm(linhas[i+1]?.v||'')))continue
+   let j=i+1
+   while(j<linhas.length&&!meta(linhas[j].v)&&!/^NOME POSOLOGIA/.test(norm(linhas[j].v))&&!cuidado(linhas[j].v)&&!/^FREQUENCIA\s*:/.test(norm(linhas[j+1]?.v||'')))j++
+   const bloco=texto(i,j-1)
+   add([bloco,''],i,j-1);i=j-1;continue
+  }
+  if(modo!=='med')continue
+  if(inicio<0)inicio=i
+  if(!pos.test(k)||i<=inicio)continue
+  let j=i+1,via='',q='',aprazamento='',fim=-1
+  const partesPos=[v]
+  // Only the short route and pharmacy count can end the source row.
+  for(;j<linhas.length&&j<=i+5;j++){
+   const vj=linhas[j].v,kj=norm(vj),m=viaCurta.exec(kj)
+   if(m){via=m[1];q=m[2]||'';fim=j;break}
+   if(viaLonga.test(kj)){via=vj;continue}
+   if(/^(?:[-–—]\s*)?(?:MANTER VEIA|ACM|SOS|S\/N|CONTINU[OA]|DOSE UNICA|\d+\s*\/\s*\d+\s*H)\.?\s*$/.test(kj)){partesPos.push(vj);continue}
+   break
+  }
+  if(fim<0)continue
+  if(!q&&/^\d+$/.test(linhas[fim+1]?.v||'')){q=linhas[fim+1].v;fim++}
+  const col=texto(inicio,i-1)
+  if(!/\b(?:DILUICAO|OBS)\.?\s*:/.test(norm(col))&&!/\b(?:MG|ML|MCG|UI)\b|%/.test(norm(col))){inicio=fim+1;i=fim;continue}
+  add([col,partesPos.join(' '),via,aprazamento,q,'',''],inicio,fim);ultima=fim;inicio=-1;i=fim
+ }
+ return ultima>=0?out:[]
+}
+
 export function lerPrescricaoHospitalarColada(original:string):TrechoRapido[]|null{
- const linhas=linhasTabela(original)
+ const tabela=linhasTabela(original)
+ const linhas=tabela.some(cabMedic)?tabela:linhasTextoHospitalar(original)
  if(!linhas.some(cabMedic))return null
  const saida:TrechoRapido[]=[],identidades=new Set<string>(),ordens=new Set<string>()
  const add=(destino:string,valor:string,r:{inicio:number;fim:number},extra:Partial<TrechoRapido>={})=>{
@@ -49,6 +108,8 @@ export function lerPrescricaoHospitalarColada(original:string):TrechoRapido[]|nu
    const prox=linhas[i+1]
    if(prox&&/^[\d.\/-]+$/.test(prox.cells[0]||'')&&/\bENTRADA\s*:/i.test(prox.cells.join(' ')))id('prontuario',prox.cells[0],prox)
   }
+  const pront=v.match(/Prontu[aá]rio\s*\/\s*B\.?\s*E\.?\s*:\s*([\d./-]+)/i)
+  if(pront)id('prontuario',pront[1],r)
   const nasc=v.match(/Data\s+nasc(?:imento)?\.?\s*:\s*(\d{2}\/\d{2}\/\d{4})/i)
   if(nasc)id('dataNascimento',dataISO(nasc[1]),r)
   const entrada=v.match(/Entrada\s*:\s*(\d{2}\/\d{2}\/\d{4})/i)
@@ -62,7 +123,7 @@ export function lerPrescricaoHospitalarColada(original:string):TrechoRapido[]|nu
   if(cabMedic(r)){tabela='med';continue}
   if(cabCuidado(r)){tabela='cuidado';continue}
   if(separador(r))continue
-  if(/^(?:MEDICAMENTOS|PACIENTE\s*:|DATA NASC|PRESCRICAO MEDICA)/.test(n)||/^\d[\d./-]*$/.test(n)){tabela='';continue}
+  if(/^(?:MEDICAMENTOS|PACIENTE\s*:|PRONTUARIO\s*\/|DATA NASC|PRESCRICAO MEDICA)/.test(n)||/^\d[\d./-]*$/.test(n)){tabela='';continue}
   // Only rows matching the table schema; never attach document headers to a drug.
   if(tabela==='med'&&r.cells.length>=3&&r.cells[0]&&r.cells[1]&&r.cells[2]){
    const valor=camposMedicamento(r),key=norm(valor)
@@ -72,7 +133,7 @@ export function lerPrescricaoHospitalarColada(original:string):TrechoRapido[]|nu
    add(manutencao?'hidratacaoPrescritaP6':'prescManualP6',valor,r)
   }else if(tabela==='cuidado'&&r.cells.length===2&&r.cells[0]){
    const valor=r.cells.filter(Boolean).join('\n')
-   const encerrado=/\b(?:ATENDIMENTO ENCERRADO|SUSPENS[AO]|CANCELAD[OA]|ENCERRAD[OA])\b/.test(norm(r.cells[1]||''))
+   const encerrado=/\b(?:ATENDIMENTO ENCERRADO|SUSPENS[AO]|CANCELAD[OA]|ENCERRAD[OA])\b/.test(norm(valor))
    // Frequency of a check and PRN oxygen are orders, not observed vital signs.
    add(encerrado?'semDestino':/^DIETA\b/.test(n)?'dietaVia':'prescManualP6',encerrado?valor:/^DIETA\s+ZERO\b/.test(n)?'Zero':valor,r)
   }
