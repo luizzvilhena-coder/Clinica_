@@ -1,4 +1,5 @@
 'use client'
+import {resumoPrescricaoLeitos} from '@/lib/resumo-prescricao-leitos'
 import {painelPrivado} from '@/lib/painel-privado'
 import {ControleZoom} from './controle-zoom'
 import {useZoomSessao} from './use-zoom-sessao'
@@ -29,7 +30,7 @@ import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
 import { Activity, Moon, Sun, X, Search } from 'lucide-react'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
-import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, prescricaoVisualAtual, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
+import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { CondutasEditor } from './condutas-editor'
 import { GuiaPacientes } from './guia-pacientes'
@@ -60,23 +61,6 @@ function navegarLeito(leitos: readonly number[], atual: number, direcao: -1 | 1)
   return direcao === 1
     ? leitos.find(n => n > atual) ?? leitos[0]
     : [...leitos].reverse().find(n => n < atual) ?? leitos.at(-1)!
-}
-const prescricaoCompletaResumo=(s:LeitoState,item:{texto:string;sourceText?:string;index?:number},indice:number)=>{
-  const chave=item.sourceText??String(item.index??indice)
-  const detalhe=item.sourceText?s.prescEditadosDetalhes?.[chave]:s.prescManualDetalhes?.[chave]
-  const base=item.texto.trim().replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'')
-  const normalizar=(valor:string)=>valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR')
-  const baseNormalizado=normalizar(base)
-  const extras:(string|undefined)[]=[
-    detalhe?.dose,
-    detalhe?.quantidade&&`${detalhe.quantidade}${detalhe.apresentacao?' '+detalhe.apresentacao:''}`,
-    detalhe?.via,
-    detalhe?.diluicao&&`Diluição: ${detalhe.diluicao}`,
-    detalhe?.aprazamento&&`Horário: ${detalhe.aprazamento}`,
-    detalhe?.modoAdministracao&&`Modo: ${detalhe.modoAdministracao}`,
-  ]
-  const complemento=extras.map(valor=>valor?.trim()||'').filter(Boolean).filter(valor=>!baseNormalizado.includes(normalizar(valor.replace(/^(?:Diluição|Horário|Modo):\s*/i,''))))
-  return [base,...complemento].filter(Boolean).join(' — ')
 }
 const TOPICOS_COM_PREVIA=['2','3','4','5','6','7','8','9','11','12','13','17','21'] as const
 
@@ -1704,7 +1688,7 @@ export function Painel({ setor }: { setor: string }) {
                   </div>
                 </div><div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar pendências ativas no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'13',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>{setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar prescrição no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'10',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button>
                   <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 text-[10px] lg:text-sm"><b className="uppercase text-primary">Prescrição — resumo</b>{ultimaDataPrescricaoResumoLeitosP6(resumo)&&<span data-p6-resumo-data="prescricao" className="font-bold text-black dark:text-white">{ultimaDataPrescricaoResumoLeitosP6(resumo)}</span>}</div>
-                  {(()=>{const itens=prescricaoVisualAtual(resumo).map((item,indice)=>({texto:item.texto,curto:prescricaoCompletaResumo(resumo,item,indice)})).filter(item=>item.curto);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
+                  {(()=>{const itens=resumoPrescricaoLeitos(resumo);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((item,i)=><li key={i}>{item.curto}{identificarAtbRenal(item.texto)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(item.texto)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
                 </div>}</>}/>
