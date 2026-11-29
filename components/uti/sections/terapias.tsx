@@ -294,7 +294,12 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
       </div>}
 
-      {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div data-p6-frame="none" className="grid grid-cols-2 gap-2 items-start rounded-md border border-blue-500/35 bg-blue-500/5 p-1.5 [&>*]:min-w-0"><div className="p6-suporte-o2-controles col-span-2 min-w-0"><YesNo inline label="Suporte de O2" pending={!s.confirmacoes?.o2} value={s.o2Sim} onChange={(o2Sim) => set({ o2Sim,vmAcoplado:o2Sim?s.vmAcoplado:false,confirmacoes:{...s.confirmacoes,o2:true} } as any)} actions={<Segmented label="Saturação > 94%?" value={s.saturacaoAcima94P6||''} onChange={saturacaoAcima94P6=>set({saturacaoAcima94P6:saturacaoAcima94P6 as 'sim'|'nao'|''})} options={[{value:'',label:'—'},{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]}/>}>
+      {part==="oxigenio"&&<><FotoClinica tipo="ventilador" s={s} set={set} update={update} hoje={hoje}/><div data-p6-frame="none" className="grid grid-cols-2 gap-2 items-start rounded-md border border-blue-500/35 bg-blue-500/5 p-1.5 [&>*]:min-w-0"><div className="p6-suporte-o2-controles col-span-2 min-w-0"><div data-p6-frame="none" className="p6-o2-tres-controles grid grid-cols-3 items-end gap-1.5">
+          <Segmented label="Suporte de O2" pending={!s.confirmacoes?.o2} value={s.o2Sim?'sim':'nao'} onChange={v=>{const o2Sim=v==='sim';set({o2Sim,vmAcoplado:o2Sim?s.vmAcoplado:false,confirmacoes:{...s.confirmacoes,o2:true}} as any)}} options={[{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]}/>
+          <Segmented label="Sat > 94%?" value={s.saturacaoAcima94P6||''} onChange={saturacaoAcima94P6=>set({saturacaoAcima94P6:saturacaoAcima94P6 as 'sim'|'nao'|''})} options={[{value:'',label:'—'},{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]}/>
+          <Field label="Cabeceira"><SelectInput aria-label="Angulação da cabeceira" placeholder="Selecionar" value={s.cabeceiraGraus||''} options={[...new Set(['0','15','30','45','60','90',...(s.cabeceiraGraus?[s.cabeceiraGraus]:[])])].sort((a,b)=>Number(a)-Number(b)).map(v=>({value:v,label:v+'°'}))} onChange={cabeceiraGraus=>update(atual=>({...atual,cabeceiraGraus,cabeceiraElevada:!!cabeceiraGraus&&Number(cabeceiraGraus)>0,confirmacoes:{...atual.confirmacoes,cabeceira:!!cabeceiraGraus}}))}/></Field>
+        </div>
+        {s.o2Sim&&
         <div className="grid grid-cols-2 gap-1.5 items-end [&>*]:min-w-0">
         <div className="p6-o2-interface col-span-2 min-w-0 sm:col-span-1 [&_select]:font-semibold"><Field label="Interface">
           <SelectInput
@@ -312,13 +317,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal' || s.o2Interface === 'tqt' || pediatria && ['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)) && <Field label={s.o2Interface==='tqt'?'Fluxo pela cânula (L/min)':'Fluxo O₂ (L/min)'}><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Fluxo ajustado" /></Field>}
         {pediatria&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)&&<Field label="FiO₂ ajustada no dispositivo (%)"><TextInput type="number" min={21} max={100} step="1" value={s.o2FiO2??''} onChange={(o2FiO2)=>set({o2FiO2})} placeholder="Ex: 40" /></Field>}
         </div>
-      </YesNo>{!s.o2Sim&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={s.o2Interface==='tqt'} onChange={e=>set({o2Interface:e.target.checked?'tqt':'Cateter Nasal',vmAcoplado:false})}/> Traqueostomia</label>}</div>
-      {!bundleAtivo&&<div className="min-w-0 rounded-md border border-border p-2">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-end gap-1">
-          <YesNo label="Cabeceira elevada" pending={!s.confirmacoes?.cabeceira} value={s.cabeceiraElevada ?? false} onChange={(cabeceiraElevada) => set({ cabeceiraElevada, cabeceiraGraus: cabeceiraElevada ? s.cabeceiraGraus : '',confirmacoes:{...s.confirmacoes,cabeceira:true} } as any)} />
-          {s.cabeceiraElevada && <Field label="Inclinação"><SelectInput value={s.cabeceiraGraus ?? ''} onChange={(cabeceiraGraus) => set({ cabeceiraGraus })} options={['15','30','45'].map(v=>({value:v,label:v+'°'}))} /></Field>}
-        </div>
-      </div>}
+      }{!s.o2Sim&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={s.o2Interface==='tqt'} onChange={e=>set({o2Interface:e.target.checked?'tqt':'Cateter Nasal',vmAcoplado:false})}/> Traqueostomia</label>}</div>
       {(s.o2Interface === 'tqt' || s.o2Sim && s.o2Interface === 'iot') && <details className="col-span-2 min-w-0 rounded-md border border-blue-600/40 bg-blue-500/10 p-3">
         <summary className="cursor-pointer text-base font-extrabold"><span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><AirVent className="size-5" aria-hidden="true"/>{s.o2Interface==='tqt'?'Traqueostomia · ventilação opcional':'Ventilação mecânica · parâmetros'}<span className="text-sm font-semibold text-muted-foreground">{(s.o2Interface==='iot'||s.vmAcoplado)&&[s.vmModo,...([['FiO₂',s.vmParametrosP6?.fio2,'%'],['PEEP',s.vmParametrosP6?.peep,'cmH₂O'],['FR',s.vmParametrosP6?.frequencia,'irpm'],['PS',s.vmParametrosP6?.pressaoSuporte,'cmH₂O'],['VC',s.vmParametrosP6?.volumeCorrente,'mL']] as const).filter(([,value])=>value?.trim()).map(([label,value,unit])=>`${label} ${value}${unit==='%'?'%':' '+unit}`)].filter(Boolean).join(' · ')}</span></span></summary>
         <div className="mt-2">

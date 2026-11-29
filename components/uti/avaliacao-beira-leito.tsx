@@ -70,7 +70,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
   return <div aria-label="Suportes intensivos" className="mb-2 p-1">
     <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
       <CardSuporte id={2} numero={numero} onAbrir={onAbrir} titulo="Suporte de O₂ e ventilatório" icone={<Wind size={18}/>} 
-        previa={<>{s.confirmacoes?.o2||s.o2Sim||s.o2Interface==='tqt'?previaSuporteVentilatorio(s)||'Não informado':'Não confirmado'}{s.saturacaoAcima94P6&&' · Sat > 94%: '+(s.saturacaoAcima94P6==='sim'?'Sim':'Não')}</>}
+        previa={<>{s.confirmacoes?.o2||s.o2Sim||s.o2Interface==='tqt'?previaSuporteVentilatorio(s)||'Não informado':'Não confirmado'}{s.saturacaoAcima94P6&&' · Sat > 94%: '+(s.saturacaoAcima94P6==='sim'?'Sim':'Não')}{s.cabeceiraGraus&&' · Cabeceira '+s.cabeceiraGraus+'°'}</>}
         rapido={s.o2Sim&&['Cateter Nasal','MNR','tqt'].includes(s.o2Interface)&&
           <VazaoRapida nome="Fluxo de O₂" unidade="L/min" valor={s.o2Litros||''}
             confirmar={o2Litros=>update(atual=>({...atual,o2Litros}))}/>}>

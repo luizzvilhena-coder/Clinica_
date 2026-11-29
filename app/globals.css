@@ -3025,3 +3025,10 @@ html body .p6-aviso-glicemia-leito :is(span,strong){color:#78350f!important;font
 .p6-resumo-popup .p6-resumo-coluna-com-atalhos .p6-resumos-leitos>button{min-width:0!important;width:100%!important;max-width:100%;padding-inline:0!important;font-size:clamp(10px,1.6vw,20px)!important}
 .p6-resumo-popup .p6-resumo-coluna-com-atalhos .p6-resumos-acoes>button{min-width:0!important;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:767px){.p6-resumo-popup .p6-resumo-workspace{overflow:hidden!important}.p6-resumo-popup .p6-resumo-coluna-com-atalhos{flex:1 1 0}}
+
+/* Três controles clínicos lado a lado, com botões compactos no espaço do card. */
+html body .p6-o2-tres-controles{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+html body .p6-o2-tres-controles [role="radiogroup"]>div{width:100%;min-width:0;padding:2px!important;gap:1px}
+html body .p6-o2-tres-controles [role="radio"]{flex:1 1 0;min-width:0!important;padding-inline:2px!important;white-space:nowrap;height:32px!important;line-height:1.1!important}
+html body .p6-o2-tres-controles select{height:38px!important;min-height:38px!important;padding-inline:3px!important;width:100%}
+html body .p6-o2-tres-controles .p6-field-label{overflow-wrap:anywhere;font-size:clamp(10px,1.2vw,14px)!important}
