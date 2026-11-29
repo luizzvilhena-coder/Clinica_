@@ -1,5 +1,6 @@
 'use client'
 
+import {createPortal} from 'react-dom'
 import {useEffect,useState} from 'react'
 import {calcTfg,type LeitoState} from '@/lib/uti'
 
@@ -117,7 +118,7 @@ function pertence(faixa:Faixa,clcr:number){
  const maximo=faixa.max===undefined||(faixa.maxExclusivo?clcr<faixa.max:clcr<=faixa.max)
  return minimo&&maximo
 }
-export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose}:{medicamento:string;dados:LeitoState;pediatria?:boolean;onClose:()=>void}){
+export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=false}:{medicamento:string;dados:LeitoState;pediatria?:boolean;onClose:()=>void;fixo?:boolean}){
  const codigo=identificarAtbRenal(medicamento)||''
  const referencia=TABELAS[codigo]
  const [indice,setIndice]=useState(0)
@@ -137,14 +138,14 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose}:{medic
   document.addEventListener('keydown',esc,true)
   return ()=>document.removeEventListener('keydown',esc,true)
  },[onClose])
- return <div className="absolute inset-0 z-[11000] flex items-center justify-center bg-black/55 p-2 sm:p-4" onClick={e=>{e.stopPropagation();onClose()}}>
+ const popup=<div className={(fixo?'fixed':'absolute')+" inset-0 z-[15000] flex items-center justify-center bg-black/55 p-2 sm:p-4"} onClick={e=>{e.stopPropagation();onClose()}}>
   <section role="dialog" aria-modal="true" aria-label="Consulta de ajuste renal do antibiótico" onClick={e=>e.stopPropagation()} className="flex max-h-[88%] w-full max-w-2xl flex-col overflow-hidden rounded-xl border-2 border-primary/30 bg-card text-foreground shadow-2xl">
    <header className="flex shrink-0 items-start justify-between gap-2 border-b p-3">
     <div className="min-w-0"><h2 className="text-sm font-bold">Ajuste renal · {referencia?.nome||codigo||'Antimicrobiano'}</h2>
      <p className="mt-1 break-words text-[11px] text-muted-foreground">{medicamento}</p></div>
     <button type="button" onClick={onClose} aria-label="Fechar consulta renal" className="rounded-md border px-3 py-1.5 text-sm font-bold">×</button>
    </header>
-   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-xs">
+   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs">
     <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
      <p className="font-bold">ClCr Cockcroft–Gault: {calculado?clearance!.toFixed(1)+' mL/min':'não disponível para enquadramento'}</p>
      <p className="mt-1 text-[11px] text-muted-foreground">{crianca?'Pediatria: não aplicar tabelas adultas nem Cockcroft–Gault.':dialise?'Diálise/Terapia renal substitutiva registrada: usar protocolo específico do método.':!sexoConhecido?'Sexo não informado para Cockcroft–Gault; confira identificação.':!calculado?'Informe idade, peso e creatinina recente; a tabela completa permanece disponível.':'Estimativa para referência, não substitui avaliação clínica nem verificação de estabilidade renal.'}</p>
@@ -179,4 +180,5 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose}:{medic
    </div>
   </section>
  </div>
+ return fixo&&typeof document!=='undefined'?createPortal(popup,document.body):popup
 }
