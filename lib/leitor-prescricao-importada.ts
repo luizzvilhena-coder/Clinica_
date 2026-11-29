@@ -1,3 +1,4 @@
+import {lerCamposOrdemHospitalar} from './prescricao-hospitalar-colada'
 import {lerAdmissaoRapida} from './admissao-rapida'
 import {lerPrescricaoTexto,type LeituraPrescricaoTexto} from './importar-prescricao-texto'
 import {lerCelulasPlanilha} from './celulas-planilha'
@@ -54,6 +55,10 @@ function preencherIdentidade(leitura:LeituraPrescricaoTexto,campos:ReturnType<ty
 export function lerPrescricaoImportada(texto:string):LeituraPrescricaoTexto{
  const grade=lerCelulasPlanilha(texto)
  const campos=lerAdmissaoRapida(texto)
+ if(campos.some(c=>c.origem==='prescricao-hospitalar')){
+  const itens=campos.filter(c=>['prescManualP6','hidratacaoPrescritaP6','dietaVia','condutasP6'].includes(c.destino)).map((c,i)=>{const d=lerCamposOrdemHospitalar(c.valor),v=c.destino==='dietaVia'?'DIETA '+c.valor:c.valor;return {id:'hospitalar-'+i,texto:v,original:c.evidencia,nome:d?.nome||v,via:d?.via||'',frequencia:d?.aprazamento||'',quantidade:'',diluicao:d?.diluicao||'',observacoes:d?.modoAdministracao||'',duplicada:false,revisar:false}})
+  return preencherIdentidade({itens,naoClassificados:campos.filter(c=>c.destino==='semDestino').map(c=>c.evidencia),identificacao:{}},campos)
+ }
  if(grade){
   if(campos.some(c=>c.origem==='planilha'&&c.destino==='nomeCompleto')){
    const ordens=campos.filter(c=>c.destino==='prescManualP6'||c.destino==='dietaVia').map(c=>c.destino==='dietaVia'?'DIETA '+c.valor:c.valor)

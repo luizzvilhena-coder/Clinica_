@@ -1,4 +1,5 @@
 'use client'
+import {lerCamposOrdemHospitalar,adicionarOrdemHospitalar} from '@/lib/prescricao-hospitalar-colada'
 import {estruturarPrescricaoImportada,seccionarPrescricao} from '@/lib/seccionar-prescricao'
 import {useState} from 'react'
 import type {ItemPrescricaoTexto} from '@/lib/importar-prescricao-texto'
@@ -37,17 +38,18 @@ export function ImportacaoPrescricaoTexto({s,update,confirmarSalvamento,onClose}
   const manuais=selecionados.filter(x=>!['dieta','hidratacao'].includes(reconhecerOrdemBundle(x.texto)?.tipo||'')).map(x=>x.texto)
   update(old=>{
    let estado=old
-   for(const item of selecionados)estado=aplicarOrdemBundle(estado,item.texto).estado
+   for(const item of selecionados)if(!lerCamposOrdemHospitalar(item.texto))estado=aplicarOrdemBundle(estado,item.texto).estado
    estado=limparOrdensManuaisEspelhadas(estado,selecionados.map(x=>x.texto))
    const lista=estado.prescManual.filter(x=>x.trim())
-   for(const item of manuais){
+   for(const item of manuais.filter(x=>!lerCamposOrdemHospitalar(x))){
     const tipo=reconhecerOrdemBundle(item)
     const index=tipo?.tipo==='atb'?lista.findIndex(x=>{const atual=reconhecerOrdemBundle(x);return atual?.tipo==='atb'&&atual.nome===tipo.nome}):-1
     if(index>=0)lista[index]=item
     else if(!lista.some(x=>x.toLocaleUpperCase('pt-BR').trim()===item.toLocaleUpperCase('pt-BR').trim()))lista.push(item)
    }
    estado=aplicarProfilaxiasPrescritas(atualizarPrescricaoManual(estado,[...lista,'']),manuais)
-   estado=estruturarPrescricaoImportada(estado,manuais)
+   estado=estruturarPrescricaoImportada(estado,manuais.filter(x=>!lerCamposOrdemHospitalar(x)))
+   for(const item of manuais.filter(x=>lerCamposOrdemHospitalar(x)))estado=adicionarOrdemHospitalar(estado,item)
    return {...estado,importacoesOriginaisP6:[...(old.importacoesOriginaisP6||[]),{id,importadoEm,texto}]}
   })
   try{

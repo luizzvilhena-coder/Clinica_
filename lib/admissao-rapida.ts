@@ -1,3 +1,4 @@
+import {lerPrescricaoHospitalarColada} from './prescricao-hospitalar-colada'
 import { normalizarColagemClinica } from './normalizar-colagem-clinica'
 import { lerGasometria, separarGasometrias } from './gasometria'
 import { lerCadastroLocal } from './cadastro-local'
@@ -170,6 +171,8 @@ function localAdmissao(titulo:string) {
   return ({sv:'Sala Vermelha',sa:'Sala Amarela',ps:'Pronto-socorro',uti:'UTI',cti:'CTI',hospitalar:'Hospitalar',setor:'Setor'} as Record<string,string>)[norm(nome)]||nome
 }
 export function lerAdmissaoRapida(original:string,ano=new Date().getFullYear()):TrechoRapido[]{
+ const hospitalar=lerPrescricaoHospitalarColada(original)
+ if(hospitalar)return hospitalar
  const planilha=lerPlanilhaClinica(original,ano)
  if(planilha)return planilha
  const limpo=normalizarColagemClinica(original)

@@ -1,8 +1,10 @@
+import {detalhesOrdemHospitalar} from './prescricao-hospitalar-colada'
 import {apresentacoesParaMedicamento} from './medication-presentations'
 import type {LeitoState} from './uti'
 const formas:[RegExp,string][]=[[/\bfrasco[ -]?ampola\b/i,'Frasco-ampola'],[/\b(?:ampolas?|amp\.?)\b/i,'Ampola'],[/\b(?:comprimidos?|comp\.?|cpr?\.?)\b/i,'Comprimido'],[/\bc[áa]psulas?\b/i,'Cápsula'],[/\bfrascos?\b/i,'Frasco'],[/\bseringas?\b/i,'Seringa'],[/\bbolsas?\b/i,'Bolsa'],[/\bgotas?\b/i,'Gotas'],[/\bsach[eê]s?\b/i,'Sachê'],[/\bbisnagas?\b/i,'Bisnaga']]
 export const unidadeApresentacao=(s:string)=>formas.find(([re])=>re.test(s))?.[1]||''
 export function seccionarPrescricao(original:string){
+ const hospitalar=detalhesOrdemHospitalar(original);if(hospitalar)return hospitalar
  let resto=original.trim().replace(/^\s*\d+[.)]\s*/,'')
  const viaMatch=resto.match(/\b(?:EV|IV|VO|IM|SC|SL|SNG|SNE|INAL|INTRAVENOSA|ENDOVENOSA|SUBCUT[ÂA]NEA|ORAL)\b/i)
  const viaRaw=viaMatch?.[0].toUpperCase()||'',via=({IV:'EV',INTRAVENOSA:'EV',ENDOVENOSA:'EV','SUBCUTÂNEA':'SC',SUBCUTANEA:'SC',ORAL:'VO'} as Record<string,string>)[viaRaw]||viaRaw

@@ -15,6 +15,9 @@ import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {aplicarOrdemBundle,reconhecerOrdemBundle,limparOrdensManuaisEspelhadas} from '@/lib/importacao-bundle-prescricao'
+import {adicionarOrdemHospitalar,lerCamposOrdemHospitalar,manutencaoHospitalar} from '@/lib/prescricao-hospitalar-colada'
+import {atualizarDietaHidratacao,linhasDietaHidratacao} from '@/lib/dieta-hidratacao'
+import {seccionarPrescricao} from '@/lib/seccionar-prescricao'
 import {lerPrescricaoTexto} from '@/lib/importar-prescricao-texto'
 import {prepararAtualizacaoImportacao,type ModoAtualizacaoImportacao} from '@/lib/atualizacao-importacao'
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
@@ -98,6 +101,7 @@ const DESTINOS = [
   ['dietaVazao','Vazão da dieta'],
   ['hidroVia','Via da hidratação'],
   ['hidroSol','Solução de hidratação'],
+  ['hidratacaoPrescritaP6','Hidratação — solução e vazão prescritas'],
   ['fc','Frequência cardíaca'],
   ['pa','Pressão arterial'],
   ['fr','Frequência respiratória'],
@@ -131,7 +135,7 @@ const BLOCOS = [
   ['Drogas vasoativas', ['vasoativoP6','dvaSituacaoP6']],
   ['Sedação', ['sedativoP6','sedacaoSituacaoP6']],
   ['Dispositivos', ['dispositivoAtivoP6','dispositivoRetiradoP6']],
-  ['Dieta e profilaxias', ['dietaVia','dietaTipo','dietaVazao','tevTxt','lamgTxt']],
+  ['Dieta e profilaxias', ['dietaVia','dietaTipo','dietaVazao','hidratacaoPrescritaP6','tevTxt','lamgTxt']],
   ['Antibióticos', ['atbAtualP6','atbPrevioP6']],
   ['Prescrição', ['prescManualP6']],
   ['Problemas ativos', ['problemasAtivosP6']],
@@ -309,7 +313,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
   }
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?(row.origem==='evolucao-gerada'?row.valor.trim():formatarTextoImportado(row.valor)):row.valor.trim(), date=isoDate(row.data)||(['leitura-rapida','planilha'].includes(row.origem||'')?'':textDate(value))
+    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?(row.origem==='evolucao-gerada'?row.valor.trim():formatarTextoImportado(row.valor)):row.valor.trim(), date=isoDate(row.data)||(['leitura-rapida','planilha','prescricao-hospitalar'].includes(row.origem||'')?'':textDate(value))
     if (key==='admissaoImportadaP6') {
       const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
       const local=row.local?.trim()||'Admissão'
@@ -436,7 +440,17 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
       }else next.avaliacoesEspecialistasP6=[...atuais,{id:novoId(),especialidade,data:date,conduta,solicitacao:'',origem:'importacao-prontuario',importacaoId}]
       continue
     }
+    if(key==='hidratacaoPrescritaP6'){
+      const h=manutencaoHospitalar(value);if(!h)throw Error('Selecione uma solução de manutenção com vazão explícita, ou destine o item à Prescrição.')
+      const ambas=next.hidroVia==='oral_gavagem'||next.hidroVia==='ambas'
+      const patch=ambas?{hidroVia:'ambas' as const,hidroVenosaSol:h.solucao,hidroVenosaMlH:h.vazao,hidroVenosaDoseMl:'',hidroVenosaIntervaloMin:'',hidroOralSol:next.hidroOralSol||next.hidroSol,hidroOralDoseMl:next.hidroOralDoseMl||next.hidroDoseMl,hidroOralIntervaloH:next.hidroOralIntervaloH||next.hidroIntervaloH}:{hidroVia:'venosa' as const,hidroSol:h.solucao,hidroMlH:h.vazao,hidroVenosaDoseUnicaMl:'',hidroVenosaIntervaloUnicoMin:''}
+      Object.assign(next,atualizarDietaHidratacao(next,patch))
+      const auto=linhasDietaHidratacao(next).find(x=>/^Hidratação Venosa:/.test(x));if(auto){next.prescEditados={...next.prescEditados,[auto]:value};next.prescEditadosDetalhes={...next.prescEditadosDetalhes,[auto]:seccionarPrescricao(value).detalhes}}
+      continue
+    }
     if (key==='prescManualP6') {
+      if(row.origem==='prescricao-hospitalar'&&lerCamposOrdemHospitalar(value)){Object.assign(next,adicionarOrdemHospitalar(next,value));continue}
+      if(row.origem==='prescricao-hospitalar'){const lista=[...(next.prescManual||[])];if(!lista.some(x=>norm(x)===norm(value))){const livre=lista.findIndex(x=>!x.trim());if(livre<0)lista.push(value,'');else{lista[livre]=value;if(livre===lista.length-1)lista.push('')}}next.prescManual=lista;continue}
       const leituraOrdem=lerPrescricaoTexto(value)
       const items=row.origem==='planilha'||leituraOrdem.itens.length<=1?[value]:leituraOrdem.itens.map(x=>x.original)
       const manuais:string[]=[]
@@ -499,7 +513,7 @@ function sugestoesLocais(trechos:TrechoRapido[]):Candidate[] {
     campo:labels[trecho.destino],
     confianca:trecho.destino==='semDestino'?'baixa':'alta',
     incluir:trecho.destino!=='semDestino',
-    modo:'substituir',
+    modo:trecho.origem==='prescricao-hospitalar'&&['prescManualP6','condutasP6'].includes(trecho.destino)?'acrescentar':'substituir',
     origem:trecho.origem||'leitura-rapida',
   }))
 }
@@ -508,7 +522,7 @@ function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
   const restantes=trechos.filter(trecho=>trecho.destino==='semDestino').length
   const ms=tempoMs.toLocaleString('pt-BR',{maximumFractionDigits:1})
   const revisao=restantes?' Trechos sem destino para revisão: '+restantes+'.':''
-  return (trechos.some(t=>t.origem==='planilha')?'Formato de planilha reconhecido. ':'')+'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
+  return (trechos.some(t=>t.origem==='prescricao-hospitalar')?'Prescrição hospitalar reconhecida. Confira cada destino; cuidados encerrados ficam sem destino. ':trechos.some(t=>t.origem==='planilha')?'Formato de planilha reconhecido. ':'')+'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
 }
 
 export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>}) {
@@ -869,7 +883,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }
     const inicioLeitura=performance.now()
     const trechos=lerAdmissaoRapida(texto)
-    if(trechos.some(trecho=>trecho.destino!=='semDestino')&&!forcarIA){
+    if(trechos.some(trecho=>trecho.destino!=='semDestino')&&(!forcarIA||trechos.some(t=>t.origem==='prescricao-hospitalar'))){
       setRows(sugestoesLocais(trechos))
       mudarAba('trechos')
       setAviso(avisoLeitura({texto,trechos,tempoMs:performance.now()-inicioLeitura}))
