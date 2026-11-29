@@ -3,12 +3,76 @@ import {useEffect,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {CAMPOS_PHM,MARCAS_PHM} from '@/lib/phm-campos'
 import {carregarPdfPhm,chavePacientePhm,dadosAutomaticosPhm} from '@/lib/phm-pdf'
+import {ControleZoom} from './controle-zoom'
+import './phm-documento.css'
+
 type Props={s:LeitoState;numero:number;hoje:string;profissional:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;onClose:()=>void}
+const familias:Record<string,string>={montserrat:'PhmMontserrat',lexend:'PhmLexend','roboto-mono':'PhmRobotoMono'}
+const fonteCampo=(nome:string)=>familias[nome.replace(/-(regular|bold)$/,'')]
+
 export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
- const chave=chavePacientePhm(s),[manual,setManual]=useState<Record<string,string>>(()=>s.phmP6?.pacienteChave===chave?s.phmP6.campos:{}),[aviso,setAviso]=useState(''),[gerando,setGerando]=useState(false),[url,setUrl]=useState('')
- useEffect(()=>()=>{if(url)URL.revokeObjectURL(url)},[url])
- const campos={...dadosAutomaticosPhm(s,numero,hoje,profissional),...manual},lista=[...new Map(CAMPOS_PHM.map(f=>[f.key,f])).values()]
- const salvar=()=>{update(prev=>chavePacientePhm(prev)===chave?{...prev,phmP6:{pacienteChave:chave,campos:{...manual}}}:prev);setAviso('Rascunho atualizado no prontuário.')}
+ const chave=chavePacientePhm(s)
+ const [manual,setManual]=useState<Record<string,string>>(()=>s.phmP6?.pacienteChave===chave?s.phmP6.campos:{})
+ const [aviso,setAviso]=useState(''),[gerando,setGerando]=useState(false)
+ const [pagina,setPagina]=useState(0),[zoom,setZoom]=useState(100),[agora,setAgora]=useState(()=>new Date())
+ const [fontesProntas,setFontesProntas]=useState(false)
+ useEffect(()=>{const id=window.setInterval(()=>setAgora(new Date()),30_000);return()=>window.clearInterval(id)},[])
+ useEffect(()=>{let ativo=true;document.fonts.ready.then(()=>{if(ativo)setFontesProntas(true)});return()=>{ativo=false}},[])
+ const campos={...dadosAutomaticosPhm(s,numero,hoje,profissional,agora),...manual}
+ if(!campos.caraterResumo)campos.caraterResumo=[['naoUrgente','NÃO URG'],['urgente','URG'],['extrema','EXT URG'],['programadaUrgente','PROG URG'],['programadaEletiva','PROG ELET']].filter(([k])=>campos[k]==='sim').map(([,v])=>v).join(' / ')
+ const lista=[...new Map(CAMPOS_PHM.map(f=>[f.key,f])).values()],escala=zoom/100
+ const salvar=(rascunho=manual)=>{update(prev=>chavePacientePhm(prev)===chave?{...prev,phmP6:{pacienteChave:chave,campos:{...rascunho}}}:prev);setAviso('Rascunho atualizado no prontuário.')}
  const alterar=(k:string,v:string)=>{setManual(p=>({...p,[k]:v}));setAviso('')}
- return <div className="mt-3 space-y-3 rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><b className="text-sm">PHM — solicitação de procedimentos e produtos hemoterápicos</b><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div><p className="text-xs">PDF original HPSM, duas páginas A4 em paisagem. Dados disponíveis preenchidos automaticamente; pedidos, justificativa e marcações são editáveis. Assinaturas e consentimento permanecem para preenchimento próprio.</p><div className="grid grid-cols-2 gap-2">{lista.map(f=><label key={f.key} className={'flex min-w-0 flex-col gap-1 text-xs '+(f.multi?'col-span-2':'')}>{f.label}{f.multi?<textarea className="rounded border bg-background p-2" rows={2} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input className="h-9 min-w-0 rounded border bg-background px-2" value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}</div><fieldset className="grid grid-cols-2 gap-2 rounded border p-2 text-xs"><legend>Marcações do pedido</legend>{MARCAS_PHM.map(m=><label key={m.key} className="flex items-center gap-2"><input type="checkbox" checked={manual[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')}/>{m.label}</label>)}</fieldset><div className="flex flex-wrap gap-2"><button type="button" onClick={salvar} className="rounded border px-3 py-2 text-xs font-bold">Salvar rascunho</button><button type="button" disabled={gerando} className="rounded bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={async()=>{setGerando(true);setAviso('');try{const bytes=await carregarPdfPhm(campos);setUrl(URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'})));salvar()}catch(e){setAviso(e instanceof Error?e.message:'Não foi possível gerar o PDF.')}finally{setGerando(false)}}}>{gerando?'Gerando…':'Gerar / visualizar PHM'}</button>{url&&<a href={url} target="_blank" rel="noopener" className="rounded border px-3 py-2 text-xs font-bold">Abrir PDF para imprimir</a>}</div>{aviso&&<p role="status" className="text-xs">{aviso}</p>}{url&&<iframe title="Pré-visualização do PHM" src={url} className="h-[70dvh] w-full rounded border"/>}</div>
+ const gerar=async()=>{
+  const visualizacao=window.open('','_blank')
+  if(!visualizacao){setAviso('Permita abrir uma nova aba para visualizar o documento.');return}
+  visualizacao.opener=null
+  setGerando(true);setAviso('')
+  try{
+   const pedido={...dadosAutomaticosPhm(s,numero,hoje,profissional),...manual}
+   const bytes=await carregarPdfPhm(pedido)
+   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}))
+   visualizacao.location.href=url
+   window.setTimeout(()=>URL.revokeObjectURL(url),60_000)
+   const rascunho={...manual,hora:pedido.hora};setManual(rascunho);salvar(rascunho)
+   setAviso('Documento aberto em nova aba. Imprima ou salve somente se precisar.')
+  }catch(e){visualizacao.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o PDF.')}
+  finally{setGerando(false)}
+ }
+ const tamanhoCampo=(f:typeof CAMPOS_PHM[number],texto:string)=>{
+  if(f.multi||!texto||!fontesProntas)return f.size
+  const contexto=document.createElement('canvas').getContext('2d')
+  if(!contexto)return f.size
+  contexto.font=`${f.font.endsWith('-bold')?'700':'400'} 100px ${fonteCampo(f.font)}`
+  return Math.max(3,Math.min(f.size,(f.w-2)*100/Math.max(1,contexto.measureText(texto.toLocaleUpperCase('pt-BR')).width)))
+ }
+ return <div className="mt-3 rounded-lg border border-primary/30 p-3">
+  <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div>
+  <p className="mt-1 text-sm text-muted-foreground">Dados do paciente, data e hora aparecem automaticamente. Edite nos campos ao lado ou diretamente no documento. As duas páginas ficam sincronizadas.</p>
+  <div className="mt-3 grid min-w-0 gap-3 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+   <div className="min-w-0">
+    <details open className="rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Dados do pedido</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+     {lista.map(f=><label key={f.key} className={'flex min-w-0 flex-col gap-1 text-sm font-semibold '+(f.multi?'sm:col-span-2':'')}>{f.label}{f.multi?<textarea className="rounded-md border bg-background px-2 py-2 text-base" rows={3} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input className="w-full min-w-0 rounded-md border bg-background px-2 py-2 text-base" value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}
+    </div></details>
+    <details className="mt-2 rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Marcações do pedido</summary><div className="mt-2 grid gap-2 text-sm">{MARCAS_PHM.map(m=><label key={m.key} className="flex items-center gap-2"><input type="checkbox" checked={campos[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')}/>{m.label}</label>)}</div></details>
+   </div>
+   <section className="min-w-0 space-y-2" aria-label="Documento original editável">
+    <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
+    <nav className="flex gap-2" aria-label="Páginas do formulário">{[0,1].map(p=><button key={p} type="button" aria-pressed={pagina===p} className={'rounded-md border px-3 py-1.5 text-sm '+(pagina===p?'bg-primary text-primary-foreground':'')} onClick={()=>setPagina(p)}>Página {p+1}</button>)}</nav>
+    <div className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
+     <div className="p6-phm-documento relative shrink-0 bg-white text-black shadow" style={{width:842*escala,height:595*escala}}>
+      <img src={'/modelos/phm-original-'+(pagina+1)+'.png'} alt={'PHM — modelo original, página '+(pagina+1)} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
+      {CAMPOS_PHM.filter(f=>f.page===pagina).map(f=>{
+       const Controle=f.multi?'textarea':'input',texto=campos[f.key]||'',pontos=tamanhoCampo(f,texto)
+       return <Controle key={f.key+'_'+f.page} aria-label={f.label+' no documento'} title={f.label} value={texto} onChange={e=>alterar(f.key,e.target.value)} className="p6-phm-campo" ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el)for(const [k,v] of Object.entries({left:f.x*escala+'px',top:f.y*escala+'px',width:f.w*escala+'px',height:f.h*escala+'px','font-family':fonteCampo(f.font),'font-size':pontos*escala+'px','font-weight':f.font.endsWith('-bold')?'700':'400',color:'#'+f.color.toString(16).padStart(6,'0'),padding:'0 '+escala+'px'}))el.style.setProperty(k,v,'important')}}/>
+      })}
+      {pagina===0&&MARCAS_PHM.map(m=><input key={m.key} type="checkbox" aria-label={m.label+' no documento'} title={m.label} checked={campos[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')} className="p6-phm-marcacao" ref={el=>{if(el)for(const [k,v] of Object.entries({left:(m.x+1.5)*escala+'px',top:(m.y+1.5)*escala+'px',width:(m.w-3)*escala+'px',height:(m.h-3)*escala+'px'}))el.style.setProperty(k,v,'important')}}/>)}
+     </div>
+    </div>
+    <p className="text-xs text-muted-foreground">O PDF mantém as duas páginas do modelo original e continua editável.</p>
+   </section>
+  </div>
+  <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>salvar()} className="rounded-md border px-4 py-2 text-sm font-bold">Salvar rascunho</button><button type="button" disabled={gerando} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void gerar()}>{gerando?'Gerando…':'Gerar PDF editável'}</button></div>
+  {aviso&&<p role="status" className="mt-2 text-xs">{aviso}</p>}
+ </div>
 }
