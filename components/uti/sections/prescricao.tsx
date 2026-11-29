@@ -41,7 +41,7 @@ export function NumberedList({
 }
 
 
-const limparCondicionais=(s:string)=>s.replace(/\b(?:ACM|SOS|S\/?N|SE NECESS[ÁA]RIO|A CRIT[ÉE]RIO M[ÉE]DICO)\b/gi,'').replace(/\s{2,}/g,' ').trim()
+const limparCondicionais=(s:string)=>s.replace(/\b(?:ACM|SOS|S\/?N|SE NECESS[ÁA]RIO|A CRIT[ÉE]RIO M[ÉE]DICO)\b/gi,'').replace(/[^\S\r\n]{2,}/g,' ').trim()
 // Exibe um resumo limpo sem mexer nos valores editáveis dos tópicos azuis.
 // Dose, via e intervalo continuam visíveis; concentração e vazão ficam nos campos clínicos.
 const resumoExibicaoPrescricao=(valor:string)=>{
@@ -208,7 +208,7 @@ const VIA_SIGLA: Record<string,string> = {
 
 function PreviaDetalhesPrescricao({detalhe}:{detalhe:ResumoDetalhe}){
  const dados=[detalhe.dose,detalhe.quantidade?`QTD. ${detalhe.quantidade} ${detalhe.unidade||''}`:'',detalhe.apresentacao,detalhe.aprazamento,VIA_SIGLA[detalhe.via||'']||detalhe.via,detalhe.diluicao,detalhe.modoAdministracao].filter(Boolean)
- return dados.length?<p data-prescricao-detalhes="true" className="mt-0.5 w-full break-words text-[10px] leading-snug uppercase text-slate-700 dark:text-slate-200">{dados.join(' · ').toLocaleUpperCase('pt-BR')}</p>:null
+ return dados.length?<p data-prescricao-detalhes="true" className="mt-0.5 w-full whitespace-pre-wrap break-words text-[10px] leading-snug uppercase text-slate-700 dark:text-slate-200">{dados.join(' · ').toLocaleUpperCase('pt-BR')}</p>:null
 }
 function CompactoDetalhesPrescricao({detalhe,onChange,medicamento='',flags,onFlags,onConfirm}:{detalhe:ResumoDetalhe;onChange:(campo:ResumoCampo,valor:string)=>void;medicamento?:string;flags?:{sos?:boolean;acm?:boolean};onFlags?:(tipo:'sos'|'acm',valor:boolean)=>void;onConfirm?:()=>void}){
  const via=VIA_SIGLA[detalhe.via||'']||detalhe.via||''
@@ -220,7 +220,7 @@ function CompactoDetalhesPrescricao({detalhe,onChange,medicamento='',flags,onFla
   <label className="flex w-20 flex-col font-semibold">Via<select aria-label="Via" className={campo} value={via} onChange={e=>onChange('via',e.target.value)}>{VIAS_RESUMO.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
   {onFlags&&<div className="flex h-7 items-center gap-2">{(['sos','acm'] as const).map(k=><label key={k} className="flex items-center gap-1"><input type="checkbox" aria-label={k.toUpperCase()} checked={!!flags?.[k]} onChange={e=>onFlags(k,e.target.checked)}/>{k.toUpperCase()}</label>)}</div>}
   <div className="w-full"><EscolherApresentacao medicamento={medicamento} valor={detalhe.apresentacao||''} onChange={v=>onChange('apresentacao',v)} indice={0}/></div>
-  <div className="flex w-full items-end gap-2"><label className="flex min-w-0 flex-1 flex-col font-semibold">MODO DE ADMINISTRAÇÃO<input aria-label="Modo de administração" className={campo} value={[detalhe.diluicao,detalhe.modoAdministracao].filter(Boolean).join(' — ')} onChange={e=>onChange('diluicao',e.target.value)} placeholder="DILUIÇÃO, VELOCIDADE E DEMAIS ORIENTAÇÕES"/></label>{onConfirm&&<button type="button" aria-label="Confirmar e fechar edição da medicação" title="Confirmar e fechar edição" className="h-7 shrink-0 rounded border border-primary bg-primary px-3 font-bold text-primary-foreground" onClick={onConfirm}>✓</button>}</div>
+  <div className="flex w-full items-end gap-2"><label className="flex min-w-0 flex-1 flex-col font-semibold">MODO DE ADMINISTRAÇÃO<textarea rows={1} aria-label="Modo de administração" className={campo+' h-auto min-h-7 resize-y whitespace-pre-wrap'} value={[detalhe.diluicao,detalhe.modoAdministracao].filter(Boolean).join(' — ')} onChange={e=>onChange('diluicao',e.target.value)} placeholder="DILUIÇÃO, VELOCIDADE E DEMAIS ORIENTAÇÕES"/></label>{onConfirm&&<button type="button" aria-label="Confirmar e fechar edição da medicação" title="Confirmar e fechar edição" className="h-7 shrink-0 rounded border border-primary bg-primary px-3 font-bold text-primary-foreground" onClick={onConfirm}>✓</button>}</div>
 
   {detalhe.textoOriginal&&<p className="w-full text-muted-foreground">Posologia importada: {detalhe.dose||'não identificada'}. <span>{detalhe.revisaoImportacao}</span></p>}
  </div>
@@ -274,7 +274,7 @@ export function PrescricaoResumo({ s, update, confirmarSalvamento }: SectionProp
         <div className="flex min-w-0 items-center gap-1">
           <span className="w-4 shrink-0 text-right font-bold">{i+1}.</span>
           <div className="min-w-0 flex-1">
-            <>{editando[chave]?<AutoCompleteInput value={item.texto} onChange={valor=>alterarTexto(item,valor)} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione medicamento e apresentação" ariaLabel={'Item de prescrição '+(i+1)}/>:<span>{nomeNaPrevia(item.texto)}</span>}</>
+            <>{editando[chave]?<AutoCompleteInput value={item.texto} onChange={valor=>alterarTexto(item,valor)} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione medicamento e apresentação" ariaLabel={'Item de prescrição '+(i+1)}/>:<span className="whitespace-pre-wrap break-words uppercase">{nomeNaPrevia(item.texto)}</span>}</>
           </div>
           {!aberto&&<button type="button" className="rounded border px-2 py-0.5" aria-label={editando[chave]?'Confirmar edição':'Editar item'} onClick={()=>{setEditando(v=>({...v,[chave]:!v[chave]}));setAbertos(v=>({...v,[chave]:!editando[chave]}))}}>{editando[chave]?'✓':'✎'}</button>}<button type="button" className="rounded border px-2 py-0.5 text-destructive" aria-label={'Remover '+item.texto} onClick={()=>update(old=>removerItemPrescricao(old,item))}>×</button>
 
@@ -496,8 +496,8 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
 
                   </div>
                 : item.origem==='tópico'&&item.sourceText?
-                  <button type="button" title="Escolher apresentação e completar livremente" aria-label={`Editar apresentação e texto de ${textoPrincipal}`} className="min-w-0 flex-1 break-words text-left font-medium" onClick={()=>{setDetalhesAbertos(v=>({...v,[detalheKey]:true}));setEdicaoItem({source:item.sourceText!,value:textoPrincipal,sos:!!s.prescEditadosMarcadores?.[item.sourceText!]?.sos,acm:!!s.prescEditadosMarcadores?.[item.sourceText!]?.acm})}}>{nomeNaPrevia(textoPrincipal)}</button>
-                :<span className="min-w-0 flex-1 break-words line-clamp-2" title={textoPrincipal}>{textoPrincipal}</span>}
+                  <button type="button" title="Escolher apresentação e completar livremente" aria-label={`Editar apresentação e texto de ${textoPrincipal}`} className="min-w-0 flex-1 whitespace-pre-wrap break-words text-left font-medium" onClick={()=>{setDetalhesAbertos(v=>({...v,[detalheKey]:true}));setEdicaoItem({source:item.sourceText!,value:textoPrincipal,sos:!!s.prescEditadosMarcadores?.[item.sourceText!]?.sos,acm:!!s.prescEditadosMarcadores?.[item.sourceText!]?.acm})}}>{nomeNaPrevia(textoPrincipal)}</button>
+                :<span className="min-w-0 flex-1 whitespace-pre-wrap break-words" title={textoPrincipal}>{textoPrincipal}</span>}
                 {item.sourceText&&!aberto&&<button type="button" aria-label={edicaoItem?.source===item.sourceText?'Confirmar edição':'Editar item'} className="rounded border border-sky-500 px-2 py-0.5 text-xs text-primary" onClick={()=>{if(edicaoItem?.source===item.sourceText){update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:(edicaoItem?.value??textoPrincipal)}}));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}else{setEdicaoItem({source:item.sourceText!,value:textoPrincipal,sos:false,acm:false});setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}}}>{edicaoItem?.source===item.sourceText?'✓':'✎'}</button>}
 
                 <button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
@@ -520,7 +520,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
               return <li key={i} className="p6-prescricao-manual-item uppercase flex flex-wrap items-center gap-1 rounded border border-sky-300/80 bg-sky-50/90 px-1 py-0.5 dark:border-sky-800/80 dark:bg-sky-950/25">
                 <span className="w-5 shrink-0 text-right text-[10px] font-semibold text-primary">{todosVisual.length+ordem+1}.</span>
                 <div className="min-w-0 flex-[1_1_180px]">
-                  {value.trim()&&!manuaisEditando[i]?<span className="block break-words text-[10px]">{nomeNaPrevia(value)}</span>:<AutoCompleteInput value={value} onChange={v=>{const escolhida=sugestaoApresentacao(v);setManuaisEditando(st=>({...st,[i]:!escolhida}));if(escolhida)setDetalhesAbertos(st=>({...st,[detalheKey]:false}));update(p=>{const atualizado=atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,escolhida?.medicamento.toLocaleUpperCase('pt-BR')||v));return escolhida?{...atualizado,prescManualDetalhes:{...(atualizado.prescManualDetalhes||{}),[String(i)]:{...(atualizado.prescManualDetalhes?.[String(i)]||{}),apresentacao:escolhida.apresentacao,unidade:unidadeApresentacao(escolhida.apresentacao)}}}:atualizado})}} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione a medicação" ariaLabel={`Item de prescrição ${todosVisual.length+ordem+1}`}/>}
+                  {value.trim()&&!manuaisEditando[i]?<span className="block whitespace-pre-wrap break-words text-[10px]">{nomeNaPrevia(value)}</span>:<AutoCompleteInput value={value} onChange={v=>{const escolhida=sugestaoApresentacao(v);setManuaisEditando(st=>({...st,[i]:!escolhida}));if(escolhida)setDetalhesAbertos(st=>({...st,[detalheKey]:false}));update(p=>{const atualizado=atualizarPrescricaoManual(p,setGrowingList(p.prescManual,i,escolhida?.medicamento.toLocaleUpperCase('pt-BR')||v));return escolhida?{...atualizado,prescManualDetalhes:{...(atualizado.prescManualDetalhes||{}),[String(i)]:{...(atualizado.prescManualDetalhes?.[String(i)]||{}),apresentacao:escolhida.apresentacao,unidade:unidadeApresentacao(escolhida.apresentacao)}}}:atualizado})}} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione a medicação" ariaLabel={`Item de prescrição ${todosVisual.length+ordem+1}`}/>}
 
                 </div>
                 {value.trim()&&!aberto&&<button type="button" aria-label={manuaisEditando[i]?'Confirmar edição':'Editar item'} className="rounded border border-sky-500 px-2 py-0.5 text-xs text-primary" onClick={()=>{if(manuaisEditando[i]){update(p=>({...p,prescManualDetalhes:{...(p.prescManualDetalhes||{}),[String(i)]:{...sugestaoDetalhes(value),...(p.prescManualDetalhes?.[String(i)]||{})}}}))}setManuaisEditando(v=>({...v,[i]:!v[i]}));setDetalhesAbertos(v=>({...v,[detalheKey]:!manuaisEditando[i]}))}}>{manuaisEditando[i]?'✓':'✎'}</button>}
