@@ -1,4 +1,3 @@
-import {DietaHidratacao} from '../dieta-hidratacao'
 import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-prescricao'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {separarAdministracao} from '@/lib/prescricao-administracao'
@@ -19,8 +18,6 @@ import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import type { LeitoState } from '@/lib/uti'
 
-const tipoDietaHidro=(fonte:string)=>/^Dieta\b/i.test(fonte)?'dieta':/^Hidrata[çc][aã]o\b/i.test(fonte)?'hidratacao':null
-const chaveDietaHidro=(fonte:string)=>/^Dieta\b/i.test(fonte)?'dieta':/Oral/i.test(fonte)?'hidro-oral':'hidro-venosa'
 function sincronizarMedicamento(s:LeitoState,texto:string){
  const ordem=reconhecerOrdemBundle(texto)
  return aplicarProfilaxiasPrescritas(ordem?.tipo==='atb'?aplicarOrdemBundle(s,texto).estado:s,[texto])
@@ -288,8 +285,7 @@ export function PrescricaoResumo({ s, update, confirmarSalvamento }: SectionProp
   }
   return <div className="space-y-1.5">{renalResumo&&<AjusteRenalAtbPopup fixo medicamento={renalResumo} dados={s} onClose={()=>setRenalResumo(null)}/>}
     {itens.length===0?<p className="rounded border p-2 text-xs text-muted-foreground">Nenhum medicamento registrado neste leito.</p>:<ol className="space-y-1">{itens.map((item,i)=>{
-      const tipo=tipoDietaHidro(item.sourceText||'');const chave=tipo?chaveDietaHidro(item.sourceText||''):chaveItem(item,i), detalhe=detalheItem(item,i), aberto=!!abertos[chave]
-      if(tipo)return <li key={chave} className={classeCardPrescricao(i)}><span>{i+1}.</span><span className="min-w-0 flex-1 whitespace-pre-wrap text-[10px]">{item.texto}</span><button type="button" aria-label={'Editar '+tipo} className="rounded border px-2" onClick={()=>setAbertos(v=>({...v,[chave]:!v[chave]}))}>{aberto?'✓':'✎'}</button><button type="button" aria-label={'Remover '+item.texto} className="rounded border px-2 text-destructive" onClick={()=>update(old=>removerItemPrescricao(old,item))}>×</button>{aberto&&<DietaHidratacao s={s} set={v=>update(old=>({...old,...v}))} parte={tipo} prescricao/>}</li>
+      const chave=chaveItem(item,i), detalhe=detalheItem(item,i), aberto=!!abertos[chave]
       const cor=itemPrescricaoSOS(item,s)?'border-blue-400 bg-blue-200/90 text-slate-900 dark:border-blue-600 dark:bg-blue-900/65 dark:text-blue-100':'border-sky-400/80 bg-sky-50 text-slate-900 dark:bg-sky-950/50 dark:text-sky-100'
       const resumo=[detalhe.quantidade,detalhe.apresentacao,detalhe.aprazamento,VIA_SIGLA[detalhe.via||'']||detalhe.via].filter(Boolean).join(' · ')
       return <li key={chave} className={"min-w-0 rounded border px-1.5 py-1 text-[11px] leading-tight "+cor}>
@@ -387,7 +383,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       const semSOSACM=/DIETA|HIDRATA[ÇC]|PROFILAXIA|ANTIBI[ÓO]TICO/i.test(fonte)||ehProfilaxia
       const sufixos=semSOSACM?[]:[(marcadores?.sos||/\bSOS\b|\bS\/N\b/i.test(conteudo))?'SOS':'',(marcadores?.acm||/\bACM\b/i.test(conteudo))?'ACM':''].filter(Boolean)
       const detalhes={...sugestaoDetalhes(conteudo),...(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:undefined)}
-      const linhaBase=tipoDietaHidro(item.sourceText||'')?conteudo.toLocaleUpperCase('pt-BR'):formatarLinhaCardPrescricao(conteudo,detalhes)
+      const linhaBase=formatarLinhaCardPrescricao(conteudo,detalhes)
       const textoFinal=[linhaBase,...sufixos.filter(flag=>!new RegExp('\\b'+flag+'\\b','i').test(linhaBase))].filter(Boolean).join(' ')
 
       return {texto:textoFinal,origem:item.origem==='topico'?'tópico':'adicionada',index:item.index,sourceText:item.sourceText,editado,visivelNaLista:visivel(item.texto)&&semOcultos(item.texto)&&!(ocultarSOS&&itemPrescricaoSOS(item,s)),semSOSACM}
@@ -486,11 +482,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoAcrescimosHistorico?.some(item=>item.id===registro.id&&mesmoConteudo(item,registro))))
     setAvisoAcrescimo(confirmou?'ACRÉSCIMO SALVO NO HISTÓRICO':'HISTÓRICO AINDA NÃO CONFIRMADO NO BANCO. MANTENHA ESTA ABA ABERTA E TENTE SALVAR TUDO.')
   }
-  const setNutri=(v:Partial<LeitoState>)=>update(old=>({...old,...v}))
   const renderAutomatico=(item:typeof itensVisiveis[number],i:number)=>{
-              const tipo=tipoDietaHidro(item.sourceText||'')
-              const chave=chaveDietaHidro(item.sourceText||'')
-              if(tipo)return <li key={chave} className={classeCardPrescricao(i)}><span className="w-5 shrink-0 text-right font-semibold">{i+1}.</span><span className="min-w-0 flex-1 whitespace-pre-wrap text-[10px]">{item.texto}</span><button type="button" aria-label={'Editar '+tipo} className="rounded border px-2" onClick={()=>setDetalhesAbertos(v=>({...v,[chave]:!v[chave]}))}>{detalhesAbertos[chave]?'✓':'✎'}</button><button type="button" aria-label={'Remover '+item.texto+' somente da prescrição'} className="rounded border px-2 text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>{detalhesAbertos[chave]&&<DietaHidratacao s={s} set={setNutri} parte={tipo} prescricao/>}</li>
               const baseDetalhes=item.sourceText?(s.prescEditados?.[item.sourceText]??linhaAutomaticaBasicaP6(item.sourceText,s)):item.texto
               const detalhes={...sugestaoDetalhes(baseDetalhes),...(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined)}
               const detalheKey=item.sourceText?`auto-${item.sourceText}`:''
@@ -544,7 +536,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       {padraoAberto&&<PrescricaoPadrao s={s} onClose={()=>setPadraoAberto(false)} onAdicionar={itens=>{const idade=Number(String(s.idade||'').match(/^\s*(\d+)/)?.[1]);if(Number.isFinite(idade)&&idade<18)throw Error('MODELO DE ADULTOS. UTILIZE PRESCRIÇÃO PEDIÁTRICA INDIVIDUALIZADA.');update(old=>adicionarPrescricaoPadrao(old,itens));setPadraoAberto(false);setOcultarSOS(false);setOcultarACM(false)}}/>}
         <p className="text-[9px] font-semibold text-primary">Itens da prescrição</p><div className="my-1 flex flex-wrap gap-3 text-[10px]"><label><input type="checkbox" checked={ocultarSOS} onChange={e=>setOcultarSOS(e.target.checked)}/> Ocultar SOS/SN</label><label><input type="checkbox" checked={ocultarACM} onChange={e=>setOcultarACM(e.target.checked)}/> Ocultar ACM</label></div>
         {todos.length===0&&<p className="mt-1.5 text-sm text-muted-foreground">Adicione uma medicação ou utilize a prescrição padrão.</p>}
-        <details className="my-2 rounded border p-2 text-xs"><summary className="cursor-pointer font-semibold">DIETA E HIDRATAÇÃO</summary><div className="mt-2 space-y-2"><DietaHidratacao s={s} set={setNutri} parte="dieta" prescricao/><DietaHidratacao s={s} set={setNutri} parte="hidratacao" prescricao/></div></details><ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero})=>item?.sourceText?renderAutomatico(item,numero-1):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero))}</ol>
+        <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero})=>item?.sourceText?renderAutomatico(item,numero-1):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero))}</ol>
 
         <div className="p6-prescricao-acoes mt-2 grid grid-cols-2 items-stretch gap-2 border-t border-primary/30 pt-2 sm:grid-cols-3">
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" aria-expanded={historicoAberto} onClick={()=>setHistoricoAberto(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico ({(s.prescricaoHistorico||[]).length})</button>
