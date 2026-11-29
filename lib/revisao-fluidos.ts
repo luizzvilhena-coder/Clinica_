@@ -36,21 +36,27 @@ export function aplicarPerdasInsensiveis(d:Record<string,string>,peso:string){
  return {...d,fluidosInsensiveis:e.total===null?'':String(e.total),fluidosMetodo:e.metodo}
 }
 export const criteriosTrs=[
- ['trsHipercalemia','Hipercalemia ameaçadora / refratária ao tratamento clínico'],
- ['trsAcidose','Acidose metabólica grave / refratária ao tratamento clínico'],
- ['trsUremia','Complicação urêmica: encefalopatia, pericardite ou sangramento atribuível'],
- ['trsSobrecarga','Sobrecarga / edema pulmonar refratário ao tratamento clínico'],
+ ['trsAcidose','A — Acidose metabólica grave / refratária'],
+ ['trsHipercalemia','E — Hipercalemia ameaçadora / refratária'],
+ ['trsIntoxicacao','I — Intoxicação dializável com indicação de tratamento extracorpóreo'],
+ ['trsSobrecarga','O — Sobrecarga / edema pulmonar refratário'],
+ ['trsUremia','U — Complicações urêmicas (encefalopatia, pericardite, sangramento)'],
 ] as const
+export function statusUrgenciaTrs(d:Record<string,string>){
+ if(criteriosTrs.some(([k])=>d[k]==='Sim')||d.trsUrgencia==='Sim')return 'Sim'
+ if(criteriosTrs.every(([k])=>d[k]==='Não'))return 'Não'
+ return ''
+}
 export function avaliarSuporteRenal(d:Record<string,string>,peso:string,alertaRenal=false){
  const r=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),peso)
  const presentes=criteriosTrs.filter(([k])=>d[k]==='Sim').map(([,label])=>label)
- if(presentes.length)return {urgencia:'imediata',titulo:'Discutir TRS imediatamente',texto:'Há complicação potencialmente indicativa de TRS: '+presentes.join('; ')+'. Acionar nefrologia/intensivista para início oportuno conforme avaliação, resposta ao tratamento e objetivos de cuidado.'}
+ if(presentes.length||d.trsUrgencia==='Sim')return {urgencia:'imediata',titulo:'Discutir TRS imediatamente',texto:(presentes.length?'Há complicação potencialmente indicativa de TRS: '+presentes.join('; ')+'. ':'Urgência dialítica assinalada; identificar o critério AEIOU. ')+'Acionar nefrologia/intensivista para início oportuno conforme avaliação, resposta ao tratamento e objetivos de cuidado.'}
  if(d.fluidosRenal==='Terapia renal substitutiva')return {urgencia:'acompanhamento',titulo:'Paciente já em TRS',texto:'Revisar modalidade, meta de ultrafiltração, perfusão e eletrólitos com a equipe responsável.'}
  const oliguria=r.diureseKgHora!==null&&r.diureseKgHora<.5&&n(d.fluidosHoras||'')>=6
  if(alertaRenal||oliguria||d.fluidosRenal==='Disfunção renal'||d.fluidosCongestao==='Sinais de congestão'&&d.fluidosDiureticoResposta==='Insuficiente')
   return {urgencia:'prioritaria',titulo:'Solicitar avaliação da nefrologia / discutir em até 24 h',texto:'Há oligúria persistente, piora renal ou dificuldade de controle de volume. Rever causas reversíveis, tendência renal e resposta terapêutica. Creatinina, ureia e balanço isolados não definem início de TRS.'}
  const incompletos=criteriosTrs.some(([k])=>!['Sim','Não'].includes(d[k]))
- return {urgencia:incompletos?'pendente':'acompanhamento',titulo:incompletos?'Completar avaliação de indicação de TRS':'Sem indicação urgente de TRS identificada nesta revisão',texto:incompletos?'Marque a presença ou ausência das complicações abaixo. Não é possível excluir indicação com campos pendentes.':'Manter vigilância clínica e laboratorial. Reavaliar prontamente se houver hipercalemia, acidose, complicações urêmicas ou sobrecarga refratárias.'}
+ return {urgencia:incompletos?'pendente':'acompanhamento',titulo:incompletos?'Completar avaliação de indicação de TRS':'Sem indicação urgente de TRS identificada nesta revisão',texto:incompletos?'Confirme presença ou ausência de urgência dialítica após avaliar AEIOU. Não é possível excluir indicação com campos pendentes.':'Manter vigilância clínica e laboratorial. Reavaliar prontamente se houver hipercalemia, acidose, complicações urêmicas ou sobrecarga refratárias.'}
 }
 export function sugerirAlvoManutencao(d:Record<string,string>,peso:string,alertaRenal=false){
  const r=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),peso)
@@ -63,6 +69,18 @@ export function sugerirAlvoManutencao(d:Record<string,string>,peso:string,alerta
  return {alvo:reduzir?20:25,faixa:reduzir?'20–25 mL/kg/dia':'25–30 mL/kg/dia',texto:reduzir?'Referência inicial menor para idoso/frágil, insuficiência cardíaca/renal estável ou risco de realimentação: considerar 20 mL/kg/dia e titular na faixa de 20–25.':'Para manutenção simples em paciente estável, considerar 25 mL/kg/dia como referência inicial; titular entre 25–30 conforme avaliação e perdas. Não corresponde a bolus de expansão.'}
 }
 
+export function perfilManutencao(d:Record<string,string>,peso:string){
+ const p=n(d.fluidosPesoCalculo??peso),h=n(d.fluidosHorasPlano??(d.fluidosHoras||'24'))
+ const reduzido=d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
+ const alvo=reduzido?20:25
+ return {alvo,faixa:reduzido?'20–25':'25–30',volume:p>0&&h>0&&h<=24?p*alvo*h/24:null,mlHora:p>0?p*alvo/24:null}
+}
+export function metaBalancoFluidos(d:Record<string,string>){
+ if(d.fluidosPerfusao!=='Adequada'||d.fluidosFase!=='Estabilizado / sem necessidade de expansão')return 'Individualizar após estabilização e avaliação de perfusão; não fixar retirada de volume.'
+ if(d.fluidosCongestao==='Sinais de congestão')return 'Considerar balanço negativo progressivo conforme tolerância; definir meta numérica e reavaliar perfusão, peso, diurese e eletrólitos.'
+ if(d.fluidosCongestao==='Sem sinais identificados')return 'Se euvolemia confirmada, buscar balanço próximo de zero; repor perdas anormais conforme avaliação.'
+ return 'Completar avaliação de congestão antes de definir meta.'
+}
 export function calcularRevisaoFluidos(d:Record<string,string>,peso:string){
  const horas=n(d.fluidosHoras||''),p=n(peso),du=n(d.fluidosDiurese||''),entradas=n(d.fluidosEntradas||''),outras=n(d.fluidosOutrasPerdas||''),ins=n(d.fluidosInsensiveis||'')
  const periodo=horas>0&&horas<=168
@@ -169,6 +187,12 @@ export function avaliarCondutaFluidos(d:Record<string,string>,peso:string,alerta
 }
 
 /** Missing inputs are explained separately for each independent calculation. */
+export function orientacoesPreviaFluidos(d:Record<string,string>,s:LeitoState,hoje:string){
+ if(!['Adequada','Comprometida'].includes(d.fluidosPerfusao)&&d.fluidosCongestao!=='Sinais de congestão'&&d.fluidosEdemaPulmonar!=='Sim'&&statusUrgenciaTrs(d)!=='Sim')return []
+ const f=dadosParaCalculoFluidos(aplicarPerdasInsensiveis(dadosFluidosComProntuario(d,s),s.peso)),lab=laboratorioFluidos(s,hoje)
+ const decisao=avaliarCondutaFluidos(f,s.peso,lab.alertaRenal),renal=avaliarSuporteRenal(f,s.peso,lab.alertaRenal),sug=sugerirAlvoManutencao(f,s.peso,lab.alertaRenal)
+ return [...decisao.orientacoes,...(renal.urgencia==='imediata'||renal.urgencia==='prioritaria'?[renal.titulo+': '+renal.texto]:[]),...(sug.alvo!==null?['Referência de manutenção sugerida: '+sug.alvo+' mL/kg/dia.']:[]),...(d.fluidosMetaBalanco?.trim()?['Meta de balanço definida: '+d.fluidosMetaBalanco+' mL.']:[])]
+}
 export function pendenciasCalculoFluidos(d:Record<string,string>,peso:string){
  d=dadosParaCalculoFluidos(d)
  const horas=n(d.fluidosHoras||''),horasPlano=n(d.fluidosHorasPlano??(d.fluidosHoras||'24'))

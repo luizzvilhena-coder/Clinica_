@@ -1,6 +1,7 @@
 import {emVentilacaoMecanica,sincroniaAtualVm,textoSincroniaVm,type RevisaoVmPlantaoP6} from './revisao-ventilatoria'
 import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
+import {orientacoesPreviaFluidos} from './revisao-fluidos'
 export const ITENS_BUNDLE = [
  ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização e ventilação mecânica'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
 ] as const
@@ -34,6 +35,7 @@ export function resumoGlicemia(s:LeitoState){
  return {min:min>0?min:leituras.length?Math.min(...leituras.map(x=>x.valor)):null,max:max>0?max:leituras.length?Math.max(...leituras.map(x=>x.valor)):null,ultima:ordenadas.at(-1)||null}
 }
 export const dorSedacaoNaoAplicavel=(s:LeitoState)=>s.escalaNeuroP6==='glasgow'&&!s.sedoSim
+export const camIcuNaoAvaliavel=(s:LeitoState)=>s.escalaNeuroP6!=='glasgow'&&['-4','-5'].includes(String(s.rass||'').trim())
 export const treNaoAplicavel=(s:LeitoState)=>!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))
 export function pendenciasBundle(s:LeitoState,chave:string){
  const plantao=s.bundleUtiP6?.plantoes?.[chave],x=s.p6Integracoes||{},dados=plantao?.dados||{}
@@ -45,7 +47,7 @@ export function pendenciasBundle(s:LeitoState,chave:string){
   if(id==='6')return !dados.dietaTolerancia||['Não tolerada','Interrompida'].includes(dados.dietaTolerancia)&&!dados.dietaMotivo?.trim()
   if(id==='bundle-dor')return !x.rassMeta||['-4','-5'].includes(x.rassMeta)&&!x.indicacaoProfunda?.trim()
   if(id==='bundle-tre')return s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&(!x.tre||x.tre==='Pendente'||x.tre==='Realizado'&&(!x.resultadoTre||!x.viaAereaPosTre)||x.tre==='Não elegível'&&!dados.treMotivo?.trim())||x.tre==='Realizado'&&(!x.resultadoTre||!x.viaAereaPosTre)
-  if(id==='bundle-delirium')return !(s.camIcu||[]).some(r=>chave.startsWith(r.data)&&chave.endsWith(r.turno))
+  if(id==='bundle-delirium')return !camIcuNaoAvaliavel(s)&&!(s.camIcu||[]).some(r=>chave.startsWith(r.data)&&chave.endsWith(r.turno))
   if(id==='bundle-dispositivos')return dispositivosLegadosBundle(s).length>0||(x.dispositivos||[]).some(r=>!r.retirado&&!r.revisao)
   if(id==='21')return !s.confirmacoes?.atb
   if(id==='bundle-atb')return !!s.atbSim&&(s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'})
@@ -82,12 +84,12 @@ export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemB
  const contato=s.bundleUtiP6?.contatos?.[plantao?.contatoId||'']
  const familia=contato?.status&&contato.status!=='Pendente'?[clean(contato.status)==='Realizada'?'Comunicação realizada':clean(contato.status),clean(contato.forma),clean(contato.horario)].filter(Boolean).join(' · '):''
  return {
-  '6':list([dieta,...hidr,clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
-  'bundle-dor':dorSedacaoNaoAplicavel(s)?['Não avaliável — Glasgow / sem sedação']:list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
+  '6':list([dieta,...hidr,...orientacoesPreviaFluidos(dados,s,chave.split(':')[0]),clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
+  'bundle-dor':dorSedacaoNaoAplicavel(s)?['Meta RASS não se aplica']:list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
   'bundle-tre':list([!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))?'Não avaliável — sem VMI':'',s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre),clean(x.viaAereaPosTre)].filter(Boolean).join(' · '):'']),
-  'bundle-delirium':cam?.resultado?['CAM-ICU '+cam.resultado]:[],
+  'bundle-delirium':camIcuNaoAvaliavel(s)?['CAM-ICU não avaliável']:cam?.resultado?['CAM-ICU '+cam.resultado]:[],
   '9':[],
-  'bundle-mobilizacao':list([clean(dados.imsAtual)?'IMS atual '+dados.imsAtual:'',clean(dados.imsAlvo)?'IMS alvo '+dados.imsAlvo:'',emVentilacaoMecanica(s)?textoSincroniaVm(sincroniaAtualVm(s)):'']),
+  'bundle-mobilizacao':list([clean(dados.imsAtual)?'IMS atual '+dados.imsAtual:'',clean(dados.imsAlvo)?'IMS alvo '+dados.imsAlvo:'',emVentilacaoMecanica(s)?textoSincroniaVm(sincroniaAtualVm(s)):'Ventilação mecânica não avaliável',clean(dados.mobilizacaoEvolucao)]),
   'bundle-dispositivos':dispositPreview,
   '21':s.atbSim?(s.atbs||[]).filter(a=>a.nome?.trim()).map(a=>[clean(a.nome).split(' — ')[0],clean(a.data)?'D1 '+date(a.data):''].filter(Boolean).join(' · ')):[],
   'bundle-atb':[],

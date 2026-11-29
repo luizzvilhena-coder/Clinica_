@@ -3,6 +3,11 @@ const d={fluidosHoras:'24',fluidosEntradas:'2000',fluidosDiurese:'780',fluidosOu
 r=lib.calcularRevisaoFluidos({...d,fluidosInsensiveis:'500',fluidosMetodo:'Estimativa clínica documentada'},'65');assert.equal(r.balanco,1020);assert.equal(r.balancoEstimado,520);assert.equal(lib.calcularRevisaoFluidos({...d,fluidosInsensiveis:'500'},'65').balancoEstimado,null,'não somar estimativa sem método');
 assert.equal(lib.calcularRevisaoFluidos({...d,fluidosDiurese:'0'},'65').diureseKgHora,0);for(const horas of ['','0','-1','169','NaN'])assert.equal(lib.calcularRevisaoFluidos({...d,fluidosHoras:horas},'65').diureseKgHora,null);
 assert.equal(lib.calcularRevisaoFluidos(d,'').diureseKgHora,null);assert.equal(lib.calcularRevisaoFluidos({...d,fluidosOutrasPerdas:''},'65').balanco,null,'ausência de perda não equivale a zero');assert.equal(lib.calcularRevisaoFluidos({...d,fluidosOutrasPerdas:'0'},'65').balanco,1220);
+assert.equal(lib.statusUrgenciaTrs({}),'')
+assert.equal(lib.statusUrgenciaTrs(Object.fromEntries(lib.criteriosTrs.map(([k])=>[k,'Não']))),'Não')
+for(const [k] of lib.criteriosTrs)assert.equal(lib.avaliarSuporteRenal({[k]:'Sim'},'65').urgencia,'imediata')
+assert.equal(lib.perfilManutencao({fluidosHorasPlano:'24',fluidosIdosoFragil:'sim'},'65').volume,1300)
+assert.equal(lib.perfilManutencao({fluidosHorasPlano:'24'},'65').volume,1625)
 console.log('OK: diurese por peso e período, zero explícito, dados ausentes e balanço medido separado da estimativa.');
 const s={peso:'65',p6Integracoes:{diureseMl:'650',diureseHoras:'12'},labHistory:[{date:'2026-11-20',values:{creat:'1'}},{date:'2026-11-22',values:{creat:'1.4',sodio:'140'}}]};
 assert.equal(lib.dadosFluidosComProntuario({},s).fluidosHoras,'12');assert.equal(lib.dadosFluidosComProntuario({},s).fluidosDiurese,'650');assert.equal(lib.dadosFluidosComProntuario({fluidosHoras:''},s).fluidosHoras,'','não repor campo apagado manualmente');assert.equal(lib.laboratorioFluidos(s,'2026-11-22').alertaRenal,true);assert.equal(lib.laboratorioFluidos(s,'2026-11-21').values.creat,'1');
