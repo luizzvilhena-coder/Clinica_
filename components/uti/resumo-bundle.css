@@ -70,3 +70,5 @@
 
 .p6-navegacao-resumos .p6-resumos-acoes>button .p6-atalho-tecla{font-size:.7em!important;font-weight:600;line-height:1.1;white-space:nowrap;opacity:.8}
 @media(min-width:640px){.p6-evolucao-atalho-restaurado{display:none!important}}
+
+.p6-leitos-legenda{display:block;text-align:right;font-size:10px!important;line-height:1.1!important;color:#64748b;padding-inline:4px}

@@ -567,7 +567,6 @@ export function Painel({ setor }: { setor: string }) {
       if(document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal'))return
       if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],[data-p6-resumo-bundle]'))return
       const alvo = e.target as HTMLElement | null
-      if(alvo?.closest('[data-p6-editor-diario]'))return
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
       if (e.isComposing) return
@@ -597,6 +596,7 @@ export function Painel({ setor }: { setor: string }) {
           return
         }
       }
+      if(alvo?.closest('[data-p6-editor-diario]'))return
       const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
       const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]')
       // Setas dentro de qualquer campo editável movimentam o cursor/seleção,
@@ -1701,6 +1701,7 @@ export function Painel({ setor }: { setor: string }) {
                <button type="button" onClick={()=>{fecharNavegador();setPesquisaTopicoAberta(true)}} className="rounded-md bg-primary text-center text-xs font-bold text-primary-foreground">Pesquisar</button>
                <button type="button" onClick={()=>setEvolucaoMobile(false)} className="rounded-md bg-primary text-center text-xs font-bold text-primary-foreground">Resumo dos leitos</button>
               </nav>
+              <span className="p6-leitos-legenda">Alt + número do leito · Alt+0: leito 10</span>
               <nav aria-label="Trocar leito na evolução" className="grid gap-1 rounded-lg border border-primary/30 p-1" style={{gridTemplateColumns:`repeat(${atalhosMoveis.length},minmax(0,1fr))`}}>{atalhosMoveis.map(n=><button key={n} type="button" aria-label={`Ver evolução do leito ${rotuloLeitoP6(setor,n)}`} aria-pressed={leitoSelecionado===n} className={`h-9 min-w-0 rounded-md border border-primary/40 text-center font-bold tabular-nums ${leitoSelecionado===n?'bg-primary text-primary-foreground':'bg-card text-primary'}`} onClick={()=>{selecionarResumo(n);setEvolucaoMobile(true)}}>{rotuloLeitoP6(setor,n)}</button>)}</nav>
              </footer>
             </div>,document.body)}

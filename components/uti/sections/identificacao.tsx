@@ -22,6 +22,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
         <Field label="Nome completo do paciente"><TextInput value={s.nomeCompleto ?? ''} onChange={(nomeCompleto) => set({ nomeCompleto })} placeholder="Nome e sobrenome" /></Field>
         {onPerfilEditar&&s.nomeCompleto?.trim()&&<button type="button" onClick={onPerfilEditar} className="h-10 shrink-0 rounded-lg border border-sky-400 bg-sky-100 px-2 text-xs font-extrabold text-sky-900" aria-label="Editar perfil e prioridade do paciente">Perfil +</button>}
       </div>
+      <div className="grid grid-cols-2 gap-2"><Field label="Nome da mãe"><TextInput value={s.nomeMae||''} onChange={nomeMae=>set({nomeMae})}/></Field><Field label="Cartão SUS (CNS)"><TextInput value={s.cartaoSus||''} onChange={cartaoSus=>set({cartaoSus})}/></Field></div>
       <FotoClinica tipo="identificacao" s={s} set={set} update={update} hoje={hoje} />
       <div className={espelho?"grid grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.7fr)_minmax(0,.7fr)] gap-1":"grid grid-cols-[minmax(0,1.45fr)_minmax(0,.7fr)_minmax(0,.85fr)_minmax(0,.85fr)] gap-1"}>
         <Field label="Prontuário"><TextInput value={s.prontuario ?? ''} onChange={(prontuario) => set({ prontuario })} placeholder="Número" /></Field>

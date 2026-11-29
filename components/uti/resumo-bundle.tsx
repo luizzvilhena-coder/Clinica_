@@ -7,13 +7,14 @@ import {NavegacaoResumos} from './navegacao-resumos'
 import {CabecalhoResumo} from './cabecalho-resumo'
 type Props={s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number}
 export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos}:Props){
- const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose),irResumo=useRef(onResumo)
- fechar.current=onClose;irResumo.current=onResumo
+ const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose),irResumo=useRef(onResumo),navegacao=useRef({leitos,onLeito})
+ fechar.current=onClose;irResumo.current=onResumo;navegacao.current={leitos,onLeito}
  const [copia,setCopia]=useState('')
  useEffect(()=>{
   const anterior=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow
   document.body.style.overflow='hidden';painel.current?.focus({preventScroll:true})
   const tecla=(e:KeyboardEvent)=>{
+   if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){const codigo=e.code||'',k=/^(?:Digit|Numpad)[0-9]$/.test(codigo)?codigo.slice(-1):e.key;if(/^[0-9]$/.test(k)){const n=Number(k)===0?10:Number(k);if(navegacao.current.leitos.includes(n)){e.preventDefault();e.stopImmediatePropagation();navegacao.current.onLeito(n);return}}}
    if((e.key==='Shift'&&e.altKey||e.key==='Alt'&&e.shiftKey)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation();irResumo.current();return}
    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();fechar.current();return}
    if(e.key!=='Tab')return

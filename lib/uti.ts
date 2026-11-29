@@ -218,6 +218,9 @@ export type LeitoState = {
   saps3?: Record<string,string>
   iniciais: string
   nomeCompleto: string
+  nomeMae?: string
+  cartaoSus?: string
+  phmP6?: {pacienteChave:string;campos:Record<string,string>}
   prontuario: string
   dataNascimento: string
   admissaoHospital?: string
