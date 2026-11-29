@@ -1,6 +1,6 @@
 'use client'
 import {RevisaoVentilatoria} from '../revisao-ventilatoria'
-import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react'
 import { Clock, ArrowRight, Activity, Brain, CheckCheck, ChevronDown, ClipboardCheck, Droplets, HeartPulse, ShieldCheck, Users, Wind, GitFork, Pill, BedDouble } from 'lucide-react'
 import { ITENS_BUNDLE, observarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, dorSedacaoNaoAplicavel, camIcuNaoAvaliavel, previasBundleUti, prazoDispositivo, resumoGlicemia, calcularInsulina, volumeGlicose, numeroBundle, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -26,7 +26,11 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',c
  const [agora,setAgora]=useState(()=>Date.now())
  const [transferenciaGlic,setTransferenciaGlic]=useState(0)
  const [avisoTransferencia,setAvisoTransferencia]=useState('')
- useEffect(()=>{const timer=window.setInterval(()=>setAgora(Date.now()),30000);return()=>window.clearInterval(timer)},[])
+ useEffect(()=>{
+  if(!expandido&&!somenteItem)return
+  const tick=()=>{if(document.visibilityState==='hidden'||!somenteItem&&document.documentElement.dataset.p6ResumoPausado==='true')return;setAgora(Date.now())}
+  tick();const timer=window.setInterval(tick,30000);window.addEventListener('uti:retomar-painel',tick);window.addEventListener('focus',tick);return()=>{window.clearInterval(timer);window.removeEventListener('uti:retomar-painel',tick);window.removeEventListener('focus',tick)}
+ },[expandido,somenteItem])
  useEffect(()=>{
   const raiz=document.getElementById(`${prefixo}-grupo-bundle`)
   if(raiz)return observarAcordeaoBundle(raiz)
@@ -48,8 +52,8 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',c
  </span>}</span></span>
  {(pendentes.some(nome=>nome===ITENS_BUNDLE.find(([key])=>key===id)?.[1])||(id==='21'&&pendentes.includes('Revisão de antibióticos')))&&<span aria-label="Avaliação pendente" title="Avaliação pendente" className="p6-bundle-alerta p6-bundle-pendente">!</span>}
  <ChevronDown aria-hidden="true" className="p6-subtopico-seta size-4"/></summary><div className="p6-bundle-conteudo space-y-2 px-1 py-2">{children}{id==='bundle-tre'&&!vmi||id==='bundle-dor'&&dorSedacaoNaoAplicavel(s)?null:checagem(id)}</div></details>
- const pendentes=pendenciasBundle(s,chave),vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
- const previas=previasBundleUti(s,chave)
+ const pendentes=useMemo(()=>pendenciasBundle(s,chave),[s,chave]),vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
+ const previas=useMemo(()=>previasBundleUti(s,chave),[s,chave])
  const cam=(s.camIcu||[]).slice().reverse().find(r=>r.data===hoje&&r.turno===turno)
  const familia=b.contatos?.[plantao.contatoId||'']
  const contatoVazio=(id:string):ContatoBundle=>({id,plantao:chave,atualizadoEm:new Date().toISOString(),profissional,status:'Pendente',nome:'',vinculo:'',forma:'',horario:'',resumo:'',pendencias:'',motivo:''})

@@ -1137,12 +1137,12 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     controlados:Object.fromEntries(Array.from({length:6},(_,i)=>[i===0?'Carimbo':'Carimbo_'+(i+1),[medico,crm?'CRM '+crm:''].filter(Boolean).join(' — ')])),
     sumarioAlta:{LEITO:String(numero).padStart(2,'0'),REGISTRO:crm,'MÉDICO REGISTRO':medico,'NOME LEGÍVEL DO RESP PREENCHIMENTO DO SUMÁRIO':medico,'CID PRINCIPAL':persisted.aihCidSelecionado||persisted.cidSelecionado||value(s,'cid'),'secao:motivo':value(s,'diag'),'secao:historia':dadosClinicos.hdaP6||'','secao:evolucao':evolucaoAutomatica,...(s.desfecho?.tipo==='Alta'&&s.desfecho.data?{fill_33:formatDateBR(s.desfecho.data)}:{})}
   }
-  const pacientesDocumentos=Object.entries({...leitosDocumentos,[numero]:s}).filter(([,pac])=>pac.nomeCompleto?.trim()).map(([leito,pac])=>{
+  const pacientesDocumentos=edicaoAberta&&['antimicrobiano','controlados','sumarioAlta'].includes(selecao)?Object.entries({...leitosDocumentos,[numero]:s}).filter(([,pac])=>pac.nomeCompleto?.trim()).map(([leito,pac])=>{
     const dados=pac as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<{evolucao:string}>}
     const evolucao=dados.evolucoesEstruturadasP6?.at(-1)?.evolucao||''
     const docs=documentosState(pac)
     return {leito:Number(leito),nome:pac.nomeCompleto,setor:'UTI — LEITO '+String(leito).padStart(2,'0'),medicamentos:nomesAtuais(pac,CONTROLADOS_IMPRESSOS),ordens:ordensImpressos(pac),sumario:{'PACIENTE LEITO':pac.nomeCompleto,LEITO:String(leito).padStart(2,'0'),fill_32:formatDateBR(pac.admissaoHospital||''),fill_33:pac.desfecho?.tipo==='Alta'?formatDateBR(pac.desfecho.data):'', 'CID PRINCIPAL':docs.aihCidSelecionado||docs.cidSelecionado||pac.cid||'','secao:motivo':pac.diag||'','secao:historia':dados.hdaP6||'','secao:evolucao':/^#\s*(?:NOME|IDADE)/m.test(evolucao)?(evolucao.match(/(?:^|\n)# EVOLUÇÃO:?\s*\n([\s\S]*?)(?=\n#|$)/)?.[1]?.trim()||''):evolucao}}
-  })
+  }):[]
   const hospitalOficial=hospitalDocumento(hospital)
   const base={...defaultsFor(s,numero,hoje,hospital,profissional),...(hospitalOficial?{hospital:hospitalOficial.nome,cnes:hospitalOficial.cnes,executante:hospitalOficial.nome,cnesExecutante:hospitalOficial.cnes}:{hospital:'',cnes:'',executante:'',cnesExecutante:''}),sexoMasc:sexoMarcado(value(s,'sexo'),false)?'sim':'',sexoFem:sexoMarcado(value(s,'sexo'),true)?'sim':'',sintomas:dadosClinicos.hdaP6||value(s,'hda')||value(s,'diag')}
   const aihDefaults={...base,cidPrincipal:persisted.aihCidSelecionado||persisted.cidSelecionado||value(s,'cid'),procedimento:persisted.aihProcedimentoNome||persisted.procedimentoNome||'',codigoProcedimento:persisted.aihProcedimentoCodigo||persisted.procedimentoCodigo||''}

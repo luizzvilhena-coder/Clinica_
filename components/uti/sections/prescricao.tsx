@@ -8,7 +8,7 @@ import {seccionarPrescricao,unidadeApresentacao} from '@/lib/seccionar-prescrica
 import {plantaoAtual,formatarDataHoraRegistro} from '@/lib/plantao-atual'
 import {ImportacaoPrescricaoTexto} from '../importacao-prescricao-texto'
 import { downloadPrescricaoModeloPdf, downloadTextPdf } from '@/lib/pdf-download'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Clock, RotateCcw, FileText, Save } from 'lucide-react'
 import { doseAutocompleteOptions, MEDICATION_DOSES } from '@/lib/medication-options'
 import { APRESENTACOES_INJETAVEIS, apresentacoesParaMedicamento, opcoesApresentacoes } from '@/lib/medication-presentations'
@@ -372,7 +372,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const opcionais=itens.filter(itemPontualOuCondicional)
   const visivel=(_v:string)=>true
   const semOcultos=(v:string)=>{const x=resumirPrescricao(v);return !(ocultarSOS&&/\b(?:SOS|SN|S\/N|SE NECESSÁRIO)\b/i.test(x))&&!(ocultarACM&&/\bACM\b|A CRITÉRIO MÉDICO/i.test(x))}
-  const todosComMarcadores=ordenarPrescricaoSOS(prescricaoVisualAtual(s)
+  const todosComMarcadores=useMemo(()=>ordenarPrescricaoSOS(prescricaoVisualAtual(s)
     .map(item=>{
       const editado=!!item.sourceText&&Object.prototype.hasOwnProperty.call(s.prescEditados||{},item.sourceText)
       const marcadores=item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:item.index!==undefined?s.prescManualMarcadores?.[String(item.index)]:undefined
@@ -388,7 +388,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
 
       return {texto:textoFinal,origem:item.origem==='topico'?'tópico':'adicionada',index:item.index,sourceText:item.sourceText,editado,visivelNaLista:visivel(item.texto)&&semOcultos(item.texto)&&!(ocultarSOS&&itemPrescricaoSOS(item,s)),semSOSACM}
     })
-    .filter(item=>item.texto),s)
+    .filter(item=>item.texto),s),[s,ocultarSOS,ocultarACM])
   const itensVisiveis=todosComMarcadores.filter(item=>item.visivelNaLista)
   const indiceNovo=s.prescManual.reduce((ultimo,v,i)=>!v.trim()?i:ultimo,-1)
   const linhasVisuais:Array<{item:typeof itensVisiveis[number]|null;numero:number}>=itensVisiveis.map((item,index)=>({item,numero:index+1}))
