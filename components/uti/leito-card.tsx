@@ -38,6 +38,7 @@ import type { JustificativaSaps3 } from '@/lib/uti'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
 import { Saps3, pontuacaoSaps3 } from './sections/saps3'
 import { Identificacao } from './sections/identificacao'
+import {AvisoGlicemicoLeito} from './protocolo-glicemico'
 import type {ResumoPerfilP6} from '@/lib/perfil-paciente-p6'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
@@ -125,7 +126,7 @@ export function posicionarNoLeito(alvo:HTMLElement,incluirCabecalho=true,preserv
   rolarCardSuave(alvo,preservarContexto)
 }
 
-type LeitoCardProps = { leitosDocumentos?:Record<number,LeitoState>; perfilResumo?:ResumoPerfilP6; onPerfilEditar?:(leito:number)=>void; mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
+type LeitoCardProps = { leitosDocumentos?:Record<number,LeitoState>; perfilResumo?:ResumoPerfilP6; onPerfilEditar?:(leito:number)=>void; onAvisoGlicemia?:(leito:number)=>void; mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
 
 export function LeitoCard(props: LeitoCardProps) {
   const callbacks = useRef({ onToggle: props.onToggle, onJump: props.onJump, onPerfilEditar: props.onPerfilEditar })
@@ -138,7 +139,7 @@ export function LeitoCard(props: LeitoCardProps) {
 }
 const LeitoCardMemo = memo(LeitoCardConteudo)
 
-function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar,leitosDocumentos }: LeitoCardProps) {
+function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar,leitosDocumentos,onAvisoGlicemia }: LeitoCardProps) {
   const bundleAtivo=usaBundleUti(setor)
   const [condutasEspecificasAberta,setCondutasEspecificasAberta]=useState(false)
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
@@ -1129,20 +1130,20 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
           </span>
           <ChevronDown className={cn('size-4 shrink-0 text-blue-700 transition-transform',open&&'rotate-180')} aria-hidden="true"/>
         </button>
-        {s.nomeCompleto?.trim()&&(perfilResumo?
+        <div className="p6-perfil-aviso flex shrink-0 flex-col items-center gap-1">{s.nomeCompleto?.trim()&&(perfilResumo?
           <button type="button" disabled={somenteLeitura} onClick={()=>onPerfilEditar?.(numero)}
             aria-label={'Editar perfil do paciente: '+perfilResumo.rotulo+(perfilResumo.ordemGrupo?' '+perfilResumo.ordemGrupo:' · ordem pendente')}
             title={perfilResumo.rotulo+(perfilResumo.ordemGrupo?' · prioridade geral '+perfilResumo.ordemGeral:' · ordem pendente; clique para definir')}
-            className="flex h-[40px] min-h-[40px] min-w-[54px] shrink-0 self-center flex-col items-center justify-center gap-0 rounded-lg border-2 px-1.5 py-0.5 text-xs font-extrabold shadow-sm disabled:opacity-75 sm:h-auto sm:min-h-[52px] sm:gap-0.5 sm:py-1"
-            style={{borderColor:perfilResumo.categoria==='instavel'?'#b91c1c':perfilResumo.categoria==='observacao'?'#eab308':'#16a34a',backgroundColor:perfilResumo.categoria==='instavel'?'#fee2e2':perfilResumo.categoria==='observacao'?'#facc15':'#dcfce7',color:perfilResumo.categoria==='instavel'?'#991b1b':perfilResumo.categoria==='observacao'?'#111827':'#166534'}}>
+            className="p6-perfil-paciente-botao flex shrink-0 flex-col items-center justify-center rounded-lg border-2 px-1 py-0.5 font-extrabold shadow-sm disabled:opacity-75"
+            style={{borderColor:perfilResumo.categoria==='instavel'?'#b91c1c':perfilResumo.categoria==='observacao'?'#eab308':'#16a34a',backgroundColor:perfilResumo.categoria==='instavel'?'#ef4444':perfilResumo.categoria==='observacao'?'#facc15':'#22c55e',color:'#111827'}}>
             <span className="text-base font-black leading-none tabular-nums sm:text-xl">{perfilResumo.ordemGeral??'—'}</span>
             <span className="max-w-[74px] truncate text-[9px] leading-tight">{perfilResumo.rotulo}</span>
           </button>:
           <button type="button" disabled={somenteLeitura} onClick={()=>onPerfilEditar?.(numero)} title="Classificar o perfil deste paciente"
             aria-label={'Adicionar perfil do paciente no leito '+rotuloLeitoP6(setor,numero)}
-            className="flex h-[40px] min-h-[40px] shrink-0 self-center flex-col items-center justify-center rounded-lg border border-sky-400 bg-sky-100 px-2 py-0.5 text-sky-900 disabled:opacity-60 sm:h-auto sm:min-h-[52px] sm:py-1">
+            className="p6-perfil-paciente-botao flex shrink-0 flex-col items-center justify-center rounded-lg border border-sky-400 bg-sky-100 px-1 py-0.5 text-sky-900 disabled:opacity-60">
             <span className="text-[11px] font-extrabold">Perfil +</span><span className="text-[9px] font-semibold">paciente</span>
-          </button>)}
+          </button>)}{onAvisoGlicemia&&<AvisoGlicemicoLeito s={s} numero={numero} onAbrir={()=>onAvisoGlicemia(numero)}/>}</div>
       </h2>
 
       {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} />}

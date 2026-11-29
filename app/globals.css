@@ -3008,3 +3008,11 @@ html body .p6-bundle .p6-grupo-subtopicos > details[data-p6-bundle-card="true"] 
  backdrop-filter:none!important;
  -webkit-backdrop-filter:none!important;
 }
+
+/* Perfil com dimensões idênticas e aviso local compacto, independente da categoria. */
+html body .p6-perfil-paciente-botao{box-sizing:border-box!important;width:76px!important;min-width:76px!important;max-width:76px!important;height:40px!important;min-height:40px!important;max-height:40px!important;gap:0!important}
+html body .p6-perfil-paciente-botao[aria-label^="Editar perfil"] span{color:#111827!important}
+html body .p6-perfil-paciente-botao span:last-child{max-width:100%!important;font-size:9px!important;white-space:nowrap!important}
+html body .p6-aviso-glicemia-leito{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05!important;min-height:25px!important;max-width:100%;padding:2px 5px!important;border:1px solid #d97706!important;border-radius:5px;background:#fef3c7!important;color:#78350f!important;font-size:10px!important;font-weight:700!important;white-space:nowrap}
+html body .p6-aviso-glicemia-leito :is(span,strong){color:#78350f!important;font-size:inherit!important;line-height:inherit!important}
+@media(min-width:768px){html body .p6-perfil-paciente-botao{height:48px!important;min-height:48px!important;max-height:48px!important}}

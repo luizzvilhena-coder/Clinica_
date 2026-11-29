@@ -85,6 +85,14 @@ export function ProtocoloGlicemico({id,s,update,profissional='',glicemiaInicial=
  <details><summary>Consultar tabela de manutenção transcrita</summary><div className="overflow-x-auto p-2"><p>Linhas: glicemia atual. Colunas: glicemia anterior. Nos pares %, UI/h, prevalece a maior mudança. Abaixo de 100: regra de pausa; retomada ≥140.</p><p>Regra da foto abaixo de 100: parar a infusão, administrar 20 mL de glicose 50% EV, reavaliar em 30 minutos e repetir até glicemia ≥140, depois retomar 50% da dose anterior. A aplicação exige avaliação médica; na hipoglicemia &lt;70, o aplicativo antecipa o alerta de rechecagem para 15 minutos.</p><table className="w-full border-collapse text-xs"><thead><tr><th className="border p-1">Atual / anterior</th>{FAIXAS_GLICEMIA.map(f=><th className="border p-1" key={f}>{f}</th>)}</tr></thead><tbody>{MATRIZ_GLICEMICA.map((row,i)=><tr key={i}><th className="border p-1">{FAIXAS_GLICEMIA[i+1]}</th>{row.map((r,j)=><td className="border p-1" key={j}>{textoRegra(r)}</td>)}</tr>)}</tbody></table></div></details>
  </div></details>
 }
+export function AvisoGlicemicoLeito({s,numero,onAbrir,mostrarLeito=false}:{s:LeitoState|undefined;numero:number;onAbrir:()=>void;mostrarLeito?:boolean}){
+ const [agora,setAgora]=useState(()=>Date.now())
+ const protocolo=s?.bundleUtiP6?.glicemico
+ useEffect(()=>{if(!protocolo?.sessaoAtiva)return;const tick=()=>setAgora(Date.now());tick();const t=window.setInterval(tick,15000);window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick);return()=>{window.clearInterval(t);window.removeEventListener('focus',tick);document.removeEventListener('visibilitychange',tick)}},[protocolo?.sessaoAtiva])
+ const aviso=avisoGlicemico(protocolo,agora)
+ if(!aviso?.vencido)return null
+ return <button type="button" data-p6-aviso-glicemia="true" role="button" aria-label={'Leito '+numero+' — Protocolo glicêmico: preencher glicemia'} title={'Aferição pendente desde '+dataHora(aviso.proximaEm)} className="p6-aviso-glicemia-leito" onClick={ev=>{ev.stopPropagation();onAbrir()}}><span>{mostrarLeito?'Leito '+numero+' · ':''}Glicemia</span><strong>Preencher</strong></button>
+}
 export function AvisosGlicemicos({estados,setor,onAbrir,flutuante=false}:{estados:Record<number,LeitoState>;setor:string;onAbrir:(n:number)=>void;flutuante?:boolean}){
  const [agora,setAgora]=useState(()=>Date.now())
  useEffect(()=>{const tick=()=>setAgora(Date.now());const t=window.setInterval(tick,15000);window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick);return()=>{window.clearInterval(t);window.removeEventListener('focus',tick);document.removeEventListener('visibilitychange',tick)}},[])

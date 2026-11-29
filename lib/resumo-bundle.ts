@@ -54,4 +54,4 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
   seccao('bundle-familia','Comunicação com família',[],[contato&&registrado(contato.status)&&`Contato: ${contato.status}${contato.nome?' — '+contato.nome:''}${contato.forma?', '+contato.forma:''}${contato.horario?' às '+contato.horario:''}.`,contato?.resumo,contato?.pendencias&&`Retorno / apoio: ${contato.pendencias}.`,contato?.motivo])
  ]
 }
-export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+x.atual.join(' ')+'\n':'')+(x.revisao.length?'Revisão: '+x.revisao.join(' '):x.naoAvaliavel?'Não avaliável.':'Sem revisão específica registrada neste plantão.')).join('\n\n')}
+export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+x.atual.join(' ')+'\n':'')+(x.revisao.length?'Revisão: '+x.revisao.join(' '):x.naoAvaliavel?(x.atual.length?'':'Não avaliável.'):'Sem revisão específica registrada neste plantão.')).join('\n\n')}
