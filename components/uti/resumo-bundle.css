@@ -86,7 +86,7 @@
 .p6-bundle-resumo-papel section[data-bundle-selecionada="true"]{outline:2px solid #93c5fd;outline-offset:2px;background:#eff6ff}
 @media(max-width:639px){.p6-cabecalho-resumo-unico{gap:4px;padding-inline:4px}.p6-cabecalho-resumo-unico .p6-cabecalho-identidade{gap:4px}.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>b,.p6-cabecalho-resumo-unico .p6-cabecalho-identidade>span{font-size:11px!important}.p6-cabecalho-acoes{gap:3px}.p6-cabecalho-acoes .p6-bundle-copiar{padding-inline:4px!important;font-size:10px!important}}
 
-/* Fechar Bundle na extremidade esquerda, sem ser comprimido pelo nome. */
-.p6-cabecalho-resumo-unico[data-area="bundle"]{padding-left:2px}
-.p6-cabecalho-resumo-unico[data-area="bundle"]>.p6-cabecalho-fechar{margin-right:2px}
+/* Fechar Bundle na extremidade direita, depois de Copiar e Zoom. */
+.p6-cabecalho-resumo-unico[data-area="bundle"]{padding-right:2px}
+.p6-cabecalho-resumo-unico[data-area="bundle"]>.p6-cabecalho-fechar{margin-left:4px;margin-right:0;flex-shrink:0}
 .p6-resumo-zoom-separado{align-items:center;justify-content:flex-start;min-height:24px;padding:2px 4px}
