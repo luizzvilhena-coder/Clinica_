@@ -58,6 +58,26 @@ export const criteriosLamg=[
  ['lamgHepatopatia','Doença hepática crônica'],
  ['lamgNeurocritico','Paciente neurocrítico'],
 ] as const
+export const criteriosLamgMaiores=[
+ ['lamgCoagulopatia','Coagulopatia — plaquetas <50.000/mm³, INR >1,5 ou TTPa >2× controle'],
+ ['lamgVm48','Ventilação mecânica por ≥48 h'],
+ ['lamgTraumaGrave','TCE grave (Glasgow ≤8), trauma medular ou queimadura >35% SCQ'],
+ ['lamgSepse','Sepse (aumento agudo de SOFA ≥2 por infecção)'],
+] as const
+export const criteriosLamgMenores=[
+ ['lamgRenal','IRA ou DRC com necessidade de terapia renal substitutiva'],
+ ['lamgChoque','Choque — vasopressor/inotrópico contínuo, PAM <70 ou lactato ≥4'],
+ ['lamgHepatopatia','Insuficiência hepática crônica (cirrose, sangramento varicoso ou encefalopatia hepática)'],
+ ['lamgCorticoide','Corticoterapia ≥250 mg/dia de hidrocortisona ou equivalente'],
+ ['lamgPolitrauma','Politrauma com ISS ≥16'],
+] as const
+export function avaliarRiscoLamg(d:Record<string,string>){
+ const maiores=criteriosLamgMaiores.filter(([k])=>d[k]==='sim')
+ const menores=criteriosLamgMenores.filter(([k])=>d[k]==='sim')
+ const atuais=criteriosLamg.filter(([k])=>d[k]==='sim')
+ const protocolo=d.lamgModelo==='spci2019'
+ return {maiores:maiores.length,menores:menores.length,atuais:atuais.length,indicado:protocolo?maiores.length>=1||menores.length>=2:atuais.length>0,riscos:(protocolo?[...maiores,...menores]:atuais).map(([,label])=>label)}
+}
 export function pontuarTev(modelo:string,ids:string[]){
  const lista=modelo==='caprini'?CAPRINI:PADUA,selecionados=new Set(ids)
  let pontos=0
@@ -97,12 +117,13 @@ export function revisarTev(d:Record<string,string>){
  return {...base,risco,titulo:pontos?'Preferir mobilização e profilaxia mecânica':'Mobilização precoce',texto:pontos?'Caprini 1–2: considerar CPI; sem farmacológica de rotina pelo escore isolado.':'Caprini 0: mobilização, sem profilaxia específica de rotina pelo escore.'}
 }
 export function revisarLamg(d:Record<string,string>){
- const riscos=criteriosLamg.filter(([k])=>d[k]==='sim').map(([,l])=>l)
+ const avaliacao=avaliarRiscoLamg(d),riscos=avaliacao.riscos
  if(d.lamgSangramento==='Sim')return {titulo:'Sangramento digestivo ativo: avaliar e tratar',texto:'Necessita abordagem diagnóstica/terapêutica; não tratar como simples profilaxia de LAMG.'}
  if(d.lamgRevisada!=='sim'||!['Sim','Não'].includes(d.lamgSangramento)||!['Sim','Não'].includes(d.lamgOutraIndicacao))
   return {titulo:'Concluir revisão de LAMG',texto:'Confira os fatores, sangramento atual e outra indicação para supressão ácida antes de utilizar a conclusão.'}
- if(riscos.length)return {titulo:'Considerar / manter profilaxia de LAMG',texto:'Fator(es): '+riscos.join(', ')+'. Considerar IBP ou antagonista H2 em dose baixa; nutrição enteral não elimina a indicação quando há risco. Reavaliar a necessidade diariamente.'}
+ if(avaliacao.indicado)return {titulo:'Considerar / manter profilaxia de LAMG',texto:'Fator(es): '+riscos.join(', ')+'. Considerar IBP ou antagonista H2 em dose baixa; nutrição enteral não elimina a indicação quando há risco. Reavaliar a necessidade diariamente.'}
+ if(d.lamgModelo==='spci2019'&&avaliacao.atuais>0)return {titulo:'Reavaliar conforme SCCM/ASHP 2024',texto:'O protocolo SPCI 2019 não atingiu o limiar de 1 maior ou 2 menores, mas há fator de risco reconhecido pela diretriz de 2024. Não sugerir retirada automática; discutir manutenção conforme protocolo institucional.'}
  if(d.lamgOutraIndicacao==='Sim')return {titulo:'Rever supressão ácida pela indicação específica',texto:'Não há fator de LAMG marcado, mas há outra indicação: definir manutenção e duração conforme essa condição.'}
- return {titulo:'Sem indicação rotineira de LAMG pelos fatores revisados',texto:'Considerar não iniciar / suspender se não houver outra indicação. Nutrição enteral reduz risco; VM isolada não estabelece indicação. Reavaliar antes da saída da UTI.'}
+ return {titulo:'Sem indicação rotineira de LAMG pelos fatores revisados',texto:'Considerar não iniciar / suspender se não houver outra indicação. Nutrição enteral reduz risco; VM isolada não estabelece indicação na diretriz SCCM/ASHP 2024. Reavaliar antes da saída da UTI.'}
 }
 

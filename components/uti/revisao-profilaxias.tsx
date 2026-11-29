@@ -1,14 +1,16 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {CAPRINI,PADUA,criteriosLamg,revisarLamg,revisarTev,selecionarCriterioTev} from '@/lib/revisao-profilaxias'
+import {CAPRINI,PADUA,criteriosLamg,criteriosLamgMaiores,criteriosLamgMenores,avaliarRiscoLamg,revisarLamg,revisarTev,selecionarCriterioTev} from '@/lib/revisao-profilaxias'
 import {Checkbox,Field,SelectInput,TextArea} from './form'
 export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;hoje:string}){
  const dados=s.revisoesProfilaxiasP6?.[hoje]||{}
  const modelo=dados.tevModelo||'padua',lista=modelo==='caprini'?CAPRINI:PADUA
  const campoCriterios=modelo==='caprini'?'tevCaprini':'tevPadua'
  const ids=(dados[campoCriterios]||'').split('|').filter(Boolean)
- const dado=(k:string,v:string)=>update(atual=>({...atual,revisoesProfilaxiasP6:{...atual.revisoesProfilaxiasP6,[hoje]:{...atual.revisoesProfilaxiasP6?.[hoje],[k]:v,...(k==='conclusao'?{conclusaoRevisar:''}:atual.revisoesProfilaxiasP6?.[hoje]?.conclusao?{conclusaoRevisar:'sim'}:{}),...(k.startsWith('tev')&&k!=='tevRevisado'?{tevRevisado:''}:{}),...(k.startsWith('lamg')&&k!=='lamgRevisada'?{lamgRevisada:''}:{})}}}))
- const lamg=revisarLamg(dados),tev=revisarTev(dados)
+ const dado=(k:string,v:string)=>update(atual=>({...atual,revisoesProfilaxiasP6:{...atual.revisoesProfilaxiasP6,[hoje]:{...atual.revisoesProfilaxiasP6?.[hoje],[k]:v,...(k.startsWith('lamg')?{lamgModelo:k==='lamgModelo'?v:modeloLamg}:{}),...(k==='conclusao'?{conclusaoRevisar:''}:atual.revisoesProfilaxiasP6?.[hoje]?.conclusao?{conclusaoRevisar:'sim'}:{}),...(k.startsWith('tev')&&k!=='tevRevisado'?{tevRevisado:''}:{}),...(k.startsWith('lamg')&&k!=='lamgRevisada'?{lamgRevisada:''}:{})}}}))
+ const modeloLamg=dados.lamgModelo||(dados.lamgRevisada==='sim'?'sccm2024':'spci2019')
+ const dadosLamg={...dados,lamgModelo:modeloLamg},riscoLamg=avaliarRiscoLamg(dadosLamg)
+ const lamg=revisarLamg(dadosLamg),tev=revisarTev(dados)
  const escolha=(label:string,k:string,options:string[])=><Field label={label}><SelectInput placeholder="Selecionar" value={dados[k]||''} onChange={v=>dado(k,v)} options={options}/></Field>
  const idade=parseFloat(s.idade)
  if(Number.isFinite(idade)&&idade<18)return <p>Revisão de profilaxias por estas diretrizes disponível para adultos. Na pediatria, utilizar protocolo específico.</p>
@@ -17,11 +19,17 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-2">
  <section className="min-w-0 space-y-2 rounded border p-2" aria-label="Revisão LAMG">
  <h3 className="font-bold">LAMG — proteção da mucosa gástrica</h3>
- {criteriosLamg.map(([k,label])=><Checkbox key={k} checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox>)}
+ <Field label="Modelo de critérios LAMG"><SelectInput value={modeloLamg} onChange={v=>dado('lamgModelo',v)} options={[{value:'spci2019',label:'SPCI 2019 — 1 maior ou 2 menores'},{value:'sccm2024',label:'SCCM/ASHP 2024 — fatores de risco'}]}/></Field>
+ {modeloLamg==='spci2019'?<>
+ <div className="space-y-1"><b>Critérios maiores (1 já indica)</b>{criteriosLamgMaiores.map(([k,label])=><div key={k}><Checkbox checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox></div>)}</div>
+ <div className="space-y-1"><b>Critérios menores (2 indicam)</b>{criteriosLamgMenores.map(([k,label])=><div key={k}><Checkbox checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox></div>)}</div>
+ <div><Checkbox checked={dados.lamgNeurocritico==='sim'} onChange={v=>dado('lamgNeurocritico',v?'sim':'nao')}>Neurocrítico (alerta SCCM/ASHP 2024)</Checkbox></div>
+ <p className="rounded border p-2 font-semibold">{riscoLamg.maiores} maior(es) · {riscoLamg.menores} menor(es) — {riscoLamg.indicado?'Critérios preenchidos: considerar profilaxia':'Limiar não atingido — concluir revisão antes de retirar'}</p>
+ </>:<div className="space-y-1">{criteriosLamg.map(([k,label])=><div key={k}><Checkbox checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox></div>)}</div>}
  {escolha('Sangramento digestivo ativo','lamgSangramento',['Não','Sim','Não avaliado'])}
  {escolha('Outra indicação de supressão ácida (ex.: úlcera / esofagite)','lamgOutraIndicacao',['Não','Sim','Não avaliada'])}
  {escolha('Nutrição enteral em curso','lamgEnteral',['Não','Sim','Não avaliada'])}
- <p>VM isolada não confirma indicação. Nutrição enteral não exclui profilaxia se houver fator de risco.</p>
+ <p>Na SCCM/ASHP 2024, VM isolada não confirma indicação; choque, coagulopatia e hepatopatia crônica são fatores independentes. Nutrição enteral não exclui profilaxia se houver risco.</p>
  <Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox>
  <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div>
  </section>
@@ -45,6 +53,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <Field label="Conclusões / plano de profilaxias"><TextArea value={dados.conclusao||''} onChange={v=>dado('conclusao',v)}/></Field>
  <details><summary>Referências e escopo</summary><p>Conferidas em 26/11/2026. Pádua original; Caprini 2005 (tabela CHEST 2012), com cortes de conduta para cirurgia geral/abdominopélvica. Modelos não intercambiáveis.</p>
  <ul className="list-disc pl-5">
+ <li><a className="underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6443317/" target="_blank" rel="noreferrer">SPCI 2019 — 1 maior ou 2 menores</a></li>
  <li><a className="underline" href="https://sccm.org/clinical-resources/guidelines/guidelines/sccm-ashp-guideline-prevention-of-ugib" target="_blank" rel="noreferrer">SCCM/ASHP 2024 — LAMG</a></li>
  <li><a className="underline" href="https://www.hematology.org/resources/clinical-practice-guidelines/venous-thromboembolism-guidelines/prophylaxis-for-medical-patients" target="_blank" rel="noreferrer">ASH 2018 — pacientes clínicos e críticos</a></li>
  <li><a className="underline" href="https://doi.org/10.1111/j.1538-7836.2010.04044.x" target="_blank" rel="noreferrer">Pádua — Barbar et al., 2010</a></li>

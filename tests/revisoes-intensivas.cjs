@@ -63,5 +63,11 @@ assert.match(p.revisarLamg({...lamg,lamgEnteral:'Sim',lamgChoque:'sim'}).titulo,
 assert.match(p.revisarLamg({...lamg,lamgSangramento:'Sim'}).titulo,/tratar/);
 assert.match(p.revisarLamg({...lamg,lamgOutraIndicacao:'Sim'}).titulo,/indicação específica/);
 for(const [k]of p.criteriosLamg)assert.match(p.revisarLamg({...lamg,[k]:'sim'}).titulo,/manter/);
+const spci={...lamg,lamgModelo:'spci2019'};
+assert.equal(p.avaliarRiscoLamg({...spci,lamgRenal:'sim'}).indicado,false);
+assert.equal(p.avaliarRiscoLamg({...spci,lamgRenal:'sim',lamgCorticoide:'sim'}).indicado,true);
+for(const [k] of p.criteriosLamgMaiores)assert.equal(p.avaliarRiscoLamg({...spci,[k]:'sim'}).indicado,true);
+assert.match(p.revisarLamg({...spci,lamgChoque:'sim'}).titulo,/SCCM/);
+assert.match(p.revisarLamg(spci).titulo,/Sem indicação/);
 console.log('OK: aritmética/validação PI, sem dupla contagem, alvos condicionais, TRS refratária, dieta por data, LAMG e limites Pádua/Caprini com contraindicações.');
 

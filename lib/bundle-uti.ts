@@ -41,7 +41,7 @@ export function pendenciasBundle(s:LeitoState,chave:string){
   if(c.status!=='realizado')return !(c.observacao||'').trim()
   if(id==='6')return !dados.dietaTolerancia||['Não tolerada','Interrompida'].includes(dados.dietaTolerancia)&&!dados.dietaMotivo?.trim()
   if(id==='bundle-dor')return !x.rassMeta||['-4','-5'].includes(x.rassMeta)&&!x.indicacaoProfunda?.trim()
-  if(id==='bundle-tre')return s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&(!x.tre||x.tre==='Pendente'||x.tre==='Realizado'&&!x.resultadoTre||x.tre==='Não elegível'&&!dados.treMotivo?.trim())
+  if(id==='bundle-tre')return s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&(!x.tre||x.tre==='Pendente'||x.tre==='Realizado'&&(!x.resultadoTre||!x.viaAereaPosTre)||x.tre==='Não elegível'&&!dados.treMotivo?.trim())||x.tre==='Realizado'&&(!x.resultadoTre||!x.viaAereaPosTre)
   if(id==='bundle-delirium')return !(s.camIcu||[]).some(r=>chave.startsWith(r.data)&&chave.endsWith(r.turno))
   if(id==='bundle-dispositivos')return dispositivosLegadosBundle(s).length>0||(x.dispositivos||[]).some(r=>!r.retirado&&!r.revisao)
   if(id==='21')return !s.confirmacoes?.atb
@@ -81,7 +81,7 @@ export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemB
  return {
   '6':list([dieta,...hidr,clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
   'bundle-dor':list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
-  'bundle-tre':list([x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre)].filter(Boolean).join(' · '):'']),
+  'bundle-tre':list([x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre),clean(x.viaAereaPosTre)].filter(Boolean).join(' · '):'']),
   'bundle-delirium':cam?.resultado?['CAM-ICU '+cam.resultado]:[],
   '9':[],
   'bundle-mobilizacao':list([clean(dados.imsAtual)?'IMS atual '+dados.imsAtual:'',clean(dados.imsAlvo)?'IMS alvo '+dados.imsAlvo:'',emVentilacaoMecanica(s)?textoSincroniaVm(sincroniaAtualVm(s)):'']),

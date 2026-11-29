@@ -9,7 +9,10 @@ import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, layoutMulti
 export type ModeloHospitalar = 'antimicrobiano' | 'controlados' | 'sumarioAlta' | 'AIH' | 'APAC'
 type Campo = { nome: string; tipo: 'texto' | 'marcacao' }
 type SecaoSumario = { chave: string; titulo: string; campos: string[] }
+type PacienteDocumento={leito:number;nome:string;setor:string;medicamentos:string[];sumario:Record<string,string>}
 type Props = {
+  pacientesDocumentos?:PacienteDocumento[]
+  leitoOrigem?:number
   modelo: ModeloHospitalar
   nomePaciente: string
   idadePaciente: string
@@ -175,7 +178,7 @@ function distribuirSecao(secao: SecaoSumario, texto: string, campos: PDFTextFiel
   return Object.fromEntries(secao.campos.map((nome,i)=>[nome,linhas[i]||''])) as Record<string,string>
 }
 
-export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, dataHoje, dataAdmissao, setor, sugestoes, catalogo, dadosAutomaticos={}, valores, onChange, onSave, salvando, avisoSalvamento }: Props) {
+export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, dataHoje, dataAdmissao, setor, sugestoes, catalogo, dadosAutomaticos={}, valores, onChange, onSave, salvando, avisoSalvamento,pacientesDocumentos=[],leitoOrigem }: Props) {
   const config = MODELOS[modelo]
   const layout = LAYOUTS[modelo]
   const oficial = modelo === 'AIH' || modelo === 'APAC'
@@ -204,9 +207,11 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       const grupo=['T','P'].includes(nome)?['T','P']:['S','N','EA'].includes(nome)?['S','N','EA']:[]
       grupo.filter(chave=>chave!==nome).forEach(chave=>onChange(chave,''))
     }
-    if(config.nomes.includes(nome))config.nomes.forEach(chave=>onChange(chave,valor));else onChange(nome,valor)
+    onChange(nome,valor)
   }
   const valorCampo=(nome:string)=>Object.prototype.hasOwnProperty.call(valores,nome)?valores[nome]:automaticos[nome]||''
+  const leitoSelecionado=(via:number)=>Number(valores['meta:leito:'+via]||leitoOrigem||0)
+  const outraIdentificacao=(modelo==='controlados'||modelo==='sumarioAlta')&&Object.entries(valores).some(([k,v])=>k.startsWith('meta:leito:')&&Number(v)!==leitoOrigem)
   const campoMedicamento=(nome:string)=>modelo==='antimicrobiano'?nome==='Medicamento':modelo==='controlados'&&/^Medicamento(?:_[2-6])?$/.test(nome)
   const valorSecao=(secao:SecaoSumario)=>Object.prototype.hasOwnProperty.call(valores,'secao:'+secao.chave)
     ? valores['secao:'+secao.chave]
@@ -319,6 +324,24 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     }
   }
 
+  const selecionarPaciente=(via:number,leito:number)=>{
+    const pac=pacientesDocumentos.find(item=>item.leito===leito);if(!pac)return
+    onChange('meta:leito:'+via,String(leito))
+    if(modelo==='controlados'){
+      const grupo='Via '+via
+      for(const campo of campos.filter(c=>grupoCampo(c.nome,modelo)===grupo)){
+        const nome=campo.nome
+        if(config.nomes.includes(nome))onChange(nome,pac.nome)
+        else if(/^Setor(?:_\d+)?$/.test(nome))onChange(nome,pac.setor)
+        else if(!/^(?:DATA|MES|ANO)\d+$|^Carimbo(?:_\d+)?$/.test(nome))onChange(nome,'')
+      }
+    }else if(modelo==='sumarioAlta'){
+      // Não misturar informações da alta de pacientes distintos.
+      for(const campo of campos)if(!/^(?:MÉDICO REGISTRO|REGISTRO|NOME LEGÍVEL DO RESP PREENCHIMENTO DO SUMÁRIO|fill_34)$/.test(campo.nome))onChange(campo.nome,'')
+      for(const secao of SECOES_SUMARIO)onChange('secao:'+secao.chave,'')
+      for(const [nome,valor] of Object.entries(pac.sumario))onChange(nome,valor)
+    }
+  }
   const grupos = campos.reduce<Record<string, Campo[]>>((resultado, campo) => {
     const grupo = grupoCampo(campo.nome, modelo)
     ;(resultado[grupo] ||= []).push(campo)
@@ -331,10 +354,11 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     {!oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital do cabeçalho — obrigatório<select aria-label="Hospital do cabeçalho" className="rounded-md border bg-background px-2 py-1.5" value={cnes} onChange={e=>setCnes(e.target.value)}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>}
     <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos acima ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
     <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
-    <div className="flex min-w-0 flex-wrap items-start gap-2">
-    {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="min-w-0 flex-1 basis-52 rounded-md border bg-background p-2">
+    <div className="flex min-w-0 flex-col gap-2">
+    {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="min-w-0 w-full rounded-md border bg-background p-2">
       <summary className="cursor-pointer text-sm font-semibold">{grupo} · {itens.length} campos</summary>
-      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {((modelo==='controlados'&&grupo.startsWith('Via '))||(modelo==='sumarioAlta'&&grupo==='Identificação e datas'))&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Selecionar paciente do leito<select className="min-w-0 rounded border bg-background px-2 py-1" value={leitoSelecionado(modelo==='controlados'?Number(grupo.slice(4)):1)||''} onChange={e=>selecionarPaciente(modelo==='controlados'?Number(grupo.slice(4)):1,Number(e.target.value))}><option value="" disabled>Selecione o leito</option>{pacientesDocumentos.map(pac=><option key={pac.leito} value={pac.leito}>Leito {pac.leito} — {pac.nome}</option>)}</select></label>}
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {itens.map(campo => {
           const secao = modelo === 'sumarioAlta' ? SECOES_SUMARIO.find(item=>item.campos.includes(campo.nome)) : undefined
           if (secao && campo.nome !== secao.campos[0]) return null
@@ -345,12 +369,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
             <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => alterarCampo(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
           </label>
           const med = campoMedicamento(campo.nome)
+          const sugestoesVia=modelo==='controlados'?(pacientesDocumentos.find(p=>p.leito===leitoSelecionado(Number(grupo.slice(4))))?.medicamentos||[]):sugestoes
           const encontrados = catalogoFormulario.filter(nome=>nome.toLocaleLowerCase('pt-BR').includes((buscas[campo.nome]||'').toLocaleLowerCase('pt-BR')))
           return <div key={campo.nome} className="min-w-0"><label className="text-sm font-semibold">{tituloCampo(campo.nome, modelo)}
             {layout.campos.find(item=>item.nome===campo.nome)?.multilinha?<textarea rows={4} className="mt-1 w-full rounded-md border bg-background px-2 py-2 text-base" value={valorCampo(campo.nome)} onChange={e=>alterarCampo(campo.nome,e.target.value)}/>:(<input className="mt-1 w-full rounded-md border bg-background px-2 py-2 text-base" value={valorCampo(campo.nome)} onChange={e => alterarCampo(campo.nome, e.target.value)} list={med?'p6-medicamentos-'+modelo:undefined} />)}
           </label>
           {med && <div className="mt-1 text-xs">
-            {sugestoes.length>0 && <div className="mb-1 flex flex-wrap gap-1"><span className="w-full font-semibold">Registrados na prescrição:</span>{sugestoes.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 bg-primary/5 px-2 py-1 font-medium" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>}
+            {sugestoesVia.length>0 && <div className="mb-1 flex flex-wrap gap-1"><span className="w-full font-semibold">Registrados na prescrição:</span>{sugestoesVia.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 bg-primary/5 px-2 py-1 font-medium" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>}
             <details className="rounded-md border bg-background p-2"><summary className="cursor-pointer font-semibold">Selecionar {modelo==='antimicrobiano'?'antimicrobiano':'medicação da sedação'} ({catalogoFormulario.length})</summary>
               <input aria-label="Buscar nome da medicação" type="search" className="mt-2 w-full rounded border bg-background px-2 py-1.5 text-sm" value={buscas[campo.nome]||''} onChange={e=>setBuscas(anteriores=>({...anteriores,[campo.nome]:e.target.value}))} placeholder="Buscar pelo nome" />
               <div className="mt-2 flex max-h-48 flex-wrap gap-1 overflow-auto">{encontrados.map(nome=><button key={nome} type="button" className="rounded border border-primary/40 px-2 py-1 text-left" onClick={()=>onChange(campo.nome,nome)}>{nome}</button>)}</div>
@@ -383,14 +408,15 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           })}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">O nome do paciente é atualizado em todas as vias. Cada medicação dos controlados mantém seus próprios campos. O PDF baixado continua editável.</p>
+      <p className="text-xs text-muted-foreground">Nos controlados, nome, leito e medicação são independentes por via. Revise cada paciente e medicamento antes de imprimir. O PDF baixado continua editável.</p>
     </section>
     </div>
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogoFormulario.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
+      <button type="button" className="rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 text-sm font-extrabold text-white shadow-md disabled:opacity-50" onClick={()=>onSave({...automaticos,...valores})} disabled={!campos.length||salvando||outraIdentificacao}>{salvando?'SALVANDO...':'💾 SALVAR RASCUNHO NO BANCO'}</button>
       <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={gerarPdf} disabled={gerando || !campos.length || distribuicao.erros.length>0 || faltantes.length>0}>{gerando ? 'Gerando…' : 'Gerar PDF editável'}</button>
     </div>
+    {outraIdentificacao&&<p role="status" className="mt-2 text-xs text-amber-700">Impressão com paciente de outro leito: o rascunho não será salvo no prontuário deste paciente. Revise a identidade antes de imprimir.</p>}
     {faltantes.length>0&&<p role="status" className="mt-2 text-xs text-amber-700">Obrigatório para gerar: {faltantes.join(' · ')}</p>}
     {avisoSalvamento&&<p role={avisoSalvamento.includes('AINDA NÃO')?'alert':'status'} className={'mt-2 rounded border p-2 text-sm font-bold '+(avisoSalvamento.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{avisoSalvamento}</p>}
     {mensagem && <p role="status" className="mt-2 text-xs">{mensagem}</p>}
