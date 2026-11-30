@@ -17,11 +17,12 @@ export const TOPICOS_EVOLUCAO_P6=[
  ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['GASOMETRIA','gaso'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
 ] as const
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
+const topicoPermitido=(titulo:string,setor:string)=>(setor==='Pediatria'||norm(titulo)!=='ANTECEDENTES FAMILIARES')&&(setor!=='Enfermaria'||norm(titulo)!=='ADMISSOES')
 export function sugestoesTopicosP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]*)$/.exec(linha)
  if(!m)return []
  const q=norm(m[1]).replace(/^(?:A|O|OS|AS)\s+(?=\S)/,'')
- return TOPICOS_EVOLUCAO_P6.filter(([t])=>setor==='Pediatria'||t!=='ANTECEDENTES FAMILIARES').filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||q.length>1&&norm(a).includes(q))).map(([t])=>t)
+ return TOPICOS_EVOLUCAO_P6.filter(([t])=>topicoPermitido(t,setor)).filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||q.length>1&&norm(a).includes(q))).map(([t])=>t)
 }
 export function contextoLinhaP6(texto:string,pos:number){
  const cursor=Math.max(0,Math.min(pos,texto.length))
@@ -47,7 +48,7 @@ export function tituloVinculavelP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]+?)[ \t]*(?::[ \t]*)?$/.exec(linha)
  if(!m)return ''
  const t=normalizarTopicoLeitorP6(m[1])
- return TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===t&&(setor==='Pediatria'||t!=='ANTECEDENTES FAMILIARES'))?t:''
+ return TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===t&&topicoPermitido(t,setor))?t:''
 }
 export function pontoVinculoEvolucaoP6(texto:string,pos:number,setor:string){
  const c=contextoLinhaP6(texto,pos)
@@ -65,7 +66,7 @@ export function pontoVinculoEvolucaoP6(texto:string,pos:number,setor:string){
   if(/\n[ \t\r]*\n/.test(anterior.slice((cab.index??0)+cab[0].length))&&!/^[ \t]*[-•*][ \t]+\S/.test(c.linha))return null
   topico=reconhecido
  }
- if(!TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===topico&&(setor==='Pediatria'||topico!=='ANTECEDENTES FAMILIARES')))return null
+ if(!TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===topico&&topicoPermitido(topico,setor)))return null
  return {...c,topico}
 }
 
@@ -245,6 +246,7 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   const lista=s.p6Pendencias||[],antigo=lista.find(a=>mesma(a.nome,nome));return ok({...s,p6Pendencias:antigo?lista.map(a=>a.id===antigo.id?{...a,detalhe}:a):[...lista,{id:id(),nome,detalhe,prazo:'',status:'Pendente'}]},nome+' → Pendências')
  }
  if(t==='ADMISSOES'){
+  if(setor==='Enfermaria')return no('Admissões não fazem parte da evolução da Enfermaria.')
   const x=datado(v,hoje);if(!x)return no('Use setor DD/MM: texto da admissão.')
   const lista=(s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[]}).admissoesP6||[],hits=lista.filter(a=>mesma(a.local,x.nome)&&a.data===x.data)
   if(hits.length>1)return no('Mais de uma admissão na data. Edite no card.')

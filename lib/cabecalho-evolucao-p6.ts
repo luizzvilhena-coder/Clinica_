@@ -33,7 +33,8 @@ export function atualizarCabecalhoEvolucaoMedicaP6(texto:string,s:LeitoState,dat
  if(setor==='Pediatria')return atualizarIdentificacaoPediatrica(texto,s,data)
  const partes=texto.trim().split(/(?=^#\s+\S)/gm)
  const clinico=partes.filter(parte=>
-  !/^\s*#\s*(?:NOME COMPLETO|IDADE|ID|DIH|DIU)\s*:/i.test(parte)&&
-  !/^\s*#\s*EVOLUÇÃO MÉDICA\b/i.test(parte)).map(parte=>parte.trim()).filter(Boolean)
+  !/^\s*#\s*(?:NOME COMPLETO|IDADE|ID|DIH|DIU)\s*(?::|—|\n|$)/i.test(parte)&&
+  !/^\s*#\s*EVOLUÇÃO MÉDICA\b/i.test(parte)&&
+  !(setor==='Enfermaria'&&/^\s*#\s*ADMISS(?:ÕES|OES|ÃO|AO)\s*(?::|\n|$)/i.test(parte))).map(parte=>parte.trim()).filter(Boolean)
  return [montarCabecalhoEvolucaoMedicaP6(s,data,setor,numero,turno,hospital),...clinico].join('\n\n')
 }

@@ -143,7 +143,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const hda=x.hdaP6??ultima?.hda??''
  add('HDA:',hda)
  const admissoes=(x.admissoesP6||[]).filter(item=>item.texto.trim())
- add('ADMISSÕES:',...admissoes.map(item=>[item.local,fmtDate(item.data),item.texto].filter(Boolean).join(' — ')))
+ if(_setor!=='Enfermaria')add('ADMISSÕES:',...admissoes.map(item=>[item.local,fmtDate(item.data),item.texto].filter(Boolean).join(' — ')))
  const evolucao=evolucaoAtual===undefined?(ultima?.evolucao||x.evolucoesClinicasP6?.at(-1)?.texto||''):evolucaoAtual.trim()
  add('EVOLUÇÃO:',evolucao)
 
