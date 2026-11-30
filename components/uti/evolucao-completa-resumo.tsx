@@ -15,7 +15,7 @@ import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import {narrativaEvolucaoP6,separarNarrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6} from '@/lib/leitor-topicos-evolucao'
-import {filtrarSecoesEvolucaoP6,gruposEvolucaoP6,ordenarSecoesEvolucaoP6,inserirTitulosGruposEvolucaoP6,lerConfiguracaoEvolucaoP6,salvarConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
+import {filtrarSecoesEvolucaoP6,gruposEvolucaoP6,idsFolhasEvolucaoP6,todasFolhasEvolucaoP6,exclusoesPadraoEvolucaoP6,exclusoesFolhasEvolucaoP6,ordenarSecoesEvolucaoP6,inserirTitulosGruposEvolucaoP6,lerConfiguracaoEvolucaoP6,salvarConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
 
 const PAUSA_DIGITACAO_MS=1800
 
@@ -55,8 +55,10 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
  const origemBruta=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
  const origemNarrativa=useMemo(()=>narrativaEvolucaoP6(origemBruta),[origemBruta])
- const [excluidos,setExcluidos]=useState<string[]>([])
- const [rascunhoConfig,setRascunhoConfig]=useState<string[]>([])
+ const [excluidos,setExcluidos]=useState<string[]>(exclusoesPadraoEvolucaoP6)
+ const [rascunhoConfig,setRascunhoConfig]=useState<string[]>(exclusoesPadraoEvolucaoP6)
+ const [gruposConfigAbertos,setGruposConfigAbertos]=useState<string[]>([])
+ const alternarGrupoConfig=(id:string)=>setGruposConfigAbertos(ant=>ant.includes(id)?ant.filter(x=>x!==id):[...ant,id])
  useEffect(()=>{setExcluidos(lerConfiguracaoEvolucaoP6(setor));const atualizar=(ev:Event)=>{const d=(ev as CustomEvent<{setor:string;excluidos:string[]}>).detail;if(d?.setor===setor)setExcluidos(d.excluidos)};window.addEventListener('uti:configuracao-evolucao',atualizar);return()=>window.removeEventListener('uti:configuracao-evolucao',atualizar)},[setor])
  const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,origemNarrativa,false,{todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,excluidos])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
@@ -190,7 +192,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const [opcoesGeracao,setOpcoesGeracao]=useState(false)
  const abrirConfiguracao=()=>{setRascunhoConfig([...lerConfiguracaoEvolucaoP6(setor)]);setOpcoesGeracao(true)}
- const marcar=(ids:string[],marcado:boolean)=>setRascunhoConfig(ant=>marcado?ant.filter(id=>!ids.includes(id)):[...new Set([...ant,...ids])])
+ const marcar=(ids:string[],marcado:boolean)=>setRascunhoConfig(ant=>{const folhas=exclusoesFolhasEvolucaoP6(ant);return marcado?folhas.filter(id=>!ids.includes(id)):[...new Set([...folhas,...ids])]})
  const salvarConfig=()=>{try{salvarConfiguracaoEvolucaoP6(setor,rascunhoConfig);setExcluidos(rascunhoConfig);setOpcoesGeracao(false);setAviso('Configuração salva para '+setor+'.')}catch{setAviso('Não foi possível salvar a configuração neste navegador.')}}
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
@@ -302,10 +304,13 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   {opcoesGeracao&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-2" role="dialog" aria-modal="true" aria-label="Configurar tópicos da evolução" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setOpcoesGeracao(false)}}}>
     <section className="p6-clinical-dialog-panel flex max-h-[90dvh] w-full max-w-lg flex-col gap-2 rounded-lg bg-background p-3">
       <header className="flex shrink-0 items-center justify-between"><h3 className="font-bold">Configurar evolução · {setor}</h3><button type="button" className="rounded border px-2" aria-label="Fechar configuração" onClick={()=>setOpcoesGeracao(false)}>×</button></header>
-      <p className="shrink-0 text-xs text-muted-foreground">Todos marcados por padrão. Desmarque apenas o que não deseja gerar. A identificação do paciente permanece por segurança. Não altera os cards.</p>
-      <div className="flex shrink-0 gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig([])}>Marcar todos</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig(gruposEvolucaoP6.map(g=>g.id))}>Desmarcar todos</button></div>
+      <p className="shrink-0 text-xs text-muted-foreground">Marque o card inteiro ou abra a seta para escolher seus subtópicos. A identificação básica do paciente permanece. Não altera os dados dos cards.</p>
+      <div className="flex shrink-0 gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig([])}>Marcar todos</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig([...todasFolhasEvolucaoP6])}>Desmarcar todos</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig(exclusoesPadraoEvolucaoP6())}>Restaurar padrão</button></div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-       {gruposEvolucaoP6.map(grupo=><fieldset key={grupo.id} className="rounded border p-2"><label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={!rascunhoConfig.includes(grupo.id)} onChange={ev=>marcar([grupo.id],ev.target.checked)}/>{grupo.label}</label><p className="pl-6 text-xs text-muted-foreground">{grupo.filhos?.map(item=>item.label).join(' · ')}</p></fieldset>)}
+       {gruposEvolucaoP6.map(grupo=>{const ids=idsFolhasEvolucaoP6(grupo),aberto=gruposConfigAbertos.includes(grupo.id),marcados=ids.filter(id=>!rascunhoConfig.includes(id)).length;return <fieldset key={grupo.id} className="rounded border p-2">
+        <div className="flex items-center gap-2"><input type="checkbox" aria-label={grupo.label+' (todos os subtópicos)'} checked={marcados===ids.length} ref={el=>{if(el)el.indeterminate=marcados>0&&marcados<ids.length}} onChange={ev=>marcar(ids,ev.target.checked)}/><button type="button" aria-expanded={aberto} className="flex min-w-0 flex-1 items-center justify-between gap-1 py-1 text-left text-sm font-semibold" onClick={()=>alternarGrupoConfig(grupo.id)}><span>{grupo.label}</span><span className="shrink-0 text-xs text-muted-foreground">{marcados}/{ids.length} {aberto?'▴':'▾'}</span></button></div>
+        {aberto&&<div className="mt-1 space-y-1 border-l pl-4">{grupo.filhos?.map(item=>{const folhas=idsFolhasEvolucaoP6(item),n=folhas.filter(id=>!rascunhoConfig.includes(id)).length,expandido=gruposConfigAbertos.includes(item.id);return <div key={item.id}><div className="flex items-center gap-2"><label className="flex flex-1 items-center gap-2 py-1 text-sm"><input type="checkbox" checked={n===folhas.length} ref={el=>{if(el)el.indeterminate=n>0&&n<folhas.length}} onChange={ev=>marcar(folhas,ev.target.checked)}/>{item.label}</label>{item.filhos?.length?<button type="button" aria-expanded={expandido} aria-label={'Abrir subtópicos de '+item.label} className="px-2 py-1 text-xs" onClick={()=>alternarGrupoConfig(item.id)}>{n}/{folhas.length} {expandido?'▴':'▾'}</button>:null}</div>{expandido&&item.filhos?.length?<div className="grid grid-cols-2 gap-1 pl-4">{item.filhos.map(sub=><label key={sub.id} className="flex items-center gap-2 py-1 text-xs"><input type="checkbox" checked={!rascunhoConfig.includes(sub.id)} onChange={ev=>marcar([sub.id],ev.target.checked)}/>{sub.label}</label>)}</div>:null}</div>})}</div>}
+       </fieldset>})}
       </div>
       <footer className="flex shrink-0 justify-end gap-2 border-t pt-2"><button type="button" className="rounded border px-3 py-2" onClick={()=>setOpcoesGeracao(false)}>Cancelar</button><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={salvarConfig}>Salvar configuração</button></footer>
     </section></div>}

@@ -15,6 +15,9 @@ export const gruposEvolucaoP6:Item[]=[
 export const idsFolhasEvolucaoP6=(x:Item):string[]=>x.filhos?.length?x.filhos.flatMap(idsFolhasEvolucaoP6):[x.id]
 export function expandirExclusoesEvolucaoP6(excluidos:string[]){const out=new Set(excluidos);for(const grupo of gruposEvolucaoP6){if(out.has(grupo.id))for(const item of grupo.filhos||[])out.add(item.id);for(const item of grupo.filhos||[])if(out.has(item.id))for(const id of idsFolhasEvolucaoP6(item))out.add(id)}return out}
 const itens=gruposEvolucaoP6.flatMap(g=>g.filhos||[])
+export const todasFolhasEvolucaoP6=gruposEvolucaoP6.flatMap(idsFolhasEvolucaoP6)
+export function exclusoesFolhasEvolucaoP6(excluidos:string[]){const expandidos=expandirExclusoesEvolucaoP6(excluidos);return todasFolhasEvolucaoP6.filter(id=>expandidos.has(id))}
+export const exclusoesPadraoEvolucaoP6=()=>exclusoesFolhasEvolucaoP6(['grupo:controles','AVALIACAO NEUROLOGICA','HEMODIALISE','PRESCRICAO'])
 const aliases:Record<string,string>={HD:'HIPOTESE DIAGNOSTICA',AMP:'ANTECEDENTES PESSOAIS',AMF:'ANTECEDENTES FAMILIARES'}
 export function filtrarSecoesEvolucaoP6(secoes:SecaoEvolucaoP6[],excluidos:string[]=[]):SecaoEvolucaoP6[]{
  const omitidos=expandirExclusoesEvolucaoP6(excluidos)
@@ -28,13 +31,13 @@ export function filtrarSecoesEvolucaoP6(secoes:SecaoEvolucaoP6[],excluidos:strin
   return [{...sec,lines}]
  })
 }
-export const chaveConfiguracaoEvolucaoP6=(setor:string)=>'p6:config-evolucao:v2:'+setor.trim().toLocaleLowerCase('pt-BR')
+export const chaveConfiguracaoEvolucaoP6=(setor:string)=>'p6:config-evolucao:v3:'+setor.trim().toLocaleLowerCase('pt-BR')
 export function lerConfiguracaoEvolucaoP6(setor:string):string[]{
- if(typeof window==='undefined')return []
- try{const value=JSON.parse(window.localStorage.getItem(chaveConfiguracaoEvolucaoP6(setor))||'[]');return Array.isArray(value)?value.filter((v:unknown):v is string=>typeof v==='string'):[]}catch{return []}
+ if(typeof window==='undefined')return exclusoesPadraoEvolucaoP6()
+ try{const salvo=window.localStorage.getItem(chaveConfiguracaoEvolucaoP6(setor));if(salvo===null)return exclusoesPadraoEvolucaoP6();const value=JSON.parse(salvo);return Array.isArray(value)?exclusoesFolhasEvolucaoP6(value.filter((v:unknown):v is string=>typeof v==='string')):exclusoesPadraoEvolucaoP6()}catch{return exclusoesPadraoEvolucaoP6()}
 }
 export function salvarConfiguracaoEvolucaoP6(setor:string,excluidos:string[]){
- window.localStorage.setItem(chaveConfiguracaoEvolucaoP6(setor),JSON.stringify(excluidos))
+ window.localStorage.setItem(chaveConfiguracaoEvolucaoP6(setor),JSON.stringify(exclusoesFolhasEvolucaoP6(excluidos)))
  window.dispatchEvent(new CustomEvent('uti:configuracao-evolucao',{detail:{setor,excluidos}}))
 }
 

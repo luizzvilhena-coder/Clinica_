@@ -10,3 +10,12 @@ assert.deepEqual(resultado[0].lines,['- LAMG: NÃO']);
 assert.deepEqual(resultado[1].lines,['- GERAL: REG']);
 assert.deepEqual(filtrarSecoesEvolucaoP6(secoes,gruposEvolucaoP6.flatMap(idsFolhasEvolucaoP6)),[]);
 console.log('OK: todos selecionados, exclusão de tópicos e de subcards sem alterar dados.');
+
+const {exclusoesPadraoEvolucaoP6,exclusoesFolhasEvolucaoP6}=exportsConfig;
+const defaults=exclusoesPadraoEvolucaoP6();
+const extra=['AVALIAÇÃO NEUROLÓGICA:','HEMODIÁLISE:','PRESCRIÇÃO:','SINAIS VITAIS:','DIURESE E BALANÇO HÍDRICO:','EVACUAÇÃO:','DIAGNÓSTICO SECUNDÁRIO:','GASOMETRIA:','DIETA:','HIDRATAÇÃO:','EVOLUÇÃO:'].map(heading=>({heading,lines:['- TESTE']}));
+assert.deepEqual(filtrarSecoesEvolucaoP6(extra,defaults).map(s=>s.heading),extra.slice(6).map(s=>s.heading));
+assert.deepEqual(filtrarSecoesEvolucaoP6(extra,[...defaults,'DIAGNOSTICO SECUNDARIO']).map(s=>s.heading),extra.slice(7).map(s=>s.heading));
+assert(filtrarSecoesEvolucaoP6(extra,defaults.filter(id=>id!=='HEMODIALISE')).some(s=>s.heading==='HEMODIÁLISE:'));
+const controle=exclusoesFolhasEvolucaoP6(['grupo:controles']);
+assert(filtrarSecoesEvolucaoP6(extra,controle.filter(id=>id!=='EVACUACAO')).some(s=>s.heading==='EVACUAÇÃO:'));
