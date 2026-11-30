@@ -13,5 +13,5 @@ export function EditorIdentificacaoResumoP6({base,escala,numero,setor,hoje,onClo
   if(ok)onClose()
   return ok
  }
- return <JanelaClinicaP6 topico="identificacao" titulo={'Editar identificação · Leito '+rotuloLeitoP6(setor,numero)} escala={escala} onClose={onClose} onSave={salvar}><Identificacao s={rascunho} set={patch=>setRascunho(v=>({...v,...patch}))} update={setRascunho} hoje={hoje} numero={numero} pediatria={setor==='Pediatria'}/></JanelaClinicaP6>
+ return <JanelaClinicaP6 origemResumo topico="identificacao" titulo={'Editar identificação · Leito '+rotuloLeitoP6(setor,numero)} escala={escala} onClose={onClose} onSave={salvar}><Identificacao s={rascunho} set={patch=>setRascunho(v=>({...v,...patch}))} update={setRascunho} hoje={hoje} numero={numero} pediatria={setor==='Pediatria'}/></JanelaClinicaP6>
 }

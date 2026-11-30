@@ -1734,7 +1734,7 @@ export function Painel({ setor }: { setor: string }) {
             {conteudoResumoEstavel}
             </div>
 
-          {!evolucaoMobile&&<NavegacaoResumos area="resumo" onEvolucaoLarguraTotal={resumoTelaMobile&&leitoSelecionado&&resumo?()=>setEvolucaoMobile(true):undefined} escala={escala} leitos={resumoTelaMobile?LEITOS:leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}</>
+          {!evolucaoMobile&&<NavegacaoResumos area="resumo" onFecharResumo={resumoTelaMobile?fecharNavegador:undefined} onEvolucaoLarguraTotal={resumoTelaMobile&&leitoSelecionado&&resumo?()=>setEvolucaoMobile(true):undefined} escala={escala} leitos={resumoTelaMobile?LEITOS:leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}</>
             }
             </div>
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>

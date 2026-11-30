@@ -151,3 +151,29 @@ html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"
 html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto!important;width:max-content!important;min-width:max-content!important;max-width:none!important;box-sizing:border-box;overflow:visible!important;padding-inline:8px!important}
 html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-id-editar-longo{display:inline!important;white-space:nowrap!important}
 html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-id-editar-curto{display:none!important}
+
+/* Bundle: retain the same action slot; Editar is replaced by X. */
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho:has(>.p6-bundle-fechar-local:not(:empty))>.p6-resumo-editar{display:none!important}
+.p6-bundle-resumo-papel .p6-bundle-editor-salvar>button{width:100%;min-height:38px!important;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+/* Summary editors: tablet and desktop only; preserve existing font and zoom. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:26px!important;height:auto;box-sizing:border-box;touch-action:manipulation}
+ [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header{align-items:stretch;min-height:calc(36px / var(--p6-janela-escala,1));padding:0 6px!important}
+ [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header>strong{align-self:center}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes{align-items:stretch;align-self:stretch;gap:4px}
+ [data-p6-janela-resumo="true"] .p6-janela-acoes>button{min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(64px / var(--p6-janela-escala,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;touch-action:manipulation}
+}
+html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:26px!important;height:auto;box-sizing:border-box;touch-action:manipulation}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header{align-items:stretch;min-height:calc(36px / var(--p6-janela-escala,1));padding:0 6px!important}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>header>strong{align-self:center}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-acoes{align-items:stretch;align-self:stretch;gap:4px}
+html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-acoes>button{min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(64px / var(--p6-janela-escala,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;touch-action:manipulation}
+/* Mobile full evolution shortcut and close in the former 80/20 arrangement. */
+.p6-navegacao-resumos .p6-resumos-evolucao-largura-total[data-quantidade="2"]{grid-template-columns:minmax(0,4fr) minmax(0,1fr)!important}
+.p6-navegacao-resumos .p6-resumos-evolucao-largura-total>button.p6-resumos-fechar-mobile{background:var(--card,#fff);color:var(--primary,#2563eb);font-weight:800;touch-action:manipulation}
