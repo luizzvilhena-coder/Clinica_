@@ -72,3 +72,19 @@ html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-dica-atalho{displ
 @media(max-width:767px){.p6-identificacao-datas input[type="date"]::-webkit-datetime-edit{padding:0;min-width:0}.p6-identificacao-datas .p6-field-label{min-height:2.5em}}
 
 @supports(font-size:1cqw){@media(max-width:767px){.p6-identificacao-datas .p6-data-com-limpar{container-type:inline-size}.p6-identificacao-datas input[type="date"]{font-size:clamp(7px,calc(12cqw - 2px),.88rem)!important}.p6-identificacao-datas input[type="date"]::-webkit-datetime-edit-fields-wrapper{padding:0}}}
+
+/* Compact mobile evolution only. */
+@media(max-width:767px){
+ .p6-evolucao-mobile .p6-evolucao-completa-resumo{gap:3px!important;padding:4px!important}
+ .p6-evolucao-mobile .p6-evolucao-completa-resumo>.p6-evolucao-cabecalho-texto{display:flex!important;align-items:center;gap:4px!important;padding:0!important;margin:0!important;min-height:22px!important}
+ .p6-evolucao-mobile .p6-evolucao-completa-resumo>.p6-evolucao-cabecalho-texto>button{min-height:22px!important;height:22px!important;padding:1px 6px!important}
+ .p6-evolucao-mobile .p6-evolucao-dica{display:none!important}
+ .p6-evolucao-mobile .p6-evolucao-ferramentas{gap:4px!important;min-height:24px!important}
+ .p6-evolucao-mobile .p6-evolucao-ferramentas .p6-zoom-controle{flex-wrap:nowrap;gap:2px}
+ .p6-evolucao-mobile .p6-evolucao-ferramentas .p6-zoom-controle input{min-height:22px!important;height:22px!important;width:38px}
+ .p6-evolucao-mobile .p6-evolucao-ferramentas>button{min-height:22px!important;padding:1px 5px!important}
+ .p6-evolucao-mobile .p6-evolucao-vinculo{padding:3px!important}
+ .p6-evolucao-mobile .p6-evolucao-vinculo button{min-height:22px;min-width:24px;font-size:16px!important}
+ .p6-evolucao-mobile .p6-evolucao-vinculo input{margin-top:2px!important;padding:2px 4px!important}
+ .p6-evolucao-mobile .p6-evolucao-vinculo p{margin:0!important}
+}

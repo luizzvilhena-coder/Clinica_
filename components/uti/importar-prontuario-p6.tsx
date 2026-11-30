@@ -1,4 +1,5 @@
 'use client'
+import {juntarLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
 import {guardarPosicaoRolagem} from '@/lib/posicao-rolagem'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -510,6 +511,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
       next.idade=String(age)
     }
   }
+  for(const campo of ['diagSecundaria','procedencia','reconciliacaoMedicamentosa','antecedentes','alergias'] as const)if(typeof next[campo]==='string'&&next[campo]!==prev[campo])Object.assign(next,{[campo]:juntarLinhaUnicaP6(next[campo]!)})
   return next as LeitoState
 }
 

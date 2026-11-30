@@ -42,8 +42,10 @@ export function TextInput({
   min,
   max,
   className,
+  normalizarAoConfirmar,
   'aria-label': ariaLabel,
 }: {
+  normalizarAoConfirmar?: (v:string)=>string
   value: string
   onChange: (v: string) => void
   type?: 'text' | 'number' | 'date'
@@ -67,7 +69,7 @@ export function TextInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       onChange={(e) => campo.digitar(e.target.value)}
-      onBlur={campo.confirmar}
+      onBlur={e=>{if(normalizarAoConfirmar){const valor=normalizarAoConfirmar(e.currentTarget.value);if(valor!==e.currentTarget.value)campo.digitar(valor)}campo.confirmar()}}
       className={cn(controlBase, 'h-10', className)}
     />
     {type === 'date' && <button type="button" aria-label="Zerar data e deixar sem registro" title="Zerar data — deixar sem registro" onClick={() => {campo.digitar('');campo.confirmar()}} className="h-10 shrink-0 rounded-md border border-border px-2 text-base font-normal italic" disabled={!value}>Limpar</button>}
@@ -81,7 +83,9 @@ export function TextArea({
   placeholder,
   'aria-label': ariaLabel,
   compact = false,
+  normalizarAoConfirmar,
 }: {
+  normalizarAoConfirmar?: (v:string)=>string
   value: string
   onChange: (v: string) => void
   placeholder?: string
@@ -96,7 +100,7 @@ export function TextArea({
       aria-label={ariaLabel}
       rows={compact ? 2 : 3}
       onChange={(e) => campo.digitar(e.target.value)}
-      onBlur={campo.confirmar}
+      onBlur={e=>{if(normalizarAoConfirmar){const valor=normalizarAoConfirmar(e.currentTarget.value);if(valor!==e.currentTarget.value)campo.digitar(valor)}campo.confirmar()}}
       className={cn(controlBase, compact ? 'min-h-12 py-1.5 resize-y' : 'min-h-20 py-2')}
     />
   )

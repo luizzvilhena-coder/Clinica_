@@ -1,4 +1,5 @@
 import {type LeitoState,nomeProfilaxiaAtual} from './uti'
+import {acrescentarItemLinhaUnicaP6} from './itens-linha-unica-p6'
 import {antibioticoNoInicioP6,encontrarAntibioticosP6} from './antibioticos-alias-p6'
 import {mesclarLaboratorioDatado} from './admissao-rapida'
 import {aplicarComplementoClinico,lerInfusaoImportada} from './importacao-clinica'
@@ -9,18 +10,18 @@ import {problemasAtivosP6,chaveProblemaP6} from './problemas-ativos-p6'
 import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
- ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['PROCEDÊNCIA','procedencia'],['ALERGIAS','alergia'],
+ ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['PROCEDÊNCIA','procedencia'],['ALERGIAS','alergia'],['RECONCILIAÇÃO MEDICAMENTOSA','reconciliacao medicamentos de uso habitual'],
  ['ANTIBIÓTICOS ATUAIS','ATB ATBS antimicrobianos atuais'],['ANTIBIÓTICOS PRÉVIOS','ATB ATBS antimicrobianos prévios anteriores'],
- ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos retirados'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
+ ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos'],['DISPOSITIVOS PRÉVIOS','cateteres retirados'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
  ['PROFILAXIAS','TEV LAMG'],['PARÂMETROS VENTILATÓRIOS','VM O2 ventilação oxigênio'],['SINAIS VITAIS','SV controles'],['DIETA','nutrição'],['HIDRATAÇÃO','água fluidos'],['HDA','história'],['ADMISSÕES','admissão'],['EVOLUÇÃO','narrativa'],
- ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['PRESCRIÇÃO','medicamentos recebe'],['GASOMETRIA','gaso'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
+ ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['GASOMETRIA','gaso'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
 ] as const
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
 export function sugestoesTopicosP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]*)$/.exec(linha)
  if(!m)return []
- const q=norm(m[1])
- return TOPICOS_EVOLUCAO_P6.filter(([t])=>setor==='Pediatria'||t!=='ANTECEDENTES FAMILIARES').filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
+ const q=norm(m[1]).replace(/^(?:A|O|OS|AS)\s+(?=\S)/,'')
+ return TOPICOS_EVOLUCAO_P6.filter(([t])=>setor==='Pediatria'||t!=='ANTECEDENTES FAMILIARES').filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||q.length>1&&norm(a).includes(q))).map(([t])=>t)
 }
 export function contextoLinhaP6(texto:string,pos:number){
  const cursor=Math.max(0,Math.min(pos,texto.length))
@@ -36,10 +37,35 @@ export function contextoLinhaP6(texto:string,pos:number){
   const depois=anteriores.slice((ultimo.index??0)+ultimo[0].length)
   if(/\n[ \t\r]*\n/.test(depois)||(!linha.trim()&&fim>=0))topico=''
  }
- const alias:Record<string,string>={'SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
- return {inicio,fim:final,linha,topico:alias[topico]||topico}
+ return {inicio,fim:final,linha,topico:normalizarTopicoLeitorP6(topico)}
 }
 export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','PROCEDENCIA','RECONCILIACAO MEDICAMENTOSA','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
+
+const aliasTopicosP6:Record<string,string>={'SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
+export function normalizarTopicoLeitorP6(titulo:string){const t=norm(titulo);return aliasTopicosP6[t]||t}
+export function tituloVinculavelP6(linha:string,setor:string){
+ const m=/^[ \t]*#[ \t]*([^:\n]+?)[ \t]*(?::[ \t]*)?$/.exec(linha)
+ if(!m)return ''
+ const t=normalizarTopicoLeitorP6(m[1])
+ return TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===t&&(setor==='Pediatria'||t!=='ANTECEDENTES FAMILIARES'))?t:''
+}
+export function pontoVinculoEvolucaoP6(texto:string,pos:number,setor:string){
+ const c=contextoLinhaP6(texto,pos)
+ if(pos!==c.inicio+c.linha.trimEnd().length||!c.linha.trim())return null
+ const titulo=tituloVinculavelP6(c.linha,setor)
+ if(c.linha.trimStart().startsWith('#')&&!titulo)return null
+ const topico=titulo||c.topico
+ if(!TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===topico&&(setor==='Pediatria'||topico!=='ANTECEDENTES FAMILIARES')))return null
+ if(!titulo){
+  const anterior=texto.slice(0,c.inicio),cab=[...anterior.matchAll(/^[ \t]*#[ \t]*[^\n]+$/gm)].at(-1)
+  if(!cab||tituloVinculavelP6(cab[0],setor)!==topico||/\n[ \t\r]*\n/.test(anterior.slice((cab.index??0)+cab[0].length)))return null
+ }
+ const depois=texto.slice(c.fim).split('\n').slice(1)
+ const primeira=depois.find(l=>l.trim())
+ if(primeira&&!primeira.trimStart().startsWith('#')&&(depois[0]?.trim()||/^[ \t]*[-•*][ \t]/.test(primeira)))return null
+ return {...c,topico}
+}
+
 function dataISO(v:string,hoje:string){
  const m=/^(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?$/.exec(v.trim())
  if(!m)return ''
@@ -61,6 +87,20 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  const n=norm(v)
  if(!v||v.startsWith('#'))return no('Escreva uma linha de conteúdo.')
  try{
+ const camposLista={DIAGNOSTICO_SECUNDARIO:'diagSecundaria',PROCEDENCIA:'procedencia',RECONCILIACAO_MEDICAMENTOSA:'reconciliacaoMedicamentosa',ANTECEDENTES_PESSOAIS:'antecedentes',ALERGIAS:'alergias'} as const
+ const campo=camposLista[t.replace(/ /g,'_') as keyof typeof camposLista]
+ if(campo)return ok({...s,[campo]:acrescentarItemLinhaUnicaP6(s[campo]||'',v)},topico+' → Card')
+ if(t==='HIPOTESE DIAGNOSTICA')return ok({...s,diag:setor==='Pediatria'?acrescentarItemLinhaUnicaP6(s.diag||'',v):[s.diag,v].filter(Boolean).join(' ')},topico+' → Card')
+ if(t==='CONDUTA')return ok({...s,condutas:[...(s.condutas||[]).filter(a=>!mesma(a,v)),v],condutasAtualizadasEmP6:new Date().toISOString()},'Conduta → Card')
+ if(t==='HDA'){const atual=s as LeitoState&{hdaP6?:string};return ok({...s,hdaP6:[atual.hdaP6,v].filter(Boolean).join('\n'),hdaDataP6:hoje,hdaRascunhoP6:''} as LeitoState,'HDA → Card')}
+ if(t==='EXAME FISICO'){
+  const campos:Record<string,string>={GERAL:'geral',NEUROLOGICO:'neurologico',NEURO:'neurologico',AC:'cardiovascular',CARDIOVASCULAR:'cardiovascular',AP:'respiratorio',RESPIRATORIO:'respiratorio',ABD:'abdominal',ABDOMINAL:'abdominal',GU:'geniturinario',GENITOURINARIO:'geniturinario',EXT:'extremidades',EXTREMIDADES:'extremidades'}
+  const m=/^([^:]+):\s*(.+)$/.exec(v),campo=m?campos[norm(m[1])]:''
+  if(!m||!campo)return no('Informe o sistema: GERAL, NEURO, AC, AP, ABD, GU ou EXT, seguido da descrição.')
+  const antigos=(s as LeitoState&{examesFisicosP6?:Array<Record<string,string>>}).examesFisicosP6||[],anterior=antigos.at(-1)||{}
+  const exame={geral:'',neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:'',...anterior,id:id(),data:hoje,[campo]:[anterior[campo],m[2]].filter(Boolean).join('\n')}
+  return ok({...s,examesFisicosP6:[...antigos,exame]} as LeitoState,'Exame físico → Card')
+ }
  if(t==='AVALIACAO DE ESPECIALISTAS'||t==='EXAMES DE IMAGEM'){
   const x=datado(v,hoje);if(!x)return no('Use nome do especialista/exame DD/MM: descrição.')
   if(t==='EXAMES DE IMAGEM'){
@@ -175,7 +215,7 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   return ok({...s,admissoesP6:antigo?lista.map(a=>a.id===antigo.id?item:a):[...lista,item]} as LeitoState,x.nome+' → Admissões')
  }
  if(t==='METAS'){const lista=s.metas||[];return ok({...s,metas:lista.some(a=>mesma(a,v))?lista:[...lista,v]},'Meta → Card')}
- if(t==='ANTECEDENTES FAMILIARES'&&setor==='Pediatria'&&s.pediatricHistory)return ok({...s,pediatricHistory:{...s.pediatricHistory,familiares:v}},'Antecedentes familiares → Card')
+ if(t==='ANTECEDENTES FAMILIARES'&&setor==='Pediatria'&&s.pediatricHistory)return ok({...s,pediatricHistory:{...s.pediatricHistory,familiares:acrescentarItemLinhaUnicaP6(s.pediatricHistory.familiares||'',v)}},'Antecedentes familiares → Card')
  if(t==='GASOMETRIA'){
   const m=/^\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*[:;|—–-]?\s*(.+)$/.exec(v),d=m?dataISO(m[1],hoje):''
   if(!m||!d)return no('Use DD/MM: pH ...; pCO2 ...; HCO3 ...')

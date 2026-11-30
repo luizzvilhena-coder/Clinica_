@@ -14,7 +14,7 @@ import {usePremium} from './premium-access'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import {narrativaEvolucaoP6,separarNarrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
-import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6} from '@/lib/leitor-topicos-evolucao'
+import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6,pontoVinculoEvolucaoP6,tituloVinculavelP6} from '@/lib/leitor-topicos-evolucao'
 import {filtrarSecoesEvolucaoP6,gruposEvolucaoP6,idsFolhasEvolucaoP6,todasFolhasEvolucaoP6,exclusoesPadraoEvolucaoP6,exclusoesFolhasEvolucaoP6,ordenarSecoesEvolucaoP6,inserirTitulosGruposEvolucaoP6,lerConfiguracaoEvolucaoP6,salvarConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
 
 const PAUSA_DIGITACAO_MS=1800
@@ -39,7 +39,7 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
  const selecionadas=filtrarSecoesEvolucaoP6(secoes,configuracao)
  const ordenadas=setor==='Pediatria'?selecionadas:inserirTitulosGruposEvolucaoP6(ordenarSecoesEvolucaoP6(selecionadas))
- return ordenadas.map(sec=>['# '+(sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading==='HIPÓTESE DIAGNÓSTICA:'?'HIPÓTESE DIAGNÓSTICA':sec.heading),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).map((bloco,i)=>ordenadas[i].heading==='HIPÓTESE DIAGNÓSTICA:'?bloco:bloco.replace(/\s*\|\s*/g,'; ')).join('\n\n')
+ return ordenadas.map(sec=>['# '+(sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading==='HIPÓTESE DIAGNÓSTICA:'?'HIPÓTESE DIAGNÓSTICA':sec.heading).replace(/:\s*$/,''),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).map((bloco,i)=>ordenadas[i].heading==='HIPÓTESE DIAGNÓSTICA:'?bloco:bloco.replace(/\s*\|\s*/g,'; ')).join('\n\n')
 }
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
@@ -67,6 +67,11 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const leitorTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const [previaLinha,setPreviaLinha]=useState<{topico:string;linha:string;inicio:number;fim:number}|null>(null)
  const linhaPendente=useRef(false)
+ const vinculo=useRef<{topico:string;novoInicio:number|null}|null>(null)
+ const cursorDigitado=useRef(-1)
+ const cancelado=useRef<{pos:number;texto:string}|null>(null)
+ const enterNativo=useRef<(campo:HTMLTextAreaElement)=>boolean>(()=>false)
+ const enterLivre=useRef(false)
  const confirmadas=useRef(new Set<string>())
  const [evolucaoDoDia,setEvolucaoDoDia]=useState<string|null>(null)
  const [avisoCopia,setAvisoCopia]=useState('')
@@ -83,7 +88,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const aplicarTexto=(valor:string,atualizarBase=true)=>{
    if(atualizarBase)baseEdicao.current=valor
    textoAtual.current=valor
-   if(ref.current&&ref.current.value!==valor)ref.current.value=valor
+   if(ref.current&&ref.current.value!==valor){const campo=ref.current,a=campo.selectionStart,b=campo.selectionEnd;campo.value=valor;campo.setSelectionRange(Math.min(a,valor.length),Math.min(b,valor.length))}
    setTexto(valor)
  }
  useEffect(()=>{
@@ -108,7 +113,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const enviar=(valor:string,salvar=false,base=baseEdicao.current)=>{
    const delta=alteracoesTextoEvolucaoP6(base,valor)
    if(Object.entries(delta).some(([k,v])=>!TOPICOS_DIRETOS_P6.has(k)&&v.split('\n').some(l=>{const a=l.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR');return a&&!confirmadas.current.has(a)&&!base.split('\n').some(b=>b.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR')===a)})))linhaPendente.current=true
-   const alteracoes=Object.fromEntries(Object.entries(delta).filter(([k])=>TOPICOS_DIRETOS_P6.has(k)))
+   const alteracoes=Object.fromEntries(Object.entries(delta).filter(([k])=>k==='EVOLUCAO'))
    if(!salvar&&!Object.keys(alteracoes).length)return
    window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),alteracoes,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
  }
@@ -153,37 +158,76 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  }
  const flush=()=>{concluirEdicao();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
  const dadosRecentes=()=>{let atual=s;window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidade)atual=dados}}}));return atual}
- const atualizarLeitor=(campo:HTMLTextAreaElement)=>{
-   if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
-   const c=contextoLinhaP6(campo.value,campo.selectionStart),opcoes=sugestoesTopicosP6(c.linha,setor)
-   if(c.linha.trimStart().startsWith('#')){setSugestoes(opcoes);setIndiceSugestao(0);setLeituraLinha(null);setPreviaLinha(null);return}
-   if(sugestoes.length)setSugestoes([])
-   if(!c.topico||TOPICOS_DIRETOS_P6.has(c.topico)){setLeituraLinha(null);setPreviaLinha(null);return}
-   setPreviaLinha(c)
-   if(!c.linha.replace(/^\s*[-•*]\s*/, '').trim()){setLeituraLinha({ok:false,texto:'Digite um novo item ou pressione Enter para encerrar o tópico.'});return}
-   leitorTimer.current=setTimeout(()=>{const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,c.linha,plantaoAtual().data,setor);setLeituraLinha({ok:!!leitura.estado,texto:leitura.descricao})},250)
+ const fecharVinculo=()=>{vinculo.current=null;setPreviaLinha(null);setLeituraLinha(null);setSugestoes([]);if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)}
+ const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;cursorDigitado.current=pos;campo.setSelectionRange(pos,pos)}
+ const abrirVinculo=(c:ReturnType<typeof contextoLinhaP6>)=>{cancelado.current=null;vinculo.current={topico:c.topico,novoInicio:null};setSugestoes([]);setLeituraLinha(null);setPreviaLinha({...c,linha:''})}
+ const atualizarLeitor=(campo:HTMLTextAreaElement,ativar=false)=>{
+   if(somenteLeitura)return
+   if(campo.selectionStart!==campo.selectionEnd){if(ativar)fecharVinculo();return}
+   const c=contextoLinhaP6(campo.value,campo.selectionStart),atual=vinculo.current
+   if(atual&&atual.novoInicio===c.inicio){setPreviaLinha({...c,topico:atual.topico});setLeituraLinha(null);return}
+   if(c.linha.trimStart().startsWith('#')&&campo.selectionStart===c.fim){
+     const titulo=tituloVinculavelP6(c.linha,setor)
+     if(!titulo){fecharVinculo();setSugestoes(sugestoesTopicosP6(c.linha,setor));setIndiceSugestao(0);return}
+     setSugestoes([])
+   }else if(sugestoes.length)setSugestoes([])
+   if(ativar){
+     const ponto=pontoVinculoEvolucaoP6(campo.value,campo.selectionStart,setor)
+     if(ponto){abrirVinculo(ponto);return}
+     fecharVinculo()
+   }else if(atual&&atual.novoInicio===null)fecharVinculo()
  }
- const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;campo.setSelectionRange(pos,pos)}
- const selecionarTopico=(titulo:string)=>{const campo=ref.current;if(!campo)return;const c=contextoLinhaP6(campo.value,campo.selectionStart);inserir(campo,c.inicio,c.fim,'# '+titulo+(titulo==='HIPÓTESE DIAGNÓSTICA'&&setor!=='Pediatria'?'\n':':\n- '));setSugestoes([]);setLeituraLinha(null);campo.focus();atualizarLeitor(campo)}
- const confirmarLinha=(campo:HTMLTextAreaElement)=>{
+ const selecionarTopico=(titulo:string)=>{
+   const campo=ref.current;if(!campo)return
    const c=contextoLinhaP6(campo.value,campo.selectionStart)
-   if(!c.topico||c.linha.trimStart().startsWith('#')||setor!=='Pediatria'&&c.topico==='HIPOTESE DIAGNOSTICA')return false
-   if(!c.linha.replace(/^\s*[-•*]\s*/, '').trim()){
-     if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
-     // The second Enter removes the unused bullet and creates the blank-line boundary.
-     inserir(campo,c.inicio,c.fim,'\n');setPreviaLinha(null);setLeituraLinha(null);setSugestoes([]);return true
-   }
-   if(TOPICOS_DIRETOS_P6.has(c.topico)){flush();inserir(campo,c.fim,c.fim,'\n- ');setLeituraLinha({ok:true,texto:c.topico,aplicado:true});return true}
-   if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
-   const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,c.linha,plantaoAtual().data,setor)
-   if(!leitura.estado){setLeituraLinha({ok:false,texto:leitura.descricao});linhaPendente.current=true;return true}
-   let aplicado=false
-   window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:c.topico,linha:c.linha,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
-   if(!aplicado)return true
-   confirmadas.current.add(c.linha.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR'))
-   inserir(campo,c.fim,c.fim,'\n- ');setPreviaLinha(contextoLinhaP6(campo.value,campo.selectionStart));setAviso('Reconhecido e aplicado ao card. Sincronização com o banco solicitada.')
-   return true
+   inserir(campo,c.inicio,c.fim,'# '+titulo);setSugestoes([]);campo.focus()
+   const ponto=pontoVinculoEvolucaoP6(campo.value,campo.selectionStart,setor)
+   if(ponto)abrirVinculo(ponto)
  }
+ const iniciarItem=(campo:HTMLTextAreaElement,c:ReturnType<typeof contextoLinhaP6>,topico:string)=>{
+   const prefixo=topico==='HIPOTESE DIAGNOSTICA'&&setor!=='Pediatria'?'':'- '
+   inserir(campo,c.fim,c.fim,'\n'+prefixo)
+   const proximo=contextoLinhaP6(campo.value,campo.selectionStart)
+   vinculo.current={topico,novoInicio:proximo.inicio};setPreviaLinha({...proximo,topico});setLeituraLinha(null)
+ }
+ const confirmarLinha=(campo:HTMLTextAreaElement)=>{
+   if(somenteLeitura||campo.selectionStart!==campo.selectionEnd)return false
+   if(cancelado.current?.pos===campo.selectionStart&&cancelado.current.texto===campo.value)return false
+   const c=contextoLinhaP6(campo.value,campo.selectionStart)
+   if(campo.selectionStart!==c.fim&&campo.selectionStart!==c.inicio+c.linha.trimEnd().length)return false
+   const atual=vinculo.current
+   if(atual&&atual.novoInicio===c.inicio){
+     const conteudo=c.linha.replace(/^\s*[-•*]\s*/,'').trim()
+     if(!conteudo){inserir(campo,c.inicio,c.fim,'\n');fecharVinculo();return true}
+     let aplicado=false
+     if(atual.topico==='EVOLUCAO'){flush();aplicado=true}
+     else{
+       const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,c.linha,plantaoAtual().data,setor)
+       if(!leitura.estado){setLeituraLinha({ok:false,texto:leitura.descricao});return true}
+       window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:atual.topico,linha:c.linha,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
+     }
+     if(!aplicado)return true
+     confirmadas.current.add(conteudo.toLocaleUpperCase('pt-BR'))
+     iniciarItem(campo,c,atual.topico);setLeituraLinha({ok:true,texto:'Item aplicado ao card',aplicado:true});return true
+   }
+   const ponto=pontoVinculoEvolucaoP6(campo.value,campo.selectionStart,setor)
+   if(!ponto||!atual&&cursorDigitado.current===campo.selectionStart&&!ponto.linha.trimStart().startsWith('#'))return false
+   if(atual&&atual.novoInicio!==null)return false
+   iniciarItem(campo,ponto,ponto.topico);return true
+ }
+ const tratarEnter=(campo:HTMLTextAreaElement)=>{
+   if(somenteLeitura||enterLivre.current)return false
+   const c=contextoLinhaP6(campo.value,campo.selectionStart),opcoes=sugestoesTopicosP6(c.linha,setor)
+   if(opcoes.length&&!tituloVinculavelP6(c.linha,setor)&&sugestoes.length){selecionarTopico(sugestoes[indiceSugestao]||opcoes[0]);return true}
+   return confirmarLinha(campo)
+ }
+ enterNativo.current=tratarEnter
+ useEffect(()=>{
+   const campo=ref.current;if(!campo)return
+   const before=(evento:Event)=>{const e=evento as InputEvent;if(!e.isComposing&&e.cancelable&&/^(insertLineBreak|insertParagraph)$/.test(e.inputType)&&enterNativo.current(campo))e.preventDefault()}
+   campo.addEventListener('beforeinput',before)
+   return()=>campo.removeEventListener('beforeinput',before)
+ },[])
  useEffect(()=>{
    if(aguardandoEspelho.current===origemNarrativa)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
@@ -250,11 +294,11 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
 
   </div>}
-  <p className="shrink-0 text-xs text-muted-foreground">Digite # para escolher um tópico. Enter confirma e abre outro item; Enter na linha vazia encerra a guia.</p>
-  <div className="flex shrink-0 items-center justify-between gap-2"><AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" /><button type="button" className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={abrirConfiguracao}>⚙ Configurar evolução</button></div>
+  <p className="p6-evolucao-dica shrink-0 text-xs text-muted-foreground"># tópico · Enter adiciona · Enter vazio encerra</p>
+  <div className="p6-evolucao-ferramentas flex shrink-0 items-center justify-between gap-2"><AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" /><button type="button" className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={abrirConfiguracao}>⚙ Configurar evolução</button></div>
   {sugestoes.length>0&&<div role="listbox" aria-label="Sugestões de tópicos da evolução" className="max-h-36 shrink-0 overflow-auto rounded border border-primary/40 bg-background p-1"><p className="px-2 text-xs text-muted-foreground">↑ ↓ para escolher · Enter para inserir</p>{sugestoes.map((t,i)=><button key={t} type="button" role="option" aria-selected={i===indiceSugestao} onMouseDown={ev=>ev.preventDefault()} onClick={()=>selecionarTopico(t)} className={'block w-full rounded px-2 py-1 text-left text-xs '+(i===indiceSugestao?'bg-primary/15 font-bold text-primary':'')}># {t}</button>)}</div>}
   {leituraLinha&&<div role="status" className={'shrink-0 rounded border px-2 py-1 text-xs '+(leituraLinha.ok?'border-emerald-500 text-emerald-700 dark:text-emerald-400':'border-amber-500 text-amber-700 dark:text-amber-300')}><span className={leituraLinha.ok&&!leituraLinha.aplicado?'animate-pulse font-bold':'font-bold'}>{leituraLinha.aplicado?'✓ Aplicado: ':leituraLinha.ok?'✓ Reconhecido: ':'Não aplicado: '}</span>{leituraLinha.texto}{leituraLinha.ok&&!leituraLinha.aplicado&&' · Enter para confirmar'}</div>}
-  {previaLinha&&<div className="shrink-0 rounded border border-primary/30 bg-background p-2"><label className="block text-xs font-semibold text-primary" htmlFor={'p6-previa-linha-'+numero}>Prévia do card: {previaLinha.topico}</label><input id={'p6-previa-linha-'+numero} aria-label="Texto reconhecido do card" className="mt-1 w-full rounded border bg-background px-2 py-1 text-xs" value={previaLinha.linha} readOnly={somenteLeitura} onChange={ev=>{const campo=ref.current;if(!campo)return;const v=ev.target.value;inserir(campo,previaLinha.inicio,previaLinha.fim,v);atualizarLeitor(campo)}} onKeyDown={ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&ref.current&&!somenteLeitura){ev.preventDefault();ev.stopPropagation();const campo=ref.current;campo.setSelectionRange(previaLinha.fim,previaLinha.fim);if(confirmarLinha(campo))campo.focus()}}}/><p className="text-[10px] text-muted-foreground">Texto espelhado localmente · Enter confirma no prontuário.</p></div>}
+  {previaLinha&&<div className="p6-evolucao-vinculo shrink-0 rounded border border-primary/30 bg-background p-2"><div className="flex items-center justify-between gap-1"><label className="block text-xs font-semibold text-primary" htmlFor={'p6-previa-linha-'+numero}>Vinculado: {previaLinha.topico}</label><button type="button" aria-label="Cancelar vínculo" onPointerDown={e=>e.preventDefault()} onClick={()=>{const campo=ref.current;if(campo){cancelado.current={pos:campo.selectionStart,texto:campo.value};cursorDigitado.current=campo.selectionStart}fecharVinculo();campo?.focus()}}>×</button></div><input id={'p6-previa-linha-'+numero} aria-label="Texto reconhecido do card" className="mt-1 w-full rounded border bg-background px-2 py-1 text-xs" value={previaLinha.linha} readOnly={somenteLeitura} onChange={ev=>{const campo=ref.current;if(!campo)return;const v=ev.target.value;const ativo=vinculo.current;if(!ativo)return;if(ativo.novoInicio===null){const p=pontoVinculoEvolucaoP6(campo.value,previaLinha.fim,setor);if(!p)return;iniciarItem(campo,p,ativo.topico)}const c=contextoLinhaP6(campo.value,Math.max(0,vinculo.current?.novoInicio??campo.selectionStart));inserir(campo,c.inicio,c.fim,v.startsWith('-')||ativo.topico==='HIPOTESE DIAGNOSTICA'&&setor!=='Pediatria'?v:'- '+v);atualizarLeitor(campo)}} onKeyDown={ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&ref.current&&!somenteLeitura){ev.preventDefault();ev.stopPropagation();const campo=ref.current;if(vinculo.current?.novoInicio!==null)campo.setSelectionRange(previaLinha.fim,previaLinha.fim);if(confirmarLinha(campo))campo.focus()}}}/><p className="text-[10px] text-muted-foreground">Enter confirma · X ou Enter vazio cancela.</p></div>}
   <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite # para sugestões. Enter confirma; outro Enter na linha vazia encerra o tópico." onPaste={e=>{
     if(somenteLeitura)return
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
@@ -268,7 +312,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     campo.value=proximo
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;if(sugestoes.length&&['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')setSugestoes([]);else if(e.key==='Enter')selecionarTopico(sugestoes[indiceSugestao]||sugestoes[0]);else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='Enter'&&!e.shiftKey&&confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation()}}} onKeyUp={e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length)atualizarLeitor(e.currentTarget)}} onClick={e=>atualizarLeitor(e.currentTarget)} onChange={e=>{const entrada=e.nativeEvent as InputEvent;if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;editarTexto(e.target.value);atualizarLeitor(e.currentTarget)}} onBlur={flush}/>
+  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;if(sugestoes.length&&['ArrowDown','ArrowUp','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')fecharVinculo();else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='Enter'){enterLivre.current=e.shiftKey;if(e.shiftKey){fecharVinculo();return}if(tratarEnter(e.currentTarget)){e.preventDefault();e.stopPropagation()}}}} onKeyUp={e=>{if(e.key==='Enter')enterLivre.current=false;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length){cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}}} onClick={e=>{cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}} onSelect={e=>{const campo=e.currentTarget;if(campo.value===textoAtual.current&&campo.selectionStart!==cursorDigitado.current&&!sugestoes.length)atualizarLeitor(campo,true)}} onChange={e=>{const entrada=e.nativeEvent as InputEvent;const campo=e.currentTarget;const anterior=textoAtual.current;if(!entrada.isComposing&&!enterLivre.current&&/^(insertLineBreak|insertParagraph)$/.test(entrada.inputType||'')){const pos=campo.selectionStart-1;if(pos>=0&&campo.value===anterior.slice(0,pos)+'\n'+anterior.slice(pos)){const digitado=campo.value;campo.value=anterior;campo.setSelectionRange(pos,pos);if(tratarEnter(campo))return;campo.value=digitado;campo.setSelectionRange(pos+1,pos+1)}}if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;cursorDigitado.current=campo.selectionStart;editarTexto(campo.value);atualizarLeitor(campo,false)}} onBlur={flush}/>
   <div className={'p6-evolucao-botoes p6-evolucao-acoes-principais grid shrink-0 grid-cols-3 gap-1 '+(premium?'md:grid-cols-5':'md:grid-cols-4')} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>

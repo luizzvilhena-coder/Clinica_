@@ -47,9 +47,9 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   if(k==='HIPOTESE DIAGNOSTICA'){next.diag=setor==='Pediatria'?juntarLinhaUnicaP6(texto):v.trim().replace(/\r?\n/g,' ');delete revisoes[k];continue}
   if(k==='DIAGNOSTICO SECUNDARIO'){next.diagSecundaria=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='PROCEDENCIA'){next.procedencia=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
-  if(k==='RECONCILIACAO MEDICAMENTOSA'){next.reconciliacaoMedicamentosa=texto;delete revisoes[k];continue}
-  if(k==='ANTECEDENTES PESSOAIS'){next.antecedentes=texto;delete revisoes[k];continue}
-  if(k==='ALERGIAS'){next.alergias=texto;delete revisoes[k];continue}
+  if(k==='RECONCILIACAO MEDICAMENTOSA'){next.reconciliacaoMedicamentosa=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
+  if(k==='ANTECEDENTES PESSOAIS'){next.antecedentes=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
+  if(k==='ALERGIAS'){next.alergias=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='HDA'){Object.assign(next,{hdaP6:texto,hdaDataP6:data,hdaRascunhoP6:''});delete revisoes[k];continue}
   if(k==='EXAME FISICO'){
    const campos:Record<string,string>={GERAL:'geral',NEUROLOGICO:'neurologico',NEURO:'neurologico',AC:'cardiovascular',CARDIOVASCULAR:'cardiovascular',AP:'respiratorio',RESPIRATORIO:'respiratorio',ABD:'abdominal',ABDOMINAL:'abdominal',GU:'geniturinario',GENITURINARIO:'geniturinario',EXT:'extremidades',EXTREMIDADES:'extremidades'}

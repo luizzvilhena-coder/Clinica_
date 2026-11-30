@@ -43,11 +43,11 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  if(_setor==='Pediatria')add('HIPÓTESE DIAGNÓSTICA:',...itensLinhaUnicaP6(s.diag||''))
  else secoes.push({heading:'HIPÓTESE DIAGNÓSTICA:',lines:s.diag?.trim()?[s.diag.trim().toLocaleUpperCase('pt-BR')]:[]})
  add('DIAGNÓSTICO SECUNDÁRIO:',...itensLinhaUnicaP6(s.diagSecundaria||''))
- add('ANTECEDENTES PESSOAIS:',s.antecedentes)
- add('ALERGIAS:',s.alergias)
- if(_setor==='Pediatria')add('ANTECEDENTES FAMILIARES:',s.pediatricHistory?.familiares)
+ add('ANTECEDENTES PESSOAIS:',...itensLinhaUnicaP6(s.antecedentes||''))
+ add('ALERGIAS:',...itensLinhaUnicaP6(s.alergias||''))
+ if(_setor==='Pediatria')add('ANTECEDENTES FAMILIARES:',...itensLinhaUnicaP6(s.pediatricHistory?.familiares||''))
  if(s.procedencia?.trim())add('PROCEDÊNCIA:',...itensLinhaUnicaP6(s.procedencia||''))
- add('RECONCILIAÇÃO MEDICAMENTOSA:',s.reconciliacaoMedicamentosa)
+ add('RECONCILIAÇÃO MEDICAMENTOSA:',...itensLinhaUnicaP6(s.reconciliacaoMedicamentosa||''))
  const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{
   const registros=[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade)
   const coletas=registros.map((c,i)=>[

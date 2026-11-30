@@ -1,3 +1,4 @@
+import {juntarLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
 import { FotoClinica } from '../foto-clinica'
 import { isIctus } from '@/lib/uti'
 import { Field, Grid, SelectInput, TextArea, TextInput } from '../form'
@@ -34,9 +35,9 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
       </div>
       {pediatria&&<div className="grid grid-cols-2 gap-1"><label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">PCAL (×100 kcal) · automático<input readOnly aria-label="Peso calórico calculado" className="h-10 min-w-0 rounded border bg-muted px-2" value={pcal?formatarPcalPediatrico(pcal.pcal):''} placeholder="Informe o peso"/></label><label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Manutenção de referência (mL/24h)<input readOnly className="h-10 min-w-0 rounded border bg-muted px-2" value={pcal?formatarPcalPediatrico(pcal.manutencaoMlDia):''}/></label></div>}
       <Field label="Hipótese diagnóstica (HD)">
-        <TextInput value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
+        <TextInput normalizarAoConfirmar={pediatria?juntarLinhaUnicaP6:undefined} value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
-      <Field label="Hipótese diagnóstica secundária (opcional)"><TextInput value={s.diagSecundaria||''} onChange={(diagSecundaria)=>set({diagSecundaria})} placeholder="Segundo diagnóstico" /></Field>
+      <Field label="Hipótese diagnóstica secundária (opcional)"><TextInput normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.diagSecundaria||''} onChange={(diagSecundaria)=>set({diagSecundaria})} placeholder="Segundo diagnóstico" /></Field>
       {isIctus(s.diag) && (
         <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
           <Field label="Data do Ictus (AVCH / AVCI)">
@@ -50,10 +51,10 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
         <Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-1.5 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
-        <Field label="Antecedentes pessoais"><TextArea value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
-        <Field label="Alergias"><TextArea value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
-        <div className="col-span-2"><Field label="Procedência"><TextInput value={s.procedencia ?? ''} onChange={(procedencia) => set({ procedencia })} placeholder="Serviço ou local de origem" /></Field></div>
-        <div className="col-span-2"><Field label="Reconciliação medicamentosa"><TextArea value={s.reconciliacaoMedicamentosa ?? ''} onChange={(reconciliacaoMedicamentosa) => set({ reconciliacaoMedicamentosa })} placeholder="Medicações, doses e horários de uso..." /></Field></div>
+        <Field label="Antecedentes pessoais"><TextArea normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
+        <Field label="Alergias"><TextArea normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
+        <div className="col-span-2"><Field label="Procedência"><TextInput normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.procedencia ?? ''} onChange={(procedencia) => set({ procedencia })} placeholder="Serviço ou local de origem" /></Field></div>
+        <div className="col-span-2"><Field label="Reconciliação medicamentosa"><TextArea normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.reconciliacaoMedicamentosa ?? ''} onChange={(reconciliacaoMedicamentosa) => set({ reconciliacaoMedicamentosa })} placeholder="Medicações, doses e horários de uso..." /></Field></div>
       </div>
     </div>
   )

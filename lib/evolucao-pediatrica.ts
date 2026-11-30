@@ -1,4 +1,5 @@
 import type {LeitoState} from './uti'
+import {itensLinhaUnicaP6} from './itens-linha-unica-p6'
 import {filtrarSecoesEvolucaoP6} from './configuracao-evolucao-p6'
 import {pesoCaloricoPediatrico,formatarPcalPediatrico} from './peso-calorico-pediatria'
 
@@ -38,12 +39,12 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
  const sec=(heading:string,lines:string[]):Secao=>({heading,lines})
  const topico=(titulo:string)=>sec(titulo,achar(titulo))
  const h=s.pediatricHistory
- const pessoais=[...linhas(s.antecedentes||''),...(['gestacao','parto','prematuridade','antecedentes','cirurgias','internacoes'] as const).flatMap(k=>h?.[k]?linhas(h[k]!):[])]
+ const pessoais=[...itensLinhaUnicaP6(s.antecedentes||'').map(upper),...(['gestacao','parto','prematuridade','antecedentes','cirurgias','internacoes'] as const).flatMap(k=>h?.[k]?linhas(h[k]!):[])]
  const vacinas=(s.pediatricVaccines||[]).filter(v=>v.status==='confirmada'||v.status==='atrasada'||v.status==='nao_aplicada')
  pessoais.push(...vacinas.map(v=>'VACINA '+upper(v.nome)+': '+(v.status==='confirmada'?'CONFIRMADA':v.status==='atrasada'?'ATRASADA':'NÃO APLICADA')))
  const unicas=(ls:string[])=>Array.from(new Set(ls))
  const resultado:Secao[]=[identificacaoEvolucaoPediatrica(s,data),sec('HD:',[...achar('HIPÓTESE DIAGNÓSTICA:'),...achar('DIAGNÓSTICO SECUNDÁRIO:')]),
-  sec('AMP:',unicas(pessoais).map(l=>'- '+l)),sec('AMF:',linhas(h?.familiares||'').map(l=>'- '+l)),
+  sec('AMP:',unicas(pessoais).map(l=>'- '+l)),sec('AMF:',itensLinhaUnicaP6(h?.familiares||'').map(l=>'- '+upper(l))),
   sec('DIETA: '+upper([s.dietaVia,s.dietaTipo,s.dietaVazao?s.dietaVazao+' ML/H':''].filter(Boolean).join(' — ')),[]),
   sec('RECEBE (HPSM-MP SALA VERMELHA PEDIÁTRICA):',originais.some(sec=>sec.heading==='PRESCRIÇÃO:')?achar('PRESCRIÇÃO:'):[]),topico('DISPOSITIVOS:'),
   sec('HDA:',achar('HDA:').map(l=>l.replace(/^- /,'')))
