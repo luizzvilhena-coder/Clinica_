@@ -1693,7 +1693,7 @@ export function Painel({ setor }: { setor: string }) {
           </div>
         ))}
         </section>
-        {mostrarPaineisLeito&&<AtalhoErrorBoundary key={leitoAtivo} nome="Resumo clínico" onClose={()=>setMobileLeitoView('topicos')}><ResumoClinicoLateral setor={setor} numero={leitoAtivo} dados={evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo])} dataSalvamento={datasSalvamentoLeitos[leitoAtivo]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={mobileLeitoView==='resumo'} onAbrirEvolucao={()=>abrirTopicoLateral('18')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/></AtalhoErrorBoundary>}
+        {mostrarPaineisLeito&&<AtalhoErrorBoundary key={leitoAtivo} nome="Resumo clínico" onClose={()=>setMobileLeitoView('topicos')}><ResumoClinicoLateral setor={setor} numero={leitoAtivo} dados={evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo])} dataSalvamento={datasSalvamentoLeitos[leitoAtivo]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={mobileLeitoView==='resumo'} onAbrirEvolucao={()=>abrirTopicoLateral('18','evolucao')} onAbrirHda={()=>abrirTopicoLateral('18','hda')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/></AtalhoErrorBoundary>}
         </div>
         </div>
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {rotuloLeitoP6(setor,leitoAtivo)}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}

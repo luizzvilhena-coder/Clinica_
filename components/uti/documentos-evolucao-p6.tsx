@@ -153,8 +153,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const linhasExame=exame?[
   line('GERAL',exame.geral),
   line('NEUROLÓGICO',exame.neurologico),
-  line('AP',exame.respiratorio),
   line('AC',exame.cardiovascular),
+  line('AP',exame.respiratorio),
   line('ABD',exame.abdominal),
   line('GU',exame.geniturinario),
   line('EXTREMIDADES',exame.extremidades),

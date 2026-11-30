@@ -7,6 +7,7 @@ import {ImportarRegistrosP6} from './importar-registros-p6'
 import {extrairHdaAdmissoes as extrair} from '@/lib/importar-hda-admissoes'
 import {plantaoAtual,formatarDataHoraRegistro} from '@/lib/plantao-atual'
 import {todayISO, type LeitoState} from '@/lib/uti'
+import {segmentosExameP6 as SEGMENTOS,modeloExameFisicoP6,textoExameFisicoP6 as textoExame,lerExameFisicoP6 as lerExame} from '@/lib/modelo-exame-fisico-p6'
 import {downloadEvolucaoModeloPdf} from '@/lib/pdf-download'
 import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {evolutionText} from '../evolucao-plantao'
@@ -20,34 +21,11 @@ export type ExameFisicoP6={id:string;data:string;geral:string;neurologico:string
 type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaRascunhoP6?:string;admissoesP6?:AdmissaoP6[];evolucoesEstruturadasP6?:EvolucaoP6[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:ExameFisicoP6[];leito?:number;evolucaoRascunhoP6?:string;admissaoRascunhoP6?:string;admissaoSetorRascunhoP6?:string;admissaoDataRascunhoP6?:string}
 type HdaHistoricoP6={id:string;data:string;texto:string}
 type EstadoComHistorico=Estado&{hdaHistoricoP6?:HdaHistoricoP6[]}
-type Segmento=keyof Omit<ExameFisicoP6,'id'|'data'>
-const SEGMENTOS:{key:Segmento;label:string}[]=[
- {key:'geral',label:'Geral'},
- {key:'neurologico',label:'Neurológico'},
- {key:'cardiovascular',label:'Cardiovascular'},
- {key:'respiratorio',label:'Respiratório'},
- {key:'abdominal',label:'Abdominal'},
- {key:'geniturinario',label:'Geniturinário'},
- {key:'extremidades',label:'Extremidades'},
-]
-const vazioExame=():Omit<ExameFisicoP6,'id'|'data'>=>({geral:'',neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''})
-const textoExame=(partes:Omit<ExameFisicoP6,'id'|'data'>)=>SEGMENTOS.map(seg=>seg.label.toUpperCase()+': '+partes[seg.key]).join('\n')
-const modeloExame=()=>textoExame(vazioExame())
 const fmt=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
 function AutoGrowTextarea({value,onChange,rows=4,className,placeholder,ariaLabel}:{value:string;onChange:(value:string)=>void;rows?:number;className:string;placeholder?:string;ariaLabel?:string}){
  const ref=useRef<HTMLTextAreaElement>(null)
  useLayoutEffect(()=>{const el=ref.current;if(el){el.style.height='auto';el.style.height=el.scrollHeight+'px'}},[value])
  return <textarea ref={ref} aria-label={ariaLabel} className={className+' min-h-24 resize-y overflow-y-hidden'} rows={rows} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/>
-}
-function lerExame(texto:string){
- const out=vazioExame()
- const aliases:Record<Segmento,string>={geral:'GERAL',neurologico:'NEURO(?:LÓGICO)?',cardiovascular:'CARDIOVASCULAR|AC',respiratorio:'RESPIRATÓRIO|AP',abdominal:'ABDOMINAL|ABD',geniturinario:'GENITURINÁRIO|GU',extremidades:'EXTREMIDADES|EXT'}
- const labels=Object.values(aliases).join('|')
- for(const seg of SEGMENTOS){
-  const m=texto.match(new RegExp('(?:^|\\n)\\s*(?:'+aliases[seg.key]+')\\s*:\\s*([\\s\\S]*?)(?=\\n\\s*(?:'+labels+')\\s*:|$)','i'))
-  if(m)out[seg.key]=m[1].trim()
- }
- return out
 }
 
 function textoEvolucaoDoDocumento(texto:string){
@@ -72,6 +50,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const st=s as EstadoComHistorico,estruturadas=st.evolucoesEstruturadasP6||[],legadas=(st.evolucoesClinicasP6||[]).map(item=>({data:item.data,hda:'',evolucao:item.texto,exameFisico:''} as EvolucaoP6)),historico=(estruturadas.length?estruturadas:legadas).slice().sort((a,b)=>new Date(a.salvoEm||a.data).getTime()-new Date(b.salvoEm||b.data).getTime()),admissoes=st.admissoesP6||[],exames=st.examesFisicosP6||[]
  const ultima=historico.at(-1),ultimoExame=exames.at(-1),exameLegado=!ultimoExame&&ultima?.exameFisico?{...lerExame(ultima.exameFisico),data:ultima.data}:null,exameVisivel=ultimoExame||exameLegado
  const [aba,setAba]=useState<'hda'|'evolucao'|'exame'|'pediatrico'|'crescimento'|'diaria'|'documentos'|null>(null)
+ const [hdaAberta,setHdaAberta]=useState(false)
  const [editandoHda,setEditandoHda]=useState(false)
  const [novaAdmissao,setNovaAdmissao]=useState(false)
  const [hda,setHda]=useState(st.hdaRascunhoP6||'')
@@ -91,7 +70,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   const abrirSubtopico=(event:Event)=>{
    const detalhe=(event as CustomEvent<{numero:number;aba:'hda'|'exame'|'evolucao'|'documentos'}>).detail
    if(detalhe?.numero!==numero||!detalhe.aba)return
-   setAba(detalhe.aba)
+   if(detalhe.aba==='hda'){setAba('evolucao');setHdaAberta(true)}else setAba(detalhe.aba)
   }
   window.addEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
   return()=>window.removeEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
@@ -240,7 +219,8 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   if(await confirmar(dados=>{const atual=dados as Estado;return (!texto||atual.hdaP6===texto)&&itens.every(a=>atual.admissoesP6?.some(b=>b.local===a.local&&b.data===a.data&&b.texto===a.texto))},'HDA E ADMISSÕES REVISADAS SALVAS NO BANCO')){setAdmissoesParaRevisar([]);setHda('');setHistoricoAdmissaoAberto(true)}
  }
 
- const editarExame=()=>{const partes=ultimoExame?{geral:ultimoExame.geral,neurologico:ultimoExame.neurologico,cardiovascular:ultimoExame.cardiovascular,respiratorio:ultimoExame.respiratorio,abdominal:ultimoExame.abdominal,geniturinario:ultimoExame.geniturinario,extremidades:ultimoExame.extremidades}:lerExame(ultima?.exameFisico||'');setExameDraft(partes);setExameTexto(SEGMENTOS.some(seg=>partes[seg.key]?.trim())?textoExame(partes):modeloExame());setEditandoExame(true)}
+ const modeloExame=()=>pediatria?'GERAL: ':textoExame(modeloExameFisicoP6(s))
+ const editarExame=()=>{setExameTexto(exameVisivel?textoExame(exameVisivel):modeloExame());setEditandoExame(true)}
  const salvarExame=async()=>{const exameDraft=lerExame(exameTexto);if(!SEGMENTOS.some(seg=>exameDraft[seg.key].trim()&&!/^Ausculta (?:cardíaca|pulmonar):?$/i.test(exameDraft[seg.key].trim()))){setAviso('PREENCHA AO MENOS UM SEGMENTO DO EXAME FÍSICO');return}const registro={id:crypto.randomUUID(),data:hoje,...exameDraft};update(prev=>{const lista=(prev as Estado).examesFisicosP6||[];return {...prev,examesFisicosP6:[...lista,registro]} as LeitoState});if(await confirmar(dados=>Boolean((dados as Estado).examesFisicosP6?.some(item=>item.id===registro.id)),'EXAME FÍSICO DE '+fmt(hoje)+' SALVO NO BANCO'))setEditandoExame(false)}
  const documentoCompleto=(incluirEvolucao=true)=>{
   const textoDia=incluirEvolucao?(textoEvolucaoDoDocumento(evolucao)||historico.slice().reverse().find(item=>item.data===hoje)?.evolucao||''):''
@@ -280,26 +260,25 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const botaoSecao='flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg bg-background px-3 py-3 text-left text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
  const secoes=[
   {id:'pediatrico',titulo:'Antecedentes pediátricos',Icone:ClipboardList,mostrar:pediatria},
-  {id:'hda',titulo:'HDA e admissões',Icone:ClipboardList,mostrar:true},
-  {id:'exame',titulo:'Exame físico',Icone:PersonStanding,mostrar:true},
   {id:'crescimento',titulo:'Curvas de crescimento',Icone:Activity,mostrar:pediatria},
   {id:'evolucao',titulo:'Evolução',Icone:PenLine,mostrar:true},
+  {id:'exame',titulo:'Exame físico',Icone:PersonStanding,mostrar:true},
   {id:'documentos',titulo:'Impressos médicos',Icone:ClipboardList,mostrar:!!documentos},
  ] as const
  const conteudoAtual=(<>
   {aba==='documentos'&&documentos}
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
   {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
-  {aba==='hda'&&<div className="space-y-3 rounded-md border p-3">
+  {aba==='evolucao'&&<div data-p6-frame="none" className="px-2"><button type="button" aria-expanded={hdaAberta} onClick={()=>setHdaAberta(v=>!v)} className="flex w-full items-center justify-between gap-2 py-2 text-left font-semibold">HDA e admissões <ChevronDown size={16} className={hdaAberta?'rotate-180':''}/></button>{hdaAberta&&<><div className="space-y-3">
    <strong>HDA</strong>
    {st.hdaP6&&!editandoHda?<article className="space-y-2 rounded-md border bg-muted/20 p-2"><p className="whitespace-pre-wrap break-words">{st.hdaP6}</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={()=>{editarHda(st.hdaP6||'');setEditandoHda(true)}}>Editar</button><button type="button" disabled={salvando} className="rounded border px-3 py-1 text-destructive" onClick={async()=>{if(!window.confirm('Excluir a HDA atual deste paciente?'))return;update(prev=>({...prev,hdaP6:'',hdaDataP6:'',hdaRascunhoP6:''}));setHda('');setEditandoHda(false);await confirmar(d=>!(d as Estado).hdaP6,'HDA EXCLUÍDA')}}>Excluir</button></div></article>:<><AutoGrowTextarea className={area} value={hda} onChange={editarHda} placeholder="História da doença atual"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarHda()}>Salvar HDA</button>{st.hdaP6&&<button type="button" className="rounded border px-3 py-1" onClick={()=>{editarHda('');setEditandoHda(false)}}>Cancelar</button>}</div></>}
    <strong className="block">Admissões</strong>
    {admissoes.map(a=><article key={a.id} className="space-y-2 rounded-md border bg-muted/20 p-2"><strong>{a.local}{a.data?' — '+fmt(a.data):''}</strong>{admissaoEditId!==a.id&&<><p className="whitespace-pre-wrap break-words">{a.texto}</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={()=>{setAdmissaoEditId(a.id);editarSetorAdmissao(a.local);editarDataAdmissao(a.data);editarAdmissao(a.texto);setNovaAdmissao(false)}}>Editar</button><button type="button" disabled={salvando} className="rounded border px-3 py-1 text-destructive" onClick={()=>void excluirRegistro('admissao',a.id,a.data,a.texto)}>Excluir</button></div></>}</article>)}
    {(!!admissaoEditId||novaAdmissao||!admissoes.length)&&<div className="space-y-2"><div className="grid grid-cols-2 gap-2"><label>Setor<input className={area} value={local} onChange={e=>editarSetorAdmissao(e.target.value)}/></label><label>Data<input type="date" className={area} value={data} onChange={e=>editarDataAdmissao(e.target.value)}/></label></div><AutoGrowTextarea className={area} value={admissao} onChange={editarAdmissao} placeholder="Texto da admissão"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void adicionarAdmissao()}>Salvar admissão</button><button type="button" className="rounded border px-3 py-1" onClick={()=>{setAdmissaoEditId('');setNovaAdmissao(false);editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}}>Cancelar</button></div></div>}
    {admissoes.length>0&&!novaAdmissao&&!admissaoEditId&&<button type="button" className="rounded border px-3 py-1" onClick={()=>setNovaAdmissao(true)}>Nova admissão</button>}
-  </div>}
-  {aba==='hda'&&<ImportarRegistrosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
-  {aba==='hda'&&admissoesParaRevisar.length>0&&<section className="space-y-3 rounded-lg border border-sky-500/40 p-3" aria-label="Revisão de múltiplas admissões">
+  </div>
+  {aba==='evolucao'&&hdaAberta&&<ImportarRegistrosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
+  {aba==='evolucao'&&hdaAberta&&admissoesParaRevisar.length>0&&<section className="space-y-3 rounded-lg border border-sky-500/40 p-3" aria-label="Revisão de múltiplas admissões">
    <strong>{admissoesParaRevisar.length} ADMISSÕES PARA REVISAR</strong>
    <p className="text-xs text-muted-foreground">Cada bloco será um registro separado. Confira setor, data e texto. A data pode ficar em branco.</p>
    {admissoesParaRevisar.map((a,i)=><article key={a.id} className="space-y-2 rounded-lg border bg-muted/20 p-3">
@@ -309,8 +288,8 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
     <button type="button" disabled={salvando} className="rounded border px-2 py-1 text-xs" onClick={()=>setAdmissoesParaRevisar(v=>v.filter(b=>b.id!==a.id))}>Retirar da importação</button>
    </article>)}
    <button type="button" disabled={salvando} className={botaoSalvar} onClick={()=>void salvarImportadas()}>{salvando?'SALVANDO...':'SALVAR HDA E ADMISSÕES REVISADAS'}</button>
-  </section>}
-  {aba==='evolucao'&&<div className="p6-prontuario-evolucao h-[78vh] min-h-0"><EvolucaoCompletaResumo s={s} numero={numero} setor={setor} profissional={profissional||''} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setAba(null)}/></div>}  {aba==='exame'&&<div data-p6-frame="none" className="space-y-3 rounded-md border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong>EXAME FÍSICO {exameVisivel?'— '+fmt(exameVisivel.data):'— AINDA NÃO REGISTRADO'}</strong>{!editandoExame&&<button type="button" className="rounded-md border px-3 py-2" onClick={editarExame}>{exameVisivel?'EDITAR EXAME':'PREENCHER EXAME'}</button>}</div><button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>setHistoricoExameAberto(v=>!v)}>CONSULTAR HISTÓRICO DO EXAME ({exames.length})</button>{historicoExameAberto&&<div data-p6-frame="none" className="max-h-64 space-y-2 overflow-y-auto rounded border p-2">{exames.length?exames.slice().reverse().map(item=><article key={item.id} className="rounded border p-2"><strong>{fmt(item.data)}</strong>{SEGMENTOS.filter(seg=>item[seg.key]?.trim()).map(seg=><p key={seg.key} className="whitespace-pre-wrap"><b>{seg.label}: </b>{item[seg.key]}</p>)}<button type="button" disabled={salvando} className="mt-1 rounded border border-red-500/60 px-2 py-1 font-semibold text-red-700 disabled:opacity-50 dark:text-red-300" onClick={()=>void excluirRegistro('exame',item.id,item.data)}>EXCLUIR ESTE EXAME</button></article>):<p>Nenhum exame salvo no banco.</p>}</div>}{editandoExame?<div className="space-y-2"><label className="block font-semibold">Exame físico<textarea aria-label="Exame físico em texto único" className={area+' min-h-64 leading-relaxed'} rows={12} value={exameTexto} onChange={e=>setExameTexto(e.target.value)}/></label><div className="flex flex-wrap gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarExame()}>{salvando?"SALVANDO...":"💾 SALVAR EXAME DE HOJE — "+fmt(hoje)}</button><button type="button" className="rounded-md border px-3 py-2" onClick={()=>setEditandoExame(false)}>CANCELAR</button></div></div>:exameVisivel?<div className="space-y-2">{SEGMENTOS.filter(seg=>exameVisivel[seg.key]?.trim()).map(seg=><p key={seg.key} className="whitespace-pre-wrap"><strong>{seg.label}:</strong> {exameVisivel[seg.key]}</p>)}</div>:<p className="text-muted-foreground">Nenhum exame físico salvo. Ele permanece assim até você preencher e salvar.</p>}</div>}
+  </section>}</>}</div>}
+  {aba==='evolucao'&&<div className="p6-prontuario-evolucao h-[78vh] min-h-0"><EvolucaoCompletaResumo s={s} numero={numero} setor={setor} profissional={profissional||''} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setAba(null)}/></div>}  {aba==='exame'&&<div data-p6-frame="none" className="space-y-3 rounded-md border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong>EXAME FÍSICO {exameVisivel?'— '+fmt(exameVisivel.data):'— AINDA NÃO REGISTRADO'}</strong>{!editandoExame&&!somenteLeitura&&<button type="button" className="rounded-md border px-3 py-2" onClick={editarExame}>{exameVisivel?'EDITAR EXAME':'PREENCHER EXAME'}</button>}</div><button type="button" className="rounded-md border px-3 py-2 font-semibold" onClick={()=>setHistoricoExameAberto(v=>!v)}>CONSULTAR HISTÓRICO DO EXAME ({exames.length})</button>{historicoExameAberto&&<div data-p6-frame="none" className="max-h-64 space-y-2 overflow-y-auto rounded border p-2">{exames.length?exames.slice().reverse().map(item=><article key={item.id} className="rounded border p-2"><strong>{fmt(item.data)}</strong>{SEGMENTOS.filter(seg=>item[seg.key]?.trim()).map(seg=><p key={seg.key} className="whitespace-pre-wrap"><b>{seg.label}: </b>{item[seg.key]}</p>)}<button type="button" disabled={salvando} className="mt-1 rounded border border-red-500/60 px-2 py-1 font-semibold text-red-700 disabled:opacity-50 dark:text-red-300" onClick={()=>void excluirRegistro('exame',item.id,item.data)}>EXCLUIR ESTE EXAME</button></article>):<p>Nenhum exame salvo no banco.</p>}</div>}{editandoExame?<div className="space-y-2"><p className="text-xs text-muted-foreground">Confira os achados atuais antes de salvar. O modelo não é um exame realizado.</p><label className="block font-semibold">Exame físico<textarea aria-label="Exame físico em texto único" className={area+' min-h-64 leading-relaxed'} rows={12} value={exameTexto} onChange={e=>setExameTexto(e.target.value)}/></label><div className="flex flex-wrap gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarExame()}>{salvando?"SALVANDO...":"💾 SALVAR EXAME DE HOJE — "+fmt(hoje)}</button><button type="button" className="rounded-md border px-3 py-2" onClick={()=>setEditandoExame(false)}>CANCELAR</button></div></div>:exameVisivel?<div className="space-y-2">{SEGMENTOS.filter(seg=>exameVisivel[seg.key]?.trim()).map(seg=><p key={seg.key} className="whitespace-pre-wrap"><strong>{seg.label}:</strong> {exameVisivel[seg.key]}</p>)}</div>:<div className="space-y-2"><p className="text-xs font-semibold text-muted-foreground">Modelo não registrado — confira e edite os achados antes de salvar.</p><p className="whitespace-pre-wrap break-words">{modeloExame()}</p></div>}</div>}
  </>)
  return <div className="space-y-3 px-2 pb-2 pt-3 text-sm">
   <div className="grid w-full grid-cols-1 gap-2" role="group" aria-label="Seções do prontuário">
