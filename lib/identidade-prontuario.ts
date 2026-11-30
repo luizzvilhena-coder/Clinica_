@@ -6,7 +6,7 @@ export type IdentidadeProntuario = Partial<Pick<LeitoState, typeof camposIdentif
 const normalizar = (valor?: string) =>
   (valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase()
 
-function comparar(campo:typeof camposIdentificacaoProntuario[number],v?:string){
+export function normalizarCampoIdentidade(campo:typeof camposIdentificacaoProntuario[number],v?:string){
  const n=normalizar(v)
  if(campo==='prontuario')return n.replace(/[.\s/\-]/g,'')
  if(campo==='dataNascimento'){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(n);if(m)return m[3]+'-'+m[2]+'-'+m[1]}
@@ -14,7 +14,7 @@ function comparar(campo:typeof camposIdentificacaoProntuario[number],v?:string){
 }
 export function camposIdentificacaoDivergentes(atual:IdentidadeProntuario,importada:IdentidadeProntuario){
  return camposIdentificacaoProntuario.filter(campo=>{
-  const existente=comparar(campo,atual[campo]),recebido=comparar(campo,importada[campo])
+  const existente=normalizarCampoIdentidade(campo,atual[campo]),recebido=normalizarCampoIdentidade(campo,importada[campo])
   return !!existente&&!!recebido&&existente!==recebido
  })
 }

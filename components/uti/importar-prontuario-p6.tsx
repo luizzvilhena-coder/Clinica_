@@ -15,7 +15,7 @@ import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {aplicarOrdemBundle,reconhecerOrdemBundle,limparOrdensManuaisEspelhadas} from '@/lib/importacao-bundle-prescricao'
-import {adicionarOrdemHospitalar,lerCamposOrdemHospitalar,manutencaoHospitalar} from '@/lib/prescricao-hospitalar-colada'
+import {adicionarOrdemHospitalar,lerCamposOrdemHospitalar,manutencaoHospitalar,lerPrescricaoHospitalarColada} from '@/lib/prescricao-hospitalar-colada'
 import {atualizarDietaHidratacao,linhasDietaHidratacao} from '@/lib/dieta-hidratacao'
 import {seccionarPrescricao} from '@/lib/seccionar-prescricao'
 import {lerPrescricaoTexto} from '@/lib/importar-prescricao-texto'
@@ -23,6 +23,7 @@ import {prepararAtualizacaoImportacao,type ModoAtualizacaoImportacao} from '@/li
 import {mesmoConteudo} from '@/lib/confirmar-salvamento'
 import {divergenciasIdentidadeImportacao,conferirRevisaoIdentidade} from '@/lib/revisao-identidade-importacao'
 import { camposIdentificacaoProntuario } from '@/lib/identidade-prontuario'
+import {separarRevisaoPrescricao,divergenciasDaPrescricao,destinosSomentePrescricao} from '@/lib/revisao-somente-prescricao'
 
 type Candidate = RevisaoInfusao & {
   id: string
@@ -528,12 +529,16 @@ function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
   return (trechos.some(t=>t.origem==='prescricao-hospitalar')?'Prescrição hospitalar reconhecida. Confira cada destino; cuidados encerrados ficam sem destino. ':trechos.some(t=>t.origem==='planilha')?'Formato de planilha reconhecido. ':'')+'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
 }
 
-export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>}) {
+export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento,somentePrescricao:prescricaoInicial=false}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>;somentePrescricao?:boolean}) {
+  const [modoPrescricao,setModoPrescricao]=useState(()=>prescricaoInicial||Boolean(leituraInicial?.trechos.some(t=>t.origem==='prescricao-hospitalar')))
+  const [identidadeDocumento,setIdentidadeDocumento]=useState<TrechoRapido[]>(()=>modoPrescricao?separarRevisaoPrescricao(leituraInicial?.trechos||[]).identidade:[])
+  const [identidadeMultipla,setIdentidadeMultipla]=useState(()=>modoPrescricao&&separarRevisaoPrescricao(leituraInicial?.trechos||[]).multipla)
+  const destinosDisponiveis=modoPrescricao?DESTINOS.filter(([key])=>destinosSomentePrescricao.has(key)):DESTINOS
   const [texto,setTexto]=useState(leituraInicial?.texto||'')
   const importacaoAtualRef=useRef(novoId())
   const [textoRevisado,setTextoRevisado]=useState(leituraInicial?.texto||'')
   const textoRevisadoRef=useRef(leituraInicial?.texto||'')
-  const [rows,setRows]=useState<Candidate[]>(()=>leituraInicial?sugestoesLocais(leituraInicial.trechos):[])
+  const [rows,setRows]=useState<Candidate[]>(()=>leituraInicial?sugestoesLocais(modoPrescricao?separarRevisaoPrescricao(leituraInicial.trechos).itens:leituraInicial.trechos):[])
   const [indice,setIndice]=useState(0)
   const [detalhado,setDetalhado]=useState(false)
   const [aplicadas,setAplicadas]=useState(0)
@@ -691,6 +696,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     })
   },[aba,selecao?.inicio,selecao?.fim,textoRevisado,layoutFonte])
   function patch(id:string,patchValue:Partial<Candidate>) {
+    if(modoPrescricao&&patchValue.destino&&!destinosSomentePrescricao.has(patchValue.destino))return
     if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
@@ -784,7 +790,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   function criarSugestaoDaSelecao() {
     const trecho=textoSelecionado()
     if(!trecho){setErro('Selecione um trecho do texto original primeiro.');return}
-    const destino=destinoSugeridoTrecho(trecho.valor)
+    const sugerido=destinoSugeridoTrecho(trecho.valor)
+    const destino=modoPrescricao&&!destinosSomentePrescricao.has(sugerido)?'semDestino':sugerido
     const nova:Candidate={
       id:novoId(),
       campo:destino==='semDestino'?'Trecho selecionado manualmente':labels[destino]||'Trecho selecionado manualmente',
@@ -873,6 +880,14 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     setErro('');setAviso('');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
+    const hospitalar=lerPrescricaoHospitalarColada(texto)
+    if(hospitalar||prescricaoInicial){
+      if(!hospitalar){setErro('Não foi reconhecida a prescrição hospitalar neste texto. Volte à colagem para revisar.');return}
+      const leitura=separarRevisaoPrescricao(hospitalar)
+      setModoPrescricao(true);setModoAtualizacao('campos');setIdentidadeDocumento(leitura.identidade);setIdentidadeMultipla(leitura.multipla)
+      setRows(sugestoesLocais(leitura.itens));mudarAba('trechos');setAviso('Somente os medicamentos e a hidratação prescrita foram separados. Cabeçalho do paciente não será importado.');return
+    }
+    setModoPrescricao(false);setIdentidadeDocumento([]);setIdentidadeMultipla(false)
     const reversa=lerEvolucaoGeradaP6(texto)
     if(reversa.length&&!forcarIA){
       const candidatos:Candidate[]=reversa.map((item,index)=>({
@@ -1045,7 +1060,11 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   }
   function aplicarCamposRevisados(prev:LeitoState,itens:Candidate[],modo:ModoAtualizacaoImportacao){
     const contexto=rows.map(row=>itens.find(item=>item.id===row.id)||row)
-    if(modo==='campos')conferirIdentidadeDaImportacao(prev,contexto,identidadesConfirmadas)
+    if(modoPrescricao){
+      if(modo!=='campos'||itens.some(row=>!destinosSomentePrescricao.has(row.destino)))throw Error('A importação de prescrição não altera a identificação nem zera o leito.')
+      if(identidadeMultipla)throw Error('Há mais de um paciente no documento. Cole somente uma prescrição.')
+      if(divergenciasDaPrescricao(prev,identidadeDocumento).some(d=>!identidadesConfirmadas.has(d.chave)))throw Error('Confira a identificação do documento e marque a confirmação acima. Nenhum dado de identificação será alterado.')
+    }else if(modo==='campos')conferirIdentidadeDaImportacao(prev,contexto,identidadesConfirmadas)
     const base=prepararAtualizacaoImportacao(prev,itens,modo,camposAplicadosRef.current)
     const ajustados=itens.map(row=>modo==='campos'&&CAMPOS_TEXTO.has(row.destino)&&camposAplicadosRef.current.has(row.destino)?{...row,modo:'acrescentar' as const}:row)
     return guardarFonteImportada(applyRows(base,ajustados,contexto,true))
@@ -1087,7 +1106,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     finally{setAplicando(false)}
   }
   function descartarAtual() { if(atual)avancar(true) }
-  const divergenciasIdentidade=divergenciasIdentidadeImportacao(s,identidadeParaConferencia(rows))
+  const divergenciasIdentidade=modoPrescricao?divergenciasDaPrescricao(s,identidadeDocumento):divergenciasIdentidadeImportacao(s,identidadeParaConferencia(rows))
   const botaoAba=(id:'texto'|'trechos',titulo:string,numero:string)=>{
     const selecionada=aba===id
     return <button type="button" role="tab" aria-selected={selecionada} disabled={id!=='texto'&&rows.length===0} onClick={()=>mudarAba(id)} className={'min-h-10 flex-1 rounded-md border px-2 py-2 text-xs font-semibold disabled:opacity-40 '+(selecionada?'border-primary bg-primary text-primary-foreground':'bg-background')}>
@@ -1095,18 +1114,20 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     </button>
   }
   return <div ref={importadorRef} data-p6-importar-admissao data-p6-sem-rolagem-automatica style={{overflowAnchor:'none'}} className="p6-import-clinical min-w-0 w-full rounded border p-2">
-    <p className="text-xs font-semibold">Importar admissão completa — texto corrido</p>
-    <fieldset disabled={aplicando||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
+    <p className="text-xs font-semibold">{modoPrescricao?'Importar prescrição — somente medicamentos':'Importar admissão completa — texto corrido'}</p>
+    {modoPrescricao&&<p className="text-xs text-muted-foreground">A identificação do leito permanece intacta. Revise apenas os itens prescritos e seus destinos.</p>}
+    {modoPrescricao&&identidadeMultipla&&<p role="alert" className="text-xs text-red-700">Mais de uma identificação no documento. Volte à colagem e separe uma prescrição por paciente.</p>}
+    {!modoPrescricao&&<fieldset disabled={aplicando||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
       <legend className="font-semibold">Como atualizar este leito?</legend>
       <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='campos'} onChange={()=>setModoAtualizacao('campos')}/><span><b>Substituir apenas os campos presentes</b><span className="block">Atualiza os campos selecionados e mantém as informações que não vieram no novo texto. Históricos com data são preservados.</span></span></label>
       <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='tudo'} onChange={()=>setModoAtualizacao('tudo')}/><span><b>Zerar leito e importar novo conteúdo</b><span className="block">Remove os dados atuais e preenche apenas os campos selecionados, em uma única aplicação.</span></span></label>
-    </fieldset>
+    </fieldset>}
     {modoAtualizacao==='campos'&&divergenciasIdentidade.length>0&&<section aria-label="Conferir identificação antes de substituir" className="my-2 space-y-2 rounded border border-primary p-2 text-xs">
-      <p className="font-semibold">A identificação tem diferenças. Você pode confirmar a substituição sem zerar o restante do leito.</p>
+      <p className="font-semibold">{modoPrescricao?'Confira a identificação do documento. Os dados do paciente não serão substituídos.':'A identificação tem diferenças. Você pode confirmar a substituição sem zerar o restante do leito.'}</p>
       <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr><th>Campo</th><th>Atual no leito</th><th>Novo texto</th></tr></thead><tbody>{divergenciasIdentidade.map(d=><tr key={d.chave}><th className="pr-2">{labels[d.campo]}</th><td className="px-2">{d.atual}</td><td className="px-2">{d.importado}</td></tr>)}</tbody></table></div>
-      <label className="flex items-start gap-2"><input type="checkbox" disabled={aplicando} checked={divergenciasIdentidade.every(d=>identidadesConfirmadas.has(d.chave))} onChange={e=>{const marcar=e.target.checked;setIdentidadesConfirmadas(prev=>{const next=new Set(prev);for(const d of divergenciasIdentidade)if(marcar)next.add(d.chave);else next.delete(d.chave);return next});setErro('')}}/><span>{rows.some(row=>row.origem==='prescricao-hospitalar')?'Conferi a identificação: confirmo que esta prescrição pertence ao paciente correto. Somente os campos selecionados serão atualizados.':'Confirmo substituir os dados de identificação selecionados'}</span></label>
+      <label className="flex items-start gap-2"><input type="checkbox" disabled={aplicando} checked={divergenciasIdentidade.every(d=>identidadesConfirmadas.has(d.chave))} onChange={e=>{const marcar=e.target.checked;setIdentidadesConfirmadas(prev=>{const next=new Set(prev);for(const d of divergenciasIdentidade)if(marcar)next.add(d.chave);else next.delete(d.chave);return next});setErro('')}}/><span>{modoPrescricao?'Conferi: esta prescrição pertence ao paciente deste leito. Importar somente os itens selecionados.':'Confirmo substituir os dados de identificação selecionados'}</span></label>
     </section>}
-    {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':'Substituir campos selecionados'}</button>}
+    {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':modoPrescricao?'Importar medicamentos selecionados':'Substituir campos selecionados'}</button>}
     <HistoricoTextosOriginais s={s} update={update} registros={s.importacoesOriginaisP6} onUse={registro=>{
       if(aplicando)return;setIdentidadesConfirmadas(new Set());setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);mudarAba('texto');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
     }} onDelete={id=>{
@@ -1142,7 +1163,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
               <input type="checkbox" className="mt-1 size-4 shrink-0" checked={row.incluir} disabled={row.destino==='semDestino'} onChange={e=>patch(row.id,{incluir:e.target.checked})}/>
               <span className="min-w-0"><b>{campo}{contexto?' · '+contexto:''}</b><span className="block whitespace-pre-wrap break-words">{row.valor}</span></span>
             </label>
-            {row.origem==='prescricao-hospitalar'&&<label className="block text-xs font-semibold">Destino<select aria-label={'Destino do trecho '+row.id} className="mt-1 block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino',modo:'acrescentar'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+            {row.origem==='prescricao-hospitalar'&&<label className="block text-xs font-semibold">Destino<select aria-label={'Destino do trecho '+row.id} className="mt-1 block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino',modo:'acrescentar'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
             {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
             <CamposAdmissaoDefinitiva row={row} onChange={changes=>patch(row.id,changes)}/>
             {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
@@ -1154,7 +1175,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
             <details className="text-xs">
               <summary className="cursor-pointer">Editar campo</summary>
               <div className="mt-2 space-y-2">
-                {row.origem!=='prescricao-hospitalar'&&row.destino==='semDestino'&&<label className="block">Destino<select className="block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+                {row.origem!=='prescricao-hospitalar'&&row.destino==='semDestino'&&<label className="block">Destino<select className="block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
                 <label className="block">Conteúdo<textarea className="block w-full rounded border bg-background p-2" rows={3} value={row.valor} onChange={e=>patch(row.id,{valor:e.target.value})}/></label>
                 {temData&&<label className="block">Data<input type="date" className="block rounded border bg-background p-2" value={isoDate(row.data)||''} onChange={e=>patch(row.id,{data:e.target.value})}/></label>}
                 {row.destino==='admissaoImportadaP6'&&<label className="block">Setor<input className="block w-full rounded border bg-background p-2" value={row.local||''} onChange={e=>patch(row.id,{local:e.target.value})}/></label>}
@@ -1203,7 +1224,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
             <button type="button" className="rounded border px-3 py-2" onClick={confirmarTrecho}>Conferir destino ↓</button>
       <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
-        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{DESTINOS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
         <CamposAdmissaoDefinitiva row={atual} onChange={changes=>patch(atual.id,changes)}/>
         {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
