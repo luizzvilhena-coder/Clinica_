@@ -16,7 +16,7 @@ export function AjusteFonteEvolucao({chave,seletor,global=false}:Props){
  },[chave])
  useEffect(()=>{
   const aplicar=()=>{
-   const raiz=global?document:container.current?.parentElement
+   const raiz=global?document:(container.current?.closest('.p6-evolucao-completa-resumo')||container.current?.parentElement)
    if(!raiz)return
    raiz.querySelectorAll<HTMLElement>(seletor).forEach(campo=>{
     campo.style.removeProperty('font-size')
@@ -33,5 +33,5 @@ export function AjusteFonteEvolucao({chave,seletor,global=false}:Props){
   setPercentual(proximo)
   try{localStorage.setItem('p6-fonte-evolucao-'+chave,String(proximo))}catch{}
  }
- return <div ref={container} className="flex shrink-0 items-center gap-1" role="group" aria-label="Tamanho da fonte da evolução"><ControleZoom valor={percentual} onChange={ajustar} padrao={100} rotulo="Fonte da evolução"/></div>
+ return <div ref={container} className="p6-evolucao-ajuste-fonte flex shrink-0 items-center gap-1" role="group" aria-label="Tamanho da fonte da evolução"><span className="p6-fonte-rotulo-tablet">Fonte</span><ControleZoom valor={percentual} onChange={ajustar} padrao={100} rotulo="Fonte da evolução"/></div>
 }

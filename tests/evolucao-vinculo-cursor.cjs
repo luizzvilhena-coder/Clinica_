@@ -15,10 +15,21 @@ assert.equal(leitor.sugestoesTopicosP6('# A ANTI','UTI').length,2)
 const v='# RECONCILIAÇÃO MEDICAMENTOSA\n- LOSARTANA\n- ANLODIPINO\n\n# CONDUTA\n- OBSERVAR',pos=v.indexOf('ANLODIPINO')+10
 assert.equal(leitor.pontoVinculoEvolucaoP6(v,pos,'UTI').topico,'RECONCILIACAO MEDICAMENTOSA')
 assert.equal(leitor.pontoVinculoEvolucaoP6(v,pos-1,'UTI'),null)
-assert.equal(leitor.pontoVinculoEvolucaoP6(v,v.indexOf('LOSARTANA')+9,'UTI'),null)
+assert.equal(leitor.pontoVinculoEvolucaoP6(v,v.indexOf('LOSARTANA')+9,'UTI').topico,'RECONCILIACAO MEDICAMENTOSA')
 assert.equal(leitor.pontoVinculoEvolucaoP6(v.replace('ANLODIPINO','ANLODIPINO '),pos+1,'UTI'),null)
 const estado={reconciliacaoMedicamentosa:'LOSARTANA; ANLODIPINO'}
 const novo=leitor.reconhecerLinhaEvolucaoP6(estado,'RECONCILIACAO MEDICAMENTOSA','- METFORMINA 850 MG','2026-11-30','UTI')
 assert.equal(novo.estado.reconciliacaoMedicamentosa,'LOSARTANA; ANLODIPINO; METFORMINA 850 MG')
 assert.equal(estado.reconciliacaoMedicamentosa,'LOSARTANA; ANLODIPINO')
 console.log('OK: fim de tópico, separadores, preservação de doses e acréscimo sem substituir registros.')
+
+const atb='# ANTIBIÓTICOS ATUAIS\n- MEROPENEM\n- VANCOMICINA\n- CEFTRIAXONA'
+const fimTitulo=atb.indexOf('\n')
+assert.equal(leitor.pontoVinculoEvolucaoP6(atb,fimTitulo,'UTI').topico,'ANTIBIOTICOS ATUAIS')
+for(const item of ['MEROPENEM','VANCOMICINA','CEFTRIAXONA'])assert.equal(leitor.pontoVinculoEvolucaoP6(atb,atb.indexOf(item)+item.length,'UTI').topico,'ANTIBIOTICOS ATUAIS')
+assert.equal(leitor.tituloVazioNoCursorP6(atb,fimTitulo,'UTI'),false)
+const vazio='# ANTIBIÓTICOS ATUAIS\n\n# CONDUTA'
+assert.equal(leitor.tituloVazioNoCursorP6(vazio,vazio.indexOf('\n'),'UTI'),true)
+const comPausa=atb.replace('- VANCOMICINA','\n- VANCOMICINA')
+assert.equal(leitor.pontoVinculoEvolucaoP6(comPausa,comPausa.indexOf('VANCOMICINA')+11,'UTI').topico,'ANTIBIOTICOS ATUAIS')
+assert.equal(leitor.pontoVinculoEvolucaoP6('# ANTIBIÓTICOS ATUAIS\n\nTEXTO LIVRE', '# ANTIBIÓTICOS ATUAIS\n\nTEXTO LIVRE'.length,'UTI'),null)

@@ -54,16 +54,26 @@ export function pontoVinculoEvolucaoP6(texto:string,pos:number,setor:string){
  if(pos!==c.inicio+c.linha.trimEnd().length||!c.linha.trim())return null
  const titulo=tituloVinculavelP6(c.linha,setor)
  if(c.linha.trimStart().startsWith('#')&&!titulo)return null
- const topico=titulo||c.topico
- if(!TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===topico&&(setor==='Pediatria'||topico!=='ANTECEDENTES FAMILIARES')))return null
+ let topico=titulo||c.topico
  if(!titulo){
   const anterior=texto.slice(0,c.inicio),cab=[...anterior.matchAll(/^[ \t]*#[ \t]*[^\n]+$/gm)].at(-1)
-  if(!cab||tituloVinculavelP6(cab[0],setor)!==topico||/\n[ \t\r]*\n/.test(anterior.slice((cab.index??0)+cab[0].length)))return null
+  if(!cab)return null
+  const reconhecido=tituloVinculavelP6(cab[0],setor)
+  if(!reconhecido)return null
+  // Existing bullets remain editable after an empty line inside a section.
+  // Free prose beyond a blank boundary remains free.
+  if(/\n[ \t\r]*\n/.test(anterior.slice((cab.index??0)+cab[0].length))&&!/^[ \t]*[-•*][ \t]+\S/.test(c.linha))return null
+  topico=reconhecido
  }
- const depois=texto.slice(c.fim).split('\n').slice(1)
- const primeira=depois.find(l=>l.trim())
- if(primeira&&!primeira.trimStart().startsWith('#')&&(depois[0]?.trim()||/^[ \t]*[-•*][ \t]/.test(primeira)))return null
+ if(!TOPICOS_EVOLUCAO_P6.some(([nome])=>normalizarTopicoLeitorP6(nome)===topico&&(setor==='Pediatria'||topico!=='ANTECEDENTES FAMILIARES')))return null
  return {...c,topico}
+}
+
+export function tituloVazioNoCursorP6(texto:string,pos:number,setor:string){
+ const c=pontoVinculoEvolucaoP6(texto,pos,setor)
+ if(!c||!tituloVinculavelP6(c.linha,setor))return false
+ const proxima=texto.slice(c.fim).split('\n').slice(1).find(l=>l.trim())
+ return !proxima||proxima.trimStart().startsWith('#')
 }
 
 function dataISO(v:string,hoje:string){

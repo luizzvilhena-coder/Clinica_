@@ -88,3 +88,13 @@ html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-dica-atalho{displ
  .p6-evolucao-mobile .p6-evolucao-vinculo input{margin-top:2px!important;padding:2px 4px!important}
  .p6-evolucao-mobile .p6-evolucao-vinculo p{margin:0!important}
 }
+
+/* Tablet: one toolbar row instead of a separate instructional row. */
+.p6-evolucao-dica-tablet,.p6-fonte-rotulo-tablet{display:none}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-completa-resumo>.p6-evolucao-dica{display:none!important}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-ferramentas{display:flex!important;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:4px!important;min-width:0}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-ferramentas>.p6-evolucao-dica-tablet{display:block!important;flex:1 1 auto;min-width:0;text-align:center;line-height:1.15!important;overflow-wrap:normal;margin:0!important}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-ferramentas .p6-fonte-rotulo-tablet{display:inline!important;white-space:nowrap;font-weight:600}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-ferramentas .p6-zoom-rotulo{display:none!important}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-ferramentas .p6-zoom-controle{flex-wrap:nowrap;gap:2px}
+html[data-p6-dispositivo="tablet"] .p6-evolucao-ferramentas>button{flex-shrink:0;white-space:nowrap}
