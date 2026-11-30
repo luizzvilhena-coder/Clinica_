@@ -33,7 +33,7 @@ export const LAB_FIELDS = [
   ['sorologias','SORO',/\b(?:hiv|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|vdrl|fta[- ]?abs|toxoplasmose|cmv|chagas)\b/i],
   ['inr','INR',/\binr\b/i],
   ['tp','TP',/\b(?:tp|tap|tempo de protrombina)\b/i],
-  ['ttpa','TTPA',/\bttpa\b/i],
+  ['ttpa','TTPA',/\b(?:ttpa|ttp|ptt|aptt|tempo de tromboplastina parcial(?: ativada)?)\b/i],
   ['tgo','TGO',/\b(?:tgo|ast)\b/i],
   ['tgp','TGP',/\b(?:tgp|alt)\b/i],
   ['pas','PAS',/\bpas\b/i],

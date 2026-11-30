@@ -1,3 +1,4 @@
+import {lerInicioAntibioticoP6} from './data-antibiotico-p6'
 /** Leitor determinístico do documento gerado pelo app.
  * Identifica títulos fixos e preserva campos para revisão antes de aplicar. */
 export type TrechoEvolucaoReversa = {destino:string;valor:string;evidencia:string;inicio?:number;fim?:number;data?:string;local?:string;tipoImagem?:string;especialidade?:string}
@@ -55,7 +56,7 @@ export function lerEvolucaoGeradaP6(texto:string):TrechoEvolucaoReversa[]{
          extra.especialidade=partes[0]?.trim()||'Especialidade não informada'
          if(partes.length>1)valor=partes.slice(iso(partes[1])?2:1).join(' | ')||linha
        }
-       if(destino==='atbAtualP6'||destino==='atbPrevioP6')valor=linha.replace(/\s*(?:\||;|\()?\s*(?:D1|IN[IÍ]CIO|FIM):?\s*\d{1,2}\/\d{1,2}\/\d{4}\s*\)?/gi,'')
+       if(destino==='atbAtualP6'||destino==='atbPrevioP6'){const inicio=lerInicioAntibioticoP6(linha);if(inicio.data)extra.data=inicio.data;valor=linha.replace(inicio.trecho,'').replace(/\s*(?:\||;|\()?\s*(?:D[01]|IN[IÍ]CIO|FIM):?\s*\d{1,2}\/\d{1,2}\/\d{4}\s*\)?/gi,'').replace(/\(\s*\)/g,'').trim()}
        if(destino==='dispositivoAtivoP6'||destino==='dispositivoRetiradoP6'){const segmentos=linha.split(/\s+[—–]\s+/);valor=segmentos[0]||linha;if(segmentos.length>=3)extra.local=segmentos[1]}
        add(destino,valor,linha,extra)
      }continue

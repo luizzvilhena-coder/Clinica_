@@ -9,6 +9,8 @@ import {lerCelulasPlanilha,type CelulaPlanilha} from './celulas-planilha'
 import {lerPrescricaoTexto} from './importar-prescricao-texto'
 import {reconhecerOrdemBundle} from './importacao-bundle-prescricao'
 import {somenteNomeAntibioticoP6,antibioticoNoInicioP6} from './antibioticos-alias-p6'
+import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
+import {lerInicioAntibioticoP6} from './data-antibiotico-p6'
 
 export type TrechoRapido = {
   destino: string
@@ -236,7 +238,7 @@ function lerPlanilhaClinica(original:string,ano:number):TrechoRapido[]|null{
    for(let j=i+1;j<linha.length&&linha[j].valor&&exame(linha[j].valor);j++)grupo.push(linha[j])
    add('exameFisicoP6',grupo.map(c=>c.valor).join('\n'),grupo);continue
   }
-  const dispositivo=/^(?:AVP|CVC|PICC|SVD|SNG|SNE|PAI|TOT|TQT)\b/i.test(valor)
+  const dispositivo=/^(?:AVP|CVC|CDL|INTRACATH?|PICC|SVD|SNG|SNE|PAI|TOT|TQT|CATETER VENOSO CENTRAL|SONDA VESICAL DE DEMORA)\b/i.test(valor)
   const negacaoAlergia=/^(?:NEGA|SEM|N[AÃ]O\s+(?:REFERE|POSSUI))\s+ALERGIAS?\b/i.test(valor)
   const ordemBundle=reconhecerOrdemBundle(valor)
   if(ordemBundle?.tipo==='dieta'){add('dietaVia',valor.replace(/^DIETA\s*/i,''),[cell]);continue}
@@ -446,11 +448,13 @@ function lerTextoNormalizado(texto: string, ano: number, linhaOriginal?:(inicio:
       for(const bruto of corpo.split(/[;|\n]+/)){
         const valor=bruto.trim()
         if(!valor||valor==='/')continue
-        const data=/\(\s*(?:D\s*\.?\s*I\.?\s*:?\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)/i.exec(valor)
+        const data=/\(\s*(?:(?:D\s*\.?\s*I\.?|D[01])\s*:?\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*\)/i.exec(valor)
+          || /[ \t]+(?:[-–—][ \t]+)?(?:D[01]|DI\.?|IN[IÍ]CIO)\s*:?\s*(?:de\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\.?$/i.exec(valor)
           || /[ \t]+[-–—][ \t]+(?:DI\.?\s*:?\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\.?$/i.exec(valor)
-        const iso=data?dataISO(data[1],ano):''
-        const texto=(iso?valor.replace(data![0],''):valor).replace(prefixo,'').trim()
-        add(destino,destino==='atbAtualP6'||destino==='atbPrevioP6'?texto.replace(/\bcefrtiaxona\b/i,'Ceftriaxona'):texto,{data:iso})
+        const atb=destino==='atbAtualP6'||destino==='atbPrevioP6'?lerInicioAntibioticoP6(valor,ano):null
+        const iso=atb?.data||(data?dataISO(data[1],ano):'')
+        const texto=(atb?.data?valor.replace(atb.trecho,'').replace(/\(\s*\)/g,''):iso&&data?valor.replace(data[0],''):valor).replace(prefixo,'').trim()
+        add(destino,destino==='atbAtualP6'||destino==='atbPrevioP6'?texto.replace(/\bcefrtiaxona\b/i,'Ceftriaxona'):normalizarNomeDispositivoP6(texto),{data:iso})
       }
       continue
     }

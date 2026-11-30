@@ -1,5 +1,6 @@
 import {prescricaoAuto,totalPeriodico24hP6,type LeitoState} from './uti'
-import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
+import {antibioticoNoInicioP6,encontrarAntibioticosP6} from './antibioticos-alias-p6'
+import {lerInicioAntibioticoP6} from './data-antibiotico-p6'
 
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
 const limpar=(v:string)=>v.trim().replace(/^\s*(?:(?:\d+[.)-]|[-•])\s*)+/,'').replace(/^\(MAV\)\s*/i,'').trim()
@@ -17,13 +18,7 @@ const intervaloMin=(v:string)=>{
 }
 const intervalo=(v:string)=>{const min=Number(intervaloMin(v));return min&&min%60===0?String(min/60):''}
 
-const inicio=(v:string)=>{
- const m=normal(v).match(/\b(?:D0|D\.?I\.?|INICIO|INICIADO(?:\s+EM)?|DATA\s+DE\s+INICIO)\s*[:：=-]?\s*(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\b/)
- if(!m)return ''
- const ano=Number(m[3])<100?(Number(m[3])>=50?1900:2000)+Number(m[3]):Number(m[3])
- const date=new Date(Date.UTC(ano,Number(m[2])-1,Number(m[1])))
- return date.getUTCFullYear()===ano&&date.getUTCMonth()===Number(m[2])-1&&date.getUTCDate()===Number(m[1])?ano+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''
-}
+const inicio=(v:string)=>lerInicioAntibioticoP6(v).data
 const negado=(v:string)=>/\b(?:SUSPENS[AO]|SUSPENDID[OA]|SUSPENDER|STOP|CONTRAINDICAD[OA]|NAO ADMINISTRAR|NAO USAR)\b/.test(v)
 export type OrdemBundle=
  |{tipo:'dieta';via:string;descricao:string;vazao:string}
@@ -70,7 +65,7 @@ export function reconhecerOrdemBundle(texto:string):OrdemBundle|null{
   return {tipo:'hidratacao',via:'venosa',solucao,vazao:vazao(original),volume24h,volumeDose:volumePorDose,intervalo:periodicidade}
  }
  const atb=antibioticoNoInicioP6(original)
- return atb?{tipo:'atb',nome:atb.nome,data:inicio(original)}:null
+ return atb&&!atb.abreviaturaAmbigua&&encontrarAntibioticosP6(original).length===1?{tipo:'atb',nome:atb.nome,data:inicio(original)}:null
 }
 function preservarTextoOriginal(estado:LeitoState,texto:string,tipo:'dieta'|'venosa'|'oral_gavagem'):LeitoState{
  const automatico=prescricaoAuto(estado).find(x=>tipo==='dieta'?/^Dieta\b/i.test(x):

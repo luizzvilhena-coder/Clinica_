@@ -900,7 +900,7 @@ export const chaveMedicamentoPrescricao=(v:string)=>{
  const nomes=[...MEDICAMENTOS].map(nome=>normalizarChavePrescricao(nome)).sort((a,b)=>b.length-a.length)
  const conhecido=nomes.find(nome=>texto===nome||texto.startsWith(nome+' '))
  if(conhecido)return conhecido
- const detalhe=bruto.search(/\s+[—–-]\s+(?=(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE|APRAZAMENTO|HORARIO|INICIO)\b)|\s+\d+(?:[.,]\d+)?\s*(?:MG|MCG|UG|G|UI|MEQ|MMOL|ML|AMP|FR|CP|COMP|COMPRIMIDOS?|GOTAS?)\b|\s+\b(?:EV|IV|VO|ORAL|SUBCUTANEA|SC|IM|INTRAMUSCULAR|INTRAVENOSA|INTRAVENOSO|INTRATECAL)\b|\s+\b(?:A CADA|INICIO:|D1|SOS|ACM)\b/i)
+ const detalhe=bruto.search(/\s+[—–-]\s+(?=(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE|APRAZAMENTO|HORARIO|INICIO)\b)|\s+\d+(?:[.,]\d+)?\s*(?:MG|MCG|UG|G|UI|MEQ|MMOL|ML|AMP|FR|CP|COMP|COMPRIMIDOS?|GOTAS?)\b|\s+\b(?:EV|IV|VO|ORAL|SUBCUTANEA|SC|IM|INTRAMUSCULAR|INTRAVENOSA|INTRAVENOSO|INTRATECAL)\b|\s+\b(?:A CADA|INICIO:|D[01]|SOS|ACM)\b/i)
  const nome=normalizarChavePrescricao(detalhe>0?bruto.slice(0,detalhe):bruto)
  return nome.replace(/\s+(?:VAZAO|CONCENTRACAO|DILUICAO|DOSE)$/,'').trim()
 }

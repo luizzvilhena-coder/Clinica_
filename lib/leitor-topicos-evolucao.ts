@@ -1,10 +1,11 @@
 import {type LeitoState,nomeProfilaxiaAtual} from './uti'
-import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
+import {antibioticoNoInicioP6,encontrarAntibioticosP6} from './antibioticos-alias-p6'
 import {mesclarLaboratorioDatado} from './admissao-rapida'
 import {aplicarComplementoClinico,lerInfusaoImportada} from './importacao-clinica'
 import {lerCulturaImportada,aplicarCulturaImportada} from './culturas-importacao'
 import {reconhecerOrdemBundle,aplicarOrdemBundle} from './importacao-bundle-prescricao'
 import {lerGasometria,atualizarGasometrias} from './gasometria'
+import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
  ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['ALERGIAS','alergia'],
@@ -21,11 +22,21 @@ export function sugestoesTopicosP6(linha:string,setor:string){
  return TOPICOS_EVOLUCAO_P6.filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
 }
 export function contextoLinhaP6(texto:string,pos:number){
- const inicio=texto.lastIndexOf('\n',pos-1)+1,fim=texto.indexOf('\n',pos),final=fim<0?texto.length:fim
- const titulos=[...texto.slice(0,inicio).matchAll(/^[ \t]*#[ \t]*([^:\n]+)(?::[^\n]*)?$/gm)]
- let topico=norm(titulos.at(-1)?.[1]||'')
+ const cursor=Math.max(0,Math.min(pos,texto.length))
+ const inicio=cursor===0?0:texto.lastIndexOf('\n',cursor-1)+1,fim=texto.indexOf('\n',cursor),final=fim<0?texto.length:fim
+ const linha=texto.slice(inicio,final)
+ // A full blank line closes a structured guide. The first line after
+ // a heading (or after a confirmed bullet) remains inside that guide.
+ const anteriores=texto.slice(0,inicio)
+ const titulos=[...anteriores.matchAll(/^[ \t]*#[ \t]*([^:\n]+)(?::[^\n]*)?$/gm)]
+ const ultimo=titulos.at(-1)
+ let topico=norm(ultimo?.[1]||'')
+ if(ultimo&&!TOPICOS_DIRETOS_P6.has(topico)){
+  const depois=anteriores.slice((ultimo.index??0)+ultimo[0].length)
+  if(/\n[ \t\r]*\n/.test(depois)||(!linha.trim()&&fim>=0))topico=''
+ }
  const alias:Record<string,string>={'SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
- return {inicio,fim:final,linha:texto.slice(inicio,final),topico:alias[topico]||topico}
+ return {inicio,fim:final,linha,topico:alias[topico]||topico}
 }
 export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
 function dataISO(v:string,hoje:string){
@@ -69,11 +80,21 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  if(t==='ANTIBIOTICOS ATUAIS'||t==='ANTIBIOTICOS PREVIOS'){
   const atual=t.endsWith('ATUAIS')
   if(/^(SEM|NAO|NENHUM)(?: ANTIBIOTICOS?)?$/.test(n))return ok(atual?{...s,atbSim:false}:{...s,atbPrevSim:false},'Sem antibióticos '+(atual?'atuais':'prévios'))
-  const hit=antibioticoNoInicioP6(v);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido ou abreviatura ambígua.')
-  const ini=/\b(?:D1|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
+  const hits=encontrarAntibioticosP6(v)
+  if(hits.some(h=>h.abreviaturaAmbigua))return no('Confirme o nome completo: '+hits.filter(h=>h.abreviaturaAmbigua).map(h=>h.termo+' (possível '+h.nome+')').join('; '))
+  if(hits.length>1){
+   // Only split explicit combinations. Dates and doses are not copied between drugs.
+   const partes=v.split(/\s*(?:\+|;|\s+mais\s+|\s+e\s+)\s*/i)
+   if(partes.length!==hits.length||partes.some(p=>!antibioticoNoInicioP6(p)))return no('Separe os antibióticos e confirme as datas de cada um.')
+   let estado=s
+   for(const parte of partes){const x=reconhecerLinhaEvolucaoP6(estado,t,parte,hoje,setor);if(!x.estado)return x;estado=x.estado}
+   return ok(estado,hits.map(h=>h.nome).join(' + ')+' → '+(atual?'ATBs atuais':'ATBs prévios'))
+  }
+  const hit=antibioticoNoInicioP6(v);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido. Informe o nome completo.')
+  const ini=/\b(?:D[01]|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
   const d=ini?dataISO(ini[1],hoje):'',ate=fim?dataISO(fim[1],hoje):''
-  if((/\b(?:D1|IN[IÍ]CIO)\b/i.test(v)&&!ini)||(/\bFIM\b/i.test(v)&&!fim)||(ini&&!d)||(fim&&!ate)||(d&&ate&&ate<d))return no('Confira as datas de início e término.')
-  const resto=v.slice(hit.fim).replace(/\s*[|—–;(,-]?\s*(?:D1|IN[IÍ]CIO|FIM)\s*:?\s*\(?\s*(?:de\s+)?\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
+  if((/\b(?:D[01]|IN[IÍ]CIO)\b/i.test(v)&&!ini)||(/\bFIM\b/i.test(v)&&!fim)||(ini&&!d)||(fim&&!ate)||(d&&ate&&ate<d))return no('Confira as datas de início e término.')
+  const resto=v.slice(hit.fim).replace(/\s*[|—–;(,-]?\s*(?:D[01]|IN[IÍ]CIO|FIM)\s*:?\s*\(?\s*(?:de\s+)?\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
   if(resto&&!/\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|ui)\b/i.test(resto))return no('Use nome (D1 18/11) ou início e fim, com dose explícita se necessário.')
   const lista=((atual?s.atbs:s.atbsPrev)||[]).filter(a=>a.nome.trim()),matches=lista.filter(a=>mesma(a.nome.split(' — ')[0],hit.nome)&&(atual||!d||a.data===d))
   if(matches.length>1)return no('Mais de um esquema correspondente. Edite no card.')
@@ -128,9 +149,9 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  }
  if(t==='DISPOSITIVOS'||t==='DISPOSITIVOS PREVIOS'){
   const m=/^([A-Za-zÀ-ÿ0-9 ]+?)(?:\s+[—|]\s+([^|—]+?))?\s+(?:[—|]\s*)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)$/.exec(v)
-  const d=m?dataISO(m[3],hoje):'',nome=m?.[1].trim()||''
-  if(!m||!d||!/^(CVC|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|DRENO|CATETER|SONDA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM. Para prévios, data da retirada.')
-  const lista=s.p6Integracoes?.dispositivos||[],hits=lista.filter(a=>mesma(a.nome,nome)&&(!m[2]||mesma(a.local,m[2].trim()))&&!a.retirado)
+  const d=m?dataISO(m[3],hoje):'',nome=normalizarNomeDispositivoP6(m?.[1].trim()||'')
+  if(!m||!d||!/^(CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|CATETER|SONDA|GTT|JEJUNOSTOMIA|GASTROSTOMIA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM. Para prévios, data da retirada.')
+  const lista=s.p6Integracoes?.dispositivos||[],hits=lista.filter(a=>mesma(normalizarNomeDispositivoP6(a.nome),nome)&&(!m[2]||mesma(a.local,m[2].trim()))&&!a.retirado)
   if(hits.length>1)return no('Mais de um dispositivo ativo correspondente.')
   const antigo=hits[0]
   if(t==='DISPOSITIVOS PREVIOS'&&!antigo)return no('Selecione o dispositivo ativo no card antes de registrar retirada.')

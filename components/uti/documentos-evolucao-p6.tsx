@@ -1,6 +1,8 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo,detalheLaboratorialProblema} from '@/lib/uti'
+import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
+import {nomesAlteracoesLaboratoriaisP6} from '@/lib/nomes-problemas-laboratoriais-p6'
+import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import {respiratoryText} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
@@ -78,7 +80,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('CULTURAS:',...culturas)
 
  const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
- const normalizarDispositivo=(nome:string)=>norm(nome).replace(/\bSONDA NASOGASTRICA\b/g,'SNG').replace(/\bSONDA NASOENTERAL\b/g,'SNE').replace(/\bTUBO OROTRAQUEAL\b/g,'TOT').replace(/\bIOT\b/g,'TOT')
+ const normalizarDispositivo=(nome:string)=>norm(normalizarNomeDispositivoP6(nome)).replace(/\bSONDA NASOGASTRICA\b/g,'SNG').replace(/\bSONDA NASOENTERAL\b/g,'SNE').replace(/\bTUBO OROTRAQUEAL\b/g,'TOT').replace(/\bIOT\b/g,'TOT')
  const ladoDispositivo=(valor:string)=>{const v=norm(valor);return ['E','ESQ','ESQUERDO','ESQUERDA'].includes(v)?'ESQUERDO':['D','DIR','DIREITO','DIREITA'].includes(v)?'DIREITO':valor}
  const ativosTopicos=registrosDispositivos.filter(d=>!d.retirado)
  const ativosDispositivos=ativosTopicos.map(d=>{
@@ -198,8 +200,9 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('AVALIAÇÃO:',...new Map([...pareceres,...avaliacoesImportadas,...outrosPareceres].map(t=>[norm(t),t])).values())
  const autoProblemas=computeAutoProblems(s)
  const problemas=[
-  ...PROBLEMAS.filter(p=>isProblemaAtivo(s,p.k,autoProblemas)).map(p=>[p.label,detalheLaboratorialProblema(s,p.k)].filter(Boolean).join(' — ')),
-  ...(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>[p.nome,p.detalhe].filter(Boolean).join(' — ')),
+  ...PROBLEMAS.filter(p=>isProblemaAtivo(s,p.k,autoProblemas)).map(p=>p.k==='dhel'?'Distúrbio hidroeletrolítico':p.k==='dist_hemato'&&autoProblemas.dist_hemato?'Anemia':p.k==='rass_profundo'?'Sedação profunda':p.k==='dor_bps'?'Dor / desconforto':p.k==='delirium'?'Delirium':p.k==='ira_hd'&&autoProblemas.ira_hd&&!s.probOverride?.ira_hd?'Em hemodiálise':p.label),
+  ...nomesAlteracoesLaboratoriaisP6(s,_setor),
+  ...(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>p.nome),
   s.outrosSim?s.outrosTxt:''
  ]
  const problemasVistos=new Set<string>()
@@ -213,7 +216,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   vistos.add(chave)
   return true
  })
- add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>[item.nome,item.prazo?'SOLICITADA EM '+fmtDate(item.prazo):'',item.detalhe].filter(Boolean).join('; ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
+ add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>item.nome),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('METAS:',...new Map([...(s.metas||[]),...(s.metasHistoricoP6||[]).map(m=>m.descricao)].filter(Boolean).map(t=>[norm(t),t])).values())
  add('CONDUTA:',...(s.condutas||[]))
 

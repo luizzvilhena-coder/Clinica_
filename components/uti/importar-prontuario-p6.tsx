@@ -4,6 +4,8 @@ import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import {encontrarAntibioticosP6,antibioticoNoInicioP6} from '@/lib/antibioticos-alias-p6'
+import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
+import {lerInicioAntibioticoP6} from '@/lib/data-antibiotico-p6'
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
@@ -258,11 +260,14 @@ function sameJson(a:unknown,b:unknown) {
 function formatAtb(raw:string, data?:string):Atb {
   const text=raw.trim()
   const found=antibioticoNoInicioP6(text)||encontrarAntibioticosP6(text)[0]
+  if(found?.abreviaturaAmbigua)throw Error('Confirme o nome completo do antibiótico '+found.termo+' antes de importar.')
   const nomeBase=found?.nome||text
   const dose=found?text.slice(found.fim).trim().replace(/^[\s:—–-]+/,''):''
   const intervalo=dose.match(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/i)?.[0]?.toUpperCase()||''
-  const inicio=data||textDate(text)
-  const sufixo=dose.replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
+  const marcado=lerInicioAntibioticoP6(text)
+  if(marcado.trecho&&!marcado.data)throw Error('Data de início inválida: '+marcado.trecho)
+  const inicio=marcado.data||data||textDate(text)
+  const sufixo=dose.replace(marcado.trecho,'').replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
   return {nome:sufixo?nomeBase+' — '+sufixo:nomeBase,data:inicio,conc:'',vazao:'',aprazamento:intervalo}
 }
 function appendText(current:string, value:string, modo:string) {
@@ -288,9 +293,10 @@ function currentValue(s:LeitoState, key:string) {
 }
 function mergeAtbs(list:Atb[], raw:string, data?:string, unicoPorNome=false) {
   const hits=encontrarAntibioticosP6(raw)
+  if(hits.some(h=>h.abreviaturaAmbigua))throw Error('Confirme os nomes completos: '+hits.filter(h=>h.abreviaturaAmbigua).map(h=>h.termo+' (possível '+h.nome+')').join('; '))
   const starts=hits.filter((item,index)=>hits.findIndex(other=>other.indice===item.indice)===index)
-  const candidates=starts.length>1?starts.map((item,index)=>raw.slice(item.indice,starts[index+1]?.indice??raw.length).trim()).filter(Boolean):raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
-  const added=candidates.map(x=>formatAtb(x,data))
+  const candidates=starts.length>1?starts.map((item,index)=>raw.slice(item.indice,starts[index+1]?.indice??raw.length).replace(/\s*(?:\+|;|\bmais|\be)\s*$/i,'').trim()).filter(Boolean):raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
+  const added=candidates.map(x=>formatAtb(x,candidates.length===1?data:undefined))
   const out=[...list.filter(x=>x.nome)]
   for(const item of added){
     const base=(nome:string)=>norm(nome.split(' — ')[0])
@@ -415,8 +421,8 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
     if (key==='dispositivoAtivoP6'||key==='dispositivoRetiradoP6') {
       const old=next.p6Integracoes||{}, list=old.dispositivos||[]
       const retirada=key==='dispositivoRetiradoP6'?(isoDate(row.dataRetirada)||date||''):undefined
-      const nomes=value.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean)
-      const novos=nomes.filter(nome=>!list.some((x:any)=>norm(x.nome)===norm(nome)&&x.data===date&&norm(x.local||'')===norm(row.local||'')&&(x.retirado||'')===(retirada||''))).map(nome=>({id:novoId(),nome,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}))
+      const nomes=value.split(/[\n;]+/).map(x=>normalizarNomeDispositivoP6(x.trim())).filter(Boolean)
+      const novos=nomes.filter(nome=>!list.some((x:any)=>norm(normalizarNomeDispositivoP6(x.nome))===norm(nome)&&x.data===date&&norm(x.local||'')===norm(row.local||'')&&(x.retirado||'')===(retirada||''))).map(nome=>({id:novoId(),nome,data:date,local:row.local||'',debito:'',aspecto:'',revisao:'',justificativa:'',...(retirada?{retirado:retirada}:{})}))
       if(novos.length)next.p6Integracoes={...old,dispositivos:[...list,...novos]}
       continue
     }
