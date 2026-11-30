@@ -19,11 +19,12 @@ assert.equal(cabecalho(texto,s,data,'Pediatria',1,'Diurno','Hospital'),texto,'ca
 const manual=texto.replace('HISTÓRIA REGISTRADA DE TESTE.','HDA revisada pelo médico.').replace('# DIETA: ZERO','# DIETA: VIA ORAL').replace('VIGILÂNCIA CONFORME AVALIAÇÃO REGISTRADA','Conduta revisada pelo médico.');
 const revisada=cabecalho(gerar({...s,peso:'16',pcalPediatria:'12,5'},data,'Pediatria',manual,true),{...s,peso:'16',pcalPediatria:'12,5'},data,'Pediatria',1,'Diurno');
 assert.match(revisada,/PESO: 16 KG \/\/ PCAL: 13 \(×100 KCAL\)/);
-for(const t of ['HDA revisada pelo médico.','# DIETA: VIA ORAL','Conduta revisada pelo médico.'])assert.ok(revisada.includes(t));
+for(const t of ['HDA revisada pelo médico.','# DIETA: VIA ORAL','VIGILÂNCIA CONFORME AVALIAÇÃO REGISTRADA'])assert.ok(revisada.includes(t));
+assert.doesNotMatch(revisada,/Conduta revisada pelo médico\./);
 const antigo='# NOME COMPLETO:\n- NOME ANTIGO\n\n# IDADE:\n- 9 ANOS\n\n# HIPÓTESE DIAGNÓSTICA:\n- HD REVISADA\n\n# HDA:\nHDA antiga revisada\n\n# EVOLUÇÃO:\nNarrativa revisada\n\n# CONDUTA:\nConduta anterior';
 const migrada=gerar(s,data,'Pediatria',antigo,true);
 assert.match(migrada,/^# ID: K\.S\.S\./);assert.doesNotMatch(migrada,/# NOME COMPLETO:|# IDADE:|9 ANOS/);
-for(const t of ['HD REVISADA','HDA antiga revisada','Narrativa revisada','Conduta anterior'])assert.ok(migrada.includes(t));
+for(const t of ['HD REVISADA','HDA antiga revisada','Narrativa revisada','VIGILÂNCIA CONFORME AVALIAÇÃO REGISTRADA'])assert.ok(migrada.includes(t));
 assert.equal(gerar(s,data,'Pediatria',migrada,true),migrada);
 assert.match(id({...s,dataNascimento:'2025-01-26',idadeMesesPediatria:'99'},data).lines[0],/22 MESES/);
 assert.match(id({...s,idade:'0',idadeMesesPediatria:'1'},data).lines[0],/1 MÊS/);
