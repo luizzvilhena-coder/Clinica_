@@ -8,7 +8,7 @@ export async function setoresNegados(req:Request,c:ContextoProfissional){
  if(url.pathname==='/api/paineis'||url.pathname==='/api/preferencia-setores')return false
  if(url.pathname==='/api/resgatar-paciente'&&c.setoresPermitidos!=null&&!c.administrador)return true
  if((url.pathname==='/admin'||url.pathname.startsWith('/api/admin'))&&!c.administrador)return true
- if(['/api/premium','/api/cid-sigtap','/api/sigtap-exames'].includes(url.pathname))return false
+ if(['/api/premium','/api/cid-sigtap','/api/sigtap-exames','/api/dicionario-clinico-p6'].includes(url.pathname))return false
  const selecionados=new Set<string>([url.pathname.startsWith('/enfermaria')||url.pathname.startsWith('/api/enfermaria')?'Enfermaria':setorAtual(req)])
  if(!req.headers.get('content-type')?.includes('multipart/form-data')&&!['GET','HEAD'].includes(req.method)){
   const body=await req.clone().json().catch(()=>null)

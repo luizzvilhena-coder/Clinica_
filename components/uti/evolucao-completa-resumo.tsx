@@ -11,6 +11,8 @@ import {ExportarExcelModal} from './exportar-excel-modal'
 import {ExportacaoIaClinica} from './exportacao-ia-clinica'
 import {DiscussaoChatgpt} from './discussao-chatgpt'
 import {usePremium} from './premium-access'
+import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
+import {aplicarAliasDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import {narrativaEvolucaoP6,separarNarrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
@@ -67,6 +69,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const leitorTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const [previaLinha,setPreviaLinha]=useState<{topico:string;linha:string;inicio:number;fim:number}|null>(null)
  const linhaPendente=useRef(false)
+ const dicionario=useDicionarioClinicoP6(!somenteLeitura)
+ const sugestaoAlias=useRef<{linha:string;inicio:number;topico:string;alias:AliasClinicoP6}|null>(null)
  const vinculo=useRef<{topico:string;novoInicio:number|null}|null>(null)
  const cursorDigitado=useRef(-1)
  const cancelado=useRef<{pos:number;texto:string}|null>(null)
@@ -158,14 +162,31 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  }
  const flush=()=>{concluirEdicao();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
  const dadosRecentes=()=>{let atual=s;window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidade)atual=dados}}}));return atual}
- const fecharVinculo=()=>{vinculo.current=null;setPreviaLinha(null);setLeituraLinha(null);setSugestoes([]);if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)}
+ const fecharVinculo=()=>{sugestaoAlias.current=null;vinculo.current=null;setPreviaLinha(null);setLeituraLinha(null);setSugestoes([]);if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)}
  const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;cursorDigitado.current=pos;campo.setSelectionRange(pos,pos)}
  const abrirVinculo=(c:ReturnType<typeof contextoLinhaP6>)=>{cancelado.current=null;vinculo.current={topico:c.topico,novoInicio:null};setSugestoes([]);setLeituraLinha(null);setPreviaLinha({...c,linha:''})}
  const atualizarLeitor=(campo:HTMLTextAreaElement,ativar=false)=>{
    if(somenteLeitura)return
    if(campo.selectionStart!==campo.selectionEnd){if(ativar)fecharVinculo();return}
    const c=contextoLinhaP6(campo.value,campo.selectionStart),atual=vinculo.current
-   if(atual&&atual.novoInicio===c.inicio){setPreviaLinha({...c,topico:atual.topico});if(leitorTimer.current!==null)clearTimeout(leitorTimer.current);const linha=c.linha.trim().replace(/^[-•*]\s*/,'');if(!linha||atual.topico==='EVOLUCAO'){setLeituraLinha(null);return}leitorTimer.current=setTimeout(()=>{if(vinculo.current!==atual||ref.current?.value.slice(c.inicio,c.inicio+c.linha.length)!==c.linha)return;const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,c.linha,plantaoAtual().data,setor);setLeituraLinha({ok:!!leitura.estado,texto:leitura.estado?'Reconhecido: '+leitura.descricao+' · Enter confirma':leitura.descricao})},250);return}
+   if(atual&&atual.novoInicio===c.inicio){
+     setPreviaLinha({...c,topico:atual.topico})
+     if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
+     if(sugestaoAlias.current?.linha!==c.linha||sugestaoAlias.current?.inicio!==c.inicio)sugestaoAlias.current=null
+     const linha=c.linha.trim().replace(/^[-•*]\s*/,'')
+     if(!linha||atual.topico==='EVOLUCAO'){setLeituraLinha(null);return}
+     const valido=()=>vinculo.current===atual&&ref.current?.value.slice(c.inicio,c.inicio+c.linha.length)===c.linha&&contextoLinhaP6(ref.current!.value,c.inicio).linha===c.linha
+     leitorTimer.current=setTimeout(()=>{
+       if(!valido())return
+       const normalizada=aplicarAliasDicionarioP6(atual.topico,c.linha,dicionario.aliases)
+       const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,normalizada,plantaoAtual().data,setor)
+       setLeituraLinha({ok:!!leitura.estado,texto:leitura.estado?'Reconhecido: '+leitura.descricao+' · Enter confirma':leitura.descricao})
+       if(!leitura.estado&&normalizada===c.linha){
+         leitorTimer.current=setTimeout(()=>{if(valido())void sugerirAlias(atual,c)},1100)
+       }
+     },250)
+     return
+   }
    if(c.linha.trimStart().startsWith('#')&&campo.selectionStart===c.fim){
      const titulo=tituloVinculavelP6(c.linha,setor)
      if(!titulo){fecharVinculo();setSugestoes(sugestoesTopicosP6(c.linha,setor));setIndiceSugestao(0);return}
@@ -177,6 +198,15 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
      fecharVinculo()
    }else if(atual&&atual.novoInicio===null)fecharVinculo()
  }
+ const sugerirAlias=async(atual:{topico:string;novoInicio:number|null},c:ReturnType<typeof contextoLinhaP6>)=>{
+   const alias=await dicionario.consultar(atual.topico,c.linha)
+   if(!alias||vinculo.current!==atual||!ref.current||contextoLinhaP6(ref.current.value,c.inicio).linha!==c.linha)return
+   const normalizada=aplicarAliasDicionarioP6(atual.topico,c.linha,[alias])
+   if(normalizada===c.linha)return
+   const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,normalizada,plantaoAtual().data,setor)
+   sugestaoAlias.current={linha:c.linha,inicio:c.inicio,topico:atual.topico,alias}
+   setLeituraLinha({ok:!!leitura.estado,texto:'Sugestão IA: '+alias.termo+' → '+alias.canonico+(leitura.estado?' · Enter confirma e aprende':'. '+leitura.descricao)})
+ }
  const selecionarTopico=(titulo:string)=>{
    const campo=ref.current;if(!campo)return
    const c=contextoLinhaP6(campo.value,campo.selectionStart)
@@ -186,6 +216,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  }
  const iniciarItem=(campo:HTMLTextAreaElement,c:ReturnType<typeof contextoLinhaP6>,topico:string)=>{
    if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
+   sugestaoAlias.current=null
    const prefixo=topico==='HIPOTESE DIAGNOSTICA'&&setor!=='Pediatria'?'':'- '
    inserir(campo,c.fim,c.fim,'\n'+prefixo)
    const proximo=contextoLinhaP6(campo.value,campo.selectionStart)
@@ -203,9 +234,13 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
      let aplicado=false
      if(atual.topico==='EVOLUCAO'){flush();aplicado=true}
      else{
-       const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,c.linha,plantaoAtual().data,setor)
-       if(!leitura.estado){setLeituraLinha({ok:false,texto:leitura.descricao});return true}
-       window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:atual.topico,linha:c.linha,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
+       const proposta=sugestaoAlias.current
+       const alias=proposta?.linha===c.linha&&proposta.inicio===c.inicio&&proposta.topico===atual.topico?proposta.alias:null
+       const linhaNormalizada=aplicarAliasDicionarioP6(atual.topico,c.linha,alias?[alias,...dicionario.aliases]:dicionario.aliases)
+       const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,linhaNormalizada,plantaoAtual().data,setor)
+       if(!leitura.estado){setLeituraLinha({ok:false,texto:leitura.descricao});if(!alias&&linhaNormalizada===c.linha)void sugerirAlias(atual,c);return true}
+       window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:atual.topico,linha:linhaNormalizada,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
+       if(aplicado&&alias&&linhaNormalizada!==c.linha)void dicionario.confirmar(alias).then(ok=>{if(!ok)setLeituraLinha({ok:false,texto:'Item aplicado; associação ainda não gravada no dicionário.'})})
      }
      if(!aplicado)return true
      confirmadas.current.add(conteudo.toLocaleUpperCase('pt-BR'))

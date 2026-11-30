@@ -1,4 +1,6 @@
 'use client'
+import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
+import {aplicarAliasDicionarioP6,destinosDicionarioP6,termoDesconhecidoDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {juntarLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
 import {guardarPosicaoRolagem} from '@/lib/posicao-rolagem'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
@@ -49,6 +51,7 @@ type Candidate = RevisaoInfusao & {
   fim?: number
   aplicada?: boolean
   descartada?: boolean
+  aliasConfirmado?: AliasClinicoP6
 }
 function CamposAdmissaoDefinitiva({row,onChange}:{row:Candidate;onChange:(patch:Partial<Candidate>)=>void}){
  if(!['admissaoImportadaP6','admissaoRascunhoP6'].includes(row.destino))return null
@@ -647,6 +650,12 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   }
   const aplicacoesRef=useRef<Map<string,AppliedSnapshot>>(new Map())
   const atual=rows[indice]
+  const dicionario=useDicionarioClinicoP6()
+  const [propostaAlias,setPropostaAlias]=useState<{id:string;origem:string;destino:string;alias?:AliasClinicoP6;normalizado:string}|null>(null)
+  const topicoAlias=destinosDicionarioP6[atual?.destino||'']||''
+  const origemAlias=atual?.destino==='exameImagemP6'?atual.tipoImagem||'':atual?.valor||''
+  useEffect(()=>{setPropostaAlias(null);if(!atual||atual.aplicada||atual.descartada||!topicoAlias||aba!=='trechos')return;let ativo=true;const id=atual.id,destino=atual.destino;const local=aplicarAliasDicionarioP6(topicoAlias,origemAlias,dicionario.aliases);if(local!==origemAlias){setPropostaAlias({id,origem:origemAlias,destino,normalizado:local});return}if(!termoDesconhecidoDicionarioP6(topicoAlias,origemAlias))return;const timer=setTimeout(()=>{void dicionario.consultar(topicoAlias,origemAlias).then(alias=>{if(!ativo||!alias)return;const normalizado=aplicarAliasDicionarioP6(topicoAlias,origemAlias,[alias]);if(normalizado!==origemAlias)setPropostaAlias({id,origem:origemAlias,destino,alias,normalizado})})},1400);return()=>{ativo=false;clearTimeout(timer)}},[atual?.id,atual?.destino,atual?.aplicada,atual?.descartada,origemAlias,topicoAlias,aba,dicionario.aliases])
+  const aprenderAliases=async(itens:Candidate[])=>{for(const row of itens){const alias=row.aliasConfirmado;if(!alias)continue;const valor=row.destino==='exameImagemP6'?row.tipoImagem||'':row.valor;const t=destinosDicionarioP6[row.destino];if(t===alias.topico&&valor.trim().toLocaleUpperCase('pt-BR').startsWith(alias.canonico.toLocaleUpperCase('pt-BR')))await dicionario.confirmar(alias)}}
   const blocos=agruparSugestoes(rows)
   const bloco=blocos[0]
   function atualizarTextoRevisado(value:string) {
@@ -708,7 +717,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
-      const next={...row,...('valor' in patchValue||'destino' in patchValue?{medicamento:undefined,concentracao:undefined,vazao:undefined,situacao:undefined}:{}),...patchValue}
+      const next={...row,...('valor' in patchValue||'destino' in patchValue?{medicamento:undefined,concentracao:undefined,vazao:undefined,situacao:undefined}:{}),...('valor' in patchValue||'destino' in patchValue||'tipoImagem' in patchValue?{aliasConfirmado:undefined}:{}),...patchValue}
       if(next.destino==='avaliacaoEspecialistaP6'&&!next.especialidade?.trim())next.especialidade=inferirEspecialidade(next.evidencia,next.valor)
       return next
     }))
@@ -1010,6 +1019,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }
     preparados.forEach(row=>camposAplicadosRef.current.add(row.destino))
     if(!(await confirmarAdmissoesDefinitivas(preparados,dadosAplicados)))return
+    void aprenderAliases(preparados)
     preservarRolagem()
     const todosIds=new Set(bloco.itens.map(row=>row.id))
     const aplicadosIds=new Set(preparados.map(row=>row.id))
@@ -1055,6 +1065,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       })
       camposAplicadosRef.current.add(item.destino)
       if(!(await confirmarAdmissoesDefinitivas([item],(registro as AppliedSnapshot|null)?.after)))return
+      void aprenderAliases([item])
       if(registro)aplicacoesRef.current.set(atual.id,registro)
       setRows(prev=>prev.map(row=>row.id===atual.id?{...row,aplicada:true,descartada:false}:row))
       setAplicadas(n=>n+1)
@@ -1074,7 +1085,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       if(divergenciasDaPrescricao(prev,identidadeDocumento).some(d=>!identidadesConfirmadas.has(d.chave)))throw Error('Confira a identificação do documento e marque a confirmação acima. Nenhum dado de identificação será alterado.')
     }else if(modo==='campos')conferirIdentidadeDaImportacao(prev,contexto,identidadesConfirmadas)
     const base=prepararAtualizacaoImportacao(prev,itens,modo,camposAplicadosRef.current)
-    const ajustados=itens.map(row=>modo==='campos'&&CAMPOS_TEXTO.has(row.destino)&&camposAplicadosRef.current.has(row.destino)?{...row,modo:'acrescentar' as const}:row)
+    const ajustados=itens.map(row=>{const t=destinosDicionarioP6[row.destino];const normalizado=t?(row.destino==='exameImagemP6'?{...row,tipoImagem:aplicarAliasDicionarioP6(t,row.tipoImagem||'',dicionario.aliases)}:{...row,valor:aplicarAliasDicionarioP6(t,row.valor,dicionario.aliases)}):row;return modo==='campos'&&CAMPOS_TEXTO.has(row.destino)&&camposAplicadosRef.current.has(row.destino)?{...normalizado,modo:'acrescentar' as const}:normalizado})
     return guardarFonteImportada(applyRows(base,ajustados,contexto,true))
   }
   async function aplicarSelecionados(){
@@ -1109,6 +1120,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       setAplicadas(n=>n+itens.length)
       setAviso('Importação aplicada. Confirmando salvamento no banco…')
       const ok=await confirmarSalvamento?.(dados=>mesmoConteudo(dados,esperado))
+      if(ok)void aprenderAliases(itens)
       setAviso(ok?'Importação confirmada no banco.':'Importação aplicada ao leito; a confirmação no banco ainda está pendente.')
     }catch(error){setErro(error instanceof Error?error.message:'Não foi possível aplicar a importação.')}
     finally{setAplicando(false)}
@@ -1233,6 +1245,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       <div ref={destinoRef} role="tabpanel" aria-label="Confirmar destino e aplicação" className="space-y-2 rounded border-2 border-primary/40 bg-card p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Onde será enviado</b><div className="flex flex-wrap items-center gap-2"><span className="rounded bg-muted px-2 py-1">Trecho {indice+1} de {rows.length}</span>{indice>0&&<button type="button" className="rounded border px-3 py-2" onClick={voltarAnterior}>← Voltar à sugestão anterior</button>}</div></div>
         <label className="block">Destino<select className="mt-1 w-full rounded border bg-background p-2" value={atual.destino} onChange={e=>patch(atual.id,{destino:e.target.value,modo:'acrescentar',incluir:e.target.value!=='semDestino'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+        {propostaAlias&&propostaAlias.id===atual.id&&propostaAlias.destino===atual.destino&&propostaAlias.origem===origemAlias&&<div className="rounded border p-2 text-xs"><b>Reconhecimento auxiliar: {propostaAlias.alias?.canonico||propostaAlias.normalizado}</b><div className="mt-1 flex gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>{patch(atual.id,{...(atual.destino==='exameImagemP6'?{tipoImagem:propostaAlias.normalizado}:{valor:propostaAlias.normalizado}),aliasConfirmado:propostaAlias.alias});setPropostaAlias(null)}}>Usar associação</button><button type="button" className="rounded border px-2 py-1" onClick={()=>{if(propostaAlias.alias)dicionario.rejeitar(propostaAlias.alias);setPropostaAlias(null)}}>Ignorar</button></div></div>}
         <CamposAdmissaoDefinitiva row={atual} onChange={changes=>patch(atual.id,changes)}/>
         {(atual.destino==='sedativoP6'||atual.destino==='vasoativoP6')&&(()=>{const inf=lerInfusaoImportada(atual.destino,atual.valor,atual);return <div className="space-y-2 rounded border p-2"><label className="block">Medicamento<select aria-label="Medicamento da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.key} onChange={e=>patch(atual.id,{medicamento:e.target.value,concentracao:undefined})}><option value="">Selecione um medicamento</option>{drogasImportacao(atual.destino).map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label><label className="block">Situação no texto<select aria-label="Situação da infusão" className="mt-1 w-full rounded border bg-background p-2" value={inf.situacao} onChange={e=>patch(atual.id,{situacao:e.target.value})}><option value="revisar">Confirmar situação — não aplicar como uso atual ainda</option><option value="emuso">Em uso atual</option><option value="suspenso">Suspenso / retirado</option></select></label><div className="grid grid-cols-2 gap-2"><label>Concentração final ({inf.unidade})<input aria-label="Concentração final da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.concentracao} onChange={e=>patch(atual.id,{concentracao:e.target.value.replace(',','.')})}/></label><label>Vazão (mL/h)<input aria-label="Vazão da infusão" inputMode="decimal" className="mt-1 w-full rounded border bg-background p-2" value={inf.vazao} onChange={e=>patch(atual.id,{vazao:e.target.value.replace(',','.')})}/></label></div><p className="text-muted-foreground">Preencha somente dados explícitos. Dose em mcg/kg/min e preparo em ampolas permanecem no texto original; não são convertidos automaticamente para vazão ou concentração.</p>{inf.multiplas&&<p role="alert" className="text-amber-700">Há mais de um medicamento neste recorte. Ajuste a marcação ou o conteúdo para deixar somente um medicamento.</p>}{inf.unidadeDiferente&&<p className="text-amber-700">A concentração do texto está em outra unidade. Confira antes de preencher {inf.unidade}; o preparo original será preservado no tópico.</p>}</div>})()}
         {atual.destino==='desfechoP6'&&<div className="grid grid-cols-2 gap-2"><label>Tipo de desfecho<select className="mt-1 w-full rounded border bg-background p-2" value={atual.tipoDesfecho||''} onChange={e=>patch(atual.id,{tipoDesfecho:e.target.value})}><option value="">Não informado</option>{['Óbito','Transferência externa','Transferência interna','Transferência à UTI','Alta'].map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}</select></label><label>Hora<input type="time" className="mt-1 w-full rounded border bg-background p-2" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label></div>}
