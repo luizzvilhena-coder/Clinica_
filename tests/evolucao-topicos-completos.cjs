@@ -74,3 +74,17 @@ for(const premium of [false,true])for(const incluirAtbs of [false,true]){
  assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
 }
 console.log('OK: modelo integral recuperado inclusive de rascunho parcial, preservando seções manuais e todos os títulos.')
+
+// Regression: real reported ordering, reproduced with synthetic text and no patient data.
+const ordemEnfermaria=['EVOLUÇÃO MÉDICA','EVOLUÇÃO','EXAME FÍSICO','LABORATÓRIO','EXAMES DE IMAGEM','AVALIAÇÃO','PROBLEMAS ATIVOS','PENDÊNCIAS','CONDUTA','HIPÓTESE DIAGNÓSTICA','DIAGNÓSTICO SECUNDÁRIO','ANTECEDENTES PESSOAIS','ALERGIAS','ANTIBIÓTICOS ATUAIS','ANTIBIÓTICOS PRÉVIOS','CULTURAS','SEDAÇÃO','DROGAS VASOATIVAS','PROFILAXIAS','PARÂMETROS VENTILATÓRIOS','HDA'];
+const desordenada=ordemEnfermaria.map(t=>'# '+t+(t==='EVOLUÇÃO MÉDICA'?'':' :')+'\n- CONTEÚDO SINTÉTICO '+t).join('\n\n')
+for(const premium of [true,false])for(const todosLabs of [true,false]){
+ const opts={todosLabs,incluirAtbs:true}
+ const atual=resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',desordenada,premium,opts)
+ const ordem=docs.montarEvolucaoP6(completoBase,'2026-11-26','Enfermaria','',opts).map(x=>x.heading.replace(/:$/,''))
+ const titulos=Array.from(atual.matchAll(/^#\s*([^:\n]+)\s*:/gm),m=>m[1].trim())
+ for(let i=1;i<ordem.length;i++)assert.ok(titulos.indexOf(ordem[i])>titulos.indexOf(ordem[i-1]),ordem[i])
+ for(const titulo of ['HDA','EVOLUÇÃO','EXAME FÍSICO','CONDUTA'])assert.ok(atual.includes('CONTEÚDO SINTÉTICO '+titulo))
+ assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
+}
+console.log('OK: restauração da ordem original mesmo quando o rascunho tem os tópicos deslocados.')

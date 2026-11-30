@@ -48,32 +48,33 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
  }
  const corpo=(bloco:string)=>bloco.replace(/^[ \t]*#[^:\r\n]*(?::[ \t]*|\r?\n|$)/,'').replace(/[-•*\s]/g,'')
  const render=(sec:typeof secoes[number])=>['# '+sec.heading,...sec.lines].join('\n')
- // A complete template is the baseline even if the previous draft was
- // incomplete. Existing clinical blocks are never discarded merely because
- // their structured source is empty. Preserve manual/custom sections.
- for(let j=0;j<secoes.length;j++){
-  const sec=secoes[j],nome=chave('# '+sec.heading)
-  const indices=partes.map((p,i)=>chave(p)===nome?i:-1).filter(i=>i>=0)
-  if(indices.length){
-   const temConteudo=indices.some(i=>corpo(partes[i]).length>0)
-   // Only refresh the previously supported automatic topics; never
-   // replace a manually completed section with an empty generated block.
-   if(sec.lines.length&&(alvos.has(nome)||!temConteudo)){
-    const primeiro=indices[0]
-    for(let i=indices.length-1;i>=0;i--)partes.splice(indices[i],1)
-    partes.splice(primeiro,0,render(sec))
-   }
-   continue
-  }
-  const antes=secoes.slice(0,j).map(s=>chave('# '+s.heading)).reverse()
-  const depois=secoes.slice(j+1).map(s=>chave('# '+s.heading))
-  const anterior=antes.map(k=>partes.map((p,i)=>chave(p)===k?i:-1).filter(i=>i>=0).at(-1)??-1).find(i=>i>=0)
-  const seguinte=depois.map(k=>partes.findIndex(p=>chave(p)===k)).find(i=>i>=0)
-  const cabecalho=partes.findIndex(p=>chave(p)==='EVOLUCAO MEDICA')
-  const pos=anterior!==undefined?anterior+1:seguinte!==undefined?seguinte:cabecalho>=0?cabecalho+1:partes.length
-  partes.splice(pos,0,render(sec))
+ // Ordem do modelo adulto anterior às opções de laboratório e ATB.
+ // A ordem do rascunho (que pode ter sido gerado incorretamente) nunca
+ // determina a ordem dos tópicos clínicos conhecidos.
+ const ordem=['NOME COMPLETO','IDADE','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA']
+ const gerados=new Map(secoes.map(sec=>[chave('# '+sec.heading),sec]))
+ const salvos=new Map<string,string[]>()
+ const cabecalhos:string[]=[],extras:string[]=[]
+ for(const parte of partes){
+  const nome=chave(parte)
+  if(!nome||nome==='EVOLUCAO MEDICA'){cabecalhos.push(parte);continue}
+  if(!ordem.includes(nome)&&!gerados.has(nome)){extras.push(parte);continue}
+  salvos.set(nome,[...(salvos.get(nome)||[]),parte])
  }
- return partes.join('\n\n').trim()
+ const resultado=[...cabecalhos]
+ for(const nome of [...ordem,...Array.from(gerados.keys()).filter(k=>!ordem.includes(k))]){
+  const sec=gerados.get(nome),existentes=salvos.get(nome)||[]
+  const temConteudo=existentes.some(p=>corpo(p).length>0)
+  if(sec&&(!existentes.length||sec.lines.length&&(alvos.has(nome)||!temConteudo))){
+   resultado.push(render(sec))
+  }else if(existentes.length){
+   // Preserve manual text, including optional sections no longer present
+   // in structured data. Only exact duplicated blocks are suppressed.
+   resultado.push(...new Set(existentes))
+  }
+ }
+ return [...resultado,...extras].join('\n\n').trim()
+
 }
 
 // Only Premium fills an empty clinical narrative, using the former per-bed PDF routine.
