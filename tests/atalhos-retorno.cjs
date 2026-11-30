@@ -20,3 +20,7 @@ ctx.navegador=false;ctx.evolucaoMobile=false;ctx.handler(evento('c'));ctx.bundle
 ctx.handler(evento('x'));assert.equal(ctx.pesquisaTopicoAberta,true);ctx.handler(evento('x'));assert.equal(ctx.pesquisaTopicoAberta,false);
 ctx.handler(evento('Shift',{code:'ShiftLeft',shiftKey:true}));assert.equal(ctx.navegador,true);ctx.handler(evento('Shift',{code:'ShiftLeft',shiftKey:true}));assert.equal(ctx.navegador,false);
 console.log('PASS: Alt+C opens/closes Bundle and restores summary/evolution or app and focus; held key does not flicker; Alt+X and Alt+Shift toggle.');
+
+ctx.navegador=true;ctx.evolucaoMobile=false;ctx.irParaLeito=n=>{ctx.retornou=n;ctx.navegador=false};const z=evento('z');ctx.handler(z);assert.equal(ctx.retornou,4);assert.equal(ctx.navegador,false);assert(z.prevented&&z.stopped);
+ctx.navegador=true;ctx.retornou=null;ctx.handler(evento('z',{repeat:true}));assert.equal(ctx.retornou,null);assert.equal(ctx.navegador,true);
+ctx.handler(evento('z',{isComposing:true}));assert.equal(ctx.retornou,null);

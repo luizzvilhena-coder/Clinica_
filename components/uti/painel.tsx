@@ -573,6 +573,17 @@ export function Painel({ setor }: { setor: string }) {
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
       if (e.isComposing || e.repeat&&e.altKey) return
+      // Mesmo dentro da evolução, Alt+Z usa o retorno ao leito do botão do resumo.
+      if(navegador&&atalhoGlobal&&!e.shiftKey&&(e.code==='KeyZ'||e.key.toLocaleLowerCase()==='z')){
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setPendenciasAberto(false)
+        if(pesquisaTopicoAberta)fecharPesquisa()
+        const destino=leitoSelecionado??leitoAtivo
+        if(destino)irParaLeito(destino)
+        else fecharNavegador()
+        return
+      }
       // Alt + a physical number key switches the entire patient, even while typing.
       // Ordinary arrows remain available to move the caret inside the evolution.
       if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
