@@ -109,3 +109,9 @@
  .p6-id-editar-longo{display:none}.p6-id-editar-curto{display:inline}
  .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{padding-inline:4px}
 }
+
+/* Identification action follows the last visible diagnosis, not the zoom. */
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>span{flex:0 1 auto!important;min-width:0}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{flex:0 0 auto!important;white-space:nowrap!important;width:auto;max-width:none;min-width:max-content}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id>span{white-space:nowrap!important;overflow:visible!important}
+@media(min-width:768px){.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{width:112px;min-width:112px}}
