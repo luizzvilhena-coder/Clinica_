@@ -32,7 +32,7 @@ function normalizarEvolucaoColada(valor:string){
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
  let narrativa=narrativaEvolucaoP6(texto)
  if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data)
- const secoes=montarEvolucaoP6(s,data,setor,narrativa,opcoes)
+ const secoes=montarEvolucaoP6(s,data,setor,narrativa,opcoes).filter(sec=>setor!=='Enfermaria'||!['CULTURAS:','SEDAÇÃO:','DROGAS VASOATIVAS:'].includes(sec.heading))
  return secoes.map(sec=>['# '+sec.heading,...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).join('\n\n')
 }
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
