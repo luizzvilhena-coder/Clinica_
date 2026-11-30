@@ -24,7 +24,7 @@ export function contextoLinhaP6(texto:string,pos:number){
  const inicio=texto.lastIndexOf('\n',pos-1)+1,fim=texto.indexOf('\n',pos),final=fim<0?texto.length:fim
  const titulos=[...texto.slice(0,inicio).matchAll(/^[ \t]*#[ \t]*([^:\n]+)(?::[^\n]*)?$/gm)]
  let topico=norm(titulos.at(-1)?.[1]||'')
- const alias:Record<string,string>={'AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
+ const alias:Record<string,string>={'SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
  return {inicio,fim:final,linha:texto.slice(inicio,final),topico:alias[topico]||topico}
 }
 export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
@@ -70,10 +70,10 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   const atual=t.endsWith('ATUAIS')
   if(/^(SEM|NAO|NENHUM)(?: ANTIBIOTICOS?)?$/.test(n))return ok(atual?{...s,atbSim:false}:{...s,atbPrevSim:false},'Sem antibióticos '+(atual?'atuais':'prévios'))
   const hit=antibioticoNoInicioP6(v);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido ou abreviatura ambígua.')
-  const ini=/\b(?:D1|IN[IÍ]CIO)\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
+  const ini=/\b(?:D1|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
   const d=ini?dataISO(ini[1],hoje):'',ate=fim?dataISO(fim[1],hoje):''
   if((/\b(?:D1|IN[IÍ]CIO)\b/i.test(v)&&!ini)||(/\bFIM\b/i.test(v)&&!fim)||(ini&&!d)||(fim&&!ate)||(d&&ate&&ate<d))return no('Confira as datas de início e término.')
-  const resto=v.slice(hit.fim).replace(/\s*[|—–;(,-]?\s*(?:D1|IN[IÍ]CIO|FIM)\s*:?\s*\(?\s*\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
+  const resto=v.slice(hit.fim).replace(/\s*[|—–;(,-]?\s*(?:D1|IN[IÍ]CIO|FIM)\s*:?\s*\(?\s*(?:de\s+)?\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
   if(resto&&!/\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|ui)\b/i.test(resto))return no('Use nome (D1 18/11) ou início e fim, com dose explícita se necessário.')
   const lista=((atual?s.atbs:s.atbsPrev)||[]).filter(a=>a.nome.trim()),matches=lista.filter(a=>mesma(a.nome.split(' — ')[0],hit.nome)&&(atual||!d||a.data===d))
   if(matches.length>1)return no('Mais de um esquema correspondente. Edite no card.')

@@ -1,5 +1,6 @@
 import type {LeitoState} from './uti'
 import {atualizarIdentificacaoPediatrica} from './evolucao-pediatrica'
+import {rotuloLeitoP6} from './setores-p6'
 
 export function iniciaisIdentificacaoP6(nome?:string){
  const palavras=(nome||'').trim().split(/\s+/).filter(Boolean)
@@ -24,14 +25,15 @@ export function montarCabecalhoEvolucaoMedicaP6(s:LeitoState,data:string,setor:s
  const iniciais=iniciaisIdentificacaoP6(s.nomeCompleto||s.iniciais)||'NÃO IDENTIFICADO'
  const nome=nomeUtiEvolucaoP6(setor,hospital)
  const d=/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data
- return ['# EVOLUÇÃO MÉDICA',nome,'PLANTÃO '+(turno||'').toLocaleUpperCase('pt-BR')+' · '+d,
-  'IDENTIFICAÇÃO: '+iniciais+' · LEITO '+String(numero).padStart(2,'0')].join('\n')
+ const fmt=(v?:string)=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):v||'NÃO INFORMADA'
+ const idade=s.idade?.trim()?s.idade+' ANOS':'IDADE NÃO INFORMADA'
+ return ['# EVOLUÇÃO MÉDICA: '+nome+' ('+d+')','PLANTÃO '+(turno||'').toLocaleUpperCase('pt-BR'),'','# ID: '+iniciais+' ('+idade+') · LEITO '+rotuloLeitoP6(setor,numero),'# DIH: '+fmt(s.admissaoHospital),...(/^UTI\b/i.test(setor)?['# DIU: '+fmt(s.admissaoSetor)]:[])].join('\n')
 }
 export function atualizarCabecalhoEvolucaoMedicaP6(texto:string,s:LeitoState,data:string,setor:string,numero:number,turno:string,hospital=''):string{
  if(setor==='Pediatria')return atualizarIdentificacaoPediatrica(texto,s,data)
  const partes=texto.trim().split(/(?=^#\s+\S)/gm)
  const clinico=partes.filter(parte=>
-  !/^\s*#\s*(?:NOME COMPLETO|IDADE)\s*:/i.test(parte)&&
+  !/^\s*#\s*(?:NOME COMPLETO|IDADE|ID|DIH|DIU)\s*:/i.test(parte)&&
   !/^\s*#\s*EVOLUÇÃO MÉDICA\b/i.test(parte)).map(parte=>parte.trim()).filter(Boolean)
  return [montarCabecalhoEvolucaoMedicaP6(s,data,setor,numero,turno,hospital),...clinico].join('\n\n')
 }

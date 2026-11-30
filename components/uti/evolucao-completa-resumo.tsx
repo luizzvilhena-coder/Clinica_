@@ -15,7 +15,7 @@ import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import {narrativaEvolucaoP6,separarNarrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6} from '@/lib/leitor-topicos-evolucao'
-import {filtrarSecoesEvolucaoP6,gruposEvolucaoP6,idsFolhasEvolucaoP6,lerConfiguracaoEvolucaoP6,salvarConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
+import {filtrarSecoesEvolucaoP6,gruposEvolucaoP6,ordenarSecoesEvolucaoP6,inserirTitulosGruposEvolucaoP6,lerConfiguracaoEvolucaoP6,salvarConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
 
 const PAUSA_DIGITACAO_MS=1800
 
@@ -37,7 +37,9 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  const configuracao=opcoes.topicosExcluidos??lerConfiguracaoEvolucaoP6(setor)
  const originais=montarEvolucaoP6(s,data,setor,narrativa,{todosLabs:true,...opcoes,topicosExcluidos:configuracao})
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
- return filtrarSecoesEvolucaoP6(secoes,configuracao).map(sec=>['# '+sec.heading,...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).join('\n\n').replace(/\s*\|\s*/g,'; ')
+ const selecionadas=filtrarSecoesEvolucaoP6(secoes,configuracao)
+ const ordenadas=setor==='Pediatria'?selecionadas:inserirTitulosGruposEvolucaoP6(ordenarSecoesEvolucaoP6(selecionadas))
+ return ordenadas.map(sec=>['# '+(sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).join('\n\n').replace(/\s*\|\s*/g,'; ')
 }
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
@@ -61,6 +63,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
  const leitorTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
+ const [previaLinha,setPreviaLinha]=useState<{topico:string;linha:string;inicio:number;fim:number}|null>(null)
  const linhaPendente=useRef(false)
  const confirmadas=useRef(new Set<string>())
  const [evolucaoDoDia,setEvolucaoDoDia]=useState<string|null>(null)
@@ -151,13 +154,15 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const atualizarLeitor=(campo:HTMLTextAreaElement)=>{
    if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
    const c=contextoLinhaP6(campo.value,campo.selectionStart),opcoes=sugestoesTopicosP6(c.linha,setor)
-   if(c.linha.trimStart().startsWith('#')){setSugestoes(opcoes);setIndiceSugestao(0);setLeituraLinha(null);return}
+   if(c.linha.trimStart().startsWith('#')){setSugestoes(opcoes);setIndiceSugestao(0);setLeituraLinha(null);setPreviaLinha(null);return}
    if(sugestoes.length)setSugestoes([])
-   if(!c.topico||!c.linha.replace(/^\s*[-•*]\s*/, '').trim()||TOPICOS_DIRETOS_P6.has(c.topico)){setLeituraLinha(null);return}
+   if(!c.topico||TOPICOS_DIRETOS_P6.has(c.topico)){setLeituraLinha(null);setPreviaLinha(null);return}
+   setPreviaLinha(c)
+   if(!c.linha.replace(/^\s*[-•*]\s*/, '').trim()){setLeituraLinha({ok:false,texto:'Digite o conteúdo para reconhecer.'});return}
    leitorTimer.current=setTimeout(()=>{const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,c.linha,plantaoAtual().data,setor);setLeituraLinha({ok:!!leitura.estado,texto:leitura.descricao})},250)
  }
  const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;campo.setSelectionRange(pos,pos)}
- const selecionarTopico=(titulo:string)=>{const campo=ref.current;if(!campo)return;const c=contextoLinhaP6(campo.value,campo.selectionStart);inserir(campo,c.inicio,c.fim,'# '+titulo+':\n- ');setSugestoes([]);setLeituraLinha(null);campo.focus()}
+ const selecionarTopico=(titulo:string)=>{const campo=ref.current;if(!campo)return;const c=contextoLinhaP6(campo.value,campo.selectionStart);inserir(campo,c.inicio,c.fim,'# '+titulo+':\n- ');setSugestoes([]);setLeituraLinha(null);campo.focus();atualizarLeitor(campo)}
  const confirmarLinha=(campo:HTMLTextAreaElement)=>{
    const c=contextoLinhaP6(campo.value,campo.selectionStart)
    if(!c.topico||c.linha.trimStart().startsWith('#')||!c.linha.replace(/^\s*[-•*]\s*/, '').trim())return false
@@ -169,7 +174,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:c.topico,linha:c.linha,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
    if(!aplicado)return true
    confirmadas.current.add(c.linha.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR'))
-   inserir(campo,c.fim,c.fim,'\n- ');setAviso('Reconhecido e aplicado ao card. Sincronização com o banco solicitada.')
+   inserir(campo,c.fim,c.fim,'\n- ');setPreviaLinha(null);setAviso('Reconhecido e aplicado ao card. Sincronização com o banco solicitada.')
    return true
  }
  useEffect(()=>{
@@ -240,6 +245,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   <div className="flex shrink-0 items-center justify-between gap-2"><AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" /><button type="button" className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={abrirConfiguracao}>⚙ Configurar evolução</button></div>
   {sugestoes.length>0&&<div role="listbox" aria-label="Sugestões de tópicos da evolução" className="max-h-36 shrink-0 overflow-auto rounded border border-primary/40 bg-background p-1"><p className="px-2 text-xs text-muted-foreground">↑ ↓ para escolher · Enter para inserir</p>{sugestoes.map((t,i)=><button key={t} type="button" role="option" aria-selected={i===indiceSugestao} onMouseDown={ev=>ev.preventDefault()} onClick={()=>selecionarTopico(t)} className={'block w-full rounded px-2 py-1 text-left text-xs '+(i===indiceSugestao?'bg-primary/15 font-bold text-primary':'')}># {t}</button>)}</div>}
   {leituraLinha&&<div role="status" className={'shrink-0 rounded border px-2 py-1 text-xs '+(leituraLinha.ok?'border-emerald-500 text-emerald-700 dark:text-emerald-400':'border-amber-500 text-amber-700 dark:text-amber-300')}><span className={leituraLinha.ok&&!leituraLinha.aplicado?'animate-pulse font-bold':'font-bold'}>{leituraLinha.aplicado?'✓ Aplicado: ':leituraLinha.ok?'✓ Reconhecido: ':'Não aplicado: '}</span>{leituraLinha.texto}{leituraLinha.ok&&!leituraLinha.aplicado&&' · Enter para confirmar'}</div>}
+  {previaLinha&&<div className="shrink-0 rounded border border-primary/30 bg-background p-2"><label className="block text-xs font-semibold text-primary" htmlFor={'p6-previa-linha-'+numero}>Prévia do card: {previaLinha.topico}</label><input id={'p6-previa-linha-'+numero} aria-label="Texto reconhecido do card" className="mt-1 w-full rounded border bg-background px-2 py-1 text-xs" value={previaLinha.linha} readOnly={somenteLeitura} onChange={ev=>{const campo=ref.current;if(!campo)return;const v=ev.target.value;inserir(campo,previaLinha.inicio,previaLinha.fim,v);atualizarLeitor(campo)}} onKeyDown={ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&ref.current&&!somenteLeitura){ev.preventDefault();ev.stopPropagation();const campo=ref.current;campo.setSelectionRange(previaLinha.fim,previaLinha.fim);if(confirmarLinha(campo))campo.focus()}}}/><p className="text-[10px] text-muted-foreground">Texto espelhado localmente · Enter confirma no prontuário.</p></div>}
   <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite # para sugestões. Enter confirma uma linha reconhecida; Shift+Enter insere quebra sem aplicar." onPaste={e=>{
     if(somenteLeitura)return
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
@@ -290,10 +296,9 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     <section className="p6-clinical-dialog-panel flex max-h-[90dvh] w-full max-w-lg flex-col gap-2 rounded-lg bg-background p-3">
       <header className="flex shrink-0 items-center justify-between"><h3 className="font-bold">Configurar evolução · {setor}</h3><button type="button" className="rounded border px-2" aria-label="Fechar configuração" onClick={()=>setOpcoesGeracao(false)}>×</button></header>
       <p className="shrink-0 text-xs text-muted-foreground">Todos marcados por padrão. Desmarque apenas o que não deseja gerar. A identificação do paciente permanece por segurança. Não altera os cards.</p>
-      <div className="flex shrink-0 gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig([])}>Marcar todos</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig(gruposEvolucaoP6.flatMap(idsFolhasEvolucaoP6))}>Desmarcar todos</button></div>
+      <div className="flex shrink-0 gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig([])}>Marcar todos</button><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setRascunhoConfig(gruposEvolucaoP6.map(g=>g.id))}>Desmarcar todos</button></div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
-       {gruposEvolucaoP6.map(grupo=>{const ids=idsFolhasEvolucaoP6(grupo);return <fieldset key={grupo.id} className="rounded border p-2"><label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={ids.every(id=>!rascunhoConfig.includes(id))} ref={el=>{if(el)el.indeterminate=ids.some(id=>rascunhoConfig.includes(id))&&ids.some(id=>!rascunhoConfig.includes(id))}} onChange={ev=>marcar(ids,ev.target.checked)}/>{grupo.label}</label>
-       <div className="mt-1 space-y-1 pl-4">{grupo.filhos?.map(item=>{const folhas=idsFolhasEvolucaoP6(item);return <div key={item.id}><label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={folhas.every(id=>!rascunhoConfig.includes(id))} ref={el=>{if(el)el.indeterminate=folhas.some(id=>rascunhoConfig.includes(id))&&folhas.some(id=>!rascunhoConfig.includes(id))}} onChange={ev=>marcar(folhas,ev.target.checked)}/>{item.label}</label>{item.filhos?.length?<div className="grid grid-cols-2 gap-1 pl-4">{item.filhos.map(sub=><label key={sub.id} className="flex items-center gap-2 py-1 text-xs"><input type="checkbox" checked={!rascunhoConfig.includes(sub.id)} onChange={ev=>marcar([sub.id],ev.target.checked)}/>{sub.label}</label>)}</div>:null}</div>})}</div></fieldset>})}
+       {gruposEvolucaoP6.map(grupo=><fieldset key={grupo.id} className="rounded border p-2"><label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={!rascunhoConfig.includes(grupo.id)} onChange={ev=>marcar([grupo.id],ev.target.checked)}/>{grupo.label}</label><p className="pl-6 text-xs text-muted-foreground">{grupo.filhos?.map(item=>item.label).join(' · ')}</p></fieldset>)}
       </div>
       <footer className="flex shrink-0 justify-end gap-2 border-t pt-2"><button type="button" className="rounded border px-3 py-2" onClick={()=>setOpcoesGeracao(false)}>Cancelar</button><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={salvarConfig}>Salvar configuração</button></footer>
     </section></div>}
