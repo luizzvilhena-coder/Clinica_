@@ -16,6 +16,11 @@ export function useDicionarioClinicoP6(ativo=true){
    setAliases(a=>[...a.filter(x=>x.topico!==alias.topico||x.termo!==alias.termo),{...alias,status:'confirmado'}]);return true
   }catch{return false}
  }
+ const corrigir=async(alias:AliasClinicoP6)=>{
+  try{const r=await fetch('/api/dicionario-clinico-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'corrigir',topico:alias.topico,termo:alias.termo,canonico:alias.canonico})});if(!r.ok)return false
+   setAliases(a=>[...a.filter(x=>x.topico!==alias.topico||x.termo!==alias.termo),{...alias,status:'confirmado'}]);return true
+  }catch{return false}
+ }
  const rejeitar=(alias:AliasClinicoP6)=>{cache.current.set(alias.topico+'|'+alias.termo,Promise.resolve(null));void fetch('/api/dicionario-clinico-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'rejeitar',topico:alias.topico,termo:alias.termo})}).catch(()=>{})}
- return {aliases,consultar,confirmar,rejeitar}
+ return {aliases,consultar,confirmar,corrigir,rejeitar}
 }

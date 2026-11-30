@@ -58,16 +58,17 @@ export async function POST(req:NextRequest){
   if(acao==='login'){
    if(!emailValido(body.email)||typeof body.password!=='string')return resposta({error:'Confira seu e-mail e senha.'},400)
    const abrirPremium=body.abrirPremium===true
-   if(abrirPremium&&!premiumSecret())return resposta({error:'Acesso Premium não configurado no servidor.'},503)
-   if(abrirPremium&&!conferirSenhaPremium(body.premiumPassword))return resposta({error:'Confira a senha da área Premium.'},401)
    const db=clienteAutenticacao(),{data,error}=await db.auth.signInWithPassword({email:body.email.trim().toLowerCase(),password:body.password})
    if(error||!data.session||!data.user?.email_confirmed_at)return resposta({error:'E-mail ou senha inválidos, ou e-mail ainda não confirmado.'},401)
    const perfil=await db.from('clinica_profissionais').select('*').eq('id',data.user.id).maybeSingle()
    if(perfil.error)throw Error('Não foi possível consultar o cadastro profissional.')
    if(!perfil.data)return liberarCadastro(data.user.email!.toLowerCase(),data.session,true)
    if(!perfil.data.ativo)return resposta({error:'Esta conta está inativa. Solicite a liberação ao administrador.'},403)
-   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:abrirPremium});gravarSessao(r,data.session)
-   if(abrirPremium)gravarAcessoPremium(r)
+   const automatico=perfil.data.premium_automatico===true
+   if(abrirPremium&&!automatico&&!premiumSecret())return resposta({error:'Acesso Premium não configurado no servidor.'},503)
+   if(abrirPremium&&!automatico&&!conferirSenhaPremium(body.premiumPassword))return resposta({error:'Confira a senha da área Premium.'},401)
+   const r=resposta({ok:true,modo:'profissional',perfil:perfilDaLinha(perfil.data),premium:automatico||abrirPremium,premiumAutomatico:automatico});gravarSessao(r,data.session)
+   if(abrirPremium&&!automatico)gravarAcessoPremium(r)
    else r.cookies.set('p6_premium','',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0})
    return r
   }

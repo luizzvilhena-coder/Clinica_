@@ -1,12 +1,12 @@
 import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {cookies} from 'next/headers'
-import {validPremiumCookie} from '@/lib/premium-auth'
+import {acessoPremiumAtual} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
 export const runtime='nodejs'
 type RecordData={nomeCompleto:string;prontuario?:string;dataNascimento?:string;idade?:string;diag?:string;antecedentes?:string;alergias?:string;admissaoHospital?:string;admissaoSetor?:string;observacoes?:string}
 async function POSTAutenticado(req:Request){
  const preview=process.env.VERCEL_ENV==='preview'||process.env.NODE_ENV!=='production'
- if(!preview&&!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
+ if(!preview&&!acessoPremiumAtual((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
   const key=process.env.OPENAI_API_KEY
   if(!key)return NextResponse.json({error:'OPENAI_API_KEY não configurada'},{status:503})

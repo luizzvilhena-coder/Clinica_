@@ -16,7 +16,7 @@ export async function sessaoProfissional(req:NextRequest){
  if(!usuario?.email_confirmed_at)return null
  const r=await db.from('clinica_profissionais').select('*').eq('id',usuario.id).maybeSingle();if(r.error)throw Error('Não foi possível consultar o cadastro profissional.')
  if(r.data&&r.data.ativo!==true)return null
- return {acessos:{administrador:r.data?.administrador===true,setoresPermitidos:Array.isArray(r.data?.setores_permitidos)?r.data.setores_permitidos as string[]:null},db,usuario,perfil:r.data?perfilDaLinha(r.data):null,sessao,acesso:sessao?.access_token||acesso||'',renovacao:sessao?.refresh_token||renovacao||''}
+ return {acessos:{administrador:r.data?.administrador===true,premiumAutomatico:r.data?.premium_automatico===true,setoresPermitidos:Array.isArray(r.data?.setores_permitidos)?r.data.setores_permitidos as string[]:null},db,usuario,perfil:r.data?perfilDaLinha(r.data):null,sessao,acesso:sessao?.access_token||acesso||'',renovacao:sessao?.refresh_token||renovacao||''}
 }
 export async function contextoSessao(req:NextRequest):Promise<{contexto:ContextoProfissional;sessao:Session|null}|null>{
  if(req.cookies.has(COOKIES_PROFISSIONAL.acesso)||req.cookies.has(COOKIES_PROFISSIONAL.renovacao)){

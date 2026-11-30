@@ -1,6 +1,6 @@
 import type {AutorProfissional,ModoAcesso} from './profissionais'
 import {CONFIG_PROFISSIONAL} from './config-profissional'
-export type ContextoProfissional={modo:ModoAcesso;autor:AutorProfissional|null;nomeLegado?:string;administrador?:boolean;setoresPermitidos?:string[]|null;exp:number;metodo?:string;caminho?:string}
+export type ContextoProfissional={modo:ModoAcesso;autor:AutorProfissional|null;nomeLegado?:string;administrador?:boolean;premiumAutomatico?:boolean;setoresPermitidos?:string[]|null;exp:number;metodo?:string;caminho?:string}
 const encoder=new TextEncoder()
 const b64=(v:Uint8Array)=>btoa(Array.from(v,b=>String.fromCharCode(b)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 const unb64=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))

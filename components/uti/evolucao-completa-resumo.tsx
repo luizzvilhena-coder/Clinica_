@@ -11,6 +11,8 @@ import {ExportarExcelModal} from './exportar-excel-modal'
 import {ExportacaoIaClinica} from './exportacao-ia-clinica'
 import {DiscussaoChatgpt} from './discussao-chatgpt'
 import {usePremium} from './premium-access'
+import {textoMetasSemIdentificacaoP6} from '@/lib/metas-ia-p6'
+import {rotaSetor} from '@/lib/setores-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
@@ -49,6 +51,8 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
 
 export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao}:Props){
  const premium=usePremium()
+ const [metasPrompt,setMetasPrompt]=useState<{texto:string;identidade:string}|null>(null),[metasSugeridas,setMetasSugeridas]=useState<{texto:string;id?:string;selecionada:boolean}[]>([]),[origemMetas,setOrigemMetas]=useState(''),[bilheteMetas,setBilheteMetas]=useState(''),[metasOcupado,setMetasOcupado]=useState(false),[erroMetas,setErroMetas]=useState('')
+ const requisicaoMetas=useRef<AbortController|null>(null),metaIdentidade=useRef('')
  const permitirExcel=permitirExportar
  const [originalId,setOriginalId]=useState('')
  const originais=useMemo(()=>[...(s.importacoesOriginaisP6||[])].filter(item=>item?.texto?.trim()).reverse(),[s.importacoesOriginaisP6])
@@ -89,6 +93,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const aguardandoEspelho=useRef<string|null>(null)
  const origemAtual=useRef(origemNarrativa);origemAtual.current=origemNarrativa
  const identidade=identidadeCondutas(numero,setor,s)
+ metaIdentidade.current=identidade
+ useEffect(()=>{setMetasPrompt(null);setMetasSugeridas([]);setErroMetas('');setMetasOcupado(false);return()=>requisicaoMetas.current?.abort()},[identidade])
  const aplicarTexto=(valor:string,atualizarBase=true)=>{
    if(atualizarBase)baseEdicao.current=valor
    textoAtual.current=valor
@@ -274,6 +280,41 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const abrirConfiguracao=()=>{setRascunhoConfig([...lerConfiguracaoEvolucaoP6(setor)]);setOpcoesGeracao(true)}
  const marcar=(ids:string[],marcado:boolean)=>setRascunhoConfig(ant=>{const folhas=exclusoesFolhasEvolucaoP6(ant);return marcado?folhas.filter(id=>!ids.includes(id)):[...new Set([...folhas,...ids])]})
  const salvarConfig=()=>{try{salvarConfiguracaoEvolucaoP6(setor,rascunhoConfig);setExcluidos(rascunhoConfig);setOpcoesGeracao(false);setAviso('Configuração salva para '+setor+'.')}catch{setAviso('Não foi possível salvar a configuração neste navegador.')}}
+ const fecharMetas=()=>{requisicaoMetas.current?.abort();setMetasPrompt(null);setMetasSugeridas([]);setMetasOcupado(false);setErroMetas('');setOrigemMetas('');setBilheteMetas('')}
+ const consultarMetas=async(complementar=false)=>{
+   if(!metasPrompt||metasPrompt.identidade!==metaIdentidade.current||metasOcupado)return
+   requisicaoMetas.current?.abort();const controller=new AbortController();requisicaoMetas.current=controller
+   setMetasOcupado(true);setErroMetas('')
+   try{
+     const r=await fetch(rotaSetor('/api/metas-evolucao-p6',setor),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:complementar?'complementar':'gerar',texto:metasPrompt.texto,setor}),signal:controller.signal})
+     const d=await r.json()
+     if(controller.signal.aborted||metasPrompt.identidade!==metaIdentidade.current)return
+     if(!r.ok)throw Error(d.error||'Não foi possível gerar metas.')
+     const novas=(Array.isArray(d.metas)?d.metas:[]).filter((m:{texto?:unknown})=>typeof m.texto==='string').map((m:{texto:string;id?:string})=>({...m,selecionada:true}))
+     setMetasSugeridas(novas);setOrigemMetas(d.origem||'');setBilheteMetas(d.bilhete||'')
+     if(!novas.length)setErroMetas('Nenhuma meta sugerida com segurança. A evolução foi gerada normalmente.')
+   }catch(e){if(!controller.signal.aborted)setErroMetas(e instanceof Error?e.message:'Falha ao gerar metas.')}
+   finally{if(requisicaoMetas.current===controller&&!controller.signal.aborted)setMetasOcupado(false)}
+ }
+ const aplicarMetasSugeridas=async()=>{
+   if(!metasPrompt||metasPrompt.identidade!==metaIdentidade.current||metasOcupado||somenteLeitura)return
+   const escolhidas=metasSugeridas.filter(m=>m.selecionada)
+   if(!escolhidas.length)return
+   setMetasOcupado(true);setErroMetas('')
+   let atendido=false
+   window.dispatchEvent(new CustomEvent('uti:aplicar-metas-ia-p6',{detail:{numero,setor,identidade:metasPrompt.identidade,metas:escolhidas.map(m=>m.texto),concluir:async(ok:boolean)=>{
+     atendido=true
+     if(metaIdentidade.current!==metasPrompt.identidade)return
+     if(!ok){setMetasOcupado(false);setErroMetas('Não foi possível confirmar o salvamento das metas no banco. Revise o card.');return}
+     const plantao=plantaoAtual(),atual=dadosRecentes(),gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(atual,plantao.data,setor,narrativaEvolucaoP6(textoAtual.current),false,{todosLabs:true,topicosExcluidos:lerConfiguracaoEvolucaoP6(setor).filter(id=>id!=='METAS')}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+     aplicarTexto(gerado)
+     void navigator.clipboard?.writeText(gerado).catch(()=>{})
+     const ids=escolhidas.flatMap(m=>m.id?[m.id]:[])
+     if(ids.length&&bilheteMetas)void fetch(rotaSetor('/api/metas-evolucao-p6',setor),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'aprender',bilhete:bilheteMetas,ids,setor})}).catch(()=>{})
+     fecharMetas();setAviso('Metas revisadas e salvas no card e na evolução.')
+   },recebido:()=>{atendido=true}}}))
+   if(!atendido){setMetasOcupado(false);setErroMetas('Editor do leito não disponível. Nenhuma meta foi alterada.')}
+ }
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
    concluirEdicao()
@@ -298,7 +339,12 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(!narrativaEvolucaoP6(narrativaAtual).trim()&&narrativaEvolucaoP6(gerado).trim())enviar('# EVOLUÇÃO:\n'+narrativaEvolucaoP6(gerado),false,'# EVOLUÇÃO:')
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
    setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
-   ref.current?.focus()
+   if(premium){
+     fecharMetas()
+     const ids=[dadosAtuais.nomeCompleto||'',dadosAtuais.iniciais||'',dadosAtuais.prontuario||'',dadosAtuais.dataNascimento||'',profissional]
+     const clinico=textoMetasSemIdentificacaoP6(gerado,ids)
+     setMetasPrompt({texto:clinico,identidade})
+   }else ref.current?.focus()
  }
  const abrirEvolucaoDoDia=()=>{setAvisoCopia('');const data=plantaoAtual().data;setEvolucaoDoDia(setor==='Pediatria'?gerarTextoEvolucaoResumo(s,data,setor,'',premium):evolutionText(s,data))}
  const copiarEvolucaoDoDia=async()=>{
@@ -349,6 +395,13 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
   }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;if(sugestoes.length&&['ArrowDown','ArrowUp','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')fecharVinculo();else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='ArrowDown'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd&&tituloVazioNoCursorP6(e.currentTarget.value,e.currentTarget.selectionStart,setor)){if(confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation();return}}if(e.key==='Enter'){enterLivre.current=e.shiftKey;if(e.shiftKey){fecharVinculo();return}if(tratarEnter(e.currentTarget)){e.preventDefault();e.stopPropagation()}}}} onKeyUp={e=>{if(e.key==='Enter')enterLivre.current=false;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length){cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}}} onClick={e=>{cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}} onSelect={e=>{const campo=e.currentTarget;if(campo.value===textoAtual.current&&campo.selectionStart!==cursorDigitado.current&&!sugestoes.length)atualizarLeitor(campo,true)}} onChange={e=>{const entrada=e.nativeEvent as InputEvent;const campo=e.currentTarget;const anterior=textoAtual.current;if(!entrada.isComposing&&!enterLivre.current&&/^(insertLineBreak|insertParagraph)$/.test(entrada.inputType||'')){const pos=campo.selectionStart-1;if(pos>=0&&campo.value===anterior.slice(0,pos)+'\n'+anterior.slice(pos)){const digitado=campo.value;campo.value=anterior;campo.setSelectionRange(pos,pos);if(tratarEnter(campo))return;campo.value=digitado;campo.setSelectionRange(pos+1,pos+1)}}if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;cursorDigitado.current=campo.selectionStart;editarTexto(campo.value);atualizarLeitor(campo,false)}} onBlur={flush}/>
+  {premium&&metasPrompt&&<section className="shrink-0 rounded border border-primary/30 bg-card p-2 text-xs" aria-label="Gerar metas clínicas">
+   <div className="flex items-center justify-between gap-2"><b>Gerar metas do dia?</b><button type="button" className="rounded border px-2 py-1" aria-label="Fechar metas" onClick={fecharMetas}>×</button></div>
+   {!origemMetas&&!metasOcupado&&<><p className="my-1 text-muted-foreground">A IA lê somente o texto clínico da evolução para sugerir metas, sem discutir diagnósticos. Identificadores conhecidos são retirados; confira dados sensíveis no texto.</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fecharMetas}>Não</button><button type="button" className="rounded bg-primary px-3 py-1 font-semibold text-primary-foreground" onClick={()=>void consultarMetas()}>Sim, gerar metas</button></div></>}
+   {metasOcupado&&<p role="status">Processando metas…</p>}
+   {origemMetas&&<><p className="my-1 font-medium">{origemMetas==='aprendidas'?'Metas aprendidas · sem consulta à IA':'Metas sugeridas pela IA · revise antes de salvar'}</p><div className="max-h-40 overflow-y-auto">{metasSugeridas.map((m,i)=><label key={i} className="flex items-start gap-2 py-1"><input type="checkbox" checked={m.selecionada} disabled={metasOcupado} onChange={e=>setMetasSugeridas(v=>v.map((x,j)=>i===j?{...x,selecionada:e.target.checked}:x))}/><span>{m.texto}</span></label>)}</div><div className="flex flex-wrap gap-2">{origemMetas==='aprendidas'&&<button type="button" className="rounded border px-2 py-1" disabled={metasOcupado} onClick={()=>void consultarMetas(true)}>Complementar com IA</button>}<button type="button" disabled={metasOcupado||!metasSugeridas.some(m=>m.selecionada)} className="rounded bg-primary px-3 py-1 text-primary-foreground disabled:opacity-50" onClick={()=>void aplicarMetasSugeridas()}>Confirmar metas selecionadas</button></div></>}
+   {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
+  </section>}
   <div className={'p6-evolucao-botoes p6-evolucao-acoes-principais grid shrink-0 grid-cols-3 gap-1 '+(premium?'md:grid-cols-5':'md:grid-cols-4')} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>

@@ -19,6 +19,12 @@ async function POSTAutenticado(req:Request){
   const db=supabaseServer(),buscar=()=>db.from(tabela).select('topico,termo,canonico,status,atualizado_em').eq('profissional_id',id).eq('topico',topico).eq('termo',termo).maybeSingle()
   const encontrado=await buscar();if(encontrado.error)throw encontrado.error
   const antigo=encontrado.data
+  if(b.acao==='corrigir'){
+   const canonico=canonicoDicionarioP6(topico,typeof b.canonico==='string'?b.canonico:'')
+   if(!canonico||antigo?.status==='confirmado'&&antigo.canonico!==canonico)return reply({error:'Confira a associação na administração.'},400)
+   const {error}=await db.from(tabela).upsert({profissional_id:id,topico,termo,canonico,status:'confirmado',atualizado_em:new Date().toISOString()},{onConflict:'profissional_id,topico,termo'})
+   if(error)throw error;return reply({ok:true})
+  }
   if(b.acao==='confirmar'){
    const canonico=canonicoDicionarioP6(topico,typeof b.canonico==='string'?b.canonico:'')
    if(!antigo||!canonico||!['sugerido','confirmado'].includes(antigo.status)||antigo.canonico!==canonico)return reply({error:'Confirme uma associação reconhecida antes de salvar.'},400)
@@ -39,9 +45,14 @@ async function POSTAutenticado(req:Request){
    const limite=await db.rpc('clinica_reservar_consulta_dicionario_p6')
    if(limite.error||limite.data!==true){await db.from(tabela).delete().eq('profissional_id',id).eq('topico',topico).eq('termo',termo).eq('status','consultando');return reply({alias:null})}
    const options=catalogoDicionarioP6(topico)
-   const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({model:process.env.OPENAI_TEXT_MODEL||'gpt-4o-mini',temperature:0,max_tokens:80,store:false,response_format:{type:'json_object'},messages:[{role:'system',content:'Normalize apenas a abreviação clínica para uma opção exata do catálogo fornecido. Se ambígua, desconhecida ou incerta, devolva {"canonico":null}. Não infira dose, data, diagnóstico, resultado ou paciente. JSON somente.'},{role:'user',content:JSON.stringify({categoria:topico,termo,opcoes:options})}]})})
+   const modelo=process.env.OPENAI_DICTIONARY_MODEL||'gpt-4o-mini'
+   const dia=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+   const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),body:JSON.stringify({model:modelo,temperature:0,max_tokens:80,store:false,response_format:{type:'json_object'},messages:[{role:'system',content:'Normalize apenas a abreviação clínica para uma opção exata do catálogo fornecido. Se ambígua, desconhecida ou incerta, devolva {"canonico":null}. Não infira dose, data, diagnóstico, resultado ou paciente. JSON somente.'},{role:'user',content:JSON.stringify({categoria:topico,termo,opcoes:options})}]})})
    if(!r.ok)throw Error('IA indisponível')
-   const json=await r.json(),parsed=JSON.parse(json.choices?.[0]?.message?.content||'{}'),canonico=canonicoDicionarioP6(topico,typeof parsed.canonico==='string'?parsed.canonico:'')
+   const json=await r.json()
+   const entrada=Number(json.usage?.prompt_tokens),saida=Number(json.usage?.completion_tokens)
+   if(Number.isSafeInteger(entrada)&&entrada>=0&&Number.isSafeInteger(saida)&&saida>=0)await db.rpc('clinica_registrar_tokens_dicionario_p6',{p_dia:dia,p_modelo:modelo,p_entrada:entrada,p_saida:saida})
+   const parsed=JSON.parse(json.choices?.[0]?.message?.content||'{}'),canonico=canonicoDicionarioP6(topico,typeof parsed.canonico==='string'?parsed.canonico:'')
    const saved=await atualizar(canonico||null,canonico?'sugerido':'bloqueado');if(saved.error)throw saved.error
    return reply({alias:canonico?{topico,termo,canonico,status:'sugerido'}:null})
   }catch{await atualizar(null,'bloqueado');return reply({alias:null})}

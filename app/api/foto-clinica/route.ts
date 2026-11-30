@@ -1,6 +1,6 @@
 import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {cookies} from 'next/headers'
-import {validPremiumCookie} from '@/lib/premium-auth'
+import {acessoPremiumAtual} from '@/lib/premium-auth'
 import {NextResponse} from 'next/server'
 import {MODOS_VM_P6} from '@/lib/uti'
 export const runtime='nodejs'
@@ -164,7 +164,7 @@ function complementarPrescricao(campos:Record<string,string>,itens:string[],obse
 const tipos=['identificacao','prescricao','controles','ventilador'] as const
 async function POSTAutenticado(request:Request){
  const preview=process.env.VERCEL_ENV==='preview'||process.env.NODE_ENV!=='production'
- if(!preview&&!validPremiumCookie((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
+ if(!preview&&!acessoPremiumAtual((await cookies()).get('p6_premium')?.value))return NextResponse.json({error:'Recurso exclusivo Premium'},{status:403});
  try{
  const key=process.env.OPENAI_API_KEY
  if(!key)return NextResponse.json({error:'Leitura por IA indisponível: configure OPENAI_API_KEY no servidor.'},{status:503})

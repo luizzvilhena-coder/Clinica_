@@ -34,19 +34,53 @@ export function categoriaDicionarioP6(topico:string){
 export function catalogoDicionarioP6(topico:string){return catalogos[categoriaDicionarioP6(topico)]||[]}
 export function canonicoDicionarioP6(topico:string,valor:string){return catalogoDicionarioP6(topico).find(c=>normalAliasP6(c)===normalAliasP6(valor))||''}
 export const aliasesIniciaisP6:AliasClinicoP6[]=[
- ...[['TCTORAX','TC de tórax'],['TCCRANIO','TC de crânio'],['TCABDOME','TC de abdome'],['TCABDOMEN','TC de abdome'],['TCABD','TC de abdome'],['TCDETORAX','TC de tórax'],['TCDECRANIO','TC de crânio'],['RXTORAX','RX de tórax'],['RXDETORAX','RX de tórax'],['USGABDOME','USG de abdome'],['RMCRANIO','RM de crânio']].map(([termo,canonico])=>({topico:'EXAMES DE IMAGEM',termo,canonico})),
+ ...[['TCTORAX','TC de tórax'],['TCCRANIO','TC de crânio'],['TCABDOME','TC de abdome'],['TCABDOMEN','TC de abdome'],['TCABD','TC de abdome'],['TCDETORAX','TC de tórax'],['TCDECRANIO','TC de crânio'],['RXTORAX','RX de tórax'],['RXDETORAX','RX de tórax'],['TCDEABDOME','TC de abdome'],['TCDEABDOMEN','TC de abdome'],['TCDEABD','TC de abdome'],['TCDECOLUNA','TC de coluna'],['TCDEPESCOCO','TC de pescoço'],['USGDEABDOME','USG de abdome'],['RMDECRANIO','RM de crânio'],['USGABDOME','USG de abdome'],['RMCRANIO','RM de crânio']].map(([termo,canonico])=>({topico:'EXAMES DE IMAGEM',termo,canonico})),
  {topico:'ANTIBIOTICOS',termo:'TAZOCIM',canonico:'Piperacilina/Tazobactam'},
  {topico:'DROGAS VASOATIVAS',termo:'NORA',canonico:'Noradrenalina'},
  {topico:'PARAMETROS VENTILATORIOS',termo:'AA',canonico:'AR AMBIENTE'},
  {topico:'DIETA',termo:'VO',canonico:'VIA ORAL'},
- {topico:'DIETA',termo:'DIETAVO',canonico:'VIA ORAL'}
+ {topico:'DIETA',termo:'DIETAVO',canonico:'VIA ORAL'},
+ {topico:'CULTURAS',termo:'UROC',canonico:'Urocultura'},
+ {topico:'CULTURAS',termo:'HEMOC',canonico:'Hemocultura'}
 ]
-const cabeca=(linha:string)=>/^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?)([A-Za-zÀ-ÿ]{2,24})(?=$|[^A-Za-zÀ-ÿ])/.exec(linha)
+// Only match explicit clinical headwords. Do not combine arbitrary prose or alter dates/doses.
+const cabeca=(linha:string)=>/^([ \t]*(?:[-•*][ \t]*)?(?:\d+[.)][ \t]*)?)([A-Za-zÀ-ÿ]{2,24})(?=$|[^A-Za-zÀ-ÿ])/.exec(linha)
+const chave=(v:string)=>normalAliasP6(v).replace(/[ .:_-]/g,'')
+function cabecasClinicas(topico:string,linha:string){
+ const t=categoriaDicionarioP6(topico),m=cabeca(linha)
+ if(!m)return []
+ const out=[{prefixo:m[1],termo:normalAliasP6(m[2]),fim:m[0].length}]
+ // Join only modality/body-region names, diet/route and explicitly recognized multiword aliases.
+ const prefixo=m[1],resto=linha.slice(prefixo.length)
+ const candidatos=t==='EXAMES DE IMAGEM'
+ ? /^(?:ANGIO[ ._-]*TC|TC|RX|USG|RM)[ .:_-]+(?:DE[ ._-]+)?(?:TOR[AÁ]X|CR[AÂ]NIO|ABD[OÔ]ME(?:N)?|ABD|COLUNA|PESCO[CÇ]O)(?=$|[^A-Za-zÀ-ÿ])/i.exec(resto)
+ :t==='DIETA'?/^DIETA[ .:_-]+(?:VO|VIA[ ._-]+ORAL)(?=$|[^A-Za-zÀ-ÿ])/i.exec(resto)
+ :t==='PARAMETROS VENTILATORIOS'?/^A[ ._-]+A(?=$|[^A-Za-zÀ-ÿ])/i.exec(resto):null
+ if(candidatos){const termo=chave(candidatos[0]).replace(/^DIETAVIAORAL$/,'DIETAVO');out.unshift({prefixo,termo,fim:prefixo.length+candidatos[0].length})}
+ return out
+}
 export function aplicarAliasDicionarioP6(topico:string,linha:string,aliases:readonly AliasClinicoP6[]=[]){
- const categoria=categoriaDicionarioP6(topico),m=cabeca(linha)
- if(!categoria||!m)return linha
- const termo=normalAliasP6(m[2]),alias=[...aliases,...aliasesIniciaisP6].find(a=>a.topico===categoria&&a.termo===termo&&canonicoDicionarioP6(categoria,a.canonico))
- return alias?m[1]+alias.canonico+linha.slice(m[0].length):linha
+ const categoria=categoriaDicionarioP6(topico)
+ if(!categoria)return linha
+ for(const m of cabecasClinicas(categoria,linha)){
+  const alias=[...aliases,...aliasesIniciaisP6].find(a=>a.topico===categoria&&a.termo===m.termo&&canonicoDicionarioP6(categoria,a.canonico))
+  const canonico=alias?.canonico||catalogoDicionarioP6(categoria).find(c=>chave(c)===m.termo)
+  if(canonico)return m.prefixo+canonico+linha.slice(m.fim)
+ }
+ return linha
+}
+// Learn an explicit correction only if the changed part is a valid catalog name
+// and all following clinical data (dates, values, prose) remains identical.
+export function correcaoDicionarioP6(topico:string,original:string,corrigido:string):AliasClinicoP6|null{
+ const t=categoriaDicionarioP6(topico),termo=termoDesconhecidoDicionarioP6(t,original)
+ if(!termo)return null
+ const m=cabeca(original)
+ if(!m)return null
+ const fim=original.slice(m[0].length).trim()
+ for(const canonico of catalogoDicionarioP6(t)){
+  if(normalAliasP6(corrigido)===normalAliasP6(m[1]+canonico+(fim?' '+fim:''))||normalAliasP6(corrigido)===normalAliasP6(m[1]+canonico+original.slice(m[0].length)))return {topico:t,termo,canonico,status:'confirmado'}
+ }
+ return null
 }
 export function termoSeguroDicionarioP6(topico:string,termo:string){
  const t=categoriaDicionarioP6(topico)

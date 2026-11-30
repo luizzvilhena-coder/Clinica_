@@ -1,6 +1,6 @@
 'use client'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
-import {aplicarAliasDicionarioP6,destinosDicionarioP6,termoDesconhecidoDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
+import {aplicarAliasDicionarioP6,destinosDicionarioP6,termoDesconhecidoDicionarioP6,correcaoDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {juntarLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
 import {guardarPosicaoRolagem} from '@/lib/posicao-rolagem'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
@@ -52,6 +52,7 @@ type Candidate = RevisaoInfusao & {
   aplicada?: boolean
   descartada?: boolean
   aliasConfirmado?: AliasClinicoP6
+  origemCorrecaoAlias?: string
 }
 function CamposAdmissaoDefinitiva({row,onChange}:{row:Candidate;onChange:(patch:Partial<Candidate>)=>void}){
  if(!['admissaoImportadaP6','admissaoRascunhoP6'].includes(row.destino))return null
@@ -655,7 +656,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const topicoAlias=destinosDicionarioP6[atual?.destino||'']||''
   const origemAlias=atual?.destino==='exameImagemP6'?atual.tipoImagem||'':atual?.valor||''
   useEffect(()=>{setPropostaAlias(null);if(!atual||atual.aplicada||atual.descartada||!topicoAlias||aba!=='trechos')return;let ativo=true;const id=atual.id,destino=atual.destino;const local=aplicarAliasDicionarioP6(topicoAlias,origemAlias,dicionario.aliases);if(local!==origemAlias){setPropostaAlias({id,origem:origemAlias,destino,normalizado:local});return}if(!termoDesconhecidoDicionarioP6(topicoAlias,origemAlias))return;const timer=setTimeout(()=>{void dicionario.consultar(topicoAlias,origemAlias).then(alias=>{if(!ativo||!alias)return;const normalizado=aplicarAliasDicionarioP6(topicoAlias,origemAlias,[alias]);if(normalizado!==origemAlias)setPropostaAlias({id,origem:origemAlias,destino,alias,normalizado})})},1400);return()=>{ativo=false;clearTimeout(timer)}},[atual?.id,atual?.destino,atual?.aplicada,atual?.descartada,origemAlias,topicoAlias,aba,dicionario.aliases])
-  const aprenderAliases=async(itens:Candidate[])=>{for(const row of itens){const alias=row.aliasConfirmado;if(!alias)continue;const valor=row.destino==='exameImagemP6'?row.tipoImagem||'':row.valor;const t=destinosDicionarioP6[row.destino];if(t===alias.topico&&valor.trim().toLocaleUpperCase('pt-BR').startsWith(alias.canonico.toLocaleUpperCase('pt-BR')))await dicionario.confirmar(alias)}}
+  const aprenderAliases=async(itens:Candidate[])=>{for(const row of itens){const alias=row.aliasConfirmado;const valor=row.destino==='exameImagemP6'?row.tipoImagem||'':row.valor;const t=destinosDicionarioP6[row.destino];if(alias&&t===alias.topico&&valor.trim().toLocaleUpperCase('pt-BR').startsWith(alias.canonico.toLocaleUpperCase('pt-BR'))){await dicionario.confirmar(alias);continue}if(t&&row.origemCorrecaoAlias){const correcao=correcaoDicionarioP6(t,row.origemCorrecaoAlias,valor);if(correcao)await dicionario.corrigir(correcao)}}}
   const blocos=agruparSugestoes(rows)
   const bloco=blocos[0]
   function atualizarTextoRevisado(value:string) {
@@ -717,7 +718,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if('valor' in patchValue){pararEspelho();espelhoPendenteRef.current=null;espelhoFinalRef.current=null}
     setRows(prev=>prev.map(row=>{
       if(row.id!==id)return row
-      const next={...row,...('valor' in patchValue||'destino' in patchValue?{medicamento:undefined,concentracao:undefined,vazao:undefined,situacao:undefined}:{}),...('valor' in patchValue||'destino' in patchValue||'tipoImagem' in patchValue?{aliasConfirmado:undefined}:{}),...patchValue}
+      const next={...row,...('destino' in patchValue&&patchValue.destino!==row.destino?{origemCorrecaoAlias:undefined}:('valor' in patchValue||'tipoImagem' in patchValue)?{origemCorrecaoAlias:row.origemCorrecaoAlias??(row.destino==='exameImagemP6'?row.tipoImagem||'':row.valor)}:{}),...('valor' in patchValue||'destino' in patchValue?{medicamento:undefined,concentracao:undefined,vazao:undefined,situacao:undefined}:{}),...('valor' in patchValue||'destino' in patchValue||'tipoImagem' in patchValue?{aliasConfirmado:undefined}:{}),...patchValue}
       if(next.destino==='avaliacaoEspecialistaP6'&&!next.especialidade?.trim())next.especialidade=inferirEspecialidade(next.evidencia,next.valor)
       return next
     }))

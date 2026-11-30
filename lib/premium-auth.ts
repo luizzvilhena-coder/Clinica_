@@ -1,4 +1,5 @@
 import type {NextResponse} from 'next/server'
+import {contextoAutorAtual} from './contexto-profissional-server'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 const secret = () => process.env.PREMIUM_PASSWORD || ''
@@ -22,3 +23,6 @@ export function conferirSenhaPremium(value:unknown){
 export function gravarAcessoPremium(res:NextResponse){
   res.cookies.set('p6_premium',signPremiumCookie(),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:28800})
 }
+
+export function premiumAutomaticoAtual(){const c=contextoAutorAtual();return c?.modo==='profissional'&&!!c.autor?.id&&c.premiumAutomatico===true}
+export function acessoPremiumAtual(cookie?:string){return premiumAutomaticoAtual()||validPremiumCookie(cookie)}

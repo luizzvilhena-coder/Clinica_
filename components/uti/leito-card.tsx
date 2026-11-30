@@ -946,6 +946,22 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return()=>window.removeEventListener('uti:confirmar-linha-evolucao',aplicarLinha)
   },[numero,setor,hoje,somenteLeitura,update,sincronizarLeito])
   useEffect(()=>{
+    const aplicarMetas=(evento:Event)=>{
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;metas:string[];recebido:()=>void;concluir:(ok:boolean)=>void}>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      d.recebido?.()
+      if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade||!Array.isArray(d.metas)){d.concluir(false);return}
+      const metas=d.metas.filter(v=>typeof v==='string'&&v.trim()&&v.length<=350).map(v=>v.trim()).slice(0,12)
+      const chave=(v:string)=>v.trim().toLocaleUpperCase('pt-BR')
+      if(!metas.length){d.concluir(false);return}
+      update(atual=>identidadeCondutas(numero,setor,atual)!==d.identidade?atual:{...atual,metas:Array.from(new Map([...(atual.metas||[]).filter(Boolean),...metas].map(v=>[chave(v),v])).values())})
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&metas.every(m=>(atual.metas||[]).some(v=>chave(v)===chave(m)))).then(d.concluir).catch(()=>d.concluir(false))
+    }
+    window.addEventListener('uti:aplicar-metas-ia-p6',aplicarMetas)
+    return()=>window.removeEventListener('uti:aplicar-metas-ia-p6',aplicarMetas)
+  },[numero,setor,somenteLeitura,update,confirmarSalvamento])
+  useEffect(()=>{
     const salvarDiscussao=(evento:Event)=>{
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
