@@ -19,3 +19,6 @@ assert.deepEqual(filtrarSecoesEvolucaoP6(extra,[...defaults,'DIAGNOSTICO SECUNDA
 assert(filtrarSecoesEvolucaoP6(extra,defaults.filter(id=>id!=='HEMODIALISE')).some(s=>s.heading==='HEMODIÁLISE:'));
 const controle=exclusoesFolhasEvolucaoP6(['grupo:controles']);
 assert(filtrarSecoesEvolucaoP6(extra,controle.filter(id=>id!=='EVACUACAO')).some(s=>s.heading==='EVACUAÇÃO:'));
+
+const ordemAtb=['ANTIBIÓTICOS PRÉVIOS:','CULTURAS:','DIETA:','ANTIBIÓTICOS ATUAIS:','RECONCILIAÇÃO MEDICAMENTOSA:'].map(heading=>({heading,lines:['- TESTE']}));
+assert.deepEqual(exportsConfig.ordenarSecoesEvolucaoP6(ordemAtb).map(x=>x.heading),['RECONCILIAÇÃO MEDICAMENTOSA:','CULTURAS:','ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','DIETA:']);
