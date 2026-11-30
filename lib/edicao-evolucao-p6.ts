@@ -6,7 +6,7 @@ export type AlteracoesTextoEvolucaoP6=Record<string,string>
 const chave=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
 const aliases:Record<string,string>={'SEDACAO E ANALGESIA':'SEDACAO','CONDUTAS':'CONDUTA','PLANO DE CONDUTA':'CONDUTA','PARECERES':'AVALIACAO','AVALIACOES DE ESPECIALISTAS':'AVALIACAO','AVALIACAO DE ESPECIALISTAS':'AVALIACAO','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','LAB':'LABORATORIO','EXAMES LABORATORIAIS':'LABORATORIO'}
 const nome=(titulo:string)=>{const n=chave(titulo.split(':')[0]);return n.startsWith('RECEBE (')?'RECEBE':aliases[n]||n}
-const topicos=new Set(['EVOLUCAO MEDICA','DIH','DIU','SUPORTES INTENSIVOS','CONTROLES E SINAIS VITAIS','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO'])
+const topicos=new Set(['EVOLUCAO MEDICA','DIH','DIU','PROCEDENCIA','SUPORTES INTENSIVOS','CONTROLES E SINAIS VITAIS','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO'])
 const limpar=(v:string)=>v.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim().replace(/^[-•*][ \t]*/, '')).filter(Boolean).join('\n')
 const igual=(a:string,b:string)=>chave(limpar(a))===chave(limpar(b))
 function blocos(texto:string){
@@ -43,8 +43,10 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   const texto=limpar(v)
   if(k==='EVOLUCAO'){Object.assign(next,{evolucaoRascunhoP6:v});continue}
   if(k==='CONDUTA'){next.condutas=texto?texto.split('\n'):[];next.condutasAtualizadasEmP6=new Date().toISOString();delete revisoes[k];continue}
-  if(k==='HIPOTESE DIAGNOSTICA'){next.diag=texto;delete revisoes[k];continue}
-  if(k==='DIAGNOSTICO SECUNDARIO'){next.diagSecundaria=texto;delete revisoes[k];continue}
+  if(k==='HIPOTESE DIAGNOSTICA'){next.diag=texto.split('\n').filter(Boolean).join(' e ');delete revisoes[k];continue}
+  if(k==='DIAGNOSTICO SECUNDARIO'){next.diagSecundaria=texto.split('\n').filter(Boolean).join(' e ');delete revisoes[k];continue}
+  if(k==='PROCEDENCIA'){next.procedencia=texto.split('\n').filter(Boolean).join(' e ');delete revisoes[k];continue}
+  if(k==='RECONCILIACAO MEDICAMENTOSA'){next.reconciliacaoMedicamentosa=texto;delete revisoes[k];continue}
   if(k==='ANTECEDENTES PESSOAIS'){next.antecedentes=texto;delete revisoes[k];continue}
   if(k==='ALERGIAS'){next.alergias=texto;delete revisoes[k];continue}
   if(k==='HDA'){Object.assign(next,{hdaP6:texto,hdaDataP6:data,hdaRascunhoP6:''});delete revisoes[k];continue}

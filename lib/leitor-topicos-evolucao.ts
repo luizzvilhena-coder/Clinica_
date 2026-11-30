@@ -8,7 +8,7 @@ import {lerGasometria,atualizarGasometrias} from './gasometria'
 import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
- ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['ALERGIAS','alergia'],
+ ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['PROCEDÊNCIA','procedencia'],['ALERGIAS','alergia'],
  ['ANTIBIÓTICOS ATUAIS','ATB ATBS antimicrobianos atuais'],['ANTIBIÓTICOS PRÉVIOS','ATB ATBS antimicrobianos prévios anteriores'],
  ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos'],['DISPOSITIVOS PRÉVIOS','retirados cateteres'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
  ['PROFILAXIAS','TEV LAMG'],['PARÂMETROS VENTILATÓRIOS','VM O2 ventilação oxigênio'],['SINAIS VITAIS','SV controles'],['DIETA','nutrição'],['HIDRATAÇÃO','água fluidos'],['HDA','história'],['ADMISSÕES','admissão'],['EVOLUÇÃO','narrativa'],
@@ -19,7 +19,7 @@ export function sugestoesTopicosP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]*)$/.exec(linha)
  if(!m)return []
  const q=norm(m[1])
- return TOPICOS_EVOLUCAO_P6.filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
+ return TOPICOS_EVOLUCAO_P6.filter(([t])=>setor==='Pediatria'||t!=='ANTECEDENTES FAMILIARES').filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
 }
 export function contextoLinhaP6(texto:string,pos:number){
  const cursor=Math.max(0,Math.min(pos,texto.length))
@@ -38,7 +38,7 @@ export function contextoLinhaP6(texto:string,pos:number){
  const alias:Record<string,string>={'SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
  return {inicio,fim:final,linha,topico:alias[topico]||topico}
 }
-export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
+export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','PROCEDENCIA','RECONCILIACAO MEDICAMENTOSA','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
 function dataISO(v:string,hoje:string){
  const m=/^(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?$/.exec(v.trim())
  if(!m)return ''

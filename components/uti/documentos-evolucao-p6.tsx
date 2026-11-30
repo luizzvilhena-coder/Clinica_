@@ -41,7 +41,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('DIAGNÓSTICO SECUNDÁRIO:',s.diagSecundaria)
  add('ANTECEDENTES PESSOAIS:',s.antecedentes)
  add('ALERGIAS:',s.alergias)
- add('ANTECEDENTES FAMILIARES:',s.pediatricHistory?.familiares)
+ if(_setor==='Pediatria')add('ANTECEDENTES FAMILIARES:',s.pediatricHistory?.familiares)
+ if(s.procedencia?.trim())add('PROCEDÊNCIA:',s.procedencia)
  add('RECONCILIAÇÃO MEDICAMENTOSA:',s.reconciliacaoMedicamentosa)
 
  const atbAtuais=(s.atbSim?s.atbs:[]).filter(a=>a.nome.trim())

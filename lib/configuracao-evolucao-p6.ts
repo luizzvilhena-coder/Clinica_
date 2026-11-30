@@ -4,7 +4,7 @@ export const chaveTopicoEvolucaoP6=(v:string)=>{const n=v.split(':')[0].normaliz
 const item=(label:string,filhos?:Item[]):Item=>({id:chaveTopicoEvolucaoP6(label),label,filhos})
 const sub=(pai:string,label:string):Item=>({id:chaveTopicoEvolucaoP6(pai)+'/'+chaveTopicoEvolucaoP6(label),label})
 export const gruposEvolucaoP6:Item[]=[
- {id:'grupo:identificacao',label:'Identificação e história',filhos:[item('Hipótese diagnóstica'),item('Diagnóstico secundário'),item('Antecedentes pessoais'),item('Antecedentes familiares'),item('Alergias'),item('Reconciliação medicamentosa')]},
+ {id:'grupo:identificacao',label:'Identificação e história',filhos:[item('Hipótese diagnóstica'),item('Diagnóstico secundário'),item('Antecedentes pessoais'),item('Antecedentes familiares'),item('Procedência'),item('Alergias'),item('Reconciliação medicamentosa')]},
  {id:'grupo:suportes',label:'Suportes intensivos',filhos:[item('Dispositivos'),item('Dispositivos prévios'),item('Sedação'),item('Drogas vasoativas'),item('Parâmetros ventilatórios'),item('Avaliação neurológica',[sub('Avaliação neurológica','RASS'),sub('Avaliação neurológica','BPS'),sub('Avaliação neurológica','Glasgow'),sub('Avaliação neurológica','Pupilas'),sub('Avaliação neurológica','Descrição')]),item('Hemodiálise')]},
  {id:'grupo:bundle',label:'Bundle e cuidados',filhos:[item('Antibióticos atuais'),item('Antibióticos prévios'),item('Culturas'),item('Profilaxias',[sub('Profilaxias','TEV'),sub('Profilaxias','LAMG')]),item('Dieta'),item('Hidratação'),item('Prescrição')]},
  {id:'grupo:controles',label:'Controles e sinais vitais',filhos:[item('Sinais vitais',[sub('Sinais vitais','FC'),sub('Sinais vitais','PA'),sub('Sinais vitais','FR'),sub('Sinais vitais','SpO2'),sub('Sinais vitais','Temperatura'),sub('Sinais vitais','Glicemia')]),item('Diurese e balanço hídrico',[sub('Diurese e balanço hídrico','Diurese'),sub('Diurese e balanço hídrico','Balanço hídrico')]),item('Evacuação')]},
@@ -42,12 +42,12 @@ export function salvarConfiguracaoEvolucaoP6(setor:string,excluidos:string[]){
 }
 
 export function ordenarSecoesEvolucaoP6(secoes:SecaoEvolucaoP6[]){
- const ordem=['NOME COMPLETO','IDADE','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','DIETA','HIDRATACAO','SEDACAO','DROGAS VASOATIVAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','PARAMETROS VENTILATORIOS','AVALIACAO NEUROLOGICA','HEMODIALISE','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','PROFILAXIAS','PRESCRICAO','SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','EXAMES DE IMAGEM','GASOMETRIA','LABORATORIO','AVALIACAO DE ESPECIALISTAS','PROBLEMAS ATIVOS','METAS','PENDENCIAS','CONDUTA']
+ const ordem=['NOME COMPLETO','IDADE','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','DIETA','HIDRATACAO','SEDACAO','DROGAS VASOATIVAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','PARAMETROS VENTILATORIOS','AVALIACAO NEUROLOGICA','HEMODIALISE','CULTURAS','PROFILAXIAS','PRESCRICAO','SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','EXAMES DE IMAGEM','GASOMETRIA','LABORATORIO','AVALIACAO DE ESPECIALISTAS','PROBLEMAS ATIVOS','METAS','PENDENCIAS','CONDUTA']
  const pos=(s:SecaoEvolucaoP6)=>{const i=ordem.indexOf(chaveTopicoEvolucaoP6(s.heading));return i<0?ordem.length:i}
  return [...secoes].sort((a,b)=>pos(a)-pos(b))
 }
 export function inserirTitulosGruposEvolucaoP6(secoes:SecaoEvolucaoP6[]){
- const grupos=[{titulo:'SUPORTES INTENSIVOS:',ids:['SEDACAO','DROGAS VASOATIVAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','PARAMETROS VENTILATORIOS','AVALIACAO NEUROLOGICA','HEMODIALISE']},{titulo:'CONTROLES E SINAIS VITAIS:',ids:['SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO']},{titulo:'EXAMES COMPLEMENTARES:',ids:['EXAMES DE IMAGEM','GASOMETRIA','LABORATORIO']}]
+ const grupos=[{titulo:'CONTROLES E SINAIS VITAIS:',ids:['SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO']},{titulo:'EXAMES COMPLEMENTARES:',ids:['EXAMES DE IMAGEM','GASOMETRIA','LABORATORIO']}]
  const vistos=new Set<string>()
  return secoes.flatMap(sec=>{const g=grupos.find(g=>g.ids.includes(chaveTopicoEvolucaoP6(sec.heading)));if(g&&!vistos.has(g.titulo)){vistos.add(g.titulo);return [{heading:g.titulo,lines:[]},sec]}return [sec]})
 }

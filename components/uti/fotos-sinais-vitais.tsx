@@ -9,7 +9,7 @@ type Foto=NonNullable<LeitoState['fotosSinaisVitais']>[number]
 const dataBR=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
 
 // Leave room for multipart fields below the hosting platform's request limit.
-async function prepararFoto(file: File): Promise<Blob> {
+export async function prepararFoto(file: File): Promise<Blob> {
  const limite = 4_000_000
  if (file.size <= limite) return file
  const url = URL.createObjectURL(file)
