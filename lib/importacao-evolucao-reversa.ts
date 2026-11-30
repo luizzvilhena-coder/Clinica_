@@ -5,7 +5,9 @@ const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace
 const iso=(s:string)=>{const m=s.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);if(!m)return '';const [d,mes,y]=m.slice(1).map(Number);const dt=new Date(y,mes-1,d);return dt.getFullYear()===y&&dt.getMonth()===mes-1&&dt.getDate()===d?[y,mes,d].map((v,i)=>String(v).padStart(i?2:4,'0')).join('-'):''}
 const destinos:Record<string,string>={
  'NOME COMPLETO':'nomeCompleto','IDADE':'idade','HIPOTESE DIAGNOSTICA':'diag','DIAGNOSTICO SECUNDARIO':'diagSecundaria',
- 'ANTECEDENTES PESSOAIS':'antecedentes','ALERGIAS':'alergias','ANTIBIOTICOS ATUAIS':'atbAtualP6',
+ 'ANTECEDENTES PESSOAIS':'antecedentes','ALERGIAS':'alergias',
+ 'RECONCILIACAO MEDICAMENTOSA':'reconciliacaoMedicamentosa','CONCILIACAO MEDICAMENTOSA':'reconciliacaoMedicamentosa',
+ 'MEDICACOES EM USO':'reconciliacaoMedicamentosa','MEDICAMENTOS EM USO':'reconciliacaoMedicamentosa','MEDICACOES HABITUAIS':'reconciliacaoMedicamentosa','MEDICAMENTOS HABITUAIS':'reconciliacaoMedicamentosa','MEDICACOES DE USO CONTINUO':'reconciliacaoMedicamentosa','MEDICAMENTOS DE USO CONTINUO':'reconciliacaoMedicamentosa','MEDICACOES DOMICILIARES':'reconciliacaoMedicamentosa','MUC':'reconciliacaoMedicamentosa','ANTIBIOTICOS ATUAIS':'atbAtualP6',
  'ANTIBIOTICOS PREVIOS':'atbPrevioP6','CULTURAS':'culturasP6','DISPOSITIVOS':'dispositivoAtivoP6',
  'DISPOSITIVOS PREVIOS':'dispositivoRetiradoP6','SEDACAO':'sedativoP6','DROGAS VASOATIVAS':'vasoativoP6',
  'PROFILAXIAS':'profilaxias','HDA':'hdaP6','ADMISSOES':'admissoes','EVOLUCAO':'evolucaoRascunhoP6',

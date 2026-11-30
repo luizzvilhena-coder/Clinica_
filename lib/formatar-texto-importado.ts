@@ -1,15 +1,11 @@
-/** Ajusta a apresentação do texto importado sem alterar termos ou números clínicos. */
+/** Compacta somente a apresentação: não junta linhas clínicas diferentes,
+ * não altera números, sinais, palavras ou a evidência no texto original. */
 export function formatarTextoImportado(valor:string):string {
-  const linhas=valor.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
-    .split('\n').map(linha=>linha.replace(/[\t ]+/g,' ').trim())
-  const saida:string[]=[]
-  for(const linha of linhas){
-    if(!linha){if(saida.length&&saida.at(-1)!=='')saida.push('');continue}
-    const anterior=saida.at(-1)||''
-    const titulo=/^(?:HDA|ADMISS[AÃ]O|PARECER|AVALIA[CÇ][AÃ]O|NEURO|VASCULAR|CIRURGIA|TC|RX|RM|USG|EXAMES?|LABORAT[OÓ]RIO|CONDUTAS?|EAS)\b/i.test(linha)
-    const item=/^(?:[-•*]|\d+[.)])\s/.test(linha)
-    if(anterior&&!titulo&&!item&&!/[.!?:;]$/.test(anterior)&&!/(?:^|\n)(?:[-•*]|\d+[.)])\s/.test(anterior))saida[saida.length-1]=anterior+' '+linha
-    else saida.push(linha)
-  }
-  return saida.join('\n').replace(/\n{3,}/g,'\n\n').trim()
+ return valor.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ')
+   .split('\n').map(linha=>linha.replace(/[ \t]+/g,' ').trim())
+   .filter(Boolean).join('\n')
+}
+const destinosTexto=new Set(['antecedentes','alergias','reconciliacaoMedicamentosa','hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios','pendOutrasTexto','pendenciasP6','problemasAtivosP6','metasP6','condutasP6'])
+export function formatarValorImportado(destino:string,valor:string){
+ return destinosTexto.has(destino)?formatarTextoImportado(valor):valor.trim()
 }

@@ -9,7 +9,7 @@ import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drog
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
 import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
 import { atualizarGasometrias, lerGasometria, interpretarGasometria } from '@/lib/gasometria'
-import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
+import { formatarTextoImportado,formatarValorImportado } from '@/lib/formatar-texto-importado'
 import { lerEvolucaoGeradaP6 } from '@/lib/importacao-evolucao-reversa'
 import {trechosSemCobertura} from '@/lib/cobertura-importacao'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
@@ -315,7 +315,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
   }
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=['hdaP6','admissaoRascunhoP6','admissaoImportadaP6','evolucaoRascunhoP6','exameFisicoP6','avaliacaoEspecialistaP6','exameImagemP6','outrosLaboratorios'].includes(row.destino)?(row.origem==='evolucao-gerada'?row.valor.trim():formatarTextoImportado(row.valor)):row.valor.trim(), date=isoDate(row.data)||(['leitura-rapida','planilha','prescricao-hospitalar'].includes(row.origem||'')?'':textDate(value))
+    const key=row.destino, value=row.origem==='prescricao-hospitalar'?row.valor.trim():formatarValorImportado(row.destino,row.valor), date=isoDate(row.data)||(['leitura-rapida','planilha','prescricao-hospitalar'].includes(row.origem||'')?'':textDate(value))
     if (key==='admissaoImportadaP6') {
       const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
       const local=row.local?.trim()||'Admissão'
@@ -511,6 +511,7 @@ type LeituraLocal = { texto:string; trechos:TrechoRapido[]; tempoMs:number }
 function sugestoesLocais(trechos:TrechoRapido[]):Candidate[] {
   return trechos.map((trecho,index)=>({
     ...trecho,
+    valor:trecho.origem==='prescricao-hospitalar'?trecho.valor:formatarValorImportado(trecho.destino,trecho.valor),
     id:'local-'+index,
     campo:labels[trecho.destino],
     confianca:trecho.destino==='semDestino'?'baixa':'alta',
@@ -875,7 +876,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     const reversa=lerEvolucaoGeradaP6(texto)
     if(reversa.length&&!forcarIA){
       const candidatos:Candidate[]=reversa.map((item,index)=>({
-        ...item,id:'evolucao-reversa-'+index,campo:labels[item.destino]||'Trecho não classificado',
+        ...item,valor:formatarValorImportado(item.destino,item.valor),id:'evolucao-reversa-'+index,campo:labels[item.destino]||'Trecho não classificado',
         confianca:item.destino==='semDestino'?'baixa':'alta',
         incluir:item.destino!=='semDestino',modo:'substituir',origem:'evolucao-gerada'
       }))
@@ -916,7 +917,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       }).filter((item:Candidate)=>item.valor.trim())
       const locais=sugestoesLocais(trechos).filter(row=>row.destino!=='semDestino')
       const chave=(row:Candidate)=>[row.destino,norm(row.valor),row.data||'',row.especialidade||'',row.local||''].join(':')
-      const all=[...new Map([...parsed,...locais].map(row=>[chave(row),row])).values(),...unknown]
+      const all=[...new Map([...parsed,...locais].map(row=>[chave(row),row])).values(),...unknown].map(row=>({...row,valor:formatarValorImportado(row.destino,row.valor)}))
       for(const [index,valor]of trechosSemCobertura(texto,all).entries()){
         const range=localizarTrecho(texto,valor)
         all.push({id:'cobertura-'+index,campo:'Trecho do original para revisão',destino:'semDestino',valor,evidencia:valor,confianca:'baixa',incluir:false,modo:'acrescentar',inicio:range?.inicio,fim:range?.fim})
