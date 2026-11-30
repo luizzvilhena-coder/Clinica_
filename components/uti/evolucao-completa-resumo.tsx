@@ -165,7 +165,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(somenteLeitura)return
    if(campo.selectionStart!==campo.selectionEnd){if(ativar)fecharVinculo();return}
    const c=contextoLinhaP6(campo.value,campo.selectionStart),atual=vinculo.current
-   if(atual&&atual.novoInicio===c.inicio){setPreviaLinha({...c,topico:atual.topico});setLeituraLinha(null);return}
+   if(atual&&atual.novoInicio===c.inicio){setPreviaLinha({...c,topico:atual.topico});if(leitorTimer.current!==null)clearTimeout(leitorTimer.current);const linha=c.linha.trim().replace(/^[-•*]\s*/,'');if(!linha||atual.topico==='EVOLUCAO'){setLeituraLinha(null);return}leitorTimer.current=setTimeout(()=>{if(vinculo.current!==atual||ref.current?.value.slice(c.inicio,c.inicio+c.linha.length)!==c.linha)return;const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,c.linha,plantaoAtual().data,setor);setLeituraLinha({ok:!!leitura.estado,texto:leitura.estado?'Reconhecido: '+leitura.descricao+' · Enter confirma':leitura.descricao})},250);return}
    if(c.linha.trimStart().startsWith('#')&&campo.selectionStart===c.fim){
      const titulo=tituloVinculavelP6(c.linha,setor)
      if(!titulo){fecharVinculo();setSugestoes(sugestoesTopicosP6(c.linha,setor));setIndiceSugestao(0);return}
@@ -185,6 +185,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(ponto)abrirVinculo(ponto)
  }
  const iniciarItem=(campo:HTMLTextAreaElement,c:ReturnType<typeof contextoLinhaP6>,topico:string)=>{
+   if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
    const prefixo=topico==='HIPOTESE DIAGNOSTICA'&&setor!=='Pediatria'?'':'- '
    inserir(campo,c.fim,c.fim,'\n'+prefixo)
    const proximo=contextoLinhaP6(campo.value,campo.selectionStart)

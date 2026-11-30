@@ -2,7 +2,7 @@ import {ANTIBIOTICOS} from './uti'
 
 /** Aliases are explicit, reviewable mappings, never approximate/fuzzy guesses. */
 export const ALIASES_ANTIBIOTICOS_P6:ReadonlyArray<readonly [string,string]>=[
- ['Tazosim','Piperacilina/Tazobactam'],['Tazo','Piperacilina/Tazobactam'],['Pipitazo','Piperacilina/Tazobactam'],['Pipetazo','Piperacilina/Tazobactam'],
+ ['Tazocim','Piperacilina/Tazobactam'],['Tazosim','Piperacilina/Tazobactam'],['Tazo','Piperacilina/Tazobactam'],['Pipitazo','Piperacilina/Tazobactam'],['Pipetazo','Piperacilina/Tazobactam'],
  ['Metro','Metronidazol'],['Metroni','Metronidazol'],['Met','Metronidazol'],['CF','Ceftriaxona'],['CFT','Ceftriaxona'],['Ceftria','Ceftriaxona'],['Cefep','Cefepime'],['Ceftaz','Ceftazidima'],['Clinda','Clindamicina'],['Amica','Amicacina'],['Genta','Gentamicina'],['Poli B','Polimixina B'],['Polimixina','Polimixina B'],['Line','Linezolida'],['Teico','Teicoplanina'],['Dapto','Daptomicina'],['Ertap','Ertapenem'],['Imip','Imipenem/Cilastatina'],['Oxa','Oxacilina'],['Ampi','Ampicilina'],['Azitro','Azitromicina'],['Claritro','Claritromicina'],['Fluco','Fluconazol'],['Anfo B','Anfotericina B'],['SMX/TMP','Sulfametoxazol/Trimetoprim'],['TMP/SMX','Sulfametoxazol/Trimetoprim'],
  ['Tazocin','Piperacilina/Tazobactam'],['Pipertazo','Piperacilina/Tazobactam'],
  ['Piper Tazo','Piperacilina/Tazobactam'],['Piper-Tazo','Piperacilina/Tazobactam'],

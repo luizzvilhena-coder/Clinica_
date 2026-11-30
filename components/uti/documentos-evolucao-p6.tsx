@@ -6,6 +6,7 @@ import {problemasAtivosP6} from '@/lib/problemas-ativos-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {itensLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
+import {registrosCulturasCompactosP6} from '@/lib/culturas-importacao'
 import {respiratoryText} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
@@ -48,25 +49,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  if(_setor==='Pediatria')add('ANTECEDENTES FAMILIARES:',...itensLinhaUnicaP6(s.pediatricHistory?.familiares||''))
  if(s.procedencia?.trim())add('PROCEDÊNCIA:',...itensLinhaUnicaP6(s.procedencia||''))
  add('RECONCILIAÇÃO MEDICAMENTOSA:',...itensLinhaUnicaP6(s.reconciliacaoMedicamentosa||''))
- const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{
-  const registros=[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade)
-  const coletas=registros.map((c,i)=>[
-   nome,
-   registros.length>1?'COLETA '+String(i+1).padStart(2,'0'):'',
-   c.data?'COLETADA: '+fmtDate(c.data):c.solicitacao?'SOLICITADA: '+fmtDate(c.solicitacao):'',
-   c.resultadoData?'DATA DO RESULTADO: '+fmtDate(c.resultadoData):'',
-   c.detalhe?'RESULTADO: '+c.detalhe:'',
-   c.sensibilidade?'SENSIBILIDADE: '+c.sensibilidade:''
-  ].filter(Boolean).join('; '))
-  const resultadosAntigos=(grupo.resultados||[]).filter(r=>r.detalhe?.trim()).map(r=>[
-   nome,r.coletaData?'COLETADA: '+fmtDate(r.coletaData):'',
-   r.resultadoData?'DATA DO RESULTADO: '+fmtDate(r.resultadoData):'',
-   'RESULTADO: '+r.detalhe,r.sensibilidade?'SENSIBILIDADE: '+r.sensibilidade:''
-  ].filter(Boolean).join('; '))
-  return [...coletas,...resultadosAntigos]
- })
- culturas.push(...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>[c.texto,c.data?fmtDate(c.data):''].filter(Boolean).join('; ')))
- add('CULTURAS:',...culturas)
+ add('CULTURAS:',...registrosCulturasCompactosP6(s).map(c=>c.linha))
 
  const atbAtuais=(s.atbSim?s.atbs:[]).filter(a=>a.nome.trim())
  const linhasAtb=[...new Set(atbAtuais.map(atb=>[nomeAntibioticoCardP6(atb.nome),atb.data?'(D1: '+fmtDate(atb.data)+')':''].filter(Boolean).join(' ')))]
