@@ -1,6 +1,6 @@
 'use client'
 import {useState,useRef,useEffect} from 'react'
-import {HEMOPA_W,HEMOPA_H,HEMOPA_LOGO,HEMOPA_TEXTOS,HEMOPA_RETANGULOS,HEMOPA_CAMPOS,HEMOPA_MARCAS,alterarMarcaHemopa} from '@/lib/hemopa-rev3'
+import {HEMOPA_W,HEMOPA_H,HEMOPA_LOGO,HEMOPA_TEXTOS,HEMOPA_RETANGULOS,HEMOPA_CAMPOS,HEMOPA_MARCAS,alterarMarcaHemopa,dataCampoHemopa,formatarDataHemopa} from '@/lib/hemopa-rev3'
 import {dadosAutomaticosHemopa,chaveHemopa,gerarHemopaPdf,hospitalHemopa} from '@/lib/hemopa-rev3-pdf'
 import {HOSPITAIS_DOCUMENTOS} from '@/lib/hospitais-documentos-p6'
 import type {LeitoState} from '@/lib/uti'
@@ -12,7 +12,7 @@ export function HemopaRev3Documento({s,numero,hoje,profissional,hospital,update,
  const [pagina,setPagina]=useState(0),[zoom,setZoom]=useState(100),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false),[largura,setLargura]=useState(595)
  const viewport=useRef<HTMLDivElement>(null)
  useEffect(()=>{const el=viewport.current;if(!el)return;const medir=()=>setLargura(Math.max(160,el.clientWidth-18));medir();const ro=new ResizeObserver(medir);ro.observe(el);return()=>ro.disconnect()},[])
- const campos={...dadosAutomaticosHemopa(s,numero,hoje,profissional),...manual};campos.hospital=hospitalHemopa(manual.hospitalCnes||'')
+ const campos={...dadosAutomaticosHemopa(s,numero,hoje,profissional),...manual};campos.hospital=hospitalHemopa(manual.hospitalCnes||'');for(const f of HEMOPA_CAMPOS)if(dataCampoHemopa(f.key))campos[f.key]=formatarDataHemopa(campos[f.key]||'')
  const escala=largura/HEMOPA_W*zoom/100
  const alterar=(k:string,v:string)=>{setManual(prev=>({...prev,[k]:v}));setAviso('')}
  const marcar=(k:string,on:boolean)=>{setManual(prev=>alterarMarcaHemopa(prev,k,on));setAviso('')}
@@ -46,7 +46,7 @@ export function HemopaRev3Documento({s,numero,hoje,profissional,hospital,update,
  {HEMOPA_RETANGULOS[pagina].map((r,i)=><rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill===undefined?'none':'rgb('+Math.round(r.fill*255)+','+Math.round(r.fill*255)+','+Math.round(r.fill*255)+')'} stroke={r.fill===undefined?'#000':'none'} strokeWidth={.65}/>)}
  {HEMOPA_TEXTOS[pagina].map((t,i)=><text key={i} x={t.x} y={t.y} fontSize={t.size} fontFamily="Arial,Helvetica,sans-serif" fontWeight={t.bold?700:400} fill="#000" textLength={t.width} lengthAdjust="spacingAndGlyphs">{t.text}</text>)}
  </svg>
- {HEMOPA_CAMPOS.filter(f=>f.page===pagina).map(f=><input key={f.key} aria-label={f.label+' no formulário'} title={f.label} value={campos[f.key]||''} readOnly={f.key==='hospital'} onChange={e=>alterar(f.key,e.target.value)} className="absolute text-black" ref={el=>{if(el)for(const [k,v] of Object.entries({left:f.x*escala+'px',top:f.y*escala+'px',width:f.w*escala+'px',height:f.h*escala+'px','font-size':Math.max(5,Math.min(9.2,(f.w-2)/Math.max(1,(campos[f.key]||'').length*.52)))*escala+'px','font-family':'Arial,sans-serif',padding:'0',margin:'0','min-height':'0','min-width':'0',border:'0','border-radius':'0',background:'transparent',color:'#000'}))el.style.setProperty(k,v,'important')}}/>)}
+ {HEMOPA_CAMPOS.filter(f=>f.page===pagina).map(f=><input key={f.key} aria-label={f.label+' no formulário'} title={f.label} value={campos[f.key]||''} readOnly={f.key==='hospital'} onChange={e=>alterar(f.key,e.target.value)} className="absolute text-black" ref={el=>{if(el)for(const [k,v] of Object.entries({left:f.x*escala+'px',top:f.y*escala+'px',width:f.w*escala+'px',height:f.h*escala+'px','font-size':(dataCampoHemopa(f.key)?9.2:Math.max(5,Math.min(9.2,(f.w-2)/Math.max(1,(campos[f.key]||'').length*.52))))*escala+'px','text-align':dataCampoHemopa(f.key)?'center':'left','font-family':'Arial,sans-serif',padding:'0',margin:'0','min-height':'0','min-width':'0',border:'0','border-radius':'0',background:'transparent',color:'#000'}))el.style.setProperty(k,v,'important')}}/>)}
  {HEMOPA_MARCAS.filter(m=>m.page===pagina).map(m=><button key={m.key} type="button" aria-label={m.label+' no formulário'} aria-pressed={campos[m.key]==='sim'} title={m.label} onClick={()=>marcar(m.key,campos[m.key]!=='sim')} className="absolute" ref={el=>{if(el)for(const [k,v] of Object.entries({left:m.x*escala+'px',top:m.y*escala+'px',width:7*escala+'px',height:7*escala+'px','font-size':8*escala+'px','min-height':'0','min-width':'0',padding:'0',margin:'0',border:'0',background:'transparent',color:'#000','line-height':'1'}))el.style.setProperty(k,v,'important')}}>{campos[m.key]==='sim'?'X':''}</button>)}
  </div></div>
  <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void salvar()} className="rounded border px-3 py-2 font-semibold">Salvar rascunho</button><button type="button" disabled={busy||!campos.hospital} onClick={()=>void gerar()} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40">Gerar PDF editável</button></div>

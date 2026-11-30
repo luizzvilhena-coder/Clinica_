@@ -1,7 +1,8 @@
 // Reconstituição vetorial do formulário enviado: DITEC-RGT-003 rev.3.
 // Não contém nenhum dado, assinatura ou marcação do documento preenchido.
 export const HEMOPA_W=594.96, HEMOPA_H=842.04
-export const HEMOPA_LOGO='/modelos/hemopa-rev3-cabecalho.jpg'
+// Original repository header, inline to avoid a stale/HTML asset response.
+export const HEMOPA_LOGO='data:image/jpeg;base64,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'
 type Texto={x:number;y:number;size:number;width:number;bold:boolean;text:string}
 const textos=(s:string):Texto[]=>s.trim().split('\n').map(l=>{const [x,y,size,width,weight,...rest]=l.split('|');return {x:+x,y:+y,size:+size,width:+width,bold:weight==='b',text:rest.join('|')}})
 export const HEMOPA_TEXTOS=[
@@ -9,7 +10,8 @@ textos(String.raw`
 28|83.7|10|152|b|IDENTIFICAÇÃO DO PACIENTE
 29.6|96|10|538|n|Paciente (Nome completo): __________________________________________________________________________
 28|113.4|10|539|n|Nome da Mãe: ____________________________________________________________________________________
-28|130.6|10|307|n|Data de Nascimento: ______/______/______ Sexo: ____________
+28|130.6|10|98.5|n|Data de Nascimento: 
+234.7|130.6|10|100.3|n| Sexo: ____________
 344|130.6|10|89|n|Peso: ___________
 450.1|130.6|9.5|109|n|Raça: _______________
 28|147.9|10|540|n|Hospital: _________________________________________________________________________________________
@@ -51,7 +53,8 @@ textos(String.raw`
 28.3|542.1|10|305|n|( ) EXTREMA URGÊNCIA sem teste de compatibilidade. Preencher
 333.7|542.1|10|185|b|Termo de Responsabilidade específico
 519|542.1|10|42|n| (abaixo)
-28.3|553.6|10|476|n|( ) Programada para procedimento eletivo com possível transfusão em _____/_____/_____ Hora:_______
+28.3|553.6|10|319|n|( ) Programada para procedimento eletivo com possível transfusão em 
+437.3|553.6|10|67|n| Hora:_______
 504.3|553.6|10|54|b|Obrigatório
 28|565.1|10|280|b|encaminhar o paciente com antecedência de 03 (três) dias.
 28.3|576.7|10|183|n|( )Transfusão em residência. Preencher
@@ -60,7 +63,7 @@ textos(String.raw`
 28.3|599.7|10|87|n|( ) Autotransfusão.
 115.2|599.7|10|422|b|Obrigatório encaminhar paciente com 30 (trinta) dias de antecedência portando laudo do
 28|611.1|10|214|b|médico solicitante e exames pré-operatórios.
-28|634.1|10|539|b|Médico(a) solicitante: ________________________________________________________ Data: _____/_____/_____
+28|634.1|10|449.5|b|Médico(a) solicitante: ________________________________________________________ Data: 
 216|645.8|10|144|n|Assinatura com carimbo e CRM
 28|657.2|10|523|b|OBS: Solicitações incompletas, inadequadas ou ilegíveis não devem ser aceitas pelo Serviço de Hemoterapia
 28|668.6|10|140|b|conforme legislação vigente.
@@ -73,7 +76,7 @@ textos(String.raw`
 28|715.7|10|540|n|existe risco de reação hemolítica por anticorpo irregular. Nesses casos a tipificação sangüínea do paciente e retipificação
 28|726.9|10|518|n|do doador podem ocorrer após iniciada transfusão. Autorizo que a transfusão sem compatibilidade seja realizada no
 28|738.2|10|385|n|paciente acima identificado, assumindo total responsabilidade pela referida transfusão.
-28.2|761.4|10|533|b|Médico(a) solicitante: _________________________________________________________ Data: ____/____/_____
+28.2|761.4|10|454.8|b|Médico(a) solicitante: _________________________________________________________ Data: 
 222.9|773|10|144|n|Assinatura com carimbo e CRM
 28|812|8|291|n|DITEC-RGT-003 - Solicitação de Procedimentos e Produtos Hemoterápicos rev. 3
 500|812|7.6|48|n|Página 1 de 2
@@ -104,10 +107,11 @@ textos(String.raw`
 28|320.3|10|300|n|hemocomponentes até o curso completo da doença ou tratamento.
 64|337.6|10|148|n|( ) Fui esclarecido(a) e concordo
 322|337.6|10|171|n|( ) Fui esclarecido(a) e não concordo
-28|360.6|10|524|n|___________________________________________________________________________ Data: ____ /____/____
+28|360.6|10|448.6|n|___________________________________________________________________________ Data: 
 28|372|10|474|n|Assinatura do paciente (Nome completo) ou do responsável legal pelo paciente e seu grau de parentesco)
 51|396.4|10|191|b|COLETA DA AMOSTRA DO RECEPTOR
-51|414.2|10|492|n|Técnico Responsável: _______________________________Data: _______________Hora: ______________
+51|414.2|10|302.2|n|Técnico Responsável: _______________________________Data: 
+437.2|414.2|10|105.8|n|Hora: ______________
 187|423.8|8|52|n|Nome Legível
 194.4|458.2|10|209|b|USO EXCLUSIVO DA FUNDAÇÃO HEMOPA
 38.5|471.7|10|40|n|ABO/Rh
@@ -140,8 +144,8 @@ const rect=(x:number,y:number,w:number,h:number,fill?:number):Ret=>({x,y,w,h,fil
 const linha=(x:number,y:number,w:number)=>rect(x,y,w,.75,0)
 const vertical=(x:number,y:number,h:number)=>rect(x,y,.75,h,0)
 export const HEMOPA_RETANGULOS:Ret[][]=[
- [rect(28,305,524,182),rect(28,305,524,9.4,.77),rect(28,385.5,524,9.7,.82),rect(28,465.4,524,9.2,.82),...([314.4,332.1,349.8,367.5,385.5,395.2,465.4,474.6].map(y=>linha(28,y,524))),vertical(287.5,305,80.5),rect(28.3,687,5.6,5.6)],
- [rect(43,383.5,522,55.6),rect(28,461,541,49),...([474.2,492].map(y=>linha(28,y,541))),...([86,150,235,277,339,405,469].map(x=>vertical(x,461,49))),
+ [linha(127,131.3,106),linha(348,554.3,88),linha(479,634.8,87),linha(484,762.1,76),rect(28,305,524,182),rect(28,305,524,9.4,.77),rect(28,385.5,524,9.7,.82),rect(28,465.4,524,9.2,.82),...([314.4,332.1,349.8,367.5,385.5,395.2,465.4,474.6].map(y=>linha(28,y,524))),vertical(287.5,305,80.5),rect(28.3,687,5.6,5.6)],
+ [linha(478,361.3,73),linha(354,414.9,82),rect(43,383.5,522,55.6),rect(28,461,541,49),...([474.2,492].map(y=>linha(28,y,541))),...([86,150,235,277,339,405,469].map(x=>vertical(x,461,49))),
  rect(28,521.5,541,191),...Array.from({length:10},(_,i)=>linha(28,534.5+i*17.7,541)),...([86,150,235,341,405,469].map(x=>vertical(x,521.5,191))),rect(28,724,541,12.5),rect(28,748,539,24)]
 ]
 export type CampoHemopa={key:string;label:string;page:number;x:number;y:number;w:number;h:number;grupo:string}
@@ -149,17 +153,17 @@ const campo=(key:string,label:string,page:number,x:number,y:number,w:number,h:nu
 export const HEMOPA_CAMPOS=[
  campo('nome','Nome completo',0,154,86,409,10,'Identificação'),
  campo('mae','Nome da mãe',0,97,103.4,465,10,'Identificação'),
- campo('nascimento','Nascimento (DD/MM/AAAA)',0,125,120.6,106,10,'Identificação'),
+ campo('nascimento','Nascimento (DD/MM/AAAA)',0,127,120.6,106,11,'Identificação'),
  campo('sexo','Sexo',0,265,120.6,66,10,'Identificação'),campo('peso','Peso',0,374,120.6,60,10,'Identificação'),campo('raca','Raça',0,478,120.6,79,10,'Identificação'),
  campo('hospital','Hospital',0,76,137.9,486,10,'Identificação'),campo('prontuario','Registro hospitalar',0,97,155.1,126,10,'Identificação'),campo('setor','Enfermaria / setor',0,295,155.1,131,10,'Identificação'),campo('leito','Leito',0,467,155.1,94,10,'Identificação'),campo('cns','CNS / SUS',0,78,172.3,181,10,'Identificação'),campo('planoNumero','Nº do plano',0,369,172.3,109,10,'Identificação'),
  campo('transfusaoPeriodo','Período',0,265,189.6,76,10,'Histórico e exames'),campo('transfusaoLocal','Local',0,374,189.6,176,10,'Histórico e exames'),
  campo('ht','Hematócrito',0,98,206.9,44,10,'Histórico e exames'),campo('hb','Hemoglobina',0,222,206.9,42,10,'Histórico e exames'),campo('plaquetas','Plaquetas',0,375,206.9,60,10,'Histórico e exames'),campo('tp','TP',0,451,206.9,27,10,'Histórico e exames'),campo('ttpa','TTPA',0,507,206.9,48,10,'Histórico e exames'),
  campo('diagnostico','Diagnóstico',0,140,224.1,421,10,'Histórico e exames'),campo('justificativa','Justificativa transfusional detalhada',0,201,241.3,360,10,'Histórico e exames'),
  campo('hemacias','Concentrado de hemácias — unidade / mL',0,293,316.6,253,14,'Hemocomponentes'),campo('plaquetasPedido','Concentrado de plaquetas — unidade / mL',0,293,334.3,253,14,'Hemocomponentes'),campo('plasma','Plasma fresco congelado — unidade / mL',0,293,352,253,14,'Hemocomponentes'),campo('outroNome','Outros — componente',0,70,369.8,213,14,'Hemocomponentes'),campo('outroVolume','Outros — unidade / mL',0,293,369.8,253,14,'Hemocomponentes'),
- campo('dataProgramada','Data programada',0,346,543.6,92,10,'Tipo e médico'),campo('horaProgramada','Hora programada',0,462,543.6,40,10,'Tipo e médico'),
- campo('medico','Médico(a) solicitante / CRM',0,134,624.1,308,10,'Tipo e médico'),campo('dataPedido','Data do pedido',0,476,624.1,86,10,'Tipo e médico'),
- campo('medicoTermo','Médico(a) responsável pelo termo',0,135,751.4,313,10,'Termo de extrema urgência'),campo('dataTermo','Data do termo',0,481,751.4,76,10,'Termo de extrema urgência'),
- campo('dataConsentimento','Data do consentimento',1,473,350.6,78,10,'Consentimento e coleta'),campo('tecnico','Técnico responsável',1,153,404.2,166,10,'Consentimento e coleta'),campo('dataColeta','Data da coleta',1,347,404.2,85,10,'Consentimento e coleta'),campo('horaColeta','Hora da coleta',1,460,404.2,79,10,'Consentimento e coleta')
+ campo('dataProgramada','Data programada',0,348,543.6,88,11,'Tipo e médico'),campo('horaProgramada','Hora programada',0,462,543.6,40,10,'Tipo e médico'),
+ campo('medico','Médico(a) solicitante / CRM',0,134,624.1,308,10,'Tipo e médico'),campo('dataPedido','Data do pedido',0,479,624.1,87,11,'Tipo e médico'),
+ campo('medicoTermo','Médico(a) responsável pelo termo',0,135,751.4,313,10,'Termo de extrema urgência'),campo('dataTermo','Data do termo',0,484,751.4,76,11,'Termo de extrema urgência'),
+ campo('dataConsentimento','Data do consentimento',1,478,350.6,73,11,'Consentimento e coleta'),campo('tecnico','Técnico responsável',1,153,404.2,166,10,'Consentimento e coleta'),campo('dataColeta','Data da coleta',1,354,404.2,82,11,'Consentimento e coleta'),campo('horaColeta','Hora da coleta',1,460,404.2,79,10,'Consentimento e coleta')
 ]
 export type MarcaHemopa={key:string;label:string;page:number;x:number;y:number;grupo:string;exclusivo?:string}
 const marca=(key:string,label:string,page:number,x:number,y:number,grupo:string,exclusivo?:string):MarcaHemopa=>({key,label,page,x,y,grupo,exclusivo})
@@ -180,3 +184,6 @@ export function alterarMarcaHemopa(d:Record<string,string>,key:string,on:boolean
  next[key]=on?'sim':''
  return next
 }
+
+export const dataCampoHemopa=(key:string)=>key==='nascimento'||['dataProgramada','dataPedido','dataTermo','dataConsentimento','dataColeta'].includes(key)
+export const formatarDataHemopa=(valor:string)=>valor.replace(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/,'$3/$2/$1')
