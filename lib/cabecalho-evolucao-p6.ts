@@ -12,9 +12,9 @@ export function nomeUtiEvolucaoP6(setor:string,hospital=''):string{
  const unidade=(setor||'').trim(),local=(hospital||'').trim()
  if(/^UTI 2\s*-\s*(301|321)\b/i.test(unidade))return 'UTI ÍMPAR'
  if(/^UTI 2\s*-\s*(302|322)\b/i.test(unidade))return 'UTI PAR'
- if(/GUAM[AÁ]|GUAMAR/i.test(local))return 'UTI GUAMÁ'
- if(/ABELARDO\s+SANTOS|\bHRAS\b/i.test(local))return 'UTI ABELARDO SANTOS'
  if(/^UTI\b/i.test(unidade)){
+  if(/GUAM[AÁ]|GUAMAR/i.test(local))return 'UTI GUAMÁ'
+  if(/ABELARDO\s+SANTOS|\bHRAS\b/i.test(local))return 'UTI ABELARDO SANTOS'
   if(local&&/UTI\s*(?:GUAM[AÁ]|ABELARDO)/i.test(local))return local.toLocaleUpperCase('pt-BR')
   return unidade.toLocaleUpperCase('pt-BR')
  }

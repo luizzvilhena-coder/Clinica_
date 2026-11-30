@@ -31,6 +31,9 @@ import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { aplicarEvolucaoDiaria, type EdicaoEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
+import {aplicarEdicaoTextoEvolucaoP6,revisoesAtivasEvolucaoP6,type AlteracoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
+import {montarEvolucaoP6} from './documentos-evolucao-p6'
+import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
@@ -597,10 +600,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   useEffect(()=>{
     if(!readyRef.current&&!dirtyRef.current)return
     const timer=window.setTimeout(()=>window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{
-      detail:{numero,dados:stateRef.current,salvoEm:savedAt}
+      detail:{numero,setor,dados:stateRef.current,salvoEm:savedAt}
     })),200)
     return()=>window.clearTimeout(timer)
-  },[numero,s,savedAt])
+  },[numero,setor,s,savedAt])
   const clear = useCallback(async () => {
     if(somenteLeitura)return
     sincronizarCamposTexto()
@@ -653,7 +656,11 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     // A alteração permanece recuperável mesmo ao trocar de preview.
     const anterior=stateRef.current
     const proximo=fn(anterior)
-    const atualizado=restaurarIntegral?proximo:marcarAlteracoesResumoP6(anterior,reconcileProblems(anterior,proximo))
+    let atualizado=restaurarIntegral?proximo:marcarAlteracoesResumoP6(anterior,reconcileProblems(anterior,proximo))
+    if(!restaurarIntegral&&atualizado.revisoesTextoEvolucaoP6&&Object.keys(atualizado.revisoesTextoEvolucaoP6).length){
+      const revisoes=Object.fromEntries(revisoesAtivasEvolucaoP6(atualizado,montarEvolucaoP6(atualizado,hoje,setor)))
+      atualizado={...atualizado,revisoesTextoEvolucaoP6:Object.keys(revisoes).length?revisoes:undefined}
+    }
     if(!dirtyRef.current)try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1')}catch{}
     stateRef.current=atualizado
     setState(atualizado)
@@ -665,7 +672,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     if(anterior.lamgSim!==atualizado.lamgSim||anterior.lamgTxt!==atualizado.lamgTxt||anterior.tevSim!==atualizado.tevSim||anterior.tevTxt!==atualizado.tevTxt||anterior.atbSim!==atualizado.atbSim||anterior.atbPrevSim!==atualizado.atbPrevSim||anterior.atbs!==atualizado.atbs||anterior.atbsPrev!==atualizado.atbsPrev||anterior.prescOcultos!==atualizado.prescOcultos||anterior.condutas!==atualizado.condutas){
       window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:atualizado}}))
     }
-  }, [numero,setor,somenteLeitura])
+  }, [numero,setor,hoje,somenteLeitura])
   const adicionarJustificativa = useCallback((registro: JustificativaSaps3)=>{
     update(dados=>({...dados,saps3Justificativas:[...(dados.saps3Justificativas||[]),registro]}))
   },[update])
@@ -704,7 +711,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       rascunhoIsoladoRef.current=false
       const agora=Date.now()
       setState(stateRef.current);setSavedAt(prev=>prev??agora);setModifiedAt(agora);setSyncStatus('pendente')
-      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,dados:stateRef.current,salvoEm:savedAt??agora}}))
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:savedAt??agora}}))
     }
     const sincronizar=(event:Event)=>{
       const d=(event as CustomEvent<{numero:number;setor:string;identidade:string}>).detail
@@ -874,12 +881,15 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
   useEffect(()=>{
     const editar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       const narrativa=narrativaEvolucaoP6(d.texto)
-      if(!d.salvar&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa)return
-      if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
+      const delta=d.alteracoes??{EVOLUCAO:narrativa}
+      if(!d.salvar&&!Object.keys(delta).length)return
+      const soNarrativa=Object.keys(delta).every(k=>k==='EVOLUCAO')
+      if(!d.salvar&&soNarrativa&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa)return
+      if(!d.salvar&&soNarrativa&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
         stateRef.current={...stateRef.current,evolucaoRascunhoP6:narrativa} as LeitoState
@@ -892,14 +902,15 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
-        return {...atual,evolucaoRascunhoP6:narrativa,...(d.salvar?{evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,hda:registro.hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
-      // Só a narrativa mudou; não recalcular problemas, exames ou carimbos clínicos.
-      },true)
+        const atualizado=aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
+        return {...atualizado,...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
+      },soNarrativa)
+      if(!soNarrativa)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current}}))
       if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(d.concluir).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
-  },[numero,setor,update,confirmarSalvamento,somenteLeitura])
+  },[numero,setor,hoje,update,confirmarSalvamento,somenteLeitura])
   useEffect(()=>{
     const salvarDiscussao=(evento:Event)=>{
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;concluir:(ok:boolean)=>void}>).detail
@@ -935,12 +946,13 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   useEffect(() => {
     const receberCondutas = (event: Event) => {
       const detalhe = (event as CustomEvent<{ numero: number; setor:string; identidade:string; condutas: string[] }>).detail
-      if (detalhe?.numero !== numero || detalhe.setor!==setor || detalhe.identidade!==identidadeCondutas(numero,setor,stateRef.current) || !Array.isArray(detalhe.condutas)) return
-      update((anterior) => ({ ...anterior, condutas: detalhe.condutas }))
+      if (somenteLeitura||detalhe?.numero !== numero || detalhe.setor!==setor || detalhe.identidade!==identidadeCondutas(numero,setor,stateRef.current) || !Array.isArray(detalhe.condutas)) return
+      update((anterior) => ({ ...anterior, condutas: detalhe.condutas,condutasAtualizadasEmP6:new Date().toISOString() }))
+      if(document.documentElement.dataset.p6ResumoPausado==='true')void sincronizarLeito()
     }
     window.addEventListener('uti:condutas-popup', receberCondutas)
     return () => window.removeEventListener('uti:condutas-popup', receberCondutas)
-  }, [numero, setor, update])
+  }, [numero, setor, update,somenteLeitura,sincronizarLeito])
 
   useEffect(()=>{
     const editarCampo=(event:Event)=>{
@@ -1157,6 +1169,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
       {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} />}
       <fieldset aria-disabled={somenteLeitura||undefined} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
+        {open&&<RevisoesTextoEvolucao s={s} data={hoje} setor={setor}/>}
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
           if(somenteLeitura){

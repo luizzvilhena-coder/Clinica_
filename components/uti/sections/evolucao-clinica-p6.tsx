@@ -1,5 +1,5 @@
 'use client'
-import {EvolucaoCompletaResumo} from '../evolucao-completa-resumo'
+import {EvolucaoCompletaResumo,gerarTextoEvolucaoResumo} from '../evolucao-completa-resumo'
 import { numeroFisicoLeito, rotuloLeitoP6 } from '@/lib/setores-p6'
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {Activity,ChevronDown,ClipboardList,PenLine,PersonStanding} from 'lucide-react'
@@ -215,9 +215,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   const textoSalvo=texto.toLocaleUpperCase('pt-BR'),id=crypto.randomUUID(),salvoEm=new Date().toISOString(),turnoSalvo=plantaoAtual().turno
   update(prev=>{
    const atuais=(prev as Estado).evolucoesEstruturadasP6||[]
-   return {...prev,evolucaoRascunhoP6:'',evolucoesEstruturadasP6:[...atuais,{id,data:hoje,hda:(prev as Estado).hdaP6||'',evolucao:textoSalvo,exameFisico:'',profissional:profissional||'Profissional não informado',turno:turnoSalvo,salvoEm}]} as LeitoState
+   return {...prev,evolucaoRascunhoP6:textoSalvo,evolucoesEstruturadasP6:[...atuais,{id,data:hoje,hda:(prev as Estado).hdaP6||'',evolucao:textoSalvo,exameFisico:'',profissional:profissional||'Profissional não informado',turno:turnoSalvo,salvoEm}]} as LeitoState
   })
-  setEvolucao('')
+  setEvolucao(textoSalvo)
   await confirmar(dados=>Boolean((dados as Estado).evolucoesEstruturadasP6?.some(item=>item.id===id&&item.evolucao===textoSalvo)),'EVOLUÇÃO DE '+fmt(hoje)+' SALVA NO BANCO')
  }
  const adicionarAdmissao=async()=>{
@@ -244,7 +244,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const salvarExame=async()=>{const exameDraft=lerExame(exameTexto);if(!SEGMENTOS.some(seg=>exameDraft[seg.key].trim()&&!/^Ausculta (?:cardíaca|pulmonar):?$/i.test(exameDraft[seg.key].trim()))){setAviso('PREENCHA AO MENOS UM SEGMENTO DO EXAME FÍSICO');return}const registro={id:crypto.randomUUID(),data:hoje,...exameDraft};update(prev=>{const lista=(prev as Estado).examesFisicosP6||[];return {...prev,examesFisicosP6:[...lista,registro]} as LeitoState});if(await confirmar(dados=>Boolean((dados as Estado).examesFisicosP6?.some(item=>item.id===registro.id)),'EXAME FÍSICO DE '+fmt(hoje)+' SALVO NO BANCO'))setEditandoExame(false)}
  const documentoCompleto=(incluirEvolucao=true)=>{
   const textoDia=incluirEvolucao?(textoEvolucaoDoDocumento(evolucao)||historico.slice().reverse().find(item=>item.data===hoje)?.evolucao||''):''
-  return montarEvolucaoP6(st,hoje,'UTI',textoDia).map(sec=>[sec.heading?`# ${sec.heading}`:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+  return gerarTextoEvolucaoResumo(st,hoje,setor,textoDia,false)
  }
  const abrirEvolucao=()=>{
   if(aba==='evolucao'){setAba(null);return}
@@ -270,7 +270,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const gerarPdfEvolucao=()=>{
   if(!pdfDraft.trim()){setAviso('O PDF PRECISA TER O TEXTO DA EVOLUÇÃO');return}
   try{
-   downloadEvolucaoModeloPdf('evolucao-clinica-'+(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,admissaoHospital:s.admissaoHospital,hospital:hospital.trim(),profissional},numero,hoje,'UTI · PLANTÃO '+(turno||'NÃO INFORMADO').toLocaleUpperCase('pt-BR'),[{heading:'',lines:pdfDraft.replace(/\r\n/g,'\n').split('\n')}])
+   downloadEvolucaoModeloPdf('evolucao-clinica-'+(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,admissaoHospital:s.admissaoHospital,hospital:hospital.trim(),profissional},numero,hoje,setor.toLocaleUpperCase('pt-BR')+' · PLANTÃO '+(turno||'NÃO INFORMADO').toLocaleUpperCase('pt-BR'),[{heading:'',lines:pdfDraft.replace(/\r\n/g,'\n').split('\n')}])
    setPdfEditorAberto(false)
    setAviso('PDF DA EVOLUÇÃO GERADO')
   }catch(error){console.error('Falha ao gerar PDF da evolução',error);setAviso('NÃO FOI POSSÍVEL GERAR O PDF DA EVOLUÇÃO')}

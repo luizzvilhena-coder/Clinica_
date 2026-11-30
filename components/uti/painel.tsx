@@ -37,6 +37,7 @@ import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-s
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { CondutasEditor } from './condutas-editor'
+import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import { GuiaPacientes } from './guia-pacientes'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
 import {PerfilPacienteModal} from './perfil-paciente-modal'
@@ -1075,7 +1076,9 @@ export function Painel({ setor }: { setor: string }) {
 
   const dadosLeito = (n:number) => {
     let dados=filaResumoRef.current[n]?.dados??estadosLeitos[n]??loadLeito(n,setor)?.data??null
-    window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero:n,setor,receber:(atual:LeitoState)=>{dados=atual}}}))
+    let lido=false
+    window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero:n,setor,receber:(atual:LeitoState)=>{dados=atual;lido=true}}}))
+    if(lido)return dados
     const copia=condutasResumoRef.current[n]
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
   }
@@ -1428,7 +1431,8 @@ export function Painel({ setor }: { setor: string }) {
                   {resumo.lamgSim&&!resumo.lamgTxt?.trim()&&<p className="mt-1 text-[10px] lg:text-sm text-amber-700 dark:text-amber-300">LAMG em uso — selecione o medicamento em Profilaxias.</p>}{(()=>{const itens=resumoPrescricaoLeitos(resumo);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((item,i)=><li key={i}>{item.curto}{identificarAtbRenal(item.texto)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(item.texto)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
-                </div>}<div className="p6-resumo-card p6-resumo-condutas-pc rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar condutas no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'14',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas</b><div className="mt-1 whitespace-pre-wrap break-words text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(resumo.condutas||[]).filter(v=>v.trim()).join('\n')||'Sem condutas registradas'}</div></div></>}/>
+                </div>}<div className="p6-resumo-card p6-resumo-condutas-pc rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas</b><div className="mt-1">{somenteLeitura?<div className="whitespace-pre-wrap break-words text-sm">{(resumo.condutas||[]).join('\n')||'Sem condutas registradas'}</div>:<CondutasEditor compact identidade={identidadeCondutas(leitoSelecionado,setor,resumo)} dados={resumo} value={resumo.condutas||[]} onSave={texto=>salvarCondutasResumo(leitoSelecionado,identidadeCondutas(leitoSelecionado,setor,resumo),texto)}/>}</div></div></>}/>
+              <RevisoesTextoEvolucao s={resumo} data={hoje} setor={setor}/>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>):null,[navegador,resumo,leitoSelecionado,setor,escalaResumo,somenteLeitura,hoje,problemasAutomaticosResumo])
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
