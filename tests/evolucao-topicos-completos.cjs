@@ -44,3 +44,16 @@ const semHora=docs.montarEvolucaoP6({...s,dvaStopHora:undefined},'2026-11-26','U
 assert.match(semHora,/HORÁRIO NÃO INFORMADO/);assert.doesNotMatch(semHora,/15:40/);
 console.log('OK: ATB/culturas com datas, STOP com nomes/data/hora, suporte respiratório, problemas ativos na ordem e atualização idempotente sem apagar narrativa.');
 
+
+const historico={...s,labHistory:['2026-11-20','2026-11-21','2026-11-22','2026-11-23'].map((date,i)=>({date,text:'HB '+(8+i),values:{hb:String(8+i)}})),atbSim:false,atbPrevSim:false,confirmacoes:{...s.confirmacoes,atb:true,atbPrev:true}}
+const todas=docs.montarEvolucaoP6(historico,'2026-11-26','UTI','',{todosLabs:true})
+assert.equal(todas.find(x=>x.heading==='LABORATÓRIO:').lines.length,4)
+assert.match(todas.find(x=>x.heading==='LABORATÓRIO:').lines[0],/23\/11\/2026/)
+assert.equal(docs.montarEvolucaoP6(historico,'2026-11-26','UTI').find(x=>x.heading==='LABORATÓRIO:').lines.length,2)
+assert.deepEqual(todas.find(x=>x.heading==='ANTIBIÓTICOS ATUAIS:').lines,['- SEM'])
+assert.deepEqual(todas.find(x=>x.heading==='ANTIBIÓTICOS PRÉVIOS:').lines,['- SEM'])
+const completo=resumo.gerarTextoEvolucaoResumo(historico,'2026-11-26','UTI',antigo,false,{todosLabs:true})
+assert.match(completo,/20\/11\/2026/);assert.match(completo,/23\/11\/2026/);assert.match(completo,/# ANTIBIÓTICOS ATUAIS:\n- SEM/);assert.match(completo,/# ANTIBIÓTICOS PRÉVIOS:\n- SEM/);assert.match(completo,/NARRATIVA REVISADA MANUALMENTE/)
+assert.equal(resumo.gerarTextoEvolucaoResumo(historico,'2026-11-26','UTI',completo,false,{todosLabs:true}),completo)
+assert.deepEqual(docs.montarEvolucaoP6({...historico,confirmacoes:{}},'2026-11-26','UTI').find(x=>x.heading==='ANTIBIÓTICOS ATUAIS:').lines,[])
+console.log('OK: histórico integral opcional, ATB ausente confirmado e narrativa preservada.')

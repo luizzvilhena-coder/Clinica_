@@ -32,7 +32,7 @@ export function identificacaoEvolucaoPediatrica(s:LeitoState,data:string):Secao{
  ]}
 }
 
-export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originais:Secao[],prescricao:string[]):Secao[]{
+export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originais:Secao[],prescricao:string[],laboratorioSeparado=false):Secao[]{
  const achar=(titulo:string)=>originais.find(sec=>sec.heading===titulo)?.lines||[]
  const sec=(heading:string,lines:string[]):Secao=>({heading,lines})
  const topico=(titulo:string)=>sec(titulo,achar(titulo))
@@ -48,12 +48,14 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
   sec('HDA:',achar('HDA:').map(l=>l.replace(/^- /,'')))
  ]
  for(const titulo of ['ADMISSÕES:','EVOLUÇÃO:'])if(achar(titulo).length)resultado.push(topico(titulo))
- resultado.push(topico('EXAME FÍSICO:'),sec('EXAMES COMPLEMENTARES:',[
-  ...achar('LABORATÓRIO:'),...achar('EXAMES DE IMAGEM:'),...achar('CULTURAS:')
+ resultado.push(topico('EXAME FÍSICO:'))
+ if(laboratorioSeparado)resultado.push(topico('LABORATÓRIO:'))
+ resultado.push(sec('EXAMES COMPLEMENTARES:',[
+  ...(laboratorioSeparado?[]:achar('LABORATÓRIO:')),...achar('EXAMES DE IMAGEM:'),...achar('CULTURAS:')
  ]),sec('AVALIAÇÕES DE ESPECIALISTAS:',achar('AVALIAÇÃO:')))
  const problemas=(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>'- '+upper([p.nome,p.detalhe].filter(Boolean).join(' — ')))
  if(problemas.length)resultado.push(sec('PROBLEMAS ATIVOS:',problemas))
- for(const titulo of ['ANTIBIÓTICOS PRÉVIOS:','DISPOSITIVOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length)resultado.push(topico(titulo))
+ for(const titulo of ['ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','DISPOSITIVOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length||originais.some(sec=>sec.heading===titulo)&&titulo.startsWith('ANTIBIÓTICOS'))resultado.push(topico(titulo))
  resultado.push(topico('CONDUTA:'))
  return resultado
 }
@@ -67,12 +69,13 @@ export function atualizarIdentificacaoPediatrica(texto:string,s:LeitoState,data:
 }
 
 /** Aplica a estrutura nova sem substituir os blocos que já foram revisados. */
-export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string){
+export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string,laboratorioSeparado=false,atualizarAtbs=true){
  const chave=(titulo:string)=>{
   const n=norm(titulo.split(':')[0])
   if(n==='HIPOTESE DIAGNOSTICA'||n==='DIAGNOSTICO SECUNDARIO')return 'HD'
   if(n==='ANTECEDENTES PESSOAIS')return 'AMP'
   if(n==='ANTECEDENTES FAMILIARES')return 'AMF'
+  if(n==='LABORATORIO'&&laboratorioSeparado)return 'LABORATORIO'
   if(/^(LABORATORIO|EXAMES DE IMAGEM|CULTURAS)$/.test(n))return 'EXAMES COMPLEMENTARES'
   if(/^(AVALIACAO|AVALIACAO DE ESPECIALISTAS|AVALIACOES DE ESPECIALISTAS)$/.test(n))return 'AVALIACOES DE ESPECIALISTAS'
   if(n.startsWith('RECEBE'))return 'RECEBE'
@@ -91,9 +94,12 @@ export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string){
  const saida=secoes.map(sec=>{
   const k=chave(sec.heading),salvos=existentes.get(k)
   existentes.delete(k)
+  if((laboratorioSeparado&&k==='LABORATORIO')||(atualizarAtbs&&/^ANTIBIOTICOS (?:ATUAIS|PREVIOS)$/.test(k)))return textoSecoesPediatricas([sec])
   if(!salvos?.length||!salvos.some(b=>corpo(b).replace(/[-•*\s]/g,'')))return textoSecoesPediatricas([sec])
   if(k==='DIETA')return salvos.join('\n\n')
-  return ['# '+sec.heading,...salvos.map(corpo)].filter(Boolean).join('\n')
+  const laboratorios=new Set(laboratorioSeparado?(secoes.find(x=>x.heading==='LABORATÓRIO:')?.lines||[]).map(norm):[])
+  const corpos=salvos.map(corpo).map(b=>k==='EXAMES COMPLEMENTARES'&&laboratorioSeparado?b.split('\n').filter(l=>!laboratorios.has(norm(l))).join('\n').trim():b)
+  return ['# '+sec.heading,...corpos].filter(Boolean).join('\n')
  })
  return [...saida,...Array.from(existentes.values()).flat()].join('\n\n')
 }

@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {plantaoAtual} from '@/lib/plantao-atual'
-import {montarEvolucaoP6} from './documentos-evolucao-p6'
+import {montarEvolucaoP6,type OpcoesEvolucaoTexto} from './documentos-evolucao-p6'
 import {atualizarCabecalhoEvolucaoMedicaP6} from '@/lib/cabecalho-evolucao-p6'
 import {evolutionText} from './evolucao-plantao'
 import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
@@ -29,10 +29,11 @@ function normalizarEvolucaoColada(valor:string){
 
 // Atualiza os tópicos vindos do prontuário, preservando a narrativa e as
 // demais seções que o médico já revisou.
-export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string){
- const secoes=montarEvolucaoP6(s,data,setor,'')
+export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
+ const secoes=montarEvolucaoP6(s,data,setor,'',opcoes)
  const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/gi,' ').trim().toUpperCase()
  const alvos=new Set(['ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','SEDACAO','DROGAS VASOATIVAS','PARAMETROS VENTILATORIOS','AVALIACAO','PROBLEMAS ATIVOS'])
+ if(opcoes.todosLabs)alvos.add('LABORATORIO')
  const atuais=secoes.filter(sec=>alvos.has(norm(sec.heading)))
  if(!atuais.length)return texto
  const partes=texto.split(/(?=^[ \t]*#[ \t]*[^\r\n]+)/m).filter(Boolean).map(t=>t.trimEnd())
@@ -60,16 +61,16 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
 
 // Only Premium fills an empty clinical narrative, using the former per-bed PDF routine.
 // Existing document sections and manually written narratives are preserved.
-export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean){
+export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
  let atual=texto.trim()
  if(setor==='Pediatria'){
   const documento=/^\s*#\s*(?:ID\s*:|NOME|IDADE|HD\s*:|HDA|EXAME|EVOLU[ÇC][ÃA]O)/im.test(atual)
-  const secoes=montarEvolucaoP6(s,data,setor,documento?'':atual)
-  return documento?aplicarModeloEvolucaoPediatrica(secoes,atual):textoSecoesPediatricas(secoes)
+  const secoes=montarEvolucaoP6(s,data,setor,documento?'':atual,opcoes)
+  return documento?aplicarModeloEvolucaoPediatrica(secoes,atual,opcoes.todosLabs,opcoes.incluirAtbs!==false):textoSecoesPediatricas(secoes)
  }
  const documento=/^\s*#\s*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O)/im.test(atual)
  if(documento){
-   atual=completarTopicosEvolucao(s,data,setor,atual)
+   atual=completarTopicosEvolucao(s,data,setor,atual,opcoes)
    if(!premium)return atual
    const secao=/^([ \t]*#[ \t]*EVOLU[ÇC][ÃA]O[ \t]*:?[ \t]*)(?:\r?\n|$)([\s\S]*?)(?=^\s*#|$(?![\s\S]))/im
    const encontrada=secao.exec(atual)
@@ -80,7 +81,7 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
    return atual+'\n\n# EVOLUÇÃO:\n- '+evolutionText(s,data)
  }
  const narrativa=atual||(premium?evolutionText(s,data):'')
- return montarEvolucaoP6(s,data,setor,narrativa).map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
+ return montarEvolucaoP6(s,data,setor,narrativa,opcoes).map(sec=>[sec.heading?'# '+sec.heading:'',...sec.lines].filter(Boolean).join('\n')).join('\n\n')
 }
 
 export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false}:Props){
@@ -174,11 +175,15 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(pendente.current===null&&aguardandoEspelho.current===null)aplicarTexto(origem)
  },[origem])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
+ const [opcoesGeracao,setOpcoesGeracao]=useState(false)
+ const [todosLabs,setTodosLabs]=useState(false)
+ const [incluirAtbs,setIncluirAtbs]=useState(true)
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
    normalizarAoSair.current=false
    const plantao=plantaoAtual()
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,textoAtual.current,premium),s,plantao.data,setor,numero,plantao.turno,hospital)
+   setOpcoesGeracao(false)
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,textoAtual.current,premium,{todosLabs,incluirAtbs}),s,plantao.data,setor,numero,plantao.turno,hospital)
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null;aplicarTexto(gerado);enviarRascunho(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})
@@ -231,7 +236,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
   }} onChange={e=>{const entrada=e.nativeEvent as InputEvent;if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;editarTexto(e.target.value)}} onBlur={flush}/>
   <div className={'p6-evolucao-botoes p6-evolucao-acoes-principais grid shrink-0 grid-cols-3 gap-1 '+(premium?'md:grid-cols-5':'md:grid-cols-4')} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
-   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
+   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={()=>setOpcoesGeracao(true)}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
@@ -258,6 +263,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   {ia==='gemini'&&<div className="shrink-0"><ExportacaoIaClinica s={dadosIA} abertoInicial/></div>}
   {ia==='chatgpt'&&<div className="shrink-0"><DiscussaoChatgpt s={dadosIA} abertoInicial onSalvar={salvarDiscussao} historico={registro.discussoesIAP6||[]}/></div>}
   </>}
+  {opcoesGeracao&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Opções da evolução em texto" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setOpcoesGeracao(false)}}}><section className="p6-clinical-dialog-panel w-full max-w-lg space-y-3 rounded-lg bg-background p-4"><div className="flex items-center justify-between"><h3 className="font-bold">Gerar evolução em texto</h3><button type="button" className="rounded border px-2" aria-label="Fechar opções" onClick={()=>setOpcoesGeracao(false)}>×</button></div><label className="flex items-center gap-2"><input type="checkbox" checked={todosLabs} onChange={e=>setTodosLabs(e.target.checked)}/>Todos os laboratórios salvos ({s.labHistory?.length||0})</label><p className="text-xs text-muted-foreground">Desmarcado: mantém o padrão dos dois últimos na nova evolução. Ao incluir todos, atualiza o bloco de laboratório.</p><label className="flex items-center gap-2"><input type="checkbox" checked={incluirAtbs} onChange={e=>setIncluirAtbs(e.target.checked)}/>Incluir / atualizar todos os ATBs atuais e prévios</label><p className="text-xs text-muted-foreground">Desmarcado: preserva os ATBs que já estiverem escritos no texto, sem adicionar novos.</p><div className="flex justify-end gap-2"><button type="button" className="rounded border px-3 py-2" onClick={()=>setOpcoesGeracao(false)}>Cancelar</button><button type="button" disabled={somenteLeitura} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={gerarEvolucao}>Gerar evolução</button></div></section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
   {evolucaoDoDia!==null&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Evolução do dia gerada" onClick={()=>setEvolucaoDoDia(null)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEvolucaoDoDia(null)}}}>

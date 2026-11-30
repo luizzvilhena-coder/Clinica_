@@ -7,7 +7,8 @@ import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 import {montarSecoesEvolucaoPediatrica} from '@/lib/evolucao-pediatrica'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
-export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucaoAtual?:string):Sec[]{
+export type OpcoesEvolucaoTexto={todosLabs?:boolean;incluirAtbs?:boolean}
+export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucaoAtual?:string,opcoes:OpcoesEvolucaoTexto={}):Sec[]{
  const x=s as Extra
  const ultima=x.evolucoesEstruturadasP6?.at(-1)
  const exame=x.examesFisicosP6?.at(-1)
@@ -49,8 +50,11 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
   return nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome)
  }))linhasAtb.push([atb.nome,atb.data?'D1: '+fmtDate(atb.data):''].filter(Boolean).join(' | '))
- add('ANTIBIÓTICOS ATUAIS:',...linhasAtb)
- add('ANTIBIÓTICOS PRÉVIOS:',...(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | ')))
+ const linhasPrev=(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | '))
+ if(opcoes.incluirAtbs!==false){
+  add('ANTIBIÓTICOS ATUAIS:',...(linhasAtb.length?linhasAtb:!s.atbSim&&s.confirmacoes?.atb?['SEM']:[]))
+  add('ANTIBIÓTICOS PRÉVIOS:',...(linhasPrev.length?linhasPrev:!s.atbPrevSim&&s.confirmacoes?.atbPrev?['SEM']:[]))
+ }
 
  const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{
   const registros=[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade)
@@ -147,8 +151,9 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  ].filter(Boolean):ultima?.exameFisico?.split(/\r?\n/).filter(value=>value.trim()&&!/^\s*(?:DATA|EXAME FÍSICO)\s*[:—-]?/i.test(value))||[]
  add('EXAME FÍSICO:',...linhasExame)
 
- const labsRecentes=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2)
- const labs= labsRecentes.map(item=>[fmtDate(item.date),item.text||Object.entries(item.values||{}).filter(([,v])=>String(v||'').trim()).map(([key,value])=>key.toUpperCase()+' '+value).join('; ')].filter(Boolean).join(' | '))
+ const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))
+ const labsRecentes=opcoes.todosLabs?labsSalvos:labsSalvos.slice(0,2)
+ const labs= labsRecentes.map(item=>[fmtDate(item.date),item.text||Object.entries(item.values||{}).filter(([,v])=>String(v||'').trim()).map(([key,value])=>key==='outrosExames'&&Array.isArray(value)?value.map(v=>v.nome+' '+v.valor).join('; '):key.toUpperCase()+' '+value).join('; ')].filter(Boolean).join(' | '))
  if(!labsRecentes.length){
   const atual=[
    s.labTexto,s.outrosLabs,s.outrosLaboratorios,
@@ -194,7 +199,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>[item.nome,item.prazo?'SOLICITADA EM '+fmtDate(item.prazo):'',item.detalhe].filter(Boolean).join(' | ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('CONDUTA:',...(s.condutas||[]))
 
- return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,secoes,prescricaoVisualAtual(s).map(item=>item.texto)):secoes
+ return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,secoes,prescricaoVisualAtual(s).map(item=>item.texto),opcoes.todosLabs):secoes
 }
 
 
