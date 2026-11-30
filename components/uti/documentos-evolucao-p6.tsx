@@ -1,7 +1,7 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
-import {nomesAlteracoesLaboratoriaisP6} from '@/lib/nomes-problemas-laboratoriais-p6'
+import {problemasAtivosP6} from '@/lib/problemas-ativos-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {itensLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
@@ -191,15 +191,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>textoAvaliacao(item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data,item.conduta))
  const outrosPareceres=(s.avaliacaoPreviaOutros||[]).filter(item=>item.texto?.trim()).map(item=>textoAvaliacao('',item.data,item.texto))
  add('AVALIAÇÃO:',...new Map([...pareceres,...avaliacoesImportadas,...outrosPareceres].map(t=>[norm(t),t])).values())
- const autoProblemas=computeAutoProblems(s)
- const problemas=[
-  ...PROBLEMAS.filter(p=>isProblemaAtivo(s,p.k,autoProblemas)).map(p=>p.k==='dhel'?'Distúrbio hidroeletrolítico':p.k==='dist_hemato'&&autoProblemas.dist_hemato?'Anemia':p.k==='rass_profundo'?'Sedação profunda':p.k==='dor_bps'?'Dor / desconforto':p.k==='delirium'?'Delirium':p.k==='ira_hd'&&autoProblemas.ira_hd&&!s.probOverride?.ira_hd?'Em hemodiálise':p.label),
-  ...nomesAlteracoesLaboratoriaisP6(s,_setor),
-  ...(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>p.nome),
-  s.outrosSim?s.outrosTxt:''
- ]
- const problemasVistos=new Set<string>()
- add('PROBLEMAS ATIVOS:',...problemas.filter(item=>{const chave=norm(item);if(!chave||problemasVistos.has(chave))return false;problemasVistos.add(chave);return true}))
+ add('PROBLEMAS ATIVOS:',...problemasAtivosP6(s,_setor).map(p=>p.nome))
 
  const pendencias=pendenciasVisiveisP6(s)
  const vistos=new Set<string>()

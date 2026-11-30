@@ -5,6 +5,7 @@ import {aplicarComplementoClinico,lerInfusaoImportada} from './importacao-clinic
 import {lerCulturaImportada,aplicarCulturaImportada} from './culturas-importacao'
 import {reconhecerOrdemBundle,aplicarOrdemBundle} from './importacao-bundle-prescricao'
 import {lerGasometria,atualizarGasometrias} from './gasometria'
+import {problemasAtivosP6,chaveProblemaP6} from './problemas-ativos-p6'
 import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
@@ -163,7 +164,7 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  if(t==='PROBLEMAS ATIVOS'||t==='PENDENCIAS'){
   const [nome,...partes]=v.split(/\s+[—–]\s+|:\s+/),detalhe=partes.join(' — ')
   if(!nome.trim())return no('Informe a descrição.')
-  if(t==='PROBLEMAS ATIVOS'){const lista=s.p6Problemas||[],antigo=lista.find(a=>mesma(a.nome,nome));return ok({...s,p6Problemas:antigo?lista.map(a=>a.id===antigo.id?{...a,detalhe,status:'Ativo'}:a):[...lista,{id:id(),nome,detalhe,status:'Ativo'}]},nome+' → Problemas ativos')}
+  if(t==='PROBLEMAS ATIVOS'){const lista=s.p6Problemas||[],antigo=lista.find(a=>mesma(a.nome,nome));if(!antigo&&problemasAtivosP6(s,setor).some(p=>chaveProblemaP6(p.nome)===chaveProblemaP6(nome)))return ok(s,nome+' → Problemas ativos (já registrado)');return ok({...s,p6Problemas:antigo?lista.map(a=>a.id===antigo.id?{...a,detalhe,status:'Ativo'}:a):[...lista,{id:id(),nome,detalhe,status:'Ativo'}]},nome+' → Problemas ativos')}
   const lista=s.p6Pendencias||[],antigo=lista.find(a=>mesma(a.nome,nome));return ok({...s,p6Pendencias:antigo?lista.map(a=>a.id===antigo.id?{...a,detalhe}:a):[...lista,{id:id(),nome,detalhe,prazo:'',status:'Pendente'}]},nome+' → Pendências')
  }
  if(t==='ADMISSOES'){

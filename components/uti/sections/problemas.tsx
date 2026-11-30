@@ -1,3 +1,4 @@
+import {problemasAtivosP6,marcarProblemaManejadoP6,problemaManualAtivoP6} from '@/lib/problemas-ativos-p6'
 import {PendenciaTexto} from '../pendencia-texto'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
@@ -265,7 +266,7 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
 
 
 
-export function Problemas({ s, set, update, hoje }: SectionProps) {
+export function Problemas({ s, set, update, hoje, setor='UTI' }: SectionProps&{setor?:string}) {
   const [catalogoProblemas,setCatalogoProblemas]=useState(false)
   const [novoProblema,setNovoProblema]=useState('')
 
@@ -285,9 +286,9 @@ export function Problemas({ s, set, update, hoje }: SectionProps) {
     <Section index={7} title="Problemas Ativos">
       {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
       <div className="rounded border p-2 space-y-2 text-sm">
-        <p className="text-muted-foreground">Problemas confirmados em destaque; os demais ficam no catálogo.</p>
+        <p className="text-muted-foreground">Problemas ativos · mesma lista do resumo e da evolução. Marque os manejados.</p><div className="space-y-1">{problemasAtivosP6(s,setor).map(item=><label key={item.chave} className="flex items-start gap-2 rounded border px-2 py-1"><input type="checkbox" checked={item.manejado} onChange={e=>{const valor=e.target.checked;update(st=>marcarProblemaManejadoP6(st,item,valor))}}/><span className={item.manejado?'line-through opacity-60':''}>{item.nome}</span></label>)}</div>
         <div className="p6-problemas-adicionar grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="min-h-14 rounded-md bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button><button type="button" className="min-h-14 rounded-md border border-primary/40 px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button></div>
-        {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:p.status==='Ativo'?'Resolvido':'Ativo'}:x)})}>{p.status==='Ativo'?'Marcar resolvido':'Reativar'}</button><button type="button" aria-label={`Excluir problema ${p.nome}`} className="ml-2 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>update(atual=>({...atual,p6Problemas:(atual.p6Problemas||[]).filter(item=>item.id!==p.id)}))}>Excluir</button></div></details>)}
+        {(s.p6Problemas||[]).map(p=><details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{p.nome} · {p.status}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:problemaManualAtivoP6(p.status)?'Resolvido':'Ativo'}:x)})}>{problemaManualAtivoP6(p.status)?'Marcar resolvido':'Reativar'}</button><button type="button" aria-label={`Excluir problema ${p.nome}`} className="ml-2 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>update(atual=>({...atual,p6Problemas:(atual.p6Problemas||[]).filter(item=>item.id!==p.id)}))}>Excluir</button></div></details>)}
       </div>
       <ul className="grid grid-cols-2 gap-1.5 items-start [&>li]:min-w-0 [&_label]:text-sm [&_label]:leading-snug">
         {PROBLEMAS.map((p) => {
