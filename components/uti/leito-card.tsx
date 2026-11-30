@@ -708,6 +708,20 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return false
   },[numero,sincronizarLeito,setor,somenteLeitura])
   useEffect(()=>{
+    const preencher=(ev:Event)=>{
+      const d=(ev as CustomEvent<{numero:number;setor:string;identidade:string;campos:Pick<LeitoState,'peso'|'idade'|'sexo'>;concluir:(ok:boolean)=>void}>).detail
+      if(!d||d.numero!==numero||d.setor!==setor)return
+      const {campos,identidade}=d
+      if(somenteLeitura||limpandoRef.current||identidade!==identidadeCondutas(numero,setor,stateRef.current)||!campos||!/^\d+(?:[.,]\d+)?$/.test(campos.peso)||!/^\d+$/.test(campos.idade)||!(Number(campos.peso.replace(',','.'))>0)||!(Number(campos.idade)>=18&&Number(campos.idade)<140)||!['Masculino','Feminino'].includes(campos.sexo)){d.concluir(false);return}
+      update(st=>({...st,peso:campos.peso,idade:campos.idade,sexo:campos.sexo}))
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+      void confirmarSalvamento(st=>identidadeCondutas(numero,setor,st)===identidade&&st.peso===campos.peso&&st.idade===campos.idade&&st.sexo===campos.sexo).then(d.concluir).catch(()=>d.concluir(false))
+    }
+    window.addEventListener('uti:preencher-clearance',preencher)
+    return()=>window.removeEventListener('uti:preencher-clearance',preencher)
+  },[numero,setor,somenteLeitura,update,confirmarSalvamento])
+
+  useEffect(()=>{
     const publicarRascunho=()=>{
       if(!rascunhoIsoladoRef.current)return
       rascunhoIsoladoRef.current=false
