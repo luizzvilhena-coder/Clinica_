@@ -1,4 +1,4 @@
-import {prescricaoVisualAtual,type LeitoState,type PrescricaoVisualItem} from './uti'
+import {prescricaoVisualAtual,nomeProfilaxiaAtual,type LeitoState,type PrescricaoVisualItem} from './uti'
 import {itemPrescricaoSOS,ordenarPrescricaoSOS} from './prescricao-padrao'
 import {seccionarPrescricao,unidadeApresentacao} from './seccionar-prescricao'
 
@@ -14,7 +14,8 @@ const limparPrefixo=(v:string)=>v.replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'').repla
 export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualItem){
  const base=limparPrefixo(item.texto)
  const lida=seccionarPrescricao(base)
- if(itemPrescricaoSOS(item,s)||lida.marcadores.sos)return ''
+ const profilaxiaAuto=!!item.sourceText&&((s.lamgSim&&!!s.lamgTxt?.trim()&&item.sourceText===nomeProfilaxiaAtual(s.lamgTxt,'lamg'))||(s.tevSim&&!!s.tevTxt?.trim()&&item.sourceText===nomeProfilaxiaAtual(s.tevTxt,'tev')))
+ if((!profilaxiaAuto&&itemPrescricaoSOS(item,s))||lida.marcadores.sos)return ''
  if(/^HIDRATA[ÇC][AÃ]O\b/i.test(base))return base.replace(/^HIDRATA[ÇC][AÃ]O\s*(?:VENOSA|EV|ORAL\s*\/\s*GAVAGEM|ORAL|POR GAVAGEM)?\s*:\s*/i,'').replace(/,?\s*INFUNDIR EM 24H\s*$/i,'').toLocaleUpperCase('pt-BR')
  if(/^DIETA\b|^HEMODI[ÁA]LISE\b/i.test(base))return base.toLocaleUpperCase('pt-BR')
  const salvo=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]

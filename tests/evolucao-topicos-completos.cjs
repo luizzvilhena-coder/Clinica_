@@ -55,5 +55,8 @@ assert.deepEqual(todas.find(x=>x.heading==='ANTIBIÓTICOS PRÉVIOS:').lines,['- 
 const completo=resumo.gerarTextoEvolucaoResumo(historico,'2026-11-26','UTI',antigo,false,{todosLabs:true})
 assert.match(completo,/20\/11\/2026/);assert.match(completo,/23\/11\/2026/);assert.match(completo,/# ANTIBIÓTICOS ATUAIS:\n- SEM/);assert.match(completo,/# ANTIBIÓTICOS PRÉVIOS:\n- SEM/);assert.match(completo,/NARRATIVA REVISADA MANUALMENTE/)
 assert.equal(resumo.gerarTextoEvolucaoResumo(historico,'2026-11-26','UTI',completo,false,{todosLabs:true}),completo)
-assert.deepEqual(docs.montarEvolucaoP6({...historico,confirmacoes:{}},'2026-11-26','UTI').find(x=>x.heading==='ANTIBIÓTICOS ATUAIS:').lines,[])
+assert.deepEqual(docs.montarEvolucaoP6({...historico,confirmacoes:{}},'2026-11-26','UTI').find(x=>x.heading==='ANTIBIÓTICOS ATUAIS:').lines,['- SEM'])
 console.log('OK: histórico integral opcional, ATB ausente confirmado e narrativa preservada.')
+
+const semConfirmacao={...historico,confirmacoes:{}}
+for(const premium of [true,false]){const texto=resumo.gerarTextoEvolucaoResumo(semConfirmacao,'2026-11-26','Enfermaria','# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# ANTIBIÓTICO ATUAL:\n\n# ANTIBIÓTICOS PRÉVIOS:\n\n# EVOLUÇÃO:\n- REVISADA',premium);assert.match(texto,/# ANTIBIÓTICOS ATUAIS:\n- SEM\n/);assert.match(texto,/# ANTIBIÓTICOS PRÉVIOS:\n- SEM/);assert.doesNotMatch(texto,/# ANTIBIÓTICO ATUAL:/);assert.match(texto,/REVISADA/)}

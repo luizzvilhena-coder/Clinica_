@@ -927,7 +927,12 @@ export function atualizarLamgPrescricao(s:LeitoState,lamgSim:boolean,lamgTxt=s.l
  const nome=nomeProfilaxiaAtual(lamgTxt,'lamg')
  const selecionado=NOMES_PROFILAXIA_P6.lamg.includes(nome as typeof NOMES_PROFILAXIA_P6.lamg[number])
  const prescOcultos=lamgSim&&selecionado?(s.prescOcultos||[]).filter(v=>!prescricaoItemOculto(nome,[v])&&nomeProfilaxiaAtual(v,'lamg')!==nome):s.prescOcultos
- return {...s,lamgSim,lamgTxt,prescOcultos}
+ const prescEditados={...s.prescEditados},prescEditadosMarcadores={...s.prescEditadosMarcadores}
+ if(lamgSim&&selecionado){
+  if(typeof prescEditados[nome]==='string'&&!prescEditados[nome].trim())delete prescEditados[nome]
+  if(prescEditadosMarcadores[nome]?.sos||prescEditadosMarcadores[nome]?.acm)prescEditadosMarcadores[nome]={...prescEditadosMarcadores[nome],sos:false,acm:false}
+ }
+ return {...s,lamgSim,lamgTxt,prescOcultos,prescEditados,prescEditadosMarcadores}
 }
 
 export function totalPeriodico24hP6(volume:string,intervaloMin:string):string{

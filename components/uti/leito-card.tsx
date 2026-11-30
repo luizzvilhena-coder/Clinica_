@@ -661,6 +661,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     dirtyRef.current=true
     editSeqRef.current++
     setSyncStatus('pendente')
+    if(anterior.lamgSim!==atualizado.lamgSim||anterior.lamgTxt!==atualizado.lamgTxt||anterior.tevSim!==atualizado.tevSim||anterior.tevTxt!==atualizado.tevTxt||anterior.atbSim!==atualizado.atbSim||anterior.atbPrevSim!==atualizado.atbPrevSim||anterior.atbs!==atualizado.atbs||anterior.atbsPrev!==atualizado.atbsPrev||anterior.prescOcultos!==atualizado.prescOcultos){
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:atualizado}}))
+    }
   }, [numero,setor,somenteLeitura])
   const adicionarJustificativa = useCallback((registro: JustificativaSaps3)=>{
     update(dados=>({...dados,saps3Justificativas:[...(dados.saps3Justificativas||[]),registro]}))

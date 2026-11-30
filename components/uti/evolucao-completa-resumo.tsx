@@ -39,7 +39,7 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
  const partes=texto.split(/(?=^[ \t]*#[ \t]*[^\r\n]+)/m).filter(Boolean).map(t=>t.trimEnd())
  const chave=(bloco:string)=>{
   const nome=norm(bloco.match(/^[ \t]*#[ \t]*([^\r\n]+)/)?.[1]||'')
-  return ['AVALIACOES DE ESPECIALISTAS','AVALIACAO DE ESPECIALISTAS'].includes(nome)?'AVALIACAO':nome
+  return ['AVALIACOES DE ESPECIALISTAS','AVALIACAO DE ESPECIALISTAS'].includes(nome)?'AVALIACAO':/^ANTIBIOTICO(?:S)? ATUA(?:L|IS)$/.test(nome)?'ANTIBIOTICOS ATUAIS':/^ANTIBIOTICO(?:S)? PREVIO(?:S)?$/.test(nome)?'ANTIBIOTICOS PREVIOS':nome
  }
  for(const sec of atuais){
   const nome=norm(sec.heading)
@@ -183,7 +183,9 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    normalizarAoSair.current=false
    const plantao=plantaoAtual()
    setOpcoesGeracao(false)
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,textoAtual.current,premium,{todosLabs,incluirAtbs}),s,plantao.data,setor,numero,plantao.turno,hospital)
+   let dadosAtuais=s
+   window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidadeCondutas(numero,setor,s))dadosAtuais=dados}}}))
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(dadosAtuais,plantao.data,setor,textoAtual.current,premium,{todosLabs,incluirAtbs}),dadosAtuais,plantao.data,setor,numero,plantao.turno,hospital)
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null;aplicarTexto(gerado);enviarRascunho(gerado)
    void navigator.clipboard?.writeText(gerado).catch(()=>{})

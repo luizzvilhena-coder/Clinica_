@@ -52,8 +52,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  }))linhasAtb.push([atb.nome,atb.data?'D1: '+fmtDate(atb.data):''].filter(Boolean).join(' | '))
  const linhasPrev=(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | '))
  if(opcoes.incluirAtbs!==false){
-  add('ANTIBIÓTICOS ATUAIS:',...(linhasAtb.length?linhasAtb:!s.atbSim&&s.confirmacoes?.atb?['SEM']:[]))
-  add('ANTIBIÓTICOS PRÉVIOS:',...(linhasPrev.length?linhasPrev:!s.atbPrevSim&&s.confirmacoes?.atbPrev?['SEM']:[]))
+  add('ANTIBIÓTICOS ATUAIS:',...(linhasAtb.length?linhasAtb:s.atbSim===false?['SEM']:[]))
+  add('ANTIBIÓTICOS PRÉVIOS:',...(linhasPrev.length?linhasPrev:s.atbPrevSim===false?['SEM']:[]))
  }
 
  const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{

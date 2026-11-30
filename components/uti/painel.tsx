@@ -719,14 +719,14 @@ export function Painel({ setor }: { setor: string }) {
   }, [navegador, evolucaoMobile, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
   useEffect(()=>{
     const onState=(e:Event)=>{
-      const d=(e as CustomEvent<{numero:number;dados:LeitoState;salvoEm?:number|null}>).detail
-      if(!d?.numero||!d.dados)return
+      const d=(e as CustomEvent<{numero:number;setor?:string;dados:LeitoState;salvoEm?:number|null}>).detail
+      if(!d?.numero||!d.dados||(d.setor&&d.setor!==setor))return
       const revisao=++revisaoLocalRef.current
       revisaoLeitoRef.current[d.numero]=revisao
       condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]}
+      filaResumoRef.current[d.numero]={dados:d.dados,salvoEm:d.salvoEm??filaResumoRef.current[d.numero]?.salvoEm}
       if(navegador){
         // Guardar os dados recentes sem reconstruir os dez prontuários.
-        filaResumoRef.current[d.numero]={dados:d.dados,salvoEm:d.salvoEm}
         if(d.numero===leitoSelecionadoRef.current){
           const campo=document.activeElement
           const digitandoEvolucao=campo instanceof HTMLTextAreaElement && campo.dataset.p6DigitacaoEvolucao==='true' && campo.dataset.p6EvolucaoLeito===String(d.numero) && campo.dataset.p6EvolucaoSetor===setor
@@ -1074,7 +1074,8 @@ export function Painel({ setor }: { setor: string }) {
   }
 
   const dadosLeito = (n:number) => {
-    const dados=filaResumoRef.current[n]?.dados??estadosLeitos[n]??loadLeito(n,setor)?.data??null
+    let dados=filaResumoRef.current[n]?.dados??estadosLeitos[n]??loadLeito(n,setor)?.data??null
+    window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero:n,setor,receber:(atual:LeitoState)=>{dados=atual}}}))
     const copia=condutasResumoRef.current[n]
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
   }
@@ -1424,7 +1425,7 @@ export function Painel({ setor }: { setor: string }) {
                   </div>
                 </div><div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar pendências ativas no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'13',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button><b className="text-[10px] lg:text-sm uppercase text-primary">Pendências ativas</b><div className="mt-1 text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(()=>{const p=pendenciasVisiveisP6(resumo).map(x=>[x.nome,x.detalhe].filter(Boolean).join(' — '));return p.length?p.join(' • '):'Sem pendências ativas'})()}</div></div>{setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar prescrição no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'10',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button>
                   <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 text-[10px] lg:text-sm"><b className="uppercase text-primary">Prescrição — resumo</b>{ultimaDataPrescricaoResumoLeitosP6(resumo)&&<span data-p6-resumo-data="prescricao" className="font-bold text-black dark:text-white">{ultimaDataPrescricaoResumoLeitosP6(resumo)}</span>}</div>
-                  {(()=>{const itens=resumoPrescricaoLeitos(resumo);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
+                  {resumo.lamgSim&&!resumo.lamgTxt?.trim()&&<p className="mt-1 text-[10px] lg:text-sm text-amber-700 dark:text-amber-300">LAMG em uso — selecione o medicamento em Profilaxias.</p>}{(()=>{const itens=resumoPrescricaoLeitos(resumo);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((item,i)=><li key={i}>{item.curto}{identificarAtbRenal(item.texto)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(item.texto)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
                 </div>}<div className="p6-resumo-card p6-resumo-condutas-pc rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar condutas no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'14',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas</b><div className="mt-1 whitespace-pre-wrap break-words text-[10px] lg:text-sm leading-[1.35] lg:leading-relaxed">{(resumo.condutas||[]).filter(v=>v.trim()).join('\n')||'Sem condutas registradas'}</div></div></>}/>

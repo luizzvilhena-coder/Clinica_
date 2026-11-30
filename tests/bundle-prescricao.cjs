@@ -96,3 +96,8 @@ assert.equal(prescricaoVisualAtual(atualizarLamgPrescricao(lamg,false)).filter(x
 assert.equal(prescricaoVisualAtual(atualizarLamgPrescricao(createLeito(),true,'')).filter(x=>/OMEPRAZOL|PANTOPRAZOL|FAMOTIDINA/i.test(x.texto)).length,0)
 assert.equal(prescricaoVisualAtual({...lamg,prescManual:['Omeprazol 20 mg VO','']}).filter(x=>/OMEPRAZOL/i.test(x.texto)).length,1)
 console.log('OK: seleção explícita da LAMG, reinclusão e ausência de duplicidade.')
+
+let lamgAntiga={...createLeito(),lamgSim:true,lamgTxt:'Omeprazol',prescEditados:{Omeprazol:''},prescEditadosMarcadores:{Omeprazol:{sos:true,acm:false}}}
+lamgAntiga=atualizarLamgPrescricao(lamgAntiga,true)
+assert.equal(prescricaoVisualAtual(lamgAntiga).find(x=>x.sourceText==='Omeprazol').texto,'OMEPRAZOL')
+assert.equal(lamgAntiga.prescEditadosMarcadores.Omeprazol.sos,false)
