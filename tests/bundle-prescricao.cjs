@@ -84,3 +84,15 @@ assert.equal(calculos.prescricaoAuto(ev).some(x=>x.includes('500 mL')&&x.include
 assert.equal(calculos.prescricaoAuto(ev).some(x=>x.includes('ml/24h')),false)
 
 console.log('OK: dieta, água livre, SF BIC, ATB sem repetição e admissão com prescrição explícita')
+
+const {atualizarLamgPrescricao,removerItemPrescricao}=calculos
+let lamg=atualizarLamgPrescricao(createLeito(),true,'Omeprazol')
+assert.equal(prescricaoVisualAtual(lamg).filter(x=>/OMEPRAZOL/i.test(x.texto)).length,1)
+lamg=removerItemPrescricao(lamg,prescricaoVisualAtual(lamg).find(x=>/OMEPRAZOL/i.test(x.texto)))
+assert.equal(prescricaoVisualAtual(lamg).filter(x=>/OMEPRAZOL/i.test(x.texto)).length,0)
+lamg=atualizarLamgPrescricao(lamg,true,'Omeprazol')
+assert.equal(prescricaoVisualAtual(lamg).filter(x=>/OMEPRAZOL/i.test(x.texto)).length,1)
+assert.equal(prescricaoVisualAtual(atualizarLamgPrescricao(lamg,false)).filter(x=>/OMEPRAZOL/i.test(x.texto)).length,0)
+assert.equal(prescricaoVisualAtual(atualizarLamgPrescricao(createLeito(),true,'')).filter(x=>/OMEPRAZOL|PANTOPRAZOL|FAMOTIDINA/i.test(x.texto)).length,0)
+assert.equal(prescricaoVisualAtual({...lamg,prescManual:['Omeprazol 20 mg VO','']}).filter(x=>/OMEPRAZOL/i.test(x.texto)).length,1)
+console.log('OK: seleção explícita da LAMG, reinclusão e ausência de duplicidade.')

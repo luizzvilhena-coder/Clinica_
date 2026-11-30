@@ -921,6 +921,15 @@ export function nomeProfilaxiaAtual(valor:string,tipo:'tev'|'lamg'){
  return limpo.split(/\s+[—–-]\s+/)[0].replace(/\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ui|g)\b.*$/i,'').trim()
 }
 
+/** A seleção explícita no tópico clínico pode reativar um protetor
+ * anteriormente retirado da prescrição. Não inventa medicamento ou dose. */
+export function atualizarLamgPrescricao(s:LeitoState,lamgSim:boolean,lamgTxt=s.lamgTxt):LeitoState{
+ const nome=nomeProfilaxiaAtual(lamgTxt,'lamg')
+ const selecionado=NOMES_PROFILAXIA_P6.lamg.includes(nome as typeof NOMES_PROFILAXIA_P6.lamg[number])
+ const prescOcultos=lamgSim&&selecionado?(s.prescOcultos||[]).filter(v=>!prescricaoItemOculto(nome,[v])&&nomeProfilaxiaAtual(v,'lamg')!==nome):s.prescOcultos
+ return {...s,lamgSim,lamgTxt,prescOcultos}
+}
+
 export function totalPeriodico24hP6(volume:string,intervaloMin:string):string{
  const ml=Number(volume.replace(',','.')),min=Number(intervaloMin.replace(',','.'))
  if(!volume.trim()||!intervaloMin.trim()||!Number.isFinite(ml)||!Number.isFinite(min)||ml<=0||min<=0||min>1440)return ''

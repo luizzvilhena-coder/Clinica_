@@ -3047,3 +3047,7 @@ html body .p6-o2-tres-controles .p6-field-label{overflow-wrap:anywhere;font-size
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel,.p6-editor-card-resumo)
  :is(.p6-dva-drug-button,.p6-sedo-drug-button) {font-size:calc(.9016rem * var(--p6-fator-fonte,1))!important;}
 }
+
+/* Condutas volta como card do resumo somente no layout de computador. */
+.p6-resumo-popup .p6-resumo-condutas-pc{display:none!important}
+@media (min-width:768px) and (pointer:fine){.p6-resumo-popup .p6-resumo-condutas-pc{display:block!important}}
