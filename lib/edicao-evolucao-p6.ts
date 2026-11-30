@@ -6,7 +6,7 @@ export type AlteracoesTextoEvolucaoP6=Record<string,string>
 const chave=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
 const aliases:Record<string,string>={'CONDUTAS':'CONDUTA','PLANO DE CONDUTA':'CONDUTA','PARECERES':'AVALIACAO','AVALIACOES DE ESPECIALISTAS':'AVALIACAO','AVALIACAO DE ESPECIALISTAS':'AVALIACAO','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','LAB':'LABORATORIO','EXAMES LABORATORIAIS':'LABORATORIO'}
 const nome=(titulo:string)=>{const n=chave(titulo.split(':')[0]);return n.startsWith('RECEBE (')?'RECEBE':aliases[n]||n}
-const topicos=new Set(['EVOLUCAO MEDICA','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES'])
+const topicos=new Set(['EVOLUCAO MEDICA','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO'])
 const limpar=(v:string)=>v.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim().replace(/^[-•*][ \t]*/, '')).filter(Boolean).join('\n')
 const igual=(a:string,b:string)=>chave(limpar(a))===chave(limpar(b))
 function blocos(texto:string){
@@ -63,7 +63,6 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   // Never infer or silently change structured clinical values or medication
   // orders from free text. Retain the physician's exact revised document block.
   // The next structured edit supersedes it.
-  if(setor==='Enfermaria'&&['CULTURAS','SEDACAO','DROGAS VASOATIVAS'].includes(k))continue
   revisoes[k]={texto:v,fonte:fonteTopico(s,k,secoes)}
  }
  next.revisoesTextoEvolucaoP6=Object.keys(revisoes).length?revisoes:undefined

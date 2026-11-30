@@ -1,4 +1,5 @@
 import type {LeitoState} from './uti'
+import {filtrarSecoesEvolucaoP6} from './configuracao-evolucao-p6'
 import {pesoCaloricoPediatrico,formatarPcalPediatrico} from './peso-calorico-pediatria'
 
 type Secao={heading:string;lines:string[]}
@@ -32,7 +33,7 @@ export function identificacaoEvolucaoPediatrica(s:LeitoState,data:string):Secao{
  ]}
 }
 
-export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originais:Secao[],prescricao:string[],laboratorioSeparado=false):Secao[]{
+export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originais:Secao[],prescricao:string[],laboratorioSeparado=false,excluidos:string[]=[]):Secao[]{
  const achar=(titulo:string)=>originais.find(sec=>sec.heading===titulo)?.lines||[]
  const sec=(heading:string,lines:string[]):Secao=>({heading,lines})
  const topico=(titulo:string)=>sec(titulo,achar(titulo))
@@ -44,7 +45,7 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
  const resultado:Secao[]=[identificacaoEvolucaoPediatrica(s,data),sec('HD:',[...achar('HIPÓTESE DIAGNÓSTICA:'),...achar('DIAGNÓSTICO SECUNDÁRIO:')]),
   sec('AMP:',unicas(pessoais).map(l=>'- '+l)),sec('AMF:',linhas(h?.familiares||'').map(l=>'- '+l)),
   sec('DIETA: '+upper([s.dietaVia,s.dietaTipo,s.dietaVazao?s.dietaVazao+' ML/H':''].filter(Boolean).join(' — ')),[]),
-  sec('RECEBE (HPSM-MP SALA VERMELHA PEDIÁTRICA):',unicas(prescricao.filter(p=>!/^DIETA\b/i.test(p.trim())).map(upper)).map(l=>'- '+l)),topico('DISPOSITIVOS:'),
+  sec('RECEBE (HPSM-MP SALA VERMELHA PEDIÁTRICA):',originais.some(sec=>sec.heading==='PRESCRIÇÃO:')?achar('PRESCRIÇÃO:'):[]),topico('DISPOSITIVOS:'),
   sec('HDA:',achar('HDA:').map(l=>l.replace(/^- /,'')))
  ]
  for(const titulo of ['ADMISSÕES:','EVOLUÇÃO:'])if(titulo==='EVOLUÇÃO:'||achar(titulo).length)resultado.push(topico(titulo))
@@ -56,8 +57,9 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
  const problemas=(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>'- '+upper([p.nome,p.detalhe].filter(Boolean).join(' — ')))
  if(problemas.length)resultado.push(sec('PROBLEMAS ATIVOS:',problemas))
  for(const titulo of ['ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','DISPOSITIVOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length||originais.some(sec=>sec.heading===titulo)&&titulo.startsWith('ANTIBIÓTICOS'))resultado.push(topico(titulo))
+ for(const titulo of ['HIDRATAÇÃO:','RECONCILIAÇÃO MEDICAMENTOSA:','PROFILAXIAS:','PARÂMETROS VENTILATÓRIOS:','AVALIAÇÃO NEUROLÓGICA:','HEMODIÁLISE:','SINAIS VITAIS:','DIURESE E BALANÇO HÍDRICO:','EVACUAÇÃO:','GASOMETRIA:','METAS:'])if(originais.some(sec=>sec.heading===titulo))resultado.push(topico(titulo))
  resultado.push(topico('CONDUTA:'))
- return resultado
+ return filtrarSecoesEvolucaoP6(resultado,excluidos)
 }
 
 export function textoSecoesPediatricas(secoes:Secao[]){return secoes.map(sec=>['# '+sec.heading,...sec.lines].join('\n')).join('\n\n')}

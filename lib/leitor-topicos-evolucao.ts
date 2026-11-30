@@ -18,7 +18,7 @@ export function sugestoesTopicosP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]*)$/.exec(linha)
  if(!m)return []
  const q=norm(m[1])
- return TOPICOS_EVOLUCAO_P6.filter(([t,a])=>(setor!=='Enfermaria'||!['CULTURAS','SEDACAO','DROGAS VASOATIVAS'].includes(norm(t)))&&(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
+ return TOPICOS_EVOLUCAO_P6.filter(([t,a])=>(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
 }
 export function contextoLinhaP6(texto:string,pos:number){
  const inicio=texto.lastIndexOf('\n',pos-1)+1,fim=texto.indexOf('\n',pos),final=fim<0?texto.length:fim
@@ -48,7 +48,6 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  const v=['LABORATORIO','GASOMETRIA','CULTURAS','AVALIACAO DE ESPECIALISTAS','EXAMES DE IMAGEM','ADMISSOES','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','DISPOSITIVOS','DISPOSITIVOS PREVIOS'].includes(t)?original.replace(/\b(\d{1,2})\s+(?:de|do)\s+(\d{1,2})(?:\s+(?:de|do)\s+(\d{4}|\d{2}))?\b/gi,(_,dia,mes,ano)=>dia+'/'+mes+(ano?'/'+ano:'')):original
  const n=norm(v)
  if(!v||v.startsWith('#'))return no('Escreva uma linha de conteúdo.')
- if(setor==='Enfermaria'&&['CULTURAS','SEDACAO','DROGAS VASOATIVAS'].includes(t))return no('Tópico omitido na evolução da Enfermaria.')
  try{
  if(t==='AVALIACAO DE ESPECIALISTAS'||t==='EXAMES DE IMAGEM'){
   const x=datado(v,hoje);if(!x)return no('Use nome do especialista/exame DD/MM: descrição.')

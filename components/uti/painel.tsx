@@ -383,6 +383,8 @@ export function Painel({ setor }: { setor: string }) {
   }
   const [antibioticoRenalSelecionado,setAntibioticoRenalSelecionado]=useState<string|null>(null)
   const [dividirEvolucao,setDividirEvolucao]=useState(true)
+  const [resumoTelaMobile,setResumoTelaMobile]=useState(false)
+  useEffect(()=>{const media=window.matchMedia('(max-width:767px)');const atualizar=()=>setResumoTelaMobile(media.matches);atualizar();media.addEventListener('change',atualizar);return()=>media.removeEventListener('change',atualizar)},[])
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
   useEffect(()=>{if(!navegador)setPendenciasAberto(false)},[navegador])
   const [opcoesAbertas,setOpcoesAbertas]=useState(false)
@@ -1703,22 +1705,22 @@ export function Painel({ setor }: { setor: string }) {
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()} onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao}>
             
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={escalaResumo} onZoom={setEscalaResumo} padrao={padraoResumo} zoomSeparado={dividirEvolucao} acoes={usaBundleUti(setor)&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={fecharNavegador} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
-            <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+(dividirEvolucao?'p6-resumo-com-evolucao':'')}>
+            <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+(dividirEvolucao&&!resumoTelaMobile?'p6-resumo-com-evolucao':'')}>
             <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {dividirEvolucao&&<div className="p6-resumo-zoom-separado hidden md:flex"><ControleZoom valor={escalaResumo} onChange={setEscalaResumo} padrao={padraoResumo} rotulo="Zoom do resumo" emLinha/></div>}
             {conteudoResumoEstavel}
             </div>
 
-          {!evolucaoMobile&&leitoSelecionado&&resumo&&<div className="p6-evolucao-atalho-restaurado" style={{zoom:escala/100}}><button type="button" onClick={()=>{if(window.matchMedia('(max-width:639px)').matches)setEvolucaoMobile(true);else setDividirEvolucao(true)}}>Ver evolução completa →</button><button type="button" aria-label="Fechar resumo do leito" onClick={fecharNavegador}>×</button></div>}
-          {!evolucaoMobile&&<NavegacaoResumos area="resumo" escala={escala} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}
+          {!evolucaoMobile&&!resumoTelaMobile&&!dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-evolucao-atalho-restaurado flex shrink-0 items-center gap-1 py-1"><button type="button" className="flex-1 rounded border border-primary/40 px-2 py-1 text-primary font-semibold" onClick={()=>setDividirEvolucao(true)}>Ver evolução completa →</button></div>}
+          {!evolucaoMobile&&<NavegacaoResumos area="resumo" onEvolucao={resumoTelaMobile&&leitoSelecionado&&resumo?()=>setEvolucaoMobile(true):undefined} escala={escala} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}
             </div>
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
              
 
             </div>,document.body)}
-            {dividirEvolucao&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
+            {dividirEvolucao&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
             </div>
 
 
