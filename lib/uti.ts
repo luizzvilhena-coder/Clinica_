@@ -221,6 +221,7 @@ export type LeitoState = {
   nomeMae?: string
   cartaoSus?: string
   phmP6?: {pacienteChave:string;campos:Record<string,string>}
+  hemopaRev3P6?: {pacienteChave:string;campos:Record<string,string>}
   prontuario: string
   dataNascimento: string
   admissaoHospital?: string

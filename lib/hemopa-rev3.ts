@@ -1,0 +1,182 @@
+// Reconstituição vetorial do formulário enviado: DITEC-RGT-003 rev.3.
+// Não contém nenhum dado, assinatura ou marcação do documento preenchido.
+export const HEMOPA_W=594.96, HEMOPA_H=842.04
+export const HEMOPA_LOGO='/modelos/hemopa-rev3-cabecalho.jpg'
+type Texto={x:number;y:number;size:number;width:number;bold:boolean;text:string}
+const textos=(s:string):Texto[]=>s.trim().split('\n').map(l=>{const [x,y,size,width,weight,...rest]=l.split('|');return {x:+x,y:+y,size:+size,width:+width,bold:weight==='b',text:rest.join('|')}})
+export const HEMOPA_TEXTOS=[
+textos(String.raw`
+28|83.7|10|152|b|IDENTIFICAÇÃO DO PACIENTE
+29.6|96|10|538|n|Paciente (Nome completo): __________________________________________________________________________
+28|113.4|10|539|n|Nome da Mãe: ____________________________________________________________________________________
+28|130.6|10|307|n|Data de Nascimento: ______/______/______ Sexo: ____________
+344|130.6|10|89|n|Peso: ___________
+450.1|130.6|9.5|109|n|Raça: _______________
+28|147.9|10|540|n|Hospital: _________________________________________________________________________________________
+28|165.1|10|200|n|Registro Hosp: _______________________
+240|165.1|10|191|n|Enfermaria. ________________________
+441.1|165.1|10|125|n|Leito: _________________
+28|182.3|10|461|n|CNS/SUS.:_________________________________ ( ) Nº Plano de Saúde:____________________ (
+497|182.3|10|51|n|) Particular
+28|199.6|10|528|n|Antecedentes de Transfusão ( ) Não ( ) Sim Período: ______________ Local: ________________________________
+28|216.9|10|533|n|Hematócrito(Ht)________Hemoglobina(Hb):_______ Contagem de plaquetas:___________TP:_____TTPA:_________
+28|234.1|10|538|n|Diagnóstico do paciente: ____________________________________________________________________________
+28|251.3|10|538|n|Justificativa Transfusional (detalhada): _________________________________________________________________
+28|268.6|10|335|n|Risco de Sobrecarga Circulatória Associada à Transfusão (TACO): ( ) SIM (
+380|268.6|9.5|29|n|) NÃO
+28|283.1|8|91|n|Insuficiência Cardíaca ( )
+150|283.1|8|79|n|Insuficiência Renal ( )
+263.1|283.1|8|140|n|Anemia com hemoglobina(Hb) < 5,0 ( )
+434.1|283.1|8|113|n|Hipoalbuminemia/ gestação (  )
+28|297.8|8|167|n|Extremos de idade/peso: Abaixo de 3 anos (  )
+237.1|297.8|8|143|n|Adultos com idade acima de 60 anos ( )
+98.1|312.4|8|121|b|COMPONENTES SANGUÍNEOS
+372.1|312.4|8|96|b|UNIDADE / VOLUME (ml)
+34.1|326.7|10|121|n|Concentrado de Hemácias
+34.1|344.4|10|121|n|Concentrado de Plaquetas
+34.1|362.1|10|121|n|Plasma Fresco Congelado
+34|379.9|10|33|n|Outros
+232.2|392.8|8|118|b|PROCEDIMENTOS ESPECIAIS
+33.6|404.2|10|488|n|( ) Leucorredução por filtração (remoção de leucócitos em 99,99% / redução de leucócitos no produto final a
+34|416.5|10|40|n|<5X10⁶)
+33.6|428.2|10|390|n|( ) Irradiação (inativação de linfócitos T para evitar a doença do Enxerto X Hospedeiro)
+33.6|439.6|10|463|n|( ) Aliquotagem (preparação de pequenos volumes de componentes sanguíneos de bolsas pediátricas)
+33.6|451.1|10|457|n|( ) Fenotipagem (sistemas Rh (D, C, c, E, e), Kell (K1), Duffy (Fya, Fyb), Kidd (Jka, Jkb) e MNS (S, s))
+33.6|462.7|10|369|n|( ) Lavagem (remoção de 90% de plasma residual e de 60% a 80% de leucócitos)
+252.1|472.5|8|77|b|COLETA ESPECIAL
+34|484.4|10|268|n|( ) Aférese / Plaquetas (Produto obtido de um único doador)
+28|507.7|10|118|b|TIPO DE TRANSFUSÃO:
+28.3|519.4|10|362|n|( ) NÃO URGENTE, com atendimento dentro das 24 horas a partir da solicitação
+28.3|530.8|10|333|n|( ) URGENTE, com atendimento dentro de 03 horas a partir da solicitação
+28.3|542.1|10|305|n|( ) EXTREMA URGÊNCIA sem teste de compatibilidade. Preencher
+333.7|542.1|10|185|b|Termo de Responsabilidade específico
+519|542.1|10|42|n| (abaixo)
+28.3|553.6|10|476|n|( ) Programada para procedimento eletivo com possível transfusão em _____/_____/_____ Hora:_______
+504.3|553.6|10|54|b|Obrigatório
+28|565.1|10|280|b|encaminhar o paciente com antecedência de 03 (três) dias.
+28.3|576.7|10|183|n|( )Transfusão em residência. Preencher
+211.1|576.7|10|347|b|Termo de Responsabilidade específico e Autorização específica em caso
+28|588.1|10|89|b|de Plano de Saúde
+28.3|599.7|10|87|n|( ) Autotransfusão.
+115.2|599.7|10|422|b|Obrigatório encaminhar paciente com 30 (trinta) dias de antecedência portando laudo do
+28|611.1|10|214|b|médico solicitante e exames pré-operatórios.
+28|634.1|10|539|b|Médico(a) solicitante: ________________________________________________________ Data: _____/_____/_____
+216|645.8|10|144|n|Assinatura com carimbo e CRM
+28|657.2|10|523|b|OBS: Solicitações incompletas, inadequadas ou ilegíveis não devem ser aceitas pelo Serviço de Hemoterapia
+28|668.6|10|140|b|conforme legislação vigente.
+37|692.9|10|511|b|TERMO DE RESPONSABILIDADE PARA TRANSFUSÃO EM EXTREMA URGÊNCIA SEM COMPATIBILIDADE
+28|704.3|10|140|n|Estou ciente de que transfusão
+168.6|704.3|10|139|b|sem teste de compatibilidade
+308.1|704.3|10|161|n| é indicada quando houver iminente
+469.4|704.3|10|69|b|risco de morte
+538.3|704.3|10|31|n| e que
+28|715.7|10|540|n|existe risco de reação hemolítica por anticorpo irregular. Nesses casos a tipificação sangüínea do paciente e retipificação
+28|726.9|10|518|n|do doador podem ocorrer após iniciada transfusão. Autorizo que a transfusão sem compatibilidade seja realizada no
+28|738.2|10|385|n|paciente acima identificado, assumindo total responsabilidade pela referida transfusão.
+28.2|761.4|10|533|b|Médico(a) solicitante: _________________________________________________________ Data: ____/____/_____
+222.9|773|10|144|n|Assinatura com carimbo e CRM
+28|812|8|291|n|DITEC-RGT-003 - Solicitação de Procedimentos e Produtos Hemoterápicos rev. 3
+500|812|7.6|48|n|Página 1 de 2
+`),
+textos(String.raw`
+28|89.3|10|421|b|CONSENTIMENTO LIVRE, INFORMADO E ESCLARECIDO PELO PACIENTE (obrigatório)
+28|101.7|10|103|b|Informações Gerais:
+135.5|101.7|10|431|n|A transfusão de hemocomponentes (sangue) tem o objetivo de repor um ou mais dos
+28|113.8|10|541|n|componentes do sangue: Hemácias, Plasma, Plaquetas e Fatores de Coagulação e está indicada quando o paciente tem
+28|125.8|10|541|n|necessidade dos constituintes acima, manifestada por anemia, hemorragia ou preventivamente a procedimentos ou
+28|137.8|10|224|n|exames invasivos com potencial de sangramento.
+28|154.8|10|39|b|Riscos:
+68.4|154.8|10|498|n|Embora a transfusão de hemocomponente apresente benefícios, ela também apresenta riscos. Esta relação
+28|166.9|10|541|n|risco/benefício é considerada pelo médico ao solicitar transfusão. Os hemocomponentes são preparados e testados de
+28|178.9|10|542|n|acordo com rígidas normas científicas estabelecidas pela Agência Nacional de Vigilância Sanitária e pelo Ministério da
+28|190.9|10|541|n|Saúde, mas ainda existe uma pequena chance de haver uma reação adversa relacionada à transfusão. Essas reações
+28|203.1|10|542|n|normalmente são leves e facilmente tratadas, mas em raríssimas ocasiões elas podem ser fatais. Apesar dos testes
+28|215.1|10|541|n|sorológicos atuais apresentarem altíssima sensibilidade e segurança, há um mínimo risco de transmissão de algum
+28|227.1|10|518|n|microorganismo pela transfusão, que pode não ser reconhecido como uma infecção durante muitos meses ou anos.
+28|244.3|10|127|b|Tratamentos Alternativos:
+154.7|244.3|10|398|n|Em casos de anemia em que a Hemoglobina encontra-se acima de 6,0 g/dL e o paciente
+28|256.2|10|541|n|hemodinamicamente estável, a transfusão de concentrado de hemácias pode ser substituída por terapias como: sacarato
+28|267.6|10|542|n|de hidróxido férrico, eritropoetina e imunoglobulina e/ou pulsoterapia de corticóide. Porém, os tratamentos alternativos
+28|279.2|10|450|n|devem ser avaliados criteriosamente pelo médico, considerando as características de cada paciente.
+28|296.1|10|79|b|Consentimento:
+107.8|296.1|10|459|n|Eu tive a oportunidade de fazer perguntas relativas à transfusão de hemocomponentes e com minha
+28|308.3|10|541|n|assinatura estou dando consentimento para que a Fundação HEMOPA, a pedido de meu médico, faça administração de
+28|320.3|10|300|n|hemocomponentes até o curso completo da doença ou tratamento.
+64|337.6|10|148|n|( ) Fui esclarecido(a) e concordo
+322|337.6|10|171|n|( ) Fui esclarecido(a) e não concordo
+28|360.6|10|524|n|___________________________________________________________________________ Data: ____ /____/____
+28|372|10|474|n|Assinatura do paciente (Nome completo) ou do responsável legal pelo paciente e seu grau de parentesco)
+51|396.4|10|191|b|COLETA DA AMOSTRA DO RECEPTOR
+51|414.2|10|492|n|Técnico Responsável: _______________________________Data: _______________Hora: ______________
+187|423.8|8|52|n|Nome Legível
+194.4|458.2|10|209|b|USO EXCLUSIVO DA FUNDAÇÃO HEMOPA
+38.5|471.7|10|40|n|ABO/Rh
+106.1|471.7|10|25|n|PAI I
+179.1|471.7|10|27|n|PAI II
+248|471.7|10|17|n|AC
+301|471.7|10|17|n|CD
+359.1|471.7|10|29|n|DATA
+421.1|471.7|10|32|n|HORA
+495.1|471.7|10|50|n|Assinatura
+39.6|531.5|10|38|n|Produto
+97.1|531.5|10|42|n|Tipagem
+166|531.5|10|54|n|Nº da bolsa
+255.1|531.5|10|67|n|Nº da amostra
+350.1|531.5|10|48|n|Resultado
+425.1|531.5|10|24|n|Data
+494|531.5|10|50|n|Assinatura
+39.2|733.3|10|6|n|(
+51|733.3|10|357|b|) Termo de responsabilidade médica de transfusão incompatível em anexo
+31.9|757.3|10|84|b|OBSERVAÇÕES:
+28|792.8|10|540|n|Médico(a) da Fundação HEMOPA: __________________________________________________ Data: ___/____/_____
+61.9|804.2|10|72|n|(Se Necessário)
+261|804.2|9.5|137|n|Assinatura com carimbo e CRM
+28|826.9|8|291|n|DITEC-RGT-003 - Solicitação de Procedimentos e Produtos Hemoterápicos rev. 3
+500|826.9|7.6|48|n|Página 2 de 2
+`)
+]
+type Ret={x:number;y:number;w:number;h:number;fill?:number}
+const rect=(x:number,y:number,w:number,h:number,fill?:number):Ret=>({x,y,w,h,fill})
+const linha=(x:number,y:number,w:number)=>rect(x,y,w,.75,0)
+const vertical=(x:number,y:number,h:number)=>rect(x,y,.75,h,0)
+export const HEMOPA_RETANGULOS:Ret[][]=[
+ [rect(28,305,524,182),rect(28,305,524,9.4,.77),rect(28,385.5,524,9.7,.82),rect(28,465.4,524,9.2,.82),...([314.4,332.1,349.8,367.5,385.5,395.2,465.4,474.6].map(y=>linha(28,y,524))),vertical(287.5,305,80.5),rect(28.3,687,5.6,5.6)],
+ [rect(43,383.5,522,55.6),rect(28,461,541,49),...([474.2,492].map(y=>linha(28,y,541))),...([86,150,235,277,339,405,469].map(x=>vertical(x,461,49))),
+ rect(28,521.5,541,191),...Array.from({length:10},(_,i)=>linha(28,534.5+i*17.7,541)),...([86,150,235,341,405,469].map(x=>vertical(x,521.5,191))),rect(28,724,541,12.5),rect(28,748,539,24)]
+]
+export type CampoHemopa={key:string;label:string;page:number;x:number;y:number;w:number;h:number;grupo:string}
+const campo=(key:string,label:string,page:number,x:number,y:number,w:number,h:number,grupo:string):CampoHemopa=>({key,label,page,x,y,w,h,grupo})
+export const HEMOPA_CAMPOS=[
+ campo('nome','Nome completo',0,154,86,409,10,'Identificação'),
+ campo('mae','Nome da mãe',0,97,103.4,465,10,'Identificação'),
+ campo('nascimento','Nascimento (DD/MM/AAAA)',0,125,120.6,106,10,'Identificação'),
+ campo('sexo','Sexo',0,265,120.6,66,10,'Identificação'),campo('peso','Peso',0,374,120.6,60,10,'Identificação'),campo('raca','Raça',0,478,120.6,79,10,'Identificação'),
+ campo('hospital','Hospital',0,76,137.9,486,10,'Identificação'),campo('prontuario','Registro hospitalar',0,97,155.1,126,10,'Identificação'),campo('setor','Enfermaria / setor',0,295,155.1,131,10,'Identificação'),campo('leito','Leito',0,467,155.1,94,10,'Identificação'),campo('cns','CNS / SUS',0,78,172.3,181,10,'Identificação'),campo('planoNumero','Nº do plano',0,369,172.3,109,10,'Identificação'),
+ campo('transfusaoPeriodo','Período',0,265,189.6,76,10,'Histórico e exames'),campo('transfusaoLocal','Local',0,374,189.6,176,10,'Histórico e exames'),
+ campo('ht','Hematócrito',0,98,206.9,44,10,'Histórico e exames'),campo('hb','Hemoglobina',0,222,206.9,42,10,'Histórico e exames'),campo('plaquetas','Plaquetas',0,375,206.9,60,10,'Histórico e exames'),campo('tp','TP',0,451,206.9,27,10,'Histórico e exames'),campo('ttpa','TTPA',0,507,206.9,48,10,'Histórico e exames'),
+ campo('diagnostico','Diagnóstico',0,140,224.1,421,10,'Histórico e exames'),campo('justificativa','Justificativa transfusional detalhada',0,201,241.3,360,10,'Histórico e exames'),
+ campo('hemacias','Concentrado de hemácias — unidade / mL',0,293,316.6,253,14,'Hemocomponentes'),campo('plaquetasPedido','Concentrado de plaquetas — unidade / mL',0,293,334.3,253,14,'Hemocomponentes'),campo('plasma','Plasma fresco congelado — unidade / mL',0,293,352,253,14,'Hemocomponentes'),campo('outroNome','Outros — componente',0,70,369.8,213,14,'Hemocomponentes'),campo('outroVolume','Outros — unidade / mL',0,293,369.8,253,14,'Hemocomponentes'),
+ campo('dataProgramada','Data programada',0,346,543.6,92,10,'Tipo e médico'),campo('horaProgramada','Hora programada',0,462,543.6,40,10,'Tipo e médico'),
+ campo('medico','Médico(a) solicitante / CRM',0,134,624.1,308,10,'Tipo e médico'),campo('dataPedido','Data do pedido',0,476,624.1,86,10,'Tipo e médico'),
+ campo('medicoTermo','Médico(a) responsável pelo termo',0,135,751.4,313,10,'Termo de extrema urgência'),campo('dataTermo','Data do termo',0,481,751.4,76,10,'Termo de extrema urgência'),
+ campo('dataConsentimento','Data do consentimento',1,473,350.6,78,10,'Consentimento e coleta'),campo('tecnico','Técnico responsável',1,153,404.2,166,10,'Consentimento e coleta'),campo('dataColeta','Data da coleta',1,347,404.2,85,10,'Consentimento e coleta'),campo('horaColeta','Hora da coleta',1,460,404.2,79,10,'Consentimento e coleta')
+]
+export type MarcaHemopa={key:string;label:string;page:number;x:number;y:number;grupo:string;exclusivo?:string}
+const marca=(key:string,label:string,page:number,x:number,y:number,grupo:string,exclusivo?:string):MarcaHemopa=>({key,label,page,x,y,grupo,exclusivo})
+export const HEMOPA_MARCAS=[
+ marca('plano','Plano de saúde',0,267,175,'Identificação','pagamento'),marca('particular','Particular',0,490,175,'Identificação','pagamento'),
+ marca('transfusaoNao','Não',0,160,192.2,'Antecedentes de transfusão','antecedentes'),marca('transfusaoSim','Sim',0,193,192.2,'Antecedentes de transfusão','antecedentes'),
+ marca('tacoSim','Sim',0,331,261.3,'Risco TACO','taco'),marca('tacoNao','Não',0,368,261.3,'Risco TACO','taco'),
+ marca('ic','Insuficiência cardíaca',0,111,276.8,'Fatores de risco TACO'),marca('ir','Insuficiência renal',0,222,276.8,'Fatores de risco TACO'),marca('hb5','Hb < 5,0',0,396,276.8,'Fatores de risco TACO'),marca('hipoalbuminemia','Hipoalbuminemia / gestação',0,539,276.8,'Fatores de risco TACO'),marca('abaixo3','Abaixo de 3 anos',0,186,291.4,'Fatores de risco TACO'),marca('acima60','Acima de 60 anos',0,373,291.4,'Fatores de risco TACO'),
+ ...[['leuco','Leucorredução por filtração',397],['irradiacao','Irradiação',421],['aliquotagem','Aliquotagem',432.4],['fenotipagem','Fenotipagem',443.9],['lavagem','Lavagem',455.5],['aferese','Aférese / plaquetas',477.2]].map(([k,label,y])=>marca(String(k),String(label),0,37,Number(y),'Procedimentos especiais e coleta')),
+ ...[['naoUrgente','Não urgente',512.2],['urgente','Urgente',523.6],['extrema','Extrema urgência',534.9],['programada','Programada eletiva',546.4],['residencia','Transfusão em residência',569.5],['autotransfusao','Autotransfusão',592.5]].map(([k,label,y])=>marca(String(k),String(label),0,31.3,Number(y),'Tipo de transfusão','tipo')),
+ marca('termoExtrema','Termo de responsabilidade para extrema urgência',0,28.5,686,'Termo de extrema urgência'),
+ marca('consente','Fui esclarecido(a) e concordo',1,68,330.4,'Consentimento','consentimento'),marca('naoConsente','Fui esclarecido(a) e não concordo',1,326,330.4,'Consentimento','consentimento')
+]
+export function alterarMarcaHemopa(d:Record<string,string>,key:string,on:boolean){
+ const m=HEMOPA_MARCAS.find(x=>x.key===key),next={...d}
+ if(!m)return next
+ if(on&&m.exclusivo)for(const a of HEMOPA_MARCAS)if(a.exclusivo===m.exclusivo)next[a.key]=''
+ next[key]=on?'sim':''
+ return next
+}
