@@ -19,8 +19,11 @@ console.log('OK: porcentagem digitada e confirmada de 1 a 150, sem +/− em toda
 
 for(const area of ['aplicativo','resumo','bundle']){
  const padrao=area==='aplicativo'?65:55
- assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1440,'Mozilla Windows','Win32',0,false),area==='bundle'?65:80)
- assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1024,'Mozilla Android','Linux',5,true),65)
- assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1024,'Mozilla Macintosh','MacIntel',5,true),65)
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1440,'Mozilla Windows','Win32',0,false),65)
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1024,'Mozilla Android','Linux',5,true),80)
+ assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,1024,'Mozilla Macintosh','MacIntel',5,true),80)
  assert.equal(zoom.zoomPadraoPorDispositivo(area,padrao,390,'iPhone','iPhone',5,true),area==='aplicativo'?65:55)
 }
+
+assert.equal(zoom.zoomPadraoPorDispositivo('aplicativo',65,1024,'Mozilla Windows','Win32',5,true),80)
+assert.equal(zoom.zoomPadraoPorDispositivo('resumo',55,390,'Android Mobile','Linux',5,true),55)
