@@ -39,7 +39,7 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
  const selecionadas=filtrarSecoesEvolucaoP6(secoes,configuracao)
  const ordenadas=setor==='Pediatria'?selecionadas:inserirTitulosGruposEvolucaoP6(ordenarSecoesEvolucaoP6(selecionadas))
- return ordenadas.map(sec=>['# '+(sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading==='HIPÓTESE DIAGNÓSTICA:'?'HIPÓTESE DIAGNÓSTICA':sec.heading),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).join('\n\n').replace(/\s*\|\s*/g,'; ')
+ return ordenadas.map(sec=>['# '+(sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading==='HIPÓTESE DIAGNÓSTICA:'?'HIPÓTESE DIAGNÓSTICA':sec.heading),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).map((bloco,i)=>ordenadas[i].heading==='HIPÓTESE DIAGNÓSTICA:'?bloco:bloco.replace(/\s*\|\s*/g,'; ')).join('\n\n')
 }
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
@@ -164,10 +164,10 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    leitorTimer.current=setTimeout(()=>{const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,c.linha,plantaoAtual().data,setor);setLeituraLinha({ok:!!leitura.estado,texto:leitura.descricao})},250)
  }
  const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;campo.setSelectionRange(pos,pos)}
- const selecionarTopico=(titulo:string)=>{const campo=ref.current;if(!campo)return;const c=contextoLinhaP6(campo.value,campo.selectionStart);inserir(campo,c.inicio,c.fim,'# '+titulo+(titulo==='HIPÓTESE DIAGNÓSTICA'?'':':')+'\n- ');setSugestoes([]);setLeituraLinha(null);campo.focus();atualizarLeitor(campo)}
+ const selecionarTopico=(titulo:string)=>{const campo=ref.current;if(!campo)return;const c=contextoLinhaP6(campo.value,campo.selectionStart);inserir(campo,c.inicio,c.fim,'# '+titulo+(titulo==='HIPÓTESE DIAGNÓSTICA'&&setor!=='Pediatria'?'\n':':\n- '));setSugestoes([]);setLeituraLinha(null);campo.focus();atualizarLeitor(campo)}
  const confirmarLinha=(campo:HTMLTextAreaElement)=>{
    const c=contextoLinhaP6(campo.value,campo.selectionStart)
-   if(!c.topico||c.linha.trimStart().startsWith('#'))return false
+   if(!c.topico||c.linha.trimStart().startsWith('#')||setor!=='Pediatria'&&c.topico==='HIPOTESE DIAGNOSTICA')return false
    if(!c.linha.replace(/^\s*[-•*]\s*/, '').trim()){
      if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
      // The second Enter removes the unused bullet and creates the blank-line boundary.

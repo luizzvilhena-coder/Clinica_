@@ -1148,10 +1148,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const mortalidadeSaps3=saps3Pontos===null?null:(100/(1+Math.exp(-(-20.9447434+Math.log(saps3Pontos+1)*4.894223)))).toFixed(1).replace('.',',')
   const bodyId = `leito-body-${numero}`
   const [editorIdentificacao,setEditorIdentificacao]=useState<{identidade:string;base:LeitoState;escala:number}|null>(null)
-  const [janelas,setJanelas]=useState<Record<string,{identidade:string;escala:number}>>({})
+  const [janelas,setJanelas]=useState<Record<string,{identidade:string;escala:number;alvo?:HTMLElement}>>({})
   const identidadeAtualEditor=identidadeCondutas(numero,setor,s)
   useEffect(()=>{setJanelas({})},[identidadeAtualEditor])
-  useEffect(()=>{const abrir=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;topico:string;identidade:string;escala?:number}>).detail;if(d?.numero!==numero||d.setor!==setor||d.identidade!==identidadeCondutas(numero,setor,stateRef.current)||somenteLeitura||![...ITENS_BUNDLE.map(([id])=>id),'7','8','13','12','10','culturas','11','17','14'].includes(d.topico))return;const escala=Math.min(1.5,Math.max(.3,(d.escala||100)/100));setJanelas(v=>({...v,[d.topico]:{identidade:d.identidade,escala}}))};window.addEventListener('uti:editar-card-resumo',abrir);return()=>window.removeEventListener('uti:editar-card-resumo',abrir)},[numero,setor,somenteLeitura])
+  useEffect(()=>{const abrir=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;topico:string;identidade:string;escala?:number;alvo?:HTMLElement}>).detail;if(d?.numero!==numero||d.setor!==setor||d.identidade!==identidadeCondutas(numero,setor,stateRef.current)||somenteLeitura||![...ITENS_BUNDLE.map(([id])=>id),'7','8','13','12','10','culturas','11','17','14'].includes(d.topico))return;const escala=Math.min(1.5,Math.max(.3,(d.escala||100)/100));setJanelas(v=>({...v,[d.topico]:{identidade:d.identidade,escala,alvo:d.alvo?.isConnected?d.alvo:undefined}}))};window.addEventListener('uti:editar-card-resumo',abrir);return()=>window.removeEventListener('uti:editar-card-resumo',abrir)},[numero,setor,somenteLeitura])
   useEffect(()=>{
     const abrir=(event:Event)=>{
       const d=(event as CustomEvent<{numero:number;setor:string;identidade:string;escala?:number}>).detail
@@ -1462,14 +1462,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:esperado,forcarResumo:true}}))
         return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===identidade&&Object.keys(patch).every(k=>atual[k as keyof LeitoState]===esperado[k as keyof LeitoState]))
       }}/>,document.body)}
-      {!somenteLeitura&&typeof document!=='undefined'&&Object.entries(janelas).filter(([,j])=>j.identidade===identidadeAtualEditor).map(([topico,j])=>{
+      {!somenteLeitura&&typeof document!=='undefined'&&Object.entries(janelas).filter(([,j])=>j.identidade===identidadeAtualEditor&&(!j.alvo||j.alvo.isConnected)).map(([topico,j])=>{
         const fechar=()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:j.identidade}}));sincronizarCamposTexto();void sincronizarLeito();setJanelas(v=>Object.fromEntries(Object.entries(v).filter(([k])=>k!==topico)))}
         const alterar=(fn:(st:LeitoState)=>LeitoState)=>update(st=>identidadeCondutas(numero,setor,st)===j.identidade?fn(st):st)
         const props={...sectionProps,update:alterar,set:(patch:Partial<LeitoState>)=>alterar(st=>({...st,...patch}))}
         const titulo=({'7':'Controles e sinais vitais','8':'Laboratório','13':'Pendências ativas','12':'Problemas ativos','10':'Prescrição','culturas':'Culturas','11':'Avaliação de especialistas','17':'Exames de imagem','14':'Condutas'} as Record<string,string>)[topico]||ITENS_BUNDLE.find(([k])=>k===topico)?.[1]||'Editar tópico'
-        return createPortal(<JanelaClinicaP6 key={topico} topico={topico} escala={j.escala} titulo={titulo+' · Leito '+rotuloLeitoP6(setor,numero)+' · '+s.nomeCompleto} onClose={fechar} onSave={async()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:j.identidade}}));sincronizarCamposTexto();const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===j.identidade&&mesmoConteudo(atual,esperado))}}>
+        return createPortal(<JanelaClinicaP6 key={topico} embutida={!!j.alvo} topico={topico} escala={j.escala} titulo={titulo+' · Leito '+rotuloLeitoP6(setor,numero)+' · '+s.nomeCompleto} onClose={fechar} onSave={async()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:j.identidade}}));sincronizarCamposTexto();const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===j.identidade&&mesmoConteudo(atual,esperado))}}>
           <AtalhoErrorBoundary inline nome={titulo} onClose={fechar}>{ITENS_BUNDLE.some(([k])=>k===topico)?<BundleUti {...props} setor={setor} turno={turno} expandido onExpandir={()=>{}} somenteItem={topico as typeof ITENS_BUNDLE[number][0]}/>:topico==='7'?<Controles {...props} pediatria={setor==='Pediatria'}/>:topico==='8'?<Laboratorio {...props} parte="separado"/>:topico==='13'?<Pendencias {...props}/>:topico==='12'?<Problemas {...props} setor={setor}/>:topico==='culturas'?<Laboratorio {...props} parte="culturas"/>:topico==='11'?<AvaliacaoPreviaEspecialistas {...props} setor={setor}/>:topico==='17'?<ExamesImagem {...props}/>:topico==='14'?<Condutas {...props} setor={setor}/>:<Prescricao {...props}/>}</AtalhoErrorBoundary>
-        </JanelaClinicaP6>,document.body,numero+'-'+topico)
+        </JanelaClinicaP6>,j.alvo||document.body,numero+'-'+topico)
       })}
 
     </article>

@@ -40,7 +40,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  add('NOME COMPLETO:',s.nomeCompleto||s.iniciais||'')
  add('IDADE:',s.idade?String(s.idade)+' ANOS':'')
- add('HIPÓTESE DIAGNÓSTICA:',...itensLinhaUnicaP6(s.diag||''))
+ if(_setor==='Pediatria')add('HIPÓTESE DIAGNÓSTICA:',...itensLinhaUnicaP6(s.diag||''))
+ else secoes.push({heading:'HIPÓTESE DIAGNÓSTICA:',lines:s.diag?.trim()?[s.diag.trim().toLocaleUpperCase('pt-BR')]:[]})
  add('DIAGNÓSTICO SECUNDÁRIO:',...itensLinhaUnicaP6(s.diagSecundaria||''))
  add('ANTECEDENTES PESSOAIS:',s.antecedentes)
  add('ALERGIAS:',s.alergias)

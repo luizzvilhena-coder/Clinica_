@@ -44,7 +44,7 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   const texto=limpar(v)
   if(k==='EVOLUCAO'){Object.assign(next,{evolucaoRascunhoP6:v});continue}
   if(k==='CONDUTA'){next.condutas=texto?texto.split('\n'):[];next.condutasAtualizadasEmP6=new Date().toISOString();delete revisoes[k];continue}
-  if(k==='HIPOTESE DIAGNOSTICA'){next.diag=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
+  if(k==='HIPOTESE DIAGNOSTICA'){next.diag=setor==='Pediatria'?juntarLinhaUnicaP6(texto):v.trim().replace(/\r?\n/g,' ');delete revisoes[k];continue}
   if(k==='DIAGNOSTICO SECUNDARIO'){next.diagSecundaria=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='PROCEDENCIA'){next.procedencia=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='RECONCILIACAO MEDICAMENTOSA'){next.reconciliacaoMedicamentosa=texto;delete revisoes[k];continue}
