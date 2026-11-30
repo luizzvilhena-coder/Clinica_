@@ -442,6 +442,7 @@ export type LeitoState = {
   acaoAntibiotico?: '' | 'Encerrar' | 'Trocar' | 'Escalonar'
   metas: string[]
   condutas: string[]
+  condutasAtualizadasEmP6?: string
   confirmacoes?: Record<string, boolean>
   protocolosMacedo?: ProtocoloPaciente[]
 }

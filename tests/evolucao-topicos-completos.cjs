@@ -70,7 +70,7 @@ for(const premium of [false,true])for(const incluirAtbs of [false,true]){
   if(secao.heading==='CONDUTA:')assert.match(atual,/# CONDUTAS?:/)
   else assert.ok(atual.includes('# '+secao.heading),'tópico ausente: '+secao.heading)
  }
- for(const trecho of ['HISTÓRIA REVISADA','NARRATIVA REVISADA','EXAME MANUAL','CONDUTA MANUAL','TEXTO DO MÉDICO','ADMISSÃO REGISTRADA','HB 9'])assert.ok(atual.includes(trecho),trecho)
+ for(const trecho of ['HISTÓRIA REVISADA','NARRATIVA REVISADA','EXAME MANUAL','CONDUTA REGISTRADA','TEXTO DO MÉDICO','ADMISSÃO REGISTRADA','HB 9'])assert.ok(atual.includes(trecho),trecho)
  assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
 }
 console.log('OK: modelo integral recuperado inclusive de rascunho parcial, preservando seções manuais e todos os títulos.')
@@ -84,7 +84,19 @@ for(const premium of [true,false])for(const todosLabs of [true,false]){
  const ordem=docs.montarEvolucaoP6(completoBase,'2026-11-26','Enfermaria','',opts).map(x=>x.heading.replace(/:$/,''))
  const titulos=Array.from(atual.matchAll(/^#\s*([^:\n]+)\s*:/gm),m=>m[1].trim())
  for(let i=1;i<ordem.length;i++)assert.ok(titulos.indexOf(ordem[i])>titulos.indexOf(ordem[i-1]),ordem[i])
- for(const titulo of ['HDA','EVOLUÇÃO','EXAME FÍSICO','CONDUTA'])assert.ok(atual.includes('CONTEÚDO SINTÉTICO '+titulo))
+ for(const titulo of ['HDA','EVOLUÇÃO','EXAME FÍSICO'])assert.ok(atual.includes('CONTEÚDO SINTÉTICO '+titulo))
+ assert.match(atual,/# CONDUTA:\n- CONDUTA REGISTRADA/)
  assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
 }
 console.log('OK: restauração da ordem original mesmo quando o rascunho tem os tópicos deslocados.')
+
+const condutaAntiga='# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# EVOLUÇÃO:\n- NARRATIVA MANUAL\n\n# CONDUTAS:\n- CONDUTA ANTIGA\n\n# CONDUTA:\n- CONDUTA DUPLICADA'
+for(const premium of [false,true]){
+ const estado={...s,condutas:['CONDUTA ATUALIZADA','SEGUNDA CONDUTA'],condutasAtualizadasEmP6:'2026-11-30T12:00:00Z'}
+ const gerada=resumo.gerarTextoEvolucaoResumo(estado,'2026-11-30','Enfermaria',condutaAntiga,premium)
+ assert.match(gerada,/# CONDUTA:\n- CONDUTA ATUALIZADA\n- SEGUNDA CONDUTA/);assert.doesNotMatch(gerada,/CONDUTA ANTIGA|CONDUTA DUPLICADA/);assert.match(gerada,/NARRATIVA MANUAL/)
+ assert.equal(resumo.gerarTextoEvolucaoResumo(estado,'2026-11-30','Enfermaria',gerada,premium),gerada)
+ const limpa=resumo.gerarTextoEvolucaoResumo({...estado,condutas:[]},'2026-11-30','Enfermaria',gerada,premium)
+ assert.doesNotMatch(limpa,/CONDUTA ATUALIZADA|SEGUNDA CONDUTA/);assert.match(limpa,/# CONDUTA:/)
+}
+console.log('OK: conduta atual, edição substitui bloco antigo e remoção explícita não ressuscita texto.')

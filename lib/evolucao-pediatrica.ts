@@ -69,12 +69,13 @@ export function atualizarIdentificacaoPediatrica(texto:string,s:LeitoState,data:
 }
 
 /** Aplica a estrutura nova sem substituir os blocos que já foram revisados. */
-export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string,laboratorioSeparado=false,atualizarAtbs=true){
+export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string,laboratorioSeparado=false,atualizarAtbs=true,atualizarConduta=false){
  const chave=(titulo:string)=>{
   const n=norm(titulo.split(':')[0])
   if(n==='HIPOTESE DIAGNOSTICA'||n==='DIAGNOSTICO SECUNDARIO')return 'HD'
   if(n==='ANTECEDENTES PESSOAIS')return 'AMP'
   if(n==='ANTECEDENTES FAMILIARES')return 'AMF'
+  if(n==='CONDUTAS'||n==='PLANO DE CONDUTA')return 'CONDUTA'
   if(n==='LABORATORIO'&&laboratorioSeparado)return 'LABORATORIO'
   if(/^(LABORATORIO|EXAMES DE IMAGEM|CULTURAS)$/.test(n))return 'EXAMES COMPLEMENTARES'
   if(/^(AVALIACAO|AVALIACAO DE ESPECIALISTAS|AVALIACOES DE ESPECIALISTAS)$/.test(n))return 'AVALIACOES DE ESPECIALISTAS'
@@ -94,7 +95,7 @@ export function aplicarModeloEvolucaoPediatrica(secoes:Secao[],texto:string,labo
  const saida=secoes.map(sec=>{
   const k=chave(sec.heading),salvos=existentes.get(k)
   existentes.delete(k)
-  if((laboratorioSeparado&&k==='LABORATORIO')||(atualizarAtbs&&/^ANTIBIOTICOS (?:ATUAIS|PREVIOS)$/.test(k)))return textoSecoesPediatricas([sec])
+  if((k==='CONDUTA'&&atualizarConduta)||(laboratorioSeparado&&k==='LABORATORIO')||(atualizarAtbs&&/^ANTIBIOTICOS (?:ATUAIS|PREVIOS)$/.test(k)))return textoSecoesPediatricas([sec])
   if(!salvos?.length||!salvos.some(b=>corpo(b).replace(/[-•*\s]/g,'')))return textoSecoesPediatricas([sec])
   if(k==='DIETA')return salvos.join('\n\n')
   const laboratorios=new Set(laboratorioSeparado?(secoes.find(x=>x.heading==='LABORATÓRIO:')?.lines||[]).map(norm):[])

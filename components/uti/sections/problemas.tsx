@@ -385,7 +385,7 @@ export function Metas({ s, update }: SectionProps) {
 
 export function Condutas({s,update,numero=0,setor='UTI'}:SectionProps & {setor?:string}){
  const identidade=identidadeCondutas(numero,setor,s)
- return <Section index={9} title="Condutas"><CondutasEditor identidade={identidade} dados={s} value={s.condutas||[]} onSave={texto=>update(st=>identidadeCondutas(numero,setor,st)===identidade?{...st,condutas:texto===''?[]:texto.split('\n')}:st)}/></Section>
+ return <Section index={9} title="Condutas"><CondutasEditor identidade={identidade} dados={s} value={s.condutas||[]} onSave={texto=>update(st=>identidadeCondutas(numero,setor,st)===identidade?{...st,condutas:texto===''?[]:texto.split('\n'),condutasAtualizadasEmP6:new Date().toISOString()}:st)}/></Section>
 }
 
 

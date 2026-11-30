@@ -65,7 +65,8 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
  for(const nome of [...ordem,...Array.from(gerados.keys()).filter(k=>!ordem.includes(k))]){
   const sec=gerados.get(nome),existentes=salvos.get(nome)||[]
   const temConteudo=existentes.some(p=>corpo(p).length>0)
-  if(sec&&(!existentes.length||sec.lines.length&&(alvos.has(nome)||!temConteudo))){
+  const atualizarConduta=nome==='CONDUTA'&&(!!s.condutasAtualizadasEmP6||(s.condutas||[]).some(v=>v.trim()))
+  if(sec&&(!existentes.length||atualizarConduta||sec.lines.length&&(alvos.has(nome)||!temConteudo))){
    resultado.push(render(sec))
   }else if(existentes.length){
    // Preserve manual text, including optional sections no longer present
@@ -84,7 +85,7 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  if(setor==='Pediatria'){
   const documento=/^\s*#\s*(?:ID\s*:|NOME|IDADE|HD\s*:|HDA|EXAME|EVOLU[ÇC][ÃA]O)/im.test(atual)
   const secoes=montarEvolucaoP6(s,data,setor,documento?'':atual,opcoes)
-  return documento?aplicarModeloEvolucaoPediatrica(secoes,atual,opcoes.todosLabs,opcoes.incluirAtbs!==false):textoSecoesPediatricas(secoes)
+  return documento?aplicarModeloEvolucaoPediatrica(secoes,atual,opcoes.todosLabs,opcoes.incluirAtbs!==false,!!s.condutasAtualizadasEmP6||(s.condutas||[]).some(v=>v.trim())):textoSecoesPediatricas(secoes)
  }
  const documento=/^[ \t]*#[ \t]*(?:NOME|IDADE|HIP[ÓO]TESE|ANTECEDENTES|EVOLU[ÇC][ÃA]O|HDA|ADMISS[ÕO]ES|EXAME F[ÍI]SICO|LABORAT[ÓO]RIO|ANTIBI[ÓO]TICOS?|ATBS?|PROFILAXIAS|CULTURAS|CONDUTAS?)\b/im.test(atual)
  if(documento){
@@ -202,6 +203,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    const plantao=plantaoAtual()
    setOpcoesGeracao(false)
    let dadosAtuais=s
+   window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:identidadeCondutas(numero,setor,s)}}))
    window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidadeCondutas(numero,setor,s))dadosAtuais=dados}}}))
    const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(dadosAtuais,plantao.data,setor,textoAtual.current,premium,{todosLabs,incluirAtbs}),dadosAtuais,plantao.data,setor,numero,plantao.turno,hospital)
    if(timer.current!==null)clearTimeout(timer.current)

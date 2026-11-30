@@ -44,11 +44,14 @@ export function EditorPaciente({identidade,value,onSave,compact=false,dados}:Pro
  useEffect(()=>{
   const flush=()=>salvarRef.current()
   const ocultar=()=>{if(document.visibilityState==='hidden')flush()}
+  const flushPaciente=(evento:Event)=>{const alvo=(evento as CustomEvent<{identidade?:string}>).detail?.identidade;if(alvo===identidade)flush()}
+  window.addEventListener('uti:flush-condutas-paciente',flushPaciente)
   if(compact)window.addEventListener('uti:flush-condutas-resumo',flush)
   window.addEventListener('uti:salvar-tudo',flush)
   window.addEventListener('pagehide',flush)
   document.addEventListener('visibilitychange',ocultar)
   return()=>{
+   window.removeEventListener('uti:flush-condutas-paciente',flushPaciente)
    if(compact)window.removeEventListener('uti:flush-condutas-resumo',flush)
    window.removeEventListener('uti:salvar-tudo',flush);window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',ocultar)
    flush()
