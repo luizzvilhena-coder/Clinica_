@@ -90,3 +90,22 @@
 .p6-cabecalho-resumo-unico[data-area="bundle"]{padding-right:2px}
 .p6-cabecalho-resumo-unico[data-area="bundle"]>.p6-cabecalho-fechar{margin-left:4px;margin-right:0;flex-shrink:0}
 .p6-resumo-zoom-separado{align-items:center;justify-content:flex-start;min-height:24px;padding:2px 4px}
+
+/* Summary header: keep the diagnosis flexible, actions at the far right. */
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-mobile{display:none}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-direita{display:flex;flex:none;align-self:stretch}
+.p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{flex:none;border:1px solid #94a3b8;border-radius:4px;padding:2px 6px;white-space:nowrap;font-size:11px!important;font-weight:600;min-height:24px}
+.p6-id-editar-curto{display:none}
+@media(min-width:768px){
+ .p6-cabecalho-resumo-unico[data-area="resumo"]{padding-right:0;gap:5px}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade{flex:1 1 0%;min-width:0}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>span{flex:1 1 auto!important;min-width:0}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-acoes{margin-left:auto;flex:0 0 auto}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-direita{margin-block:-3px}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-fechar-direita>.p6-cabecalho-fechar{width:30px!important;flex:0 0 30px;height:auto!important;min-height:0!important;border-radius:0;align-self:stretch}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{width:112px}
+}
+@media(max-width:767px){
+ .p6-id-editar-longo{display:none}.p6-id-editar-curto{display:inline}
+ .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{padding-inline:4px}
+}

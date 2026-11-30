@@ -11,6 +11,7 @@ import { setorTemPrescricaoP6, numeroFisicoLeito, rotaSetor, rotuloLeitoP6, seto
 
 import { PesquisaDoLeito } from './pesquisa-do-leito'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from 'react'
+import { EditorIdentificacaoResumoP6 } from './editor-identificacao-resumo-p6'
 import { ChevronDown, Clock, RotateCcw, UserRound, ChartNoAxesColumn, ClipboardPen, Brain, HeartPulse, GitFork, Pill, ShieldPlus, ShieldCheck, Droplets, Activity, FlaskConical, ScanLine, Stethoscope, ClockAlert, ListChecks, ClipboardCheck, Flag, Target, FileText } from 'lucide-react'
 import {
   PROBLEMAS,
@@ -1145,6 +1146,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const sapsPendente=sapsCadastroIniciado&&saps3Pontos===null
   const mortalidadeSaps3=saps3Pontos===null?null:(100/(1+Math.exp(-(-20.9447434+Math.log(saps3Pontos+1)*4.894223)))).toFixed(1).replace('.',',')
   const bodyId = `leito-body-${numero}`
+  const [editorIdentificacao,setEditorIdentificacao]=useState<{identidade:string;base:LeitoState}|null>(null)
   const [editorResumo,setEditorResumo]=useState<{topico:string;identidade:string;escala:number}|null>(null)
   const [editorAviso,setEditorAviso]=useState('')
   const [editorSalvando,setEditorSalvando]=useState(false)
@@ -1152,6 +1154,16 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const identidadeAtualEditor=identidadeCondutas(numero,setor,s)
   useEffect(()=>{setEditorResumo(null);setEditorAviso('');setEditorSalvando(false)},[identidadeAtualEditor])
   useEffect(()=>{const abrir=(event:Event)=>{const d=(event as CustomEvent<{numero:number;setor:string;topico:string;identidade:string;escala?:number}>).detail;if(d?.numero!==numero||d.setor!==setor||d.identidade!==identidadeCondutas(numero,setor,stateRef.current)||somenteLeitura||![...ITENS_BUNDLE.map(([id])=>id),'7','8','13','12','10','culturas','11','17','14'].includes(d.topico))return;setEditorResumo({topico:d.topico,identidade:d.identidade,escala:Math.min(2,Math.max(.3,(d.escala||100)/100))});setEditorAviso('')};window.addEventListener('uti:editar-card-resumo',abrir);return()=>window.removeEventListener('uti:editar-card-resumo',abrir)},[numero,setor,somenteLeitura])
+  useEffect(()=>{
+    const abrir=(event:Event)=>{
+      const d=(event as CustomEvent<{numero:number;setor:string;identidade:string}>).detail
+      if(d?.numero!==numero||d.setor!==setor||somenteLeitura||limpandoRef.current||d.identidade!==identidadeCondutas(numero,setor,stateRef.current))return
+      setEditorIdentificacao({identidade:d.identidade,base:stateRef.current})
+    }
+    window.addEventListener('uti:editar-identificacao-resumo',abrir)
+    return()=>window.removeEventListener('uti:editar-identificacao-resumo',abrir)
+  },[numero,setor,somenteLeitura])
+  useEffect(()=>{setEditorIdentificacao(v=>v&&v.identidade!==identidadeAtualEditor?null:v)},[identidadeAtualEditor])
   const sectionProps = useMemo(()=>({s,set,update,confirmarSalvamento,hoje,numero,hospital,profissional,bundleAtivo}),[s,set,update,confirmarSalvamento,hoje,numero,hospital,profissional,bundleAtivo])
   const alterarGrupoBundle=useCallback((v:boolean)=>setGrupoMobile(v?'bundle':null),[])
   const prescricaoEstavel=useMemo(()=> <Prescricao {...sectionProps}/>,[sectionProps])
@@ -1439,6 +1451,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         </button>
         {limpezaAviso&&<p role="status" className="mt-2 rounded border bg-muted p-2 text-sm">{limpezaAviso}</p>}
       </fieldset>
+      {editorIdentificacao&&editorIdentificacao.identidade===identidadeAtualEditor&&!somenteLeitura&&typeof document!=='undefined'&&createPortal(<EditorIdentificacaoResumoP6 base={editorIdentificacao.base} numero={numero} setor={setor} hoje={hoje} onClose={()=>setEditorIdentificacao(null)} onSave={async patch=>{
+        if(limpandoRef.current||somenteLeitura||identidadeCondutas(numero,setor,stateRef.current)!==editorIdentificacao.identidade)return false
+        update(st=>({...st,...patch}))
+        const esperado=stateRef.current,identidade=identidadeCondutas(numero,setor,esperado)
+        setEditorIdentificacao(v=>v?{...v,identidade}:v)
+        window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:esperado,forcarResumo:true}}))
+        return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===identidade&&Object.keys(patch).every(k=>atual[k as keyof LeitoState]===esperado[k as keyof LeitoState]))
+      }}/>,document.body)}
       {editorResumo&&editorResumo.identidade===identidadeAtualEditor&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label={ITENS_BUNDLE.some(([id])=>id===editorResumo.topico)?'Editar tópico do bundle':'Editar card do resumo'} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} className="p6-editor-card-resumo fixed inset-0 z-[12200] flex items-center justify-center bg-black/60 p-2" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:editorResumo.identidade}}));sincronizarCamposTexto();void sincronizarLeito();setEditorResumo(null)}}}>
        <section onBlurCapture={()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:editorResumo.identidade}}));sincronizarCamposTexto();if(dirtyRef.current)void sincronizarLeito()}} data-p6-editor-topico={editorResumo.topico} className="p6-editor-card-painel flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xl" style={{'--p6-editor-fonte':`${Math.max(8,Math.round(14*editorResumo.escala))/editorResumo.escala}px`,zoom:editorResumo.escala,width:`min(900px,${94/editorResumo.escala}vw)`,maxHeight:`${85/editorResumo.escala}dvh`} as CSSProperties}>
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b p-2"><strong>{({'7':'Controles e sinais vitais','8':'Laboratório','13':'Pendências ativas','12':'Problemas ativos','10':'Prescrição','culturas':'Culturas','11':'Avaliação de especialistas','17':'Exames de imagem','14':'Condutas'} as Record<string,string>)[editorResumo.topico]||ITENS_BUNDLE.find(([id])=>id===editorResumo.topico)?.[1]} · Leito {numero} · {s.nomeCompleto}</strong><div className="flex gap-2"><button type="button" disabled={editorSalvando} className="rounded border bg-primary px-3 py-2 text-primary-foreground" onClick={async()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:editorResumo.identidade}}));sincronizarCamposTexto();const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;const identidade=editorResumo.identidade;setEditorSalvando(true);setEditorAviso('Salvando…');const ok=await confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===identidade&&mesmoConteudo(atual,esperado)).catch(()=>false);setEditorSalvando(false);setEditorAviso(ok?'Salvo no banco.':'Não foi possível confirmar. Tente novamente.')}}>{editorSalvando?'Salvando…':'Salvar'}</button><button type="button" className="rounded border px-3 py-2" onClick={()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:editorResumo.identidade}}));sincronizarCamposTexto();void sincronizarLeito();setEditorResumo(null)}}>Fechar</button></div></header>
