@@ -3,6 +3,7 @@ import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
 import {nomesAlteracoesLaboratoriaisP6} from '@/lib/nomes-problemas-laboratoriais-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
+import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {respiratoryText} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
@@ -46,17 +47,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('RECONCILIAÇÃO MEDICAMENTOSA:',s.reconciliacaoMedicamentosa)
 
  const atbAtuais=(s.atbSim?s.atbs:[]).filter(a=>a.nome.trim())
- const linhasRxAtb=prescricaoVisualAtual(s).map(item=>item.texto).filter(text=>/^ANTIBI[ÓO]TICO\s*:/i.test(text))
- const linhasAtb=linhasRxAtb.map(text=>{
-  const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
-  const registro=atbAtuais.find(atb=>nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome))
-  return [text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),registro?.data?'(D1: '+fmtDate(registro.data)+')':''].filter(Boolean).join(' ')
- })
- for(const atb of atbAtuais)if(!linhasRxAtb.some(text=>{
-  const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
-  return nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome)
- }))linhasAtb.push([atb.nome,atb.data?'(D1: '+fmtDate(atb.data)+')':''].filter(Boolean).join(' '))
- const linhasPrev=(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'(INÍCIO: '+fmtDate(a.data)+')':'',a.fim?'(FIM: '+fmtDate(a.fim)+')':''].filter(Boolean).join(' '))
+ const linhasAtb=[...new Set(atbAtuais.map(atb=>[nomeAntibioticoCardP6(atb.nome),atb.data?'(D1: '+fmtDate(atb.data)+')':''].filter(Boolean).join(' ')))]
+ const linhasPrev=[...new Set((s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[nomeAntibioticoCardP6(a.nome),a.data?'(INÍCIO: '+fmtDate(a.data)+')':'',a.fim?'(FIM: '+fmtDate(a.fim)+')':''].filter(Boolean).join(' ')))]
  add('ANTIBIÓTICOS ATUAIS:',...(opcoes.incluirAtbs===false?[]:linhasAtb.length?linhasAtb:s.atbSim===false?['SEM']:[]))
  add('ANTIBIÓTICOS PRÉVIOS:',...(opcoes.incluirAtbs===false?[]:linhasPrev.length?linhasPrev:s.atbPrevSim===false?['SEM']:[]))
 

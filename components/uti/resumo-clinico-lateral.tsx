@@ -1,4 +1,5 @@
 'use client'
+import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 
@@ -83,7 +84,7 @@ function montarResumoNarrativo(s?:DadosResumo|null){
 }
 function montarAtbPrevios(s?:DadosResumo|null){
  if(!s)return ''
- const salvos=(Array.isArray(s.atbsPrev)?s.atbsPrev:[]).filter(item=>textoSeguro(item?.nome)).map(item=>[textoSeguro(item.nome),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
+ const salvos=(Array.isArray(s.atbsPrev)?s.atbsPrev:[]).filter(item=>textoSeguro(item?.nome)).map(item=>[nomeAntibioticoCardP6(textoSeguro(item.nome)),dataBr(item.data)].filter(Boolean).join(' · ')).join('\n')
  if(salvos)return salvos
  const registro=s.evolucoesEstruturadasP6?.slice().sort((a,b)=>(b.salvoEm||b.data||'').localeCompare(a.salvoEm||a.data||''))[0]
  const textoEvolucao=textoSeguro(registro?.evolucao)||textoSeguro(s.evolucoesClinicasP6?.at(-1)?.texto)

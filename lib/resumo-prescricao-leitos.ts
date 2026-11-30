@@ -1,6 +1,7 @@
 import {prescricaoVisualAtual,nomeProfilaxiaAtual,type LeitoState,type PrescricaoVisualItem} from './uti'
 import {itemPrescricaoSOS,ordenarPrescricaoSOS} from './prescricao-padrao'
 import {seccionarPrescricao,unidadeApresentacao} from './seccionar-prescricao'
+import {antibioticoNoInicioP6,nomeAntibioticoCardP6} from './antibioticos-alias-p6'
 
 const abreviarUnidade=(v:string)=>{
  const n=v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
@@ -10,7 +11,7 @@ const abreviarUnidade=(v:string)=>{
  if(/CAPSULA|^CAP\b/.test(n))return 'CAP'
  return n
 }
-const limparPrefixo=(v:string)=>v.replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'').replace(/\s*\(IN[IÍ]CIO:\s*[^)]*\)/ig,'$1').trim()
+const limparPrefixo=(v:string)=>v.replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'').replace(/\s*\(\s*(?:IN[IÍ]CIO|D[01]|FIM)\s*:\s*[^)]*\)/ig,'').replace(/\$1/g,'').trim()
 export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualItem){
  const base=limparPrefixo(item.texto)
  const lida=seccionarPrescricao(base)
@@ -20,6 +21,13 @@ export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualIt
  if(/^DIETA\b|^HEMODI[ÁA]LISE\b/i.test(base))return base.toLocaleUpperCase('pt-BR')
  const salvo=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]
  const d={...lida.detalhes,...salvo}
+ const atb=antibioticoNoInicioP6(base)
+ if(atb&&!atb.abreviaturaAmbigua){
+  // Do not infer a dose from the catalogue presentation.
+  const dose=String(d.dose||'').trim().replace(/\$1/g,'').replace(/(\d)\s+(?=(?:MCG|µG|MG|G|UI)\b)/ig,'$1')
+  const aprazamento=String(d.aprazamento||'').trim().replace(/\b(\d{1,2})\s*\/\s*\1\s*h\b/ig,'$1/$1h')
+  return [nomeAntibioticoCardP6(base),dose,aprazamento].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR')
+ }
  // Presentation strength is displayed only when actually saved; the summary
  // never adds a default dose or assumes one ampoule from the catalogue.
  const forca=/\b\d+(?:[.,]\d+)?\s*(?:MCG|µG|MG|G|UI|U\.?I\.?|MEQ|MMOL|%)(?:\s*\/\s*(?:\d+(?:[.,]\d+)?\s*)?ML)?/i

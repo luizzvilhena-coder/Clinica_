@@ -61,3 +61,11 @@ export function somenteNomeAntibioticoP6(texto:string):string|null{
  const atb=antibioticoNoInicioP6(limpo)
  return atb&&!atb.abreviaturaAmbigua&&limpo===atb.termo?atb.nome:null
 }
+
+/** Show only the antibiotic name in clinical cards, not the order or dates. */
+export function nomeAntibioticoCardP6(valor:string){
+ const texto=String(valor||'').trim().replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'')
+ const hit=antibioticoNoInicioP6(texto)
+ if(hit&&!hit.abreviaturaAmbigua)return hit.nome
+ return texto.split(/\s+[—–]\s+|\s*\(\s*(?:D[01]|IN[IÍ]CIO|FIM)\b|\s+\b(?:D[01]|IN[IÍ]CIO|FIM)\s*:|\s+\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|µg|ui)\b/i)[0].trim()
+}
