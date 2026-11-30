@@ -53,14 +53,16 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
       ],
     },
     ...(premium ? [topico('condutas-especificas', 'Condutas específicas', ClipboardCheck)] : []),
-    topico('escores', 'Escores clínicos', ListChecks),
-    topico('criterios', 'Critérios diagnósticos', ClipboardCheck),
-    ...(setor !== 'Enfermaria' ? [topico('protocolos', 'Protocolos clínicos', ListChecks)] : []),
+    {...topico('ferramentas','Ferramentas clínicas',ListChecks),filhos:[
+      topico('escores', 'Escores clínicos', ListChecks),
+      topico('criterios', 'Critérios diagnósticos', ClipboardCheck),
+      ...(setor !== 'Enfermaria' ? [topico('protocolos', 'Protocolos clínicos', ListChecks)] : []),
+    ]},
     topico('16', 'Desfecho', Flag),
   ]
 }
 
-const COM_PREVIA = new Set(['2', '3', '4', '6', '8', '9', '21', '11', '17', '12', '13', 'bundle-cabeceira', 'bundle-glicemia', 'bundle-mobilizacao'])
+const COM_PREVIA = new Set(['2', '3', '4', '6', '7', '8', '9', '21', '11', '17', '12', '13', 'bundle-cabeceira', 'bundle-glicemia', 'bundle-mobilizacao'])
 
 export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alternarGrupo }: {
   itens: Item[]
@@ -88,7 +90,7 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
           <span className="p6-nav-titulo">{item.nome}</span>
           {COM_PREVIA.has(item.id) && <PreviasCompactas itens={previas(item.id)}/>}
         </span>
-        {grupo && <ChevronDown aria-hidden="true" className={expandido ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'}/>}
+        {(grupo||item.id==='18') && <ChevronDown aria-hidden="true" className={expandido||item.id==='18'&&ativo==='18' ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'}/>}
       </button>
       {grupo && <div id={filhosId} hidden={!expandido} className="p6-nav-subtopicos">
         {grupo.filhos.map(filho => renderizar(filho))}

@@ -9,7 +9,7 @@ import type {AvaliacaoSalva} from './historico-instrumentos'
 import {CalculadoraPps} from './calculadora-pps'
 import { NIHSS_ITEMS, SCORE_DEFS, type ScoreDef } from './escores-referencia'
 
-import { ChartNoAxesColumn, Check, ChevronRight } from 'lucide-react'
+import { ChartNoAxesColumn, Check, ChevronRight, ChevronDown } from 'lucide-react'
 import { binario, opcoes, pesos, fator, soma, type Regra } from './itens-escala'
 import { criteriosPlantao, triagemSono } from './criterios-plantao'
 import { escoresPlantao, regrasPlantao, pram } from './escores-plantao'
@@ -405,13 +405,14 @@ function CalculadoraNumerica({ score }: { score: EscoreNumerico }) {
   </div>
 }
 
-function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posicao, sapsPendente, ppsPendente, fichaSaps }: {
+function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posicao, sapsPendente, ppsPendente, fichaSaps, onAbrirGrupo }: {
   numero: number
   tipo: 'escores' | 'criterios'
   contexto: string
   pediatria: boolean
   hrefSaps: boolean
   posicao: number
+  onAbrirGrupo?:()=>void
   sapsPendente?: boolean
   ppsPendente?: boolean
   fichaSaps?: ReactNode
@@ -436,12 +437,13 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   const sugeridos = grupoEscores && !pediatria ? contextos.filter(item => item.termo.test(normalizar(contexto))) : []
 
-  return <details data-topico-leito="true" data-posicao-topico="escore" style={{order:posicao+(tipo==='escores'?0:1)}} id={`leito-${numero}-topico-${tipo}`}
+  return <details data-topico-leito="true" data-posicao-topico="escore" data-mobile-grupo="ferramentas" style={{order:posicao+(tipo==='escores'?0:1)}} id={`leito-${numero}-topico-${tipo}`}
     className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"
     onToggle={evento => {
       if (evento.target !== evento.currentTarget) return
       const aberto = evento.currentTarget.open
       setAberto(aberto)
+      if(aberto)onAbrirGrupo?.()
       if (!aberto) {
         setListaAberta(false)
         setBusca('')
@@ -457,7 +459,7 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         <span className="p6-topic-label">{titulo}</span>
         {grupoEscores&&hrefSaps&&sapsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Preencher o SAPS 3</span>}
         {grupoEscores&&ppsPendente&&<span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">Preencher o PPS</span>}
-      </span>
+      </span><ChevronDown size={16} aria-hidden="true" className="p6-ferramenta-seta shrink-0"/>
     </summary>
     {grupoEscores && !pediatria && <div className={fichaSaps ? 'grid grid-cols-2 items-start gap-2 px-3 pb-2' : 'px-3 pb-2'}>
       {fichaSaps}
@@ -520,12 +522,12 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
   </details>
 }
 
-export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPendente, fichaSaps, dados, update, confirmarSalvamento, somenteLeitura }: { dados:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento?:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;somenteLeitura?:boolean;contexto: string; numero: number; setor: string; posicao?: number; sapsPendente?: boolean; fichaSaps?: ReactNode }) {
+export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPendente, fichaSaps, dados, update, confirmarSalvamento, somenteLeitura, onAbrirGrupo }: { onAbrirGrupo?:()=>void;dados:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento?:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;somenteLeitura?:boolean;contexto: string; numero: number; setor: string; posicao?: number; sapsPendente?: boolean; fichaSaps?: ReactNode }) {
   const pediatria = setor === 'Pediatria'
   const ocupado=Boolean(dados.nomeCompleto?.trim()||dados.iniciais?.trim()||dados.prontuario?.trim()||dados.diag?.trim()||dados.admissaoHospital?.trim())
   const registros=(dados as LeitoState&{avaliacoesInstrumentosP6?:AvaliacaoSalva[]}).avaliacoesInstrumentosP6||[]
   const ppsPendente=!pediatria&&ocupado&&!registros.some(ppsSalvoCompleto)
-  const props = { contexto, numero, pediatria, posicao, hrefSaps: !pediatria && setor !== 'Enfermaria' }
+  const props = { contexto, numero, pediatria, posicao, onAbrirGrupo, hrefSaps: !pediatria && setor !== 'Enfermaria' }
   return <HistoricoInstrumentosProvider dados={dados} numero={numero} setor={setor} update={update} confirmarSalvamento={confirmarSalvamento} somenteLeitura={somenteLeitura}>
     <TopicoInstrumentos {...props} tipo="escores" ppsPendente={ppsPendente} sapsPendente={sapsPendente} fichaSaps={fichaSaps} />
     <TopicoInstrumentos {...props} tipo="criterios" />
