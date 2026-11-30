@@ -9,7 +9,7 @@ import {painelPrivado} from '@/lib/painel-privado'
 import {ControleZoom} from './controle-zoom'
 import {useZoomSessao} from './use-zoom-sessao'
 import {ZOOM_APLICATIVO_PADRAO,ZOOM_RESUMO_PADRAO,limparZoomSessao} from '@/lib/zoom-sessao'
-import {PreferenciaLeitos,carregarPreferenciaLeitos} from './preferencia-leitos'
+import {PreferenciaSetores,carregarPreferenciaSetores,type PreferenciaSetoresP6} from './preferencia-setores'
 import {profissionalDaSessao} from '@/lib/profissional-cliente'
 import { usePadraoSubcards } from './padrao-subcards'
 import { ITENS_BUNDLE, resumoGlicemia, usaBundleUti } from '@/lib/bundle-uti'
@@ -103,8 +103,7 @@ const BUSCA_PRIORITARIOS_P6 = ['8','7','21','12','14','1'] as const
 
 const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim()
 
-function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,escala,focarCampo,onClose,onLeito,onAbrir,leitos}:{
-  leitos:number[]
+function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,escala,focarCampo,onClose,onLeito,onAbrir}:{
   leitoAtivo:number|null
   leitoSelecionado:number|null
   estadosLeitos:Record<number,LeitoState>
@@ -156,7 +155,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
   }
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Pesquisar tópicos do leito" className="p6-shortcut-panel p6-search-shortcut fixed left-1/2 z-[9999] flex w-[min(96vw,640px)] min-h-0 flex-col overflow-hidden rounded-xl border-2 border-primary/40 bg-card p-3 shadow-2xl" style={{top:"50%",height:"min(78dvh, 780px)",maxHeight:"calc(100dvh - 2rem)",transform:"translate(-50%, -50%)","--p6-shortcut-font":`${Math.round(14*escala/100)}px`,"--p6-shortcut-title":`${Math.round(16*escala/100)}px`} as CSSProperties}>
-          <div className="mb-2 flex items-center gap-1"><button type="button" aria-label="Leito anterior na pesquisa" onClick={()=>{const n=navegarLeito(leitos,leitoAtivo??leitoSelecionado??leitos[0],-1);onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">←</button><nav aria-label="Selecionar leito da pesquisa" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">{leitos.map(n=><button type="button" key={n} aria-pressed={leitoAtivo===n} onClick={()=>{onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className={`min-w-[95px] shrink-0 rounded border px-2 py-1 text-left text-[11px] ${leitoAtivo===n?"border-primary bg-primary text-primary-foreground":"bg-background"}`}><b className="block">Leito {rotuloLeitoP6(setor,n)}</b><span className="block truncate">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||"Livre"}</span></button>)}</nav><button type="button" aria-label="Próximo leito na pesquisa" onClick={()=>{const n=navegarLeito(leitos,leitoAtivo??leitoSelecionado??leitos[0],1);onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">→</button></div><div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" ref={campoRef} autoComplete="off" value={pesquisaTopico} onChange={e=>{setPesquisaTopico(e.target.value);setPesquisaIndice(0)}} onKeyDown={e=>{if(e.nativeEvent.isComposing)return;if(e.key==='Escape'){onClose()}else if(e.key==='ArrowLeft'&&!pesquisaTopico){e.preventDefault();const n=navegarLeito(leitos,leitoAtivo??leitoSelecionado??leitos[0],-1);onLeito(n)}else if(e.key==='ArrowRight'&&!pesquisaTopico){e.preventDefault();const n=navegarLeito(leitos,leitoAtivo??leitoSelecionado??leitos[0],1);onLeito(n)}else if(e.key==='ArrowDown'){e.preventDefault();setPesquisaIndice(i=>resultadosPesquisaTopico.length?Math.min(i+1,resultadosPesquisaTopico.length-1):0)}else if(e.key==='ArrowUp'){e.preventDefault();setPesquisaIndice(i=>Math.max(i-1,0))}else if(e.key==='Enter'&&resultadosPesquisaTopico[pesquisaIndice]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[pesquisaIndice].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{onClose()}} className="rounded-md border px-2 py-1">×</button></div>
+          <div className="mb-2 flex items-center gap-1"><button type="button" aria-label="Leito anterior na pesquisa" onClick={()=>{const n=((leitoAtivo??leitoSelecionado??1)+LEITOS.length-2)%LEITOS.length+1;onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">←</button><nav aria-label="Selecionar leito da pesquisa" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">{LEITOS.map(n=><button type="button" key={n} aria-pressed={leitoAtivo===n} onClick={()=>{onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className={`min-w-[95px] shrink-0 rounded border px-2 py-1 text-left text-[11px] ${leitoAtivo===n?"border-primary bg-primary text-primary-foreground":"bg-background"}`}><b className="block">Leito {rotuloLeitoP6(setor,n)}</b><span className="block truncate">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||"Livre"}</span></button>)}</nav><button type="button" aria-label="Próximo leito na pesquisa" onClick={()=>{const n=((leitoAtivo??leitoSelecionado??1)%LEITOS.length)+1;onLeito(n);setPesquisaIndice(0);campoRef.current?.focus()}} className="rounded border px-2 py-1 disabled:opacity-40">→</button></div><div className="flex items-center gap-2"><Search className="size-5 shrink-0 text-primary"/><input id="p6-pesquisa-topico" ref={campoRef} autoComplete="off" value={pesquisaTopico} onChange={e=>{setPesquisaTopico(e.target.value);setPesquisaIndice(0)}} onKeyDown={e=>{if(e.nativeEvent.isComposing)return;if(e.key==='Escape'){onClose()}else if(e.key==='ArrowLeft'&&!pesquisaTopico){e.preventDefault();const n=((leitoAtivo??leitoSelecionado??1)+LEITOS.length-2)%LEITOS.length+1;onLeito(n)}else if(e.key==='ArrowRight'&&!pesquisaTopico){e.preventDefault();const n=((leitoAtivo??leitoSelecionado??1)%LEITOS.length)+1;onLeito(n)}else if(e.key==='ArrowDown'){e.preventDefault();setPesquisaIndice(i=>resultadosPesquisaTopico.length?Math.min(i+1,resultadosPesquisaTopico.length-1):0)}else if(e.key==='ArrowUp'){e.preventDefault();setPesquisaIndice(i=>Math.max(i-1,0))}else if(e.key==='Enter'&&resultadosPesquisaTopico[pesquisaIndice]){e.preventDefault();abrirResultadoPesquisa(resultadosPesquisaTopico[pesquisaIndice].id)}}} placeholder="Pesquisar tópico ou subtópico…" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"/><button type="button" aria-label="Fechar pesquisa" onClick={()=>{onClose()}} className="rounded-md border px-2 py-1">×</button></div>
           <p className="mt-1.5 text-[11px] leading-tight text-muted-foreground">Selecione o paciente acima. ←/→ alterna leitos; ↑/↓ escolhe o tópico.</p>
           <div ref={listaPesquisaRef} className="relative mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">{resultadosPesquisaTopico.map((item,index)=><button type="button" key={item.id} data-p6-resultado-ativo={index===pesquisaIndice} onClick={()=>abrirResultadoPesquisa(item.id)} className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-sm font-semibold ${index===pesquisaIndice?'border-primary bg-primary/10 ring-1 ring-primary/30':'bg-background hover:bg-muted'}`}><span className="min-w-0">{item.label}{item.id==='gasometria'&&gasometriaPesquisa&&<span className="mt-0.5 block break-words text-xs font-normal tabular-nums">{gasometriaPesquisa}</span>}</span></button>)}</div>
           <p className="mt-2 text-[10px] text-muted-foreground">←/→ leitos · ↑/↓ tópicos · Enter abre · Esc fecha</p>
@@ -390,6 +389,11 @@ export function Painel({ setor }: { setor: string }) {
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
   useEffect(()=>{if(!navegador)setPendenciasAberto(false)},[navegador])
   const [opcoesAbertas,setOpcoesAbertas]=useState(false)
+  const [preferenciaSetores,setPreferenciaSetores]=useState<PreferenciaSetoresP6|null>(null)
+  useEffect(()=>{const c=new AbortController();carregarPreferenciaSetores(c.signal).then(v=>{if(!c.signal.aborted)setPreferenciaSetores(v)}).catch(()=>{});return()=>c.abort()},[profissional])
+  const setorVisivel=(s:string)=>!preferenciaSetores||preferenciaSetores.visiveis.includes(s)
+  const gruposVisiveis=gruposUti2.filter(g=>setorVisivel(g.setor))
+  const setorAtualOculto=setores.includes(setor as typeof setores[number])&&!setorVisivel(setor)
   const [iaLeito,setIaLeito]=useState(1)
   const [iaFerramenta,setIaFerramenta]=useState<'gemini'|'chatgpt'|null>(null)
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
@@ -515,13 +519,9 @@ export function Painel({ setor }: { setor: string }) {
     previasCacheRef.current[n]={dados,setor,previas}
     return [n,previas]
   })),[estadosLeitos,setor])
-  const [preferenciaLeitos,setPreferenciaLeitos]=useState<{setor:string;lista:number[]}|null>(null)
-  const [erroPreferenciaLeitos,setErroPreferenciaLeitos]=useState('')
-  useEffect(()=>{const c=new AbortController();setErroPreferenciaLeitos('');carregarPreferenciaLeitos(setor,c.signal).then(lista=>{if(!c.signal.aborted)setPreferenciaLeitos({setor,lista})}).catch(()=>{if(!c.signal.aborted&&profissionalDaSessao()?.modo==='profissional')setErroPreferenciaLeitos('Não foi possível carregar seus leitos preferidos. Todos os leitos continuam disponíveis.')});return()=>c.abort()},[setor,profissional])
-  const leitosVisiveis=preferenciaLeitos?.setor===setor?preferenciaLeitos.lista:LEITOS
-  const leitosIdentificados=leitosVisiveis.filter(n=>Boolean(estadosLeitos[n]?.nomeCompleto?.trim()))
-  const leitosNavegacao=leitosVisiveis
-  const atalhosMoveis=leitosVisiveis
+  const leitosIdentificados=LEITOS.filter(n=>Boolean(estadosLeitos[n]?.nomeCompleto?.trim()))
+  const leitosNavegacao=leitosIdentificados.length?leitosIdentificados:LEITOS
+  const atalhosMoveis=leitosIdentificados
   const [datasSalvamentoLeitos,setDatasSalvamentoLeitos]=useState<Record<number,number>>({})
   const [leitosCarregados,setLeitosCarregados]=useState(false)
   const [erroCarregamentoLeitos,setErroCarregamentoLeitos]=useState('')
@@ -607,7 +607,7 @@ export function Painel({ setor }: { setor: string }) {
               ? legado-48
               : legado>=96&&legado<=105 ? legado-96 : null
         const destino=digito===null?null:digito===0?10:digito
-        if(destino!==null&&leitosNavegacao.includes(destino)){
+        if(destino!==null&&LEITOS.includes(destino)){
           e.preventDefault()
           e.stopImmediatePropagation()
           if(navegador){
@@ -736,7 +736,7 @@ export function Painel({ setor }: { setor: string }) {
     }
     window.addEventListener('keydown', atalhos, true)
     return () => window.removeEventListener('keydown', atalhos, true)
-  }, [navegador, evolucaoMobile, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos,leitosVisiveis])
+  }, [navegador, evolucaoMobile, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
   useEffect(()=>{
     const onState=(e:Event)=>{
       const d=(e as CustomEvent<{numero:number;setor?:string;dados:LeitoState;salvoEm?:number|null;forcarResumo?:boolean}>).detail
@@ -1133,7 +1133,6 @@ export function Painel({ setor }: { setor: string }) {
     if (destino) requestAnimationFrame(()=>deslizarPara(destino))
   }
   const selecionarResumo = (n: number) => {
-    if(!leitosVisiveis.includes(n))return
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     setAntibioticoRenalSelecionado(null)
     const dados = dadosLeito(n)
@@ -1176,7 +1175,7 @@ export function Painel({ setor }: { setor: string }) {
     rolagemTimer.current = setTimeout(() => {
       const faixa = carrosselRef.current
       if (!faixa) return
-      const colunas = Array.from(faixa.querySelectorAll<HTMLElement>('[data-leito-coluna]')).filter(el=>el.getClientRects().length)
+      const colunas = Array.from(faixa.querySelectorAll<HTMLElement>('[data-leito-coluna]'))
       const atual = colunas.reduce<HTMLElement | null>((melhor, coluna) => {
         const distancia = Math.abs(coluna.getBoundingClientRect().left - faixa.getBoundingClientRect().left - faixa.clientLeft)
         if (!melhor) return coluna
@@ -1359,7 +1358,6 @@ export function Painel({ setor }: { setor: string }) {
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
   }
   const irParaLeito = (n: number) => {
-    if(!leitosVisiveis.includes(n))return
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     const mesmoLeito = leitoAtivo === n
     setLeitoAtivo(n)
@@ -1574,13 +1572,13 @@ export function Painel({ setor }: { setor: string }) {
             <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
               <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
               <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-8 min-w-[145px] max-w-[230px] rounded-md border border-white/60 bg-[#073b3b] px-2 text-xs font-extrabold text-white">
-                <option value="UTI">UTI — 10 leitos</option>
-                <optgroup label="UTI 2 · 40 leitos">{gruposUti2.map(grupo=><option key={grupo.setor} value={grupo.setor}>{grupo.rotulo} — 10 leitos</option>)}</optgroup>
-                <option value="UTI 2">UTI 2</option>
-                <option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>
-                <option value="Sala Amarela">Sala Amarela — 10 leitos</option>
-                <option value="Enfermaria">Enfermaria — 10 leitos</option>
-                <option value="Pediatria">Pediatria — 10 leitos</option>{opcoesPaineis}
+                {setorVisivel('UTI')&&<option value="UTI">UTI — 10 leitos</option>}
+                {gruposVisiveis.length>0&&<optgroup label="UTI 2 · 40 leitos">{gruposVisiveis.map(grupo=><option key={grupo.setor} value={grupo.setor}>{grupo.rotulo} — 10 leitos</option>)}</optgroup>}
+                {setorVisivel('UTI 2')&&<option value="UTI 2">UTI 2</option>}
+                {setorVisivel('Sala Vermelha')&&<option value="Sala Vermelha">Sala Vermelha — 10 leitos</option>}
+                {setorVisivel('Sala Amarela')&&<option value="Sala Amarela">Sala Amarela — 10 leitos</option>}
+                {setorVisivel('Enfermaria')&&<option value="Enfermaria">Enfermaria — 10 leitos</option>}
+                {setorVisivel('Pediatria')&&<option value="Pediatria">Pediatria — 10 leitos</option>}{setorAtualOculto&&<option value={setor} disabled>{nomeSetorP6(setor)} (atual)</option>}{opcoesPaineis}
               </select>
               <span className="hidden truncate text-[10px] font-medium text-white/90 xl:inline">Leitos independentes · Leito 10: isolamento</span>
             </div>
@@ -1600,12 +1598,12 @@ export function Painel({ setor }: { setor: string }) {
     <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul"|"rosa")} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option><option className="text-slate-900" value="rosa">Rosa pastel</option></select>
     <ControleZoom valor={escala} onChange={alterarEscala} padrao={padraoAplicativo} rotulo="Zoom do aplicativo" compacto/>
     {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?"Salvando":"Salvar"}</button>}
-    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="UTI">UTI</option><optgroup label="UTI 2 · 40 leitos">{gruposUti2.map(grupo=><option className="text-slate-900" key={grupo.setor} value={grupo.setor}>{grupo.rotulo}</option>)}</optgroup><option className="text-slate-900" value="UTI 2">UTI 2</option><option className="text-slate-900" value="Sala Vermelha">Vermelha</option><option className="text-slate-900" value="Sala Amarela">Amarela</option><option className="text-slate-900" value="Enfermaria">Enferm.</option><option className="text-slate-900" value="Pediatria">Pediatria</option>{opcoesPaineis}</select>
+    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white">{setorVisivel('UTI')&&<option className="text-slate-900" value="UTI">UTI</option>}{gruposVisiveis.length>0&&<optgroup label="UTI 2 · 40 leitos">{gruposVisiveis.map(grupo=><option className="text-slate-900" key={grupo.setor} value={grupo.setor}>{grupo.rotulo}</option>)}</optgroup>}{setorVisivel('UTI 2')&&<option className="text-slate-900" value="UTI 2">UTI 2</option>}{setorVisivel('Sala Vermelha')&&<option className="text-slate-900" value="Sala Vermelha">Vermelha</option>}{setorVisivel('Sala Amarela')&&<option className="text-slate-900" value="Sala Amarela">Amarela</option>}{setorVisivel('Enfermaria')&&<option className="text-slate-900" value="Enfermaria">Enferm.</option>}{setorVisivel('Pediatria')&&<option className="text-slate-900" value="Pediatria">Pediatria</option>}{setorAtualOculto&&<option value={setor} disabled>{nomeSetorP6(setor)} (atual)</option>}{opcoesPaineis}</select>
     <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-0.5 text-[10px] font-bold text-white disabled:opacity-60">Sair</button>
   </div>
 </div>
           </div>          
-          {erroPreferenciaLeitos&&<p role="status" className="mt-1 text-xs text-amber-100">{erroPreferenciaLeitos}</p>}{avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
+          {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
           {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
@@ -1614,7 +1612,7 @@ export function Painel({ setor }: { setor: string }) {
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="flex min-w-0 flex-wrap items-start gap-2"><div className="min-w-0 flex-1 [&_input]:min-w-0 [&_input]:max-w-full"><PremiumAccess /></div><AdministracaoAccess /></div>{!somenteLeitura&&<PreferenciaLeitos key={setor} setor={setor} onSaved={lista=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setPreferenciaLeitos({setor,lista});if(leitoAtivo!==null&&!lista.includes(leitoAtivo)){setLeitoAtivo(null);setLeitoSelecionado(null);setTopicoAtivo('');setIniciaisAtivas('')}}/>}
+          <div className="flex min-w-0 flex-wrap items-start gap-2"><div className="min-w-0 flex-1 [&_input]:min-w-0 [&_input]:max-w-full"><PremiumAccess /></div><AdministracaoAccess /></div>{!somenteLeitura&&<PreferenciaSetores onSaved={setPreferenciaSetores}/>}
           {premium&&<section className="hidden min-w-0 rounded-lg border bg-card p-2 sm:col-span-2 xl:col-span-2 md:block" aria-label="IA clínica Premium">
             <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-xs">IA clínica · escolha o leito</strong><select aria-label="Leito para IA clínica" value={iaLeito} onChange={e=>{setIaLeito(Number(e.target.value));setIaFerramenta(null)}} className="h-9 rounded border bg-background px-2 text-xs">{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)} · {estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</option>)}</select><button type="button" aria-pressed={iaFerramenta==='gemini'} onClick={()=>setIaFerramenta(v=>v==='gemini'?null:'gemini')} className="h-9 rounded border border-emerald-500 px-3 text-xs font-bold aria-pressed:bg-emerald-500 aria-pressed:text-white">Gemini</button><button type="button" aria-pressed={iaFerramenta==='chatgpt'} onClick={()=>setIaFerramenta(v=>v==='chatgpt'?null:'chatgpt')} className="h-9 rounded border border-sky-500 px-3 text-xs font-bold aria-pressed:bg-sky-600 aria-pressed:text-white">ChatGPT</button></div>
             {iaFerramenta&&estadosLeitos[iaLeito]&&<div className="mt-2">{iaFerramenta==='gemini'?<ExportacaoIaClinica key={'gemini-'+iaLeito} s={estadosLeitos[iaLeito]}/>:<DiscussaoChatgpt key={'chatgpt-'+iaLeito} s={estadosLeitos[iaLeito]}/>}</div>}
@@ -1646,7 +1644,7 @@ export function Painel({ setor }: { setor: string }) {
         </div></div>}
         {(modoLeitos==='navegacao'||modoLeitos==='vertical')&&<div ref={barraLeitosRef} data-p6-barra-leitos style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full min-w-0 flex-col gap-1 rounded-lg bg-card/95 p-0.5 shadow-sm backdrop-blur">
           <nav aria-label="Selecionar paciente" className="hidden sm:flex w-full min-w-0 gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2">
-          {leitosVisiveis.map(n=><button type="button" key={n} data-p6-seletor-leito={n} aria-pressed={leitoAtivo===n} onClick={e=>{e.currentTarget.focus({preventScroll:true});setMobileLeitoView('topicos');setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'');requestAnimationFrame(()=>deslizarPara(n))}} className={`min-w-20 max-w-40 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${leitoAtivo===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
+          {LEITOS.map(n=><button type="button" key={n} data-p6-seletor-leito={n} aria-pressed={leitoAtivo===n} onClick={e=>{e.currentTarget.focus({preventScroll:true});setMobileLeitoView('topicos');setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');setIniciaisAtivas(estadosLeitos[n]?.iniciais??'');requestAnimationFrame(()=>deslizarPara(n))}} className={`min-w-20 max-w-40 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${leitoAtivo===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>
             <span className="block text-xs">LEITO {rotuloLeitoP6(setor,n)}</span><span className="block truncate text-[10px] font-normal">{estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</span>
           </button>)}
           </nav>
@@ -1688,7 +1686,7 @@ export function Painel({ setor }: { setor: string }) {
           if(idTopico?.startsWith(prefixo))marcarTopicoVisual(idTopico.slice(prefixo.length))
         }} aria-label="Leitos" className={modoLeitos==='navegacao'?((leitoAtivo!==null&&mobileLeitoView==='resumo'?'hidden lg:block ':'')+'w-full min-w-0 rounded-lg border border-primary/30 bg-card p-2 shadow-sm') :modoLeitos==='horizontal'?"col-span-2 flex w-full min-w-0 snap-x snap-mandatory items-start gap-2 overflow-x-auto overflow-y-visible overscroll-x-contain scroll-smooth scroll-mt-24 rounded-lg border border-border/50 p-2 [scrollbar-width:auto] [touch-action:pan-x_pan-y]" :modoLeitos==='grade'?"col-span-2 grid w-full min-w-0 grid-cols-3 items-start gap-2 rounded-lg border border-border/50 p-2":modoLeitos==='duasColunas'?"col-span-2 grid w-full min-w-0 grid-cols-2 items-start gap-2 rounded-lg border border-border/50 p-2":"col-span-1 flex w-full min-w-0 flex-col items-stretch gap-2 rounded-lg border border-border/50 p-2"}>
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
-          <div key={n} data-leito-coluna={n} style={!leitosVisiveis.includes(n)?{display:'none'}:undefined} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
+          <div key={n} data-leito-coluna={n} className={modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>
             <LeitoCard onAvisoGlicemia={usaBundleUti(setor)?n=>{fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}:undefined} leitosDocumentos={leitoAtivo===n?estadosLeitos:undefined} perfilResumo={perfisLeitos[n]} onPerfilEditar={x=>setPerfilLeito(x)} mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;setIniciaisAtivas(estadosLeitos[x]?.iniciais??loadLeito(x,setor)?.data?.iniciais??'');if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
@@ -1707,7 +1705,7 @@ export function Painel({ setor }: { setor: string }) {
         <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">Alt + número: ir ao leito · ↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}
         {pesquisaTopicoAberta&&<AtalhoErrorBoundary nome="Pesquisa" onClose={fecharPesquisa}>
-          <PesquisaTopicosPainel leitos={leitosVisiveis} leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}
+          <PesquisaTopicosPainel leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}
             focarCampo={pesquisaPeloTeclado.current} onClose={fecharPesquisa} onLeito={n=>{setLeitoAtivo(n);setLeitoSelecionado(n)}}
             onAbrir={(id,subtopico)=>{setPesquisaTopicoAberta(false);abrirTopicoLateral(id,subtopico)}}/>
         </AtalhoErrorBoundary>}
@@ -1723,10 +1721,10 @@ export function Painel({ setor }: { setor: string }) {
             </div>
 
           {!evolucaoMobile&&(resumoTelaMobile||!dividirEvolucao)&&leitoSelecionado&&resumo&&<div className="p6-evolucao-atalho-restaurado flex shrink-0 items-center gap-1 py-1"><button type="button" className="flex-1 rounded border border-primary/40 px-2 py-1 text-primary font-semibold" onClick={()=>{if(resumoTelaMobile)setEvolucaoMobile(true);else setDividirEvolucao(true)}}>Ver evolução completa →</button></div>}
-          {!evolucaoMobile&&<NavegacaoResumos area="resumo" escala={escala} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}
+          {!evolucaoMobile&&<NavegacaoResumos area="resumo" escala={escala} leitos={resumoTelaMobile?LEITOS:leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}
             </div>
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
-             <nav aria-label="Atalhos numéricos dos leitos na evolução" className="p6-evolucao-numeros-mobile" style={{gridTemplateColumns:`repeat(${Math.min(leitosVisiveis.length,10)},minmax(0,1fr))`}}>{leitosVisiveis.map(n=><button type="button" key={n} aria-label={"Leito "+rotuloLeitoP6(setor,n)} aria-pressed={n===leitoSelecionado} onClick={()=>{if(n===leitoSelecionado)return;selecionarResumo(n);setEvolucaoMobile(true)}}>{rotuloLeitoP6(setor,n)}</button>)}</nav>
+             <nav aria-label="Atalhos numéricos dos leitos na evolução" className="p6-evolucao-numeros-mobile" style={{gridTemplateColumns:`repeat(${Math.min(LEITOS.length,10)},minmax(0,1fr))`}}>{LEITOS.map(n=><button type="button" key={n} aria-label={"Leito "+rotuloLeitoP6(setor,n)} aria-pressed={n===leitoSelecionado} onClick={()=>{if(n===leitoSelecionado)return;selecionarResumo(n);setEvolucaoMobile(true)}}>{rotuloLeitoP6(setor,n)}</button>)}</nav>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onVoltar={()=>setEvolucaoMobile(false)}/></div>
              
 

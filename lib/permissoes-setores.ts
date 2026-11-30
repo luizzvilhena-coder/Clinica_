@@ -5,7 +5,7 @@ import {setorAtual} from './setor-api'
 import {setorP6} from './setores-p6'
 export async function setoresNegados(req:Request,c:ContextoProfissional){
  const url=new URL(req.url)
- if(url.pathname==='/api/paineis')return false
+ if(url.pathname==='/api/paineis'||url.pathname==='/api/preferencia-setores')return false
  if(url.pathname==='/api/resgatar-paciente'&&c.setoresPermitidos!=null&&!c.administrador)return true
  if((url.pathname==='/admin'||url.pathname.startsWith('/api/admin'))&&!c.administrador)return true
  if(['/api/premium','/api/cid-sigtap','/api/sigtap-exames'].includes(url.pathname))return false
