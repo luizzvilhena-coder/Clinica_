@@ -101,9 +101,20 @@ export function diureseDoProntuario(s:LeitoState){
  }
  return {volume,horas,raw}
 }
+/** O BH aceita sinal, ao contrário de entradas, diurese e perdas. */
+export function numeroBalancoFluidos(raw?:string){
+ const v=(raw??'').trim().replace(/^[−–]/,'-').replace(/\s*mL\s*$/i,'').replace(/^([+-])\s+/,'$1').trim()
+ if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(v))return null
+ const x=Number(v.replace(',','.'))
+ return Number.isFinite(x)?x:null
+}
+export function balancoDoProntuario(s:LeitoState){
+ const bh=numeroBalancoFluidos(s.balanco)
+ return bh===null?'':String(bh)
+}
 export function dadosFluidosComProntuario(d:Record<string,string>,s:LeitoState):Record<string,string>{
  const origem=diureseDoProntuario(s)
- return {...d,fluidosHoras:d.fluidosHoras??origem.horas,fluidosDiurese:d.fluidosDiurese??origem.volume}
+ return {...d,fluidosHoras:d.fluidosHoras??origem.horas,fluidosDiurese:d.fluidosDiurese??origem.volume,fluidosBalancoInformado:d.fluidosBalancoInformado??balancoDoProntuario(s)}
 }
 export function laboratorioFluidos(s:LeitoState,hoje:string){
  const valida=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v&&v<=hoje

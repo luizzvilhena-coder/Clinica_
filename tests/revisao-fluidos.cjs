@@ -74,3 +74,12 @@ assert.equal(lib.planoFluidos({...plano,fluidosFase:'Expansão necessária / DVA
 assert.equal(lib.planoFluidos({...plano,fluidosEdemaPulmonar:'Sim'},'65').elegivel,false);
 
 assert.ok(!walk(render(),n=>n.type===form.Alert),'avisos em caixas removidos a pedido; avaliação clínica permanece como resultado');
+
+for(const [raw,want] of [['-500','-500'],['+250','250'],['−125,5 mL','-125.5'],['0','0'],['',''],['abc',''],['1e3','']]){
+ assert.equal(lib.dadosFluidosComProntuario({}, {balanco:raw}).fluidosBalancoInformado,want)
+}
+assert.equal(lib.dadosFluidosComProntuario({fluidosBalancoInformado:'-300'}, {balanco:'-500'}).fluidosBalancoInformado,'-300')
+assert.equal(lib.dadosFluidosComProntuario({fluidosBalancoInformado:''}, {balanco:'-500'}).fluidosBalancoInformado,'')
+assert.equal(lib.calcularRevisaoFluidos({fluidosHoras:'24',fluidosEntradas:'500',fluidosDiurese:'1000',fluidosOutrasPerdas:'0'},'65').balanco,-500)
+assert.equal(lib.calcularRevisaoFluidos({fluidosHoras:'24',fluidosBalancoInformado:'-500'},'65').balanco,null,'BH informado não substitui cálculo de entradas e perdas')
+console.log('OK: BH com sinal, origem nos sinais vitais, edição manual e cálculo independente.')

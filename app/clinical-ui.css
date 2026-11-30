@@ -11,7 +11,7 @@
   --p6-ui-preview: #eff6ff;
   --p6-ui-body: .75rem;
   --p6-ui-title: .9016rem;
-  --p6-ui-subtitle: .76636rem;
+  --p6-ui-subtitle: .9016rem;
   --p6-ui-meta: .6875rem;
   --p6-ui-control: 2.5rem;
   --p6-ui-heading: 3.45rem;
@@ -203,7 +203,7 @@
  .p6-clinical-ui .p6-clinical-dialog-actions { gap: var(--p6-ui-gap) !important; }
 
  @media(max-width:767px) {
-  .p6-clinical-ui { --p6-ui-heading: 2.6rem; --p6-ui-control: 2.25rem; --p6-ui-subtitle: .6664rem; }
+  .p6-clinical-ui { --p6-ui-heading: 2.6rem; --p6-ui-control: 2.25rem; --p6-ui-subtitle: .9016rem; }
  }
  @media(min-width:768px) and (max-width:1023px) { .p6-clinical-ui { --p6-ui-heading: 2.7rem; } }
  html[data-p6-dispositivo="tablet"] .p6-clinical-ui { --p6-ui-heading: 2.7rem; }
