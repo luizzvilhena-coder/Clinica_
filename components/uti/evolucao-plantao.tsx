@@ -197,7 +197,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   const source=temValores?[
     ...LAB_FIELDS.flatMap(([key,label])=>valores[key]?.trim()?[label+' '+valores[key]]:[]),
     ...(valores.outrosExames||[]).map(item=>item.nome+' '+item.valor)
-  ].join(' | '):textoMaisRecente(ultimo?ultimo.text||'':s.outrosLaboratorios||'')
+  ].join('; '):textoMaisRecente(ultimo?ultimo.text||'':s.outrosLaboratorios||'')
   const labsPorExame=new Map<string,string>()
   const unrecognized:string[]=[]
   const numeric=(raw:string)=>{const n=Number(raw.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null}

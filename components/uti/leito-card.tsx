@@ -34,6 +34,7 @@ import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {aplicarEdicaoTextoEvolucaoP6,revisoesAtivasEvolucaoP6,type AlteracoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {montarEvolucaoP6} from './documentos-evolucao-p6'
 import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
+import {reconhecerLinhaEvolucaoP6} from '@/lib/leitor-topicos-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
@@ -911,6 +912,22 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
   },[numero,setor,hoje,update,confirmarSalvamento,somenteLeitura])
+  useEffect(()=>{
+    const aplicarLinha=(evento:Event)=>{
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;topico:string;linha:string;concluir:(ok:boolean,msg:string)=>void}>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false,'Paciente ou leito não corresponde.');return}
+      const leitura=reconhecerLinhaEvolucaoP6(stateRef.current,d.topico,d.linha,hoje,setor)
+      if(!leitura.estado){d.concluir(false,leitura.descricao);return}
+      const estado=leitura.estado
+      update(()=>estado)
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+      d.concluir(true,leitura.descricao)
+      void sincronizarLeito()
+    }
+    window.addEventListener('uti:confirmar-linha-evolucao',aplicarLinha)
+    return()=>window.removeEventListener('uti:confirmar-linha-evolucao',aplicarLinha)
+  },[numero,setor,hoje,somenteLeitura,update,sincronizarLeito])
   useEffect(()=>{
     const salvarDiscussao=(evento:Event)=>{
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;concluir:(ok:boolean)=>void}>).detail

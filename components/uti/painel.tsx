@@ -720,7 +720,7 @@ export function Painel({ setor }: { setor: string }) {
   }, [navegador, evolucaoMobile, leitoSelecionado, leitoAtivo, pesquisaTopicoAberta, pendenciasAberto, modoLeitos, estadosLeitos])
   useEffect(()=>{
     const onState=(e:Event)=>{
-      const d=(e as CustomEvent<{numero:number;setor?:string;dados:LeitoState;salvoEm?:number|null}>).detail
+      const d=(e as CustomEvent<{numero:number;setor?:string;dados:LeitoState;salvoEm?:number|null;forcarResumo?:boolean}>).detail
       if(!d?.numero||!d.dados||(d.setor&&d.setor!==setor))return
       const revisao=++revisaoLocalRef.current
       revisaoLeitoRef.current[d.numero]=revisao
@@ -731,7 +731,7 @@ export function Painel({ setor }: { setor: string }) {
         if(d.numero===leitoSelecionadoRef.current){
           const campo=document.activeElement
           const digitandoEvolucao=campo instanceof HTMLTextAreaElement && campo.dataset.p6DigitacaoEvolucao==='true' && campo.dataset.p6EvolucaoLeito===String(d.numero) && campo.dataset.p6EvolucaoSetor===setor
-          if(digitandoEvolucao)resumoDuranteDigitacaoRef.current={numero:d.numero,dados:d.dados,revisao}
+          if(digitandoEvolucao&&!d.forcarResumo)resumoDuranteDigitacaoRef.current={numero:d.numero,dados:d.dados,revisao}
           else setResumo(atual=>d.numero===leitoSelecionadoRef.current&&revisaoLeitoRef.current[d.numero]===revisao?d.dados:atual)
         }
         return

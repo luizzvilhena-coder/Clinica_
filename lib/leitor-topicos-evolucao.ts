@@ -1,0 +1,164 @@
+import {type LeitoState,nomeProfilaxiaAtual} from './uti'
+import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
+import {mesclarLaboratorioDatado} from './admissao-rapida'
+import {aplicarComplementoClinico,lerInfusaoImportada} from './importacao-clinica'
+import {lerCulturaImportada,aplicarCulturaImportada} from './culturas-importacao'
+import {reconhecerOrdemBundle,aplicarOrdemBundle} from './importacao-bundle-prescricao'
+import {lerGasometria,atualizarGasometrias} from './gasometria'
+
+export const TOPICOS_EVOLUCAO_P6=[
+ ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['ALERGIAS','alergia'],
+ ['ANTIBIÓTICOS ATUAIS','ATB ATBS antimicrobianos atuais'],['ANTIBIÓTICOS PRÉVIOS','ATB ATBS antimicrobianos prévios anteriores'],
+ ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos'],['DISPOSITIVOS PRÉVIOS','retirados cateteres'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
+ ['PROFILAXIAS','TEV LAMG'],['PARÂMETROS VENTILATÓRIOS','VM O2 ventilação oxigênio'],['SINAIS VITAIS','SV controles'],['DIETA','nutrição'],['HIDRATAÇÃO','água fluidos'],['HDA','história'],['ADMISSÕES','admissão'],['EVOLUÇÃO','narrativa'],
+ ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['PRESCRIÇÃO','medicamentos recebe'],['GASOMETRIA','gaso'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
+] as const
+const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
+export function sugestoesTopicosP6(linha:string,setor:string){
+ const m=/^[ \t]*#[ \t]*([^:\n]*)$/.exec(linha)
+ if(!m)return []
+ const q=norm(m[1])
+ return TOPICOS_EVOLUCAO_P6.filter(([t,a])=>(setor!=='Enfermaria'||!['CULTURAS','SEDACAO','DROGAS VASOATIVAS'].includes(norm(t)))&&(!q||norm(t).startsWith(q)||norm(a).split(' ').some(x=>x.startsWith(q))||norm(a).includes(q))).map(([t])=>t)
+}
+export function contextoLinhaP6(texto:string,pos:number){
+ const inicio=texto.lastIndexOf('\n',pos-1)+1,fim=texto.indexOf('\n',pos),final=fim<0?texto.length:fim
+ const titulos=[...texto.slice(0,inicio).matchAll(/^[ \t]*#[ \t]*([^:\n]+)(?::[^\n]*)?$/gm)]
+ let topico=norm(titulos.at(-1)?.[1]||'')
+ const alias:Record<string,string>={'AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
+ return {inicio,fim:final,linha:texto.slice(inicio,final),topico:alias[topico]||topico}
+}
+export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
+function dataISO(v:string,hoje:string){
+ const m=/^(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?$/.exec(v.trim())
+ if(!m)return ''
+ const ano=m[3]?(m[3].length===2?2000+Number(m[3]):Number(m[3])):Number(hoje.slice(0,4)),mes=Number(m[2]),dia=Number(m[1]),d=new Date(Date.UTC(ano,mes-1,dia))
+ return d.getUTCFullYear()===ano&&d.getUTCMonth()===mes-1&&d.getUTCDate()===dia?d.toISOString().slice(0,10):''
+}
+function datado(v:string,hoje:string){
+ const m=/^(.+?)\s*(?:[;|—–]\s*)?\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*(?:[:;|—–-]\s*)?([\s\S]*)$/.exec(v)
+ const data=m?dataISO(m[2],hoje):''
+ return m&&data&&m[3].trim()?{nome:m[1].trim().replace(/[|—–]+$/,'').trim(),data,texto:m[3].trim()}:null
+}
+const ok=(estado:LeitoState,descricao:string)=>({estado,descricao})
+const no=(motivo:string)=>({estado:null,descricao:motivo})
+const id=()=>crypto.randomUUID()
+const mesma=(a:string,b:string)=>norm(a)===norm(b)
+export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:string,hoje:string,setor:string):{estado:LeitoState|null;descricao:string}{
+ const t=norm(topico),original=linha.trim().replace(/^[-•*]\s*/,'').trim()
+ const v=['LABORATORIO','GASOMETRIA','CULTURAS','AVALIACAO DE ESPECIALISTAS','EXAMES DE IMAGEM','ADMISSOES','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','DISPOSITIVOS','DISPOSITIVOS PREVIOS'].includes(t)?original.replace(/\b(\d{1,2})\s+(?:de|do)\s+(\d{1,2})(?:\s+(?:de|do)\s+(\d{4}|\d{2}))?\b/gi,(_,dia,mes,ano)=>dia+'/'+mes+(ano?'/'+ano:'')):original
+ const n=norm(v)
+ if(!v||v.startsWith('#'))return no('Escreva uma linha de conteúdo.')
+ if(setor==='Enfermaria'&&['CULTURAS','SEDACAO','DROGAS VASOATIVAS'].includes(t))return no('Tópico omitido na evolução da Enfermaria.')
+ try{
+ if(t==='AVALIACAO DE ESPECIALISTAS'||t==='EXAMES DE IMAGEM'){
+  const x=datado(v,hoje);if(!x)return no('Use nome do especialista/exame DD/MM: descrição.')
+  if(t==='EXAMES DE IMAGEM'){
+   if(!/^(?:TC|TOMOGRAFIA|RX|RADIOGRAFIA|USG|ULTRASSOM|ULTRASSONOGRAFIA|RM|RESSONANCIA|ECOCARDIOGRAMA|ECO|ANGIOTC|ANGIOTOMOGRAFIA|DOPPLER|ENDOSCOPIA|COLONOSCOPIA)\b/.test(norm(x.nome)))return no('Tipo de exame não reconhecido.')
+   const antigos=s.examesImagem||[],hits=antigos.filter(a=>a.data===x.data&&mesma(a.tipo,x.nome))
+   if(hits.length>1)return no('Mais de um exame desse tipo na data. Edite no card.')
+   const atual=hits[0],registro={...atual,id:atual?.id||id(),tipo:x.nome,data:x.data,laudo:x.texto,solicitado:atual?.solicitado||false}
+   return ok({...s,examesImagem:atual?antigos.map(a=>a.id===atual.id?registro:a):[...antigos,registro]},x.nome+' · '+x.data+' → Exames de imagem')
+  }
+  if(!/^(?:NEURO(?:LOGIA|CIRURGIA)?|CARDIO(?:LOGIA)?|NEFRO(?:LOGIA)?|CIRURGIA(?: .+)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|GASTRO(?:ENTEROLOGIA)?|NUTRI(?:CAO|CIONISTA)?|FISIO(?:TERAPIA)?|ORTOPEDIA|OTORRINO(?:LARINGOLOGIA)?|PSIQUIATRIA|PSICOLOGIA|ENDOCRINO(?:LOGIA)?|DERMATO(?:LOGIA)?|REUMATO(?:LOGIA)?|OFTALMO(?:LOGIA)?|GERIATRIA|PEDIATRIA|VASCULAR|FONOAUDIOLOGIA|CUIDADOS PALIATIVOS|SERVICO SOCIAL)$/.test(norm(x.nome)))return no('Especialidade não reconhecida.')
+  const antigos=s.avaliacoesEspecialistasP6||[],hits=antigos.filter(a=>a.data===x.data&&mesma(a.especialidade,x.nome))
+  const legado=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,a])=>mesma(nome,x.nome)&&a.data===x.data&&s.avaliacaoPreviaEspecialistas?.[nome])
+  if(hits.length+legado.length>1)return no('Mais de um parecer na data. Edite no card.')
+  if(legado.length===1){const [nome,a]=legado[0];return ok({...s,avaliacaoPreviaDetalhes:{...s.avaliacaoPreviaDetalhes,[nome]:{...a,conduta:x.texto}}},x.nome+' · '+x.data+' → Especialistas')}
+  const atual=hits[0],registro={...atual,id:atual?.id||id(),especialidade:x.nome,data:x.data,conduta:x.texto}
+  return ok({...s,avaliacoesEspecialistasP6:atual?antigos.map(a=>a.id===atual.id?registro:a):[...antigos,registro]},x.nome+' · '+x.data+' → Especialistas')
+ }
+ if(t==='ANTIBIOTICOS ATUAIS'||t==='ANTIBIOTICOS PREVIOS'){
+  const atual=t.endsWith('ATUAIS')
+  if(/^(SEM|NAO|NENHUM)(?: ANTIBIOTICOS?)?$/.test(n))return ok(atual?{...s,atbSim:false}:{...s,atbPrevSim:false},'Sem antibióticos '+(atual?'atuais':'prévios'))
+  const hit=antibioticoNoInicioP6(v);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido ou abreviatura ambígua.')
+  const ini=/\b(?:D1|IN[IÍ]CIO)\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
+  const d=ini?dataISO(ini[1],hoje):'',ate=fim?dataISO(fim[1],hoje):''
+  if((/\b(?:D1|IN[IÍ]CIO)\b/i.test(v)&&!ini)||(/\bFIM\b/i.test(v)&&!fim)||(ini&&!d)||(fim&&!ate)||(d&&ate&&ate<d))return no('Confira as datas de início e término.')
+  const resto=v.slice(hit.fim).replace(/\s*[|—–;(,-]?\s*(?:D1|IN[IÍ]CIO|FIM)\s*:?\s*\(?\s*\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
+  if(resto&&!/\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|ui)\b/i.test(resto))return no('Use nome (D1 18/11) ou início e fim, com dose explícita se necessário.')
+  const lista=((atual?s.atbs:s.atbsPrev)||[]).filter(a=>a.nome.trim()),matches=lista.filter(a=>mesma(a.nome.split(' — ')[0],hit.nome)&&(atual||!d||a.data===d))
+  if(matches.length>1)return no('Mais de um esquema correspondente. Edite no card.')
+  const antigo=matches[0],registro={nome:hit.nome+(resto?' — '+resto:antigo?.nome.includes(' — ')?' — '+antigo.nome.split(' — ').slice(1).join(' — '):''),data:d||antigo?.data||'',conc:antigo?.conc||'',vazao:antigo?.vazao||'',aprazamento:antigo?.aprazamento||'',fim:ate||antigo?.fim||''}
+  const novos=antigo?lista.map(a=>a===antigo?registro:a):[...lista,registro]
+  return ok(atual?{...s,atbSim:true,atbs:novos}:{...s,atbPrevSim:true,atbsPrev:novos},hit.nome+(d?' (D1 '+d+')':'')+(ate?' (fim '+ate+')':'')+' → '+(atual?'ATBs atuais':'ATBs prévios'))
+ }
+ if(t==='LABORATORIO'){
+  const m=/^\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*[:;|—–-]?\s*(.+)$/.exec(v),d=m?dataISO(m[1],hoje):''
+  if(!m||!d||/^\s*[/.-]\s*\d/.test(m[2]))return no('Use uma data válida: (23/11/26) HB 10; CR 1,2.')
+  const novos=mesclarLaboratorioDatado(s.labHistory||[],d,m[2])
+  if(novos===s.labHistory||!novos.some(a=>a.date===d&&Object.keys(a.values).length))return no('Nenhum valor de laboratório reconhecido.')
+  return ok({...s,labHistory:novos},d+' → Laboratório')
+ }
+ if(t==='CULTURAS'){
+  const x=datado(v,hoje);if(!x||!lerCulturaImportada(x.nome).tipo)return no('Use tipo de cultura DD/MM: resultado.')
+  const antiga=lerCulturaImportada(x.nome).tipo,grupo=s.culturas?.[antiga]
+  if(grupo){
+   const candidatos=[grupo,...(grupo.coletas||[])].filter(a=>a.data===x.data)
+   if(candidatos.length>1)return no('Mais de uma coleta nessa data. Edite no card.')
+   if(candidatos.length===1){const a=candidatos[0],atualizado=a===grupo?{...grupo,on:true,detalhe:x.texto}:{...grupo,coletas:grupo.coletas?.map(c=>c===a?{...c,on:true,detalhe:x.texto}:c)};return ok({...s,culturas:{...s.culturas,[antiga]:atualizado}},x.nome+' → Culturas')}
+  }
+  return ok(aplicarCulturaImportada(s,x.nome+': '+x.texto,x.data),x.nome+' → Culturas')
+ }
+ if(t==='PROFILAXIAS'){
+  const m=/^(TEV|LAMG)\b\s*[:=-]?\s*(.+)$/i.exec(v);if(!m)return no('Use TEV: ... ou LAMG: ...')
+  const tipo=norm(m[1])==='TEV'?'tev':'lamg',neg=/^(NAO|SEM|CONTRAINDICAD[AO])\b/.test(norm(m[2]))
+  if(!neg&&!['Enoxaparina','Heparina não fracionada','Omeprazol','Pantoprazol','Famotidina'].includes(nomeProfilaxiaAtual(m[2],tipo)))return no('Medicamento não reconhecido. Confira a profilaxia.')
+  return ok(tipo==='tev'?{...s,tevSim:!neg,tevTxt:m[2]}:{...s,lamgSim:!neg,lamgTxt:m[2]},norm(m[1])+' → Profilaxias')
+ }
+ if(t==='SEDACAO'||t==='DROGAS VASOATIVAS'){
+  const destino=t==='SEDACAO'?'sedativoP6':'vasoativoP6',inf=lerInfusaoImportada(destino,v)
+  if(!inf.key||inf.multiplas||inf.unidadeDiferente||inf.situacao!=='emuso'||!inf.concentracao||!inf.vazao)return no('Informe um medicamento, concentração e vazão com unidades. STOP deve ser confirmado no card.')
+  const novo=aplicarComplementoClinico(s,destino,v);return novo?ok(novo,'Infusão → '+topico):no('Infusão não reconhecida.')
+ }
+ if(t==='PARAMETROS VENTILATORIOS'){
+  if(!/^(AR AMBIENTE|CATETER NASAL|MNR|IOT|TOT|TQT|PCV|PSV|VCV|CPAP|BIPAP)\b/.test(n))return no('Informe interface ou modo ventilatório reconhecido.')
+  const novo=aplicarComplementoClinico(s,'suporteRespiratorioP6',v);return novo?ok(novo,'Suporte ventilatório'):no('Confira os parâmetros.')
+ }
+ if(t==='SINAIS VITAIS'||t==='AVALIACAO NEUROLOGICA'){
+  const m=/^(FC|PA|FR|SPO2|TEMP|GLICEMIA|GC|RASS|BPS)\s*[:=]?\s*(.+)$/i.exec(v);if(!m)return no('Use FC: 80, PA: 120/80, FR: 18, SpO2: 98%, RASS: -1 etc.')
+  const k=({FC:'fc',PA:'pa',FR:'fr',SPO2:'spo2',TEMP:'temp',GLICEMIA:'glicemiaValor',GC:'glicemiaValor',RASS:'rass',BPS:'bps'} as Record<string,string>)[norm(m[1])]
+  const novo=aplicarComplementoClinico(s,k,m[2]);return novo?ok(novo,norm(m[1])+' → '+topico):no('Confira o valor.')
+ }
+ if(t==='DIETA'||t==='HIDRATACAO'){
+  const texto=t==='DIETA'&&!/^DIETA\b/i.test(v)?'DIETA '+v:v
+  if(t==='DIETA'&&!/\b(ZERO|JEJUM|NPO|ORAL|ENTERAL|SNE|SNG|PARENTERAL|NPT|VO)\b/.test(norm(texto)))return no('Informe a via da dieta.')
+  const ordem=reconhecerOrdemBundle(texto)
+  if(!ordem||(t==='DIETA'?ordem.tipo!=='dieta':ordem.tipo!=='hidratacao'))return no('Via ou solução não reconhecida.')
+  if(ordem.tipo==='hidratacao'&&!ordem.vazao&&!ordem.volume24h&&!(ordem.volumeDose&&ordem.intervalo))return no('Informe volume e intervalo ou vazão.')
+  return ok(aplicarOrdemBundle(s,texto).estado,topico+' → Card')
+ }
+ if(t==='DISPOSITIVOS'||t==='DISPOSITIVOS PREVIOS'){
+  const m=/^([A-Za-zÀ-ÿ0-9 ]+?)(?:\s+[—|]\s+([^|—]+?))?\s+(?:[—|]\s*)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)$/.exec(v)
+  const d=m?dataISO(m[3],hoje):'',nome=m?.[1].trim()||''
+  if(!m||!d||!/^(CVC|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|DRENO|CATETER|SONDA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM. Para prévios, data da retirada.')
+  const lista=s.p6Integracoes?.dispositivos||[],hits=lista.filter(a=>mesma(a.nome,nome)&&(!m[2]||mesma(a.local,m[2].trim()))&&!a.retirado)
+  if(hits.length>1)return no('Mais de um dispositivo ativo correspondente.')
+  const antigo=hits[0]
+  if(t==='DISPOSITIVOS PREVIOS'&&!antigo)return no('Selecione o dispositivo ativo no card antes de registrar retirada.')
+  const item=antigo?{...antigo,...(t==='DISPOSITIVOS PREVIOS'?{retirado:d}:{data:d,local:m[2]?.trim()||antigo.local})}:{id:id(),nome,data:d,local:m[2]?.trim()||'',debito:'',aspecto:'',revisao:'',justificativa:''}
+  return ok({...s,p6Integracoes:{...s.p6Integracoes,dispositivos:antigo?lista.map(a=>a.id===antigo.id?item:a):[...lista,item]}},nome+' → Dispositivos')
+ }
+ if(t==='PROBLEMAS ATIVOS'||t==='PENDENCIAS'){
+  const [nome,...partes]=v.split(/\s+[—–]\s+|:\s+/),detalhe=partes.join(' — ')
+  if(!nome.trim())return no('Informe a descrição.')
+  if(t==='PROBLEMAS ATIVOS'){const lista=s.p6Problemas||[],antigo=lista.find(a=>mesma(a.nome,nome));return ok({...s,p6Problemas:antigo?lista.map(a=>a.id===antigo.id?{...a,detalhe,status:'Ativo'}:a):[...lista,{id:id(),nome,detalhe,status:'Ativo'}]},nome+' → Problemas ativos')}
+  const lista=s.p6Pendencias||[],antigo=lista.find(a=>mesma(a.nome,nome));return ok({...s,p6Pendencias:antigo?lista.map(a=>a.id===antigo.id?{...a,detalhe}:a):[...lista,{id:id(),nome,detalhe,prazo:'',status:'Pendente'}]},nome+' → Pendências')
+ }
+ if(t==='ADMISSOES'){
+  const x=datado(v,hoje);if(!x)return no('Use setor DD/MM: texto da admissão.')
+  const lista=(s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[]}).admissoesP6||[],hits=lista.filter(a=>mesma(a.local,x.nome)&&a.data===x.data)
+  if(hits.length>1)return no('Mais de uma admissão na data. Edite no card.')
+  const antigo=hits[0],item={id:antigo?.id||id(),local:x.nome,data:x.data,texto:x.texto}
+  return ok({...s,admissoesP6:antigo?lista.map(a=>a.id===antigo.id?item:a):[...lista,item]} as LeitoState,x.nome+' → Admissões')
+ }
+ if(t==='METAS'){const lista=s.metas||[];return ok({...s,metas:lista.some(a=>mesma(a,v))?lista:[...lista,v]},'Meta → Card')}
+ if(t==='ANTECEDENTES FAMILIARES'&&setor==='Pediatria'&&s.pediatricHistory)return ok({...s,pediatricHistory:{...s.pediatricHistory,familiares:v}},'Antecedentes familiares → Card')
+ if(t==='GASOMETRIA'){
+  const m=/^\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*[:;|—–-]?\s*(.+)$/.exec(v),d=m?dataISO(m[1],hoje):''
+  if(!m||!d)return no('Use DD/MM: pH ...; pCO2 ...; HCO3 ...')
+  const g=lerGasometria(m[2]);if(!Object.values(g.valores).some(Boolean))return no('Nenhum valor reconhecido.')
+  return ok(atualizarGasometrias(s,[{...g,data:d}]),d+' → Gasometria')
+ }
+ return no('Formato não reconhecido. Confira o texto ou use o card correspondente.')
+ }catch(e){return no(e instanceof Error?e.message:'Confira o formato antes de aplicar.')}
+}

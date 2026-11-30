@@ -12,7 +12,7 @@ const destinos:Record<string,string>={
  'DISPOSITIVOS PREVIOS':'dispositivoRetiradoP6','SEDACAO':'sedativoP6','DROGAS VASOATIVAS':'vasoativoP6',
  'PROFILAXIAS':'profilaxias','HDA':'hdaP6','ADMISSOES':'admissoes','EVOLUCAO':'evolucaoRascunhoP6',
  'EXAME FISICO':'exameFisicoP6','LABORATORIO':'laboratorio','EXAMES DE IMAGEM':'exameImagemP6',
- 'AVALIACOES DE ESPECIALISTAS':'avaliacaoEspecialistaP6','PENDENCIAS':'pendenciasP6','CONDUTA':'condutasP6',
+ 'AVALIACAO':'avaliacaoEspecialistaP6','AVALIACAO DE ESPECIALISTAS':'avaliacaoEspecialistaP6','AVALIACOES DE ESPECIALISTAS':'avaliacaoEspecialistaP6','PENDENCIAS':'pendenciasP6','CONDUTA':'condutasP6',
 }
 export function lerEvolucaoGeradaP6(texto:string):TrechoEvolucaoReversa[]{
  const titulos=[...texto.matchAll(/^\s*#\s+([^\r\n]+?)\s*$/gm)]
@@ -40,20 +40,22 @@ export function lerEvolucaoGeradaP6(texto:string):TrechoEvolucaoReversa[]{
      }continue
    }
    if(destino==='laboratorio'){
-     for(const linha of linhas){const data=iso(linha.match(/^\d{1,2}\/\d{1,2}\/\d{4}/)?.[0]||'');const valor=data?linha.replace(/^\d{1,2}\/\d{1,2}\/\d{4}\s*[|—–-]?\s*/,''):linha;add(data?'laboratorioDatadoP6':'outrosLaboratorios',valor,linha,{data})}
+     for(const linha of linhas){const data=iso(linha.match(/^\(?\s*\d{1,2}\/\d{1,2}\/\d{4}/)?.[0]||'');const valor=data?linha.replace(/^\(?\s*\d{1,2}\/\d{1,2}\/\d{4}\s*\)?\s*[:;|—–-]?\s*/,''):linha;add(data?'laboratorioDatadoP6':'outrosLaboratorios',valor,linha,{data})}
      continue
    }
    if(['atbAtualP6','atbPrevioP6','culturasP6','dispositivoAtivoP6','dispositivoRetiradoP6','sedativoP6','vasoativoP6','exameImagemP6','avaliacaoEspecialistaP6'].includes(destino)){
      for(const linha of linhas){const partes=linha.split(/\s*\|\s*/),data=iso(linha),extra:Partial<TrechoEvolucaoReversa>={data};let valor=linha
        if(destino==='exameImagemP6'){
+         const novo=linha.match(/^(.+?)\s*\(\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*\)\s*:\s*([\s\S]+)$/);if(novo){add(destino,novo[3],linha,{data:iso(novo[2]),tipoImagem:novo[1].trim()});continue}
          extra.tipoImagem=partes[0]?.trim()||'Exame importado'
          if(partes.length>1)valor=partes.slice(iso(partes[1])?2:1).join(' | ')||linha
        }
        if(destino==='avaliacaoEspecialistaP6'){
+         const novo=linha.match(/^(.+?)\s*\(\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*\)\s*:\s*([\s\S]+)$/);if(novo){add(destino,novo[3],linha,{data:iso(novo[2]),especialidade:novo[1].trim()});continue}
          extra.especialidade=partes[0]?.trim()||'Especialidade não informada'
          if(partes.length>1)valor=partes.slice(iso(partes[1])?2:1).join(' | ')||linha
        }
-       if(destino==='atbAtualP6'||destino==='atbPrevioP6')valor=linha.replace(/\s*\|\s*(?:D1|IN[IÍ]CIO|FIM):\s*\d{1,2}\/\d{1,2}\/\d{4}/gi,'')
+       if(destino==='atbAtualP6'||destino==='atbPrevioP6')valor=linha.replace(/\s*(?:\||;|\()?\s*(?:D1|IN[IÍ]CIO|FIM):?\s*\d{1,2}\/\d{1,2}\/\d{4}\s*\)?/gi,'')
        if(destino==='dispositivoAtivoP6'||destino==='dispositivoRetiradoP6'){const segmentos=linha.split(/\s+[—–]\s+/);valor=segmentos[0]||linha;if(segmentos.length>=3)extra.local=segmentos[1]}
        add(destino,valor,linha,extra)
      }continue

@@ -14,6 +14,7 @@ import {usePremium} from './premium-access'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import {narrativaEvolucaoP6,separarNarrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
+import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6} from '@/lib/leitor-topicos-evolucao'
 
 const PAUSA_DIGITACAO_MS=1800
 
@@ -34,7 +35,7 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data)
  const originais=montarEvolucaoP6(s,data,setor,narrativa,opcoes).filter(sec=>setor!=='Enfermaria'||!['CULTURAS:','SEDAÇÃO:','DROGAS VASOATIVAS:'].includes(sec.heading))
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
- return secoes.map(sec=>['# '+sec.heading,...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).join('\n\n')
+ return secoes.map(sec=>['# '+sec.heading,...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).join('\n\n').replace(/\s*\|\s*/g,'; ')
 }
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
@@ -55,6 +56,10 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,origemNarrativa,false,{todosLabs,incluirAtbs}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,todosLabs,incluirAtbs])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
+ const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
+ const leitorTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
+ const linhaPendente=useRef(false)
+ const confirmadas=useRef(new Set<string>())
  const [evolucaoDoDia,setEvolucaoDoDia]=useState<string|null>(null)
  const [avisoCopia,setAvisoCopia]=useState('')
  const alturaBase=useRef(0)
@@ -93,7 +98,9 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    return()=>{viewport?.removeEventListener('resize',verificar);viewport?.removeEventListener('scroll',verificar);window.removeEventListener('resize',verificar);document.removeEventListener('focusin',verificar);document.removeEventListener('focusout',verificar)}
  },[])
  const enviar=(valor:string,salvar=false,base=baseEdicao.current)=>{
-   const alteracoes=alteracoesTextoEvolucaoP6(base,valor)
+   const delta=alteracoesTextoEvolucaoP6(base,valor)
+   if(Object.entries(delta).some(([k,v])=>!TOPICOS_DIRETOS_P6.has(k)&&v.split('\n').some(l=>{const a=l.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR');return a&&!confirmadas.current.has(a)&&!base.split('\n').some(b=>b.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR')===a)})))linhaPendente.current=true
+   const alteracoes=Object.fromEntries(Object.entries(delta).filter(([k])=>TOPICOS_DIRETOS_P6.has(k)))
    if(!salvar&&!Object.keys(alteracoes).length)return
    window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),alteracoes,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
  }
@@ -137,16 +144,44 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    setTexto(textoAtual.current)
  }
  const flush=()=>{concluirEdicao();window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
+ const dadosRecentes=()=>{let atual=s;window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidade)atual=dados}}}));return atual}
+ const atualizarLeitor=(campo:HTMLTextAreaElement)=>{
+   if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
+   const c=contextoLinhaP6(campo.value,campo.selectionStart),opcoes=sugestoesTopicosP6(c.linha,setor)
+   if(c.linha.trimStart().startsWith('#')){setSugestoes(opcoes);setIndiceSugestao(0);setLeituraLinha(null);return}
+   if(sugestoes.length)setSugestoes([])
+   if(!c.topico||!c.linha.replace(/^\s*[-•*]\s*/, '').trim()||TOPICOS_DIRETOS_P6.has(c.topico)){setLeituraLinha(null);return}
+   leitorTimer.current=setTimeout(()=>{const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,c.linha,plantaoAtual().data,setor);setLeituraLinha({ok:!!leitura.estado,texto:leitura.descricao})},250)
+ }
+ const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;campo.setSelectionRange(pos,pos)}
+ const selecionarTopico=(titulo:string)=>{const campo=ref.current;if(!campo)return;const c=contextoLinhaP6(campo.value,campo.selectionStart);inserir(campo,c.inicio,c.fim,'# '+titulo+':\n- ');setSugestoes([]);setLeituraLinha(null);campo.focus()}
+ const confirmarLinha=(campo:HTMLTextAreaElement)=>{
+   const c=contextoLinhaP6(campo.value,campo.selectionStart)
+   if(!c.topico||c.linha.trimStart().startsWith('#')||!c.linha.replace(/^\s*[-•*]\s*/, '').trim())return false
+   if(TOPICOS_DIRETOS_P6.has(c.topico)){flush();inserir(campo,c.fim,c.fim,'\n- ');setLeituraLinha({ok:true,texto:c.topico,aplicado:true});return true}
+   if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
+   const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,c.linha,plantaoAtual().data,setor)
+   if(!leitura.estado){setLeituraLinha({ok:false,texto:leitura.descricao});linhaPendente.current=true;return true}
+   let aplicado=false
+   window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:c.topico,linha:c.linha,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
+   if(!aplicado)return true
+   confirmadas.current.add(c.linha.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR'))
+   inserir(campo,c.fim,c.fim,'\n- ');setAviso('Reconhecido e aplicado ao card. Sincronização com o banco solicitada.')
+   return true
+ }
  useEffect(()=>{
    if(aguardandoEspelho.current===origemNarrativa)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
-   if(pendente.current===null&&aguardandoEspelho.current===null&&document.activeElement!==ref.current)aplicarTexto(origem)
+   if(pendente.current===null&&aguardandoEspelho.current===null&&!linhaPendente.current&&document.activeElement!==ref.current)aplicarTexto(origem)
  },[origem,origemNarrativa])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const [opcoesGeracao,setOpcoesGeracao]=useState(false)
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
    concluirEdicao()
+   if(linhaPendente.current&&!window.confirm('Gerar novamente usando os cards? Linhas que ainda não foram confirmadas com Enter podem sair do texto.'))return
+   linhaPendente.current=false
+   confirmadas.current.clear()
    normalizarAoSair.current=false
    const plantao=plantaoAtual()
    setOpcoesGeracao(false)
@@ -195,9 +230,11 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
 
   </div>}
-  <p className="shrink-0 text-xs text-muted-foreground">Alterações nos campos de texto e condutas são sincronizadas com os cards. Revisões de blocos estruturados ficam no texto; doses, exames e parâmetros devem ser alterados no card.</p>
+  <p className="shrink-0 text-xs text-muted-foreground">Digite # para escolher um tópico. Linhas estruturadas só alteram o prontuário ao serem reconhecidas e confirmadas com Enter.</p>
   <AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" />
-  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Edite a evolução e os tópicos de texto; os campos estruturados vêm do prontuário." onPaste={e=>{
+  {sugestoes.length>0&&<div role="listbox" aria-label="Sugestões de tópicos da evolução" className="max-h-36 shrink-0 overflow-auto rounded border border-primary/40 bg-background p-1"><p className="px-2 text-xs text-muted-foreground">↑ ↓ para escolher · Enter para inserir</p>{sugestoes.map((t,i)=><button key={t} type="button" role="option" aria-selected={i===indiceSugestao} onMouseDown={ev=>ev.preventDefault()} onClick={()=>selecionarTopico(t)} className={'block w-full rounded px-2 py-1 text-left text-xs '+(i===indiceSugestao?'bg-primary/15 font-bold text-primary':'')}># {t}</button>)}</div>}
+  {leituraLinha&&<div role="status" className={'shrink-0 rounded border px-2 py-1 text-xs '+(leituraLinha.ok?'border-emerald-500 text-emerald-700 dark:text-emerald-400':'border-amber-500 text-amber-700 dark:text-amber-300')}><span className={leituraLinha.ok&&!leituraLinha.aplicado?'animate-pulse font-bold':'font-bold'}>{leituraLinha.aplicado?'✓ Aplicado: ':leituraLinha.ok?'✓ Reconhecido: ':'Não aplicado: '}</span>{leituraLinha.texto}{leituraLinha.ok&&!leituraLinha.aplicado&&' · Enter para confirmar'}</div>}
+  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite # para sugestões. Enter confirma uma linha reconhecida; Shift+Enter insere quebra sem aplicar." onPaste={e=>{
     if(somenteLeitura)return
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
     if(!colado)return
@@ -210,7 +247,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     campo.value=proximo
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onChange={e=>{const entrada=e.nativeEvent as InputEvent;if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;editarTexto(e.target.value)}} onBlur={flush}/>
+  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;if(sugestoes.length&&['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')setSugestoes([]);else if(e.key==='Enter')selecionarTopico(sugestoes[indiceSugestao]||sugestoes[0]);else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='Enter'&&!e.shiftKey&&confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation()}}} onClick={e=>atualizarLeitor(e.currentTarget)} onChange={e=>{const entrada=e.nativeEvent as InputEvent;if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;editarTexto(e.target.value);atualizarLeitor(e.currentTarget)}} onBlur={flush}/>
   <div className={'p6-evolucao-botoes p6-evolucao-acoes-principais grid shrink-0 grid-cols-3 gap-1 '+(premium?'md:grid-cols-5':'md:grid-cols-4')} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={()=>setOpcoesGeracao(true)}>Gerar evolução em texto</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>

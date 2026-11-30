@@ -13,7 +13,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const ultima=x.evolucoesEstruturadasP6?.at(-1)
  const exame=x.examesFisicosP6?.at(-1)
  const secoes:Sec[]=[]
- const upper=(value:unknown)=>String(value??'').trim().toLocaleUpperCase('pt-BR')
+ const upper=(value:unknown)=>String(value??'').replace(/\s*\|\s*/g,'; ').trim().toLocaleUpperCase('pt-BR')
  const linhas=(...values:unknown[])=>values.flatMap(value=>{
   if(value===null||value===undefined)return []
   const text=String(value)
@@ -44,13 +44,13 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const linhasAtb=linhasRxAtb.map(text=>{
   const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
   const registro=atbAtuais.find(atb=>nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome))
-  return [text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),registro?.data?'D1: '+fmtDate(registro.data):''].filter(Boolean).join(' | ')
+  return [text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''),registro?.data?'(D1: '+fmtDate(registro.data)+')':''].filter(Boolean).join(' ')
  })
  for(const atb of atbAtuais)if(!linhasRxAtb.some(text=>{
   const nome=norm(text.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,'').split(/\s+[—–-]\s+/)[0])
   return nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome)
- }))linhasAtb.push([atb.nome,atb.data?'D1: '+fmtDate(atb.data):''].filter(Boolean).join(' | '))
- const linhasPrev=(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | '))
+ }))linhasAtb.push([atb.nome,atb.data?'(D1: '+fmtDate(atb.data)+')':''].filter(Boolean).join(' '))
+ const linhasPrev=(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'(INÍCIO: '+fmtDate(a.data)+')':'',a.fim?'(FIM: '+fmtDate(a.fim)+')':''].filter(Boolean).join(' '))
  add('ANTIBIÓTICOS ATUAIS:',...(opcoes.incluirAtbs===false?[]:linhasAtb.length?linhasAtb:s.atbSim===false?['SEM']:[]))
  add('ANTIBIÓTICOS PRÉVIOS:',...(opcoes.incluirAtbs===false?[]:linhasPrev.length?linhasPrev:s.atbPrevSim===false?['SEM']:[]))
 
@@ -63,15 +63,15 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
    c.resultadoData?'DATA DO RESULTADO: '+fmtDate(c.resultadoData):'',
    c.detalhe?'RESULTADO: '+c.detalhe:'',
    c.sensibilidade?'SENSIBILIDADE: '+c.sensibilidade:''
-  ].filter(Boolean).join(' | '))
+  ].filter(Boolean).join('; '))
   const resultadosAntigos=(grupo.resultados||[]).filter(r=>r.detalhe?.trim()).map(r=>[
    nome,r.coletaData?'COLETADA: '+fmtDate(r.coletaData):'',
    r.resultadoData?'DATA DO RESULTADO: '+fmtDate(r.resultadoData):'',
    'RESULTADO: '+r.detalhe,r.sensibilidade?'SENSIBILIDADE: '+r.sensibilidade:''
-  ].filter(Boolean).join(' | '))
+  ].filter(Boolean).join('; '))
   return [...coletas,...resultadosAntigos]
  })
- culturas.push(...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>[c.texto,c.data?fmtDate(c.data):''].filter(Boolean).join(' | ')))
+ culturas.push(...(s.outrasCulturas||[]).filter(c=>c.texto.trim()).map(c=>[c.texto,c.data?fmtDate(c.data):''].filter(Boolean).join('; ')))
  add('CULTURAS:',...culturas)
 
  const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
@@ -111,7 +111,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on).map(d=>{
   const v=s.sedo[d.k]
-  return [d.n,v.conc?'CONCENTRAÇÃO: '+v.conc:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')
+  return [d.n,v.conc?'CONCENTRAÇÃO: '+v.conc:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join('; ')
  })
  const linhaStop=(tipo:'dva'|'sedo')=>{
   const stop=tipo==='dva'?s.dvaStop:s.sedoStop
@@ -119,13 +119,13 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const nomes=nomesStopInfusao(s,tipo)
   const data=tipo==='dva'?s.dvaStopData:s.sedoStopData
   const hora=tipo==='dva'?s.dvaStopHora:s.sedoStopHora
-  return (nomes.length?nomes:[tipo==='dva'?'DROGAS VASOATIVAS':'SEDAÇÃO']).map(nome=>['STOP '+nome,data?fmtDate(data):'DATA NÃO INFORMADA',hora?'ÀS '+hora:'HORÁRIO NÃO INFORMADO'].join(' | '))
+  return (nomes.length?nomes:[tipo==='dva'?'DROGAS VASOATIVAS':'SEDAÇÃO']).map(nome=>['STOP '+nome,data?fmtDate(data):'DATA NÃO INFORMADA',hora?'ÀS '+hora:'HORÁRIO NÃO INFORMADO'].join('; '))
  }
  add('SEDAÇÃO:',...sedativos,...linhaStop('sedo'))
  const dvas=DVAS.flatMap(d=>{
   const v=s.dva?.[d.k]
   if(!s.dvaSim||!infusaoAtiva(v))return []
-  return [[d.n,v.conc?'CONCENTRAÇÃO: '+v.conc+' '+d.unidade:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join(' | ')]
+  return [[d.n,v.conc?'CONCENTRAÇÃO: '+v.conc+' '+d.unidade:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join('; ')]
  })
  add('DROGAS VASOATIVAS:',...dvas,...linhaStop('dva'))
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG: NÃO')
@@ -151,27 +151,27 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))
  const labsRecentes=opcoes.todosLabs?labsSalvos:labsSalvos.slice(0,2)
- const labs= labsRecentes.map(item=>[fmtDate(item.date),item.text||Object.entries(item.values||{}).filter(([,v])=>String(v||'').trim()).map(([key,value])=>key==='outrosExames'&&Array.isArray(value)?value.map(v=>v.nome+' '+v.valor).join('; '):key.toUpperCase()+' '+value).join('; ')].filter(Boolean).join(' | '))
+ const labs= labsRecentes.map(item=>['('+fmtDate(item.date)+')',item.text||Object.entries(item.values||{}).filter(([,v])=>String(v||'').trim()).map(([key,value])=>key==='outrosExames'&&Array.isArray(value)?value.map(v=>v.nome+' '+v.valor).join('; '):key.toUpperCase()+' '+value).join('; ')].filter(Boolean).join(': '))
  if(!labsRecentes.length){
   const atual=[
    s.labTexto,s.outrosLabs,s.outrosLaboratorios,
-   [s.hb&&'HB '+s.hb,s.ht&&'HT '+s.ht,s.leuco&&'LEUCO '+s.leuco,s.plaquetas&&'PLAQUETAS '+s.plaquetas,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio,s.magnesio&&'MG '+s.magnesio,s.tp&&'TP '+s.tp,s.ttpa&&'TTPA '+s.ttpa,s.inr&&'INR '+s.inr,s.tgo&&'TGO '+s.tgo,s.tgp&&'TGP '+s.tgp].filter(Boolean).join(' | ')
+   [s.hb&&'HB '+s.hb,s.ht&&'HT '+s.ht,s.leuco&&'LEUCO '+s.leuco,s.plaquetas&&'PLAQUETAS '+s.plaquetas,s.creat&&'CR '+s.creat,s.ureia&&'UR '+s.ureia,s.sodio&&'NA '+s.sodio,s.potassio&&'K '+s.potassio,s.magnesio&&'MG '+s.magnesio,s.tp&&'TP '+s.tp,s.ttpa&&'TTPA '+s.ttpa,s.inr&&'INR '+s.inr,s.tgo&&'TGO '+s.tgo,s.tgp&&'TGP '+s.tgp].filter(Boolean).join('; ')
   ].filter((item):item is string=>Boolean(item))
   labs.push(...atual)
  }
  add('LABORATÓRIO:',...labs)
 
  const imagens=[
-  ...(s.examesImagem||[]).filter(item=>!!item.laudo?.trim()).map(item=>[item.tipo,item.data?fmtDate(item.data):'',item.laudo].filter(Boolean).join(' | ')),
-  s.rxSim?['RX',s.rxData?fmtDate(s.rxData):'',s.rxAchados].filter(Boolean).join(' | '):'',
-  ...Object.entries(s.tc||{}).filter(([,value])=>value?.on).map(([nome,value])=>['TC '+nome.toUpperCase(),value.data?fmtDate(value.data):''].filter(Boolean).join(' | ')),
+  ...(s.examesImagem||[]).filter(item=>!!item.laudo?.trim()).map(item=>[item.tipo+(item.data?' ('+fmtDate(item.data)+')':''),item.laudo].filter(Boolean).join(': ')),
+  s.rxSim?['RX'+(s.rxData?' ('+fmtDate(s.rxData)+')':''),s.rxAchados].filter(Boolean).join(': '):'',
+  ...Object.entries(s.tc||{}).filter(([,value])=>value?.on).map(([nome,value])=>['TC '+nome.toUpperCase(),value.data?fmtDate(value.data):''].filter(Boolean).join('; ')),
   s.tcLaudo,
-  ...(s.tcOutros||[]).filter(value=>value.texto.trim()).map(value=>[value.texto,value.data?fmtDate(value.data):''].filter(Boolean).join(' | '))
+  ...(s.tcOutros||[]).filter(value=>value.texto.trim()).map(value=>[value.texto,value.data?fmtDate(value.data):''].filter(Boolean).join('; '))
  ]
  add('EXAMES DE IMAGEM:',...imagens)
  const textoAvaliacao=(nome:string,data:string|undefined,texto:string)=>{
   const corpo=texto.split(/\r?\n/).map(l=>l.trim().replace(/^[-•*]\s*/, '')).filter(Boolean).join(' ')
-  return [[nome,data?fmtDate(data):''].filter(Boolean).join(' — '),corpo].filter(Boolean).join('\n')
+  return [[nome,data?'('+fmtDate(data)+')':''].filter(Boolean).join(' '),corpo].filter(Boolean).join(': ')
  }
  const pareceres=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,item])=>s.avaliacaoPreviaEspecialistas?.[nome]&&item.conduta?.trim()).map(([nome,item])=>textoAvaliacao(nome,item.data,item.conduta))
  const avaliacoesImportadas=(s.avaliacoesEspecialistasP6||[]).filter(item=>item.conduta?.trim()).map(item=>textoAvaliacao(item.especialidade||'ESPECIALIDADE NÃO INFORMADA',item.data,item.conduta))
@@ -194,7 +194,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   vistos.add(chave)
   return true
  })
- add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>[item.nome,item.prazo?'SOLICITADA EM '+fmtDate(item.prazo):'',item.detalhe].filter(Boolean).join(' | ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
+ add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>[item.nome,item.prazo?'SOLICITADA EM '+fmtDate(item.prazo):'',item.detalhe].filter(Boolean).join('; ')),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('CONDUTA:',...(s.condutas||[]))
 
  return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,secoes,prescricaoVisualAtual(s).map(item=>item.texto),opcoes.todosLabs):secoes
