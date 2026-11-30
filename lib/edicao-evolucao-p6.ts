@@ -1,4 +1,5 @@
 import type {LeitoState} from './uti'
+import {juntarLinhaUnicaP6} from './itens-linha-unica-p6'
 
 type Secao={heading:string;lines:string[]}
 export type RevisaoTextoEvolucaoP6={texto:string;fonte:string}
@@ -43,9 +44,9 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   const texto=limpar(v)
   if(k==='EVOLUCAO'){Object.assign(next,{evolucaoRascunhoP6:v});continue}
   if(k==='CONDUTA'){next.condutas=texto?texto.split('\n'):[];next.condutasAtualizadasEmP6=new Date().toISOString();delete revisoes[k];continue}
-  if(k==='HIPOTESE DIAGNOSTICA'){next.diag=texto.split('\n').filter(Boolean).join(' e ');delete revisoes[k];continue}
-  if(k==='DIAGNOSTICO SECUNDARIO'){next.diagSecundaria=texto.split('\n').filter(Boolean).join(' e ');delete revisoes[k];continue}
-  if(k==='PROCEDENCIA'){next.procedencia=texto.split('\n').filter(Boolean).join(' e ');delete revisoes[k];continue}
+  if(k==='HIPOTESE DIAGNOSTICA'){next.diag=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
+  if(k==='DIAGNOSTICO SECUNDARIO'){next.diagSecundaria=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
+  if(k==='PROCEDENCIA'){next.procedencia=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='RECONCILIACAO MEDICAMENTOSA'){next.reconciliacaoMedicamentosa=texto;delete revisoes[k];continue}
   if(k==='ANTECEDENTES PESSOAIS'){next.antecedentes=texto;delete revisoes[k];continue}
   if(k==='ALERGIAS'){next.alergias=texto;delete revisoes[k];continue}

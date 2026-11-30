@@ -13,8 +13,9 @@ export function quebrarCondutaNaCopia(texto:string,limite=16){
  if(atual)linhas.push(atual)
  return linhas.join('\n')
 }
+export const semHifensExportacaoP6=(texto:string)=>texto.replace(/^[ \t]*[-–—][ \t]+/gm,'')
 export function prepararCondutasPorColunas(texto:string){
- const condutas=texto.split(/\r\n?|\n/).map(linha=>linha.replace(/\t/g,' ').trim()).filter(Boolean)
+ const condutas=semHifensExportacaoP6(texto).split(/\r\n?|\n/).map(linha=>linha.replace(/\t/g,' ').trim()).filter(Boolean)
  const celulas=condutas.map(conduta=>quebrarCondutaNaCopia(conduta))
  const escapar=(valor:string)=>valor.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
  // Quebras explícitas permanecem dentro da célula, mesmo se o destino ignorar CSS.

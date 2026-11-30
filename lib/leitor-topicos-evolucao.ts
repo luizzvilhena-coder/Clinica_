@@ -10,7 +10,7 @@ import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 export const TOPICOS_EVOLUCAO_P6=[
  ['HIPÓTESE DIAGNÓSTICA','HD diagnóstico'],['DIAGNÓSTICO SECUNDÁRIO','diagnóstico'],['ANTECEDENTES PESSOAIS','AMP antecedentes'],['ANTECEDENTES FAMILIARES','AMF'],['PROCEDÊNCIA','procedencia'],['ALERGIAS','alergia'],
  ['ANTIBIÓTICOS ATUAIS','ATB ATBS antimicrobianos atuais'],['ANTIBIÓTICOS PRÉVIOS','ATB ATBS antimicrobianos prévios anteriores'],
- ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos'],['DISPOSITIVOS PRÉVIOS','retirados cateteres'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
+ ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos retirados'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
  ['PROFILAXIAS','TEV LAMG'],['PARÂMETROS VENTILATÓRIOS','VM O2 ventilação oxigênio'],['SINAIS VITAIS','SV controles'],['DIETA','nutrição'],['HIDRATAÇÃO','água fluidos'],['HDA','história'],['ADMISSÕES','admissão'],['EVOLUÇÃO','narrativa'],
  ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['PRESCRIÇÃO','medicamentos recebe'],['GASOMETRIA','gaso'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
 ] as const
@@ -148,14 +148,16 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   return ok(aplicarOrdemBundle(s,texto).estado,topico+' → Card')
  }
  if(t==='DISPOSITIVOS'||t==='DISPOSITIVOS PREVIOS'){
-  const m=/^([A-Za-zÀ-ÿ0-9 ]+?)(?:\s+[—|]\s+([^|—]+?))?\s+(?:[—|]\s*)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)$/.exec(v)
+  const retirada=t==='DISPOSITIVOS PREVIOS'||/\b(?:RETIRAD[OA](?:\s+EM)?|EXTUBAD[OA](?:\s+EM)?|DATA DA RETIRADA)\b/i.test(v)
+  const valor=v.replace(/\b(?:RETIRAD[OA](?:\s+EM)?|EXTUBAD[OA](?:\s+EM)?|DATA DA RETIRADA)\s*:?\s*/i,'')
+  const m=/^([A-Za-zÀ-ÿ0-9 ]+?)(?:\s+[—|]\s+([^|—]+?))?\s+(?:[—|]\s*)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)$/.exec(valor)
   const d=m?dataISO(m[3],hoje):'',nome=normalizarNomeDispositivoP6(m?.[1].trim()||'')
-  if(!m||!d||!/^(CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|CATETER|SONDA|GTT|JEJUNOSTOMIA|GASTROSTOMIA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM. Para prévios, data da retirada.')
+  if(!m||!d||!/^(CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|CATETER|SONDA|GTT|JEJUNOSTOMIA|GASTROSTOMIA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM ou CVC — localização — RETIRADO EM DD/MM.')
   const lista=s.p6Integracoes?.dispositivos||[],hits=lista.filter(a=>mesma(normalizarNomeDispositivoP6(a.nome),nome)&&(!m[2]||mesma(a.local,m[2].trim()))&&!a.retirado)
   if(hits.length>1)return no('Mais de um dispositivo ativo correspondente.')
   const antigo=hits[0]
-  if(t==='DISPOSITIVOS PREVIOS'&&!antigo)return no('Selecione o dispositivo ativo no card antes de registrar retirada.')
-  const item=antigo?{...antigo,...(t==='DISPOSITIVOS PREVIOS'?{retirado:d}:{data:d,local:m[2]?.trim()||antigo.local})}:{id:id(),nome,data:d,local:m[2]?.trim()||'',debito:'',aspecto:'',revisao:'',justificativa:''}
+  if(retirada&&!antigo)return no('Selecione o dispositivo ativo no card antes de registrar retirada.')
+  const item=antigo?{...antigo,...(retirada?{retirado:d}:{data:d,local:m[2]?.trim()||antigo.local})}:{id:id(),nome,data:d,local:m[2]?.trim()||'',debito:'',aspecto:'',revisao:'',justificativa:''}
   return ok({...s,p6Integracoes:{...s.p6Integracoes,dispositivos:antigo?lista.map(a=>a.id===antigo.id?item:a):[...lista,item]}},nome+' → Dispositivos')
  }
  if(t==='PROBLEMAS ATIVOS'||t==='PENDENCIAS'){

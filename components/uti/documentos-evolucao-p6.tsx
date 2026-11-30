@@ -4,6 +4,7 @@ import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoP
 import {nomesAlteracoesLaboratoriaisP6} from '@/lib/nomes-problemas-laboratoriais-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
+import {itensLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
 import {respiratoryText} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
@@ -38,12 +39,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  add('NOME COMPLETO:',s.nomeCompleto||s.iniciais||'')
  add('IDADE:',s.idade?String(s.idade)+' ANOS':'')
- add('HIPÓTESE DIAGNÓSTICA:',s.diag)
- add('DIAGNÓSTICO SECUNDÁRIO:',s.diagSecundaria)
+ add('HIPÓTESE DIAGNÓSTICA:',...itensLinhaUnicaP6(s.diag||''))
+ add('DIAGNÓSTICO SECUNDÁRIO:',...itensLinhaUnicaP6(s.diagSecundaria||''))
  add('ANTECEDENTES PESSOAIS:',s.antecedentes)
  add('ALERGIAS:',s.alergias)
  if(_setor==='Pediatria')add('ANTECEDENTES FAMILIARES:',s.pediatricHistory?.familiares)
- if(s.procedencia?.trim())add('PROCEDÊNCIA:',s.procedencia)
+ if(s.procedencia?.trim())add('PROCEDÊNCIA:',...itensLinhaUnicaP6(s.procedencia||''))
  add('RECONCILIAÇÃO MEDICAMENTOSA:',s.reconciliacaoMedicamentosa)
 
  const atbAtuais=(s.atbSim?s.atbs:[]).filter(a=>a.nome.trim())
@@ -98,14 +99,13 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   return item.texto+' ('+n+'/'+contagemDrenos.get(item.chave)+')'
  })
  const linhasDispositivosAtivosFinal=[...linhasDispositivosAtivos,...legadoAtivo]
- add('DISPOSITIVOS:',...linhasDispositivosAtivosFinal)
  const dispositivosPrevios=registrosDispositivos.filter(d=>Boolean(d.retirado)).map(d=>{
   const nome=normalizarDispositivo(d.nome)
   const local=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)?ladoDispositivo(d.local||''):d.local
-  const status=nome==='TOT'?'EXTUBADO EM '+fmtDate(d.retirado!):'RETIRADO EM '+fmtDate(d.retirado!)
+  const status='RETIRADO EM '+fmtDate(d.retirado!)
   return [d.nome,local,status].filter(Boolean).join(' — ')
  })
- add('DISPOSITIVOS PRÉVIOS:',...dispositivosPrevios)
+ add('DISPOSITIVOS:',...linhasDispositivosAtivosFinal,...dispositivosPrevios)
 
  const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on).map(d=>{
   const v=s.sedo[d.k]

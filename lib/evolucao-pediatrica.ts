@@ -56,7 +56,7 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
  ]),sec('AVALIAÇÕES DE ESPECIALISTAS:',achar('AVALIAÇÃO:')))
  const problemas=(s.p6Problemas||[]).filter(p=>p.status==='Ativo').map(p=>'- '+upper([p.nome,p.detalhe].filter(Boolean).join(' — ')))
  if(problemas.length)resultado.push(sec('PROBLEMAS ATIVOS:',problemas))
- for(const titulo of ['ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','DISPOSITIVOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length||originais.some(sec=>sec.heading===titulo)&&titulo.startsWith('ANTIBIÓTICOS'))resultado.push(topico(titulo))
+ for(const titulo of ['ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','SEDAÇÃO:','DROGAS VASOATIVAS:','PENDÊNCIAS:'])if(achar(titulo).length||originais.some(sec=>sec.heading===titulo)&&titulo.startsWith('ANTIBIÓTICOS'))resultado.push(topico(titulo))
  for(const titulo of ['HIDRATAÇÃO:','RECONCILIAÇÃO MEDICAMENTOSA:','PROFILAXIAS:','PARÂMETROS VENTILATÓRIOS:','AVALIAÇÃO NEUROLÓGICA:','HEMODIÁLISE:','SINAIS VITAIS:','DIURESE E BALANÇO HÍDRICO:','EVACUAÇÃO:','GASOMETRIA:','METAS:'])if(originais.some(sec=>sec.heading===titulo))resultado.push(topico(titulo))
  resultado.push(topico('CONDUTA:'))
  return filtrarSecoesEvolucaoP6(resultado,excluidos)
