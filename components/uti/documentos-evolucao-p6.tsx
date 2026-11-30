@@ -51,10 +51,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   return nome.includes(norm(atb.nome))||norm(atb.nome).includes(nome)
  }))linhasAtb.push([atb.nome,atb.data?'D1: '+fmtDate(atb.data):''].filter(Boolean).join(' | '))
  const linhasPrev=(s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[a.nome,a.data?'INÍCIO: '+fmtDate(a.data):'',a.fim?'FIM: '+fmtDate(a.fim):''].filter(Boolean).join(' | '))
- if(opcoes.incluirAtbs!==false){
-  add('ANTIBIÓTICOS ATUAIS:',...(linhasAtb.length?linhasAtb:s.atbSim===false?['SEM']:[]))
-  add('ANTIBIÓTICOS PRÉVIOS:',...(linhasPrev.length?linhasPrev:s.atbPrevSim===false?['SEM']:[]))
- }
+ add('ANTIBIÓTICOS ATUAIS:',...(opcoes.incluirAtbs===false?[]:linhasAtb.length?linhasAtb:s.atbSim===false?['SEM']:[]))
+ add('ANTIBIÓTICOS PRÉVIOS:',...(opcoes.incluirAtbs===false?[]:linhasPrev.length?linhasPrev:s.atbPrevSim===false?['SEM']:[]))
 
  const culturas=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>{
   const registros=[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade)

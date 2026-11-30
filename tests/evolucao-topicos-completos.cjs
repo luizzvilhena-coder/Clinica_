@@ -60,3 +60,17 @@ console.log('OK: histórico integral opcional, ATB ausente confirmado e narrativ
 
 const semConfirmacao={...historico,confirmacoes:{}}
 for(const premium of [true,false]){const texto=resumo.gerarTextoEvolucaoResumo(semConfirmacao,'2026-11-26','Enfermaria','# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# ANTIBIÓTICO ATUAL:\n\n# ANTIBIÓTICOS PRÉVIOS:\n\n# EVOLUÇÃO:\n- REVISADA',premium);assert.match(texto,/# ANTIBIÓTICOS ATUAIS:\n- SEM\n/);assert.match(texto,/# ANTIBIÓTICOS PRÉVIOS:\n- SEM/);assert.doesNotMatch(texto,/# ANTIBIÓTICO ATUAL:/);assert.match(texto,/REVISADA/)}
+
+const completoBase={...s,hdaP6:'HISTÓRIA DO MODELO COMPLETO',admissoesP6:[{local:'SV',data:'2026-11-22',texto:'ADMISSÃO REGISTRADA'}],examesFisicosP6:[{id:'ex',data:'2026-11-26',geral:'EXAME REGISTRADO'}],labHistory:[{date:'2026-11-25',text:'HB 9',values:{hb:'9'}}],condutas:['CONDUTA REGISTRADA']}
+const parcial='# EVOLUÇÃO MÉDICA\nENFERMARIA\n\n# HDA:\nHISTÓRIA REVISADA\n\n# EVOLUÇÃO:\nNARRATIVA REVISADA\n\n# EXAME FÍSICO:\nEXAME MANUAL\n\n# CONDUTAS:\nCONDUTA MANUAL\n\n# OBSERVAÇÃO LIVRE:\nTEXTO DO MÉDICO'
+for(const premium of [false,true])for(const incluirAtbs of [false,true]){
+ const opts={todosLabs:true,incluirAtbs}
+ const atual=resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',parcial,premium,opts)
+ for(const secao of docs.montarEvolucaoP6(completoBase,'2026-11-26','Enfermaria','',opts)){
+  if(secao.heading==='CONDUTA:')assert.match(atual,/# CONDUTAS?:/)
+  else assert.ok(atual.includes('# '+secao.heading),'tópico ausente: '+secao.heading)
+ }
+ for(const trecho of ['HISTÓRIA REVISADA','NARRATIVA REVISADA','EXAME MANUAL','CONDUTA MANUAL','TEXTO DO MÉDICO','ADMISSÃO REGISTRADA','HB 9'])assert.ok(atual.includes(trecho),trecho)
+ assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
+}
+console.log('OK: modelo integral recuperado inclusive de rascunho parcial, preservando seções manuais e todos os títulos.')
