@@ -36,7 +36,6 @@ import { Activity, Moon, Sun, X, Search } from 'lucide-react'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
-import { CondutasEditor } from './condutas-editor'
 import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import { GuiaPacientes } from './guia-pacientes'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
@@ -1098,15 +1097,6 @@ export function Painel({ setor }: { setor: string }) {
     setResumoBundleLeito(atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]??1)
   }
   const leitoPendencias=(navegador?leitoSelecionado??leitoAtivo:leitoAtivo??leitoSelecionado)??1
-  const salvarCondutasResumo=(numero:number,identidade:string,texto:string)=>{
-    if(identidadeCondutas(numero,setor,dadosLeito(numero))!==identidade)return
-    const condutas=texto===''?[]:texto.split('\n')
-    revisaoLeitoRef.current[numero]=++revisaoLocalRef.current
-    condutasResumoRef.current[numero]={identidade,condutas}
-    setEstadosLeitos(prev=>prev[numero]&&identidadeCondutas(numero,setor,prev[numero])===identidade?{...prev,[numero]:{...prev[numero],condutas}}:prev)
-    if(leitoSelecionadoRef.current===numero)setResumo(atual=>leitoSelecionadoRef.current===numero&&identidadeCondutas(numero,setor,atual)===identidade&&atual?{...atual,condutas}:atual)
-    window.dispatchEvent(new CustomEvent('uti:condutas-popup',{detail:{numero,setor,identidade,condutas}}))
-  }
   const abrirNavegador = () => {
     const atual = leitoAtivo ?? leitoSelecionado
     const destino = atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]
@@ -1433,7 +1423,7 @@ export function Painel({ setor }: { setor: string }) {
                   {resumo.lamgSim&&!resumo.lamgTxt?.trim()&&<p className="mt-1 text-[10px] lg:text-sm text-amber-700 dark:text-amber-300">LAMG em uso — selecione o medicamento em Profilaxias.</p>}{(()=>{const itens=resumoPrescricaoLeitos(resumo);const meio=Math.ceil(itens.length/2);return itens.length?<div className="p6-resumo-rx mt-1 grid grid-cols-2 gap-x-1 lg:gap-x-10">
                     {[itens.slice(0,meio),itens.slice(meio)].map((coluna,c)=><ol key={c} start={c===0?1:meio+1} className="min-w-0 list-decimal space-y-0.5 pl-3 text-[10px] lg:text-sm leading-[1.2] lg:leading-relaxed break-words">{coluna.map((item,i)=><li key={i}>{item.curto}{identificarAtbRenal(item.texto)&&<button type="button" className="ml-1 rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenalSelecionado(item.texto)}>⚠ Avaliar ajuste renal</button>}</li>)}</ol>)}
                   </div>:<p className="mt-1 text-[10px] lg:text-sm text-muted-foreground">Sem medicações na prescrição</p>})()}
-                </div>}<div className="p6-resumo-card p6-resumo-condutas-pc rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><b className="text-[10px] lg:text-sm uppercase text-primary">Condutas</b><div className="mt-1">{somenteLeitura?<div className="whitespace-pre-wrap break-words text-sm">{(resumo.condutas||[]).join('\n')||'Sem condutas registradas'}</div>:<CondutasEditor compact identidade={identidadeCondutas(leitoSelecionado,setor,resumo)} dados={resumo} value={resumo.condutas||[]} onSave={texto=>salvarCondutasResumo(leitoSelecionado,identidadeCondutas(leitoSelecionado,setor,resumo),texto)}/>}</div></div></>}/>
+                </div>}</>}/>
               <RevisoesTextoEvolucao s={resumo} data={hoje} setor={setor}/>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>):null,[navegador,resumo,leitoSelecionado,setor,escalaResumo,somenteLeitura,hoje,problemasAutomaticosResumo])
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
