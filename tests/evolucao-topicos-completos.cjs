@@ -12,7 +12,8 @@ const uti=load('lib/uti.ts',{'@/lib/lab-history':labs,'./preparos-infusao':{padr
 const stop=load('lib/stop-infusao.ts',{'./uti':uti});
 const evo=load('components/uti/evolucao-plantao.tsx',{'@/lib/uti':uti,'@/lib/lab-history':labs,'@/lib/escala-neurologica':escala});
 const docs=load('components/uti/documentos-evolucao-p6.tsx',{'@/lib/uti':uti,'./evolucao-plantao':evo,'@/lib/stop-infusao':stop,'./pendencias-alertas-p6':{pendenciasVisiveisP6:()=>[]}});
-const resumo=load('components/uti/evolucao-completa-resumo.tsx',{'./documentos-evolucao-p6':docs,'./evolucao-plantao':evo});
+const narrativa=load('lib/narrativa-evolucao-p6.ts');
+const resumo=load('components/uti/evolucao-completa-resumo.tsx',{'./documentos-evolucao-p6':docs,'./evolucao-plantao':evo,'@/lib/narrativa-evolucao-p6':narrativa});
 let s={...uti.createLeito(),nomeCompleto:'PACIENTE DE TESTE',atbSim:true,atbs:[{nome:'Meropenem',data:'2026-11-20',conc:'',vazao:''}],atbPrevSim:true,atbsPrev:[{nome:'Ceftriaxona',data:'2026-11-16',fim:'2026-11-19',conc:'',vazao:''}],culturas:{Hemocultura:{on:true,data:'2026-11-21',detalhe:'E. coli',resultadoData:'2026-11-23',sensibilidade:'Sensível a meropenem'}},o2Sim:true,o2Interface:'iot',vmModo:'PCV',vmAcoplado:true,vmParametrosP6:{fio2:'40',peep:'8',pressaoInspiratoria:'18'},p6Problemas:[{id:'ativo',nome:'Problema registrado',detalhe:'Em investigação',status:'Ativo'},{id:'resolvido',nome:'Problema resolvido',detalhe:'',status:'Resolvido'}],probOverride:{febre:true},dvaSim:true,dva:{noradrenalina:{on:true,conc:'',vazao:''}},sedoSim:true,sedo:{propofol:{on:true,conc:'',vazao:''}}};
 s=stop.atualizarStopInfusao(s,'dva',true,'2026-11-25','15:40');
 s=stop.atualizarStopInfusao(s,'sedo',true,'2026-11-25','16:10');
@@ -34,7 +35,7 @@ const antigo='# NOME COMPLETO:\nPACIENTE DE TESTE\n\n# EVOLUÇÃO:\n- NARRATIVA 
 for(const premium of [false,true]){
  const atual=resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',antigo,premium);
  assert.ok(atual.includes('# ANTIBIÓTICOS ATUAIS:'));assert.ok(atual.includes('# CULTURAS:'));assert.ok(atual.includes('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.includes('# PROBLEMAS ATIVOS:'));
- assert.ok(atual.includes('- NARRATIVA REVISADA MANUALMENTE'));assert.ok(atual.includes('- CONDUTA REVISADA'));assert.ok(atual.includes('- PARECER MANUAL'));assert.ok(atual.includes('- TEXTO REVISTO'));
+ assert.ok(atual.includes('- NARRATIVA REVISADA MANUALMENTE'));assert.doesNotMatch(atual,/CONDUTA REVISADA|PARECER MANUAL|TEXTO REVISTO/);
  assert.equal(resumo.gerarTextoEvolucaoResumo(s,'2026-11-26','UTI',atual,premium),atual,'Gerar duas vezes não duplica tópicos');
  assert.ok(atual.indexOf('# PROFILAXIAS:')<atual.indexOf('# PARÂMETROS VENTILATÓRIOS:'));assert.ok(atual.indexOf('# AVALIAÇÃO:')<atual.indexOf('# PROBLEMAS ATIVOS:'));
 }
@@ -70,7 +71,7 @@ for(const premium of [false,true])for(const incluirAtbs of [false,true]){
   if(secao.heading==='CONDUTA:')assert.match(atual,/# CONDUTAS?:/)
   else assert.ok(atual.includes('# '+secao.heading),'tópico ausente: '+secao.heading)
  }
- for(const trecho of ['HISTÓRIA REVISADA','NARRATIVA REVISADA','EXAME MANUAL','CONDUTA REGISTRADA','TEXTO DO MÉDICO','ADMISSÃO REGISTRADA','HB 9'])assert.ok(atual.includes(trecho),trecho)
+ for(const trecho of ['HISTÓRIA DO MODELO COMPLETO','NARRATIVA REVISADA','EXAME REGISTRADO','CONDUTA REGISTRADA','ADMISSÃO REGISTRADA','HB 9'])assert.ok(atual.includes(trecho),trecho)
  assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
 }
 console.log('OK: modelo integral recuperado inclusive de rascunho parcial, preservando seções manuais e todos os títulos.')
@@ -84,7 +85,7 @@ for(const premium of [true,false])for(const todosLabs of [true,false]){
  const ordem=docs.montarEvolucaoP6(completoBase,'2026-11-26','Enfermaria','',opts).map(x=>x.heading.replace(/:$/,''))
  const titulos=Array.from(atual.matchAll(/^#\s*([^:\n]+)\s*:/gm),m=>m[1].trim())
  for(let i=1;i<ordem.length;i++)assert.ok(titulos.indexOf(ordem[i])>titulos.indexOf(ordem[i-1]),ordem[i])
- for(const titulo of ['HDA','EVOLUÇÃO','EXAME FÍSICO'])assert.ok(atual.includes('CONTEÚDO SINTÉTICO '+titulo))
+ assert.ok(atual.includes('CONTEÚDO SINTÉTICO EVOLUÇÃO'));assert.doesNotMatch(atual,/CONTEÚDO SINTÉTICO (?:HDA|EXAME FÍSICO)/)
  assert.match(atual,/# CONDUTA:\n- CONDUTA REGISTRADA/)
  assert.equal(resumo.gerarTextoEvolucaoResumo(completoBase,'2026-11-26','Enfermaria',atual,premium,opts),atual)
 }

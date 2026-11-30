@@ -1,14 +1,14 @@
 const fs=require('fs'),assert=require('assert/strict'),ts=require('typescript');
 const source=fs.readFileSync('components/uti/evolucao-completa-resumo.tsx','utf8');
-const calls=[];const saida={};
-const req=p=>p==='./evolucao-plantao'?{evolutionText:(s,data)=>{calls.push({s,data});return 'NARRATIVA DO PDF POR LEITO'}}:p==='./documentos-evolucao-p6'?{montarEvolucaoP6:(s,data,setor,n)=>[{heading:'NOME COMPLETO:',lines:[s.nome]},{heading:'EVOLUÇÃO:',lines:n?['- '+n]:[]},{heading:'CONDUTAS:',lines:['- MANTER CONDUTA']}]}:{};
+const calls=[];const saida={};const narrativa=require('./helpers/carregar-ts.cjs')()('lib/narrativa-evolucao-p6.ts');
+const req=p=>p==='@/lib/narrativa-evolucao-p6'?narrativa:p==='./evolucao-plantao'?{evolutionText:(s,data)=>{calls.push({s,data});return 'NARRATIVA DO PDF POR LEITO'}}:p==='./documentos-evolucao-p6'?{montarEvolucaoP6:(s,data,setor,n)=>[{heading:'NOME COMPLETO:',lines:[s.nome]},{heading:'EVOLUÇÃO:',lines:n?['- '+n]:[]},{heading:'CONDUTAS:',lines:['- MANTER CONDUTA']}]}:{};
 new Function('exports','require',ts.transpileModule(source,{compilerOptions:{target:99,module:1,jsx:4}}).outputText)(saida,req);
 const gerar=saida.gerarTextoEvolucaoResumo,s={nome:'TESTE'},data='2026-11-21';
 const vazio='# NOME COMPLETO:\nTESTE\n\n# EVOLUÇÃO:\n\n# CONDUTAS:\n- MANTER CONDUTA';
 assert.equal(gerar(s,data,'UTI',vazio,false),vazio);assert.equal(calls.length,0);
 const premium=gerar(s,data,'UTI',vazio,true);assert.ok(premium.includes('# EVOLUÇÃO:\n- NARRATIVA DO PDF POR LEITO'));assert.ok(premium.endsWith('# CONDUTAS:\n- MANTER CONDUTA'));assert.equal(calls.length,1);
 assert.equal(gerar(s,data,'UTI',premium,true),premium);assert.equal(calls.length,1);
-const manual=vazio.replace('# EVOLUÇÃO:\n','# EVOLUÇÃO:\n- EVOLUÇÃO MANUAL');assert.equal(gerar(s,data,'UTI',manual,true),manual);
+const manual=vazio.replace('# EVOLUÇÃO:\n\n','# EVOLUÇÃO:\n- EVOLUÇÃO MANUAL\n\n');assert.equal(gerar(s,data,'UTI',manual,true),manual);
 assert.ok(gerar(s,data,'UTI','',true).includes('NARRATIVA DO PDF POR LEITO'));
 assert.ok(!gerar(s,data,'UTI','',false).includes('NARRATIVA DO PDF POR LEITO'));
 assert.ok(gerar(s,data,'UTI','Observação manual',true).includes('Observação manual'));assert.equal(calls.length,2);
