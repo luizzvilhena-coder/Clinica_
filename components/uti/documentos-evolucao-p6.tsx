@@ -131,7 +131,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG: NÃO')
  add('PARÂMETROS VENTILATÓRIOS:',respiratoryText(s))
 
- const hda=x.hdaP6||ultima?.hda||''
+ const hda=x.hdaP6??ultima?.hda??''
  if(hda.trim())add('HDA:',hda)
  const admissoes=(x.admissoesP6||[]).filter(item=>item.texto.trim())
  if(admissoes.length)add('ADMISSÕES:',...admissoes.map(item=>[item.local,fmtDate(item.data),item.texto].filter(Boolean).join(' — ')))
@@ -146,7 +146,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   line('ABD',exame.abdominal),
   line('GU',exame.geniturinario),
   line('EXTREMIDADES',exame.extremidades),
- ].filter(Boolean):ultima?.exameFisico?.split(/\r?\n/).filter(value=>value.trim()&&!/^\s*(?:DATA|EXAME FÍSICO)\s*[:—-]?/i.test(value))||[]
+ ].filter(Boolean):x.examesFisicosP6!==undefined?[]:ultima?.exameFisico?.split(/\r?\n/).filter(value=>value.trim()&&!/^\s*(?:DATA|EXAME FÍSICO)\s*[:—-]?/i.test(value))||[]
  add('EXAME FÍSICO:',...linhasExame)
 
  const labsSalvos=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))

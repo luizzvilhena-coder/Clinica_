@@ -47,7 +47,7 @@ export function montarSecoesEvolucaoPediatrica(s:LeitoState,data:string,originai
   sec('RECEBE (HPSM-MP SALA VERMELHA PEDIÁTRICA):',unicas(prescricao.filter(p=>!/^DIETA\b/i.test(p.trim())).map(upper)).map(l=>'- '+l)),topico('DISPOSITIVOS:'),
   sec('HDA:',achar('HDA:').map(l=>l.replace(/^- /,'')))
  ]
- for(const titulo of ['ADMISSÕES:','EVOLUÇÃO:'])if(achar(titulo).length)resultado.push(topico(titulo))
+ for(const titulo of ['ADMISSÕES:','EVOLUÇÃO:'])if(titulo==='EVOLUÇÃO:'||achar(titulo).length)resultado.push(topico(titulo))
  resultado.push(topico('EXAME FÍSICO:'))
  if(laboratorioSeparado)resultado.push(topico('LABORATÓRIO:'))
  resultado.push(sec('EXAMES COMPLEMENTARES:',[

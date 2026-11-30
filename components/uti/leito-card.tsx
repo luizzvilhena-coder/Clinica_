@@ -30,6 +30,7 @@ import { DocumentosProntuarioP6 } from './documentos-prontuario-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { aplicarEvolucaoDiaria, type EdicaoEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
@@ -876,11 +877,12 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
-      if(!d.salvar&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===d.texto)return
+      const narrativa=narrativaEvolucaoP6(d.texto)
+      if(!d.salvar&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa)return
       if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
-        stateRef.current={...stateRef.current,evolucaoRascunhoP6:d.texto} as LeitoState
+        stateRef.current={...stateRef.current,evolucaoRascunhoP6:narrativa} as LeitoState
         dirtyRef.current=true;editSeqRef.current++;rascunhoIsoladoRef.current=true
         saveLeito(numero,stateRef.current,agora,setor)
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
@@ -890,10 +892,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
-        return {...atual,evolucaoRascunhoP6:d.texto,...(d.salvar?{evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:d.texto,hda:registro.hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
+        return {...atual,evolucaoRascunhoP6:narrativa,...(d.salvar?{evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,hda:registro.hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       // Só a narrativa mudou; não recalcular problemas, exames ou carimbos clínicos.
       },true)
-      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===d.texto))).then(d.concluir).catch(()=>d.concluir(false))
+      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(d.concluir).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
