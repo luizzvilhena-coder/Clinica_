@@ -22,3 +22,6 @@ assert(filtrarSecoesEvolucaoP6(extra,controle.filter(id=>id!=='EVACUACAO')).some
 
 const ordemAtb=['ANTIBIÓTICOS PRÉVIOS:','CULTURAS:','DIETA:','ANTIBIÓTICOS ATUAIS:','RECONCILIAÇÃO MEDICAMENTOSA:'].map(heading=>({heading,lines:['- TESTE']}));
 assert.deepEqual(exportsConfig.ordenarSecoesEvolucaoP6(ordemAtb).map(x=>x.heading),['RECONCILIAÇÃO MEDICAMENTOSA:','CULTURAS:','ANTIBIÓTICOS ATUAIS:','ANTIBIÓTICOS PRÉVIOS:','DIETA:']);
+
+const ordemSuportes=['DIETA:','DROGAS VASOATIVAS:','HIDRATAÇÃO:','DISPOSITIVOS:','PROFILAXIAS:','SEDAÇÃO E ANALGESIA:','PARÂMETROS VENTILATÓRIOS:','AVALIAÇÃO NEUROLÓGICA:'].map(heading=>({heading,lines:['- TESTE']}));
+assert.deepEqual(exportsConfig.ordenarSecoesEvolucaoP6(ordemSuportes).map(x=>x.heading),['PARÂMETROS VENTILATÓRIOS:','SEDAÇÃO E ANALGESIA:','DROGAS VASOATIVAS:','DISPOSITIVOS:','PROFILAXIAS:','DIETA:','HIDRATAÇÃO:','AVALIAÇÃO NEUROLÓGICA:']);
