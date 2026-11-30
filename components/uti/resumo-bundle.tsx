@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
-import {gerarResumoBundle,textoResumoBundle} from '@/lib/resumo-bundle'
+import {gerarResumoBundle,textoResumoBundle,separarItensResumoBundle} from '@/lib/resumo-bundle'
 import {destinoLeitoBundle,indiceSecaoBundle,topicoEditorBundle} from '@/lib/navegacao-bundle'
 import {rotuloLeitoP6} from '@/lib/setores-p6'
 import {NavegacaoResumos} from './navegacao-resumos'
@@ -49,7 +49,7 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
  return <div data-p6-resumo-bundle className="p6-bundle-resumo-fundo" onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
  <div ref={painel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Revisão do bundle" className="p6-bundle-resumo-painel">
   <CabecalhoResumo identidade={'LEITO '+rotuloLeitoP6(setor,leito)+((s?.nomeCompleto||s?.iniciais)?' — '+(s.nomeCompleto||s.iniciais):'')} diagnostico={s?.diag} zoom={zoom} onZoom={onZoom} padrao={padrao} area="bundle" onClose={onClose} acoes={<button type="button" className="p6-bundle-copiar" disabled={!s} onClick={()=>void copiar()}>{copia||'Copiar'}</button>}/>
-  <div data-bundle-papel-rolagem className="p6-bundle-resumo-rolagem">{s?<article className="p6-bundle-resumo-papel" style={{zoom:zoom/100}}><p className="p6-bundle-resumo-nota">Tratamentos atuais e revisões registradas. Registros de revisão por plantão: {data} · {turno}.</p>{secoes.map(sec=><section key={sec.id} data-bundle-resumo-secao={sec.id}><div className="p6-bundle-secao-cabecalho"><h4>{sec.titulo}</h4>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label={'Editar '+sec.titulo.toLocaleLowerCase('pt-BR')+' no bundle'} disabled={somenteLeitura} onClick={()=>onEditar(topicoEditorBundle(sec.id))}>Editar</button>}</div>{sec.atual.length>0&&<p><b>Atual: </b>{sec.atual.join(' ')}</p>}{sec.revisao.length>0?<p><b>Revisão: </b>{sec.revisao.join(' ')}</p>:sec.naoAvaliavel&&sec.atual.length>0?null:<p className="p6-bundle-resumo-sem-registro">{sec.naoAvaliavel?'Não avaliável':'Sem revisão específica registrada neste plantão.'}</p>}</section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
+  <div data-bundle-papel-rolagem className="p6-bundle-resumo-rolagem">{s?<article className="p6-bundle-resumo-papel" style={{zoom:zoom/100}}><p className="p6-bundle-resumo-nota">Tratamentos atuais e revisões registradas. Registros de revisão por plantão: {data} · {turno}.</p>{secoes.map(sec=><section key={sec.id} data-bundle-resumo-secao={sec.id}><div className="p6-bundle-secao-cabecalho"><h4>{sec.titulo}</h4>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label={'Editar '+sec.titulo.toLocaleLowerCase('pt-BR')+' no bundle'} disabled={somenteLeitura} onClick={()=>onEditar(topicoEditorBundle(sec.id))}>Editar</button>}</div>{sec.atual.length>0&&<p><b>Atual: </b>{separarItensResumoBundle(sec.atual)}</p>}{sec.revisao.length>0?<p><b>Revisão: </b>{separarItensResumoBundle(sec.revisao)}</p>:sec.naoAvaliavel&&sec.atual.length>0?null:<p className="p6-bundle-resumo-sem-registro">{sec.naoAvaliavel?'Não avaliável':'Sem revisão específica registrada neste plantão.'}</p>}</section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
  <NavegacaoResumos area="bundle" escala={escalaAtalhos} leitos={leitos} leito={leito} setor={setor} onLeito={onLeito} onApp={onApp} onResumo={onResumo}/>
  </div></div>
 }
