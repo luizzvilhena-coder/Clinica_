@@ -724,9 +724,9 @@ export function Painel({ setor }: { setor: string }) {
       const revisao=++revisaoLocalRef.current
       revisaoLeitoRef.current[d.numero]=revisao
       condutasResumoRef.current[d.numero]={identidade:identidadeCondutas(d.numero,setor,d.dados),condutas:d.dados.condutas||[]}
-      filaResumoRef.current[d.numero]={dados:d.dados,salvoEm:d.salvoEm??filaResumoRef.current[d.numero]?.salvoEm}
       if(navegador){
         // Guardar os dados recentes sem reconstruir os dez prontuários.
+        filaResumoRef.current[d.numero]={dados:d.dados,salvoEm:d.salvoEm??filaResumoRef.current[d.numero]?.salvoEm}
         if(d.numero===leitoSelecionadoRef.current){
           const campo=document.activeElement
           const digitandoEvolucao=campo instanceof HTMLTextAreaElement && campo.dataset.p6DigitacaoEvolucao==='true' && campo.dataset.p6EvolucaoLeito===String(d.numero) && campo.dataset.p6EvolucaoSetor===setor
