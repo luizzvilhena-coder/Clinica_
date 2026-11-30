@@ -1,6 +1,7 @@
 'use client'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,infusaoAtiva,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
+import {DVAS,SEDATIVOS,infusaoAtiva,doseDva,nomeProfilaxiaAtual,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
+import {doseSedo,CALCULOS_SEDO,unidadeDoseDva} from '@/lib/preparos-infusao'
 import {problemasAtivosP6} from '@/lib/problemas-ativos-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
@@ -109,7 +110,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on).map(d=>{
   const v=s.sedo[d.k]
-  return [d.n,v.conc?'CONCENTRAÇÃO: '+v.conc:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join('; ')
+  const dose=v.vazao?.trim()?doseSedo(d.k,v.conc||'',v.vazao,s.peso):null
+  return [d.n,dose!==null&&Number.isFinite(dose)&&CALCULOS_SEDO[d.k]?Number(dose.toPrecision(4)).toLocaleString('pt-BR',{maximumFractionDigits:8})+' '+CALCULOS_SEDO[d.k].unit:v.vazao?v.vazao+' ML/H':''].filter(Boolean).join(' — ')
  })
  const linhaStop=(tipo:'dva'|'sedo')=>{
   const stop=tipo==='dva'?s.dvaStop:s.sedoStop
@@ -123,10 +125,11 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const dvas=DVAS.flatMap(d=>{
   const v=s.dva?.[d.k]
   if(!s.dvaSim||!infusaoAtiva(v))return []
-  return [[d.n,v.conc?'CONCENTRAÇÃO: '+v.conc+' '+d.unidade:'',v.vazao?'VAZÃO: '+v.vazao+' ML/H':''].filter(Boolean).join('; ')]
+  const dose=doseDva(d.k,v.conc,v.vazao,s.peso)
+  return [[d.n,dose!==null&&Number.isFinite(dose)?Number(dose.toPrecision(4)).toLocaleString('pt-BR',{maximumFractionDigits:8})+' '+unidadeDoseDva(d.k):v.vazao?v.vazao+' ML/H':''].filter(Boolean).join(' — ')]
  })
  add('DROGAS VASOATIVAS:',...dvas,...linhaStop('dva'))
- add('PROFILAXIAS:',s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG: NÃO')
+ add('PROFILAXIAS:',s.tevSim?'TEV: '+(nomeProfilaxiaAtual(s.tevTxt,'tev')||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(nomeProfilaxiaAtual(s.lamgTxt,'lamg')||'SIM'):'LAMG: NÃO')
  add('PARÂMETROS VENTILATÓRIOS:',respiratoryText(s))
  add('AVALIAÇÃO NEUROLÓGICA:',line('RASS',s.rass),line('BPS',s.bps),line('GLASGOW',[s.glasgowOcular?'O'+s.glasgowOcular:'',s.glasgowVerbal?'V'+s.glasgowVerbal:'',s.glasgowMotora?'M'+s.glasgowMotora:''].filter(Boolean).join(' ')),line('PUPILAS',s.pupilas),line('DESCRIÇÃO',s.neuroDescricao))
  add('HEMODIÁLISE:',s.hdSim?(s.hdTxt||'EM USO'):'')
@@ -136,8 +139,18 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const leituras=(v?:{valor:number}[])=>v?.map(a=>a.valor).join(' — ')||''
  const ordens=prescricaoVisualAtual(s)
  const tipoOrdem=(item:typeof ordens[number])=>norm(item.sourceText||item.texto)
- add('DIETA:',...ordens.filter(t=>/^DIETA\b/.test(tipoOrdem(t))).map(t=>t.texto))
- add('HIDRATAÇÃO:',...ordens.filter(t=>/^HIDRATACAO\b/.test(tipoOrdem(t))).map(t=>t.texto))
+ const viasDieta=(valor:string)=>{
+  const n=norm(valor)
+  if(/\b(?:ZERO|JEJUM|NPO)\b/.test(n))return ['ZERO']
+  const vias=[/\b(?:ORAL|VO|MISTA)\b/.test(n)&&'VIA ORAL',/\b(?:ENTERAL|SNE|SNG|MISTA)\b/.test(n)&&'ENTERAL',/\b(?:PARENTERAL|NPT)\b/.test(n)&&'PARENTERAL'].filter(Boolean)
+  return vias.length?vias:valor.trim()?[valor.replace(/^DIETA\s*:?\s*/i,'').split(/\s+[—–-]\s+/)[0]]:[]
+ }
+ const dieta=ordens.filter(t=>/^DIETA\b/.test(tipoOrdem(t)))
+ add('DIETA:',...new Set(viasDieta(s.dietaVia||dieta.map(t=>t.texto).join(' / '))))
+ const hidratacao=ordens.filter(t=>/^HIDRATACAO\b/.test(tipoOrdem(t)))
+ const hidroEv=hidratacao.filter(t=>/\bVENOSA\b/.test(tipoOrdem(t))).map(t=>t.texto)
+ const hidroOral=s.hidroVia==='oral_gavagem'||s.hidroVia==='ambas'||hidratacao.some(t=>/\b(?:ORAL|GAVAGEM)\b/.test(tipoOrdem(t)))
+ add('HIDRATAÇÃO:',...(hidroOral?['VIA ORAL/GAVAGEM']:[]),...hidroEv)
  add('PRESCRIÇÃO:',...ordens.filter(t=>t.origem==='adicionada'&&!/^(?:DIETA|HIDRATACAO|ANTIBIOTICO)\b/.test(tipoOrdem(t))).map(t=>t.texto))
  add('SINAIS VITAIS:',line('FC',faixa(vitais.fcMin,vitais.fcMax)||s.fc||(s.fcAfericoes||[]).join(' — ')||leituras(controle?.fcAfericoes)),line('PA',faixa(s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:'')||s.pa||(s.paAfericoes||[]).map(a=>a.pas+'/'+a.pad).join(' — ')||controle?.paAfericoes?.map(a=>a.pas+'/'+a.pad).join(' — ')),line('FR',s.fr||leituras(controle?.frAfericoes)),line('SPO2',faixa(s.spo2Min,s.spo2Max)||s.spo2||leituras(controle?.spo2Afericoes)||vitais.spo2Status),line('TEMPERATURA',[vitais.tempStatus,s.temp||leituras(controle?.tempAfericoes)].filter(Boolean).join(' — ')),line('GLICEMIA',[s.glicemia,faixa(vitais.glicemiaMin,vitais.glicemiaMax)||s.glicemiaValor||leituras(controle?.glicemiaAfericoes)].filter(Boolean).join(' — ')))
  add('DIURESE E BALANÇO HÍDRICO:',line('DIURESE',[s.p6Integracoes?.diureseMl?s.p6Integracoes.diureseMl+' ML':s.svdDebito?s.svdDebito+' ML':leituras(controle?.diureseAfericoes),s.p6Integracoes?.diureseHoras?s.p6Integracoes.diureseHoras+' H':'',s.p6Integracoes?.viaUrinaria,s.diureseSemSvd].filter(Boolean).join(' — ')),line('BALANÇO HÍDRICO',s.balanco))
