@@ -132,3 +132,14 @@
  .p6-bundle-resumo-painel>.p6-navegacao-resumos{order:2;flex:0 0 auto}
  .p6-navegacao-resumos .p6-resumos-evolucao-largura-total{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* Bundle only: the section title is above, the editor identifies only the bed.
+   Both section actions use the exact same box and stretch to the header height. */
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho{align-items:stretch;gap:6px;min-height:34px}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>h4{align-self:center;margin-bottom:0}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-bundle-fechar-local{display:flex;align-self:stretch;flex:0 0 66px}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-bundle-fechar-local:empty{display:none}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{display:flex;align-items:center;justify-content:center;align-self:stretch;box-sizing:border-box;flex:0 0 66px;width:66px!important;min-width:66px!important;min-height:34px!important;height:auto!important;padding:2px 6px!important;border:1px solid #94a3b8;border-radius:4px;font-size:14px!important;line-height:1.15!important;font-weight:600;touch-action:manipulation}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{flex:1 1 auto;background:var(--card,#fff);color:var(--foreground,#172033);font-size:22px!important}
+.p6-bundle-resumo-papel .p6-bundle-editor-identidade{padding:4px 8px!important;min-height:24px}
