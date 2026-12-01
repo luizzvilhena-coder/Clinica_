@@ -211,3 +211,20 @@ html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-aco
  [data-p6-janela-resumo="true"] .p6-janela-acoes>button{display:flex;align-items:center;justify-content:center;min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(44px / var(--p6-janela-escala,1));padding:0 calc(6px / var(--p6-janela-escala,1))!important;font-size:calc(13px / var(--p6-janela-escala,1))!important;line-height:1!important;touch-action:manipulation}
  [data-p6-janela-resumo="true"] .p6-janela-acoes>button[aria-label="Fechar janela"]{font-size:calc(26px / var(--p6-janela-escala,1))!important}
 }
+
+
+/* Editing shows the form once, without repeating the paper preview or blue chips. */
+.p6-bundle-resumo-papel>section:has([data-p6-editor-embutido="true"])>p{display:none}
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-previa-compacta{display:none!important}
+/* Compact summary only; the full vital-sign editor keeps its existing layout. */
+.p6-resumo-popup .p6-sinais-resumo{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:.5em 0 0}
+.p6-resumo-popup .p6-sinal-resumo{display:grid;grid-template-columns:3.5em minmax(0,1fr);align-items:start;gap:.5em;padding:.4em 0;border-bottom:1px solid #dbe5ef}
+.p6-resumo-popup .p6-sinal-resumo:last-child{border-bottom:0}
+.p6-resumo-popup .p6-sinal-resumo dt{font-weight:700;color:#1e3a5f}
+.p6-resumo-popup .p6-sinal-resumo dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.p6-resumo-popup .p6-sinal-extremos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3em .75em;margin-top:.15em;font-variant-numeric:tabular-nums}
+.p6-resumo-popup .p6-sinal-min{color:#15803d!important}
+.p6-resumo-popup .p6-sinal-max{color:#b91c1c!important}
+.p6-resumo-popup .p6-sinal-extremos small{font-size:.85em!important;opacity:.8}
+
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] [data-p6-bundle-tratamento-atual]{display:none!important}

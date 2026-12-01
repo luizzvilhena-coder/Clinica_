@@ -343,7 +343,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>
       </details>}
       </div></>}
-      {part==="sedacao"&&<>{!bundleAtivo&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}<details className="p6-grafico-ventilacao rounded-lg border border-blue-500/40 bg-blue-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-blue-950 dark:text-blue-100"><ArrowRight aria-hidden="true" className="p6-bundle-seta size-4 shrink-0 text-blue-600"/>Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details></>}
+      {part==="sedacao"&&!bundleAtivo&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="sedacao"/>}
+      {part==="oxigenio"&&<details className="p6-grafico-ventilacao rounded-lg border border-blue-500/40 bg-blue-500/10 p-3"><summary className="cursor-pointer text-base font-extrabold text-blue-950 dark:text-blue-100"><ArrowRight aria-hidden="true" className="p6-bundle-seta size-4 shrink-0 text-blue-600"/>Gráfico comparativo da ventilação · FiO₂, pressões e modos</summary><div className="mt-2"><GraficoVentilacaoP6 historico={s.vmHistoricoP6||[]}/></div></details>}
 
       {part==="dispositivos"&&<IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="dispositivos" simples={bundleAtivo} />}
     </Section>
@@ -403,6 +404,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
     </Section>
   )
 }
+
 
 
 

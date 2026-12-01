@@ -1,0 +1,27 @@
+import type {LeitoState} from '@/lib/uti'
+import {resumoIntegradoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
+const texto=(v:unknown)=>String(v??'').trim()
+const data=(v:unknown)=>texto(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
+export function SinaisVitaisResumo({s}:{s:LeitoState}){
+ const v=s as LeitoState&{fcMin?:string;fcMax?:string;tempMin?:string;tempMax?:string}
+ const glic=resumoIntegradoGlicemiaP6(s)
+ const numero=(x:unknown)=>texto(x)&&Number.isFinite(Number(texto(x).replace(',','.')))?texto(x):''
+ const fc=(s.fcAfericoes||[]).filter(Number.isFinite)
+ const minimo=numero(v.fcMin)||(fc.length?String(Math.min(...fc)):''),maximo=numero(v.fcMax)||(fc.length?String(Math.max(...fc)):'')
+ const paMin=s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',paMax=s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:''
+ const linhas=[
+  {id:'fc',nome:'FC',valor:texto(s.fc),min:minimo,max:maximo,unidade:'bpm'},
+  {id:'pa',nome:'PA',valor:texto(s.pa),min:paMin,max:paMax,unidade:'mmHg'},
+  {id:'gc',nome:'GC',valor:texto(s.glicemia),min:glic.min===null?'':String(glic.min),max:glic.max===null?'':String(glic.max),unidade:'mg/dL',atual:numero(s.glicemiaValor)},
+  {id:'temp',nome:'T ax',valor:texto(s.temp),min:numero(v.tempMin),max:numero(v.tempMax),unidade:'°C'},
+  {id:'spo2',nome:'SpO₂',valor:texto(s.spo2)?texto(s.spo2)+'%':'',min:numero(s.spo2Min),max:numero(s.spo2Max),unidade:'%'},
+ ]
+ const du=texto(s.svdDebito)?`${s.svdDebito} mL${s.p6Integracoes?.diureseHoras?' / '+s.p6Integracoes.diureseHoras+'h':''}`:s.diureseSemSvd==='anurico'?'Anúrico':s.diureseSemSvd==='fralda'?'Em fralda':''
+ const bh=texto(s.balanco),bhNumero=Number(bh.replace(',','.'))
+ const hd=s.hdSim?[(texto(s.hdTxt)?s.hdTxt+(numero(s.hdTxt)?' mL':''):'Em hemodiálise'),data(s.p6Integracoes?.hdData)].filter(Boolean).join(' · '):s.confirmacoes?.hd?'Não':''
+ const evac=s.evac==='sim'?['Sim',texto(s.evacAspecto)].filter(Boolean).join(', '):s.evac==='nao'?'Não'+(s.evacUltima?' / última '+data(s.evacUltima):''):''
+ return <dl className="p6-sinais-resumo" aria-label="Sinais vitais resumidos">
+ {linhas.filter(l=>l.valor||l.min||l.max||l.atual).map(l=><div className="p6-sinal-resumo" key={l.id} data-sinal={l.id}><dt>{l.nome}</dt><dd><span>{l.valor}{l.atual&&!l.min&&!l.max?(l.valor?' · ':'')+l.atual+' '+l.unidade:''}</span>{(l.min||l.max)&&<div className="p6-sinal-extremos">{l.min&&<span className="p6-sinal-min">↓ mín. {l.min} <small>{l.unidade}</small></span>}{l.max&&<span className="p6-sinal-max">↑ máx. {l.max} <small>{l.unidade}</small></span>}</div>}</dd></div>)}
+ {([['du','DU',du],['bh','BH',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','HD',hd],['evac','Evac',evac]] as const).filter(([, ,valor])=>valor).map(([id,nome,valor])=><div className="p6-sinal-resumo" key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor}</dd></div>)}
+ </dl>
+}
