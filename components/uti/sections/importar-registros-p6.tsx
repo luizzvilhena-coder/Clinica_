@@ -13,7 +13,7 @@ type Estado=LeitoState&{hdaP6?:string;hdaDataP6?:string;hdaHistoricoP6?:{id:stri
 const rotulos={admissao:'Admissão',imagem:'Exame de imagem',especialista:'Avaliação / interconsulta'}
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase()
 const campo='mt-1 block w-full min-w-0 rounded border bg-background p-2 text-sm'
-export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='completo',aberto:abertoControlado,onAbertoChange,ocultarBotao=false}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{s?:LeitoState;modo?:'completo'|'imagem'|'especialista';aberto?:boolean;onAbertoChange?:(v:boolean)=>void;ocultarBotao?:boolean}){
+export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,setor='',modo='completo',aberto:abertoControlado,onAbertoChange,ocultarBotao=false}:Pick<SectionProps,'update'|'confirmarSalvamento'|'hoje'>&{setor?:string;s?:LeitoState;modo?:'completo'|'imagem'|'especialista';aberto?:boolean;onAbertoChange?:(v:boolean)=>void;ocultarBotao?:boolean}){
  const [abertoLocal,setAbertoLocal]=useState(false)
  const aberto=abertoControlado??abertoLocal
  const setAberto=(v:boolean)=>{if(onAbertoChange)onAbertoChange(v);else setAbertoLocal(v)}
@@ -106,7 +106,7 @@ export function ImportarRegistrosP6({s,update,confirmarSalvamento,hoje,modo='com
   <button hidden={ocultarBotao} data-p6-import type="button" aria-expanded={aberto} className="mx-auto block w-fit max-w-full rounded border border-primary px-3 py-2 font-semibold" onClick={()=>setAberto(!aberto)}>{aberto?'FECHAR IMPORTAÇÃO':titulo}</button>
   {aberto&&s&&leituraCompleta&&<div className="space-y-2">
    <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>setLeituraCompleta(null)}>Voltar ao texto colado</button>
-   <ImportarProntuarioP6 s={s} update={update} leituraInicial={leituraCompleta}/>
+   <ImportarProntuarioP6 setor={setor} s={s} update={update} leituraInicial={leituraCompleta}/>
   </div>}
   {aberto&&!leituraCompleta&&<div className="space-y-3">
    <label className="block">Texto original<textarea className={campo} rows={7} value={original} onChange={e=>setOriginal(e.target.value)} placeholder={modo==='imagem'?'TC de crânio 07/11: ... TC de tórax 08/11: ...':modo==='especialista'?'INTERCONSULTAS:\n- Nefrologia 07/11: ...\n- Cirurgia 08/11: ...':'HDA: ... SV 07/11: ... [8 do 11 CTI]: ...'}/></label>

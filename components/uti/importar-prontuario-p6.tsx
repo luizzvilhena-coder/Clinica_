@@ -1,4 +1,5 @@
 'use client'
+import {admissaoNoSetor} from '@/lib/cadastro-complementar'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,destinosDicionarioP6,termoDesconhecidoDicionarioP6,correcaoDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {juntarLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
@@ -317,7 +318,7 @@ function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[],confir
   conferirRevisaoIdentidade(prev,identidadeParaConferencia(rows),confirmadas)
 }
 
-function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,identidadeConfirmada=false) {
+function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,identidadeConfirmada=false,setorAtual='') {
   const next={...prev} as LeitoState&Record<string,any>
   const camposLivres:Record<string,unknown>=next
   const selected=rows.filter(x=>x.incluir&&x.destino!=='semDestino'&&x.valor.trim())
@@ -328,9 +329,11 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
     const key=row.destino, value=row.origem==='prescricao-hospitalar'?row.valor.trim():formatarValorImportado(row.destino,row.valor), date=row.destino==='admissaoImportadaP6'?isoDate(row.data):isoDate(row.data)||(['leitura-rapida','planilha','prescricao-hospitalar'].includes(row.origem||'')?'':textDate(value))
+    if(key==='admissaoSetor'&&setorAtual){const origem=row.local||row.evidencia||'';if(/\b(?:uti|cti|sala vermelha|sv|grande sala)\b/i.test(origem)&&!admissaoNoSetor(origem,setorAtual))continue}
     if (key==='admissaoImportadaP6') {
       const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
       const local=row.local?.trim()||'Admissão'
+      if(date&&admissaoNoSetor(local,setorAtual))next.admissaoSetor=date
       if(!atuais.some(x=>norm(x.local)===norm(local)&&x.data===date&&norm(x.texto)===norm(value))) {
         next.admissoesP6=[...atuais,{id:novoId(),local,data:date,texto:value}]
       }
@@ -541,7 +544,7 @@ function avisoLeitura({trechos,tempoMs}:LeituraLocal) {
   return (trechos.some(t=>t.origem==='prescricao-hospitalar')?'Prescrição hospitalar reconhecida. Confira cada destino; cuidados encerrados ficam sem destino. ':trechos.some(t=>t.origem==='planilha')?'Formato de planilha reconhecido. ':'')+'Leitura local em '+ms+' ms. Sugestões reconhecidas: '+(trechos.length-restantes)+'.'+revisao
 }
 
-export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento,somentePrescricao:prescricaoInicial=false}:Pick<SectionProps,'s'|'update'>&{leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>;somentePrescricao?:boolean}) {
+export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvamento,somentePrescricao:prescricaoInicial=false,setor=''}:Pick<SectionProps,'s'|'update'>&{setor?:string;leituraInicial?:LeituraLocal;confirmarSalvamento?:(confere:(dados:LeitoState)=>boolean)=>Promise<boolean>;somentePrescricao?:boolean}) {
   const [modoPrescricao,setModoPrescricao]=useState(()=>prescricaoInicial||Boolean(leituraInicial?.trechos.some(t=>t.origem==='prescricao-hospitalar')))
   const [identidadeDocumento,setIdentidadeDocumento]=useState<TrechoRapido[]>(()=>modoPrescricao?separarRevisaoPrescricao(leituraInicial?.trechos||[]).identidade:[])
   const [identidadeMultipla,setIdentidadeMultipla]=useState(()=>modoPrescricao&&separarRevisaoPrescricao(leituraInicial?.trechos||[]).multipla)
@@ -1087,7 +1090,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }else if(modo==='campos')conferirIdentidadeDaImportacao(prev,contexto,identidadesConfirmadas)
     const base=prepararAtualizacaoImportacao(prev,itens,modo,camposAplicadosRef.current)
     const ajustados=itens.map(row=>{const t=destinosDicionarioP6[row.destino];const normalizado=t?(row.destino==='exameImagemP6'?{...row,tipoImagem:aplicarAliasDicionarioP6(t,row.tipoImagem||'',dicionario.aliases)}:{...row,valor:aplicarAliasDicionarioP6(t,row.valor,dicionario.aliases)}):row;return modo==='campos'&&CAMPOS_TEXTO.has(row.destino)&&camposAplicadosRef.current.has(row.destino)?{...normalizado,modo:'acrescentar' as const}:normalizado})
-    return guardarFonteImportada(applyRows(base,ajustados,contexto,true))
+    return guardarFonteImportada(applyRows(base,ajustados,contexto,true,setor))
   }
   async function aplicarSelecionados(){
     if(aplicando)return

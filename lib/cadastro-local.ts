@@ -1,3 +1,4 @@
+import {lerCadastroComplementar} from './cadastro-complementar'
 export type DadosCadastroLocal = {nome:string;nomeMae:string;cartaoSus:string;nascimento:string;diagnostico:string;admissao:string;admissaoExplicita:string;procedencia:string;idade:string;prontuario:string;sexo:''|'Masculino'|'Feminino'}
 export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):DadosCadastroLocal {
  const linhas=texto.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)
@@ -50,8 +51,7 @@ export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):Dado
  const prontuario=prontuarioRotulado||candidatosNumero[0]||''
  const sexoBruto=campo(['sexo','g[eê]nero'])
  const sexo=/^m(?:asculino)?$/i.test(sexoBruto)?'Masculino':/^f(?:eminino)?$/i.test(sexoBruto)?'Feminino':''
- const nomeMae=campo(['nome\\s+da\\s+m[aã]e','m[aã]e','filia[cç][aã]o'])
- const cartaoSus=campo(['cart[aã]o\\s+sus(?:\\s*\\(cns\\))?','cns','sus']).replace(/[^0-9]/g,'')
+ const {nomeMae,cartaoSus}=lerCadastroComplementar(texto)
  const procedencia=campo(['proced[eê]ncia'])
  return {nome,nomeMae,cartaoSus,nascimento,diagnostico,admissao,admissaoExplicita,procedencia,idade,prontuario,sexo}
 }

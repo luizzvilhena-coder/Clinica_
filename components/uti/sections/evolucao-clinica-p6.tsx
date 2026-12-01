@@ -201,7 +201,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  }
  const adicionarAdmissao=async()=>{
   if(salvando)return
-  if(!local.trim()||!admissao.trim()){setAviso('INFORME SETOR E TEXTO DA ADMISSÃO; A DATA PODE FICAR EM BRANCO.');return}
+  if(!local.trim()||!data||!admissao.trim()){setAviso('INFORME SETOR, DATA E TEXTO DA ADMISSÃO.');return}
   const item={id:admissaoEditId||crypto.randomUUID(),local:local.trim(),data,texto:admissao.trim()}
   update(prev=>{const antigas=(prev as Estado).admissoesP6||[];return {...prev,admissoesP6:antigas.some(a=>a.id===item.id)?antigas.map(a=>a.id===item.id?item:a):antigas.some(a=>a.local===item.local&&a.data===item.data&&a.texto===item.texto)?antigas:[...antigas,item]} as LeitoState})
   if(await confirmar(dados=>Boolean((dados as Estado).admissoesP6?.some(x=>x.local===item.local&&x.data===item.data&&x.texto===item.texto)),'ADMISSÃO SALVA NO BANCO')){setNovaAdmissao(false);setAdmissaoEditId('');editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}
@@ -277,7 +277,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
    {(!!admissaoEditId||novaAdmissao||!admissoes.length)&&<div className="space-y-2"><div className="grid grid-cols-2 gap-2"><label>Setor<input className={area} value={local} onChange={e=>editarSetorAdmissao(e.target.value)}/></label><label>Data<input type="date" className={area} value={data} onChange={e=>editarDataAdmissao(e.target.value)}/></label></div><AutoGrowTextarea className={area} value={admissao} onChange={editarAdmissao} placeholder="Texto da admissão"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void adicionarAdmissao()}>Salvar admissão</button><button type="button" className="rounded border px-3 py-1" onClick={()=>{setAdmissaoEditId('');setNovaAdmissao(false);editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}}>Cancelar</button></div></div>}
    {admissoes.length>0&&!novaAdmissao&&!admissaoEditId&&<button type="button" className="rounded border px-3 py-1" onClick={()=>setNovaAdmissao(true)}>Nova admissão</button>}
   </div>
-  {aba==='evolucao'&&hdaAberta&&<ImportarRegistrosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
+  {aba==='evolucao'&&hdaAberta&&<ImportarRegistrosP6 setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
   {aba==='evolucao'&&hdaAberta&&admissoesParaRevisar.length>0&&<section className="space-y-3 rounded-lg border border-sky-500/40 p-3" aria-label="Revisão de múltiplas admissões">
    <strong>{admissoesParaRevisar.length} ADMISSÕES PARA REVISAR</strong>
    <p className="text-xs text-muted-foreground">Cada bloco será um registro separado. Confira setor, data e texto. A data pode ficar em branco.</p>
