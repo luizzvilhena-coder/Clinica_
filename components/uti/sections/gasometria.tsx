@@ -2,7 +2,7 @@
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import { InterpretacaoGasometria } from './interpretacao-gasometria'
-import { atualizarGasometrias, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, separarGasometrias, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
+import { atualizarGasometrias, textoComplementaresGasometriaP6, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, separarGasometrias, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
 import type { SectionProps } from '../types'
 
 const TIPOS: Array<[TipoGasometria,string]> = [['','Tipo não informado'],['arterial','Arterial'],['venosa','Venosa'],['capilar','Capilar']]
@@ -55,6 +55,7 @@ export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSal
           onChange={e=>patch(i,{valores:{...item.valores,[k]:e.target.value}})}/>
         </label>)}
       </div>
+      {textoComplementaresGasometriaP6(item)&&<p>{textoComplementaresGasometriaP6(item)}</p>}
       <p className="rounded bg-muted p-2">{interpretarGasometria(item)}</p>
       <details><summary className="cursor-pointer">Texto original da coleta</summary><p className="whitespace-pre-wrap">{item.texto}</p></details>
     </article>)}
@@ -99,7 +100,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       <summary className="cursor-pointer font-semibold"><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico de gasometrias ({s.gasometriasP6?.length})</summary>
       {s.gasometriasP6?.slice().reverse().map(item=><div key={item.id} className="border-t py-1">
         <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'} · {item.tipo||'Tipo não informado'}</b>
-        <p>{CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · ')}</p>
+        <p>{[CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · '),textoComplementaresGasometriaP6(item)].filter(Boolean).join(' · ')}</p>
       </div>)}
     </details>}
   </div>

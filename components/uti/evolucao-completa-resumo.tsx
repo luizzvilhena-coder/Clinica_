@@ -233,7 +233,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  }
  const abrirCadastroTermo=()=>{
    const p=previaLinha;if(!p||!categoriaCadastroP6(p.topico))return
-   const termo=sugerirTermoCadastroP6(p.linha),livre=permiteNomeNovoP6(p.topico)
+   const termo=sugerirTermoCadastroP6(p.linha,p.topico),livre=permiteNomeNovoP6(p.topico)
    setCadastroTermo({...p,termo,canonico:livre&&p.topico!=='DIETA'?termo:'',erro:'',ocupado:false})
    if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
  }
@@ -241,7 +241,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    const c=cadastroTermo,campo=ref.current
    if(!c||c.ocupado||!campo||vinculo.current?.topico!==c.topico||contextoLinhaP6(campo.value,c.inicio).linha!==c.linha)return
    const topico=categoriaCadastroP6(c.topico),termo=chaveCadastroP6(c.termo),canonico=canonicoCadastroP6(topico,c.canonico)
-   const linha=canonico?substituirTermoCadastroP6(c.linha,c.termo,canonico):null
+   const linha=canonico?substituirTermoCadastroP6(c.linha,c.termo,canonico,c.topico):null
    if(!topico||!termo||!canonico||!linha){setCadastroTermo({...c,erro:'Confira o termo inicial e o nome de catálogo. Não inclua dados do paciente, doses ou datas.'});return}
    const candidato:AliasClinicoP6={topico,termo,canonico,status:'confirmado'}
    const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),c.topico,linha,plantaoAtual().data,setor,[candidato,...dicionario.aliases])

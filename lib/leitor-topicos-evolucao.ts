@@ -5,9 +5,9 @@ import {mesclarLaboratorioDatado} from './admissao-rapida'
 import {aplicarComplementoClinico,lerInfusaoImportada} from './importacao-clinica'
 import {lerCulturaImportada,aplicarCulturaImportada} from './culturas-importacao'
 import {reconhecerOrdemBundle,aplicarOrdemBundle} from './importacao-bundle-prescricao'
-import {lerGasometria,atualizarGasometrias} from './gasometria'
+import {lerGasometria,atualizarGasometrias,separarGasometrias} from './gasometria'
 import {problemasAtivosP6,chaveProblemaP6} from './problemas-ativos-p6'
-import {nomeCadastradoP6,nomesCadastradosP6,type AliasClinicoP6} from './dicionario-clinico-p6'
+import {nomeCadastradoP6,nomesCadastradosP6,aplicarAliasesLaboratorioP6,type AliasClinicoP6} from './dicionario-clinico-p6'
 import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
@@ -15,7 +15,7 @@ export const TOPICOS_EVOLUCAO_P6=[
  ['ANTIBIÓTICOS ATUAIS','ATB ATBS antimicrobianos atuais'],['ANTIBIÓTICOS PRÉVIOS','ATB ATBS antimicrobianos prévios anteriores'],
  ['CULTURAS','hemocultura urocultura'],['DISPOSITIVOS','cateteres acessos'],['DISPOSITIVOS PRÉVIOS','cateteres retirados'],['SEDAÇÃO','sedativos analgesia'],['DROGAS VASOATIVAS','DVA vasopressores'],
  ['PROFILAXIAS','TEV LAMG'],['PARÂMETROS VENTILATÓRIOS','VM O2 ventilação oxigênio'],['SINAIS VITAIS','SV controles'],['DIETA','nutrição'],['HIDRATAÇÃO','água fluidos'],['HDA','história'],['ADMISSÕES','admissão'],['EVOLUÇÃO','narrativa'],
- ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['GASOMETRIA','gaso'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
+ ['EXAME FÍSICO','EF exame'],['LABORATÓRIO','LAB exames laboratoriais'],['EXAMES DE IMAGEM','imagem TC RX USG RM'],['AVALIAÇÃO DE ESPECIALISTAS','parecer interconsulta avaliação especialistas'],['PROBLEMAS ATIVOS','problemas'],['PENDÊNCIAS','pendência'],['CONDUTA','condutas plano'],['METAS','plano de cuidado'],['GASOMETRIA','gaso gasometria arterial venosa capilar'],['AVALIAÇÃO NEUROLÓGICA','RASS BPS Glasgow'],
 ] as const
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
 const topicoPermitido=(titulo:string,setor:string)=>(setor==='Pediatria'||norm(titulo)!=='ANTECEDENTES FAMILIARES')&&(setor!=='Enfermaria'||norm(titulo)!=='ADMISSOES')
@@ -43,7 +43,7 @@ export function contextoLinhaP6(texto:string,pos:number){
 }
 export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','PROCEDENCIA','RECONCILIACAO MEDICAMENTOSA','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
 
-const aliasTopicosP6:Record<string,string>={'LABORATORIOS':'LABORATORIO','GASOMETRIAS':'GASOMETRIA','SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
+const aliasTopicosP6:Record<string,string>={'LABORATORIOS':'LABORATORIO','GASOMETRIAS':'GASOMETRIA','GASOMETRIA ARTERIAL':'GASOMETRIA','GASOMETRIA VENOSA':'GASOMETRIA','GASOMETRIA CAPILAR':'GASOMETRIA','SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
 export function normalizarTopicoLeitorP6(titulo:string){const t=norm(titulo);return aliasTopicosP6[t]||t}
 export function tituloVinculavelP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]+?)[ \t]*(?::[ \t]*)?$/.exec(linha)
@@ -160,10 +160,13 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  }
  if(t==='LABORATORIO'){
   const m=/^\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*[:;|—–-]?\s*(.+)$/.exec(v),d=m?dataISO(m[1],hoje):''
-  if(!m||!d||/^\s*[/.-]\s*\d/.test(m[2]))return no('Use uma data válida: (23/11/26) HB 10; CR 1,2.')
-  const novos=mesclarLaboratorioDatado(s.labHistory||[],d,m[2])
-  if(novos===s.labHistory||!novos.some(a=>a.date===d&&Object.keys(a.values).length))return no('Nenhum valor de laboratório reconhecido.')
-  return ok({...s,labHistory:novos},d+' → Laboratório')
+  if(!m||!d||/^\s*[/.-]\s*\d/.test(m[2])){const gases=separarGasometrias(v,Number(hoje.slice(0,4))).gasometrias;if(gases.length&&gases.every(g=>g.data))return ok(atualizarGasometrias(s,gases),'Gasometria → Card');if(gases.length)return no('Gasometria reconhecida. Informe a data da coleta antes de confirmar.');return no('Use uma data válida: (23/11/26) HB 10; CR 1,2.')}
+  const separado=separarGasometrias(aplicarAliasesLaboratorioP6(m[2],aliases),Number(d.slice(0,4)))
+  if(separado.gasometrias.some(g=>g.data&&g.data!==d))return no('Datas diferentes na mesma linha. Separe as coletas.')
+  const novos=separado.restante.trim()?mesclarLaboratorioDatado(s.labHistory||[],d,separado.restante):s.labHistory||[]
+  if(!separado.gasometrias.length&&(novos===s.labHistory||!novos.some(a=>a.date===d&&Object.keys(a.values).length)))return no('Nenhum valor de laboratório reconhecido.')
+  const base={...s,labHistory:novos}
+  return ok(atualizarGasometrias(base,separado.gasometrias.map(g=>({...g,data:d}))),d+' → '+(separado.gasometrias.length?'Gasometria'+(separado.restante.trim()?' / Laboratório':''):'Laboratório'))
  }
  if(t==='CULTURAS'){
   const tipo=lerCulturaImportada(v).tipo
@@ -260,7 +263,7 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  if(t==='ANTECEDENTES FAMILIARES'&&setor==='Pediatria'&&s.pediatricHistory)return ok({...s,pediatricHistory:{...s.pediatricHistory,familiares:acrescentarItemLinhaUnicaP6(s.pediatricHistory.familiares||'',v)}},'Antecedentes familiares → Card')
  if(t==='GASOMETRIA'){
   const m=/^\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*[:;|—–-]?\s*(.+)$/.exec(v),d=m?dataISO(m[1],hoje):''
-  if(!m||!d)return no('Use DD/MM: pH ...; pCO2 ...; HCO3 ...')
+  if(!m||!d){const gases=separarGasometrias(v,Number(hoje.slice(0,4))).gasometrias;if(gases.length&&gases.every(g=>g.data))return ok(atualizarGasometrias(s,gases),'Gasometria → Card');return no(gases.length?'Gasometria reconhecida. Informe a data da coleta antes de confirmar.':'Use DD/MM: pH ...; pCO2 ...; HCO3 ...')}
   const g=lerGasometria(m[2]);if(!Object.values(g.valores).some(Boolean))return no('Nenhum valor reconhecido.')
   return ok(atualizarGasometrias(s,[{...g,data:d}]),d+' → Gasometria')
  }

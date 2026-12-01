@@ -2,6 +2,7 @@ import {ANTIBIOTICOS,DVAS} from './uti'
 import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerCulturaImportada} from './culturas-importacao'
 import {lerInfusaoImportada} from './importacao-clinica'
+import {LAB_FIELDS} from './lab-history'
 export type AliasClinicoP6={topico:string;termo:string;canonico:string;status?:string}
 export const normalAliasP6=(v:string)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim()
 const catalogos:Record<string,readonly string[]>={
@@ -111,13 +112,13 @@ const outrosCatalogosP6:Record<string,readonly string[]>={
  'AVALIACAO NEUROLOGICA':['RASS','BPS'],
  'EXAME FISICO':['GERAL','NEURO','AC','AP','ABD','GU','EXT'],
  'AVALIACAO DE ESPECIALISTAS':['Neurologia','Cardiologia','Nefrologia','Infectologia','Cirurgia geral','Nutrição','Fisioterapia'],
- 'HIPOTESE DIAGNOSTICA':[],'DIAGNOSTICO SECUNDARIO':[],'ANTECEDENTES PESSOAIS':[],'ANTECEDENTES FAMILIARES':[],'PROCEDENCIA':[],'ALERGIAS':[],'RECONCILIACAO MEDICAMENTOSA':[],'HDA':[],'ADMISSOES':[],'EVOLUCAO':[],'LABORATORIO':[],'GASOMETRIA':[],'PROBLEMAS ATIVOS':[],'PENDENCIAS':[],'CONDUTA':[],'METAS':[]
+ 'HIPOTESE DIAGNOSTICA':[],'DIAGNOSTICO SECUNDARIO':[],'ANTECEDENTES PESSOAIS':[],'ANTECEDENTES FAMILIARES':[],'PROCEDENCIA':[],'ALERGIAS':[],'RECONCILIACAO MEDICAMENTOSA':[],'HDA':[],'ADMISSOES':[],'EVOLUCAO':[],'LABORATORIO':[...LAB_FIELDS.map(([,label])=>label),'Gasometria arterial','Gasometria venosa','Gasometria capilar'],'GASOMETRIA':['Gasometria arterial','Gasometria venosa','Gasometria capilar','pH','PCO2','PO2','HCO3','BE','TCO2','SAT O2'],'PROBLEMAS ATIVOS':[],'PENDENCIAS':[],'CONDUTA':[],'METAS':[]
 }
 export function categoriaCadastroP6(topico:string){
  const t=normalAliasP6(topico)
  return categoriaDicionarioP6(t)||(Object.prototype.hasOwnProperty.call(outrosCatalogosP6,t)?t:'')
 }
-const livresP6=new Set(['DISPOSITIVOS','ANTIBIOTICOS','EXAMES DE IMAGEM','AVALIACAO DE ESPECIALISTAS','DIETA','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','METAS'])
+const livresP6=new Set(['DISPOSITIVOS','ANTIBIOTICOS','EXAMES DE IMAGEM','AVALIACAO DE ESPECIALISTAS','DIETA','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','METAS','LABORATORIO'])
 export function catalogoCadastroP6(topico:string){const t=categoriaCadastroP6(topico);return catalogos[t]||outrosCatalogosP6[t]||[]}
 export function permiteNomeNovoP6(topico:string){return livresP6.has(categoriaCadastroP6(topico))}
 export function nomeIsoladoCadastroP6(v:string){
@@ -153,7 +154,7 @@ export function nomeCadastradoP6(topico:string,nome:string,aliases:readonly Alia
  return nomesCadastradosP6(topico,aliases).find(v=>normalAliasP6(v)===normalAliasP6(nome))||''
 }
 export function prefixoCadastroP6(topico:string,linha:string,aliases:readonly AliasClinicoP6[]){
- const t=categoriaCadastroP6(topico),m=/^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?)(.*)$/.exec(linha)
+ const t=categoriaCadastroP6(topico),m=partesCadastroP6(linha,t)
  if(!t||!m)return null
  const corpo=m[2],candidatos=aliases.filter(a=>a.topico===t&&a.termo.startsWith('ZXQ')&&a.status==='confirmado'&&canonicoCadastroP6(t,a.canonico))
  if(!candidatos.length)return null
@@ -168,8 +169,8 @@ export function prefixoCadastroP6(topico:string,linha:string,aliases:readonly Al
  }
  return null
 }
-export function substituirTermoCadastroP6(linha:string,termo:string,canonico:string){
- const m=/^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?)(.*)$/.exec(linha)
+export function substituirTermoCadastroP6(linha:string,termo:string,canonico:string,topico=''){
+ const m=partesCadastroP6(linha,categoriaCadastroP6(topico))
  if(!m)return null
  const corpo=m[2],k=chaveCadastroP6(termo)
  if(!k)return null
@@ -180,8 +181,18 @@ export function substituirTermoCadastroP6(linha:string,termo:string,canonico:str
  }
  return null
 }
-export function sugerirTermoCadastroP6(linha:string){
- const corpo=linha.trim().replace(/^[-•*]\s*/,'').replace(/^\d+[.)]\s*/,'')
- const nome=corpo.split(/\s+[—–|]\s+|\s+\(?\d{1,2}[/.-]\d{1,2}|:|\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ml|ui|g|h)\b/i)[0].trim()
+export function sugerirTermoCadastroP6(linha:string,topico=''){
+ const corpo=partesCadastroP6(linha,categoriaCadastroP6(topico))?.[2]?.trim()||''
+ const nome=corpo.split(categoriaCadastroP6(topico)==='LABORATORIO'?/\s*[=:]\s*|\s+[<>≤≥]?[+-]?\d+(?:[.,]\d+)?(?=\s|$|[;|%])/i:/\s+[—–|]\s+|\s+\(?\d{1,2}[/.-]\d{1,2}|:|\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ml|ui|g|h)\b/i)[0].trim()
  return chaveCadastroP6(nome)?nome:corpo.match(/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9-]*/)?.[0]||''
+}
+
+function partesCadastroP6(linha:string,topico:string){
+ if(topico==='LABORATORIO'||topico==='GASOMETRIA')return /^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?(?:\(?\s*\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?\s*[:;|—–-]?\s*)?)(.*)$/.exec(linha)
+ return /^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?)(.*)$/.exec(linha)
+}
+/** Apply only confirmed laboratory names at result boundaries; never rewrite values or units. */
+export function aplicarAliasesLaboratorioP6(texto:string,aliases:readonly AliasClinicoP6[]){
+ if(!aliases.some(a=>a.topico==='LABORATORIO'&&a.status==='confirmado'))return texto
+ return texto.split(/(\r?\n|[;|]|\s+\/\s+)/).map((parte,i)=>i%2?parte:aplicarAliasDicionarioP6('LABORATORIO',parte,aliases)).join('')
 }

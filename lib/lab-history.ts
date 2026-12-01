@@ -165,7 +165,7 @@ function limparMetadadosLaboratorio(texto: string) {
 }
 
 /** Divide um laboratório corrido em blocos por data, sem usar IA. */
-export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear(),soColetas=false):LabImportBlock[] {
+export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear(),soColetas=false,incluirExtras=false):LabImportBlock[] {
   const raw=normalizarLaudo(separarGasometrias(text,ano).restante)
   if(!raw)return []
   const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|(?:DATA(?:[ \t]+E[ \t]+HORA)?[ \t]+(?:DA|DE)[ \t]+)?COLETA|COLETAD[OA][ \t]+EM)`
@@ -185,7 +185,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
       const dataDemarcada=/[\[(]/.test(marca)||/[:：]$/.test(m[0].trim())
       const finalDaLinha=/^[ \t]*(?:\n|$)/.test(raw.slice(m.index+m[0].length))
       const depois=raw.slice(m.index+m[0].length).trimStart()
-      const segueResultado=LAB_FIELDS.some(([, , pattern])=>pattern.exec(depois)?.index===0)
+      const segueResultado=LAB_FIELDS.some(([, , pattern])=>pattern.exec(depois)?.index===0)||(incluirExtras&&!!Object.keys(parseLabText(depois.split(/\r?\n|[;|]/)[0])).length)
       // Uma data seguida de HB/HT/etc. também inicia coleta no texto corrido.
       if(!coleta&&!segueResultado&&!(inicioDaLinha&&(dataDemarcada||finalDaLinha)))return []
     }
@@ -210,7 +210,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
     return [{inicio,fim:m.index+m[0].length,date:valida?d.toISOString().slice(0,10):''}]
   })
   const adicionar=(date:string,text:string,values:LabValues)=>{
-    if(!text.trim()||(soColetas&&!Object.keys(values).some(k=>k!=='outrosExames')))return
+    if(!text.trim()||(soColetas&&!Object.keys(values).some(k=>incluirExtras||k!=='outrosExames')))return
     const anterior=soColetas&&date?blocos.find(b=>b.date===date):undefined
     if(anterior){
       anterior.text+='\n\n'+text.trim()

@@ -1,7 +1,11 @@
 'use client'
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
-import { currentLab, LAB_FIELDS, previousLab, parseLabText, resumirValoresLaboratorio, separarLaboratoriosPorData, type LabImportBlock } from '@/lib/lab-history'
+import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
+import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6,sugerirTermoCadastroP6} from '@/lib/dicionario-clinico-p6'
+import {lerBlocoLabGasoP6,separarLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
+import {CAMPOS_GASOMETRIA,textoComplementaresGasometriaP6} from '@/lib/gasometria'
+import { currentLab, LAB_FIELDS, previousLab, resumirValoresLaboratorio } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
@@ -42,7 +46,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [aviso,setAviso]=useState('')
-  const [blocosImportados,setBlocosImportados]=useState<LabImportBlock[]>([])
+  const [blocosImportados,setBlocosImportados]=useState<BlocoLabGasoP6[]>([])
+  const dicionario=useDicionarioClinicoP6(parte!=='culturas')
+  const [cadastroLab,setCadastroLab]=useState<{termo:string;nome:string;ocupado:boolean;erro:string}|null>(null)
   const [detalhesResumo,setDetalhesResumo]=useState(false)
   const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
   const [culturaAberta,setCulturaAberta] = useState(false)
@@ -62,37 +68,50 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
     setAviso(salvo?mensagem:'AINDA NÃO SALVO NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
     return salvo
   }
+  const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
   const separarImportacao=()=>{
-    const blocos=separarLaboratoriosPorData(textoImportacao,new Date().getFullYear(),true)
-    if(!blocos.length){setAviso('Nenhum resultado laboratorial reconhecido no texto colado.');return}
+    const blocos=separarLabGasoP6(aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases),ano)
+    if(!blocos.length){setAviso('Nenhum resultado reconhecido. Use Adicionar exame ao banco de dados para associar o nome.');return}
     setBlocosImportados(blocos)
-    setAviso(blocos.length===1&&!blocos[0].date?'A data não foi identificada. Informe-a e confirme o bloco.':`${blocos.length} bloco(s) separado(s). Confira as datas e salve cada bloco ou todos de uma vez.`)
+    setAviso(blocos.some(b=>!b.date)?'Confira os resultados e informe a data de coleta não identificada.':'Confira as datas e confirme os resultados.')
   }
-  const editarBloco=(id:string,patch:Partial<LabImportBlock>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,values:patch.text!==undefined?parseLabText(patch.text):b.values}:b))
-  const salvarBloco=async(bloco:LabImportBlock)=>{
-    if(!bloco.date){setAviso('Informe a data deste bloco antes de salvar.');return}
-    const values=bloco.values||{}
-    if(!Object.keys(values).length){setAviso('Nenhum valor laboratorial foi reconhecido neste bloco. Confira o texto.');return}
-    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>x.date!==bloco.date),{date:bloco.date,values,text:formatarTextoImportado(bloco.text)}].sort((a,b)=>a.date.localeCompare(b.date))}))
-    const ok=await confirmar(dados=>Boolean(dados.labHistory?.some(x=>x.date===bloco.date&&x.text===formatarTextoImportado(bloco.text)&&mesmoConteudo(x.values,values))),`LABORATÓRIO DE ${bloco.date.split('-').reverse().join('/')} SALVO NO BANCO`)
-    if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));set({outrosLaboratorios:''})}
+  const editarBloco=(id:string,patch:Partial<BlocoLabGasoP6>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,...(patch.text!==undefined?lerBlocoLabGasoP6(aplicarAliasesLaboratorioP6(patch.text,dicionario.aliases),ano):{})}:b))
+  const salvarBloco=async(bloco:BlocoLabGasoP6)=>{
+    if(!datasLabGasoValidasP6(bloco)){setAviso('Confira a data da coleta.');return}
+    if(!temResultadosLabGasoP6(bloco)){setAviso('Nenhum resultado reconhecido. Confira o texto.');return}
+    update(p=>salvarLabGasoP6(p,[bloco]))
+    const ok=await confirmar(dados=>labGasoSalvoP6(dados,bloco),'COLETA DE '+bloco.date.split('-').reverse().join('/')+' SALVA NO BANCO')
+    if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));if(blocosImportados.length===1)set({outrosLaboratorios:''})}
   }
   const salvarTodosBlocos=async()=>{
     if(salvando||!blocosImportados.length)return
-    if(blocosImportados.some(b=>!b.date)){setAviso('Informe a data de todos os blocos antes de salvar tudo.');return}
-    if(new Set(blocosImportados.map(b=>b.date)).size!==blocosImportados.length){setAviso('Há datas repetidas. Revise os blocos para não substituir um laboratório pelo outro.');return}
-    if(blocosImportados.some(b=>!Object.keys(b.values||{}).length)){setAviso('Há blocos sem valores reconhecidos. Revise antes de salvar tudo.');return}
-    const itens=blocosImportados.map(b=>({date:b.date,values:b.values,text:formatarTextoImportado(b.text)}))
-    update(p=>({...p,outrosLaboratorios:'',labHistory:[...(p.labHistory||[]).filter(x=>!itens.some(b=>b.date===x.date)),...itens].sort((a,b)=>a.date.localeCompare(b.date))}))
-    try{
-      const ok=await confirmar(dados=>itens.every(b=>dados.labHistory?.some(x=>x.date===b.date&&x.text===b.text&&mesmoConteudo(x.values,b.values))),`${itens.length} LABORATÓRIO(S) SALVO(S) NO BANCO`)
-      if(ok){setBlocosImportados([]);set({outrosLaboratorios:''})}
-    }catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada; tente novamente.')}
+    if(blocosImportados.some(b=>!datasLabGasoValidasP6(b)||!temResultadosLabGasoP6(b))){setAviso('Confira as datas e os resultados antes de salvar.');return}
+    const repetidos=blocosImportados.filter(b=>Object.keys(b.values).length)
+    if(new Set(repetidos.map(b=>b.date)).size!==repetidos.length){setAviso('Há blocos de laboratório com datas repetidas. Revise antes de salvar.');return}
+    update(p=>salvarLabGasoP6(p,blocosImportados))
+    try{const ok=await confirmar(dados=>blocosImportados.every(b=>labGasoSalvoP6(dados,b)),'COLETAS SALVAS NO BANCO');if(ok){setBlocosImportados([]);set({outrosLaboratorios:''})}}catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada.')}
   }
   const resumirLaboratorio=()=>{
-    const {text}=resumirValoresLaboratorio(parseLabText(textoImportacao),detalhesResumo)
-    if(text)set({outrosLaboratorios:text})
-    setAviso(text?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
+    const texto=aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases),g=lerBlocoLabGasoP6(texto,ano)
+    if(g.gasometrias?.length){separarImportacao();return}
+    const {text}=resumirValoresLaboratorio(g.values,detalhesResumo)
+    const extras=(g.values.outrosExames||[]).map(x=>x.nome+' '+x.valor)
+    const final=[text,...extras].filter(Boolean).join(' | ')
+    if(final)set({outrosLaboratorios:final})
+    setAviso(final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
+  }
+  const cadastrarLab=async()=>{
+    const c=cadastroLab;if(!c||c.ocupado)return
+    const nome=canonicoCadastroP6('LABORATORIO',c.nome)
+    if(!nome||!chaveCadastroP6(c.termo)){setCadastroLab({...c,erro:'Informe apenas o nome do exame, sem resultados, datas ou dados do paciente.'});return}
+    setCadastroLab({...c,ocupado:true,erro:''})
+    try{
+      const alias=await dicionario.cadastrar('LABORATORIO',c.termo,nome)
+      const texto=aplicarAliasesLaboratorioP6(textoImportacao,[alias,...dicionario.aliases])
+      if(texto!==textoImportacao)set({outrosLaboratorios:texto})
+      setBlocosImportados(separarLabGasoP6(texto,ano))
+      setCadastroLab(null);setAviso('Nome cadastrado. Confira os resultados e confirme a coleta.')
+    }catch(e){setCadastroLab({...c,ocupado:false,erro:e instanceof Error?e.message:'Falha no cadastro.'})}
   }
 
   const PainelCulturas = parte === 'culturas' ? 'div' : 'details'
@@ -174,16 +193,19 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
         <div data-p6-frame="none" className="p6-laboratorio-acoes grid grid-cols-2 items-stretch gap-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
           <button type="button" disabled={!textoImportacao.trim()||salvando} className="rounded border border-emerald-600 bg-emerald-600 px-3 py-2 font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
+          <button type="button" className="col-span-2 rounded border border-primary px-2 py-1 font-semibold text-primary" disabled={salvando} onClick={()=>{const termo=sugerirTermoCadastroP6(textoImportacao.split(/\r?\n|[;|]/)[0]||'','LABORATORIO');setCadastroLab({termo,nome:termo,ocupado:false,erro:''})}}>+ Adicionar exame ao banco de dados</button>
           <label className="col-span-2 flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
           <span className="col-span-2 text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
         </div>
+        {cadastroLab&&<div className="space-y-1 rounded border p-2 text-xs"><label>Nome digitado<TextInput value={cadastroLab.termo} onChange={termo=>setCadastroLab({...cadastroLab,termo})}/></label><label>Nome no catálogo<input list="p6-lab-catalogo" className="block w-full rounded border bg-background p-1" value={cadastroLab.nome} onChange={e=>setCadastroLab({...cadastroLab,nome:e.target.value})}/><datalist id="p6-lab-catalogo">{catalogoCadastroP6('LABORATORIO').map(n=><option key={n} value={n}/>)}</datalist></label><p>Somente o nome do exame é cadastrado, nunca valores ou informações do paciente.</p>{cadastroLab.erro&&<p role="alert">{cadastroLab.erro}</p>}<div className="flex gap-1"><button type="button" disabled={cadastroLab.ocupado} className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>void cadastrarLab()}>Confirmar cadastro</button><button type="button" disabled={cadastroLab.ocupado} className="rounded border px-2 py-1" onClick={()=>setCadastroLab(null)}>Cancelar</button></div></div>}
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
-            <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).filter(key=>key!=='outrosExames').length+(bloco.values.outrosExames?.length||0)} valores reconhecidos</span></div>
+            <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).filter(key=>key!=='outrosExames').length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos</span></div>
             <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
             <label className="block text-xs font-semibold">Texto deste bloco<TextArea value={bloco.text} onChange={text=>editarBloco(bloco.id,{text})} /></label>
             <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{key==='sorologias'?bloco.values[key]:`${label} ${bloco.values[key]}`}</span>)}{(bloco.values.outrosExames||[]).map((item,i)=><span key={'extra-'+i} className="rounded border border-amber-500/50 bg-amber-50 px-1.5 py-0.5 text-amber-950">{item.nome} {item.valor}</span>)}</div>
+            {(bloco.gasometrias||[]).map((g,j)=><div key={j} className="rounded border border-primary/30 p-2 text-xs"><b>Gasometria {g.tipo||'— tipo não informado'}</b><p>{[...CAMPOS_GASOMETRIA.filter(([k])=>g.valores[k]).map(([k,label])=>label+' '+g.valores[k]),textoComplementaresGasometriaP6(g)].filter(Boolean).join(' · ')}</p></div>)}
             <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA DATA</button>
           </article>)}
         </div>}

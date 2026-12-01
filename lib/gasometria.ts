@@ -2,7 +2,7 @@ import type { LeitoState } from './uti'
 
 export type TipoGasometria = '' | 'arterial' | 'venosa' | 'capilar'
 export type MedidasGasometria = { ph: string; pco2: string; po2: string; hco3: string; be: string }
-export type GasometriaImportada = { tipo: TipoGasometria; data: string; valores: MedidasGasometria; texto: string }
+export type GasometriaImportada = { tipo: TipoGasometria; data: string; valores: MedidasGasometria; texto: string; complementares?: {tco2?:string;satO2?:string} }
 export const CAMPOS_GASOMETRIA = [
   ['ph','pH',/\bp\s*h\b/i],
   ['pco2','PCO₂ (mmHg)',/\b(?:p\s*[av]?\s*co\s*2|press[aã]o\s+(?:parcial\s+)?(?:de\s+)?co\s*2)\b/i],
@@ -12,7 +12,7 @@ export const CAMPOS_GASOMETRIA = [
 ] as const
 const numero = /[+-]?\d+(?:[.,]\d+)?/
 const marcaGasometria = /\b(?:gasometrias?|gaso)(?:[ \t]+(?:arterial|venosa|capilar))?\b/gi
-const fimGasometria = /(?:[\r\n]|[;|/]|\t)[ \t]*(?:[-*>•#]\s*)*(?=(?:gasometrias?|gaso|lab(?:or[aá]torio)?|hemograma|hb|hemoglobina|ht|leuco|plaq|coagulograma|tp|tap|inr|tt(?:p|pa)|eas|urina|creatinina|ureia|pcr|culturas?|imagem|condutas?|evolu[cç][aã]o|paciente|coleta|respons[aá]vel|c[nr]pj|cep)\b)/im
+const fimGasometria = /(?:[\r\n]|[;|/]|\t)[ \t]*(?:[-*>•#]\s*)*(?=(?:gasometrias?|gaso|lab(?:or[aá]torio)?|hemograma|hb|hemoglobina|ht|leuco|plaq|coagulograma|tp|tap|inr|tt(?:p|pa)|eas|urina|creatinina|ureia|cr|ur|sodio|sódio|na|potassio|potássio|k|mg|ca|cl|pcr|crp|tgo|tgp|ggt|albumina|alb|inr|culturas?|imagem|condutas?|evolu[cç][aã]o|paciente|coleta|respons[aá]vel|c[nr]pj|cep)\b)/im
 
 function dataGasometria(texto: string, ano: number) {
   const linha=texto.split(/\r?\n/,1)[0]
@@ -43,7 +43,11 @@ export function lerGasometria(texto: string, ano = new Date().getFullYear()): Ga
       ? String(Math.round(valor*7.50062*10)/10).replace('.',',')
       : leitura[2]
   }
-  return {tipo,data:dataGasometria(textoNormalizado,ano),valores,texto:texto.trim()}
+  const tco2=/\b(?:t\s*co\s*2|co2\s+total)\b[ \t.:=]*([+-]?\d+(?:[.,]\d+)?)/i.exec(textoNormalizado)?.[1]
+  const satO2=/\b(?:sat(?:ura[cç][aã]o)?\s*(?:de\s+)?o\s*2|sao2|so2)\b[ \t.:=]*(\d+(?:[.,]\d+)?)/i.exec(textoNormalizado)?.[1]
+  const sat=satO2!==undefined&&Number(satO2.replace(',','.'))<=100?satO2:undefined
+  const complementares={...(tco2&&Number(tco2.replace(',','.'))>=0?{tco2}:{}),...(sat!==undefined?{satO2:sat}:{})}
+  return {tipo,data:dataGasometria(textoNormalizado,ano),valores,texto:texto.trim(),...(Object.keys(complementares).length?{complementares}:{})}
 }
 
 export function separarGasometrias(texto: string, ano = new Date().getFullYear()) {
@@ -76,7 +80,7 @@ export function atualizarGasometrias(s: LeitoState, coletas: GasometriaImportada
   let valores=s.gaso
   for(const coleta of coletas){
     if(!Object.values(coleta.valores).some(Boolean))continue
-    const id=JSON.stringify([coleta.data,coleta.tipo,coleta.valores])
+    const id=JSON.stringify([coleta.data,coleta.tipo,coleta.valores,...(coleta.complementares?[coleta.complementares]:[])])
     if(registros.some(x=>x.id===id))continue
     registros.push({...coleta,id})
     if(!atual || coleta.data>=atual.data){
@@ -107,4 +111,8 @@ export function interpretarGasometria({tipo,valores}: Pick<GasometriaImportada,'
   if(respiratorio&&metabolico)return estado+' com componentes respiratório e metabólico na mesma direção.'
   if(respiratorio||metabolico)return estado+' com padrão '+(respiratorio?'respiratório':'metabólico')+'. Confira compensação e contexto.'
   return estado+'. Confira a coerência dos valores e a amostra.'
+}
+
+export function textoComplementaresGasometriaP6(g:GasometriaImportada){
+ return [g.complementares?.tco2?'TCO2 '+g.complementares.tco2:'',g.complementares?.satO2?'SAT O2 '+g.complementares.satO2+'%':''].filter(Boolean).join(' · ')
 }
