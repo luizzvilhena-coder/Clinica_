@@ -3068,3 +3068,13 @@ html body .p6-o2-tres-controles .p6-field-label{overflow-wrap:anywhere;font-size
  html body .p6-ferramentas-clinicas > .p6-grupo-subtopicos{grid-template-columns:minmax(0,1fr)!important}
  html body .p6-ferramentas-clinicas > .p6-grupo-subtopicos > details > summary{padding:.75rem!important;min-height:0!important;display:flex!important;align-items:center!important;gap:.75rem!important}
 }
+
+/* Larger mobile actions without changing card geometry or reserved button space.
+   Individual scale preserves existing absolute positioning and transforms. */
+@layer p6-interface {
+ @media(max-width:767px) and (pointer:coarse), (max-width:1023px) and (max-height:500px) and (pointer:coarse){
+  html body :is(button.p6-resumo-editar,button.p6-cabecalho-editar-id,button.p6-cabecalho-fechar,button.p6-bundle-fechar-editor,.p6-janela-acoes>button,button[aria-label^="Editar"],button[aria-label^="Fechar"]:not(.fixed):not(.p6-resumos-fechar-mobile),button[aria-label^="Cancelar"],button[aria-label^="Remover"],button[aria-label^="Excluir"],:is(.p6-nextpep-shell,.p6-editor-card-painel,.p6-bundle-resumo-papel,.p6-resumo-popup,.p6-evolucao-mobile) button[class*="text-xs"]):not(:disabled){scale:1.25!important;transform-origin:center;touch-action:manipulation;overflow:visible!important}
+  html body :is(button.p6-resumo-editar,button.p6-cabecalho-editar-id,button.p6-cabecalho-fechar,button.p6-bundle-fechar-editor,.p6-janela-acoes>button,button[aria-label^="Editar"],button[aria-label^="Fechar"]:not(.fixed):not(.p6-resumos-fechar-mobile),button[aria-label^="Cancelar"],button[aria-label^="Remover"],button[aria-label^="Excluir"],:is(.p6-nextpep-shell,.p6-editor-card-painel,.p6-bundle-resumo-papel,.p6-resumo-popup,.p6-evolucao-mobile) button[class*="text-xs"]):not(:disabled):not(.p6-resumo-editar):not([class*="absolute"]):not([class*="fixed"]){position:relative}
+  html body :is(button.p6-resumo-editar,button.p6-cabecalho-editar-id,button.p6-cabecalho-fechar,button.p6-bundle-fechar-editor,.p6-janela-acoes>button,button[aria-label^="Editar"],button[aria-label^="Fechar"]:not(.fixed):not(.p6-resumos-fechar-mobile),button[aria-label^="Cancelar"],button[aria-label^="Remover"],button[aria-label^="Excluir"],:is(.p6-nextpep-shell,.p6-editor-card-painel,.p6-bundle-resumo-papel,.p6-resumo-popup,.p6-evolucao-mobile) button[class*="text-xs"]):not(:disabled)::after{content:"";position:absolute;inset:-8px -2px;border-radius:inherit}
+ }
+}
