@@ -8,7 +8,7 @@ import type {LeitoState} from '@/lib/uti'
 const dataBR=(data:string)=>/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data
 
 /** Consulta as fotos já vinculadas ao paciente, sem alterar o prontuário. */
-export function FotoSinaisVitaisResumo({s,numero,setor='UTI',fotosAnexadas,avaliacaoId,titulo='Sinais vitais',urlsLocais,rotulo}:{s:LeitoState;numero:number;setor?:string;fotosAnexadas?:NonNullable<LeitoState['fotosSinaisVitais']>;avaliacaoId?:string;titulo?:string;urlsLocais?:Record<string,string>;rotulo?:string}){
+export function FotoSinaisVitaisResumo({s,numero,setor='UTI',fotosAnexadas,avaliacaoId,titulo='Sinais vitais',urlsLocais,rotulo,tipoFoto,enfermariaLegada=false}:{s:LeitoState;numero:number;setor?:string;fotosAnexadas?:NonNullable<LeitoState['fotosSinaisVitais']>;avaliacaoId?:string;titulo?:string;urlsLocais?:Record<string,string>;rotulo?:string;tipoFoto?:'glicemia';enfermariaLegada?:boolean}){
  const [selecionada,setSelecionada]=useState<string|null>(null)
  const [rotacao,setRotacao]=useState(0)
  const [erro,setErro]=useState(false)
@@ -55,7 +55,7 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI',fotosAnexadas,avali
  if(!fotos.length)return null
  const abrir=(id:string)=>{setZoom(1);setManual(null);setRotacao(0);setErro(false);setTamanhoFoto({width:0,height:0});setSelecionada(id)}
  const fechar=()=>setSelecionada(null)
- const parametros=aberta?new URLSearchParams({numero:String(numero),id:aberta.id,setor,...(avaliacaoId?{avaliacaoId}:{})}):null
+ const parametros=aberta?new URLSearchParams({numero:String(numero),id:aberta.id,setor,...(enfermariaLegada&&setor==='Enfermaria'?{origem:'enfermaria-legada'}:{}),...(tipoFoto?{tipo:tipoFoto}:{}),...(avaliacaoId?{avaliacaoId}:{})}):null
  const girada=rotacao%180!==0
  const ajuste=tamanhoFoto.width&&tamanhoFoto.height?Math.min(areaImagem.width/(girada?tamanhoFoto.height:tamanhoFoto.width),areaImagem.height/(girada?tamanhoFoto.width:tamanhoFoto.height)):0
  return <>

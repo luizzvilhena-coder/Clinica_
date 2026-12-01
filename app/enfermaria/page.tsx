@@ -30,7 +30,7 @@ const sections:{title:string;render:(p:SectionProps)=>React.ReactNode}[]=[
  {title:'PRESCRIÇÃO',render:p=><Prescricao {...p}/>},
  {title:'PROFILAXIAS E ANTIBIÓTICOS',render:p=><ProfilaxiasAtb {...p}/>},
  {title:'DIETA E HIDRATAÇÃO',render:p=><Terapias {...p} part="dieta"/>},
- {title:'CONTROLES E SINAIS VITAIS',render:p=><Controles {...p}/>},
+ {title:'CONTROLES E SINAIS VITAIS',render:p=><Controles {...p} enfermariaLegada/>},
  {title:'LABORATÓRIO',render:p=><Laboratorio {...p}/>},
  {title:'EXAMES DE IMAGEM',render:p=><ExamesImagem {...p}/>},
  {title:'PARECER DE ESPECIALISTA',render:p=><AvaliacaoPreviaEspecialistas {...p}/>},
@@ -53,7 +53,7 @@ function LeitoEnfermaria({numero,hoje,aberto,alternar,atualizarLista,abrirTopico
  const historico=async()=>{const r=await fetch('/api/enfermaria/historico?numero='+numero,{cache:'no-store'});if(r.ok)setArquivo(await r.json());setVerArquivo(true)}
  useEffect(()=>{if(!aberto||abrirTopico===null)return;const el=document.getElementById('enfermaria-topico-'+numero+'-'+abrirTopico) as HTMLDetailsElement|null;if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}},[aberto,abrirTopico,numero])
  useEffect(()=>{const handler=(e:Event)=>{const d=(e as CustomEvent).detail;if(d?.numero!==numero||!d.id)return;update(old=>({...old,p6Pendencias:(old.p6Pendencias||[]).map(p=>p.id===d.id?{...p,status:'Concluída',detalhe:d.texto||p.detalhe}:p)}))};window.addEventListener('enfermaria:resolver-pendencia',handler);return()=>window.removeEventListener('enfermaria:resolver-pendencia',handler)},[numero,update])
- const p={s,set,update,confirmarSalvamento,hoje,numero}
+ const p={s,set,update,confirmarSalvamento,hoje,numero,setor:'Enfermaria'}
  return <article className="min-w-0 rounded-lg border bg-card shadow-sm"><button type="button" onClick={alternar} className="flex w-full items-center justify-between gap-2 rounded-lg bg-muted/40 p-3 text-left text-sm font-semibold"><span>LEITO {String(numero).padStart(2,'0')} — {s.nomeCompleto||'Vazio'}</span><span className="text-xs">{status} {aberto?'▲':'▼'}</span></button>{aberto&&<div className="space-y-2 p-2">{sections.map((x,i)=><details id={'enfermaria-topico-'+numero+'-'+i} key={x.title} className={`min-w-0 rounded-lg border-l-[3px] p-2 ${i%2?'border-l-slate-600 bg-slate-500/10':'border-l-slate-400 bg-slate-500/[0.04]'}`}><summary className="cursor-pointer p-2 text-xs font-bold">{i+1}. {x.title}</summary><div className="min-w-0 px-1 py-2">{x.render(p)}</div></details>)}<div className="flex flex-wrap gap-2"><button className="rounded border p-2 text-xs" onClick={()=>void historico()}>Histórico</button><button className="rounded border p-2 text-xs" onClick={()=>window.print()}>Imprimir passagem</button><button className="rounded border p-2 text-xs" onClick={()=>void limpar()}>Arquivar e limpar leito</button></div>{verArquivo&&<div className="space-y-1 rounded border p-2"><button onClick={()=>setVerArquivo(false)}>Fechar histórico</button>{arquivo.map(x=><p key={x.id} className="text-xs">{new Date(x.salvo_em).toLocaleDateString('pt-BR')} — {x.nome}</p>)}</div>}</div>}</article>
 }
 export default function Enfermaria(){

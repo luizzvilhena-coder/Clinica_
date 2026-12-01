@@ -200,6 +200,7 @@ export type LeitoState = {
     glicemia:string;glicemiaConfirmada?:boolean
   }
  /** Fotos armazenadas no Supabase Storage privado, sem uso de IA. */
+ fotosGlicemiaP6?: LeitoState['fotosSinaisVitais']
  fotosSinaisVitais?: Array<{id:string;data:string;criadoEm:number;caminho:string;formato:string}>
  metasHistoricoP6?: MetaP6[]
  examesImagem?:Array<{id:string;tipo:string;data:string;laudo:string;solicitado?:boolean}>;
@@ -360,6 +361,9 @@ export type LeitoState = {
   temp: string
   glicemia: string
   glicemiaValor: string
+  glicemiaMin?: string
+  glicemiaMax?: string
+  glicemiaRevisaoP6?: import('./revisao-glicemia-p6').RevisaoGlicemiaP6
   evac: '' | 'sim' | 'nao'
   evacAspecto: string
   evacUltima: string
@@ -520,6 +524,7 @@ export function createLeito(): LeitoState {
     vmHistoricoP6: [],
     p6ControlesHistorico: [],
     fotosSinaisVitais: [],
+    fotosGlicemiaP6: [],
     vmAcoplado: false,
     vmSincronico: false,
     vmAssincronico: false,

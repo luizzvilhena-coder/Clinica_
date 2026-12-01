@@ -13,7 +13,7 @@ const norm=(v:unknown)=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/
 
 async function obterPaciente(req:NextRequest,numero:number){
  const setor=setorAtual(req),db=supabaseServer()
- const base=setor==='UTI'
+ const base=setor==='Enfermaria'&&req.nextUrl.searchParams.get('origem')==='enfermaria-legada'?db.from('p6_enfermaria_leitos').select('dados').eq('numero',numero):setor==='UTI'
   ?db.from('uti_leitos').select('dados').eq('numero',numero)
   :db.from('p6_setor_leitos').select('dados').eq('setor',setor).eq('numero',numero)
  const {data,error}=await base.maybeSingle()
@@ -21,6 +21,7 @@ async function obterPaciente(req:NextRequest,numero:number){
  return {db,paciente:data?.dados as LeitoState|undefined}
 }
 const falha=(mensagem:string,status:number)=>NextResponse.json({error:mensagem},{status,headers:{'Cache-Control':'no-store'}})
+const campoFoto=(req:NextRequest)=>req.nextUrl.searchParams.get('tipo')==='glicemia'?'fotosGlicemiaP6':'fotosSinaisVitais'
 const numeroValido=(n:number)=>Number.isInteger(n)&&n>=1&&n<=10
 
 async function POSTAutenticado(req:NextRequest){
@@ -54,7 +55,7 @@ async function GETAutenticado(req:NextRequest){
   const id=req.nextUrl.searchParams.get('id')
   if(!numeroValido(numero)||!id||!/^[0-9a-f-]{36}$/i.test(id))return falha('Foto inválida.',400)
   const {db,paciente}=await obterPaciente(req,numero)
-  const foto=paciente?.fotosSinaisVitais?.find(f=>f?.id===id)
+  const foto=paciente?.[campoFoto(req)]?.find(f=>f?.id===id)
   if(!foto||!/^controles\/\d{4}\/[0-9a-f-]+\.(?:jpg|png|webp|heic|heif)$/i.test(foto.caminho))
     return falha('Foto não encontrada no prontuário atual.',404)
   const {data,error}=await db.storage.from(BUCKET).download(foto.caminho)
@@ -76,7 +77,7 @@ async function DELETEAutenticado(req:NextRequest){
   const {db,paciente}=await obterPaciente(req,numero)
   if(!paciente||norm(paciente.nomeCompleto)!==norm(nomeCompleto)||paciente.dataNascimento!==dataNascimento)
    return falha('O paciente do leito mudou. Confira o prontuário antes de excluir.',409)
-  const foto=Array.isArray(paciente.fotosSinaisVitais)?paciente.fotosSinaisVitais.find(item=>item?.id===id):undefined
+  const foto=Array.isArray(paciente[campoFoto(req)])?(paciente[campoFoto(req)]||[]).find(item=>item?.id===id):undefined
   if(!foto||!/^controles\/\d{4}\/[0-9a-f-]+\.(?:jpg|png|webp|heic|heif)$/i.test(foto.caminho))
    return falha('Foto não encontrada no histórico deste paciente.',404)
   const {error}=await db.storage.from(BUCKET).remove([foto.caminho])

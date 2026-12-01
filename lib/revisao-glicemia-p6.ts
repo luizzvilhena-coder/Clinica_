@@ -1,0 +1,47 @@
+import {prescricaoVisualAtual,type LeitoState} from './uti'
+export type AfericaoGlicemiaP6={id:string;valor:number;data:string;hora:string;momento?:string}
+export type RevisaoGlicemiaP6={afericoes?:AfericaoGlicemiaP6[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,{fatores:string;justificativa:string}>}
+const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+const n=(v:unknown)=>String(v??'').trim()?Number(String(v).replace(',','.')):NaN
+export const glicemiaNumeroP6=(v:unknown)=>Number.isInteger(n(v))&&n(v)>0&&n(v)<=1000
+export function horarioGlicemiaP6(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T')}
+export function instanteGlicemiaP6(data:string,hora:string){return /^\d{4}-\d{2}-\d{2}$/.test(data)&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora)?Date.parse(data+'T'+hora+':00-03:00'):NaN}
+export function resumoIntegradoGlicemiaP6(s:LeitoState,agora=Date.now()){
+ const atuais: AfericaoGlicemiaP6[]=[...(s.glicemiaRevisaoP6?.afericoes||[])]
+ for(const snap of s.p6ControlesHistorico||[])for(const [i,a] of (snap.glicemiaAfericoes||[]).entries())if(a.hora)atuais.push({id:'foto-'+snap.id+'-'+i,valor:a.valor,data:snap.data,hora:a.hora})
+ const byTime=new Map<string,AfericaoGlicemiaP6>();const conflito=new Set<string>()
+ for(const a of atuais){const t=instanteGlicemiaP6(a.data,a.hora);if(!glicemiaNumeroP6(a.valor)||!Number.isFinite(t)||t>agora||agora-t>86400000)continue;const k=a.data+'T'+a.hora,ant=byTime.get(k);if(ant&&ant.valor!==a.valor)conflito.add(k);if(!ant||a.momento)byTime.set(k,a)}
+ const leituras=[...byTime.entries()].filter(([k])=>!conflito.has(k)).map(([,a])=>a).sort((a,b)=>instanteGlicemiaP6(a.data,a.hora)-instanteGlicemiaP6(b.data,b.hora))
+ const faixa=s.glicemiaRevisaoP6?.faixa,idade=agora-Date.parse(faixa?.confirmadoEm||'')
+ const confirmada=faixa&&idade>=0&&idade<=86400000&&String(s.glicemiaMin||'')===String(faixa.min)&&String(s.glicemiaMax||'')===String(faixa.max)&&glicemiaNumeroP6(faixa.min)&&glicemiaNumeroP6(faixa.max)&&faixa.min<=faixa.max?faixa:undefined
+ const valores=leituras.map(a=>a.valor)
+ if(confirmada)valores.push(confirmada.min,confirmada.max)
+ const altas=leituras.filter(a=>a.valor>=180).length
+ const consecutivas=leituras.some((a,i)=>i>0&&a.valor>=180&&leituras[i-1].valor>=180)
+ const persistente=altas>=2||confirmada?.persistente==='Sim'&&confirmada.max>=180
+ return {min:valores.length?Math.min(...valores):null,max:valores.length?Math.max(...valores):null,ultima:leituras.at(-1)||null,leituras,altas,consecutivas,persistente,confirmada,conflitos:conflito.size}
+}
+const insulina=/\b(?:INSULINA|NPH|GLARGINA|DEGLUDECA|DETEMIR|LISPRO|ASPART[EA]?|GLULISINA|HUMULIN|NOVOLIN|LANTUS|TOUJEO|TRESIBA|HUMALOG|NOVORAPID|APIDRA|FIASP)\b/
+export function insulinasPrescritasP6(s:LeitoState){
+ return prescricaoVisualAtual(s).flatMap(item=>{
+  const texto=item.texto
+  if(!insulina.test(norm(texto)))return []
+  const d=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]
+  const flags=item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:s.prescManualMarcadores?.[String(item.index)]
+  const via=norm(d?.via||''),unidade=norm(d?.unidade||'')
+  const qtd=['UI','U.I.','UNIDADES INTERNACIONAIS'].includes(unidade)?n(d?.quantidade):NaN
+  const dose=Number.isFinite(qtd)&&qtd>0?qtd:null
+  const tipo=flags?.sos||flags?.acm||/\b(?:SOS|ACM|CORRECAO|ESCALA|CONFORME GLICEMIA)\b/.test(norm(texto+' '+(d?.modoAdministracao||'')))?'Correção':via==='EV'||via==='IV'||/\b(?:EV|IV|BIC|INFUSAO CONTINUA)\b/.test(norm(texto))?'EV':'Horário a confirmar'
+  return [{texto,via:d?.via||'',dose,horario:d?.aprazamento||'',tipo,apresentacao:d?.apresentacao||'',index:item.index,sourceText:item.sourceText}]
+ })
+}
+export function avaliarGlicemiaP6(s:LeitoState,uti:boolean,agora=Date.now()){
+ const r=resumoIntegradoGlicemiaP6(s,agora),alvoMin=uti?140:100
+ const status=r.conflitos?'Conferir aferições divergentes':r.min!==null&&r.min<70?'Hipoglicemia — avaliação imediata':r.persistente?'Hiperglicemia persistente':r.max!==null&&r.max>=180?'Hiperglicemia isolada — obter novas aferições':r.min!==null&&r.min<alvoMin?'Abaixo da meta habitual — revisar risco de hipoglicemia':r.min!==null&&r.max!==null&&r.min>=alvoMin&&r.max<=180&&!r.persistente?'Na meta habitual — avaliar manutenção':'Dados insuficientes'
+ return {...r,status,alvoMin}
+}
+/** Arithmetic only: selected percentage of a verified total daily dose. */
+export function calcularDtdP6(dtd:string,percentual:string,acao:'aumentar'|'reduzir'){
+ const d=n(dtd),p=n(percentual);if(!Number.isFinite(d)||d<=0||![10,15,20].includes(p))return null
+ return {variacao:Math.round(d*p/100*100)/100,total:Math.round(d*(1+(acao==='aumentar'?1:-1)*p/100)*100)/100}
+}

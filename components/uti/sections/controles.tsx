@@ -1,6 +1,7 @@
 'use client'
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
+import {ControleGlicemiaIntegrada,RevisaoGlicemiaIntegrada} from '../revisao-glicemia-p6'
 import { FotoClinica } from '../foto-clinica'
 import { FotosSinaisVitais } from '../fotos-sinais-vitais'
 import { alternarControlesSemAlteracoes, controlesSemAlteracoesAtivo } from '@/lib/controles-sem-alteracoes'
@@ -60,14 +61,14 @@ function faixaPressao(pasMin?:string,padMin?:string,pasMax?:string,padMax?:strin
  return menor||maior?<>{menor}{menor&&maior?<span className="font-normal"> · </span>:null}{maior}<span className="font-normal"> mmHg</span></>:''
 }
 
-export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, pediatria=false }: SectionProps & {pediatria?:boolean}) {
+export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, setor='UTI', enfermariaLegada=false, pediatria=false }: SectionProps & {pediatria?:boolean;enfermariaLegada?:boolean}) {
   const fem=s.sexo==='Feminino'
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string;glicemiaMin?:string;glicemiaMax?:string}
   const faixa=pediatria?faixaPediatrica(s):null
   return (
-    <Section index={2} title="Controles Clínicos"><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero}/><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
+    <Section index={2} title="Controles Clínicos"><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} enfermariaLegada={enfermariaLegada}/><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-2"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
        <GraficoComparativoP6 snapshots={s.p6ControlesHistorico||[]}
          semAlteracoesAtivo={controlesSemAlteracoesAtivo(s,hoje)}
@@ -124,10 +125,11 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, p
                 options={glicOptions.filter(x=>x!=='Sem registro de glicemias')}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-1">
+            {pediatria?<div className="grid grid-cols-2 gap-1">
               <TextInput type="number" value={vitaisNumericos.glicemiaMin||''} onChange={glicemiaMin=>set({glicemiaMin} as any)} placeholder="Mín. mg/dL" aria-label="Glicemia mínima" />
               <TextInput type="number" value={vitaisNumericos.glicemiaMax||s.glicemiaValor||''} onChange={glicemiaMax=>set({glicemiaMax,glicemiaValor:glicemiaMax} as any)} placeholder="Máx. mg/dL" aria-label="Glicemia máxima" />
-            </div>
+            </div>:<><ControleGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero}/><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} tipo="glicemia" enfermariaLegada={enfermariaLegada}/></>}
+            {!pediatria&&setor==='Enfermaria'&&<details className="rounded border bg-card p-2"><summary className="cursor-pointer font-semibold">Revisão glicêmica</summary><RevisaoGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero} turno="enfermaria" hoje={hoje} enfermariaLegada={enfermariaLegada}/></details>}
           </div>
         </ControleCard>
 

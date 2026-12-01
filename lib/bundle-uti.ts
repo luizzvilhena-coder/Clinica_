@@ -26,14 +26,8 @@ export function calcularInsulina(peso:string,doseKgHora:string,concentracao:stri
  return p>0&&d>0&&c>0?{unidadesHora:p*d,mlHora:p*d/c}:null
 }
 export function volumeGlicose(gramas:string,concentracaoPercentual:string){const g=numeroBundle(gramas),c=numeroBundle(concentracaoPercentual);return g>0&&c>0&&c<=50?g*100/c:null}
-export function resumoGlicemia(s:LeitoState){
- const ext=s as LeitoState&{glicemiaMin?:string;glicemiaMax?:string}
- const snap=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)||b.data.localeCompare(a.data))[0]
- const leituras=(snap?.glicemiaAfericoes||[]).map(x=>({valor:numeroBundle(x.valor),hora:x.hora||'',data:snap?.data||''})).filter(x=>x.valor>0)
- const ordenadas=leituras.slice().sort((a,b)=>a.hora.localeCompare(b.hora))
- const min=numeroBundle(ext.glicemiaMin),max=numeroBundle(ext.glicemiaMax)
- return {min:min>0?min:leituras.length?Math.min(...leituras.map(x=>x.valor)):null,max:max>0?max:leituras.length?Math.max(...leituras.map(x=>x.valor)):null,ultima:ordenadas.at(-1)||null}
-}
+import {resumoIntegradoGlicemiaP6} from './revisao-glicemia-p6'
+export function resumoGlicemia(s:LeitoState){return resumoIntegradoGlicemiaP6(s)}
 export const dorSedacaoNaoAplicavel=(s:LeitoState)=>s.escalaNeuroP6==='glasgow'&&!s.sedoSim
 export const camIcuNaoAvaliavel=(s:LeitoState)=>s.escalaNeuroP6!=='glasgow'&&['-4','-5'].includes(String(s.rass||'').trim())
 export const treNaoAplicavel=(s:LeitoState)=>!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))
