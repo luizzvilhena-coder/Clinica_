@@ -299,6 +299,7 @@ export type LeitoState = {
   sedo: Record<string, Sedativo>
   escalaNeuroP6?: 'rass'|'glasgow'
   rass: string
+  avaliacoesBpsP6?: import('./avaliacao-bps').AvaliacaoBps[]
   bps: string
   glasgowOcular: string
   glasgowVerbal: string

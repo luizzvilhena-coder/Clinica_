@@ -1,5 +1,7 @@
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {DietaHidratacao} from '../dieta-hidratacao'
+import {ConsultarAjustesVm} from '../revisao-ventilatoria'
+import {estadoAtualVm,emVentilacaoMecanica} from '@/lib/revisao-ventilatoria'
 import {SeletorAssincronia} from '../seletor-assincronia'
 import {FaixaVazao} from '../faixa-vazao'
 import {RevisaoProfilaxias} from '../revisao-profilaxias'
@@ -336,7 +338,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
               <Checkbox checked={!!s.vmAssincronico} onChange={(vmAssincronico) => set({ vmAssincronico, vmSincronico: vmAssincronico ? false : s.vmSincronico, ...(!vmAssincronico?{vmAssincroniaTipoP6:'',vmAssincroniasAssociadasP6:[]}: {}) })}>Assincrônico</Checkbox>
             </div>
             {s.vmAssincronico&&<SeletorAssincronia tipo={s.vmAssincroniaTipoP6||''} associadas={s.vmAssincroniasAssociadasP6||[]} onTipo={vmAssincroniaTipoP6=>set({vmAssincroniaTipoP6,vmAssincroniasAssociadasP6:[]})} onAssociadas={vmAssincroniasAssociadasP6=>set({vmAssincroniasAssociadasP6})}/>}
-            <VentiladorP6 s={s} set={set} update={update} hoje={hoje}/></>}
+            <VentiladorP6 s={s} set={set} update={update} hoje={hoje}/>{emVentilacaoMecanica(s)&&s.vmAssincronico&&<ConsultarAjustesVm atual={estadoAtualVm(s)}/>}</>}
           </div>
         </div>
       </details>}

@@ -79,7 +79,7 @@ export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemB
  const familia=contato?.status&&contato.status!=='Pendente'?[clean(contato.status)==='Realizada'?'Comunicação realizada':clean(contato.status),clean(contato.forma),clean(contato.horario)].filter(Boolean).join(' · '):''
  return {
   '6':list([dieta,...hidr,...orientacoesPreviaFluidos(dados,s,chave.split(':')[0]),clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
-  'bundle-dor':dorSedacaoNaoAplicavel(s)?['Meta RASS não se aplica']:list([...sed,clean(s.bps)?'BPS '+s.bps:'',revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):'']),
+  'bundle-dor':list([clean(s.bps)?'BPS '+s.bps:'',...(dorSedacaoNaoAplicavel(s)?['Meta RASS não se aplica']:[...sed,revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):''])]),
   'bundle-tre':list([!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))?'Não avaliável — sem VMI':'',s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre),clean(x.viaAereaPosTre)].filter(Boolean).join(' · '):'']),
   'bundle-delirium':camIcuNaoAvaliavel(s)?['CAM-ICU não avaliável']:cam?.resultado?['CAM-ICU '+cam.resultado]:[],
   '9':[],
