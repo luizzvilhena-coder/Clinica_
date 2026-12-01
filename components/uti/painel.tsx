@@ -387,6 +387,7 @@ export function Painel({ setor }: { setor: string }) {
   }
   const [antibioticoRenalSelecionado,setAntibioticoRenalSelecionado]=useState<string|null>(null)
   const [dividirEvolucao,setDividirEvolucao]=useState(true)
+  const [comparacaoAdmissao,setComparacaoAdmissao]=useState<{identidade:string;id:string}|null>(null)
   const [resumoTelaMobile,setResumoTelaMobile]=useState(false)
   useEffect(()=>{const media=window.matchMedia('(max-width:767px)');const atualizar=()=>setResumoTelaMobile(media.matches);atualizar();media.addEventListener('change',atualizar);return()=>media.removeEventListener('change',atualizar)},[])
   const [pendenciasAberto,setPendenciasAberto]=useState(false)
@@ -541,6 +542,9 @@ export function Painel({ setor }: { setor: string }) {
   }
   useEffect(()=>{if(pendenciasAberto&&pesquisaTopicoAberta)setPesquisaTopicoAberta(false)},[pendenciasAberto,pesquisaTopicoAberta])
   const [leitoSelecionado, setLeitoSelecionadoState] = useState<number | null>(null)
+  const identidadeAdmissao=leitoSelecionado&&resumo?identidadeCondutas(leitoSelecionado,setor,resumo):''
+  const comparandoAdmissao=!!(navegador&&!resumoTelaMobile&&identidadeAdmissao&&comparacaoAdmissao?.identidade===identidadeAdmissao)
+  useEffect(()=>{setComparacaoAdmissao(null)},[identidadeAdmissao,navegador,resumoTelaMobile,resumoBundleLeito===null])
   const leitoSelecionadoRef=useRef<number|null>(null)
   const condutasResumoRef=useRef<Record<number,{identidade:string;condutas:string[]}>>({})
   const setLeitoSelecionado=useCallback((numero:number|null)=>{leitoSelecionadoRef.current=numero;setLeitoSelecionadoState(numero);setEvolucaoMobile(false)},[])
@@ -551,9 +555,10 @@ export function Painel({ setor }: { setor: string }) {
     if(document.querySelector('[data-p6-resumo-bundle],[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal'))return;
     if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
     if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
+    if(comparandoAdmissao){e.preventDefault();e.stopImmediatePropagation();setComparacaoAdmissao(null);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();fecharNavegador();return}
     if(pesquisaTopicoAberta){e.preventDefault();e.stopImmediatePropagation();fecharPesquisa()}
-   };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador,pesquisaTopicoAberta,pendenciasAberto])
+   };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador,pesquisaTopicoAberta,pendenciasAberto,comparandoAdmissao])
   useEffect(() => {
     // Em alguns tablets, Esc vira o comando Voltar antes de chegar ao JavaScript.
     // Uma entrada interna com a mesma URL evita que esse Voltar feche a aba do P6.
@@ -1744,8 +1749,9 @@ export function Painel({ setor }: { setor: string }) {
           <div className="p6-shortcut-panel p6-resumo-popup relative flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none bg-card p-2 shadow-2xl lg:p-2 sm:max-w-none sm:rounded-none" style={{'--p6-resumo-escala':escala/100,'--p6-resumo-fonte':`${Math.max(9,Math.round(18*escala/100))}px`,'--p6-resumo-condutas-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-conteudo-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-resumo-titulo':`${Math.max(11,Math.round(21*escala/100))}px`,'--p6-resumo-espaco':`${Math.max(3,Math.round(9*escala/100))}px`,'--p6-resumo-padding':`${Math.max(3,Math.round(8*escala/100))}px`,'--p6-resumo-titulo-card':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-resumo-identidade-titulo':`${Math.max(9,Math.round(15*escala/100))}px`,'--p6-resumo-secao-titulo':`${Math.max(8,Math.round(13*escala/100))}px`,'--p6-resumo-rx-fonte':`${Math.max(9,Math.round(16*escala/100))}px`,'--p6-shortcut-font':`${Math.round(14*escala/100)}px`,'--p6-shortcut-title':`${Math.round(16*escala/100)}px`} as CSSProperties} onClick={e=>e.stopPropagation()} onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao}>
             
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={resumoBundleLeito!==null&&!resumoTelaMobile?escalaBundle:escalaResumo} onZoom={resumoBundleLeito!==null&&!resumoTelaMobile?setEscalaBundle:setEscalaResumo} padrao={resumoBundleLeito!==null&&!resumoTelaMobile?padraoBundle:padraoResumo} onEditarIdentificacao={!somenteLeitura&&leitoSelecionado&&resumo?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} acoes={usaBundleUti(setor)&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={fecharNavegador} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
-            <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+((dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile?'p6-resumo-com-evolucao':'')}>
+            <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+((dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile?'p6-resumo-com-evolucao':'')} style={comparandoAdmissao?{gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}:undefined}>
             <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
+            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<AdmissaoSalvaComparacao s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={()=>setComparacaoAdmissao(null)}/>:<>
             {resumoBundleLeito!==null&&!resumoTelaMobile&&leitoSelecionado!==null?<ResumoBundle escalaReferencia={escala} embutido somenteLeitura={somenteLeitura} s={resumo} leito={leitoSelecionado} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} escalaAtalhos={escala} onLeito={selecionarResumo} onClose={fecharResumoBundle} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>irParaLeito(leitoSelecionado)} onResumo={fecharResumoBundle} onEditar={(topico,alvo)=>{if(somenteLeitura||!resumo||!alvo)return;window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico,alvo,escala:escalaBundle,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/>:<>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {conteudoResumoEstavel}
@@ -1753,6 +1759,7 @@ export function Painel({ setor }: { setor: string }) {
 
           {!evolucaoMobile&&<NavegacaoResumos area="resumo" onFecharResumo={resumoTelaMobile?fecharNavegador:undefined} onEvolucaoLarguraTotal={resumoTelaMobile&&leitoSelecionado&&resumo?()=>setEvolucaoMobile(true):undefined} escala={escala} leitos={resumoTelaMobile?LEITOS:leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={usaBundleUti(setor)?abrirResumoBundle:undefined}/>}</>
             }
+            </>}
             </div>
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onEditarIdentificacao={!somenteLeitura?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} onVoltar={()=>setEvolucaoMobile(false)}/></div>
@@ -1760,7 +1767,7 @@ export function Painel({ setor }: { setor: string }) {
              
 
             </div>,document.body)}
-            {(dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} onVoltar={()=>setDividirEvolucao(false)}/></div>}
+            {(dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} comparandoAdmissao={comparandoAdmissao} onCompararAdmissao={id=>setComparacaoAdmissao(a=>a?.identidade===identidadeAdmissao?null:{identidade:identidadeAdmissao,id})} onVoltar={()=>{setComparacaoAdmissao(null);setDividirEvolucao(false)}}/></div>}
             </div>
 
 
@@ -1786,3 +1793,14 @@ export function Painel({ setor }: { setor: string }) {
 
 
 
+
+
+function AdmissaoSalvaComparacao({s,id,onSelecionar,onFechar}:{s:LeitoState;id:string;onSelecionar:(id:string)=>void;onFechar:()=>void}){
+ const originais=[...(s.importacoesOriginaisP6||[])].filter(x=>x?.texto?.trim()).reverse()
+ const original=originais.find(x=>x.id===id)||originais[0]
+ return <section aria-label="Admissão salva para comparação" className="flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-lg border bg-card p-2">
+  <header className="flex shrink-0 items-center justify-between gap-2"><strong className="text-sm font-bold uppercase text-primary">Admissão salva</strong><button type="button" className="shrink-0 rounded border px-3 py-1 text-sm font-bold" aria-label="Fechar comparação e voltar ao resumo" onClick={onFechar}>×</button></header>
+  {originais.length>1&&<select aria-label="Selecionar admissão salva" className="w-full min-w-0 shrink-0 rounded border bg-background p-1 text-xs" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{originais.map((x,i)=><option key={x.id} value={x.id}>Importação {originais.length-i}{x.importadoEm&&!Number.isNaN(Date.parse(x.importadoEm))?' · '+new Date(x.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
+  {original?<textarea aria-label="Texto integral da admissão salva, somente leitura" readOnly value={original.texto} className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-sm leading-relaxed" spellCheck={false}/>:<p className="text-sm text-muted-foreground">Nenhuma importação integral salva neste leito.</p>}
+ </section>
+}

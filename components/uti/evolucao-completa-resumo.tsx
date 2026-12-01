@@ -25,7 +25,7 @@ const PAUSA_DIGITACAO_MS=1800
 
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
-type Props={cabecalhoCompartilhado?:boolean;s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void;onEditarIdentificacao?:()=>void}
+type Props={cabecalhoCompartilhado?:boolean;s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void;onEditarIdentificacao?:()=>void;onCompararAdmissao?:(id:string)=>void;comparandoAdmissao?:boolean}
 
 // Ao colar uma evolução, normaliza CR/LF e transforma qualquer quantidade de
 // quebras vazias em exatamente uma linha em branco entre as linhas do texto.
@@ -49,7 +49,7 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
 }
 
-export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao}:Props){
+export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao,onCompararAdmissao,comparandoAdmissao=false}:Props){
  const premium=usePremium()
  const [metasPrompt,setMetasPrompt]=useState<{texto:string;identidade:string}|null>(null),[metasSugeridas,setMetasSugeridas]=useState<{texto:string;id?:string;selecionada:boolean}[]>([]),[origemMetas,setOrigemMetas]=useState(''),[bilheteMetas,setBilheteMetas]=useState(''),[metasOcupado,setMetasOcupado]=useState(false),[erroMetas,setErroMetas]=useState('')
  const requisicaoMetas=useRef<AbortController|null>(null),metaIdentidade=useRef('')
@@ -402,7 +402,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   {!cabecalhoCompartilhado&&<header className="p6-evolucao-cabecalho-texto flex shrink-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate" title={s.nomeCompleto}>Leito {numero}{s.nomeCompleto?' · '+s.nomeCompleto:' · Evolução'}</strong>{onEditarIdentificacao&&!somenteLeitura&&<button type="button" aria-label="Editar identificação" className="shrink-0 rounded border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={onEditarIdentificacao}>Editar</button>}</header>}
-  {!somenteLeitura&&originais.length>1&&<div className="flex shrink-0 flex-wrap items-center gap-1">
+  {!comparandoAdmissao&&!somenteLeitura&&originais.length>1&&<div className="flex shrink-0 flex-wrap items-center gap-1">
    {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
 
   </div>}
@@ -439,7 +439,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
-   <button type="button" disabled={somenteLeitura||!original||salvando} title={original?'Recuperar apenas a seção de evolução do texto original':'Nenhum texto original salvo neste leito'} className={btn+' bg-background'} onClick={()=>{
+   <button type="button" disabled={onCompararAdmissao?!original&&!comparandoAdmissao:somenteLeitura||!original||salvando} aria-pressed={onCompararAdmissao?comparandoAdmissao:undefined} title={original?(onCompararAdmissao?'Comparar o texto original salvo com a evolução atual':'Recuperar apenas a seção de evolução do texto original'):'Nenhum texto original salvo neste leito'} className={btn+' bg-background'} onClick={()=>{
+    if(onCompararAdmissao){onCompararAdmissao(original?.id||'');return}
     if(!original||somenteLeitura)return
     const recuperada=separarNarrativaEvolucaoP6(original.texto)
     if(!recuperada.temEvolucao){setAviso('O original não contém uma seção # EVOLUÇÃO identificável. A admissão continua disponível nos cards.');return}
