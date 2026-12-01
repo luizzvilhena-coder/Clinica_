@@ -436,7 +436,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     },12000+numero*350)
     const retomar=()=>{window.clearTimeout(retomarTimer);retomarTimer=window.setTimeout(consultarPeriodico,numero*350)}
     window.addEventListener('uti:retomar-painel',retomar)
-    const onFocus=()=>{if(document.visibilityState==='visible'){if(dirtyRef.current)cacheRestauradoRef.current=true;void pull()}}
+    const onFocus=()=>{if(document.visibilityState==='visible'){void pull()}}
     window.addEventListener('focus',onFocus)
     window.addEventListener('online',onFocus)
     document.addEventListener('visibilitychange',onFocus)
@@ -731,6 +731,18 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       setState(stateRef.current);setSavedAt(prev=>prev??agora);setModifiedAt(agora);setSyncStatus('pendente')
       window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:savedAt??agora}}))
     }
+    const checkpoint=(event:Event)=>{
+      const d=(event as CustomEvent<{numero:number;setor:string}>).detail
+      if(d?.numero!==numero||d.setor!==setor||limpandoRef.current)return
+      publicarRascunho()
+      if(dirtyRef.current){
+        const agora=Date.now()
+        saveLeito(numero,stateRef.current,agora,setor)
+        try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
+        window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+        void sincronizarLeito()
+      }
+    }
     const sincronizar=(event:Event)=>{
       const d=(event as CustomEvent<{numero:number;setor:string;identidade:string}>).detail
       if(d?.numero!==numero||d.setor!==setor||d.identidade!==identidadeCondutas(numero,setor,stateRef.current))return
@@ -743,9 +755,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       window.clearTimeout(retomarTimer)
       if(dirtyRef.current)retomarTimer=window.setTimeout(()=>{if(document.documentElement.dataset.p6ResumoPausado!=='true'&&dirtyRef.current)void sincronizarLeito()},numero*350)
     }
+    window.addEventListener('uti:checkpoint-edicoes',checkpoint)
     window.addEventListener('uti:sincronizar-resumo',sincronizar)
     window.addEventListener('uti:retomar-painel',retomar)
-    return()=>{window.clearTimeout(retomarTimer);window.removeEventListener('uti:sincronizar-resumo',sincronizar);window.removeEventListener('uti:retomar-painel',retomar)}
+    return()=>{window.clearTimeout(retomarTimer);window.removeEventListener('uti:checkpoint-edicoes',checkpoint);window.removeEventListener('uti:sincronizar-resumo',sincronizar);window.removeEventListener('uti:retomar-painel',retomar)}
   },[numero,setor,sincronizarLeito,savedAt])
   useEffect(()=>{
     const aplicarPerfil=(ev:Event)=>{
