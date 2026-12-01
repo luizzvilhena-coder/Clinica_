@@ -197,3 +197,10 @@ html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-aco
 /* Short editors fit their content; constrain the zoomed panel itself so long
    forms scroll inside it, leaving Save and Close visible. */
 [data-p6-janela-clinica][data-p6-janela-resumo="true"]>.p6-editor-card-painel[data-p6-editor-topico]{max-height:calc((100dvh - var(--p6-janela-topo,4px) - 4px) / var(--p6-janela-escala,1));overflow:hidden}
+
+/* Bundle sections remain readable as separate cards, with compact current/review rows. */
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]{margin-top:.5em;padding:.65em;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]:nth-of-type(even){background:#f8fafc}
+.p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>h4{text-transform:uppercase}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao]>p{margin-top:.35em}
+.p6-bundle-resumo-papel>section[data-bundle-resumo-secao][data-bundle-selecionada="true"]{background:#eff6ff}
