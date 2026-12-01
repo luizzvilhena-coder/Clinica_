@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server'
 import {comAutorRota,contextoAutorAtual} from '@/lib/contexto-profissional-server'
 import {supabaseServer} from '@/lib/supabase-server'
-import {categoriaDicionarioP6,canonicoDicionarioP6,catalogoDicionarioP6,termoSeguroDicionarioP6} from '@/lib/dicionario-clinico-p6'
+import {categoriaDicionarioP6,canonicoDicionarioP6,catalogoDicionarioP6,termoSeguroDicionarioP6,categoriaCadastroP6,chaveCadastroP6,canonicoCadastroP6} from '@/lib/dicionario-clinico-p6'
 const reply=(v:unknown,status=200)=>NextResponse.json(v,{status,headers:{'Cache-Control':'private, no-store'}})
 const tabela='clinica_dicionario_p6'
 async function GETAutenticado(){
@@ -14,7 +14,22 @@ async function POSTAutenticado(req:Request){
  if(!id)return reply({error:'Acesso profissional necessário.'},403)
  try{
   const raw=await req.text();if(raw.length>512)return reply({error:'Somente um termo clínico isolado.'},400)
-  const b=JSON.parse(raw),topico=categoriaDicionarioP6(typeof b.topico==='string'?b.topico:''),termo=typeof b.termo==='string'?b.termo:''
+  const b=JSON.parse(raw)
+  if(b.acao==='cadastrar'){
+   const topico=categoriaCadastroP6(typeof b.topico==='string'?b.topico:'')
+   const termo=chaveCadastroP6(typeof b.termo==='string'?b.termo:'')
+   const canonico=canonicoCadastroP6(topico,typeof b.canonico==='string'?b.canonico:'')
+   if(!topico||!termo||!canonico||b.confirmado!==true)return reply({error:'Confirme um nome de catálogo isolado, sem dados do paciente.'},400)
+   const db=supabaseServer(),key={profissional_id:id,topico,termo}
+   const anterior=await db.from(tabela).select('canonico,status').match(key).maybeSingle()
+   if(anterior.error)throw anterior.error
+   if(anterior.data?.status==='confirmado'&&anterior.data.canonico!==canonico)return reply({error:'Já existe associação diferente para esse termo.'},409)
+   const registro={...key,canonico,status:'confirmado',atualizado_em:new Date().toISOString()}
+   const salvo=anterior.data?await db.from(tabela).update(registro).match(key).eq('status',anterior.data.status).select('termo').maybeSingle():await db.from(tabela).insert(registro).select('termo').single()
+   if(salvo.error||!salvo.data)throw salvo.error||Error('Cadastro não confirmado.')
+   return reply({alias:{topico,termo,canonico,status:'confirmado'}})
+  }
+  const topico=categoriaDicionarioP6(typeof b.topico==='string'?b.topico:''),termo=typeof b.termo==='string'?b.termo:''
   if(!termoSeguroDicionarioP6(topico,termo))return reply({alias:null})
   const db=supabaseServer(),buscar=()=>db.from(tabela).select('topico,termo,canonico,status,atualizado_em').eq('profissional_id',id).eq('topico',topico).eq('termo',termo).maybeSingle()
   const encontrado=await buscar();if(encontrado.error)throw encontrado.error

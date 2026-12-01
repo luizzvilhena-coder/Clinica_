@@ -1,3 +1,5 @@
+import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
+import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {DietaHidratacao} from '../dieta-hidratacao'
 import {ConsultarAjustesVm} from '../revisao-ventilatoria'
@@ -138,6 +140,8 @@ function AtbList({
   comFim?: boolean
   onChange: (index: number, patch: Partial<Atb>) => void
 }) {
+  const {aliases}=useDicionarioClinicoP6()
+  const catalogoAtb=[...new Set([...ANTIBIOTICOS,...nomesCadastradosP6('ANTIBIOTICOS',aliases)])]
   return (
     <>
       {atbs.map((atb, j) => {
@@ -159,7 +163,7 @@ function AtbList({
               )}
             </div>
             <div className={'grid gap-2 [&>*]:min-w-0 '+(comFim?'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,.55fr)_minmax(7rem,.55fr)]':'grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)]')}>
-              <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome: apresentacaoAtual ? nome + " — " + apresentacaoAtual : nome })} options={ANTIBIOTICOS} placeholder="Ex: Meropenem" /></Field>
+              <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome: apresentacaoAtual ? nome + " — " + apresentacaoAtual : nome })} options={catalogoAtb} placeholder="Ex: Meropenem" /></Field>
               <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /></Field>
               {comFim&&<Field label="Data de finalização"><TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
             </div>

@@ -961,10 +961,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   },[numero,setor,hoje,update,confirmarSalvamento,somenteLeitura])
   useEffect(()=>{
     const aplicarLinha=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;topico:string;linha:string;concluir:(ok:boolean,msg:string)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;topico:string;linha:string;aliases?:import('@/lib/dicionario-clinico-p6').AliasClinicoP6[];concluir:(ok:boolean,msg:string)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false,'Paciente ou leito não corresponde.');return}
-      const leitura=reconhecerLinhaEvolucaoP6(stateRef.current,d.topico,d.linha,hoje,setor)
+      const leitura=reconhecerLinhaEvolucaoP6(stateRef.current,d.topico,d.linha,hoje,setor,d.aliases||[])
       if(!leitura.estado){d.concluir(false,leitura.descricao);return}
       const estado=leitura.estado
       update(()=>estado)

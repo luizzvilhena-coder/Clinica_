@@ -60,6 +60,8 @@ function cabecasClinicas(topico:string,linha:string){
  return out
 }
 export function aplicarAliasDicionarioP6(topico:string,linha:string,aliases:readonly AliasClinicoP6[]=[]){
+ const manual=prefixoCadastroP6(topico,linha,aliases)
+ if(manual)return manual.prefixo+manual.alias.canonico+linha.slice(manual.fim)
  const categoria=categoriaDicionarioP6(topico)
  if(!categoria)return linha
  for(const m of cabecasClinicas(categoria,linha)){
@@ -98,3 +100,88 @@ export function termoDesconhecidoDicionarioP6(topico:string,linha:string){
  return termo
 }
 export const destinosDicionarioP6:Record<string,string>={atbAtualP6:'ANTIBIOTICOS',atbPrevioP6:'ANTIBIOTICOS',culturasP6:'CULTURAS',dispositivoAtivoP6:'DISPOSITIVOS',dispositivoRetiradoP6:'DISPOSITIVOS',sedativoP6:'SEDACAO',vasoativoP6:'DROGAS VASOATIVAS',suporteRespiratorioP6:'PARAMETROS VENTILATORIOS',dietaVia:'DIETA',exameImagemP6:'EXAMES DE IMAGEM'}
+
+
+// Manual vocabulary is explicitly confirmed by the professional. No patient
+// narrative, date, dose or measurement is ever sent to the shared vocabulary.
+const outrosCatalogosP6:Record<string,readonly string[]>={
+ 'HIDRATACAO':['HIDRATACAO VENOSA','HIDRATACAO ORAL','Ringer Lactato','Soro fisiológico','Água livre','Água filtrada'],
+ 'PROFILAXIAS':['TEV','LAMG'],
+ 'SINAIS VITAIS':['FC','PA','FR','SPO2','TEMP','GLICEMIA','GC'],
+ 'AVALIACAO NEUROLOGICA':['RASS','BPS'],
+ 'EXAME FISICO':['GERAL','NEURO','AC','AP','ABD','GU','EXT'],
+ 'AVALIACAO DE ESPECIALISTAS':['Neurologia','Cardiologia','Nefrologia','Infectologia','Cirurgia geral','Nutrição','Fisioterapia'],
+ 'HIPOTESE DIAGNOSTICA':[],'DIAGNOSTICO SECUNDARIO':[],'ANTECEDENTES PESSOAIS':[],'ANTECEDENTES FAMILIARES':[],'PROCEDENCIA':[],'ALERGIAS':[],'RECONCILIACAO MEDICAMENTOSA':[],'HDA':[],'ADMISSOES':[],'EVOLUCAO':[],'LABORATORIO':[],'GASOMETRIA':[],'PROBLEMAS ATIVOS':[],'PENDENCIAS':[],'CONDUTA':[],'METAS':[]
+}
+export function categoriaCadastroP6(topico:string){
+ const t=normalAliasP6(topico)
+ return categoriaDicionarioP6(t)||(Object.prototype.hasOwnProperty.call(outrosCatalogosP6,t)?t:'')
+}
+const livresP6=new Set(['DISPOSITIVOS','ANTIBIOTICOS','EXAMES DE IMAGEM','AVALIACAO DE ESPECIALISTAS','DIETA','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','METAS'])
+export function catalogoCadastroP6(topico:string){const t=categoriaCadastroP6(topico);return catalogos[t]||outrosCatalogosP6[t]||[]}
+export function permiteNomeNovoP6(topico:string){return livresP6.has(categoriaCadastroP6(topico))}
+export function nomeIsoladoCadastroP6(v:string){
+ const nome=v.trim().replace(/\s+/g,' ')
+ // Only a short catalog label; never complete clinical lines, dates, values or notes.
+ return nome.length>=2&&nome.length<=64&&/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 /()-]*$/.test(nome)&&!/\d+\s*\/\s*\d+|\b\d+\s*(?:mg|mcg|ml|ui|kg|g|h|horas?)\b|\b(?:paciente|prontuario|cpf|cns|nascimento)\b/i.test(normalAliasP6(nome))?nome:''
+}
+export function chaveCadastroP6(v:string){
+ const n=nomeIsoladoCadastroP6(v)
+ if(!n)return ''
+ const normal=normalAliasP6(n)
+ if(normal==='CEFMET')return ''
+ const hashes=[2166136261,2246822507,3266489909]
+ for(let j=0;j<normal.length;j++)for(let i=0;i<hashes.length;i++)hashes[i]=Math.imul(hashes[i]^normal.charCodeAt(j),[16777619,2246822519,3266489917][i])>>>0
+ const enc=(v:number)=>{let out='';for(let i=0;i<7;i++){out=String.fromCharCode(65+v%26)+out;v=Math.floor(v/26)}return out}
+ return 'ZXQ'+hashes.map(enc).join('')
+}
+export function canonicoCadastroP6(topico:string,valor:string){
+ const t=categoriaCadastroP6(topico),nome=nomeIsoladoCadastroP6(valor)
+ if(!t||!nome)return ''
+ const conhecido=catalogoCadastroP6(t).find(c=>normalAliasP6(c)===normalAliasP6(nome))
+ if(conhecido)return conhecido
+ if(!permiteNomeNovoP6(t))return ''
+ if(t==='ANTIBIOTICOS'&&(/\b(?:SEM|NAO|SUSPENDER|STOP|ALERGIA)\b/.test(normalAliasP6(nome))||antibioticoNoInicioP6(nome)?.abreviaturaAmbigua))return ''
+ if(t==='DIETA'&&!/^(VIA ORAL|ENTERAL|PARENTERAL|MISTA)(?: |$)/i.test(normalAliasP6(nome)))return ''
+ return nome
+}
+export function nomesCadastradosP6(topico:string,aliases:readonly AliasClinicoP6[]){
+ const t=categoriaCadastroP6(topico)
+ return [...new Set(aliases.filter(a=>a.topico===t&&a.status==='confirmado'&&canonicoCadastroP6(t,a.canonico)).map(a=>a.canonico))]
+}
+export function nomeCadastradoP6(topico:string,nome:string,aliases:readonly AliasClinicoP6[]){
+ return nomesCadastradosP6(topico,aliases).find(v=>normalAliasP6(v)===normalAliasP6(nome))||''
+}
+export function prefixoCadastroP6(topico:string,linha:string,aliases:readonly AliasClinicoP6[]){
+ const t=categoriaCadastroP6(topico),m=/^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?)(.*)$/.exec(linha)
+ if(!t||!m)return null
+ const corpo=m[2],candidatos=aliases.filter(a=>a.topico===t&&a.termo.startsWith('ZXQ')&&a.status==='confirmado'&&canonicoCadastroP6(t,a.canonico))
+ if(!candidatos.length)return null
+ // Match only a complete initial name, longest first; retain the entire suffix.
+ for(let i=Math.min(64,corpo.length);i>=2;i--){
+  if(i<corpo.length&&/[A-Za-zÀ-ÿ0-9]/.test(corpo[i]))continue
+  const parte=corpo.slice(0,i)
+  if(parte!==parte.trim())continue
+  const k=chaveCadastroP6(parte)
+  const a=k&&candidatos.find(x=>x.termo===k||normalAliasP6(x.canonico)===normalAliasP6(parte))
+  if(a)return {alias:a,prefixo:m[1],fim:m[1].length+i}
+ }
+ return null
+}
+export function substituirTermoCadastroP6(linha:string,termo:string,canonico:string){
+ const m=/^(\s*(?:[-•*]\s*)?(?:\d+[.)]\s*)?)(.*)$/.exec(linha)
+ if(!m)return null
+ const corpo=m[2],k=chaveCadastroP6(termo)
+ if(!k)return null
+ for(let i=Math.min(64,corpo.length);i>=2;i--){
+  if(i<corpo.length&&/[A-Za-zÀ-ÿ0-9]/.test(corpo[i]))continue
+  const parte=corpo.slice(0,i)
+  if(parte===parte.trim()&&chaveCadastroP6(parte)===k)return m[1]+canonico+corpo.slice(i)
+ }
+ return null
+}
+export function sugerirTermoCadastroP6(linha:string){
+ const corpo=linha.trim().replace(/^[-•*]\s*/,'').replace(/^\d+[.)]\s*/,'')
+ const nome=corpo.split(/\s+[—–|]\s+|\s+\(?\d{1,2}[/.-]\d{1,2}|:|\s+\d+(?:[.,]\d+)?\s*(?:mg|mcg|ml|ui|g|h)\b/i)[0].trim()
+ return chaveCadastroP6(nome)?nome:corpo.match(/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9-]*/)?.[0]||''
+}

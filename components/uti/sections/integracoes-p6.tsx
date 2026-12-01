@@ -5,6 +5,8 @@ import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
 import { calcTfg, diffDays, ANTIBIOTICOS, type Atb } from '@/lib/uti'
+import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
+import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {AutoCompleteInput} from '../form'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6,escalonarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
@@ -58,6 +60,8 @@ function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalvamento,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
  const CaixaAtb=atbDireto?'section':'details'
+ const {aliases}=useDicionarioClinicoP6(part==='all'||part==='dispositivos')
+ const novosDispositivos=nomesCadastradosP6('DISPOSITIVOS',aliases).filter(n=>!Object.values(grupos).flat().some(x=>normalizarDispositivo(x)===normalizarDispositivo(n)))
 
  const x:Extra=s.p6Integracoes||{}
  const patch=(p:Partial<Extra>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,...p}}))
@@ -102,7 +106,7 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
   </details>
   <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome('')}}/>
-  <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupos[grupo]||[]} onChange={setNome}/>
+  <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupo==='Outros suportes'?[...grupos[grupo],...novosDispositivos]:grupos[grupo]||[]} onChange={setNome}/>
   <button type="button" disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir}>+ Adicionar</button>
  </div>
   <div className="p6-dispositivos-grade">{Object.keys(grupos).map(categoria=>{const itens=registros.filter(r=>categoriaDoRegistro(r.nome)===categoria);return itens.length?<div key={categoria} className="p6-dispositivos-categoria mt-3"><div className="p6-dispositivos-categoria-titulo mb-1 text-xs font-bold text-primary">{categoria} · {itens.length}</div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{itens.map(r=><div key={r.id} style={{order:registros.indexOf(r)}} className={`p6-dispositivo-item min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'col-span-full ring-2 ring-primary/25':''}`}>

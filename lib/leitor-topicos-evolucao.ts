@@ -7,6 +7,7 @@ import {lerCulturaImportada,aplicarCulturaImportada} from './culturas-importacao
 import {reconhecerOrdemBundle,aplicarOrdemBundle} from './importacao-bundle-prescricao'
 import {lerGasometria,atualizarGasometrias} from './gasometria'
 import {problemasAtivosP6,chaveProblemaP6} from './problemas-ativos-p6'
+import {nomeCadastradoP6,nomesCadastradosP6,type AliasClinicoP6} from './dicionario-clinico-p6'
 import {normalizarNomeDispositivoP6} from './nomes-dispositivos-p6'
 
 export const TOPICOS_EVOLUCAO_P6=[
@@ -92,7 +93,7 @@ const ok=(estado:LeitoState,descricao:string)=>({estado,descricao})
 const no=(motivo:string)=>({estado:null,descricao:motivo})
 const id=()=>crypto.randomUUID()
 const mesma=(a:string,b:string)=>norm(a)===norm(b)
-export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:string,hoje:string,setor:string):{estado:LeitoState|null;descricao:string}{
+export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:string,hoje:string,setor:string,aliases:readonly AliasClinicoP6[]=[]):{estado:LeitoState|null;descricao:string}{
  const t=norm(topico),original=linha.trim().replace(/^[-•*]\s*/,'').replace(/^\d+[.)]\s*/,'').trim()
  const v=['LABORATORIO','GASOMETRIA','CULTURAS','AVALIACAO DE ESPECIALISTAS','EXAMES DE IMAGEM','ADMISSOES','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','DISPOSITIVOS','DISPOSITIVOS PREVIOS'].includes(t)?original.replace(/\b(\d{1,2})\s+(?:de|do)\s+(\d{1,2})(?:\s+(?:de|do)\s+(\d{4}|\d{2}))?\b/gi,(_,dia,mes,ano)=>dia+'/'+mes+(ano?'/'+ano:'')):original
  const n=norm(v)
@@ -115,13 +116,13 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  if(t==='AVALIACAO DE ESPECIALISTAS'||t==='EXAMES DE IMAGEM'){
   const x=datado(v,hoje);if(!x)return no('Use nome do especialista/exame DD/MM: descrição.')
   if(t==='EXAMES DE IMAGEM'){
-   if(!/^(?:TC|TOMOGRAFIA|RX|RADIOGRAFIA|USG|ULTRASSOM|ULTRASSONOGRAFIA|RM|RESSONANCIA|ECOCARDIOGRAMA|ECO|ANGIOTC|ANGIOTOMOGRAFIA|DOPPLER|ENDOSCOPIA|COLONOSCOPIA)\b/.test(norm(x.nome)))return no('Tipo de exame não reconhecido.')
+   if(!nomeCadastradoP6(t,x.nome,aliases)&&!/^(?:TC|TOMOGRAFIA|RX|RADIOGRAFIA|USG|ULTRASSOM|ULTRASSONOGRAFIA|RM|RESSONANCIA|ECOCARDIOGRAMA|ECO|ANGIOTC|ANGIOTOMOGRAFIA|DOPPLER|ENDOSCOPIA|COLONOSCOPIA)\b/.test(norm(x.nome)))return no('Tipo de exame não reconhecido.')
    const antigos=s.examesImagem||[],hits=antigos.filter(a=>a.data===x.data&&mesma(a.tipo,x.nome))
    if(hits.length>1)return no('Mais de um exame desse tipo na data. Edite no card.')
    const atual=hits[0],registro={...atual,id:atual?.id||id(),tipo:x.nome,data:x.data,laudo:x.texto,solicitado:atual?.solicitado||false}
    return ok({...s,examesImagem:atual?antigos.map(a=>a.id===atual.id?registro:a):[...antigos,registro]},x.nome+' · '+x.data+' → Exames de imagem')
   }
-  if(!/^(?:NEURO(?:LOGIA|CIRURGIA)?|CARDIO(?:LOGIA)?|NEFRO(?:LOGIA)?|CIRURGIA(?: .+)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|GASTRO(?:ENTEROLOGIA)?|NUTRI(?:CAO|CIONISTA)?|FISIO(?:TERAPIA)?|ORTOPEDIA|OTORRINO(?:LARINGOLOGIA)?|PSIQUIATRIA|PSICOLOGIA|ENDOCRINO(?:LOGIA)?|DERMATO(?:LOGIA)?|REUMATO(?:LOGIA)?|OFTALMO(?:LOGIA)?|GERIATRIA|PEDIATRIA|VASCULAR|FONOAUDIOLOGIA|CUIDADOS PALIATIVOS|SERVICO SOCIAL)$/.test(norm(x.nome)))return no('Especialidade não reconhecida.')
+  if(!nomeCadastradoP6(t,x.nome,aliases)&&!/^(?:NEURO(?:LOGIA|CIRURGIA)?|CARDIO(?:LOGIA)?|NEFRO(?:LOGIA)?|CIRURGIA(?: .+)?|INFECTO(?:LOGIA)?|PNEUMO(?:LOGIA)?|URO(?:LOGIA)?|HEMATO(?:LOGIA)?|ONCO(?:LOGIA)?|GASTRO(?:ENTEROLOGIA)?|NUTRI(?:CAO|CIONISTA)?|FISIO(?:TERAPIA)?|ORTOPEDIA|OTORRINO(?:LARINGOLOGIA)?|PSIQUIATRIA|PSICOLOGIA|ENDOCRINO(?:LOGIA)?|DERMATO(?:LOGIA)?|REUMATO(?:LOGIA)?|OFTALMO(?:LOGIA)?|GERIATRIA|PEDIATRIA|VASCULAR|FONOAUDIOLOGIA|CUIDADOS PALIATIVOS|SERVICO SOCIAL)$/.test(norm(x.nome)))return no('Especialidade não reconhecida.')
   const antigos=s.avaliacoesEspecialistasP6||[],hits=antigos.filter(a=>a.data===x.data&&mesma(a.especialidade,x.nome))
   const legado=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,a])=>mesma(nome,x.nome)&&a.data===x.data&&s.avaliacaoPreviaEspecialistas?.[nome])
   if(hits.length+legado.length>1)return no('Mais de um parecer na data. Edite no card.')
@@ -143,7 +144,8 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
    for(const parte of partes){const x=reconhecerLinhaEvolucaoP6(estado,t,parte,hoje,setor);if(!x.estado)return x;estado=x.estado}
    return ok(estado,hits.map(h=>h.nome).join(' + ')+' → '+(atual?'ATBs atuais':'ATBs prévios'))
   }
-  const hit=antibioticoNoInicioP6(v);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido. Informe o nome completo.')
+  const novoNome=nomesCadastradosP6(t,aliases).sort((a,b)=>b.length-a.length).find(a=>norm(v).startsWith(norm(a))&&!/[A-Z0-9]/.test(norm(v)[a.length]||''))
+  const hit=antibioticoNoInicioP6(v)||(novoNome&&!hits.length?{nome:novoNome,fim:novoNome.length,abreviaturaAmbigua:false}:null);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido. Informe o nome completo.')
   const dataAvulsa=/^\s*(?:[·—–;:]\s*)?\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)(?![\d/.-])\s*\)?(?=\s|$|[;·—–])/.exec(v.slice(hit.fim))
   const ini=/\b(?:D[01]|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
   const d=ini?dataISO(ini[1],hoje):dataAvulsa?dataISO(dataAvulsa[1],hoje):'',ate=fim?dataISO(fim[1],hoje):''
@@ -222,16 +224,17 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   const ordem=reconhecerOrdemBundle(texto)
   if(!ordem||(t==='DIETA'?ordem.tipo!=='dieta':ordem.tipo!=='hidratacao'))return no('Via ou solução não reconhecida.')
   if(ordem.tipo==='hidratacao'&&!ordem.vazao&&!ordem.volume24h&&!(ordem.volumeDose&&ordem.intervalo))return no('Informe volume e intervalo ou vazão.')
-  const aplicado=aplicarOrdemBundle(s,texto).estado
+  let aplicado=aplicarOrdemBundle(s,texto).estado
+  if(t==='DIETA'&&ordem.tipo==='dieta'){const nome=nomesCadastradosP6(t,aliases).sort((a,b)=>b.length-a.length).find(a=>norm(v).startsWith(norm(a))&&(norm(v).length===norm(a).length||!/[A-Z0-9]/.test(norm(v)[norm(a).length])));if(nome){const tipo=nome.replace(/^(?:VIA ORAL|ENTERAL|PARENTERAL|MISTA)\s*/i,'').trim();if(tipo){const horario=/\b(\d+(?:[.,]\d+)?)\s*\/\s*\1\s*h\b/i.exec(v);aplicado={...aplicado,dietaTipo:tipo,...(/oral/i.test(aplicado.dietaVia)&&horario?{dietaHorario:horario[1]+'/'+horario[1]+'h'}:{})}}}}
   return ok(aplicado,(ordem.tipo==='dieta'?'Dieta '+ordem.via:topico)+' → Card')
  }
  if(t==='DISPOSITIVOS'||t==='DISPOSITIVOS PREVIOS'){
   const retirada=t==='DISPOSITIVOS PREVIOS'||/\b(?:RETIRAD[OA](?:\s+EM)?|EXTUBAD[OA](?:\s+EM)?|DATA DA RETIRADA)\b/i.test(v)
   const valor=v.replace(/\b(?:RETIRAD[OA](?:\s+EM)?|EXTUBAD[OA](?:\s+EM)?|DATA DA RETIRADA)\s*:?\s*/i,'')
   const m=/^([A-Za-zÀ-ÿ0-9 ]+?)(?:\s+[—|]\s+([^|—]+?))?\s+(?:[—|]\s*)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)$/.exec(valor)
-  const simples=!m&&/^(?:CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|GTT|JEJUNOSTOMIA|GASTROSTOMIA)$/i.test(valor.trim())
+  const simples=!m&&(!!nomeCadastradoP6(t,valor.trim(),aliases)||/^(?:CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|GTT|JEJUNOSTOMIA|GASTROSTOMIA)$/i.test(valor.trim()))
   const d=m?dataISO(m[3],hoje):'',nome=normalizarNomeDispositivoP6(m?.[1].trim()||(simples?valor.trim():''))
-  if((!m&&!simples)||(m&&!d)||retirada&&!d||!/^(CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|CATETER|SONDA|GTT|JEJUNOSTOMIA|GASTROSTOMIA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM ou CVC — localização — RETIRADO EM DD/MM.')
+  if((!m&&!simples)||(m&&!d)||retirada&&!d||!nomeCadastradoP6(t,nome,aliases)&&!/^(CVC|CDL|SVD|SNG|SNE|TOT|IOT|TQT|PICC|AVP|PAI|DRENO|CATETER|SONDA|GTT|JEJUNOSTOMIA|GASTROSTOMIA)\b/.test(norm(nome)))return no('Use CVC — localização — DD/MM ou CVC — localização — RETIRADO EM DD/MM.')
   const lista=s.p6Integracoes?.dispositivos||[],hits=lista.filter(a=>mesma(normalizarNomeDispositivoP6(a.nome),nome)&&(!m?.[2]||mesma(a.local,m[2].trim()))&&!a.retirado)
   if(hits.length>1)return no('Mais de um dispositivo ativo correspondente.')
   const antigo=hits[0]
