@@ -21,3 +21,13 @@ export function camposIdentificacaoDivergentes(atual:IdentidadeProntuario,import
 export function identificacaoDivergente(atual:IdentidadeProntuario,importada:IdentidadeProntuario){
  return camposIdentificacaoDivergentes(atual,importada).length>0
 }
+
+// Used only by the explicit identification update, never to merge clinical records.
+export function podeComplementarIdentificacao(atual:IdentidadeProntuario&{idade?:string},importada:IdentidadeProntuario&{idade?:string}){
+ const nome=normalizar(atual.nomeCompleto)
+ if(!nome||nome!==normalizar(importada.nomeCompleto))return false
+ const a=normalizarCampoIdentidade('dataNascimento',atual.dataNascimento),b=normalizarCampoIdentidade('dataNascimento',importada.dataNascimento)
+ if(a&&b)return a===b
+ const idadeA=atual.idade?.trim()||'',idadeB=importada.idade?.trim()||''
+ return /^\d{1,3}$/.test(idadeA)&&/^\d{1,3}$/.test(idadeB)&&Number(idadeA)===Number(idadeB)&&Number(idadeA)<=130
+}

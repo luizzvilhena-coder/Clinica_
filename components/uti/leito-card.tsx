@@ -50,7 +50,7 @@ import type {ResumoPerfilP6} from '@/lib/perfil-paciente-p6'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { lerCadastroLocal } from '@/lib/cadastro-local'
-import { identificacaoDivergente } from '@/lib/identidade-prontuario'
+import { identificacaoDivergente,podeComplementarIdentificacao } from '@/lib/identidade-prontuario'
 import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
 import {alertasTopicosP6} from './pendencias-alertas-p6'
@@ -791,10 +791,11 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       return
     }
 
-    const identidade = { nomeCompleto: nome, dataNascimento: nascimento, prontuario: novoLido.prontuario }
+    const identidade = { nomeCompleto: nome, dataNascimento: nascimento, prontuario: novoLido.prontuario, idade: idadeIdentifica?idadeCadastro:novoLido.idade }
+    const outraIdentificacao=(dados:LeitoState)=>identificacaoDivergente(dados,identidade)&&!podeComplementarIdentificacao(dados,identidade)
     const avisoOutroPaciente = 'O leito já tem um prontuário com outra identificação. Use outro leito ou transfira o paciente atual antes de cadastrar.'
     const atual = stateRef.current
-    if (identificacaoDivergente(atual, identidade)) {
+    if (outraIdentificacao(atual)) {
       window.alert(avisoOutroPaciente)
       return
     }
@@ -802,7 +803,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       const resposta = await fetch(rotaSetor('/api/leito?numero=' + numero, setor), { cache:'no-store' })
       if (!resposta.ok) throw Error('Não foi possível conferir o leito no banco.')
       const remoto = await resposta.json()
-      if (remoto.dados && identificacaoDivergente(remoto.dados, identidade)) throw Error(avisoOutroPaciente)
+      if (remoto.dados && outraIdentificacao(remoto.dados)) throw Error(avisoOutroPaciente)
       if (Number(remoto.geracao) !== generationRef.current || Number(remoto.versao || 0) !== versionRef.current) {
         throw Error('O leito mudou no banco. Confira o prontuário atual e tente novamente.')
       }
@@ -840,7 +841,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       + '\n\nOs dados já preenchidos no leito serão preservados. Confirme que pertencem a este paciente.')) return
 
     const antesDeAtualizar = stateRef.current
-    if (identificacaoDivergente(antesDeAtualizar, identidade)) {
+    if (outraIdentificacao(antesDeAtualizar)) {
       window.alert(avisoOutroPaciente)
       return
     }

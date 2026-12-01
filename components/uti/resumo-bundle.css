@@ -259,3 +259,20 @@ button.p6-editar-prescricao-lateral,.p6-instrumento-salvar>button{display:flex!i
  .p6-clinical-ui .p6-bundle>.p6-grupo-subtopicos,
  .p6-clinical-ui .p6-bundle .p6-bundle-conteudo{padding-top:.4rem!important}
 }
+
+/* Compact only the bed-summary cards on tablets and computers. */
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-coluna .p6-resumo-card{padding-block:.375rem!important}
+ .p6-resumo-popup .p6-resumo-sinais-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.25rem;align-items:start}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-resumo-editar{grid-column:2;grid-row:1;float:none;align-self:start}
+ .p6-resumo-popup .p6-resumo-sinais-cabecalho{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem .5rem;min-height:26px;grid-column:1;grid-row:1}
+ .p6-resumo-popup .p6-resumo-sinais-cabecalho>div{margin:0;padding:0}
+ .p6-resumo-popup .p6-resumo-sinais-cabecalho button{min-height:36px}
+ .p6-resumo-popup .p6-resumo-sinais-foto{grid-column:1/-1;grid-row:2}
+ .p6-resumo-popup .p6-resumo-sinais-foto:empty{display:none}
+ .p6-resumo-popup .p6-resumo-sinais-foto>button{margin-top:.25rem}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.75em;margin-top:.25em}
+ .p6-resumo-popup .p6-sinais-resumo>.p6-sinal-resumo{grid-column:1/-1;padding-block:.25em}
+ .p6-resumo-popup .p6-sinais-resumo:has([data-sinal="du"]):has([data-sinal="bh"])>:is([data-sinal="du"],[data-sinal="bh"]){grid-column:auto;grid-template-columns:2em minmax(0,1fr)}
+}
+@media(max-width:767px){.p6-resumo-sinais-cabecalho{display:contents}}
