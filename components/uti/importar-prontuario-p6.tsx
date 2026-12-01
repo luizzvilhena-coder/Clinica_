@@ -59,12 +59,12 @@ function CamposAdmissaoDefinitiva({row,onChange}:{row:Candidate;onChange:(patch:
  const definitiva=row.destino==='admissaoImportadaP6'
  return <fieldset className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2">
   <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={definitiva} onChange={e=>onChange({destino:e.target.checked?'admissaoImportadaP6':'admissaoRascunhoP6'})}/>Salvar admissão definitivamente no histórico</label>
-  {definitiva&&<div className="grid grid-cols-2 gap-2"><label>Data da admissão<input aria-label="Data da admissão a salvar" type="date" required value={row.data||''} onChange={e=>onChange({data:e.target.value})} className="block w-full rounded border bg-background p-2"/></label><label>Local / setor<input aria-label="Local da admissão a salvar" required placeholder="Ex.: CTI, Sala Vermelha" value={row.local||''} onChange={e=>onChange({local:e.target.value})} className="block w-full rounded border bg-background p-2"/></label></div>}
+  {definitiva&&<div className="grid grid-cols-2 gap-2"><label>Data da admissão<input aria-label="Data da admissão a salvar" type="date" value={row.data||''} onChange={e=>onChange({data:e.target.value})} className="block w-full rounded border bg-background p-2"/></label><label>Local / setor<input aria-label="Local da admissão a salvar" required placeholder="Ex.: CTI, Sala Vermelha" value={row.local||''} onChange={e=>onChange({local:e.target.value})} className="block w-full rounded border bg-background p-2"/></label></div>}
  </fieldset>
 }
 function validarAdmissaoDefinitiva(row:Candidate){
  if(row.destino!=='admissaoImportadaP6')return ''
- if(!isoDate(row.data))return 'Informe a data da admissão antes de salvar definitivamente.'
+ if(row.data?.trim()&&!isoDate(row.data))return 'Revise a data da admissão informada.'
  if(!row.local?.trim()||/^admiss[aã]o$/i.test(row.local.trim()))return 'Informe o local / setor da admissão antes de salvar definitivamente.'
  return ''
 }
@@ -327,7 +327,7 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
   }
   const textosSubstituidos=new Set<string>()
   for (const row of selected) {
-    const key=row.destino, value=row.origem==='prescricao-hospitalar'?row.valor.trim():formatarValorImportado(row.destino,row.valor), date=isoDate(row.data)||(['leitura-rapida','planilha','prescricao-hospitalar'].includes(row.origem||'')?'':textDate(value))
+    const key=row.destino, value=row.origem==='prescricao-hospitalar'?row.valor.trim():formatarValorImportado(row.destino,row.valor), date=row.destino==='admissaoImportadaP6'?isoDate(row.data):isoDate(row.data)||(['leitura-rapida','planilha','prescricao-hospitalar'].includes(row.origem||'')?'':textDate(value))
     if (key==='admissaoImportadaP6') {
       const atuais=(next.admissoesP6||[]) as {id:string;local:string;data:string;texto:string}[]
       const local=row.local?.trim()||'Admissão'

@@ -842,6 +842,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     }
     const campos: Partial<LeitoState> = {
       nomeCompleto: nome,
+      ...(novoLido.nomeMae?{nomeMae:novoLido.nomeMae}:{}),
+      ...(novoLido.cartaoSus?{cartaoSus:novoLido.cartaoSus}:{}),
       iniciais: antesDeAtualizar.iniciais || nome.split(/\s+/).slice(0,2).map(parte=>parte[0]).join(''),
       ...(dataNascimento ? { dataNascimento } : {}),
       idade: String(Math.max(0, idade)),
