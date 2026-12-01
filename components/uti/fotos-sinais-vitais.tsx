@@ -37,7 +37,7 @@ export async function prepararFoto(file: File): Promise<Blob> {
 }
 
 /** Os binários ficam no Storage privado; o prontuário armazena apenas referências. */
-export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,setor='UTI',tipo='sinais',enfermariaLegada=false}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'|'hoje'|'numero'|'setor'>&{tipo?:'sinais'|'glicemia';enfermariaLegada?:boolean}){
+export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,setor='UTI',tipo='sinais',enfermariaLegada=false,compacto=false}:Pick<SectionProps,'s'|'update'|'confirmarSalvamento'|'hoje'|'numero'|'setor'>&{tipo?:'sinais'|'glicemia';enfermariaLegada?:boolean;compacto?:boolean}){
  const campo=tipo==='glicemia'?'fotosGlicemiaP6':'fotosSinaisVitais'
  const titulo=tipo==='glicemia'?'glicemia':'sinais vitais'
  const endpoint=rotaSetor('/api/foto-sinais-vitais',setor)+(tipo==='glicemia'?'&tipo=glicemia':'')+(enfermariaLegada&&setor==='Enfermaria'?'&origem=enfermaria-legada':'')
@@ -93,23 +93,23 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
    update(atual=>identidadeCondutas(numero||0,setor,atual)!==identidade?atual:({...atual,[campo]:(atual[campo]||[]).filter(item=>item.id!==foto.id)}))
    if(selecionada===foto.id)setSelecionada(null)
    if(confirmarSalvamento){
-    const ok=await confirmarSalvamento(atual=>!(atual.fotosSinaisVitais||[]).some(item=>item.id===foto.id))
+    const ok=await confirmarSalvamento(atual=>!(atual[campo]||[]).some(item=>item.id===foto.id))
     setMensagem(ok?'Foto excluída e histórico atualizado no banco.':'Arquivo excluído, mas a atualização do histórico ainda não foi confirmada. Use Salvar prontuário.')
    }else setMensagem('Arquivo excluído. Confira o salvamento do prontuário.')
   }catch(e){setErro(e instanceof Error?e.message:'Erro ao excluir foto.')}
   finally{setExcluindoId(null)}
  }
- return <section aria-label={"Fotos de "+titulo} className="mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2">
+ return <section aria-label={"Fotos de "+titulo} className={compacto?"min-w-0 space-y-1":"mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2"}>
   <div className="flex flex-wrap items-center justify-between gap-2">
-   <div className="min-w-0"><strong className="text-xs font-extrabold uppercase text-primary">Fotos salvas · {titulo}</strong><p className="text-[10px] text-muted-foreground">Somente imagem e data · sem leitura por IA</p></div>
-   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className="p6-adicionar-foto inline-flex min-h-14 min-w-48 items-center justify-center gap-2 rounded-md border border-primary bg-card px-5 py-2 text-sm font-bold text-primary disabled:opacity-50"><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
+   {!compacto&&<div className="min-w-0"><strong className="text-xs font-extrabold uppercase text-primary">Fotos salvas · {titulo}</strong><p className="text-[10px] text-muted-foreground">Somente imagem e data · sem leitura por IA</p></div>}
+   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className={compacto?"inline-flex w-full min-h-9 items-center justify-center gap-1 rounded-md border border-primary bg-card px-1 py-1 text-xs font-bold text-primary disabled:opacity-50":"p6-adicionar-foto inline-flex min-h-14 min-w-48 items-center justify-center gap-2 rounded-md border border-primary bg-card px-5 py-2 text-sm font-bold text-primary disabled:opacity-50"}><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
   </div>
-  <label className="mt-1.5 block text-[10px] font-semibold">Data da foto <input aria-label="Data da foto" type="date" value={data} onChange={e=>setData(e.target.value)} className="ml-1 h-8 rounded border bg-background px-1 text-xs"/></label>
+  <label className={compacto?"block text-[10px] font-semibold":"mt-1.5 block text-[10px] font-semibold"}>Data da foto <input aria-label="Data da foto" type="date" value={data} onChange={e=>setData(e.target.value)} className={compacto?"block w-full min-w-0 rounded border bg-background px-1 text-xs":"ml-1 h-8 rounded border bg-background px-1 text-xs"}/></label>
   <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label={"Escolher foto de "+titulo} className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value='';void enviar(file)}}/>
-  {!cadastrado&&<p className="mt-1 text-[10px] text-muted-foreground">É necessário salvar nome e nascimento antes de anexar fotos.</p>}
+  {!cadastrado&&!compacto&&<p className="mt-1 text-[10px] text-muted-foreground">É necessário salvar nome e nascimento antes de anexar fotos.</p>}
   {erro&&<p role="alert" className="mt-1 text-[11px] font-bold text-destructive">{erro}</p>}
   {mensagem&&<p role="status" className="mt-1 text-[11px] font-bold text-primary">{mensagem}</p>}
-  <details className="p6-historico-fotos mt-2 rounded-md border border-border/70 bg-card">
+  {(!compacto||ordenadas.length>0)&&<details className="p6-historico-fotos mt-2 rounded-md border border-border/70 bg-card">
    <summary className="cursor-pointer px-2 py-1.5 text-xs font-bold uppercase"><span className="p6-historico-titulo"><Clock aria-hidden="true" className="p6-historico-icone"/><span>Histórico de fotos ({ordenadas.length})</span></span></summary>
    <div className="max-h-48 space-y-1 overflow-y-auto border-t p-1.5">
     {ordenadas.length?ordenadas.map((foto,i)=><div key={foto.id} className="flex w-full items-center gap-1.5 rounded border border-border/60 bg-background p-1 text-[11px]">
@@ -117,7 +117,7 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
      <button type="button" disabled={Boolean(excluindoId)||enviando} aria-label={'Excluir foto de '+dataBR(foto.data)} onClick={()=>void excluir(foto)} className="min-h-8 shrink-0 rounded border border-red-500/40 px-2 text-[10px] font-bold text-red-700 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-300">{excluindoId===foto.id?'Excluindo...':'Excluir'}</button>
     </div>):<p className="p-2 text-[11px] text-muted-foreground">Nenhuma foto salva para este paciente.</p>}
    </div>
-  </details>
+  </details>}
   {fotoAberta&&numero&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label={'Foto de '+titulo+' · '+dataBR(fotoAberta.data)} className="fixed inset-0 z-[16000] flex flex-col items-center justify-center bg-black/90 p-3" onClick={()=>setSelecionada(null)}><div className="mb-2 flex w-full max-w-4xl items-center justify-between gap-2 text-white"><strong className="text-sm">{titulo.toUpperCase()} · {dataBR(fotoAberta.data)}</strong><div className="flex items-center gap-1.5"><button type="button" disabled={Boolean(excluindoId)} aria-label="Excluir foto aberta" onClick={()=>void excluir(fotoAberta)} className="rounded border border-red-300/70 px-3 py-2 text-xs font-bold text-red-100 disabled:opacity-50">{excluindoId===fotoAberta.id?'Excluindo...':'Excluir foto'}</button><button type="button" aria-label="Fechar foto" onClick={()=>setSelecionada(null)} className="inline-flex items-center gap-1 rounded border border-white/50 px-3 py-2 text-xs font-bold"><X size={16}/>Fechar</button></div></div><img src={`${endpoint}&numero=${numero}&id=${encodeURIComponent(fotoAberta.id)}`} alt={'Foto de '+titulo+' em '+dataBR(fotoAberta.data)} className="max-h-[85dvh] max-w-full object-contain" onClick={e=>e.stopPropagation()}/></div>,document.body)}
  </section>
 }

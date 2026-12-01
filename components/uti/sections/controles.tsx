@@ -76,7 +76,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
       <div className="p6-controles-grade-area"><div className="p6-grade-sinais p6-vitals-form grid gap-2">
         <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
-            <Field label="Classificação">
+            {pediatria&&<Field label="Classificação">
               <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={['Normocárdico','Taquicárdico','Bradicárdico','Picos taquicárdicos','Picos bradicárdicos'].map(gendered)} />
             </Field>
             <div className="grid grid-cols-2 gap-1">
@@ -124,11 +124,11 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
                 placeholder="Selecione..."
                 options={glicOptions.filter(x=>x!=='Sem registro de glicemias')}
               />
-            </Field>
+            </Field>}
             {pediatria?<div className="grid grid-cols-2 gap-1">
               <TextInput type="number" value={vitaisNumericos.glicemiaMin||''} onChange={glicemiaMin=>set({glicemiaMin} as any)} placeholder="Mín. mg/dL" aria-label="Glicemia mínima" />
               <TextInput type="number" value={vitaisNumericos.glicemiaMax||s.glicemiaValor||''} onChange={glicemiaMax=>set({glicemiaMax,glicemiaValor:glicemiaMax} as any)} placeholder="Máx. mg/dL" aria-label="Glicemia máxima" />
-            </div>:<><ControleGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero}/><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} tipo="glicemia" enfermariaLegada={enfermariaLegada}/></>}
+            </div>:<ControleGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero} hoje={hoje} foto={<FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} tipo="glicemia" enfermariaLegada={enfermariaLegada} compacto/>}/>}
             {!pediatria&&setor==='Enfermaria'&&<details className="rounded border bg-card p-2"><summary className="cursor-pointer font-semibold">Revisão glicêmica</summary><RevisaoGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero} turno="enfermaria" hoje={hoje} enfermariaLegada={enfermariaLegada}/></details>}
           </div>
         </ControleCard>
