@@ -79,3 +79,27 @@ export function estabilidadeGlicemiaP6(s:LeitoState,chave:string,agora=Date.now(
  const rev=s.glicemiaRevisaoP6?.avaliacoes?.[chave],idade=agora-Date.parse(rev?.estabilidadeEm||'')
  return idade>=0&&idade<=86400000?rev?.estabilidade||'':''
 }
+
+
+/** Conservative reference for twice-daily NPH in stable noncritical adults.
+ * DEAN trial, SBD R10–12: basal +/- 10–20% according to fasting and pre-dinner
+ * values. Mixed patterns need individualized basal/prandial review.
+ * Never extrapolate to unstable patients, correction insulin or active EV infusion.
+ */
+export function sugerirAjusteNphP6(leituras:AfericaoGlicemiaP6[],manha:string,noite:string){
+ const m=n(manha),v=n(noite)
+ const falha=(motivo:string)=>({motivo,percentual:null,manha:null,noite:null})
+ if(leituras.some(a=>a.valor<70))return falha('Hipoglicemia: seguir correção e revisar esquema antes de titular.')
+ if(!Number.isFinite(m)||!Number.isFinite(v)||m<=0||v<=0)return falha('Confirme as duas doses de NPH efetivamente administradas em UI.')
+ const jejum=leituras.filter(a=>a.momento==='Jejum').at(-1)?.valor
+ const jantar=leituras.filter(a=>a.momento==='Pré-jantar').at(-1)?.valor
+ if(jejum===undefined||jantar===undefined)return falha('Identifique a glicemia de jejum e a pré-jantar.')
+ let percentual:number
+ if(jejum>180&&jantar>180)percentual=20
+ else if(jejum>=140&&jejum<=180&&jantar>=140&&jantar<=180)percentual=10
+ else if(jejum>=70&&jejum<100&&jantar>=70&&jantar<100)percentual=-10
+ else if(jejum>=100&&jejum<140&&jantar>=100&&jantar<180)percentual=0
+ else return falha(jejum>=180&&jantar<180?'Predomínio de hiperglicemia em jejum: avaliar NPH noturna, glicemia de madrugada e cobertura do jantar; sem aumento global automático.':jantar>=180&&jejum<180?'Predomínio vespertino: avaliar NPH matinal e cobertura do almoço; sem aumento global automático.':'Padrão misto: individualizar o componente responsável; não aplicar um percentual global.')
+ const arredondar=(dose:number)=>Math.round(dose*(1+percentual/100)*10)/10
+ return {motivo:'Jejum '+jejum+' / pré-jantar '+jantar+' mg/dL',percentual,manha:arredondar(m),noite:arredondar(v)}
+}
