@@ -4,7 +4,7 @@ import {volumeGlicose} from '@/lib/bundle-uti'
 import type {SectionProps} from './types'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {FotoSinaisVitaisResumo} from './foto-sinais-vitais-resumo'
-import {avaliarGlicemiaP6,fluxoGlicemiaP6,calcularDtdP6,glicemiaNumeroP6,horarioGlicemiaP6,instanteGlicemiaP6,insulinasPrescritasP6,resumoIntegradoGlicemiaP6,type AfericaoGlicemiaP6,type PerfilGlicemiaP6,type ExtremoGlicemiaP6,type RevisaoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
+import {avaliarGlicemiaP6,fluxoGlicemiaP6,estabilidadeGlicemiaP6,calcularDtdP6,glicemiaNumeroP6,horarioGlicemiaP6,instanteGlicemiaP6,insulinasPrescritasP6,resumoIntegradoGlicemiaP6,type AfericaoGlicemiaP6,type PerfilGlicemiaP6,type ExtremoGlicemiaP6,type RevisaoGlicemiaP6,type AvaliacaoGlicemiaP6,type EstabilidadeGlicemiaP6} from '@/lib/revisao-glicemia-p6'
 type Props=Pick<SectionProps,'s'|'update'|'setor'|'numero'>
 const inp='block w-full min-w-0 rounded border bg-background p-1.5 text-xs'
 const bot='rounded border px-2 py-1.5 font-semibold'
@@ -68,18 +68,23 @@ export function RevisaoGlicemiaIntegrada({s,update,setor='UTI',numero=0,hoje,tur
  const [administradas,setAdministradas]=useState(''),[dtd,setDtd]=useState(''),[pct,setPct]=useState('10'),[acao,setAcao]=useState<'aumentar'|'reduzir'>('aumentar'),[confirmado,setConfirmado]=useState(false),[estavel,setEstavel]=useState(false),[horarios,setHorarios]=useState(false),[contexto,setContexto]=useState(''),[risco,setRisco]=useState(''),[peso,setPeso]=useState(''),[coef,setCoef]=useState(''),[medida,setMedida]=useState(''),[aviso,setAviso]=useState('')
  const identidade=identidadeCondutas(numero,setor,s)
  useEffect(()=>{setDtd('');setAdministradas('');setConfirmado(false);setEstavel(false);setHorarios(false);setContexto('');setRisco('');setPeso('');setCoef('');setMedida('');setAviso('')},[identidade,chave])
- const patch=(p:Partial<{fatores:string;justificativa:string}>)=>update(st=>({...st,glicemiaRevisaoP6:{...st.glicemiaRevisaoP6,avaliacoes:{...st.glicemiaRevisaoP6?.avaliacoes,[chave]:{fatores:'',justificativa:'',...st.glicemiaRevisaoP6?.avaliacoes?.[chave],...p}}}}))
+ const patch=(p:Partial<AvaliacaoGlicemiaP6>)=>update(st=>({...st,glicemiaRevisaoP6:{...st.glicemiaRevisaoP6,avaliacoes:{...st.glicemiaRevisaoP6?.avaliacoes,[chave]:{fatores:'',justificativa:'',...st.glicemiaRevisaoP6?.avaliacoes?.[chave],...p}}}}))
  const fatoresOk=reg?.fatores==='Ajustes realizados'||reg?.fatores==='Sem ajustes necessários'||reg?.fatores==='Impossível ajustar'&&!!reg.justificativa.trim()
- const fluxo=fluxoGlicemiaP6(s,uti),hipo=fluxo==='hipo'
+ const estabilidade=estabilidadeGlicemiaP6(s,chave),fluxo=fluxoGlicemiaP6(s,uti,Date.now(),estabilidade),hipo=fluxo==='hipo'
  const [ajustarEu,setAjustarEu]=useState(false)
  useEffect(()=>{setAjustarEu(false);setConfirmado(false)},[identidade,chave,fluxo])
- const mostrarSC=fluxo==='hiper'||fluxo==='eu'&&ajustarEu
- const habilitado=!ins.some(i=>i.tipo==='EV')&&fatoresOk&&confirmado&&estavel&&horarios&&(!ins.length||!!administradas.trim())&&contexto==='Adulto estável, SC'&&risco==='Revisados, sem impedimento'&&r.leituras.length>=2&&!r.conflitos&&!hipo&&mostrarSC
+ const mostrarSC=fluxo==='hiper'||fluxo==='eu'&&ajustarEu&&estabilidade==='Estável'
+ const habilitado=estabilidade==='Estável'&&!ins.some(i=>i.tipo==='EV')&&fatoresOk&&confirmado&&estavel&&horarios&&(!ins.length||!!administradas.trim())&&contexto==='Adulto estável, SC'&&risco==='Revisados, sem impedimento'&&r.leituras.length>=2&&!r.conflitos&&!hipo&&mostrarSC
  const calc=habilitado&&(acao==='aumentar'?r.persistente:r.min!==null&&r.min<r.alvoMin)?calcularDtdP6(dtd,pct,acao):null
  const inicial=habilitado&&!ins.length&&r.persistente&&Number(peso)>0&&Number(coef)>=.2&&Number(coef)<=.6?Number(peso)*Number(coef):null
  const padrao=Array.from(new Set(r.leituras.filter(a=>a.valor>=180&&a.momento).map(a=>a.momento))).join(' · ')
+ const escolherEstabilidade=(v:EstabilidadeGlicemiaP6)=>{patch({estabilidade:v,estabilidadeEm:new Date().toISOString()});setConfirmado(false);setContexto('');setEstavel(false)}
+ const seletorEstabilidade=<div className="flex items-center justify-between gap-2"><b>Paciente estável ou instável?</b><div className="flex gap-1">{(['Estável','Instável'] as const).map(v=><button key={v} type="button" aria-pressed={estabilidade===v} className={bot+(estabilidade===v?' bg-primary text-primary-foreground':'')} onClick={()=>escolherEstabilidade(v)}>{v}</button>)}</div></div>
+ if(hipo)return <div className="space-y-2 text-xs"><p><b>Menor:</b> {r.min??'—'} · <b>Maior:</b> {r.max??'—'} mg/dL</p><p role="alert" className="font-semibold text-red-600">Hipoglicemia: corrigir imediatamente e repetir aferição conforme protocolo.</p><CorrecaoHipoglicemia s={s} update={update} hoje={hoje} turno={turno}/></div>
+ if(fluxo==='estabilidade'||fluxo==='instavel')return <div className="space-y-2 rounded border bg-card p-2 text-xs"><p><b>Menor:</b> {r.min??'—'} · <b>Maior:</b> {r.max??'—'} mg/dL</p>{seletorEstabilidade}{fluxo==='instavel'&&<p role="alert">{uti?'Paciente instável: confirmar glicemia atual e persistência para iniciar protocolo EV; não usar ajuste SC.':'Paciente instável: avaliação imediata e transferência para ambiente com suporte e monitorização adequados; não iniciar protocolo EV na enfermaria.'}</p>}</div>
  if(fluxo==='ev')return <div className="space-y-1 rounded border bg-card p-2 text-xs">
   <p><b>Menor:</b> {r.min??'—'} · <b>Maior:</b> {r.max??'—'} mg/dL</p>
+  {seletorEstabilidade}
   <p><b>Dieta:</b> {s.dietaVia||'Não informada'}</p>
   {ins.length?ins.map((i,k)=><p key={k}>{i.texto} · {i.dose===null?'UI a confirmar':i.dose+' UI'} · {i.horario||'horário a confirmar'}</p>):<p>Sem insulina reconhecida na prescrição.</p>}
   {numero>0&&(s.fotosGlicemiaP6?.length?<FotoSinaisVitaisResumo s={s} numero={numero} setor={setor} fotosAnexadas={s.fotosGlicemiaP6} titulo="Glicemia" rotulo="Ver foto da glicemia" tipoFoto="glicemia" enfermariaLegada={enfermariaLegada}/>:<FotoSinaisVitaisResumo s={s} numero={numero} setor={setor} titulo="Sinais vitais" rotulo="Ver foto dos sinais vitais" enfermariaLegada={enfermariaLegada}/>)}
@@ -88,23 +93,24 @@ export function RevisaoGlicemiaIntegrada({s,update,setor='UTI',numero=0,hoje,tur
   {numero>0&&(s.fotosGlicemiaP6?.length?<FotoSinaisVitaisResumo s={s} numero={numero} setor={setor} fotosAnexadas={s.fotosGlicemiaP6} titulo="Glicemia" rotulo="Ver foto da glicemia" tipoFoto="glicemia" enfermariaLegada={enfermariaLegada}/>:<FotoSinaisVitaisResumo s={s} numero={numero} setor={setor} titulo="Sinais vitais" rotulo="Ver foto dos sinais vitais" enfermariaLegada={enfermariaLegada}/>)}
   <b>Revisão glicêmica · {uti?'UTI adulto':'Enfermaria / adulto não crítico'}</b><p>Meta habitual: {r.alvoMin}–180 mg/dL · últimas 24h: {r.min??'—'}–{r.max??'—'} mg/dL</p>
   <p className={hipo?'font-bold text-red-600':'font-semibold'}>{hipo?'Hipoglicemia — avaliação imediata':fluxo==='ev'?'Protocolo glicêmico EV':fluxo==='hiper'?'Hiperglicemia — revisar esquema':fluxo==='pendente'?'Preencha o perfil em Controles e sinais vitais.':r.status}</p>{!r.conflitos&&!hipo&&r.persistente&&!uti&&<p>Hiperglicemia persistente: avaliar início ou intensificação de insulina SC após revisar os fatores corrigíveis.</p>}
-  {hipo&&<p role="alert">Tratar hipoglicemia imediatamente conforme protocolo local, repetir medida em 15 min e revisar esquema. Não aguarde ajustes nutricionais.</p>}
+  
   
   {fluxo!=='pendente'&&<><b>Insulinas da prescrição atual</b>{ins.length?ins.map((i,k)=><p key={k}>{i.texto} · {i.dose===null?'UI a confirmar':i.dose+' UI'} · {i.horario||'horário a confirmar'} · {i.via||'via a confirmar'} · {i.tipo}</p>):<p>Nenhuma insulina reconhecida na prescrição atual.</p>}
   <p>Dieta: {s.dietaVia||'não informada'} · hidratação: {s.hidroVia||'não informada'}</p></>}
-  {hipo&&<CorrecaoHipoglicemia s={s} update={update} hoje={hoje} turno={turno}/>}
+  {fluxo==='hiper'&&seletorEstabilidade}
+  {fluxo==='eu'&&ajustarEu&&seletorEstabilidade}
   {fluxo==='eu'&&<><p>{ins.length?'Se valores na meta e esquema estável, manter; se risco de hipoglicemia, ingestão reduzida ou valores abaixo da meta, avaliar redução.':'Sem insulinoterapia identificada; não iniciar somente por glicemias adequadas.'}</p>{ins.length>0&&<button type="button" className={bot} onClick={()=>setAjustarEu(v=>!v)}>{ajustarEu?'Fechar revisão de ajuste':'Avaliar necessidade de ajuste'}</button>}</>}
   {fluxo==='conferir'&&<details open><summary>Conferir aferições</summary><Afericoes s={s} update={update} setor={setor} numero={numero}/></details>}
   {mostrarSC&&<>
   {fluxo==='hiper'&&!r.persistente&&<p>{ins.length?'Confira NPH/basal, cobertura prandial e dieta; uma elevação isolada não basta para aumentar a basal.':'Sem insulina prescrita: avaliar necessidade de correção conforme protocolo local; não iniciar basal apenas por uma medida isolada.'}</p>}
-  {padrao&&<p>Hiperglicemia nos momentos registrados: {padrao}. {padrao.includes('Jejum')?'Avaliar componente basal noturno. ':''}{padrao.includes('Pré-almoço')?'Avaliar cobertura do café da manhã. ':''}{padrao.includes('Pré-jantar')?'Avaliar cobertura do almoço/NPH matinal, conforme esquema. ':''}{padrao.includes('Ao deitar')?'Avaliar cobertura do jantar. ':''}Não atribuir uma alteração isolada a uma dose sem conferir administração e nutrição.</p>}
-  <details open={undefined}><summary className="cursor-pointer font-semibold">Conferir / acrescentar aferições e horários</summary><Afericoes s={s} update={update} setor={setor} numero={numero}/></details>
+  {padrao&&<p><b>Componente a considerar:</b> {padrao.includes('Jejum')?'Basal noturna (jejum elevado). ':''}{padrao.includes('Pré-almoço')?'Cobertura do café da manhã. ':''}{padrao.includes('Pré-jantar')?'NPH matinal/cobertura do almoço, conforme esquema. ':''}{padrao.includes('Ao deitar')?'Cobertura do jantar. ':''}{padrao.includes('Madrugada')?'Conferir basal noturna e risco de hipoglicemia. ':''}Confirme padrão repetido, horário da insulina e dieta antes de alterar a dose.</p>}
+  <details><summary className="cursor-pointer font-semibold">Adicionar glicemias se necessário</summary><Afericoes s={s} update={update} setor={setor} numero={numero}/></details>
   <label>Fatores corrigíveis: dieta, aporte de glicose, horários, corticoides e interrupções<select className={inp} value={reg?.fatores||''} onChange={e=>{patch({fatores:e.target.value});setConfirmado(false)}}><option value="">Selecionar</option>{['Ajustes realizados','Sem ajustes necessários','Impossível ajustar','Ajustes pendentes'].map(x=><option key={x}>{x}</option>)}</select></label>
   {reg?.fatores==='Impossível ajustar'&&<label>Justificativa<input className={inp} value={reg.justificativa} onChange={e=>patch({justificativa:e.target.value})}/></label>}
   {!fatoresOk&&<p>Registre a revisão dos fatores antes do cálculo eletivo. Não atrasar tratamento urgente.</p>}
   {ins.some(i=>i.tipo==='EV')&&<p>Há insulina EV registrada; ajuste SC bloqueado até revisão do esquema e eventual transição individualizada.</p>}
   {fatoresOk&&<details><summary className="cursor-pointer font-semibold">Ajuste / início de insulina SC</summary><div className="space-y-2 pt-2">
-   <label>Contexto<select className={inp} value={contexto} onChange={e=>{setContexto(e.target.value);setConfirmado(false)}}><option value="">Selecionar</option>{['Adulto estável, SC','Paciente crítico / instável','Suspeita de CAD/EHH','Gestação / pediatria'].map(x=><option key={x}>{x}</option>)}</select></label>
+   <label>Elegibilidade ao ajuste SC<select className={inp} value={contexto} onChange={e=>{setContexto(e.target.value);setConfirmado(false)}}><option value="">Selecionar</option>{['Adulto estável, SC','Paciente ainda crítico / sem condições de SC','Suspeita de CAD/EHH','Gestação / pediatria'].map(x=><option key={x}>{x}</option>)}</select></label>
    <label>Função renal/hepática, hipoglicemias, tipo de diabetes, corticoides e ingestão<select className={inp} value={risco} onChange={e=>{setRisco(e.target.value);setConfirmado(false)}}><option value="">Selecionar</option>{['Revisados, sem impedimento','Risco elevado / mudança recente','Dados insuficientes'].map(x=><option key={x}>{x}</option>)}</select></label>
    {ins.length>0&&<label>Insulinas efetivamente administradas nas últimas 24h (tipo, UI, horário e correções)<textarea className={inp} rows={3} value={administradas} onChange={e=>{setAdministradas(e.target.value);setConfirmado(false)}} placeholder="Conferir com o registro de administração"/></label>}
    <label className="flex gap-1"><input type="checkbox" checked={horarios} onChange={e=>setHorarios(e.target.checked)}/>Conferi horários das glicemias e doses efetivamente administradas, inclusive correções.</label>

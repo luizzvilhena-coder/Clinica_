@@ -2,7 +2,9 @@ import {prescricaoVisualAtual,type LeitoState} from './uti'
 export type AfericaoGlicemiaP6={id:string;valor:number;data:string;hora:string;momento?:string}
 export type PerfilGlicemiaP6='hiper'|'eu'|'hipo'|''
 export type ExtremoGlicemiaP6={data?:string;hora?:string;momento?:string;registradoEm?:string}
-export type RevisaoGlicemiaP6={perfil?:PerfilGlicemiaP6;perfilEm?:string;extremos?:{min?:ExtremoGlicemiaP6;max?:ExtremoGlicemiaP6};persistencia?:'Sim'|'Não'|'Não avaliado';afericoes?:AfericaoGlicemiaP6[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,{fatores:string;justificativa:string}>}
+export type EstabilidadeGlicemiaP6='Estável'|'Instável'|''
+export type AvaliacaoGlicemiaP6={fatores:string;justificativa:string;estabilidade?:EstabilidadeGlicemiaP6;estabilidadeEm?:string}
+export type RevisaoGlicemiaP6={perfil?:PerfilGlicemiaP6;perfilEm?:string;extremos?:{min?:ExtremoGlicemiaP6;max?:ExtremoGlicemiaP6};persistencia?:'Sim'|'Não'|'Não avaliado';afericoes?:AfericaoGlicemiaP6[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,AvaliacaoGlicemiaP6>}
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
 const n=(v:unknown)=>String(v??'').trim()?Number(String(v).replace(',','.')):NaN
 export const glicemiaNumeroP6=(v:unknown)=>Number.isInteger(n(v))&&n(v)>0&&n(v)<=1000
@@ -23,7 +25,9 @@ export function resumoIntegradoGlicemiaP6(s:LeitoState,agora=Date.now()){
  for(const k of ['min','max'] as const){const ext=faixaExt?.[k],idadeExt=agora-Date.parse(ext?.registradoEm||''),v=n(k==='min'?s.glicemiaMin:s.glicemiaMax);if(!ext?.hora&&idadeExt>=0&&idadeExt<=86400000&&glicemiaNumeroP6(v))valores.push(v)}
  const altas=leituras.filter(a=>a.valor>=180).length
  const consecutivas=leituras.some((a,i)=>i>0&&a.valor>=180&&leituras[i-1].valor>=180)
- const persistente=altas>=2||confirmada?.persistente==='Sim'&&confirmada.max>=180
+ const rev=s.glicemiaRevisaoP6,idadePerfil=agora-Date.parse(rev?.perfilEm||'')
+ const relatada=rev?.perfil==='hiper'&&rev.persistencia==='Sim'&&idadePerfil>=0&&idadePerfil<=86400000
+ const persistente=!!(altas>=2||confirmada?.persistente==='Sim'&&confirmada.max>=180||relatada)
  return {min:valores.length?Math.min(...valores):null,max:valores.length?Math.max(...valores):null,ultima:leituras.at(-1)||null,leituras,altas,consecutivas,persistente,confirmada,conflitos:conflito.size}
 }
 const insulina=/\b(?:INSULINA|NPH|GLARGINA|DEGLUDECA|DETEMIR|LISPRO|ASPART[EA]?|GLULISINA|HUMULIN|NOVOLIN|LANTUS|TOUJEO|TRESIBA|HUMALOG|NOVORAPID|APIDRA|FIASP)\b/
@@ -52,7 +56,7 @@ export function calcularDtdP6(dtd:string,percentual:string,acao:'aumentar'|'redu
 }
 
 /** Display only the applicable branch; measured hypoglycemia always wins. */
-export function fluxoGlicemiaP6(s:LeitoState,uti:boolean,agora=Date.now()){
+export function fluxoGlicemiaP6(s:LeitoState,uti:boolean,agora=Date.now(),estabilidade:EstabilidadeGlicemiaP6=''){
  const r=resumoIntegradoGlicemiaP6(s,agora),rev=s.glicemiaRevisaoP6
  const idade=agora-Date.parse(rev?.perfilEm||''),perfil=idade>=0&&idade<=86400000?rev?.perfil:''
  const sess=s.bundleUtiP6?.glicemico
@@ -61,8 +65,17 @@ export function fluxoGlicemiaP6(s:LeitoState,uti:boolean,agora=Date.now()){
  // Do not hide an active infusion or a documented low glucose because a different profile was selected.
  if((r.min!==null&&r.min<70)||perfil==='hipo')return 'hipo'
  if(r.conflitos)return 'conferir'
- if(ev||uti&&r.persistente)return 'ev'
- if(r.persistente||perfil==='hiper'||r.max!==null&&r.max>=180)return 'hiper'
+ if(ev)return 'ev'
+ if(r.persistente||perfil==='hiper'||r.max!==null&&r.max>=180){
+  if(!estabilidade)return 'estabilidade'
+  if(estabilidade==='Instável')return uti&&r.persistente?'ev':'instavel'
+  return 'hiper'
+ }
  if(perfil==='eu'||r.min!==null&&r.max!==null)return 'eu'
  return 'pendente'
+}
+
+export function estabilidadeGlicemiaP6(s:LeitoState,chave:string,agora=Date.now()):EstabilidadeGlicemiaP6{
+ const rev=s.glicemiaRevisaoP6?.avaliacoes?.[chave],idade=agora-Date.parse(rev?.estabilidadeEm||'')
+ return idade>=0&&idade<=86400000?rev?.estabilidade||'':''
 }

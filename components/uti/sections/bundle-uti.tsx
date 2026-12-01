@@ -15,7 +15,7 @@ import {RevisaoDieta} from '../revisao-dieta'
 import {RevisaoAporteGlicemico} from '../metas-nutricionais'
 import {aporteGlicemico} from '@/lib/dieta-hidratacao'
 import {emVentilacaoMecanica} from '@/lib/revisao-ventilatoria'
-import {fluxoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
+import {fluxoGlicemiaP6,estabilidadeGlicemiaP6} from '@/lib/revisao-glicemia-p6'
 import {RevisaoGlicemiaIntegrada} from '../revisao-glicemia-p6'
 import { ProtocoloGlicemico } from '../protocolo-glicemico'
 import { CamIcu } from './cam-icu'
@@ -69,7 +69,7 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',c
  const glic=resumoGlicemia(s)
  const glicAtual=dados.glicemiaAtual??String(glic.ultima?.valor||''),dataGlic=dados.dataGlicemia??glic.ultima?.data??hoje,horaGlic=dados.horaGlicemia??glic.ultima?.hora??''
  const hiperPersistente=glic.persistente?'Sim':''
- const fluxoGlic=fluxoGlicemiaP6(s,/^UTI(?:\s|$)/.test(setor),Math.max(agora,Date.now()))
+ const fluxoGlic=fluxoGlicemiaP6(s,/^UTI(?:\s|$)/.test(setor),Math.max(agora,Date.now()),estabilidadeGlicemiaP6(s,hoje+':'+turno,Math.max(agora,Date.now())))
  const abrirGlicEV=fluxoGlic==='ev'
  const glicNum=numeroBundle(glicAtual),instante=Date.parse(`${dataGlic}T${horaGlic}:00-03:00`),recente=Number.isFinite(instante)&&Math.max(agora,Date.now())-instante>=0&&Math.max(agora,Date.now())-instante<=3600000
  const concInsulina=dados.concInsulina??'1',doseInsulina=dados.doseInsulina??''
