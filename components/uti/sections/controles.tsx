@@ -76,7 +76,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
       <div className="p6-controles-grade-area"><div className="p6-grade-sinais p6-vitals-form grid gap-2">
         <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
-            {pediatria&&<Field label="Classificação">
+            <Field label="Classificação">
               <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={['Normocárdico','Taquicárdico','Bradicárdico','Picos taquicárdicos','Picos bradicárdicos'].map(gendered)} />
             </Field>
             <div className="grid grid-cols-2 gap-1">
@@ -117,7 +117,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
 
         <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':s.confirmacoes?.glicemia?s.glicemia:'')}>
           <div className="mt-2 space-y-1">
-            <Field label="Classificação">
+            {pediatria&&<Field label="Classificação">
               <SelectInput
                 value={s.glicemia && (s.confirmacoes?.glicemia || s.glicemia !== 'Euglicêmico' && s.glicemia !== 'Euglicêmica' || !!s.glicemiaValor) ? gendered(s.glicemia) : ''}
                 onChange={(glicemia) => set({ glicemia,confirmacoes:{...s.confirmacoes,glicemia:true} } as any)}
