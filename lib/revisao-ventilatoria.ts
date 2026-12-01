@@ -9,8 +9,9 @@ export const CAMPOS_PARAMETROS_VM:Array<{key:keyof ParametrosVentilacaoP6;label:
 ]
 export type SincroniaVmP6={estado:'sincronico'|'assincronico'|'nao-informado';tipo:string;associadas:string[]}
 export type EstadoVmP6={modo:string;parametros:ParametrosVentilacaoP6;observacoes:string;sincronia:SincroniaVmP6}
-export type RascunhoRevisaoVmP6={antes:EstadoVmP6;modo:string;parametros:ParametrosVentilacaoP6;observacoes:string;resultado:''|'mantem'|'sincronico'|'outra';tipo:string;associadas:string[]}
-export type RegistroRevisaoVmP6={id:string;registradoEm:string;data:string;hora:string;profissional:string;antes:EstadoVmP6;depois:EstadoVmP6;resultado:RascunhoRevisaoVmP6['resultado']}
+export type CondutaRevisaoVmP6={status:''|'realizado'|'nao-realizado'|'impossibilitado';motivo:string;plano:string;bnm:''|'Sim'|'Não';neurocritico:''|'Sim'|'Não';restricaoSedacao:string;registrarParametros:boolean;parametrosConferidos:boolean;reavaliar:string;protocolo:string;passo:string;seguranca:boolean;frReferencia:string;valorAtual:string}
+export type RascunhoRevisaoVmP6={antes:EstadoVmP6;modo:string;parametros:ParametrosVentilacaoP6;observacoes:string;resultado:''|'mantem'|'sincronico'|'outra'|'nao-reavaliado';tipo:string;associadas:string[];avaliacaoInicial?:SincroniaVmP6;guiada?:CondutaRevisaoVmP6}
+export type RegistroRevisaoVmP6={id:string;registradoEm:string;data:string;hora:string;profissional:string;antes:EstadoVmP6;depois:EstadoVmP6;resultado:RascunhoRevisaoVmP6['resultado'];guiada?:CondutaRevisaoVmP6}
 export type RevisaoVmPlantaoP6={rascunho?:RascunhoRevisaoVmP6;historico?:RegistroRevisaoVmP6[]}
 export const emVentilacaoMecanica=(s:Pick<LeitoState,'o2Sim'|'o2Interface'|'vmAcoplado'>)=>!!s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
 export function tiposAtuaisVm(sincronia:SincroniaVmP6){return sincronia.estado!=='assincronico'?[]:sincronia.tipo==='multiplas'?[...new Set(sincronia.associadas.filter(tipoAssincroniaValido))]:tipoAssincroniaValido(sincronia.tipo)?[sincronia.tipo]:[]}
@@ -34,18 +35,29 @@ export function concluirRevisaoVm(s:LeitoState,chave:string,r:RascunhoRevisaoVmP
  if(s.bundleUtiP6?.plantoes?.[chave]?.ventilacao?.historico?.some(x=>x.id===id))return s
  if(!emVentilacaoMecanica(s))throw Error('Confirme a ventilação mecânica no suporte de O₂ antes de revisar.')
  if(revisaoVmDesatualizada(s,r))throw Error('Os dados atuais mudaram. Reinicie a revisão para conferir os valores mais recentes.')
- if(!r.modo.trim())throw Error('Informe o modo após ajuste.')
- const erro=validarParametrosVm(r.parametros);if(erro)throw Error(erro)
+ const g=r.guiada,base=estadoAtualVm(s)
+ if(g){
+  if(!g.status)throw Error('Informe se os ajustes foram realizados.')
+  if(g.status==='realizado'&&!g.plano.trim())throw Error('Descreva os ajustes efetivamente realizados.')
+  if(g.status!=='realizado'&&!g.motivo.trim())throw Error('Registre o motivo de não realizar os ajustes.')
+  if(g.registrarParametros&&(g.status!=='realizado'||!g.parametrosConferidos))throw Error('Só registrar parâmetros após ajuste realizado e conferido no aparelho.')
+  if(g.bnm==='Sim'&&r.resultado!=='nao-reavaliado')throw Error('Sob BNM, registre a limitação da avaliação; não inferir sincronia pela ausência de esforço.')
+ }
+ const modo=g&&!g.registrarParametros?base.modo:r.modo,parametros=g&&!g.registrarParametros?base.parametros:r.parametros,observacoes=g&&!g.registrarParametros?base.observacoes:r.observacoes
+ if(!modo.trim())throw Error('Informe o modo ventilatório.')
+ const erro=validarParametrosVm(parametros);if(erro)throw Error(erro)
+ const inicial=r.avaliacaoInicial||r.antes.sincronia
  let sincronia:SincroniaVmP6
- if(r.resultado==='sincronico')sincronia={estado:'sincronico',tipo:'',associadas:[]}
- else if(r.resultado==='mantem'){if(r.antes.sincronia.estado==='nao-informado')throw Error('A sincronia atual não foi informada. Selecione o resultado da reavaliação.');sincronia={...r.antes.sincronia,associadas:[...r.antes.sincronia.associadas]}}
+ if(r.resultado==='nao-reavaliado')sincronia={...base.sincronia,associadas:[...base.sincronia.associadas]}
+ else if(r.resultado==='sincronico')sincronia={estado:'sincronico',tipo:'',associadas:[]}
+ else if(r.resultado==='mantem'){if(inicial.estado==='nao-informado')throw Error('A sincronia atual não foi informada. Selecione o resultado da reavaliação.');sincronia={...inicial,associadas:[...inicial.associadas]}}
  else if(r.resultado==='outra'){
   sincronia={estado:'assincronico',tipo:r.tipo,associadas:[...new Set(r.associadas.filter(tipoAssincroniaValido))]}
   const tipos=tiposAtuaisVm(sincronia);if(!tipos.length||r.tipo==='multiplas'&&tipos.length<2)throw Error('Selecione a nova assincronia; em múltiplas, marque pelo menos dois tipos.')
-  if(r.antes.sincronia.estado==='assincronico'&&JSON.stringify([...tipos].sort())===JSON.stringify(tiposAtuaisVm(r.antes.sincronia).sort()))throw Error('O tipo é o mesmo. Selecione “Mantém a assincronia”.')
+  if(inicial.estado==='assincronico'&&JSON.stringify([...tipos].sort())===JSON.stringify(tiposAtuaisVm(inicial).sort()))throw Error('O tipo é o mesmo. Selecione “Mantém a assincronia”.')
  }else throw Error('Selecione o resultado após a reavaliação.')
  const instante=agora.toISOString(),partes=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(agora).map(p=>[p.type,p.value])),data=`${partes.year}-${partes.month}-${partes.day}`,hora=`${partes.hour}:${partes.minute}`
- const depois:EstadoVmP6={modo:r.modo,parametros:{...r.parametros},observacoes:r.observacoes,sincronia},registro:RegistroRevisaoVmP6={id,registradoEm:instante,data,hora,profissional,antes:structuredClone(r.antes),depois:structuredClone(depois),resultado:r.resultado}
+ const depois:EstadoVmP6={modo,parametros:{...parametros},observacoes,sincronia},registro:RegistroRevisaoVmP6={id,registradoEm:instante,data,hora,profissional,antes:structuredClone({...r.antes,sincronia:inicial}),depois:structuredClone(depois),resultado:r.resultado,...(g?{guiada:structuredClone(g)}:{})}
  const b=s.bundleUtiP6||{},plantao=b.plantoes?.[chave]||{},revisao=plantao.ventilacao||{}
  return {...s,vmModo:depois.modo,vmParametrosP6:{...depois.parametros},vmParams:depois.observacoes,vmSincronico:sincronia.estado==='sincronico',vmAssincronico:sincronia.estado==='assincronico',vmAssincroniaTipoP6:sincronia.tipo,vmAssincroniasAssociadasP6:[...sincronia.associadas],vmHistoricoP6:[...(s.vmHistoricoP6||[]),{id:registro.id,data,hora,criadoEm:agora.getTime(),origem:'revisao' as const,modo:depois.modo,parametros:{...depois.parametros},observacoes:depois.observacoes,sincronia:structuredClone(sincronia)}].slice(-30),bundleUtiP6:{...b,plantoes:{...b.plantoes,[chave]:{...plantao,ventilacao:{historico:[...(revisao.historico||[]),registro].slice(-30)}}}}}
 }
