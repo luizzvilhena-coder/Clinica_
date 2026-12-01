@@ -215,7 +215,7 @@ export function YesNo({
   return (
     <div data-p6-frame="none" className={inline?"flex flex-row items-end gap-2 rounded-md border border-border/60 p-2 [&>*]:min-w-0":"flex flex-col gap-2 rounded-md border border-border/60 p-2"}>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <Segmented pending={pending} label={label} value={semResposta ? '' : value ? 'sim' : 'nao'} onChange={(v) => { if(!v&&onClear){onClear();setDetailsOpen(false);return} const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
         {!inline && value && children ? (
@@ -376,4 +376,5 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     </div>}
   </div>
 }
+
 

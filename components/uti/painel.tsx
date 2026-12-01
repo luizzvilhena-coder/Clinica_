@@ -96,7 +96,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: '12', label: 'Problemas ativos', aliases: 'problemas ativos diagnóstico' },
   { id: '13', label: 'Pendências', aliases: 'pendência pendências exames aguardando resultado parecer' },
   { id: '14', label: 'Condutas', aliases: 'conduta plano ação' },
-  { id: '15', label: 'Metas / plano de cuidado', aliases: 'metas plano cuidado objetivos' },
+  { id: '15', label: 'Metas', aliases: 'metas plano cuidado objetivos' },
   { id: '16', label: 'Desfecho', aliases: 'desfecho transferência alta óbito encerramento' },
   { id: '20', label: 'Impressos médicos', aliases: 'documentos pdf passagem importar' },
 ] as const
@@ -1773,6 +1773,7 @@ export function Painel({ setor }: { setor: string }) {
     </div>
   )
 }
+
 
 
 

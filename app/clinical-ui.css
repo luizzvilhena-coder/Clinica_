@@ -265,6 +265,18 @@
  @media(min-width:640px){.p6-prescricao-conteudo .p6-prescricao-acoes{grid-template-columns:repeat(3,minmax(0,1fr))}}
 }
 
-/* Focus accessory stays outside the card and leaves its dimensions unchanged. */
-.p6-limpar-controle-ativo{position:fixed;z-index:12900;min-height:40px;min-width:76px;padding:6px 10px;border:1px solid #2563eb;border-radius:6px;background:#fff;color:#172554;font:600 13px/1.2 sans-serif;box-shadow:0 2px 8px #0002;touch-action:manipulation}
-.p6-limpar-controle-ativo[hidden]{display:none}
+
+/* Right-handed actions on every viewport. Inputs, labels and card geometry stay intact. */
+@layer p6-interface {
+ [data-p6-botoes-direita="linha"]{justify-content:flex-end!important}
+ [data-p6-botoes-direita="linha"].w-fit{margin-inline-start:auto}
+ [data-p6-botoes-direita="bloco"]{display:flex!important;flex-wrap:wrap;justify-content:flex-end!important;gap:.5rem}
+ [data-p6-botoes-direita="misto"]>[data-p6-acao-direita]{order:10;margin-inline-start:0!important}
+ [data-p6-botoes-direita="misto"]>[data-p6-primeira-acao]{margin-inline-start:auto!important}
+ [data-p6-botoes-direita="coluna"]>button[data-p6-acao-direita]{align-self:flex-end!important}
+ [data-p6-botoes-direita="grade"]>[data-p6-acao-direita]{justify-self:end}
+ [data-p6-botoes-direita="conteudo"]{text-align:end}
+ [data-p6-botoes-direita="conteudo"]>:not([data-p6-acao-direita]){text-align:start}
+ [data-p6-botoes-direita]:is([data-p6-botoes-direita="misto"],[data-p6-botoes-direita="linha"],[data-p6-botoes-direita="bloco"])>[data-p6-acao-fechar]{order:100}
+ button[data-p6-fechar-direita="true"]{left:auto!important;right:.5rem!important}
+}

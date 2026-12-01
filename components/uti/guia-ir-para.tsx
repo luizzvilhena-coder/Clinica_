@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import type { LeitoState } from '@/lib/uti'
 const TOPICOS = [
-  ['1','Identificação'],['saps3','SAPS 3'],['18','Evolução clínica'],['2','Suporte de O₂ e ventilatório'],['3','Sedação e avaliação neurológica'],['4','Drogas vasoativas'],['5','Dispositivos'],['6','Dieta e hidratação'],['7','Controles e sinais vitais'],['8','Laboratório e culturas'],['9','Profilaxias e antibióticos'],['10','Prescrição'],['11','Parecer de especialista'],['17','Exames de imagem'],['12','Problemas ativos'],['13','Pendências'],['14','Condutas'],['15','Plano de cuidado'],['16','Desfecho'],
+  ['1','Identificação'],['saps3','SAPS 3'],['18','Evolução clínica'],['2','Suporte de O₂ e ventilatório'],['3','Sedação e avaliação neurológica'],['4','Drogas vasoativas'],['5','Dispositivos'],['6','Dieta e hidratação'],['7','Controles e sinais vitais'],['8','Laboratório e culturas'],['9','Profilaxias e antibióticos'],['10','Prescrição'],['11','Parecer de especialista'],['17','Exames de imagem'],['12','Problemas ativos'],['13','Pendências'],['14','Condutas'],['15','Metas'],['16','Desfecho'],
 ] as const
 const norm=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
 export function GuiaIrPara({aberta,onFechar,estados,onSelecionar}:{aberta:boolean;onFechar:()=>void;estados:Record<number,LeitoState>;onSelecionar:(numero:number,id:string)=>void}){

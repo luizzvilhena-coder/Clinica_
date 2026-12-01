@@ -1,3 +1,4 @@
+import {BotoesDireitaGlobais} from '@/components/uti/botoes-direita-globais'
 import {RolagemCardsSuave} from '@/components/uti/rolagem-cards-suave'
 import {headers} from 'next/headers'
 import {lerAcesso,type ContextoProfissional} from '@/lib/acesso-assinado'
@@ -44,6 +45,7 @@ export default async function RootLayout({
     <html lang="pt-BR" className={`light ${inter.variable}`}>
       <body className="font-sans antialiased">
         <TextoMaiusculoAutomaticoP6 />
+        <BotoesDireitaGlobais/>
         <RolagemCardsSuave/>
         <IdentidadeProfissional inicial={identidade}/>
         {children}

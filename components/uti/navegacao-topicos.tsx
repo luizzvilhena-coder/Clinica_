@@ -52,7 +52,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
         topico('12', 'Problemas ativos', ListChecks),
         topico('13', 'Pendências', ClockAlert),
         topico('14', 'Condutas', ClipboardCheck),
-        topico('15', 'Plano de cuidado', Target),
+        topico('15', 'Metas', Target),
       ],
     },
     ...(premium ? [topico('condutas-especificas', 'Condutas específicas', ClipboardCheck)] : []),
@@ -105,3 +105,4 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
     {itens.map((item, i) => renderizar(item, i % 2 === 0 ? 'azul' : 'branco'))}
   </nav>
 }
+
