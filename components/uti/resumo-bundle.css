@@ -182,3 +182,18 @@ html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-aco
 [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
 [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
 [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+
+/* Portal navigation has the same dimensions in Resumo, Bundle and Evolução.
+   Row order and the selected bed are owned by NavegacaoResumos. */
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]){--p6-altura-acao:56px;--p6-altura-leito:54px}
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-acoes>button{height:var(--p6-altura-acao)!important;min-height:var(--p6-altura-acao)!important;max-height:var(--p6-altura-acao)!important}
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-leitos{grid-template-columns:repeat(var(--p6-total-leitos),minmax(0,1fr))!important;grid-auto-flow:row!important;gap:2px}
+.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-leitos>button{height:var(--p6-altura-leito)!important;min-height:var(--p6-altura-leito)!important;max-height:var(--p6-altura-leito)!important;font-size:20px!important}
+@media(max-width:767px){
+ .p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]){--p6-altura-acao:54px}
+ .p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]) .p6-resumos-leitos>button{font-size:13px!important}
+}
+@media(min-width:768px) and (max-width:1023px){.p6-navegacao-resumos:is([data-area="resumo"],[data-area="bundle"],[data-area="evolucao"]){--p6-altura-acao:64px}}
+/* Short editors fit their content; constrain the zoomed panel itself so long
+   forms scroll inside it, leaving Save and Close visible. */
+[data-p6-janela-clinica][data-p6-janela-resumo="true"]>.p6-editor-card-painel[data-p6-editor-topico]{max-height:calc((100dvh - var(--p6-janela-topo,4px) - 4px) / var(--p6-janela-escala,1));overflow:hidden}

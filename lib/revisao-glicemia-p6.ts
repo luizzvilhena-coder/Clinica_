@@ -4,7 +4,7 @@ export type PerfilGlicemiaP6='hiper'|'eu'|'hipo'|''
 export type ExtremoGlicemiaP6={data?:string;hora?:string;momento?:string;registradoEm?:string}
 export type EstabilidadeGlicemiaP6='Estável'|'Instável'|''
 export type AvaliacaoGlicemiaP6={fatores:string;justificativa:string;estabilidade?:EstabilidadeGlicemiaP6;estabilidadeEm?:string}
-export type RevisaoGlicemiaP6={perfil?:PerfilGlicemiaP6;perfilEm?:string;extremos?:{min?:ExtremoGlicemiaP6;max?:ExtremoGlicemiaP6};persistencia?:'Sim'|'Não'|'Não avaliado';afericoes?:AfericaoGlicemiaP6[];afericoesSuprimidas?:string[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,AvaliacaoGlicemiaP6>}
+export type RevisaoGlicemiaP6={ajusteNph?:{manha:string;noite:string};perfil?:PerfilGlicemiaP6;perfilEm?:string;extremos?:{min?:ExtremoGlicemiaP6;max?:ExtremoGlicemiaP6};persistencia?:'Sim'|'Não'|'Não avaliado';afericoes?:AfericaoGlicemiaP6[];afericoesSuprimidas?:string[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,AvaliacaoGlicemiaP6>}
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
 const n=(v:unknown)=>String(v??'').trim()?Number(String(v).replace(',','.')):NaN
 export const glicemiaNumeroP6=(v:unknown)=>Number.isInteger(n(v))&&n(v)>0&&n(v)<=1000
@@ -16,8 +16,9 @@ export function resumoIntegradoGlicemiaP6(s:LeitoState,agora=Date.now()){
  for(const snap of s.p6ControlesHistorico||[])for(const [i,a] of (snap.glicemiaAfericoes||[]).entries())if(a.hora&&!suprimidas.has(snap.data+'T'+a.hora))atuais.push({id:'foto-'+snap.id+'-'+i,valor:a.valor,data:snap.data,hora:a.hora})
  const faixaExt=s.glicemiaRevisaoP6?.extremos
  for(const k of ['min','max'] as const){const ext=faixaExt?.[k],valor=n(k==='min'?s.glicemiaMin:s.glicemiaMax);if(ext?.data&&ext.hora&&!suprimidas.has(ext.data+'T'+ext.hora)&&glicemiaNumeroP6(valor))atuais.push({id:'extremo-'+k,valor,data:ext.data,hora:ext.hora,momento:ext.momento})}
- const byTime=new Map<string,AfericaoGlicemiaP6>();const conflito=new Set<string>()
- for(const a of atuais){const t=instanteGlicemiaP6(a.data,a.hora);if(!glicemiaNumeroP6(a.valor)||!Number.isFinite(t)||t>agora||agora-t>86400000)continue;const k=a.data+'T'+a.hora,ant=byTime.get(k);if(ant&&ant.valor!==a.valor)conflito.add(k);if(!ant||a.momento)byTime.set(k,a)}
+ const byTime=new Map<string,AfericaoGlicemiaP6>(),registrados=new Map<string,AfericaoGlicemiaP6>();const conflito=new Set<string>()
+ for(const a of atuais){const t=instanteGlicemiaP6(a.data,a.hora);if(!glicemiaNumeroP6(a.valor)||!Number.isFinite(t)||t>agora||agora-t>86400000)continue;const k=a.data+'T'+a.hora,ant=byTime.get(k),registro=k+':'+a.valor;if(!registrados.has(registro)||a.momento)registrados.set(registro,a);if(ant&&ant.valor!==a.valor)conflito.add(k);if(!ant||a.momento)byTime.set(k,a)}
+ const registros=[...registrados.values()].sort((a,b)=>instanteGlicemiaP6(a.data,a.hora)-instanteGlicemiaP6(b.data,b.hora))
  const leituras=[...byTime.entries()].filter(([k])=>!conflito.has(k)).map(([,a])=>a).sort((a,b)=>instanteGlicemiaP6(a.data,a.hora)-instanteGlicemiaP6(b.data,b.hora))
  const faixa=s.glicemiaRevisaoP6?.faixa,idade=agora-Date.parse(faixa?.confirmadoEm||'')
  const confirmada=faixa&&idade>=0&&idade<=86400000&&String(s.glicemiaMin||'')===String(faixa.min)&&String(s.glicemiaMax||'')===String(faixa.max)&&glicemiaNumeroP6(faixa.min)&&glicemiaNumeroP6(faixa.max)&&faixa.min<=faixa.max?faixa:undefined
@@ -29,7 +30,7 @@ export function resumoIntegradoGlicemiaP6(s:LeitoState,agora=Date.now()){
  const rev=s.glicemiaRevisaoP6,idadePerfil=agora-Date.parse(rev?.perfilEm||'')
  const relatada=rev?.perfil==='hiper'&&rev.persistencia==='Sim'&&idadePerfil>=0&&idadePerfil<=86400000
  const persistente=!!(altas>=2||confirmada?.persistente==='Sim'&&confirmada.max>=180||relatada)
- return {min:valores.length?Math.min(...valores):null,max:valores.length?Math.max(...valores):null,ultima:leituras.at(-1)||null,leituras,altas,consecutivas,persistente,confirmada,conflitos:conflito.size}
+ return {min:valores.length?Math.min(...valores):null,max:valores.length?Math.max(...valores):null,ultima:leituras.at(-1)||null,leituras,registros,altas,consecutivas,persistente,confirmada,conflitos:conflito.size}
 }
 const insulina=/\b(?:INSULINA|NPH|GLARGINA|DEGLUDECA|DETEMIR|LISPRO|ASPART[EA]?|GLULISINA|HUMULIN|NOVOLIN|LANTUS|TOUJEO|TRESIBA|HUMALOG|NOVORAPID|APIDRA|FIASP)\b/
 export function insulinasPrescritasP6(s:LeitoState){
