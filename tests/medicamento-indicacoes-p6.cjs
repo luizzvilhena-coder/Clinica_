@@ -1,0 +1,18 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript')
+const deps={somenteNomeAntibioticoP6:v=>/^tazocim$/i.test(v)?'Piperacilina/Tazobactam':null}
+const m={};new Function('exports','require',ts.transpileModule(fs.readFileSync('lib/medicamento-indicacoes-p6.ts','utf8'),{compilerOptions:{module:1,target:99}}).outputText)(m,()=>deps)
+const eq=m.mesmaMedicacaoIndicacaoP6
+assert.ok(eq('FUROSEMIDA 20 MG/2 ML','Furosemida — somente congestão com possibilidade de resposta'))
+assert.ok(eq('Furosemida 40 mg VO','Furosemida'))
+assert.ok(eq('NORA 4 MG/4 ML','Noradrenalina — primeira linha no choque séptico'))
+assert.ok(eq('Tazocim 4,5 g','Piperacilina/tazobactam'))
+assert.ok(eq('Cefepime 2 g','Cefepima'))
+assert.ok(eq('Vancomicina 500 mg','Vancomicina enteral'))
+assert.ok(eq('Gluconato de cálcio','Gluconato de cálcio 10% — alteração ECG'))
+assert.ok(!eq('Insulina NPH','Insulina regular'))
+assert.ok(!eq('Insulina regular','Insulina regular + glicose'))
+assert.ok(!eq('Anfotericina B','Anfotericina B lipossomal'))
+assert.ok(!eq('Cloreto de sódio 0,9%','Cloreto de sódio 3%'))
+assert.ok(!eq('Amoxicilina 500 mg + clavulanato 125 mg','Amoxicilina'))
+assert.ok(!eq('','Furosemida'))
+console.log('OK: matching by active ingredient; no ambiguous combination matching.')
