@@ -4,17 +4,18 @@ export type PerfilGlicemiaP6='hiper'|'eu'|'hipo'|''
 export type ExtremoGlicemiaP6={data?:string;hora?:string;momento?:string;registradoEm?:string}
 export type EstabilidadeGlicemiaP6='Estável'|'Instável'|''
 export type AvaliacaoGlicemiaP6={fatores:string;justificativa:string;estabilidade?:EstabilidadeGlicemiaP6;estabilidadeEm?:string}
-export type RevisaoGlicemiaP6={perfil?:PerfilGlicemiaP6;perfilEm?:string;extremos?:{min?:ExtremoGlicemiaP6;max?:ExtremoGlicemiaP6};persistencia?:'Sim'|'Não'|'Não avaliado';afericoes?:AfericaoGlicemiaP6[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,AvaliacaoGlicemiaP6>}
+export type RevisaoGlicemiaP6={perfil?:PerfilGlicemiaP6;perfilEm?:string;extremos?:{min?:ExtremoGlicemiaP6;max?:ExtremoGlicemiaP6};persistencia?:'Sim'|'Não'|'Não avaliado';afericoes?:AfericaoGlicemiaP6[];afericoesSuprimidas?:string[];faixa?:{min:number;max:number;confirmadoEm:string;persistente:'Sim'|'Não'|'Não avaliado'};avaliacoes?:Record<string,AvaliacaoGlicemiaP6>}
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
 const n=(v:unknown)=>String(v??'').trim()?Number(String(v).replace(',','.')):NaN
 export const glicemiaNumeroP6=(v:unknown)=>Number.isInteger(n(v))&&n(v)>0&&n(v)<=1000
 export function horarioGlicemiaP6(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T')}
 export function instanteGlicemiaP6(data:string,hora:string){return /^\d{4}-\d{2}-\d{2}$/.test(data)&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora)?Date.parse(data+'T'+hora+':00-03:00'):NaN}
 export function resumoIntegradoGlicemiaP6(s:LeitoState,agora=Date.now()){
+ const suprimidas=new Set(s.glicemiaRevisaoP6?.afericoesSuprimidas||[])
  const atuais: AfericaoGlicemiaP6[]=[...(s.glicemiaRevisaoP6?.afericoes||[])]
- for(const snap of s.p6ControlesHistorico||[])for(const [i,a] of (snap.glicemiaAfericoes||[]).entries())if(a.hora)atuais.push({id:'foto-'+snap.id+'-'+i,valor:a.valor,data:snap.data,hora:a.hora})
+ for(const snap of s.p6ControlesHistorico||[])for(const [i,a] of (snap.glicemiaAfericoes||[]).entries())if(a.hora&&!suprimidas.has(snap.data+'T'+a.hora))atuais.push({id:'foto-'+snap.id+'-'+i,valor:a.valor,data:snap.data,hora:a.hora})
  const faixaExt=s.glicemiaRevisaoP6?.extremos
- for(const k of ['min','max'] as const){const ext=faixaExt?.[k],valor=n(k==='min'?s.glicemiaMin:s.glicemiaMax);if(ext?.data&&ext.hora&&glicemiaNumeroP6(valor))atuais.push({id:'extremo-'+k,valor,data:ext.data,hora:ext.hora,momento:ext.momento})}
+ for(const k of ['min','max'] as const){const ext=faixaExt?.[k],valor=n(k==='min'?s.glicemiaMin:s.glicemiaMax);if(ext?.data&&ext.hora&&!suprimidas.has(ext.data+'T'+ext.hora)&&glicemiaNumeroP6(valor))atuais.push({id:'extremo-'+k,valor,data:ext.data,hora:ext.hora,momento:ext.momento})}
  const byTime=new Map<string,AfericaoGlicemiaP6>();const conflito=new Set<string>()
  for(const a of atuais){const t=instanteGlicemiaP6(a.data,a.hora);if(!glicemiaNumeroP6(a.valor)||!Number.isFinite(t)||t>agora||agora-t>86400000)continue;const k=a.data+'T'+a.hora,ant=byTime.get(k);if(ant&&ant.valor!==a.valor)conflito.add(k);if(!ant||a.momento)byTime.set(k,a)}
  const leituras=[...byTime.entries()].filter(([k])=>!conflito.has(k)).map(([,a])=>a).sort((a,b)=>instanteGlicemiaP6(a.data,a.hora)-instanteGlicemiaP6(b.data,b.hora))
@@ -102,4 +103,24 @@ export function sugerirAjusteNphP6(leituras:AfericaoGlicemiaP6[],manha:string,no
  else return falha(jejum>=180&&jantar<180?'Predomínio de hiperglicemia em jejum: avaliar NPH noturna, glicemia de madrugada e cobertura do jantar; sem aumento global automático.':jantar>=180&&jejum<180?'Predomínio vespertino: avaliar NPH matinal e cobertura do almoço; sem aumento global automático.':'Padrão misto: individualizar o componente responsável; não aplicar um percentual global.')
  const arredondar=(dose:number)=>Math.round(dose*(1+percentual/100)*10)/10
  return {motivo:'Jejum '+jejum+' / pré-jantar '+jantar+' mg/dL',percentual,manha:arredondar(m),noite:arredondar(v)}
+}
+
+
+/** Replace a confirmed reading by its original timestamp, without mutating archived photo snapshots.
+ * Suppression applies only to legacy readings; the corrected manual reading remains visible.
+ */
+export function corrigirAfericoesGlicemiaP6(s:LeitoState,novas:AfericaoGlicemiaP6[],retirar:string[]=[],agora=Date.now()):LeitoState{
+ const rev=s.glicemiaRevisaoP6||{}
+ const chave=(a:AfericaoGlicemiaP6)=>a.data+'T'+a.hora
+ const alteradas=new Set([...retirar,...novas.map(chave)])
+ if(novas.some(a=>!glicemiaNumeroP6(a.valor)||!Number.isFinite(instanteGlicemiaP6(a.data,a.hora))||instanteGlicemiaP6(a.data,a.hora)>agora)||new Set(novas.map(chave)).size!==novas.length)return s
+ const anteriores=rev.afericoes||[]
+ const legadas=resumoIntegradoGlicemiaP6(s,agora).leituras.filter(a=>a.id.startsWith('extremo-')&&!anteriores.some(x=>chave(x)===chave(a)))
+ const afericoes=[...anteriores,...legadas].filter(a=>!alteradas.has(chave(a))).concat(novas)
+ const suprimidas=[...new Set([...(rev.afericoesSuprimidas||[]),...alteradas])]
+ // Editing/deleting a value invalidates prior manual confirmation of persistence.
+ const corrigiu=retirar.length>0
+ const base:LeitoState={...s,glicemiaRevisaoP6:{...rev,afericoes,afericoesSuprimidas:suprimidas,extremos:undefined,faixa:undefined,...(corrigiu?{persistencia:'Não avaliado' as const}:{})}}
+ const r=resumoIntegradoGlicemiaP6(base,agora)
+ return {...base,glicemiaMin:r.min===null?'':String(r.min),glicemiaMax:r.max===null?'':String(r.max),glicemiaValor:r.ultima?String(r.ultima.valor):''}
 }

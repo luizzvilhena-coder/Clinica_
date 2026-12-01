@@ -177,3 +177,8 @@ html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-aco
 /* Mobile full evolution shortcut and close in the former 80/20 arrangement. */
 .p6-navegacao-resumos .p6-resumos-evolucao-largura-total[data-quantidade="2"]{grid-template-columns:minmax(0,4fr) minmax(0,1fr)!important}
 .p6-navegacao-resumos .p6-resumos-evolucao-largura-total>button.p6-resumos-fechar-mobile{background:var(--card,#fff);color:var(--primary,#2563eb);font-weight:800;touch-action:manipulation}
+
+/* Summary Editar windows fit the content on every device; only long content scrolls. */
+[data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
+[data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
+[data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}

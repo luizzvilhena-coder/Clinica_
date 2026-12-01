@@ -4,36 +4,44 @@ import {volumeGlicose} from '@/lib/bundle-uti'
 import type {SectionProps} from './types'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {FotoSinaisVitaisResumo} from './foto-sinais-vitais-resumo'
-import {avaliarGlicemiaP6,fluxoGlicemiaP6,estabilidadeGlicemiaP6,sugerirAjusteNphP6,glicemiaNumeroP6,horarioGlicemiaP6,instanteGlicemiaP6,insulinasPrescritasP6,resumoIntegradoGlicemiaP6,type AfericaoGlicemiaP6,type PerfilGlicemiaP6,type RevisaoGlicemiaP6,type AvaliacaoGlicemiaP6,type EstabilidadeGlicemiaP6} from '@/lib/revisao-glicemia-p6'
+import {corrigirAfericoesGlicemiaP6,avaliarGlicemiaP6,fluxoGlicemiaP6,estabilidadeGlicemiaP6,sugerirAjusteNphP6,glicemiaNumeroP6,horarioGlicemiaP6,instanteGlicemiaP6,insulinasPrescritasP6,resumoIntegradoGlicemiaP6,type AfericaoGlicemiaP6,type PerfilGlicemiaP6,type RevisaoGlicemiaP6,type AvaliacaoGlicemiaP6,type EstabilidadeGlicemiaP6} from '@/lib/revisao-glicemia-p6'
 type Props=Pick<SectionProps,'s'|'update'|'setor'|'numero'>
 const inp='block w-full min-w-0 rounded border bg-background p-1.5 text-xs'
 const bot='rounded border px-2 py-1.5 font-semibold'
 const momentos=['Jejum','Pré-almoço','Pré-jantar','Ao deitar','Madrugada','Pós-prandial','Outros']
 type Linha={valor:string;data:string;hora:string;momento:string}
 const vazia=():Linha=>{const [data]=horarioGlicemiaP6().split('T');return {valor:'',data,hora:'',momento:''}}
-function Afericoes({s,update,setor='UTI',numero=0}:Props){
- const [linhas,setLinhas]=useState<Linha[]>([vazia()]),[erro,setErro]=useState(''),[aviso,setAviso]=useState('')
+function Afericoes({s,update,setor='UTI',numero=0,mostrarMomento=false}:Props&{mostrarMomento?:boolean}){
+ const [linhas,setLinhas]=useState<Linha[]>([]),[editando,setEditando]=useState<AfericaoGlicemiaP6|null>(null),[excluir,setExcluir]=useState<string|null>(null),[erro,setErro]=useState('')
  const identidade=identidadeCondutas(numero,setor,s)
- useEffect(()=>{setLinhas([vazia()]);setErro('');setAviso('')},[identidade])
+ useEffect(()=>{setLinhas([]);setEditando(null);setExcluir(null);setErro('')},[identidade])
  const r=resumoIntegradoGlicemiaP6(s)
+ const chave=(a:{data:string;hora:string})=>a.data+'T'+a.hora
  const editar=(i:number,p:Partial<Linha>)=>setLinhas(v=>v.map((x,j)=>i===j?{...x,...p}:x))
+ const limpar=()=>{setLinhas([]);setEditando(null);setExcluir(null);setErro('')}
  const gravar=()=>{
-  const preenchidas=linhas.filter(l=>l.valor.trim())
-  if(!preenchidas.length||preenchidas.some(l=>!glicemiaNumeroP6(l.valor)||!Number.isFinite(instanteGlicemiaP6(l.data,l.hora))||instanteGlicemiaP6(l.data,l.hora)>Date.now())){setErro('Confira valor, data e horário de todas as aferições.');return}
-  const novas=preenchidas.map(l=>({...l,valor:Number(l.valor),id:crypto.randomUUID()}))
-  const chaves=new Set(novas.map(l=>l.data+'T'+l.hora))
-  if(chaves.size!==novas.length||novas.some(l=>r.leituras.some(a=>a.data===l.data&&a.hora===l.hora&&a.valor!==l.valor))){setErro('Há valores diferentes para o mesmo horário. Confira os registros antes de salvar.');return}
-  update(st=>{if(identidadeCondutas(numero,setor,st)!==identidade)return st;const anteriores=st.glicemiaRevisaoP6?.afericoes||[];const legadas=resumoIntegradoGlicemiaP6(st).leituras.filter(a=>a.id.startsWith('extremo-'));const afericoes=[...anteriores,...legadas.filter(a=>!anteriores.some(x=>x.data===a.data&&x.hora===a.hora))].filter(a=>!chaves.has(a.data+'T'+a.hora)).concat(novas).slice(-500);const base={...st,glicemiaRevisaoP6:{...st.glicemiaRevisaoP6,afericoes,extremos:undefined,faixa:undefined}};const r=resumoIntegradoGlicemiaP6(base);return {...base,glicemiaMin:r.min===null?'':String(r.min),glicemiaMax:r.max===null?'':String(r.max),glicemiaValor:r.ultima?String(r.ultima.valor):''}})
-  setLinhas([vazia()]);setErro('');setAviso('Aferições registradas no prontuário.')
+  if(!linhas.length||linhas.some(l=>!glicemiaNumeroP6(l.valor)||!Number.isFinite(instanteGlicemiaP6(l.data,l.hora))||instanteGlicemiaP6(l.data,l.hora)>Date.now())){setErro('Confira valor, data e horário das aferições.');return}
+  const novas=linhas.map(l=>({...l,valor:Number(l.valor),id:crypto.randomUUID()}))
+  const chaves=new Set(novas.map(chave)),original=editando?chave(editando):null
+  if(chaves.size!==novas.length||novas.some(l=>r.leituras.some(a=>chave(a)===chave(l)&&chave(a)!==original))){setErro('Já existe uma aferição nesse horário. Use Editar.');return}
+  update(st=>{
+   if(identidadeCondutas(numero,setor,st)!==identidade)return st
+   const atuais=resumoIntegradoGlicemiaP6(st).leituras
+   if(editando&&!atuais.some(a=>chave(a)===original&&a.valor===editando.valor))return st
+   if(novas.some(l=>atuais.some(a=>chave(a)===chave(l)&&chave(a)!==original)))return st
+   return corrigirAfericoesGlicemiaP6(st,novas,original?[original]:[])
+  });limpar()
  }
-
+ const remover=(a:AfericaoGlicemiaP6)=>{
+  update(st=>identidadeCondutas(numero,setor,st)===identidade&&resumoIntegradoGlicemiaP6(st).leituras.some(x=>chave(x)===chave(a)&&x.valor===a.valor)?corrigirAfericoesGlicemiaP6(st,[],[chave(a)]):st)
+  if(editando&&chave(editando)===chave(a))limpar();else setExcluir(null)
+ }
  return <div className="space-y-2 text-xs">
-  {r.leituras.length>0&&<div className="max-h-32 overflow-y-auto">{r.leituras.map(a=><div className="flex justify-between border-b py-1" key={a.id}><span>{a.data.split('-').reverse().join('/')} {a.hora} {a.momento||''}</span><b>{a.valor} mg/dL</b></div>)}</div>}
-  {!!r.conflitos&&<p role="alert">Há {r.conflitos} horários com valores divergentes. Confira o prontuário; não serão usados em cálculos.</p>}
-
-  {linhas.map((l,i)=><div key={i} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)] gap-1 rounded border p-1"><label>Glicemia (mg/dL)<input className={inp} type="number" min={1} max={1000} value={l.valor} onChange={e=>editar(i,{valor:e.target.value})}/></label><label>Data<input className={inp} type="date" value={l.data} onChange={e=>editar(i,{data:e.target.value})}/></label><label>Hora<input className={inp} type="time" value={l.hora} onChange={e=>editar(i,{hora:e.target.value})}/></label>{linhas.length>1&&<button type="button" className={bot} onClick={()=>setLinhas(v=>v.filter((_,j)=>i!==j))}>Retirar linha</button>}</div>)}
-  <div className="flex flex-wrap gap-1"><button type="button" className={bot} onClick={()=>setLinhas(v=>[...v,vazia()])}>+ Aferição</button><button type="button" className={bot+' bg-primary text-primary-foreground'} onClick={gravar}>Confirmar aferições</button></div>
-  {erro&&<p role="alert" className="text-red-600">{erro}</p>}{aviso&&<p role="status">{aviso}</p>}
+  {r.leituras.length>0&&<div className="space-y-1">{r.leituras.map(a=><div className="flex flex-wrap items-center gap-1 border-b py-1" key={chave(a)}><span className="flex-1"><b>{a.valor} mg/dL</b> · {a.data.split('-').reverse().join('/')} {a.hora}{a.momento?' · '+a.momento:''}</span>{mostrarMomento&&<select aria-label={'Momento '+a.hora} className="rounded border bg-background p-1" value={a.momento||''} onChange={e=>{const momento=e.target.value;update(st=>identidadeCondutas(numero,setor,st)===identidade?corrigirAfericoesGlicemiaP6(st,[{...a,momento}],[]):st)}}><option value="">Momento</option>{momentos.map(m=><option key={m}>{m}</option>)}</select>}{excluir===chave(a)?<><button type="button" className={bot+' text-red-600'} onClick={()=>remover(a)}>Confirmar exclusão</button><button type="button" className={bot} onClick={()=>setExcluir(null)}>Cancelar</button></>:<><button type="button" className={bot} onClick={()=>{setEditando(a);setLinhas([{valor:String(a.valor),data:a.data,hora:a.hora,momento:a.momento||''}]);setExcluir(null);setErro('')}}>Editar</button><button type="button" className={bot+' text-red-600'} onClick={()=>setExcluir(chave(a))}>Excluir</button></>}</div>)}</div>}
+  {!!r.conflitos&&<p role="alert">Há {r.conflitos} horários com valores divergentes; confira o prontuário antes de calcular.</p>}
+  {linhas.map((l,i)=><div key={i} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)] gap-1 rounded border p-1"><label>Glicemia (mg/dL)<input className={inp} type="number" min={1} max={1000} value={l.valor} onChange={e=>editar(i,{valor:e.target.value})}/></label><label>Data<input className={inp} type="date" value={l.data} onChange={e=>editar(i,{data:e.target.value})}/></label><label>Hora<input className={inp} type="time" value={l.hora} onChange={e=>editar(i,{hora:e.target.value})}/></label>{mostrarMomento&&<label className="col-span-3">Momento<select className={inp} value={l.momento} onChange={e=>editar(i,{momento:e.target.value})}><option value="">Selecionar</option>{momentos.map(m=><option key={m}>{m}</option>)}</select></label>}<button type="button" className={bot+' col-span-3'} onClick={()=>{if(editando)limpar();else setLinhas(v=>v.filter((_,j)=>i!==j))}}>{editando?'Cancelar edição':'Retirar linha'}</button></div>)}
+  <div className="flex flex-wrap gap-1">{!editando&&<button type="button" className={bot} onClick={()=>{setLinhas(v=>[...v,vazia()]);setErro('')}}>+ Aferição</button>}{linhas.length>0&&<><button type="button" className={bot+' bg-primary text-primary-foreground'} onClick={gravar}>{editando?'Salvar edição':'Confirmar aferições'}</button><button type="button" className={bot} onClick={limpar}>Cancelar</button></>}</div>
+  {erro&&<p role="alert" className="text-red-600">{erro}</p>}
  </div>
 }
 export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero,foto}:{hoje:string;foto:ReactNode}&Props){
@@ -45,7 +53,7 @@ export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero,foto}:{ho
  }
  return <div className="space-y-2 text-xs">
   <div className="grid grid-cols-2 items-start gap-2"><div>{foto}</div><label className="font-semibold">Perfil glicêmico<select aria-label="Perfil glicêmico" className={inp} value={perfil} onChange={e=>selecionar(e.target.value as PerfilGlicemiaP6)}><option value="">Selecionar</option><option value="hiper">Hiperglicêmico</option><option value="eu">Euglicêmico</option><option value="hipo">Hipoglicêmico</option></select></label></div>
-  <Afericoes s={s} update={update} setor={setor} numero={numero}/>
+  <details className="rounded border p-1.5"><summary className="cursor-pointer font-semibold">Adicionar / editar aferições{r.leituras.length?' · '+r.leituras.length:''}</summary><div className="mt-1"><Afericoes s={s} update={update} setor={setor} numero={numero}/></div></details>
   {perfil==='hiper'&&<div className="flex items-center justify-between gap-1"><p className="min-w-0 flex-1 font-semibold">Duas ou mais glicemias ≥180 mg/dL nas últimas 24h?</p><div className="flex shrink-0 flex-nowrap items-center gap-0.5 whitespace-nowrap">{(['Sim','Não','Não avaliado'] as const).map(v=><button type="button" key={v} aria-pressed={persistente===v} className={'rounded border px-1 py-1.5 text-[10px] font-semibold'+(persistente===v?' bg-primary text-primary-foreground':'')} onClick={()=>alterar({}, {persistencia:v,perfilEm:new Date().toISOString()})}>{v}</button>)}</div></div>}
   {r.min!==null&&r.min<70&&<p role="alert" className="font-semibold text-red-600">Hipoglicemia registrada — prioridade na revisão.</p>}
  </div>
@@ -83,11 +91,11 @@ export function RevisaoGlicemiaIntegrada({s,update,setor='UTI',numero=0,hoje,tur
   {fluxo==='hiper'&&seletorEstabilidade}
   {fluxo==='eu'&&ajustarEu&&seletorEstabilidade}
   {fluxo==='eu'&&<><p>{ins.length?'Se valores na meta e esquema estável, manter; se risco de hipoglicemia, ingestão reduzida ou valores abaixo da meta, avaliar redução.':'Sem insulinoterapia identificada; não iniciar somente por glicemias adequadas.'}</p>{ins.length>0&&<button type="button" className={bot} onClick={()=>setAjustarEu(v=>!v)}>{ajustarEu?'Fechar revisão de ajuste':'Avaliar necessidade de ajuste'}</button>}</>}
-  {fluxo==='conferir'&&<details open><summary>Conferir aferições</summary><Afericoes s={s} update={update} setor={setor} numero={numero}/></details>}
+  {fluxo==='conferir'&&<details><summary>Conferir aferições</summary><Afericoes s={s} update={update} setor={setor} numero={numero}/></details>}
   {mostrarSC&&<>
   {fluxo==='hiper'&&!r.persistente&&<p>{ins.length?'Confira NPH/basal, cobertura prandial e dieta; uma elevação isolada não basta para aumentar a basal.':'Sem insulina prescrita: avaliar necessidade de correção conforme protocolo local; não iniciar basal apenas por uma medida isolada.'}</p>}
   {padrao&&<p><b>Componente a considerar:</b> {padrao.includes('Jejum')?'Basal noturna (jejum elevado). ':''}{padrao.includes('Pré-almoço')?'Cobertura do café da manhã. ':''}{padrao.includes('Pré-jantar')?'NPH matinal/cobertura do almoço, conforme esquema. ':''}{padrao.includes('Ao deitar')?'Cobertura do jantar. ':''}{padrao.includes('Madrugada')?'Conferir basal noturna e risco de hipoglicemia. ':''}Confirme padrão repetido, horário da insulina e dieta antes de alterar a dose.</p>}
-  <div className="space-y-1">{r.leituras.map(a=><div className="flex flex-wrap items-center justify-between gap-1 border-b py-1" key={a.id}><b>{a.valor} mg/dL</b><span>{a.data.split('-').reverse().join('/')} {a.hora}</span><select aria-label={'Momento da glicemia '+a.hora} className="rounded border bg-background p-1" value={a.momento||''} onChange={e=>{const momento=e.target.value;update(st=>({...st,glicemiaRevisaoP6:{...st.glicemiaRevisaoP6,afericoes:[...(st.glicemiaRevisaoP6?.afericoes||[]).filter(x=>x.data!==a.data||x.hora!==a.hora),{...a,id:crypto.randomUUID(),momento}]}}))}}><option value="">Momento</option>{momentos.map(m=><option key={m}>{m}</option>)}</select></div>)}</div>{r.leituras.length<2&&<p>Acrescente as aferições necessárias em Controles e sinais vitais.</p>}
+  <details className="rounded border p-1.5"><summary className="cursor-pointer font-semibold">Adicionar / editar glicemias e horários{r.leituras.length?' · '+r.leituras.length:''}</summary><div className="mt-1"><Afericoes s={s} update={update} setor={setor} numero={numero} mostrarMomento/></div></details>
   <label>Fatores corrigíveis: dieta, aporte de glicose, horários, corticoides e interrupções<select className={inp} value={reg?.fatores||''} onChange={e=>{patch({fatores:e.target.value})}}><option value="">Selecionar</option>{['Ajustes realizados','Sem ajustes necessários','Impossível ajustar','Ajustes pendentes'].map(x=><option key={x}>{x}</option>)}</select></label>
   {reg?.fatores==='Impossível ajustar'&&<label>Justificativa<input className={inp} value={reg.justificativa} onChange={e=>patch({justificativa:e.target.value})}/></label>}
   {!fatoresOk&&<p>Registre a revisão dos fatores antes do cálculo eletivo. Não atrasar tratamento urgente.</p>}
