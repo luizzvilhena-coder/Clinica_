@@ -3,3 +3,5 @@ const sim=renderToStaticMarkup(React.createElement(YesNo,{label:'Hemodiálise',v
 const outro=renderToStaticMarkup(React.createElement(Segmented,{label:'Outra escolha',value:'A',onChange:()=>{},options:[{value:'A',label:'Primeiro'},{value:'B',label:'Segundo'}]}));assert.ok(!outro.includes('p6-simnao'));assert.ok(!fs.readFileSync('app/layout.tsx','utf8').includes('BotoesDireitaGlobais'));assert.ok(!fs.readFileSync('app/clinical-ui.css','utf8').includes('data-p6-botoes-direita'));
 const html=renderToStaticMarkup(React.createElement(ProtocolosMacedo,{s:createLeito(),update:()=>{},profissional:'TESTE'}));assert.ok(!html.includes('Fonte:'));assert.ok(!html.includes('text-[10px] text-muted-foreground'));
 console.log('OK: alinhamento restrito a Sim/Não, regra global retirada e lista de protocolos sem referências junto ao nome.');
+
+const evac=renderToStaticMarkup(React.createElement(Segmented,{label:'Evacuações',value:'',onChange:()=>{},options:[{value:'',label:'—'},{value:'sim',label:'Sim'},{value:'nao',label:'Não'}]}));assert.ok(!evac.includes('—'));assert.ok(evac.indexOf('>Não</button>')<evac.indexOf('>Sim</button>'));assert.ok(evac.includes('p6-simnao'));

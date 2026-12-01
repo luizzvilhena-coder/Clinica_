@@ -65,7 +65,7 @@ export function previaSuporteVentilatorio(s:LeitoState){
  return [via,'VM',s.vmModo,...atuais,s.vmSincronico||s.vmAssincronico?textoSincroniaVm(sincroniaAtualVm(s)):'',s.vmParams?.trim()].filter(Boolean).join(' · ')
 }
 
-export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?: boolean }) {
+export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false }: { s: LeitoState; compacto?: boolean;onEditar?:()=>void;somenteLeitura?:boolean }) {
   const oxigenio=previaSuporteVentilatorio(s)
   const drogas=previasDvaComDose(s)
   const sedativos=previasSedoComDose(s)
@@ -94,7 +94,7 @@ export function ResumoSuportes({ s, compacto=false }: { s: LeitoState; compacto?
     ['Cateteres e dispositivos', dispositivos.join(' · ')],
   ]
   return <section aria-label="Suportes intensivos" className={compacto?'p6-resumo-card p6-suportes-intensivos rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4':'p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2'}>
-    {compacto?<b className="mb-1 block text-[10px] lg:text-sm uppercase text-primary">Suportes intensivos</b>:<h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>}
+    {onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar}>Editar</button>}{compacto?<b className="mb-1 block text-[10px] lg:text-sm uppercase text-primary">Suportes intensivos</b>:<h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>}
     <dl className="grid min-w-0 grid-cols-2 gap-1.5">
       {itens.map(([rotulo, valor]) => <div key={rotulo} className="min-w-0 rounded border px-2 py-1">
         <dt className="p6-suporte-rotulo text-sm font-extrabold leading-snug">{rotulo}</dt>

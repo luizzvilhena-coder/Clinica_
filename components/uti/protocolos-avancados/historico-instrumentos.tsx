@@ -35,8 +35,8 @@ export function SalvarInstrumento({registro,resultado,entradas,valido}:{registro
   }catch{setAviso('Confirmação no banco pendente. Use Salvar prontuário para tentar novamente.')}
   finally{setSalvando(false)}
  }
- return <section className="space-y-2 rounded-md border border-primary/30 p-2">
-  <button type="button" disabled={!ctx||!valido||salvando||ctx.somenteLeitura} onClick={()=>void salvar()} className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">{salvando?'Salvando…':'Salvar resultado no paciente'}</button>
+ return <section className="p6-instrumento-salvar space-y-2 rounded-md border border-primary/30 p-2">
+  <button type="button" disabled={!ctx||!valido||salvando||ctx.somenteLeitura} onClick={()=>void salvar()} className="ml-auto block w-fit rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">{salvando?'Salvando…':'Salvar resultado no paciente'}</button>
   {aviso&&<p role="status">{aviso}</p>}
   {registro.historico.slice().reverse().map(item=><article key={item.id} className="rounded border bg-muted/20 p-2"><strong>Realizado em {data(item.realizadoEm)} · registro salvo</strong><p className="whitespace-pre-wrap">{item.resultado}</p></article>)}
  </section>

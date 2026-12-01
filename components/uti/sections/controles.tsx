@@ -141,7 +141,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           label="Evacuações"
           pending={!s.confirmacoes?.evac}
           value={s.evac}
-          onChange={(evac) => set({ evac,confirmacoes:{...s.confirmacoes,evac:true}} as any)}
+          onChange={(evac) => set({ evac,confirmacoes:{...s.confirmacoes,evac:!!evac}} as any)}
           options={[
             { value: '', label: '—' },
             { value: 'sim', label: 'Sim' },
@@ -149,7 +149,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           ]}
         />
         {s.evac === 'sim' && (
-          <SubBox>
+          <SubBox className="p6-evacuacao-linha">
             <Field label="Aspecto">
               <SelectInput
                 value={s.evacAspecto}
@@ -163,7 +163,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </SubBox>
         )}
         {s.evac === 'nao' && (
-          <SubBox>
+          <SubBox className="p6-evacuacao-linha p6-evacuacao-sem">
             <Field label="Último registro">
               <TextInput type="date" value={s.evacUltima} onChange={(evacUltima) => set({ evacUltima })} />
             </Field>
@@ -174,6 +174,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
     </Section>
   )
 }
+
 
 
 
