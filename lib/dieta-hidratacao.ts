@@ -71,3 +71,8 @@ export function atualizarDietaHidratacao(s:LeitoState,v:Partial<LeitoState>):Lei
  n.prescEditados=Object.fromEntries(Object.entries(n.prescEditados||{}).filter(([k])=>!(dieta&&/^Dieta\b/i.test(k))&&!(hidro&&/^Hidrata[çc][aã]o\b/i.test(k))))
  return n
 }
+
+/** Compact display only; original prescription text and details stay intact. */
+export function textoDietaCompacto(texto:string){
+ return texto.replace(/\s*[—–]\s*/g,' ').replace(/^(Dieta\s*:?\s*)(?:via\s+)?oral\b/i,'$1Via oral').replace(/[ \t]+/g,' ').trim()
+}

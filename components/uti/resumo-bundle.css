@@ -276,3 +276,11 @@ button.p6-editar-prescricao-lateral,.p6-instrumento-salvar>button{display:flex!i
  .p6-resumo-popup .p6-sinais-resumo:has([data-sinal="du"]):has([data-sinal="bh"])>:is([data-sinal="du"],[data-sinal="bh"]){grid-column:auto;grid-template-columns:2em minmax(0,1fr)}
 }
 @media(max-width:767px){.p6-resumo-sinais-cabecalho{display:contents}}
+
+@media(min-width:768px){
+ .p6-resumo-popup .p6-resumo-coluna .p6-resumo-laboratorio-card{padding-top:.15rem!important}
+}
+.p6-resumo-popup .p6-resumo-laboratorio-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:.25rem}
+.p6-resumo-popup .p6-resumo-laboratorio-topo>.p6-laboratorio-cabecalho{min-width:0;flex:1;margin:0;padding:0}
+.p6-resumo-popup .p6-resumo-laboratorio-topo>.p6-resumo-editar{float:none;flex:none;margin-top:0}
+

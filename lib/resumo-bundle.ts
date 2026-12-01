@@ -3,7 +3,7 @@ import {SEDATIVOS, nomeProfilaxiaAtual, type LeitoState} from './uti'
 import {previasBundleUti,dispositivosLegadosBundle,resumoGlicemia,dorSedacaoNaoAplicavel,treNaoAplicavel,camIcuNaoAvaliavel} from './bundle-uti'
 import {alvosNutricionais,avaliarOfertas,lerOfertas,dietaZeroExclusiva} from './avaliacao-nutricional'
 import {totalOutrasCalorias} from './outras-calorias'
-import {linhasDietaHidratacao,aporteGlicemico,decimalAporte} from './dieta-hidratacao'
+import {textoDietaCompacto,linhasDietaHidratacao,aporteGlicemico,decimalAporte} from './dieta-hidratacao'
 import {glicosePorPeso} from './metas-nutricionais'
 import {dadosFluidosComProntuario,dadosParaCalculoFluidos,aplicarPerdasInsensiveis,calcularRevisaoFluidos,orientacoesPreviaFluidos} from './revisao-fluidos'
 import {emVentilacaoMecanica,sincroniaAtualVm,textoSincroniaVm,CAMPOS_PARAMETROS_VM} from './revisao-ventilatoria'
@@ -16,7 +16,7 @@ const fmt=decimalAporte
 export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]{
  const p=s.bundleUtiP6?.plantoes?.[chave],d=p?.dados||{},x=s.p6Integracoes||{},prev=previasBundleUti(s,chave)
  const seccao=(id:string,titulo:string,atual:(string|false|null|undefined)[],revisao:(string|false|null|undefined)[]):SecaoResumoBundle=>{const nota=Object.entries(p?.checagens||{}).find(([k])=>k===(id==='dieta'?'6':id==='hidratacao'?'bundle-hidratacao':id))?.[1]?.observacao;const naoAvaliavel=id==='bundle-tre'&&treNaoAplicavel(s)||id==='bundle-dor'&&dorSedacaoNaoAplicavel(s);return {id,titulo:titulo.toLocaleUpperCase('pt-BR'),atual:presentes(atual),revisao:naoAvaliavel?[]:presentes([...revisao,nota&&'Observação registrada: '+nota]),naoAvaliavel}}
- const dieta=linhasDietaHidratacao(s).filter(x=>/^Dieta/i.test(x))
+ const dieta=linhasDietaHidratacao(s).filter(x=>/^Dieta/i.test(x)).map(textoDietaCompacto)
  const hidr=linhasDietaHidratacao(s).filter(x=>/^Hidrata/i.test(x))
  const alvo=alvosNutricionais(s,d),r=avaliarOfertas(lerOfertas(s,d),alvo.vet,alvo.proteina,/parenteral.*perif/i.test(s.dietaVia),totalOutrasCalorias(d))
  const temOferta=!!d.nutriOfertasV2&&(!d.nutriViaReferencia||d.nutriViaReferencia===s.dietaVia)

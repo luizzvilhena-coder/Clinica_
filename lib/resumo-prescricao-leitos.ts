@@ -1,4 +1,5 @@
-import {prescricaoVisualAtual,nomeProfilaxiaAtual,type LeitoState,type PrescricaoVisualItem} from './uti'
+import {textoDietaCompacto} from './dieta-hidratacao'
+import {SEDATIVOS,DVAS,prescricaoVisualAtual,nomeProfilaxiaAtual,type LeitoState,type PrescricaoVisualItem} from './uti'
 import {itemPrescricaoSOS,ordenarPrescricaoSOS} from './prescricao-padrao'
 import {seccionarPrescricao,unidadeApresentacao} from './seccionar-prescricao'
 import {antibioticoNoInicioP6,nomeAntibioticoCardP6} from './antibioticos-alias-p6'
@@ -18,7 +19,11 @@ export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualIt
  const profilaxiaAuto=!!item.sourceText&&((s.lamgSim&&!!s.lamgTxt?.trim()&&item.sourceText===nomeProfilaxiaAtual(s.lamgTxt,'lamg'))||(s.tevSim&&!!s.tevTxt?.trim()&&item.sourceText===nomeProfilaxiaAtual(s.tevTxt,'tev')))
  if((!profilaxiaAuto&&itemPrescricaoSOS(item,s))||lida.marcadores.sos)return ''
  if(/^HIDRATA[ÇC][AÃ]O\b/i.test(base))return base.replace(/^HIDRATA[ÇC][AÃ]O\s*(?:VENOSA|EV|ORAL\s*\/\s*GAVAGEM|ORAL|POR GAVAGEM)?\s*:\s*/i,'').replace(/,?\s*INFUNDIR EM 24H\s*$/i,'').toLocaleUpperCase('pt-BR')
- if(/^DIETA\b|^HEMODI[ÁA]LISE\b/i.test(base))return base.toLocaleUpperCase('pt-BR')
+ if(/^DIETA\b/i.test(base))return textoDietaCompacto(base).toLocaleUpperCase('pt-BR')
+ if(/^HEMODI[ÁA]LISE\b/i.test(base))return base.toLocaleUpperCase('pt-BR')
+ const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+ const infusao=[...SEDATIVOS,...DVAS,{n:'Dexmedetomidina'},{n:'Ketamina'}].find(f=>{const nome=normal(f.n),texto=normal(base);return texto.startsWith(nome)&&(!texto[nome.length]||/[^A-Z]/.test(texto[nome.length]))})
+ if(infusao)return infusao.n.toLocaleUpperCase('pt-BR')
  const salvo=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]
  const d={...lida.detalhes,...salvo}
  const atb=antibioticoNoInicioP6(base)
