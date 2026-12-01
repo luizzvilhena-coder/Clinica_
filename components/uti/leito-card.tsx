@@ -48,6 +48,7 @@ import { Identificacao } from './sections/identificacao'
 import {AvisoGlicemicoLeito} from './protocolo-glicemico'
 import type {ResumoPerfilP6} from '@/lib/perfil-paciente-p6'
 import { ImportarProntuarioP6 } from './importar-prontuario-p6'
+import {guardarTextoCadastro} from '@/lib/arquivo-cadastro'
 import { HistoricoTextosOriginais } from './historico-textos-originais'
 import { lerCadastroLocal } from '@/lib/cadastro-local'
 import { identificacaoDivergente,podeComplementarIdentificacao } from '@/lib/identidade-prontuario'
@@ -330,6 +331,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const idadeIdentifica = /^UTI 2(?: - |$)/.test(setorP6(setor))
   const [novoDiagnostico,setNovoDiagnostico]=useState('')
   const [novoTexto,setNovoTexto]=useState('')
+  const [arquivoCadastroAviso,setArquivoCadastroAviso]=useState('')
+  const [arquivoCadastroSalvando,setArquivoCadastroSalvando]=useState(false)
   const novoLido=lerCadastroLocal(novoTexto, Number(hoje.slice(0,4)) || undefined)
   const idadeCadastro = (novaIdade || novoLido.idade || '').trim()
   const idadeValida = /^\d{1,3}$/.test(idadeCadastro) && Number(idadeCadastro) <= 130
@@ -774,6 +777,17 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   },[numero,setor,somenteLeitura,update,confirmarSalvamento])
   const set = useCallback((patch: Partial<LeitoState>) => update((p) => ({ ...p, ...patch })), [update])
 
+  const salvarArquivoCadastro=async(excluirId?:string)=>{
+    if(somenteLeitura||arquivoCadastroSalvando||!stateRef.current.nomeCompleto?.trim()||(!excluirId&&!novoTexto.trim()))return
+    const identidade=identidadeCondutas(numero,setor,stateRef.current),textoOriginal=novoTexto
+    setArquivoCadastroSalvando(true);setArquivoCadastroAviso('Salvando...')
+    try{
+      update(prev=>identidadeCondutas(numero,setor,prev)!==identidade?prev:excluirId?{...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==excluirId)}:guardarTextoCadastro(prev,textoOriginal))
+      const ok=await confirmarSalvamento(dados=>identidadeCondutas(numero,setor,dados)===identidade&&(excluirId?!(dados.importacoesOriginaisP6||[]).some(item=>item.id===excluirId):(dados.importacoesOriginaisP6||[]).some(item=>item.texto===textoOriginal)))
+      setArquivoCadastroAviso(ok?(excluirId?'Importação original excluída. Os dados aplicados foram mantidos.':'Texto original salvo no banco.'): 'Salvamento ainda não confirmado. Mantenha o texto e tente novamente.')
+    }catch{setArquivoCadastroAviso('Não foi possível confirmar o salvamento. Mantenha o texto e tente novamente.')}
+    finally{setArquivoCadastroSalvando(false)}
+  }
   const iniciarNovoPaciente = async (nomeInformado:string,nascimentoInformado:string,diagnosticoInformado:string) => {
     if(somenteLeitura)return
     const nome = nomeInformado.trim().toLocaleUpperCase('pt-BR')
@@ -868,10 +882,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       ...(novoLido.prontuario ? { prontuario: novoLido.prontuario } : {}),
       ...(novoLido.sexo ? { sexo: novoLido.sexo } : {}),
     }
-    update(prev => ({ ...prev, ...campos }))
+    update(prev => guardarTextoCadastro({ ...prev, ...campos },novoTexto))
     setHistoricoAviso('SALVANDO IDENTIFICAÇÃO NO BANCO...')
     const confirmado = await confirmarSalvamento(dados =>
-      Object.entries(campos).every(([campo,valor]) => dados[campo as keyof LeitoState] === valor)
+      Object.entries(campos).every(([campo,valor]) => dados[campo as keyof LeitoState] === valor)&&(!novoTexto.trim()||(dados.importacoesOriginaisP6||[]).some(item=>item.texto===novoTexto))
     )
     if (!confirmado) {
       setHistoricoErro('A identificação está visível nesta aba e ainda aguarda confirmação no banco.')
@@ -1361,7 +1375,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão, diagnóstico e procedência."}/>
             {idadeIdentifica&&<label className="mt-2 block text-sm">Idade em anos<input type="number" inputMode="numeric" min={0} max={130} step={1} value={novaIdade || novoLido.idade || ''} onChange={e=>setNovaIdade(e.target.value)} className="mt-1 block w-full rounded border bg-background p-2"/></label>}
             {novoLido.nome&&<p className="mt-2 text-xs text-muted-foreground">{novoLido.nome}{novoLido.idade&&' · '+novoLido.idade+' anos'}{novoLido.admissao&&' · DIH: '+novoLido.admissao.split('-').reverse().join('/')}{novoLido.procedencia&&' · Procedência: '+novoLido.procedencia}{!novoLido.nascimento&&' · Nascimento não informado'}</p>}
-            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button><button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(idadeIdentifica ? !idadeValida : (!nascimento&&!novoLido.idade))){window.alert(idadeIdentifica?'Informe o nome completo e a idade em anos.':'Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
+            <div className="mt-2 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-3 py-2 text-xs font-semibold" onClick={()=>setAcaoPainel(null)}>Cancelar</button>{s.nomeCompleto?.trim()&&<button type="button" disabled={somenteLeitura||arquivoCadastroSalvando||!novoTexto.trim()} className="rounded-md border px-3 py-2 text-xs font-semibold disabled:opacity-50" onClick={()=>void salvarArquivoCadastro()}>Salvar texto original</button>}<button type="button" className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-amber-950" onClick={()=>{const nome=(novoNome||novoLido.nome).trim(),nascimento=(novoNascimento||novoLido.nascimento).trim();if(!nome||(idadeIdentifica ? !idadeValida : (!nascimento&&!novoLido.idade))){window.alert(idadeIdentifica?'Informe o nome completo e a idade em anos.':'Informe o nome completo e a data de nascimento ou a idade em anos.');return}void iniciarNovoPaciente(nome,nascimento,novoDiagnostico||novoLido.diagnostico)}}>{s.nomeCompleto?.trim()?'Atualizar identificação':'Criar prontuário'}</button></div>
+            {arquivoCadastroAviso&&<p role="status" className="mt-2 text-xs">{arquivoCadastroAviso}</p>}
+            <HistoricoTextosOriginais s={s} update={somenteLeitura?undefined:update} registros={s.importacoesOriginaisP6} onUse={registro=>{setNovoTexto(registro.texto);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('');setArquivoCadastroAviso('')}} onDelete={somenteLeitura||arquivoCadastroSalvando?undefined:id=>{if(window.confirm('Excluir esta importação original? Os dados do prontuário continuarão intactos.'))void salvarArquivoCadastro(id)}}/>
           </div>}
           {acaoPainel==='historico'&&<div className="mt-2">
             <HistoricoTextosOriginais s={s} update={update} registros={s.importacoesOriginaisP6} onDelete={id=>{
