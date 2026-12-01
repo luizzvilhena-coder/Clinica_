@@ -49,3 +49,30 @@ export function trocarAntibioticoP6(s:LeitoState,t:Troca):{estado:LeitoState;err
  estado.prescEscolhas=escolhas
  return {estado}
 }
+
+
+/** Acréscimo deliberado ao esquema atual, sem finalizar os ATBs em uso. */
+export function escalonarAntibioticoP6(s:LeitoState,novoTexto:string,data:string):{estado:LeitoState;erro?:string}{
+ const falha=(erro:string)=>({estado:s,erro})
+ const novo=nomeAtbTrocaP6(novoTexto)
+ if(!novo)return falha('Selecione um antimicrobiano reconhecido.')
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(data))return falha('Confira a data de início.')
+ const ativos=s.atbSim?s.atbs.filter(a=>a.nome.trim()):[]
+ if(!ativos.length)return falha('Não há esquema atual para escalonar. Inicie o tratamento pela prescrição.')
+ const jaTem=(v:string)=>encontrarAntibioticosP6(v).some(a=>norm(a.nome)===norm(novo))
+ if(ativos.some(a=>jaTem(a.nome)))return falha('Este antimicrobiano já está no esquema atual.')
+ if(s.prescManual.some(jaTem)||prescricaoAuto(s).some(v=>jaTem(s.prescEditados?.[v]||v)))return falha('Este antimicrobiano já está na prescrição. Confira a ordem existente antes de acrescentar.')
+ const linhaNova='Antibiótico: '+novo+' (Início: '+data.split('-').reverse().join('/')+')'
+ const chavesNovas=new Set([...Object.keys(s.prescEditados||{}),...Object.keys(s.prescEditadosDetalhes||{}),...Object.keys(s.prescEditadosMarcadores||{})].filter(k=>/^Antibi[oó]tico\s*:/i.test(k)&&norm(nomeOrdem(k))===norm(novo)))
+ const limpar=<T,>(m:Record<string,T>|undefined)=>Object.fromEntries(Object.entries(m||{}).filter(([k])=>!chavesNovas.has(k)))
+ const registros=s.p6Integracoes?.atbEscalonamentos||{}
+ const anterior=registros[data]?.adicionados||[]
+ const estado:LeitoState={...s,atbSim:true,atbs:[...ativos,{...emptyAtb(),nome:novo,data}],confirmacoes:{...s.confirmacoes,atb:true},prescOcultos:(s.prescOcultos||[]).filter(v=>!prescricaoItemOculto(linhaNova,[v])&&norm(nomeOrdem(v))!==norm(novo)),prescEditados:limpar(s.prescEditados),prescEditadosDetalhes:limpar(s.prescEditadosDetalhes),prescEditadosMarcadores:limpar(s.prescEditadosMarcadores),p6Integracoes:{...s.p6Integracoes,atbEscalonamentos:{...registros,[data]:{decisao:'Sim',adicionados:[...anterior,novo]}}}}
+ // Preserve the visual duplicate choices for all other orders, even if the new
+ // automatic antibiotic shifts the indexes of subsequent sedatives/DVA/etc.
+ const automaticos=(st:LeitoState)=>{const perfis=new Set(st.prescManual.flatMap(v=>{const p=lerProfilaxiaPrescrita(v);return p?[p.nome]:[]}));return prescricaoAuto(st).filter(v=>!!v&&!perfis.has(v))}
+ const antes=automaticos(s),depois=automaticos(estado),escolhas:NonNullable<LeitoState['prescEscolhas']>={}
+ for(const [par,valor] of Object.entries(s.prescEscolhas||{})){const m=/^(\d+)-(\d+)$/.exec(par);if(!m)continue;const i=depois.indexOf(antes[Number(m[1])]);if(i>=0)escolhas[i+'-'+m[2]]=valor}
+ estado.prescEscolhas=escolhas
+ return {estado}
+}

@@ -1,12 +1,13 @@
 'use client'
 import { dispositivosLegadosBundle } from '@/lib/bundle-uti'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
 import { calcTfg, diffDays, ANTIBIOTICOS, type Atb } from '@/lib/uti'
 import {AutoCompleteInput} from '../form'
-import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6,escalonarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
 type Registro = { id:string; nome:string; data:string; local:string; debito:string; aspecto:string; revisao:string; justificativa:string; retirado?:string }
 type Extra = { viaAereaPosTre?:string; dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; aspectoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
 const grupos:Record<string,string[]> = {
@@ -55,7 +56,7 @@ export function IconeDispositivo({nome}:{nome:string}){
 function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="p6-campo-data-limpar min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="p6-limpar-data mt-1 block w-full text-left text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
-export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
+export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalvamento,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
  const CaixaAtb=atbDireto?'section':'details'
 
  const x:Extra=s.p6Integracoes||{}
@@ -151,12 +152,12 @@ export function IntegracoesP6({s,set,update,hoje,confirmarSalvamento,part='all',
  {dias!==null&&dias>=2&&<p className="text-[10px] font-semibold">Revisão de 48–72h indicada</p>}
  <div className="mt-2 grid grid-cols-2 gap-2">
  <Escolha nome="Culturas" valor={rev.culturas} opcoes={['Pendentes','Positivas','Negativas','Não coletadas']} onChange={v=>save({culturas:v})}/>
- <Escolha nome="Conduta" valor={rev.conduta} opcoes={['Manter','Descalonar','Escalonar','Trocar','Suspender']} onChange={v=>save({conduta:v})}/>
+ <Escolha nome="Conduta" valor={atbDireto&&rev.conduta==='Escalonar'?'':rev.conduta} opcoes={atbDireto?['Manter','Descalonar','Trocar','Suspender']:['Manter','Descalonar','Escalonar','Trocar','Suspender']} onChange={v=>save({conduta:v})}/>
  <Escolha nome="Ajuste renal revisado" valor={rev.renal} opcoes={['Pendente','Revisado','Não aplicável']} onChange={v=>save({renal:v})}/>
  <Campo nome="Duração planejada (dias)" type="number" valor={rev.duracao} onChange={v=>save({duracao:v})}/>
  <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
  </div>{atbDireto&&rev.conduta==='Trocar'&&<TrocaAntibiotico key={key} s={s} anterior={a} indice={i} update={update} confirmarSalvamento={confirmarSalvamento} informar={setAvisoTroca}/>}<p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
- </div>})}</div></CaixaAtb>}
+ </div>})}{atbDireto&&<EscalonarAntibiotico key={identidadeCondutas(numero,setor,s)} s={s} numero={numero} setor={setor} update={update} confirmarSalvamento={confirmarSalvamento}/>}</div></CaixaAtb>}
 
  </div>
 }
@@ -186,4 +187,50 @@ function TrocaAntibiotico({s,anterior,indice,update,confirmarSalvamento,informar
   <button type="button" disabled={!nome||ocupado} className="w-full rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void confirmar()}>{ocupado?'Confirmando...':'Confirmar troca'}</button>
   {aviso&&<p role="alert">{aviso}</p>}{nome&&!aviso&&validar().erro&&<p role="status">{validar().erro}</p>}
  </div>
+}
+
+
+function EscalonarAntibiotico({s,numero,setor,update,confirmarSalvamento}:{s:SectionProps['s'];numero:number;setor:string;update:SectionProps['update'];confirmarSalvamento:SectionProps['confirmarSalvamento']}){
+ const hoje=dataTrocaAtbP6(),registro=s.p6Integracoes?.atbEscalonamentos?.[hoje]
+ const [decisao,setDecisao]=useState<'Sim'|'Não'|''>(registro?.decisao||'')
+ const [novo,setNovo]=useState(''),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
+ const bloqueio=useRef(false),identidade=identidadeCondutas(numero,setor,s)
+ const nome=nomeAtbTrocaP6(novo)
+ const erro=nome?escalonarAntibioticoP6(s,novo,hoje).erro:''
+ const selecionar=(v:'Sim'|'Não')=>{
+  if(bloqueio.current)return
+  setDecisao(v);setAviso('');setNovo('')
+  if(v==='Não')update(st=>{
+   if(identidadeCondutas(numero,setor,st)!==identidade)return st
+   const registros=st.p6Integracoes?.atbEscalonamentos||{}
+   return {...st,p6Integracoes:{...st.p6Integracoes,atbEscalonamentos:{...registros,[hoje]:{decisao:'Não',adicionados:registros[hoje]?.adicionados||[]}}}}
+  })
+ }
+ const confirmar=async()=>{
+  if(bloqueio.current||decisao!=='Sim')return
+  const data=dataTrocaAtbP6(),previa=escalonarAntibioticoP6(s,novo,data)
+  if(previa.erro){setAviso(previa.erro);return}
+  bloqueio.current=true;setOcupado(true);setAviso('')
+  update(st=>identidadeCondutas(numero,setor,st)===identidade?escalonarAntibioticoP6(st,novo,data).estado:st)
+  try{
+   if(confirmarSalvamento){
+    const ok=await confirmarSalvamento(st=>identidadeCondutas(numero,setor,st)===identidade&&st.atbSim&&st.atbs.some(a=>a.nome===nome&&a.data===data)&&!!st.p6Integracoes?.atbEscalonamentos?.[data]?.adicionados.includes(nome))
+    setAviso(ok?'Antimicrobiano acrescentado. Complete a posologia na prescrição.':'Salvamento ainda não confirmado. Confira os antibióticos atuais antes de repetir.')
+    if(ok)setNovo('')
+   }else {setAviso('Acréscimo registrado no editor. Confirme o salvamento do leito.');setNovo('')}
+  }catch{setAviso('Salvamento ainda não confirmado. Confira a prescrição.')}
+  finally{bloqueio.current=false;setOcupado(false)}
+ }
+ return <details className="rounded border border-border bg-card p-2">
+  <summary className="cursor-pointer font-semibold">Escalonar{registro?.adicionados.length?' · '+registro.adicionados.join(' + '):registro?.decisao==='Não'?' · Não':''}</summary>
+  <div className="mt-2 space-y-2">
+   <div className="flex flex-wrap items-end gap-2">
+    <div className="shrink-0"><span className={lbl}>Acrescentar antimicrobiano?</span><div className="flex gap-1">{(['Sim','Não'] as const).map(v=><button key={v} type="button" aria-pressed={decisao===v} disabled={ocupado} className={'rounded border px-3 py-1.5 '+(decisao===v?'bg-primary text-primary-foreground':'bg-background')} onClick={()=>selecionar(v)}>{v.toUpperCase()}</button>)}</div></div>
+    {decisao==='Sim'&&<div className="min-w-[120px] flex-1"><span className={lbl}>Novo antimicrobiano</span><AutoCompleteInput value={novo} onChange={v=>{setNovo(v);setAviso('')}} options={ANTIBIOTICOS} placeholder="Selecionar antimicrobiano" ariaLabel="Antimicrobiano para escalonar"/></div>}
+   </div>
+   {decisao==='Sim'&&<>{nome&&<p><b>{nome}</b> · Início: {hoje.split('-').reverse().join('/')}</p>}<p className="text-muted-foreground">Mantém o esquema atual. A quantidade, via, diluição e horário do novo serão completados na prescrição.</p><button type="button" disabled={!nome||!!erro||ocupado} className="w-full rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void confirmar()}>{ocupado?'Confirmando...':'Confirmar escalonamento'}</button>{erro&&!aviso&&<p role="status">{erro}</p>}</>}
+   {registro?.adicionados.length? <p>Acrescentados hoje: {registro.adicionados.join(' + ')}</p>:null}
+   {aviso&&<p role="status">{aviso}</p>}
+  </div>
+ </details>
 }
