@@ -48,7 +48,7 @@ As fontes orientam avaliação, limites e direção de revisão. Um incremento n
 
 ## Complementação aplicada em 01/12/2026
 
-- Bundle removido do card principal e de sua lista de tópicos. O atalho Bundle concentra as revisões; os cards de origem dos tratamentos continuam disponíveis.
+- Bundle removido do card principal e de sua lista de tópicos. O atalho Bundle concentra as revisões. Na UTI, os blocos antigos de Dieta/Hidratação, Profilaxias e Antibióticos não são reativados no painel principal; essa apresentação continua restrita aos setores que já a utilizavam.
 - Dieta e hidratação têm rotas de edição e checagens independentes, sem duplicar conteúdo.
 - Editores do atalho compartilham o padrão visual clínico do card principal e compensam o zoom do papel para usar a escala do app.
 - Execução e resposta: dieta (oferta administrada/interrupções), fluidos (comparação seriada), TRE (condições/tempos), delirium (situação de cada medida), mobilização (atividade/IMS após/tolerância), ATB (foco/cultura/revisão/TRS/dose conferida), cabeceira (ângulo atingido) e família (responsável/retorno/entendimento).
@@ -58,3 +58,9 @@ As fontes orientam avaliação, limites e direção de revisão. Um incremento n
 - BPS, profilaxias e algoritmos de ajuste glicêmico foram mantidos; apenas os seletores glicêmicos podem voltar ao estado não avaliado.
 
 A confirmação no formulário registra o dado no prontuário local e segue o salvamento normal do app; o indicador de sincronização continua sendo a referência para confirmação no banco.
+
+
+
+## Correção do painel principal da UTI
+
+Restauradas as condições originais dos três blocos antigos no card principal e na navegação lateral: não aparecem na UTI/UTI 2. Bundle permanece exclusivo do atalho, com seus editores, revisões e históricos preservados. O painel da Enfermaria mantém seus próprios blocos. Não houve mudança de fontes, cores, tamanhos ou componentes clínicos nesta correção.

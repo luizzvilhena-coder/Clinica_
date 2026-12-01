@@ -39,9 +39,11 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
     ...(setor === 'Pediatria' ? [topico('pediatria', 'Avaliação pediátrica', Activity)] : []),
     topico('7', 'Controles e Sinais vitais', Activity),
     ...(temPrescricao&&usaBundleUti(setor)?[topico('10','Prescrição',Pill)]:[]),
-    topico('6','Dieta e Hidratação',Droplets),
-    topico('9','Profilaxias',ShieldPlus),
-    topico('21','Antibióticos',ShieldCheck),
+    ...(!usaBundleUti(setor)?[
+      topico('6','Dieta e Hidratação',Droplets),
+      topico('9','Profilaxias',ShieldPlus),
+      topico('21','Antibióticos',ShieldCheck),
+    ]:[]),
     topico('11', TITULO_ESPECIALISTAS_P6, Stethoscope),
     ...(temPrescricao&&!usaBundleUti(setor) ? [topico('10', 'Prescrição', Pill)] : []),
     {
