@@ -11,5 +11,7 @@ export type SectionProps = {
   numero?: number
   hospital?: string
   profissional?: string
+  setor?: string
+  premium?: boolean
 }
 
