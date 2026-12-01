@@ -85,8 +85,8 @@ function montarAtbPrevios(s?:DadosResumo|null){
  const textoEvolucao=textoSeguro(registro?.evolucao)||textoSeguro(s.evolucoesClinicasP6?.at(-1)?.texto)
  return extrairBlocosResumo(evolucaoDesdeProfilaxias(textoEvolucao)||textoEvolucao).atbPrev
 }
-function CartaoAtbPrevios({conteudo,onAbrir,mobile=false}:{conteudo?:string;onAbrir:()=>void;mobile?:boolean}){
- return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3><button type="button" className="rounded border px-2.5 py-1 text-[11.4px] font-semibold" onClick={onAbrir}>Abrir no tópico</button></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
+function CartaoAtbPrevios({conteudo,mobile=false}:{conteudo?:string;mobile?:boolean}){
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
 }
 function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirHda}:{titulo:string;conteudo?:ReturnType<typeof montarResumoNarrativo>;complemento?:string;mobile?:boolean;onAbrir?:()=>void;onAbrirHda?:()=>void}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
@@ -220,7 +220,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
    <CartaoResumo titulo="Resumo clínico" onAbrir={onAbrirEvolucao} onAbrirHda={onAbrirHda} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
 
-   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
+   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)}/>
   </>}
  </aside>
  <aside data-p6-resumo-lateral aria-label="Resumo clínico do leito em tela compacta" className={`p6-lateral-rolavel ${mobileOpen?'flex':'hidden'} min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm lg:hidden`}>
@@ -228,7 +228,7 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
    <CartaoResumo mobile titulo="Resumo clínico" onAbrir={onAbrirEvolucao} onAbrirHda={onAbrirHda} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
    <ResumoSuportes s={s}/>
 
-   <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)} onAbrir={onAbrirAntibioticos}/>
+   <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)}/>
   </>}
  </aside></>
 }

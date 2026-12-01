@@ -8,15 +8,15 @@ export function zoomResumoPorDispositivo(largura:number,agente='',plataforma='',
  const ipad=/iPad/i.test(agente)||(plataforma==='MacIntel'&&toques>1)
  const android=/Android/i.test(agente)
  const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(android&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
- return celular?55:ipad||android?80:largura>=640?65:55
+ return celular?55:ipad||android?75:largura>=640?65:55
 }
 
-// Tablet: 80% em todas as áreas. PC: 65%. Celular: mantém os padrões anteriores.
+// Tablet: 75% em todas as áreas. PC: 65%. Celular: mantém os padrões anteriores.
 export function zoomPadraoPorDispositivo(area:keyof typeof CHAVES_ZOOM_SESSAO,padrao:number,largura:number,agente='',plataforma='',toques=0,ponteiroGrosso=false){
  const ipad=/iPad/i.test(agente)||(plataforma==='MacIntel'&&toques>1)
  const android=/Android/i.test(agente)
  const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(android&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
  const tablet=ipad||(android&&!celular)||(!celular&&largura>=640&&ponteiroGrosso)
- if(tablet)return 80
+ if(tablet)return 75
  return area==='aplicativo'?padrao:zoomResumoPorDispositivo(largura,agente,plataforma,toques)
 }

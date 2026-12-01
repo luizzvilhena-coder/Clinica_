@@ -1,6 +1,6 @@
 export type SecaoEvolucaoP6={heading:string;lines:string[]}
 type Item={id:string;label:string;filhos?:Item[]}
-export const chaveTopicoEvolucaoP6=(v:string)=>{const n=v.split(':')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();return n.startsWith('RECEBE (')?'PRESCRICAO':n==='AVALIACAO'||n==='AVALIACOES DE ESPECIALISTAS'?'AVALIACAO DE ESPECIALISTAS':n==='SEDACAO E ANALGESIA'?'SEDACAO':n}
+export const chaveTopicoEvolucaoP6=(v:string)=>{const n=v.split(':')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();return n.startsWith('RECEBE (')?'PRESCRICAO':n==='AVALIACAO'||n==='AVALIACOES DE ESPECIALISTAS'?'AVALIACAO DE ESPECIALISTAS':n==='SEDACAO E ANALGESIA'?'SEDACAO':n==='LABORATORIOS'?'LABORATORIO':n==='GASOMETRIAS'?'GASOMETRIA':n}
 const item=(label:string,filhos?:Item[]):Item=>({id:chaveTopicoEvolucaoP6(label),label,filhos})
 const sub=(pai:string,label:string):Item=>({id:chaveTopicoEvolucaoP6(pai)+'/'+chaveTopicoEvolucaoP6(label),label})
 export const gruposEvolucaoP6:Item[]=[
@@ -9,7 +9,7 @@ export const gruposEvolucaoP6:Item[]=[
  {id:'grupo:bundle',label:'Bundle e cuidados',filhos:[item('Culturas'),item('Antibióticos atuais'),item('Antibióticos prévios'),item('Profilaxias',[sub('Profilaxias','TEV'),sub('Profilaxias','LAMG')]),item('Dieta'),item('Hidratação'),item('Prescrição')]},
  {id:'grupo:controles',label:'Controles e sinais vitais',filhos:[item('Sinais vitais',[sub('Sinais vitais','FC'),sub('Sinais vitais','PA'),sub('Sinais vitais','FR'),sub('Sinais vitais','SpO2'),sub('Sinais vitais','Temperatura'),sub('Sinais vitais','Glicemia')]),item('Diurese e balanço hídrico',[sub('Diurese e balanço hídrico','Diurese'),sub('Diurese e balanço hídrico','Balanço hídrico')]),item('Evacuação')]},
  {id:'grupo:prontuario',label:'Prontuário',filhos:[item('HDA'),item('Admissões'),item('Evolução'),item('Exame físico',['Geral','Neurológico','AP','AC','ABD','GU','Extremidades'].map(x=>sub('Exame físico',x)))]},
- {id:'grupo:exames',label:'Exames complementares',filhos:[item('Laboratório'),item('Gasometria'),item('Exames de imagem'),item('Avaliação de especialistas')]},
+ {id:'grupo:exames',label:'Exames complementares',filhos:[item('Laboratórios'),item('Gasometrias'),item('Exames de imagem'),item('Avaliação de especialistas')]},
  {id:'grupo:plano',label:'Plano terapêutico',filhos:[item('Problemas ativos'),item('Pendências'),item('Metas'),item('Conduta')]}
 ]
 export const idsFolhasEvolucaoP6=(x:Item):string[]=>x.filhos?.length?x.filhos.flatMap(idsFolhasEvolucaoP6):[x.id]
@@ -47,7 +47,7 @@ export function ordenarSecoesEvolucaoP6(secoes:SecaoEvolucaoP6[]){
  return [...secoes].sort((a,b)=>pos(a)-pos(b))
 }
 export function inserirTitulosGruposEvolucaoP6(secoes:SecaoEvolucaoP6[]){
- const grupos=[{titulo:'CONTROLES E SINAIS VITAIS:',ids:['SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO']},{titulo:'EXAMES COMPLEMENTARES:',ids:['EXAMES DE IMAGEM','GASOMETRIA','LABORATORIO']}]
+ const grupos=[{titulo:'CONTROLES E SINAIS VITAIS:',ids:['SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO']}]
  const vistos=new Set<string>()
  return secoes.flatMap(sec=>{const g=grupos.find(g=>g.ids.includes(chaveTopicoEvolucaoP6(sec.heading)));if(g&&!vistos.has(g.titulo)){vistos.add(g.titulo);return [{heading:g.titulo,lines:[]},sec]}return [sec]})
 }

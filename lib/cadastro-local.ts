@@ -47,11 +47,11 @@ export function lerCadastroLocal(texto:string,ano=new Date().getFullYear()):Dado
  const diagnostico=diagRotulado||diagnosticoEmBloco||clinico||(cid?.[1]?.toUpperCase()==='J46'?'Estado de mal asmático':'')
  const prontuarioRotulado=campo(['prontu[aá]rio','registro','n[úu]mero\\s+do\\s+prontu[aá]rio'])
  // Prontuário solto com 6-12 dígitos após nome/nascimento, sem transformar em data.
- const candidatosNumero=[...texto.matchAll(/\b\d{6,12}(?:[.-]\d)?\b/g)].map(x=>x[0])
+ const candidatosNumero=[...texto.matchAll(/\b\d{6,12}(?:[.-]\d{1,2})?\b/g)].map(x=>x[0])
  const prontuario=prontuarioRotulado||candidatosNumero[0]||''
  const sexoBruto=campo(['sexo','g[eê]nero'])
  const sexo=/^m(?:asculino)?$/i.test(sexoBruto)?'Masculino':/^f(?:eminino)?$/i.test(sexoBruto)?'Feminino':''
- const {nomeMae,cartaoSus}=lerCadastroComplementar(texto)
+ const {nomeMae,cartaoSus}=lerCadastroComplementar(texto,nome)
  const procedencia=campo(['proced[eê]ncia'])
  return {nome,nomeMae,cartaoSus,nascimento,diagnostico,admissao,admissaoExplicita,procedencia,idade,prontuario,sexo}
 }
