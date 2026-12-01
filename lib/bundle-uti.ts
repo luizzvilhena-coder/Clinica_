@@ -3,15 +3,15 @@ import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
 import {orientacoesPreviaFluidos} from './revisao-fluidos'
 export const ITENS_BUNDLE = [
- ['6','Dieta e hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização e ventilação mecânica'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
+ ['6','Dieta'],['bundle-hidratacao','Hidratação'],['bundle-dor','Dor e sedação'],['bundle-tre','Despertar e TRE'],['bundle-delirium','Delirium e sono'],['9','Profilaxias'],['bundle-mobilizacao','Mobilização e ventilação mecânica'],['bundle-dispositivos','Dispositivos'],['21','Antibióticos atuais'],['bundle-atb','Revisão de antibióticos'],['bundle-glicemia','Glicemia'],['bundle-cabeceira','Cabeceira e posicionamento'],['bundle-familia','Família e comunicação'],
 ] as const
 export type ItemBundle = typeof ITENS_BUNDLE[number][0]
 export type StatusBundle = 'pendente'|'realizado'|'nao-indicado'|'contraindicado'
 export type ChecagemBundle = { status:StatusBundle; observacao:string; avaliadoEm:string; profissional:string }
-export type PlantaoBundle = { ventilacao?:RevisaoVmPlantaoP6; dados?:Record<string,string>; checagens?:Partial<Record<ItemBundle,ChecagemBundle>>; contatoId?:string }
+export type PlantaoBundle = { execucoes?:import('./execucao-bundle').RegistroExecucaoBundle[]; ventilacao?:RevisaoVmPlantaoP6; dados?:Record<string,string>; checagens?:Partial<Record<ItemBundle,ChecagemBundle>>; contatoId?:string }
 export type ContatoBundle = { id:string; plantao:string; atualizadoEm:string; profissional:string; status:string; nome:string; vinculo:string; forma:string; horario:string; resumo:string; pendencias:string; motivo:string }
-export type RevisaoDispositivoBundle = { funcionamento?:string; curativo?:string; acao?:string; dataReferencia?:string; intervaloDias?:string; protocolo?:string }
-export type BundleUtiP6 = { glicemico?:ProtocoloGlicemicoP6; plantoes?:Record<string,PlantaoBundle>; contatos?:Record<string,ContatoBundle>; dispositivos?:Record<string,RevisaoDispositivoBundle> }
+export type RevisaoDispositivoBundle = { execucaoStatus?:string;execucaoAcao?:string;execucaoData?:string;execucaoHora?:string;execucaoResponsavel?:string;execucaoResposta?:string; funcionamento?:string; curativo?:string; acao?:string; dataReferencia?:string; intervaloDias?:string; protocolo?:string }
+export type BundleUtiP6 = { acoesDispositivos?:import('./execucao-dispositivo-bundle').AcaoDispositivoBundle[]; glicemico?:ProtocoloGlicemicoP6; plantoes?:Record<string,PlantaoBundle>; contatos?:Record<string,ContatoBundle>; dispositivos?:Record<string,RevisaoDispositivoBundle> }
 export const usaBundleUti=(setor:string)=>/^UTI(?:\s|$)/.test(setor)
 export function numeroBundle(v:unknown){const s=String(v??'').trim().replace(',','.');return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)?Number(s):NaN}
 function dataValida(s:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const t=Date.parse(s+'T12:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s?t:null}
@@ -78,7 +78,8 @@ export function previasBundleUti(s:LeitoState,chave:string):Partial<Record<ItemB
  const contato=s.bundleUtiP6?.contatos?.[plantao?.contatoId||'']
  const familia=contato?.status&&contato.status!=='Pendente'?[clean(contato.status)==='Realizada'?'Comunicação realizada':clean(contato.status),clean(contato.forma),clean(contato.horario)].filter(Boolean).join(' · '):''
  return {
-  '6':list([dieta,...hidr,...orientacoesPreviaFluidos(dados,s,chave.split(':')[0]),clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
+  '6':list([dieta,clean(dados.dietaTolerancia)?'Tolerância: '+dados.dietaTolerancia:'']),
+  'bundle-hidratacao':list([...hidr,...orientacoesPreviaFluidos(dados,s,chave.split(':')[0])]),
   'bundle-dor':list([clean(s.bps)?'BPS '+s.bps:'',...(dorSedacaoNaoAplicavel(s)?['Meta RASS não se aplica']:[...sed,revisao?(revisao==='Manter'?'Sedação: manter':revisao==='Reduzir'?'Sedação: reduzir':revisao==='Avaliar troca'?'Avaliar troca':revisao):''])]),
   'bundle-tre':list([!(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))?'Não avaliável — sem VMI':'',s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&x.despertar==='Realizado'?'Despertar realizado':'',x.tre==='Realizado'?['TRE realizado',clean(x.resultadoTre),clean(x.viaAereaPosTre)].filter(Boolean).join(' · '):'']),
   'bundle-delirium':camIcuNaoAvaliavel(s)?['CAM-ICU não avaliável']:cam?.resultado?['CAM-ICU '+cam.resultado]:[],

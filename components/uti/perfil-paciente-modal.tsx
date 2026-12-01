@@ -46,7 +46,7 @@ export function PerfilPacienteModal({leito,setor,estados,onClose,somenteLeitura=
    <fieldset disabled={somenteLeitura||!atual.nomeCompleto?.trim()||salvando} className="space-y-3">
     <legend className="mb-2 text-xs font-bold">Classificação clínica</legend>
     <div className="grid gap-2">{PERFIS_P6.map(p=><label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-sm" style={{borderColor:categoria===p.id?p.cor:undefined,background:categoria===p.id?p.fundo:undefined,color:categoria===p.id?'#172033':undefined}}>
-     <input type="radio" name={'p6-perfil-'+leito} value={p.id} checked={categoria===p.id} onChange={()=>{setCategoria(p.id);setOrdenarAgora(false);setPosicao(1)}}/>
+     <input type="radio" name={'p6-perfil-'+leito} value={p.id} checked={categoria===p.id} onClick={()=>{setCategoria(categoria===p.id?'':p.id);setOrdenarAgora(false);setPosicao(1)}} onChange={()=>{}}/>
      <span className="size-4 shrink-0 rounded" style={{background:p.cor}}/><span><b>{p.rotulo}</b><span className="block text-xs">{p.descricao}</span></span>
     </label>)}</div>
     {categoria&&<div className="space-y-2 rounded-lg border p-2.5 text-xs">

@@ -1,4 +1,5 @@
 'use client'
+import {useControlesLimpaveis} from './selecao-limpavel'
 import { useEffect } from 'react'
 
 const INTERFACE_CLINICA='.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel,.p6-resumo-popup,.p6-evolucao-mobile,[data-p6-resumo-lateral],.p6-navegacao-lateral,.p6-search-shortcut,.p6-exportar-excel-modal,[role="dialog"]:not([data-p6-foto-sinais-vitais-aberta])'
@@ -42,7 +43,7 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
 export function aplicarInterfaceClinica(root: HTMLElement) {
  // The split summary has its own zoom-aware metrics. Only its evolution
  // text receives the requested desktop increase; never resize its controls.
- if(root.closest('.p6-resumo-popup,.p6-editor-card-resumo,.p6-editor-card-painel,.p6-evolucao-mobile,.p6-exportar-excel-modal')||root.querySelector(':scope > .p6-resumo-popup')){
+ if(!root.closest('[data-p6-editor-embutido="true"]')&&(root.closest('.p6-resumo-popup,.p6-editor-card-resumo,.p6-editor-card-painel,.p6-evolucao-mobile,.p6-exportar-excel-modal')||root.querySelector(':scope > .p6-resumo-popup'))){
   if(root.classList.contains('p6-clinical-ui'))root.classList.remove('p6-clinical-ui')
   for(const button of root.querySelectorAll<HTMLElement>('[data-p6-ui-action]')){delete button.dataset.p6UiAction;delete button.dataset.p6UiIcon}
   return
@@ -65,6 +66,7 @@ export function aplicarInterfaceClinica(root: HTMLElement) {
 
 // Não observar as próprias alterações de classe feitas pela padronização.
 export function usePadraoSubcards(){
+ useControlesLimpaveis()
  useEffect(()=>{
   let frame=0
   let aplicando=false

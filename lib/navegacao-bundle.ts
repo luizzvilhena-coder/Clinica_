@@ -8,4 +8,4 @@ export function indiceSecaoBundle(atual:number,total:number,tecla:string){
  if(atual<0)return 0
  return Math.max(0,Math.min(total-1,atual+(tecla==='ArrowDown'?1:-1)))
 }
-export const topicoEditorBundle=(id:string)=>id==='dieta'||id==='hidratacao'?'6':id
+export const topicoEditorBundle=(id:string)=>id==='dieta'?'6':id==='hidratacao'?'bundle-hidratacao':id

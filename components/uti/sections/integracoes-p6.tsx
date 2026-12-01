@@ -198,6 +198,7 @@ function EscalonarAntibiotico({s,numero,setor,update,confirmarSalvamento}:{s:Sec
  const nome=nomeAtbTrocaP6(novo)
  const erro=nome?escalonarAntibioticoP6(s,novo,hoje).erro:''
  const selecionar=(v:'Sim'|'Não')=>{
+  if(decisao===v){if(bloqueio.current)return;setDecisao('');setAviso('');setNovo('');update(st=>{const registros={...st.p6Integracoes?.atbEscalonamentos};if(registros[hoje]?.decisao===v&&!registros[hoje]?.adicionados.length)delete registros[hoje];return {...st,p6Integracoes:{...st.p6Integracoes,atbEscalonamentos:registros}}});return}
   if(bloqueio.current)return
   setDecisao(v);setAviso('');setNovo('')
   if(v==='Não')update(st=>{

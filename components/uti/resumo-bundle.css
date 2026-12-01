@@ -118,11 +118,9 @@
 
 .p6-bundle-resumo-embutido{display:flex;min-height:0;min-width:0;flex:1;width:100%;overflow:hidden}.p6-bundle-resumo-embutido>.p6-bundle-resumo-painel{width:100%;height:100%;max-width:none;min-height:0;border-radius:0;box-shadow:none}.p6-bundle-resumo-embutido .p6-bundle-resumo-rolagem{padding:4px}
 
-/* Both the review and its inline editor inherit the same single paper zoom. */
-.p6-bundle-resumo-papel [data-p6-editor-embutido="true"]{font-family:inherit!important;font-size:14px!important;line-height:1.3!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
-.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-editor-card-painel,
-.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-editor-card-painel :is(div,p,span,label,legend,summary,input,select,textarea,button,b,strong,h2,h3,h4,li){font-family:inherit!important;font-size:14px!important;line-height:1.3!important;-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
-.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-editor-card-painel :is(input,select,textarea){min-width:0;max-width:100%}
+/* Inline editors use the same clinical presentation as the main cards. */
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"]{min-width:0;max-width:100%;font-family:inherit;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.p6-bundle-resumo-papel [data-p6-editor-embutido="true"] .p6-janela-conteudo{overflow:visible}
 .p6-bundle-resumo-papel [data-bundle-resumo-secao]:has([data-p6-editor-embutido="true"])>.p6-bundle-secao-cabecalho .p6-resumo-editar{background:var(--primary);color:var(--primary-foreground)}
 
 @media(max-width:767px){

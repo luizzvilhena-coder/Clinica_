@@ -13,6 +13,7 @@ assert.equal(indiceSecaoBundle(0,12,'ArrowUp'),0);
 assert.equal(indiceSecaoBundle(11,12,'ArrowDown'),11);
 assert.equal(indiceSecaoBundle(0,0,'ArrowDown'),-1);
 assert.equal(topicoEditorBundle('dieta'),'6');
-assert.equal(topicoEditorBundle('hidratacao'),'6');
+assert.equal(topicoEditorBundle('hidratacao'),'bundle-hidratacao');
 for(const id of ['bundle-dor','bundle-tre','bundle-delirium','9','bundle-mobilizacao','bundle-dispositivos','21','bundle-glicemia','bundle-cabeceira','bundle-familia'])assert.equal(topicoEditorBundle(id),id);
 console.log('PASS: horizontal bed navigation including wrap and sparse beds, vertical section bounds, diet/hydration and bundle editor routes.');
+

@@ -128,7 +128,7 @@ export function SelectInput({
        * background could repeat on tablets and render a row of arrows. */
       className={cn(controlBase, 'h-10 pr-2')}
     >
-      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      <option value="">{placeholder ?? "Sem seleção"}</option>
       {options.map((o) => {
         const opt = typeof o === 'string' ? { value: o, label: o } : o
         return (
@@ -169,7 +169,7 @@ export function Segmented<T extends string>({
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => onChange(o.value)}
+              onClick={() => onChange(active ? '' as T : o.value)}
               className={cn(
                 'h-10 min-w-12 rounded-[calc(var(--radius)-4px)] px-2 text-sm font-medium transition-colors',
                 active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
@@ -197,6 +197,8 @@ export function YesNo({
   pending = false,
   actions,
   inline = false,
+  semResposta = false,
+  onClear,
 }: {
   label: string
   value: boolean
@@ -204,6 +206,8 @@ export function YesNo({
   children?: ReactNode
   pending?: boolean
   actions?: ReactNode
+  semResposta?: boolean
+  onClear?: () => void
   inline?: boolean
 }) {
   // Dados já preenchidos começam fechados, até abertura explícita.
@@ -212,7 +216,7 @@ export function YesNo({
     <div data-p6-frame="none" className={inline?"flex flex-row items-end gap-2 rounded-md border border-border/60 p-2 [&>*]:min-w-0":"flex flex-col gap-2 rounded-md border border-border/60 p-2"}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0">
-          <Segmented pending={pending} label={label} value={value ? 'sim' : 'nao'} onChange={(v) => { const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
+          <Segmented pending={pending} label={label} value={semResposta ? '' : value ? 'sim' : 'nao'} onChange={(v) => { if(!v&&onClear){onClear();setDetailsOpen(false);return} const yes=v === 'sim'; onChange(yes); if (yes) setDetailsOpen(true) }} options={YES_NO} />
         </div>
         {!inline && value && children ? (
           <button type="button" onClick={() => setDetailsOpen(v => !v)} aria-expanded={detailsOpen} className="mb-1 flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card" aria-label={detailsOpen ? 'Recolher detalhes' : 'Expandir detalhes'}>

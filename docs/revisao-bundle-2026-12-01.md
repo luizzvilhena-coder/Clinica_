@@ -1,6 +1,6 @@
 # Revisão dos cards do Bundle — 01/12/2026
 
-Base revisada: `285c6d3`. A análise considera os campos dos cards, seus subtópicos e as prévias do Bundle. As propostas abaixo não foram ativadas nos outros cards: preservam as alterações já aprovadas e permitem decidir os próximos passos com escopo claro.
+Base revisada: `285c6d3`. A análise considera os campos dos cards, seus subtópicos e as prévias do Bundle. As propostas desta auditoria foram implementadas na entrega seguinte, preservando BPS, profilaxias e os cálculos glicêmicos. Registros de execução ficam separados do plano, com confirmação e histórico.
 
 ## Alterações implementadas nesta revisão
 
@@ -11,7 +11,7 @@ Base revisada: `285c6d3`. A análise considera os campos dos cards, seus subtóp
 
 ## Auditoria dos demais cards
 
-| Card / subtópico | Já existe | Complemento proposto, ainda não implementado |
+| Card / subtópico | Já existe | Complemento implementado nesta entrega |
 |---|---|---|
 | Dieta / revisão nutricional | Via prescrita, progressão, vômitos, critérios de retorno da dieta zero, impedimentos, metas de energia/proteína, ofertas e plano | Diferenciar explicitamente oferta prescrita de administrada; registrar interrupção, motivo, duração e momento de retomar/reavaliar |
 | Hidratação / revisão de fluidos | Peso, entradas/perdas, diurese, balanço, congestão, perdas insensíveis, urgência dialítica, meta e ajuste realizado | Comparação seriada antes/depois de intervenção, com horário, resposta urinária, perfusão e reavaliação da meta; reaproveitar campos atuais |
@@ -44,3 +44,17 @@ Não criar campos duplicados quando já houver equivalente. Não abrir todos os 
 - [ESICM — Ventilação em lesão cerebral aguda](https://pmc.ncbi.nlm.nih.gov/articles/PMC7655906/)
 
 As fontes orientam avaliação, limites e direção de revisão. Um incremento numérico particular exige protocolo e avaliação individual; não foi criado um incremento padrão universal nem ajuste automático de sedativos ou BNM.
+
+
+## Complementação aplicada em 01/12/2026
+
+- Bundle removido do card principal e de sua lista de tópicos. O atalho Bundle concentra as revisões; os cards de origem dos tratamentos continuam disponíveis.
+- Dieta e hidratação têm rotas de edição e checagens independentes, sem duplicar conteúdo.
+- Editores do atalho compartilham o padrão visual clínico do card principal e compensam o zoom do papel para usar a escala do app.
+- Execução e resposta: dieta (oferta administrada/interrupções), fluidos (comparação seriada), TRE (condições/tempos), delirium (situação de cada medida), mobilização (atividade/IMS após/tolerância), ATB (foco/cultura/revisão/TRS/dose conferida), cabeceira (ângulo atingido) e família (responsável/retorno/entendimento).
+- Confirmações de execução guardam uma cópia do registro por plantão e mantêm histórico ao editar os campos. Na cabeceira, confirmar ângulo realizado atualiza o dado de origem. Desfazer protege alterações posteriores.
+- Dispositivos: programação permanece separada da execução; retirada confirmada atualiza a lista ativa e preserva data, hora, responsável e opção de desfazer.
+- Seletores compartilhados oferecem estado vazio; Sim/Não pode voltar a sem resposta. Datas/horários e seletores nativos têm ação Limpar ao receber foco, com eventos normais de edição e autosave. Radios clínicos podem ser desmarcados ao repetir o clique.
+- BPS, profilaxias e algoritmos de ajuste glicêmico foram mantidos; apenas os seletores glicêmicos podem voltar ao estado não avaliado.
+
+A confirmação no formulário registra o dado no prontuário local e segue o salvamento normal do app; o indicador de sincronização continua sendo a referência para confirmação no banco.
