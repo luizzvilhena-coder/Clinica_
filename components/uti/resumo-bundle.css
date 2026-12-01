@@ -228,3 +228,5 @@ html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"] .p6-janela-aco
 .p6-resumo-popup .p6-sinal-extremos small{font-size:.85em!important;opacity:.8}
 
 .p6-bundle-resumo-papel [data-p6-editor-embutido="true"] [data-p6-bundle-tratamento-atual]{display:none!important}
+
+.p6-bundle-titulo-fechar{display:block;width:100%;border:0;background:transparent;padding:0;color:inherit;font:inherit;font-weight:inherit;text-align:left;cursor:pointer}

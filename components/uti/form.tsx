@@ -155,12 +155,13 @@ export function Segmented<T extends string>({
   pending?: boolean
 }) {
   const id = useId()
+  const binario=options.length===2&&options.every(o=>/^(sim|não|nao)$/i.test(o.label.trim()))
   return (
-    <div role="radiogroup" aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
+    <div role="radiogroup" aria-labelledby={id} className={cn('flex min-w-0 flex-col gap-1.5',binario&&'p6-simnao')}>
       <span id={id} className="p6-field-label text-sm font-semibold text-foreground">
         {label}{pending && <span className="p6-pending-star ml-1" aria-label="PREENCHIMENTO PENDENTE">*</span>}
       </span>
-      <div className="flex w-fit max-w-full rounded-md border border-input bg-muted p-1">
+      <div className={cn('flex w-fit max-w-full rounded-md border border-input bg-muted p-1',binario&&'p6-simnao-opcoes')}>
         {options.map((o) => {
           const active = o.value === value
           return (

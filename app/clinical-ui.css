@@ -266,17 +266,6 @@
 }
 
 
-/* Right-handed actions on every viewport. Inputs, labels and card geometry stay intact. */
-@layer p6-interface {
- [data-p6-botoes-direita="linha"]{justify-content:flex-end!important}
- [data-p6-botoes-direita="linha"].w-fit{margin-inline-start:auto}
- [data-p6-botoes-direita="bloco"]{display:flex!important;flex-wrap:wrap;justify-content:flex-end!important;gap:.5rem}
- [data-p6-botoes-direita="misto"]>[data-p6-acao-direita]{order:10;margin-inline-start:0!important}
- [data-p6-botoes-direita="misto"]>[data-p6-primeira-acao]{margin-inline-start:auto!important}
- [data-p6-botoes-direita="coluna"]>button[data-p6-acao-direita]{align-self:flex-end!important}
- [data-p6-botoes-direita="grade"]>[data-p6-acao-direita]{justify-self:end}
- [data-p6-botoes-direita="conteudo"]{text-align:end}
- [data-p6-botoes-direita="conteudo"]>:not([data-p6-acao-direita]){text-align:start}
- [data-p6-botoes-direita]:is([data-p6-botoes-direita="misto"],[data-p6-botoes-direita="linha"],[data-p6-botoes-direita="bloco"])>[data-p6-acao-fechar]{order:100}
- button[data-p6-fechar-direita="true"]{left:auto!important;right:.5rem!important}
-}
+/* Only binary selectors move right. Existing centered action groups retain their layout. */
+.p6-simnao{width:100%}
+.p6-simnao>.p6-simnao-opcoes{margin-inline-start:auto;align-self:flex-end}
