@@ -3,9 +3,9 @@ import {useEffect,useRef,useState} from 'react'
 import {ControleZoom} from './controle-zoom'
 import {limitarZoom} from '@/lib/zoom-sessao'
 
-type Props={chave:string;seletor:string;global?:boolean}
+type Props={chave:string;seletor:string;global?:boolean;rotulo?:string}
 
-export function AjusteFonteEvolucao({chave,seletor,global=false}:Props){
+export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da evolução'}:Props){
  const [percentual,setPercentual]=useState(100)
  const container=useRef<HTMLDivElement>(null)
  useEffect(()=>{
@@ -33,5 +33,5 @@ export function AjusteFonteEvolucao({chave,seletor,global=false}:Props){
   setPercentual(proximo)
   try{localStorage.setItem('p6-fonte-evolucao-'+chave,String(proximo))}catch{}
  }
- return <div ref={container} className="p6-evolucao-ajuste-fonte flex shrink-0 items-center gap-1" role="group" aria-label="Tamanho da fonte da evolução"><span className="p6-fonte-rotulo-tablet">Fonte</span><ControleZoom valor={percentual} onChange={ajustar} padrao={100} rotulo="Fonte da evolução"/></div>
+ return <div ref={container} className="p6-evolucao-ajuste-fonte flex shrink-0 items-center gap-1" role="group" aria-label={rotulo==="Fonte da evolução"?"Tamanho da fonte da evolução":rotulo}><span className="p6-fonte-rotulo-tablet">Fonte</span><ControleZoom valor={percentual} onChange={ajustar} padrao={100} rotulo={rotulo}/></div>
 }

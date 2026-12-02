@@ -59,6 +59,7 @@ import { ImportacaoLote } from './importacao-lote'
 import { LaboratorioRapido } from './laboratorio-rapido'
 import { RegistrosResumo } from './registros-resumo'
 import { EvolucaoCompletaResumo } from './evolucao-completa-resumo'
+import { AjusteFonteEvolucao } from './ajuste-fonte-evolucao'
 import { FotoSinaisVitaisResumo } from './foto-sinais-vitais-resumo'
 import {pendenciasVisiveisP6,alertasTopicosP6} from './pendencias-alertas-p6'
 import { ResgatarPaciente } from './resgatar-paciente'
@@ -1800,7 +1801,8 @@ function AdmissaoSalvaComparacao({s,id,onSelecionar,onFechar}:{s:LeitoState;id:s
  const original=originais.find(x=>x.id===id)||originais[0]
  return <section aria-label="Admissão salva para comparação" className="flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-lg border bg-card p-2">
   <header className="flex shrink-0 items-center justify-between gap-2"><strong className="text-sm font-bold uppercase text-primary">Admissão salva</strong><button type="button" className="shrink-0 rounded border px-3 py-1 text-sm font-bold" aria-label="Fechar comparação e voltar ao resumo" onClick={onFechar}>×</button></header>
+  {original&&<AjusteFonteEvolucao chave="admissao-salva" seletor="[data-p6-fonte-admissao]" rotulo="Fonte da admissão"/>}
   {originais.length>1&&<select aria-label="Selecionar admissão salva" className="w-full min-w-0 shrink-0 rounded border bg-background p-1 text-xs" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{originais.map((x,i)=><option key={x.id} value={x.id}>Importação {originais.length-i}{x.importadoEm&&!Number.isNaN(Date.parse(x.importadoEm))?' · '+new Date(x.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
-  {original?<textarea aria-label="Texto integral da admissão salva, somente leitura" readOnly value={original.texto} className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-sm leading-relaxed" spellCheck={false}/>:<p className="text-sm text-muted-foreground">Nenhuma importação integral salva neste leito.</p>}
+  {original?<textarea aria-label="Texto integral da admissão salva, somente leitura" readOnly value={original.texto} data-p6-fonte-admissao="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed"  spellCheck={false}/>:<p className="text-sm text-muted-foreground">Nenhuma importação integral salva neste leito.</p>}
  </section>
 }
