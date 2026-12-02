@@ -1,4 +1,5 @@
 'use client'
+import {TextoComparativoP6} from './texto-comparativo-p6'
 import {previaGlicemiaAtualP6,controleRecenteParaPreviaP6} from '@/lib/revisao-glicemia-p6'
 import {checkpointAntesDeSair} from './checkpoint-edicoes'
 import {SinaisVitaisResumo} from './sinais-vitais-resumo'
@@ -1753,7 +1754,7 @@ export function Painel({ setor }: { setor: string }) {
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={resumoBundleLeito!==null&&!resumoTelaMobile?escalaBundle:escalaResumo} onZoom={resumoBundleLeito!==null&&!resumoTelaMobile?setEscalaBundle:setEscalaResumo} padrao={resumoBundleLeito!==null&&!resumoTelaMobile?padraoBundle:padraoResumo} onEditarIdentificacao={!somenteLeitura&&leitoSelecionado&&resumo?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} acoes={usaBundleUti(setor)&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={fecharNavegador} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
             <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+((dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile?'p6-resumo-com-evolucao':'')} style={comparandoAdmissao?{gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}:undefined}>
             <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
-            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<AdmissaoSalvaComparacao s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={()=>setComparacaoAdmissao(null)}/>:<>
+            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<TextoComparativoP6 s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={()=>setComparacaoAdmissao(null)}/>:<>
             {resumoBundleLeito!==null&&!resumoTelaMobile&&leitoSelecionado!==null?<ResumoBundle escalaReferencia={escala} embutido somenteLeitura={somenteLeitura} s={resumo} leito={leitoSelecionado} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} escalaAtalhos={escala} onLeito={selecionarResumo} onClose={fecharResumoBundle} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>irParaLeito(leitoSelecionado)} onResumo={fecharResumoBundle} onEditar={(topico,alvo)=>{if(somenteLeitura||!resumo||!alvo)return;window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico,alvo,escala:escalaBundle,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/>:<>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {conteudoResumoEstavel}
@@ -1769,7 +1770,7 @@ export function Painel({ setor }: { setor: string }) {
              
 
             </div>,document.body)}
-            {(dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} comparandoAdmissao={comparandoAdmissao} onCompararAdmissao={id=>setComparacaoAdmissao(a=>a?.identidade===identidadeAdmissao?null:{identidade:identidadeAdmissao,id})} onVoltar={()=>{setComparacaoAdmissao(null);setDividirEvolucao(false)}}/></div>}
+            {(dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} comparandoAdmissao={comparandoAdmissao} onCompararAdmissao={id=>setComparacaoAdmissao({identidade:identidadeAdmissao,id})} onVoltar={()=>{setComparacaoAdmissao(null);setDividirEvolucao(false)}}/></div>}
             </div>
 
 
@@ -1797,14 +1798,5 @@ export function Painel({ setor }: { setor: string }) {
 
 
 
-function AdmissaoSalvaComparacao({s,id,onSelecionar,onFechar}:{s:LeitoState;id:string;onSelecionar:(id:string)=>void;onFechar:()=>void}){
- const originais=[...(s.importacoesOriginaisP6||[])].filter(x=>x?.texto?.trim()).reverse()
- const original=originais.find(x=>x.id===id)||originais[0]
- return <section aria-label="Admissão salva para comparação" className="flex h-full min-h-0 min-w-0 flex-col gap-2 rounded-lg border bg-card p-2">
-  <header className="flex shrink-0 items-center justify-between gap-2"><strong className="text-sm font-bold uppercase text-primary">Admissão salva</strong><button type="button" className="shrink-0 rounded border px-3 py-1 text-sm font-bold" aria-label="Fechar comparação e voltar ao resumo" onClick={onFechar}>×</button></header>
-  {original&&<AjusteFonteEvolucao chave="admissao-salva" seletor="[data-p6-fonte-admissao]" rotulo="Fonte da admissão"/>}
-  {originais.length>1&&<select aria-label="Selecionar admissão salva" className="w-full min-w-0 shrink-0 rounded border bg-background p-1 text-xs" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{originais.map((x,i)=><option key={x.id} value={x.id}>Importação {originais.length-i}{x.importadoEm&&!Number.isNaN(Date.parse(x.importadoEm))?' · '+new Date(x.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
-  {original?<textarea aria-label="Texto integral da admissão salva, somente leitura" readOnly value={original.texto} data-p6-fonte-admissao="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed"  spellCheck={false}/>:<p className="text-sm text-muted-foreground">Nenhuma importação integral salva neste leito.</p>}
- </section>
-}
+
 

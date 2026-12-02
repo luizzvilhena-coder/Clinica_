@@ -1,6 +1,4 @@
 'use client'
-import {usePremium} from './premium-access'
-import {dadosComparacaoIAP6,resumoAtualizacaoIAP6,textoAnteriorAtualizacaoIAP6} from '@/lib/atualizar-caso-ia-p6'
 import {admissaoNoSetor} from '@/lib/cadastro-complementar'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,destinosDicionarioP6,termoDesconhecidoDicionarioP6,correcaoDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
@@ -55,8 +53,6 @@ type Candidate = RevisaoInfusao & {
   aplicada?: boolean
   descartada?: boolean
   aliasConfirmado?: AliasClinicoP6
-  motivo?: string
-  anteriorIA?: string
   origemCorrecaoAlias?: string
 }
 function CamposAdmissaoDefinitiva({row,onChange}:{row:Candidate;onChange:(patch:Partial<Candidate>)=>void}){
@@ -562,12 +558,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const [detalhado,setDetalhado]=useState(false)
   const [aplicadas,setAplicadas]=useState(0)
   const [descartadas,setDescartadas]=useState(0)
-  const premium=usePremium()
-  const [atualizarComIA,setAtualizarComIA]=useState(false)
-  const baseIARef=useRef('')
-  const pendenteIARef=useRef<LeitoState|undefined>(undefined)
-  const itensPendentesIARef=useRef('')
-  const [pendenciasIA,setPendenciasIA]=useState<string[]>([])
   const [modoAtualizacao,setModoAtualizacao]=useState<ModoAtualizacaoImportacao>('campos')
   const [identidadesConfirmadas,setIdentidadesConfirmadas]=useState<Set<string>>(()=>new Set())
   const [aplicando,setAplicando]=useState(false)
@@ -902,24 +892,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if(anteriores.some(registro=>registro.id===importacaoAtualRef.current||registro.texto===texto))return proximo
     return {...proximo,importacoesOriginaisP6:[...anteriores,{id:importacaoAtualRef.current,importadoEm:new Date().toISOString(),texto}]}
   }
-  async function compararCasoIA(){
-    setBusy(true);setPendenciasIA([]);baseIARef.current='';pendenteIARef.current=undefined
-    const base=JSON.stringify(resumoAtualizacaoIAP6(s))
-    try{
-      if(!s.nomeCompleto?.trim()&&!s.iniciais?.trim()&&!s.prontuario?.trim())throw Error('Cadastre ou abra o paciente antes de comparar suas novas informações.')
-      const identificacao=lerAdmissaoRapida(texto).filter(t=>['nomeCompleto','dataNascimento','prontuario'].includes(t.destino))
-      if(divergenciasIdentidadeImportacao(s,identificacao).length)throw Error('A identificação no texto novo diverge deste paciente. Confira o documento ou use a revisão manual da identificação antes da comparação.')
-      const response=await fetch('/api/atualizar-caso-ia-p6',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto,atual:dadosComparacaoIAP6(s),setor})})
-      const json=await response.json().catch(()=>({}))
-      if(!response.ok)throw Error(json.error||'Não foi possível comparar o caso.')
-      const resumo=resumoAtualizacaoIAP6(s) as Record<string,unknown>
-      const candidatos:Candidate[]=(json.sugestoes||[]).map((item:any,index:number)=>({id:'atualizacao-ia-'+index,campo:labels[item.campo]||item.campo,destino:KEYS.has(item.campo)?item.campo:'semDestino',valor:String(item.valor||''),evidencia:String(item.evidencia||''),confianca:'media',incluir:KEYS.has(item.campo),modo:item.modo==='acrescentar'?'acrescentar':'substituir',data:item.data||'',local:item.local||'',especialidade:item.especialidade||'',dataRetirada:item.dataRetirada||'',origem:'atualizacao-ia',motivo:item.motivo,anteriorIA:textoAnteriorAtualizacaoIAP6(resumo[item.campo])||'Sem registro neste campo'}))
-      baseIARef.current=base;setModoAtualizacao('campos');setRows(candidatos);setPendenciasIA(json.pendencias||[])
-      mudarIndice(0);if(candidatos.length)mudarAba('trechos')
-      setAviso(candidatos.length?'Comparação concluída. Confira o conteúdo anterior, a proposta e sua origem; desmarque o que não quiser e aplique as atualizações selecionadas.':'Nenhuma alteração segura foi identificada. Confira eventuais pendências abaixo. Nada foi aplicado.')
-    }catch(e){setErro(e instanceof Error?e.message:'Falha ao comparar. Nada foi aplicado.')}
-    finally{setBusy(false)}
-  }
   async function interpretar(forcarIA=false) {
     if(aplicando)return
     setIdentidadesConfirmadas(new Set())
@@ -929,7 +901,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     setErro('');setAviso('');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setSelecao(null);setSelecaoAlterada(false);pararEspelho();pararRolagemAlca();espelhoPendenteRef.current=null;espelhoFinalRef.current=null;aplicacoesRef.current.clear()
     if(!texto.trim()){setErro('Cole o texto do prontuário antes de interpretar.');return}
     atualizarTextoRevisado(texto)
-    if(atualizarComIA){await compararCasoIA();return}
     const hospitalar=lerPrescricaoHospitalarColada(texto)
     if(hospitalar||prescricaoInicial){
       if(!hospitalar){setErro('Não foi reconhecida a prescrição hospitalar neste texto. Volte à colagem para revisar.');return}
@@ -1014,7 +985,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     return ok
   }
   async function confirmarBloco(pular=false) {
-    if(atualizarComIA&&!pular){setErro('Confira as propostas e use Aplicar atualizações selecionadas para salvar a comparação de uma vez.');return}
     if(modoAtualizacao==='tudo'&&!pular){setErro('Use Zerar leito e importar selecionados para aplicar o novo conteúdo de uma vez.');return}
     if(!bloco)return
     const itens=pular?[]:bloco.itens.filter(row=>row.incluir&&row.destino!=='semDestino')
@@ -1064,7 +1034,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     setAviso(preparados.some(row=>row.destino==='admissaoImportadaP6')?'Admissão salva no histórico do paciente.':preparados.length?bloco.titulo+' aplicado ao leito.':bloco.titulo+' pulado.')
   }
   async function aplicarAtual() {
-    if(atualizarComIA){setErro('Use Aplicar atualizações selecionadas para salvar a comparação de uma vez.');return}
     if(modoAtualizacao==='tudo'){setErro('Use Zerar leito e importar selecionados para aplicar o novo conteúdo de uma vez.');return}
     if(!atual)return
     const range=selecaoRef.current
@@ -1113,7 +1082,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     }
   }
   function aplicarCamposRevisados(prev:LeitoState,itens:Candidate[],modo:ModoAtualizacaoImportacao){
-    if(atualizarComIA&&(!baseIARef.current||!mesmoConteudo(resumoAtualizacaoIAP6(prev),JSON.parse(baseIARef.current))))throw Error('O prontuário mudou desde a comparação. Releia com IA antes de aplicar para preservar a edição mais recente.')
     const contexto=rows.map(row=>itens.find(item=>item.id===row.id)||row)
     if(modoPrescricao){
       if(modo!=='campos'||itens.some(row=>!destinosSomentePrescricao.has(row.destino)))throw Error('A importação de prescrição não altera a identificação nem zera o leito.')
@@ -1144,29 +1112,18 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       preservarRolagem()
       setAplicando(true)
       let esperado:LeitoState|undefined
-      if(atualizarComIA&&pendenteIARef.current){
-        if(itensPendentesIARef.current!==JSON.stringify(itens))throw Error('Primeiro confirme o salvamento da proposta anterior sem mudar a seleção, ou refaça a comparação.')
-        if(!mesmoConteudo(resumoAtualizacaoIAP6(s),resumoAtualizacaoIAP6(pendenteIARef.current)))throw Error('O prontuário mudou após a tentativa de salvar. Refaça a comparação antes de continuar.')
-        esperado=pendenteIARef.current
-      }else update(prev=>{
+      update(prev=>{
         const next=aplicarCamposRevisados(prev,itens,modoAtualizacao)
         esperado=copyLeito(reconcileProblems(prev,next))
         return next
       })
       if(!esperado)throw Error('A edição deste leito não está disponível.')
-      if(atualizarComIA){
-        pendenteIARef.current=esperado;itensPendentesIARef.current=JSON.stringify(itens)
-        setAviso('Confirmando atualização no banco…')
-        const confirmado=await confirmarSalvamento?.(dados=>mesmoConteudo(resumoAtualizacaoIAP6(dados),resumoAtualizacaoIAP6(esperado!))&&Boolean(dados.importacoesOriginaisP6?.some(registro=>registro.texto===texto)))
-        if(!confirmado){baseIARef.current=JSON.stringify(resumoAtualizacaoIAP6(esperado));throw Error('A atualização está no leito, mas o banco ainda não confirmou. As propostas continuam disponíveis; tente salvar novamente antes de sair.')}
-        baseIARef.current=JSON.stringify(resumoAtualizacaoIAP6(esperado));pendenteIARef.current=undefined
-      }
       itens.forEach(row=>camposAplicadosRef.current.add(row.destino))
       const ids=new Set(itens.map(row=>row.id))
       setRows(prev=>prev.map(row=>ids.has(row.id)?{...row,aplicada:true,descartada:false}:row))
       setAplicadas(n=>n+itens.length)
       setAviso('Importação aplicada. Confirmando salvamento no banco…')
-      const ok=atualizarComIA||await confirmarSalvamento?.(dados=>mesmoConteudo(dados,esperado))
+      const ok=await confirmarSalvamento?.(dados=>mesmoConteudo(dados,esperado))
       if(ok)void aprenderAliases(itens)
       setAviso(ok?'Importação confirmada no banco.':'Importação aplicada ao leito; a confirmação no banco ainda está pendente.')
     }catch(error){setErro(error instanceof Error?error.message:'Não foi possível aplicar a importação.')}
@@ -1184,20 +1141,19 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     <p className="text-xs font-semibold">{modoPrescricao?'Importar prescrição — somente medicamentos':'Importar admissão completa — texto corrido'}</p>
     {modoPrescricao&&<p className="text-xs text-muted-foreground">A identificação do leito permanece intacta. Revise apenas os itens prescritos e seus destinos.</p>}
     {modoPrescricao&&identidadeMultipla&&<p role="alert" className="text-xs text-red-700">Mais de uma identificação no documento. Volte à colagem e separe uma prescrição por paciente.</p>}
-    {!modoPrescricao&&<fieldset disabled={aplicando||busy||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
+    {!modoPrescricao&&<fieldset disabled={aplicando||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
       <legend className="font-semibold">Como atualizar este leito?</legend>
-      <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={!atualizarComIA&&modoAtualizacao==='campos'} onChange={()=>{if(atualizarComIA){setRows([]);setPendenciasIA([])}setAtualizarComIA(false);setModoAtualizacao('campos')}}/><span><b>Substituir apenas os campos presentes</b><span className="block">Atualiza os campos selecionados e mantém as informações que não vieram no novo texto. Históricos com data são preservados.</span></span></label>
-      <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={!atualizarComIA&&modoAtualizacao==='tudo'} onChange={()=>{if(atualizarComIA){setRows([]);setPendenciasIA([])}setAtualizarComIA(false);setModoAtualizacao('tudo')}}/><span><b>Zerar leito e importar novo conteúdo</b><span className="block">Remove os dados atuais e preenche apenas os campos selecionados, em uma única aplicação.</span></span></label>
-      {premium&&<label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={atualizarComIA} onChange={()=>{setAtualizarComIA(true);setModoAtualizacao('campos');setRows([]);setPendenciasIA([]);setAviso('Cole somente as novas informações. A IA paga compara com o prontuário deste paciente; você revisa antes de salvar.')}}/><span><b>Atualizar caso com IA — Premium</b><span className="block">Compara o prontuário antigo com o texto novo, evita repetições e propõe as mudanças. Usa IA econômica; não zera o leito.</span></span></label>}
+      <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='campos'} onChange={()=>setModoAtualizacao('campos')}/><span><b>Substituir apenas os campos presentes</b><span className="block">Atualiza os campos selecionados e mantém as informações que não vieram no novo texto. Históricos com data são preservados.</span></span></label>
+      <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='tudo'} onChange={()=>setModoAtualizacao('tudo')}/><span><b>Zerar leito e importar novo conteúdo</b><span className="block">Remove os dados atuais e preenche apenas os campos selecionados, em uma única aplicação.</span></span></label>
     </fieldset>}
     {modoAtualizacao==='campos'&&divergenciasIdentidade.length>0&&<section aria-label="Conferir identificação antes de substituir" className="my-2 space-y-2 rounded border border-primary p-2 text-xs">
       <p className="font-semibold">{modoPrescricao?'Confira a identificação do documento. Os dados do paciente não serão substituídos.':'A identificação tem diferenças. Você pode confirmar a substituição sem zerar o restante do leito.'}</p>
       <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr><th>Campo</th><th>Atual no leito</th><th>Novo texto</th></tr></thead><tbody>{divergenciasIdentidade.map(d=><tr key={d.chave}><th className="pr-2">{labels[d.campo]}</th><td className="px-2">{d.atual}</td><td className="px-2">{d.importado}</td></tr>)}</tbody></table></div>
       <label className="flex items-start gap-2"><input type="checkbox" disabled={aplicando} checked={divergenciasIdentidade.every(d=>identidadesConfirmadas.has(d.chave))} onChange={e=>{const marcar=e.target.checked;setIdentidadesConfirmadas(prev=>{const next=new Set(prev);for(const d of divergenciasIdentidade)if(marcar)next.add(d.chave);else next.delete(d.chave);return next});setErro('')}}/><span>{modoPrescricao?'Conferi: esta prescrição pertence ao paciente deste leito. Importar somente os itens selecionados.':'Confirmo substituir os dados de identificação selecionados'}</span></label>
     </section>}
-    {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':atualizarComIA?'Aplicar atualizações selecionadas':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':modoPrescricao?'Importar medicamentos selecionados':'Substituir campos selecionados'}</button>}
+    {rows.some(row=>row.incluir&&!row.aplicada&&!row.descartada&&row.destino!=='semDestino')&&<button type="button" disabled={aplicando||busy} onClick={()=>void aplicarSelecionados()} className="my-2 rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40">{aplicando?'Confirmando importação…':modoAtualizacao==='tudo'?'Zerar leito e importar selecionados':modoPrescricao?'Importar medicamentos selecionados':'Substituir campos selecionados'}</button>}
     <HistoricoTextosOriginais s={s} update={update} registros={s.importacoesOriginaisP6} onUse={registro=>{
-      if(aplicando)return;setIdentidadesConfirmadas(new Set());setAtualizarComIA(false);setPendenciasIA([]);setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);mudarAba('texto');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
+      if(aplicando)return;setIdentidadesConfirmadas(new Set());setModoAtualizacao('campos');camposAplicadosRef.current.clear();pararEspelho();setSelecao(null);setTexto(registro.texto);mudarAba('texto');setRows([]);mudarIndice(0);setAplicadas(0);setDescartadas(0);setErro('');setAviso('Original carregado sem alterar o prontuário. Clique em Interpretar para conferir a nova leitura.')
     }} onDelete={id=>{
       if(!window.confirm('Excluir somente esta cópia do texto original? Os campos já importados permanecerão no prontuário.'))return
       update(prev=>({...prev,importacoesOriginaisP6:(prev.importacoesOriginaisP6||[]).filter(item=>item.id!==id)}))
@@ -1209,14 +1165,13 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         {botaoAba('trechos',detalhado?'Revisar trechos':'Revisar blocos','2')}
       </div>
       {!!erro&&<p role="alert" className="rounded border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-700">{erro}</p>}
-      {pendenciasIA.length>0&&<section aria-label="Pendências da comparação" className="rounded border p-2 text-xs"><b>Revisar manualmente — não será aplicado automaticamente</b><ul className="list-disc pl-4">{pendenciasIA.map((p,i)=><li key={i}>{p}</li>)}</ul></section>}
       {!!aviso&&<p role="status" className="rounded border border-primary/30 bg-primary/5 p-2 text-xs">{aviso}</p>}
 
       {aba==='texto'&&<section role="tabpanel" aria-label="Texto original" className="space-y-2">
         <p className="text-xs font-semibold">Texto corrido completo</p>
-        <textarea aria-label="Texto completo do prontuário" disabled={aplicando||busy} rows={12} value={texto} onChange={e=>{setIdentidadesConfirmadas(new Set());if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);mudarIndice(0);setSelecao(null);mudarAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
-        <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Lendo prontuário…':atualizarComIA?'Comparar antigo e novo com IA':'Ler e separar o texto'}</button>
-        <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{atualizarComIA?'Refazer comparação com IA':'Revisar prontuário completo com IA'}</button>
+        <textarea aria-label="Texto completo do prontuário" disabled={aplicando} rows={12} value={texto} onChange={e=>{setIdentidadesConfirmadas(new Set());if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);mudarIndice(0);setSelecao(null);mudarAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
+        <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
+        <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>Revisar prontuário completo com IA</button>
       </section>}
 
       {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>{preservarRolagem();setDetalhado(v=>!v)}}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button><button type="button" disabled={busy||aplicando} className="rounded border border-primary px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{busy?'Complementando…':'Complementar leitura com IA'}</button></div>}
@@ -1232,7 +1187,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
               <input type="checkbox" className="mt-1 size-4 shrink-0" checked={row.incluir} disabled={row.destino==='semDestino'} onChange={e=>patch(row.id,{incluir:e.target.checked})}/>
               <span className="min-w-0"><b>{campo}{contexto?' · '+contexto:''}</b><span className="block whitespace-pre-wrap break-words">{row.valor}</span></span>
             </label>
-            {row.origem==='atualizacao-ia'&&<div className="space-y-1 text-xs"><p><b>O que mudou:</b> {row.motivo}</p><p className="whitespace-pre-wrap"><b>Origem no novo texto:</b> {row.evidencia}</p><details><summary className="cursor-pointer">Ver conteúdo anterior</summary><pre className="whitespace-pre-wrap break-words">{row.anteriorIA}</pre></details></div>}
             {row.origem==='prescricao-hospitalar'&&<label className="block text-xs font-semibold">Destino<select aria-label={'Destino do trecho '+row.id} className="mt-1 block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino',modo:'acrescentar'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
             {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
             <CamposAdmissaoDefinitiva row={row} onChange={changes=>patch(row.id,changes)}/>
@@ -1257,7 +1211,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
           </div>
         })}
         <div className="sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-2">
-          <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" disabled={aplicando||atualizarComIA||modoAtualizacao==='tudo'||!bloco.itens.some(row=>row.incluir&&row.destino!=='semDestino')} onClick={()=>confirmarBloco()}>Aplicar {bloco.titulo} e avançar</button>
+          <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" disabled={aplicando||modoAtualizacao==='tudo'||!bloco.itens.some(row=>row.incluir&&row.destino!=='semDestino')} onClick={()=>confirmarBloco()}>Aplicar {bloco.titulo} e avançar</button>
           <button type="button" className="rounded border px-3 py-2" onClick={()=>confirmarBloco(true)}>Pular bloco</button>
         </div>
       </section>}
@@ -1266,7 +1220,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       </section>}
 
       {aba==='trechos'&&detalhado&&atual&&<section role="tabpanel" aria-label="Revisar e ajustar trechos" className="space-y-2">
-        {atual.origem==='atualizacao-ia'&&<div className="rounded border p-2 text-xs"><p><b>O que mudou:</b> {atual.motivo}</p><p><b>Origem no novo texto:</b> {atual.evidencia}</p><details><summary>Ver conteúdo anterior</summary><pre className="whitespace-pre-wrap break-words">{atual.anteriorIA}</pre></details></div>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><b className="text-sm">{atual.campo}</b><p className="text-muted-foreground">Trecho {indice+1} de {rows.length} · confiança {atual.confianca}</p></div>
           <div className="flex flex-wrap gap-2">

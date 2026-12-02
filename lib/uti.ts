@@ -171,6 +171,8 @@ export type LeitoState = {
   evolucaoDiariaP6?: { data:string; texto:string; atualizadoEm:string }
   /** Cópias integrais dos textos colados e efetivamente aplicados ao prontuário. */
   importacoesOriginaisP6?: ImportacaoOriginalP6[]
+  /** Texto integral colado para comparação, sem interpretação clínica. */
+  evolucaoAtualComparativaP6?: {id:string;texto:string;salvoEm:string}
   saps3Justificativas?: JustificativaSaps3[]
  pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
  pediatricPAT?: PediatriaPAT

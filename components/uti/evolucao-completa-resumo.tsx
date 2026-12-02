@@ -1,4 +1,5 @@
 'use client'
+import {EscolherTextoComparativoP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -16,7 +17,7 @@ import {rotaSetor,rotuloLeitoP6} from '@/lib/setores-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,categoriaCadastroP6,canonicoCadastroP6,catalogoCadastroP6,permiteNomeNovoP6,sugerirTermoCadastroP6,chaveCadastroP6,substituirTermoCadastroP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
-import {narrativaEvolucaoP6,separarNarrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
+import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {nomeTopicoTextoEvolucaoP6,blocosTextoEvolucaoP6,alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6,pontoVinculoEvolucaoP6,tituloVinculavelP6} from '@/lib/leitor-topicos-evolucao'
 import {filtrarSecoesEvolucaoP6,gruposEvolucaoP6,idsFolhasEvolucaoP6,todasFolhasEvolucaoP6,exclusoesPadraoEvolucaoP6,exclusoesFolhasEvolucaoP6,ordenarSecoesEvolucaoP6,inserirTitulosGruposEvolucaoP6,salvarConfiguracaoEvolucaoP6,configuracaoEvolucaoDoLeitoP6,configurarEvolucaoDosLeitosP6} from '@/lib/configuracao-evolucao-p6'
@@ -54,9 +55,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const [metasPrompt,setMetasPrompt]=useState<{texto:string;identidade:string}|null>(null),[metasSugeridas,setMetasSugeridas]=useState<{texto:string;id?:string;selecionada:boolean}[]>([]),[origemMetas,setOrigemMetas]=useState(''),[bilheteMetas,setBilheteMetas]=useState(''),[metasOcupado,setMetasOcupado]=useState(false),[erroMetas,setErroMetas]=useState('')
  const requisicaoMetas=useRef<AbortController|null>(null),metaIdentidade=useRef('')
  const permitirExcel=permitirExportar
- const [originalId,setOriginalId]=useState('')
- const originais=useMemo(()=>[...(s.importacoesOriginaisP6||[])].filter(item=>item?.texto?.trim()).reverse(),[s.importacoesOriginaisP6])
- const original=originais.find(item=>item.id===originalId)||originais[0]
+ const [escolhendoComparativo,setEscolhendoComparativo]=useState(false)
+ const [comparativoLocal,setComparativoLocal]=useState('')
  const registro=s as Dados
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
  const origemBruta=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
@@ -496,10 +496,6 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   {!cabecalhoCompartilhado&&<header className="p6-evolucao-cabecalho-texto flex shrink-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate" title={s.nomeCompleto}>Leito {numero}{s.nomeCompleto?' · '+s.nomeCompleto:' · Evolução'}</strong>{onEditarIdentificacao&&!somenteLeitura&&<button type="button" aria-label="Editar identificação" className="shrink-0 rounded border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={onEditarIdentificacao}>Editar</button>}</header>}
-  {!comparandoAdmissao&&!somenteLeitura&&originais.length>1&&<div className="flex shrink-0 flex-wrap items-center gap-1">
-   {originais.length>1&&<select aria-label="Texto original da importação" value={original?.id||''} onChange={e=>setOriginalId(e.target.value)} className="min-w-0 rounded border bg-background px-2 py-1 text-xs">{originais.map((item,i)=><option key={item.id} value={item.id}>Importação {originais.length-i}{item.importadoEm?' · '+new Date(item.importadoEm).toLocaleString('pt-BR',{timeZone:'America/Belem'}):''}</option>)}</select>}
-
-  </div>}
   <p className="p6-evolucao-dica shrink-0 text-xs text-muted-foreground"># tópico · Enter adiciona · Enter vazio encerra</p>
   <div className="p6-evolucao-ferramentas flex shrink-0 items-center justify-between gap-2"><AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" /><p className="p6-evolucao-dica-tablet text-xs text-muted-foreground"># tópico · Enter adiciona · Enter vazio encerra</p><button type="button" className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={abrirConfiguracao}>⚙ Configurar evolução</button></div>
   {!somenteLeitura&&haPendentes&&<div data-p6-confirmacao-catalogo className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded border border-amber-500 bg-background px-2 py-1 text-xs"><span>Alterações aguardando confirmação.</span><button type="button" data-p6-confirmar-texto-livre disabled={salvandoSaida} className="rounded border px-3 py-1 font-bold" onClick={salvarAntesDeSair}>{salvandoSaida?'Salvando no banco...':'Confirmar e salvar alterações'}</button></div>}
@@ -535,24 +531,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
-   <button type="button" disabled={onCompararAdmissao?!original&&!comparandoAdmissao:somenteLeitura||!original||salvando} aria-pressed={onCompararAdmissao?comparandoAdmissao:undefined} title={original?(onCompararAdmissao?'Comparar o texto original salvo com a evolução atual':'Recuperar apenas a seção de evolução do texto original'):'Nenhum texto original salvo neste leito'} className={btn+' bg-background'} onClick={()=>{
-    if(onCompararAdmissao){onCompararAdmissao(original?.id||'');return}
-    if(!original||somenteLeitura)return
-    const recuperada=separarNarrativaEvolucaoP6(original.texto)
-    if(!recuperada.temEvolucao){setAviso('O original não contém uma seção # EVOLUÇÃO identificável. A admissão continua disponível nos cards.');return}
-    if(narrativaEvolucaoP6(textoAtual.current)!==recuperada.narrativa&&!window.confirm('Substituir apenas o conteúdo de # EVOLUÇÃO pela narrativa original?'))return
-    if(timer.current)clearTimeout(timer.current)
-    timer.current=null
-    pendente.current=null
-    normalizarAoSair.current=false
-    const plantao=plantaoAtual()
-    const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,recuperada.narrativa,false,{todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)
-    aplicarTexto(gerado)
-    setSalvando(true)
-    setAviso('Salvando narrativa da evolução…')
-    aguardandoEspelho.current=recuperada.narrativa===origemAtual.current?null:recuperada.narrativa
-    enviar('# EVOLUÇÃO:\n'+recuperada.narrativa,true,'# EVOLUÇÃO:\n'+origemNarrativa)
-   }}>Usar admissão salva</button>
+   {(escolhendoComparativo||comparativoLocal)&&<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Escolher texto comparativo" className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-3"><div className={'relative flex min-h-0 w-full flex-col rounded-lg bg-background p-3 shadow-xl '+(comparativoLocal?'h-[85dvh] max-w-3xl':'max-w-lg')}><button type="button" aria-label="Fechar seleção de texto comparativo" className="mb-2 self-end rounded border px-3 py-1" onClick={()=>{setEscolhendoComparativo(false);setComparativoLocal('')}}>×</button>{comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} onEscolher={id=>{setEscolhendoComparativo(false);if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}}/>}</div></div>}
+   <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Escolher entre a admissão e a última evolução salva, sem alterar a evolução em edição" className={btn+' bg-background'} onClick={()=>{setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar texto comparativo</button>
    {premium&&<button type="button" className={btn+' hidden bg-background md:flex'} onClick={abrirEvolucaoDoDia}>Gerar evolução do dia</button>}
   </div>
 {premium&&<>
