@@ -275,8 +275,11 @@ function organizarLinhasPrescricaoP6<T extends ItemBaseP6>(s:LeitoState,itens:T[
  const grupos=categoriasPrescricaoP6.map(categoria=>({categoria,itens:itens.filter(i=>categoriaItemPrescricaoP6(s,i)===categoria)}))
  const rows:{item:T|null;categoria?:CategoriaPrescricaoP6;primeiro?:boolean;numero:number}[]=[]
  for(const {categoria,itens:grupo} of grupos){
-  if(!grupo.length||categoria==='dieta'||categoria==='hidratacao'){rows.push({item:null,categoria,primeiro:true,numero:rows.length+1});continue}
-  for(const [i,item] of grupo.entries())rows.push({item,categoria,primeiro:i===0,numero:rows.length+1})
+  if(!grupo.length||categoria==='dieta'||categoria==='hidratacao'||categoria==='atb'){
+   rows.push({item:null,categoria,primeiro:true,numero:rows.length+1})
+   if(categoria!=='atb')continue
+  }
+  for(const [i,item] of grupo.entries())rows.push({item,categoria,primeiro:categoria!=='atb'&&i===0,numero:rows.length+1})
  }
  for(const item of itens.filter(i=>!categoriaItemPrescricaoP6(s,i)))rows.push({item,numero:rows.length+1})
  return rows
@@ -293,7 +296,7 @@ function tituloBasePrescricaoP6(s:LeitoState,c:CategoriaPrescricaoP6){
   if(!sim&&s.confirmacoes?.[c])return 'SEM '+rotulosBaseP6[c]
  }
  if(c==='atb'&&!s.atbSim&&s.confirmacoes?.atb)return 'SEM ANTIBIÓTICOS'
- if(c==='atb'&&s.atbSim&&s.atbs.some(a=>a.nome.trim()))return 'ANTIBIÓTICOS · conferir itens na prescrição'
+ if(c==='atb'&&s.atbSim&&s.atbs.some(a=>a.nome.trim()))return 'ADICIONAR ANTIBIÓTICO'
  return 'SELECIONAR '+rotulosBaseP6[c]
 }
 type PropsBaseP6=Pick<SectionProps,'s'|'set'|'update'|'hoje'>
@@ -332,7 +335,7 @@ function SeletorBasePrescricaoP6({s,set,update,hoje,categoria,onEscolheu}:{categ
  return <div className="w-full space-y-1 text-[10px]">
   <div className="flex items-center gap-1"><span className="flex-1 font-semibold">{rotulosBaseP6[categoria]}</span>{[true,false].map(v=><button type="button" key={String(v)} aria-pressed={!!confirmado&&sim===v} className={'rounded border px-3 py-1 '+(confirmado&&sim===v?'bg-primary text-primary-foreground':'bg-card')} onClick={()=>mudar(confirmado&&sim===v?false:v,!!confirmado&&sim===v)}>{v?'SIM':'NÃO'}</button>)}</div>
   {sim&&(categoria==='tev'||categoria==='lamg')&&<select aria-label={rotulosBaseP6[categoria]} className="w-full rounded border bg-background px-1 py-1" value={nomeProfilaxiaAtual(categoria==='tev'?s.tevTxt:s.lamgTxt,categoria)} onChange={e=>escolherProfilaxia(e.target.value)}><option value="">SELECIONAR MEDICAÇÃO</option>{(categoria==='tev'?['Enoxaparina','Heparina não fracionada']:['Omeprazol','Pantoprazol','Famotidina']).map(n=><option key={n}>{n}</option>)}</select>}
-  {categoria==='atb'&&sim&&<><div className="flex items-center gap-1"><div className="min-w-0 flex-1"><AutoCompleteInput value={novo} onChange={setNovo} options={catalogoAtb} placeholder="Selecionar antimicrobiano" ariaLabel="Selecionar antimicrobiano"/></div><button type="button" disabled={!nomeNovo||s.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{if(!nomeNovo)return;update(st=>({...st,atbSim:true,confirmacoes:{...st.confirmacoes,atb:true},atbs:st.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)?st.atbs:[...st.atbs.filter(a=>a.nome.trim()),{...emptyAtb(),nome:nomeNovo,data:hoje}]}));setNovo('');onEscolheu?.()}}>✓</button></div>
+  {categoria==='atb'&&sim&&<><div className="flex items-center gap-1"><div className="min-w-0 flex-1"><AutoCompleteInput value={novo} onChange={setNovo} options={catalogoAtb} placeholder="Selecionar antimicrobiano" ariaLabel="Selecionar antimicrobiano"/></div><button type="button" aria-label="Adicionar antibiótico selecionado" disabled={!nomeNovo||s.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{if(!nomeNovo)return;update(st=>({...st,atbSim:true,confirmacoes:{...st.confirmacoes,atb:true},atbs:st.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)?st.atbs:[...st.atbs.filter(a=>a.nome.trim()),{...emptyAtb(),nome:nomeNovo,data:hoje}]}));setNovo('')}}>✓</button></div>
    <details><summary className="cursor-pointer">Datas de início / antibióticos prévios</summary>{s.atbs.map((a,i)=>a.nome&&<label key={i} className="flex items-center gap-1">{a.nome}<input type="date" className="min-w-0 rounded border bg-background" value={a.data} onChange={e=>{const data=e.target.value;update(st=>alterarDataAtbPrescricaoP6(st,i,data))}}/></label>)}<ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} part="atb-previo" prescricao/></details></>}
   {!sim&&confirmado&&<p className="normal-case text-muted-foreground">A seleção clínica não exclui ordens manuais já existentes; confira a lista.</p>}
  </div>
@@ -695,3 +698,4 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     </Section>
   )
 }
+
