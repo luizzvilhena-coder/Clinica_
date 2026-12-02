@@ -1,11 +1,12 @@
 import type {LeitoState} from './uti'
 import {juntarLinhaUnicaP6} from './itens-linha-unica-p6'
+import {lerAdmissaoLinhaP6} from './leitor-topicos-evolucao'
 
 type Secao={heading:string;lines:string[]}
 export type RevisaoTextoEvolucaoP6={texto:string;fonte:string}
 export type AlteracoesTextoEvolucaoP6=Record<string,string>
 const chave=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
-const aliases:Record<string,string>={'GASOMETRIAS':'GASOMETRIA','LABORATORIOS':'LABORATORIO','SEDACAO E ANALGESIA':'SEDACAO','CONDUTAS':'CONDUTA','PLANO DE CONDUTA':'CONDUTA','PARECERES':'AVALIACAO','AVALIACOES DE ESPECIALISTAS':'AVALIACAO','AVALIACAO DE ESPECIALISTAS':'AVALIACAO','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','LAB':'LABORATORIO','EXAMES LABORATORIAIS':'LABORATORIO'}
+const aliases:Record<string,string>={'ADMISSAO':'ADMISSOES','ADMISSAO HOSPITALAR':'ADMISSOES','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','GASOMETRIAS':'GASOMETRIA','LABORATORIOS':'LABORATORIO','SEDACAO E ANALGESIA':'SEDACAO','CONDUTAS':'CONDUTA','PLANO DE CONDUTA':'CONDUTA','PARECERES':'AVALIACAO','AVALIACOES DE ESPECIALISTAS':'AVALIACAO','AVALIACAO DE ESPECIALISTAS':'AVALIACAO','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','LAB':'LABORATORIO','EXAMES LABORATORIAIS':'LABORATORIO'}
 const nome=(titulo:string)=>{const n=chave(titulo.split(':')[0]);return n.startsWith('RECEBE (')?'RECEBE':aliases[n]||n}
 const topicos=new Set(['EVOLUCAO MEDICA','DIH','DIU','PROCEDENCIA','SUPORTES INTENSIVOS','CONTROLES E SINAIS VITAIS','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO'])
 const limpar=(v:string)=>v.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim().replace(/^[-•*][ \t]*/, '')).filter(Boolean).join('\n')
@@ -17,6 +18,7 @@ function blocos(texto:string){
  for(const linha of texto.replace(/\r\n?/g,'\n').split('\n')){
   const m=/^[ \t]*#[ \t]*([^:\n]+)(?::[ \t]*(.*))?$/.exec(linha),k=m?nome(m[1]):''
   if(m&&topicos.has(k)){fechar();atual=k;linhas=m[2]?[m[2]]:[]}
+  else if(m&&atual!=='EVOLUCAO'){fechar();atual='TEXTO LIVRE/'+chave(m[1]);linhas=m[2]?[m[2]]:[]}
   else if(atual)linhas.push(linha)
  }
  fechar();return mapa
@@ -51,6 +53,13 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   if(k==='ANTECEDENTES PESSOAIS'){next.antecedentes=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='ALERGIAS'){next.alergias=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='HDA'){Object.assign(next,{hdaP6:texto,hdaDataP6:data,hdaRascunhoP6:''});delete revisoes[k];continue}
+  if(k==='METAS'){next.metas=texto?texto.split('\n'):[];delete revisoes[k];continue}
+  if(k==='ANTECEDENTES FAMILIARES'&&setor==='Pediatria'&&next.pediatricHistory){next.pediatricHistory={...next.pediatricHistory,familiares:juntarLinhaUnicaP6(texto)};delete revisoes[k];continue}
+  if(k==='ADMISSOES'&&setor!=='Enfermaria'){
+   const antigas=(s as LeitoState&{admissoesP6?:AdmissaoEditavelP6[]}).admissoesP6||[]
+   const registros=editarAdmissoesTextoP6(antigas,v,data)
+   Object.assign(next,{admissoesP6:registros});delete revisoes[k];continue
+  }
   if(k==='EXAME FISICO'){
    const campos:Record<string,string>={GERAL:'geral',NEUROLOGICO:'neurologico',NEURO:'neurologico',AC:'cardiovascular',CARDIOVASCULAR:'cardiovascular',AP:'respiratorio',RESPIRATORIO:'respiratorio',ABD:'abdominal',ABDOMINAL:'abdominal',GU:'geniturinario',GENITURINARIO:'geniturinario',EXT:'extremidades',EXTREMIDADES:'extremidades'}
    const exame:Record<string,string>={geral:'',neurologico:'',cardiovascular:'',respiratorio:'',abdominal:'',geniturinario:'',extremidades:''}
@@ -76,9 +85,43 @@ export function revisoesAtivasEvolucaoP6(s:LeitoState,secoes:Secao[]){
 }
 export function aplicarRevisoesTextoEvolucaoP6(s:LeitoState,secoes:Secao[],fonteAtual:Secao[],opcoes:{incluirAtbs?:boolean;todosLabs?:boolean}={}){
  const revisoes=new Map(revisoesAtivasEvolucaoP6(s,fonteAtual))
- return secoes.map(sec=>{
+ const presentes=new Set(secoes.map(sec=>nome(sec.heading)))
+ const resultado=secoes.map(sec=>{
   const k=nome(sec.heading),v=revisoes.get(k)
   if(!v||(opcoes.incluirAtbs===false&&k.startsWith('ANTIBIOTICOS')))return sec
   return {...sec,lines:v.texto?v.texto.split('\n'):[]}
+ })
+ for(const [k,v] of revisoes)if(!presentes.has(k)&&v.texto&&(topicos.has(k)||k.startsWith('TEXTO LIVRE/'))&&!(opcoes.incluirAtbs===false&&k.startsWith('ANTIBIOTICOS')))resultado.push({heading:(k.startsWith('TEXTO LIVRE/')?k.slice(12):k)+':',lines:v.texto.split('\n')})
+ return resultado
+}
+
+
+type AdmissaoEditavelP6={id:string;local:string;data:string;texto:string}
+const dataExibidaP6=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):d
+const linhaAdmissaoP6=(a:AdmissaoEditavelP6)=>[a.local,dataExibidaP6(a.data),a.texto].filter(Boolean).join(' — ')
+/** Group pasted admission paragraphs and preserve matching records/IDs.
+ * Unrecognized prose stays under an undated admission instead of being discarded. */
+export function editarAdmissoesTextoP6(antigas:AdmissaoEditavelP6[],valor:string,hoje:string):AdmissaoEditavelP6[]{
+ const blocos:{nome:string;data:string;texto:string}[]=[]
+ const locais=antigas.map(a=>chave(a.local))
+ const linhas=valor.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim().replace(/^[-•*]\s*/,'')).filter(Boolean)
+ for(const linha of linhas){
+  const partes=linha.split(/\s+[—–|]\s+/),cab=partes[0].split(':')[0].trim()
+  const setorExplicito=locais.includes(chave(cab))||/^(?:UTI|CTI|TIH|SV|SA|SALA VERMELHA|SALA AMARELA|ENFERMARIA|PRONTO[ -]SOCORRO|HOSPITAL|ADMISSAO)(?:\b|$)/.test(chave(cab))
+  const dataSeparada=partes.length>=3&&/^\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*\d{2,4})?$/.test(partes[1])
+  const candidato=setorExplicito||dataSeparada?lerAdmissaoLinhaP6(dataSeparada?partes[0]+' '+partes[1]+': '+partes.slice(2).join(' — '):linha,hoje):null
+  if(/^(?:TIH|UTI(?:\s+[A-Z0-9]+){0,2}|CTI(?:\s+[A-Z0-9]+){0,2}|SV|SA|SALA VERMELHA|SALA AMARELA|ENFERMARIA|ADMISSAO)\s*:?$/.test(chave(linha))){blocos.push({nome:linha.replace(/:\s*$/,''),data:'',texto:''});continue}
+  if(candidato){blocos.push(candidato);continue}
+  if(blocos.length){const b=blocos[blocos.length-1];b.texto=[b.texto,linha].filter(Boolean).join('\n');continue}
+  blocos.push({nome:'Admissão',data:'',texto:linha})
+ }
+ const usados=new Set<string>()
+ return blocos.map(b=>{
+  const atual={local:b.nome,data:b.data,texto:b.texto}
+  const exato=antigas.find(a=>!usados.has(a.id)&&chave(limpar(linhaAdmissaoP6(a)))===chave(limpar(linhaAdmissaoP6({...atual,id:''}))))
+  const mesmoLocal=antigas.filter(a=>!usados.has(a.id)&&chave(a.local)===chave(b.nome)&&a.data===b.data)
+  const anterior=exato||(mesmoLocal.length===1&&blocos.filter(x=>chave(x.nome)===chave(b.nome)&&x.data===b.data).length===1?mesmoLocal[0]:undefined)
+  if(anterior)usados.add(anterior.id)
+  return exato||{...anterior,...atual,id:anterior?.id||crypto.randomUUID()}
  })
 }

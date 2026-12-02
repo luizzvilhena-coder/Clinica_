@@ -91,6 +91,7 @@ function datado(v:string,hoje:string){
 }
 /** Only the admission heading supplies a date; dates in the narrative are not collection dates. */
 export function lerAdmissaoLinhaP6(v:string,hoje:string){
+ const partes=v.split(/\s+[—–|]\s+/);if(partes.length>=3&&/^\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*\d{2,4})?$/.test(partes[1])){const data=dataISO(partes[1],hoje);return data?{nome:partes[0].trim(),data,texto:partes.slice(2).join(' — ').trim()}:null}
  const separado=/^(.+?)(?:\s*:\s*|\s+[—–|]\s+|\s+-\s+)([\s\S]+)$/.exec(v)
  if(separado){
   const cab=separado[1].trim(),texto=separado[2].trim()
@@ -100,6 +101,8 @@ export function lerAdmissaoLinhaP6(v:string,hoje:string){
   // Parse only the heading, never scan the narrative for another date.
   return datado(cab+': '+texto,hoje)
  }
+ const semSeparador=/^(TIH|UTI|CTI|SV|SA|SALA VERMELHA|SALA AMARELA|ENFERMARIA)\s+(.+)$/i.exec(v)
+ if(semSeparador&&!/\d{1,2}\s*[/.-]\s*\d{1,2}/.test(semSeparador[2]))return {nome:semSeparador[1],data:'',texto:semSeparador[2].trim()}
  return datado(v,hoje)
 }
 const ok=(estado:LeitoState,descricao:string)=>({estado,descricao})

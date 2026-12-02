@@ -929,9 +929,10 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
   useEffect(()=>{
     const editar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;profissional:string;concluir:(ok:boolean)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
-      if(somenteLeitura||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
+      if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
+      d.recebido?.()
       const narrativa=narrativaEvolucaoP6(d.texto)
       const delta=d.alteracoes??{EVOLUCAO:narrativa}
       if(!d.salvar&&!Object.keys(delta).length)return
@@ -953,12 +954,16 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         const atualizado=aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
         return {...atualizado,...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },soNarrativa)
-      if(!soNarrativa)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current}}))
+      if(!soNarrativa){
+        saveLeito(numero,stateRef.current,Date.now(),setor)
+        window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+        void sincronizarLeito()
+      }
       if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(d.concluir).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
-  },[numero,setor,hoje,update,confirmarSalvamento,somenteLeitura])
+  },[numero,setor,hoje,update,confirmarSalvamento,somenteLeitura,sincronizarLeito])
   useEffect(()=>{
     const aplicarLinha=(evento:Event)=>{
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;topico:string;linha:string;aliases?:import('@/lib/dicionario-clinico-p6').AliasClinicoP6[];concluir:(ok:boolean,msg:string)=>void}>).detail

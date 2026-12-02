@@ -72,7 +72,6 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
  const leitorTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const [previaLinha,setPreviaLinha]=useState<{topico:string;linha:string;inicio:number;fim:number}|null>(null)
- const linhaPendente=useRef(false)
  const dicionario=useDicionarioClinicoP6(!somenteLeitura)
  const [tituloDesconhecido,setTituloDesconhecido]=useState<{linha:string;inicio:number;destino:string;ocupado:boolean;erro:string}|null>(null)
  const [cadastroTermo,setCadastroTermo]=useState<{linha:string;inicio:number;topico:string;termo:string;canonico:string;erro:string;ocupado:boolean}|null>(null)
@@ -124,18 +123,19 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  },[])
  const enviar=(valor:string,salvar=false,base=baseEdicao.current)=>{
    const delta=alteracoesTextoEvolucaoP6(base,valor)
-   if(Object.entries(delta).some(([k,v])=>!TOPICOS_DIRETOS_P6.has(k)&&v.split('\n').some(l=>{const a=l.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR');return a&&!confirmadas.current.has(a)&&!base.split('\n').some(b=>b.trim().replace(/^[-•*]\s*/,'').toLocaleUpperCase('pt-BR')===a)})))linhaPendente.current=true
-   const alteracoes=Object.fromEntries(Object.entries(delta).filter(([k])=>k==='EVOLUCAO'))
-   if(!salvar&&!Object.keys(alteracoes).length)return
-   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),alteracoes,salvar,profissional,concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+   const alteracoes=delta
+   if(!salvar&&!Object.keys(alteracoes).length)return true
+   let recebido=false
+   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+   return recebido
  }
  // Digitar atualiza somente a caixa local. O prontuário recebe um único
  // snapshot após a pausa, sem bloquear o teclado a cada caractere.
  const enviarRascunho=(valor:string)=>{
    const narrativa=narrativaEvolucaoP6(valor)
    aguardandoEspelho.current=narrativa===origemAtual.current?null:narrativa
-   enviar(valor)
-   baseEdicao.current=valor
+   if(enviar(valor))baseEdicao.current=valor
+   else{pendente.current=valor;setAviso('Alterações ainda não encaminhadas ao leito. Mantenha o editor aberto e tente novamente.')}
  }
  const confirmarRascunho=()=>{
    if(timer.current!==null)clearTimeout(timer.current)
@@ -276,13 +276,14 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
      const conteudo=c.linha.replace(/^\s*[-•*]\s*/,'').trim()
      if(!conteudo){inserir(campo,c.inicio,c.fim,'\n');fecharVinculo();return true}
      let aplicado=false
-     if(atual.topico==='EVOLUCAO'){flush();aplicado=true}
+     if(TOPICOS_DIRETOS_P6.has(atual.topico)||atual.topico==='ADMISSOES'){flush();aplicado=pendente.current===null}
      else{
        const proposta=sugestaoAlias.current
        const alias=proposta?.linha===c.linha&&proposta.inicio===c.inicio&&proposta.topico===atual.topico?proposta.alias:null
        const linhaNormalizada=aplicarAliasDicionarioP6(atual.topico,c.linha,alias?[alias,...dicionario.aliases]:dicionario.aliases)
        const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,linhaNormalizada,plantaoAtual().data,setor,dicionario.aliases)
-       if(!leitura.estado){setLeituraLinha({ok:false,texto:leitura.descricao});if(!alias&&linhaNormalizada===c.linha)void sugerirAlias(atual,c);return true}
+       if(!leitura.estado){flush();setLeituraLinha({ok:false,texto:leitura.descricao+' · Texto preservado na evolução; use o cadastro ou corrija para vincular ao card.'});if(!alias&&linhaNormalizada===c.linha)void sugerirAlias(atual,c);return true}
+       flush()
        window.dispatchEvent(new CustomEvent('uti:confirmar-linha-evolucao',{detail:{numero,setor,identidade,topico:atual.topico,linha:linhaNormalizada,aliases:dicionario.aliases,concluir:(ok:boolean,msg:string)=>{aplicado=ok;setLeituraLinha({ok,texto:msg,aplicado:ok})}}}))
        if(aplicado&&alias&&linhaNormalizada!==c.linha)void dicionario.confirmar(alias).then(ok=>{if(!ok)setLeituraLinha({ok:false,texto:'Item aplicado; associação ainda não gravada no dicionário.'})})
      }
@@ -312,7 +313,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  useEffect(()=>{
    if(aguardandoEspelho.current===origemNarrativa)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
-   if(pendente.current===null&&aguardandoEspelho.current===null&&!linhaPendente.current&&document.activeElement!==ref.current)aplicarTexto(origem)
+   if(pendente.current===null&&aguardandoEspelho.current===null&&document.activeElement!==ref.current)aplicarTexto(origem)
  },[origem,origemNarrativa])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const [opcoesGeracao,setOpcoesGeracao]=useState(false)
@@ -357,8 +358,6 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const gerarEvolucao=()=>{
    if(somenteLeitura)return
    concluirEdicao()
-   if(linhaPendente.current&&!window.confirm('Gerar novamente usando os cards? Linhas que ainda não foram confirmadas com Enter podem sair do texto.'))return
-   linhaPendente.current=false
    setPreviaLinha(null);setLeituraLinha(null);setSugestoes([])
    if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
    confirmadas.current.clear()
