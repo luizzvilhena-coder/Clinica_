@@ -106,6 +106,7 @@ export const destinosDicionarioP6:Record<string,string>={atbAtualP6:'ANTIBIOTICO
 // Manual vocabulary is explicitly confirmed by the professional. No patient
 // narrative, date, dose or measurement is ever sent to the shared vocabulary.
 const outrosCatalogosP6:Record<string,readonly string[]>={
+ 'TOPICOS EVOLUCAO':["HIPÓTESE DIAGNÓSTICA","DIAGNÓSTICO SECUNDÁRIO","ANTECEDENTES PESSOAIS","ANTECEDENTES FAMILIARES","PROCEDÊNCIA","ALERGIAS","RECONCILIAÇÃO MEDICAMENTOSA","ANTIBIÓTICOS ATUAIS","ANTIBIÓTICOS PRÉVIOS","CULTURAS","DISPOSITIVOS","DISPOSITIVOS PRÉVIOS","SEDAÇÃO","DROGAS VASOATIVAS","PROFILAXIAS","PARÂMETROS VENTILATÓRIOS","SINAIS VITAIS","DIETA","HIDRATAÇÃO","HDA","ADMISSÕES","EVOLUÇÃO","EXAME FÍSICO","LABORATÓRIO","EXAMES DE IMAGEM","AVALIAÇÃO DE ESPECIALISTAS","PROBLEMAS ATIVOS","PENDÊNCIAS","CONDUTA","METAS","GASOMETRIA","AVALIAÇÃO NEUROLÓGICA"],
  'HIDRATACAO':['HIDRATACAO VENOSA','HIDRATACAO ORAL','Ringer Lactato','Soro fisiológico','Água livre','Água filtrada'],
  'PROFILAXIAS':['TEV','LAMG'],
  'SINAIS VITAIS':['FC','PA','FR','SPO2','TEMP','GLICEMIA','GC'],
@@ -118,7 +119,7 @@ export function categoriaCadastroP6(topico:string){
  const t=normalAliasP6(topico)
  return categoriaDicionarioP6(t)||(Object.prototype.hasOwnProperty.call(outrosCatalogosP6,t)?t:'')
 }
-const livresP6=new Set(['DISPOSITIVOS','ANTIBIOTICOS','EXAMES DE IMAGEM','AVALIACAO DE ESPECIALISTAS','DIETA','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','METAS','LABORATORIO'])
+const livresP6=new Set(['DISPOSITIVOS','ANTIBIOTICOS','EXAMES DE IMAGEM','AVALIACAO DE ESPECIALISTAS','DIETA','HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','ALERGIAS','RECONCILIACAO MEDICAMENTOSA','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','METAS','LABORATORIO','ADMISSOES'])
 export function catalogoCadastroP6(topico:string){const t=categoriaCadastroP6(topico);return catalogos[t]||outrosCatalogosP6[t]||[]}
 export function permiteNomeNovoP6(topico:string){return livresP6.has(categoriaCadastroP6(topico))}
 export function nomeIsoladoCadastroP6(v:string){

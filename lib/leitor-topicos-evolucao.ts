@@ -43,7 +43,7 @@ export function contextoLinhaP6(texto:string,pos:number){
 }
 export const TOPICOS_DIRETOS_P6=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','PROCEDENCIA','RECONCILIACAO MEDICAMENTOSA','ANTECEDENTES PESSOAIS','ALERGIAS','HDA','EVOLUCAO','CONDUTA','EXAME FISICO'])
 
-const aliasTopicosP6:Record<string,string>={'LABORATORIOS':'LABORATORIO','GASOMETRIAS':'GASOMETRIA','GASOMETRIA ARTERIAL':'GASOMETRIA','GASOMETRIA VENOSA':'GASOMETRIA','GASOMETRIA CAPILAR':'GASOMETRIA','SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
+const aliasTopicosP6:Record<string,string>={'ADMISSAO':'ADMISSOES','ADMISSAO HOSPITALAR':'ADMISSOES','DISPOSITIVO':'DISPOSITIVOS','LABORATORIOS':'LABORATORIO','GASOMETRIAS':'GASOMETRIA','GASOMETRIA ARTERIAL':'GASOMETRIA','GASOMETRIA VENOSA':'GASOMETRIA','GASOMETRIA CAPILAR':'GASOMETRIA','SEDACAO E ANALGESIA':'SEDACAO','AVALIACAO':'AVALIACAO DE ESPECIALISTAS','AVALIACOES DE ESPECIALISTAS':'AVALIACAO DE ESPECIALISTAS','PARECERES':'AVALIACAO DE ESPECIALISTAS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','CONDUTAS':'CONDUTA','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','LAB':'LABORATORIO'}
 export function normalizarTopicoLeitorP6(titulo:string){const t=norm(titulo);return aliasTopicosP6[t]||t}
 export function tituloVinculavelP6(linha:string,setor:string){
  const m=/^[ \t]*#[ \t]*([^:\n]+?)[ \t]*(?::[ \t]*)?$/.exec(linha)
@@ -88,6 +88,19 @@ function datado(v:string,hoje:string){
  const m=/^(.+?)\s*(?:[;|—–]\s*)?\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)\s*\)?\s*(?:[:;|—–-]\s*)?([\s\S]*)$/.exec(v)
  const data=m?dataISO(m[2],hoje):''
  return m&&data&&m[3].trim()?{nome:m[1].trim().replace(/[|—–]+$/,'').trim(),data,texto:m[3].trim()}:null
+}
+/** Only the admission heading supplies a date; dates in the narrative are not collection dates. */
+export function lerAdmissaoLinhaP6(v:string,hoje:string){
+ const separado=/^(.+?)(?:\s*:\s*|\s+[—–|]\s+|\s+-\s+)([\s\S]+)$/.exec(v)
+ if(separado){
+  const cab=separado[1].trim(),texto=separado[2].trim()
+  if(!cab||!texto)return null
+  const d=/(?:\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?|\d{4}-\d{2}-\d{2})/.test(cab)
+  if(!d){const nome=cab.replace(/\s*[\[(]?(?:SEM DATA|DATA NAO INFORMADA|DATA NÃO INFORMADA)[\])]?\s*$/i,'').trim();return nome?{nome,data:'',texto}:null}
+  // Parse only the heading, never scan the narrative for another date.
+  return datado(cab+': '+texto,hoje)
+ }
+ return datado(v,hoje)
 }
 const ok=(estado:LeitoState,descricao:string)=>({estado,descricao})
 const no=(motivo:string)=>({estado:null,descricao:motivo})
@@ -253,8 +266,8 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  }
  if(t==='ADMISSOES'){
   if(setor==='Enfermaria')return no('Admissões não fazem parte da evolução da Enfermaria.')
-  const x=datado(v,hoje);if(!x)return no('Use setor DD/MM: texto da admissão.')
-  const lista=(s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[]}).admissoesP6||[],hits=lista.filter(a=>mesma(a.local,x.nome)&&a.data===x.data)
+  const x=lerAdmissaoLinhaP6(v,hoje);if(!x)return no('Use setor: texto da admissão. Data opcional; confira se informada.')
+  const lista=(s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[]}).admissoesP6||[],hits=lista.filter(a=>mesma(a.local,x.nome)&&a.data===x.data&&(!!x.data||mesma(a.texto,x.texto)))
   if(hits.length>1)return no('Mais de uma admissão na data. Edite no card.')
   const antigo=hits[0],item={id:antigo?.id||id(),local:x.nome,data:x.data,texto:x.texto}
   return ok({...s,admissoesP6:antigo?lista.map(a=>a.id===antigo.id?item:a):[...lista,item]} as LeitoState,x.nome+' → Admissões')
