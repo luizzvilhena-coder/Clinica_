@@ -1,4 +1,6 @@
 'use client'
+import type {PedidoConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
+import {exclusoesFolhasEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
 import {rolarCardSuave} from '@/lib/rolagem-cards'
 import {createPortal} from 'react-dom'
 import dynamic from 'next/dynamic'
@@ -712,6 +714,21 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     }
     return false
   },[numero,sincronizarLeito,setor,somenteLeitura])
+  useEffect(()=>{
+    const configurar=(ev:Event)=>{
+      const d=(ev as CustomEvent<PedidoConfiguracaoEvolucaoP6>).detail
+      if(!d||d.setor!==setor||d.numero!==null&&d.numero!==numero)return
+      d.recebido(numero)
+      const contexto=identidadeCondutas(numero,setor,stateRef.current)
+      if(somenteLeitura||limpandoRef.current||d.numero!==null&&d.identidade!==contexto){d.concluir(numero,false);return}
+      const configuracao={excluidos:exclusoesFolhasEvolucaoP6(d.excluidos)}
+      update(st=>identidadeCondutas(numero,setor,st)!==contexto?st:{...st,configuracaoEvolucaoP6:configuracao})
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
+      void confirmarSalvamento(dados=>identidadeCondutas(numero,setor,dados)===contexto&&mesmoConteudo(dados.configuracaoEvolucaoP6,configuracao)).then(ok=>d.concluir(numero,ok)).catch(()=>d.concluir(numero,false))
+    }
+    window.addEventListener('uti:configurar-evolucao-leitos',configurar)
+    return()=>window.removeEventListener('uti:configurar-evolucao-leitos',configurar)
+  },[numero,setor,somenteLeitura,update,confirmarSalvamento])
   useEffect(()=>{
     const preencher=(ev:Event)=>{
       const d=(ev as CustomEvent<{numero:number;setor:string;identidade:string;campos:Pick<LeitoState,'peso'|'idade'|'sexo'>;concluir:(ok:boolean)=>void}>).detail

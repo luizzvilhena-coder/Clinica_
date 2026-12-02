@@ -448,6 +448,7 @@ export type LeitoState = {
   metas: string[]
   condutas: string[]
   condutasAtualizadasEmP6?: string
+  configuracaoEvolucaoP6?: {excluidos:string[]}
   revisoesTextoEvolucaoP6?: Record<string,{texto:string;fonte:string}>
   confirmacoes?: Record<string, boolean>
   protocolosMacedo?: ProtocoloPaciente[]

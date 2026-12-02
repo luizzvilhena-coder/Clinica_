@@ -1,3 +1,4 @@
+import type {LeitoState} from './uti'
 export type SecaoEvolucaoP6={heading:string;lines:string[]}
 type Item={id:string;label:string;filhos?:Item[]}
 export const chaveTopicoEvolucaoP6=(v:string)=>{const n=v.split(':')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();return n.startsWith('RECEBE (')?'PRESCRICAO':n==='AVALIACAO'||n==='AVALIACOES DE ESPECIALISTAS'?'AVALIACAO DE ESPECIALISTAS':n==='SEDACAO E ANALGESIA'?'SEDACAO':n==='LABORATORIOS'?'LABORATORIO':n==='GASOMETRIAS'?'GASOMETRIA':n}
@@ -50,4 +51,24 @@ export function inserirTitulosGruposEvolucaoP6(secoes:SecaoEvolucaoP6[]){
  const grupos=[{titulo:'CONTROLES E SINAIS VITAIS:',ids:['SINAIS VITAIS','DIURESE E BALANCO HIDRICO','EVACUACAO']}]
  const vistos=new Set<string>()
  return secoes.flatMap(sec=>{const g=grupos.find(g=>g.ids.includes(chaveTopicoEvolucaoP6(sec.heading)));if(g&&!vistos.has(g.titulo)){vistos.add(g.titulo);return [{heading:g.titulo,lines:[]},sec]}return [sec]})
+}
+
+/** A bed's explicit selection overrides the shared sector default, including []. */
+export function configuracaoEvolucaoDoLeitoP6(s:Pick<LeitoState,'configuracaoEvolucaoP6'>,setor:string):string[]{
+ const local=s.configuracaoEvolucaoP6?.excluidos
+ return Array.isArray(local)?exclusoesFolhasEvolucaoP6(local):lerConfiguracaoEvolucaoP6(setor)
+}
+export type PedidoConfiguracaoEvolucaoP6={setor:string;numero:number|null;identidade:string;excluidos:string[];recebido:(numero:number)=>void;concluir:(numero:number,ok:boolean)=>void}
+export function configurarEvolucaoDosLeitosP6(setor:string,numero:number|null,identidade:string,excluidos:string[]):Promise<boolean>{
+ return new Promise(resolve=>{
+  const alvos=new Set<number>(),resultados=new Map<number,boolean>();let despachado=false,finalizado=false
+  const finalizar=(ok:boolean)=>{if(finalizado)return;finalizado=true;window.clearTimeout(timer);resolve(ok)}
+  const conferir=()=>{if(despachado&&alvos.size&&[...alvos].every(n=>resultados.has(n)))finalizar([...alvos].every(n=>resultados.get(n)===true))}
+  const timer=window.setTimeout(()=>finalizar(false),25000)
+  const detalhe:PedidoConfiguracaoEvolucaoP6={setor,numero,identidade,excluidos:exclusoesFolhasEvolucaoP6(excluidos),recebido:n=>{alvos.add(n)},concluir:(n,ok)=>{resultados.set(n,ok);conferir()}}
+  window.dispatchEvent(new CustomEvent('uti:configurar-evolucao-leitos',{detail:detalhe}))
+  despachado=true
+  if(!alvos.size||numero!==null&&!alvos.has(numero))finalizar(false)
+  else conferir()
+ })
 }
