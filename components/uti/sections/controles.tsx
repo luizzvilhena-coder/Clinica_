@@ -1,4 +1,5 @@
 'use client'
+import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
 import {ControleGlicemiaIntegrada,RevisaoGlicemiaIntegrada} from '../revisao-glicemia-p6'
@@ -67,6 +68,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string;glicemiaMin?:string;glicemiaMax?:string}
   const faixa=pediatria?faixaPediatrica(s):null
+  const glicemiaAtual=previaGlicemiaAtualP6(s)
   return (
     <Section index={2} title="Controles Clínicos"><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} enfermariaLegada={enfermariaLegada}/><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-2"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
@@ -115,7 +117,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':s.confirmacoes?.glicemia?s.glicemia:'')}>
+        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={pediatria?(faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':s.confirmacoes?.glicemia?s.glicemia:'')):glicemiaAtual.label}>
           <div className="mt-2 space-y-1">
             {pediatria&&<Field label="Classificação">
               <SelectInput

@@ -1,3 +1,4 @@
+import {previaGlicemiaAtualP6} from './revisao-glicemia-p6'
 import {registrosCulturasCompactosP6} from './culturas-importacao'
 import {SEDATIVOS, nomeProfilaxiaAtual, type LeitoState} from './uti'
 import {previasBundleUti,dispositivosLegadosBundle,resumoGlicemia,dorSedacaoNaoAplicavel,treNaoAplicavel,camIcuNaoAvaliavel} from './bundle-uti'
@@ -37,7 +38,7 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
  const dispositivos=[...(x.dispositivos||[]),...dispositivosLegadosBundle(s).map(a=>({...a,id:'legado-'+a.nome,revisao:'',justificativa:'',retirado:''}))]
  const revisaoDispositivos=dispositivos.flatMap(a=>{const m=s.bundleUtiP6?.dispositivos?.[a.id],partes=[a.retirado?'retirado em '+a.retirado:a.revisao,a.justificativa,m?.funcionamento,m?.curativo,m?.acao,m?.dataReferencia&&'referência '+m.dataReferencia,m?.protocolo].filter(z=>registrado(z));return partes.length?[a.nome+' — '+partes.join(', ')+'.']:[]})
  const contato=s.bundleUtiP6?.contatos?.[p?.contatoId||'']
- const glic=resumoGlicemia(s),emVm=emVentilacaoMecanica(s),vm=emVm?p?.ventilacao?.historico?.at(-1):undefined
+ const glic=previaGlicemiaAtualP6(s),emVm=emVentilacaoMecanica(s),vm=emVm?p?.ventilacao?.historico?.at(-1):undefined
  const parametrosVm=vm?CAMPOS_PARAMETROS_VM.filter(c=>vm.depois.parametros[c.key]).map(c=>c.label+' '+vm.depois.parametros[c.key]+(c.unit?' '+c.unit:'')).join('; '):''
  const profilaxias=s.revisoesProfilaxiasP6?.[chave.split(':')[0]]||{}
  const vmAtual=emVm&&s.vmModo?'VM '+s.vmModo+(s.vmParams?' — '+s.vmParams:''):''

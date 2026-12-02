@@ -125,3 +125,18 @@ export function corrigirAfericoesGlicemiaP6(s:LeitoState,novas:AfericaoGlicemiaP
  const r=resumoIntegradoGlicemiaP6(base,agora)
  return {...base,glicemiaMin:r.min===null?'':String(r.min),glicemiaMax:r.max===null?'':String(r.max),glicemiaValor:r.ultima?String(r.ultima.valor):''}
 }
+
+/** Presentation follows the dated control; undated legacy fields are not current readings. */
+export function previaGlicemiaAtualP6(s:LeitoState,agora=Date.now()){
+ const r=resumoIntegradoGlicemiaP6(s,agora),rev=s.glicemiaRevisaoP6,idade=agora-Date.parse(rev?.perfilEm||'')
+ const perfil=idade>=0&&idade<=86400000?rev?.perfil:''
+ const feminino=s.sexo==='Feminino'
+ const status=perfil==='hiper'?(feminino?'Hiperglicêmica':'Hiperglicêmico'):perfil==='hipo'?(feminino?'Hipoglicêmica':'Hipoglicêmico'):perfil==='eu'?(feminino?'Euglicêmica':'Euglicêmico'):''
+ const leituras=r.leituras.filter(a=>!a.id.startsWith('extremo-'))
+ const valores=leituras.map(a=>a.valor),min=valores.length?Math.min(...valores):null,max=valores.length?Math.max(...valores):null,ultima=leituras.at(-1)||null
+ const faixa=min===null||max===null?'':min===max?String(min):min+'–'+max
+ return {min,max,ultima,valor:ultima?.valor??null,status,faixa,label:[status,faixa?faixa+' mg/dL':''].filter(Boolean).join(' · ')}
+}
+export function controleRecenteParaPreviaP6(s:LeitoState,agora=Date.now()){
+ return [...(s.p6ControlesHistorico||[])].filter(a=>{const t=instanteGlicemiaP6(a.data,a.hora||'00:00');return Number.isFinite(t)&&t<=agora&&agora-t<=86400000}).sort((a,b)=>instanteGlicemiaP6(b.data,b.hora||'00:00')-instanteGlicemiaP6(a.data,a.hora||'00:00'))[0]
+}

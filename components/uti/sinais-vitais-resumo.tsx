@@ -1,10 +1,10 @@
 import type {LeitoState} from '@/lib/uti'
-import {resumoIntegradoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
+import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
 const texto=(v:unknown)=>String(v??'').trim()
 const data=(v:unknown)=>texto(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
-export function SinaisVitaisResumo({s}:{s:LeitoState}){
+export function SinaisVitaisResumo({s,pediatria=false}:{s:LeitoState;pediatria?:boolean}){
  const v=s as LeitoState&{fcMin?:string;fcMax?:string;tempMin?:string;tempMax?:string}
- const glic=resumoIntegradoGlicemiaP6(s)
+ const glic=previaGlicemiaAtualP6(s)
  const numero=(x:unknown)=>texto(x)&&Number.isFinite(Number(texto(x).replace(',','.')))?texto(x):''
  const fc=(s.fcAfericoes||[]).filter(Number.isFinite)
  const minimo=numero(v.fcMin)||(fc.length?String(Math.min(...fc)):''),maximo=numero(v.fcMax)||(fc.length?String(Math.max(...fc)):'')
@@ -12,7 +12,7 @@ export function SinaisVitaisResumo({s}:{s:LeitoState}){
  const linhas=[
   {id:'fc',nome:'FC',valor:texto(s.fc),min:minimo,max:maximo,unidade:'bpm'},
   {id:'pa',nome:'PA',valor:texto(s.pa),min:paMin,max:paMax,unidade:'mmHg'},
-  {id:'gc',nome:'GC',valor:texto(s.glicemia),min:glic.min===null?'':String(glic.min),max:glic.max===null?'':String(glic.max),unidade:'mg/dL',atual:numero(s.glicemiaValor)},
+  {id:'gc',nome:'GC',valor:pediatria?texto(s.glicemia):glic.status,min:glic.min===null?'':String(glic.min),max:glic.max===null?'':String(glic.max),unidade:'mg/dL',atual:pediatria?numero(s.glicemiaValor):glic.valor===null?'':String(glic.valor)},
   {id:'temp',nome:'T ax',valor:texto(s.temp),min:numero(v.tempMin),max:numero(v.tempMax),unidade:'°C'},
   {id:'spo2',nome:'SpO₂',valor:texto(s.spo2)?texto(s.spo2)+'%':'',min:numero(s.spo2Min),max:numero(s.spo2Max),unidade:'%'},
  ]
