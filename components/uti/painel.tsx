@@ -1111,14 +1111,14 @@ export function Painel({ setor }: { setor: string }) {
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
   }
   const fecharResumoBundle=()=>{
-    checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo)
+    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     if(navegador&&!resumoTelaMobile){origemBundle.current=null;setResumoBundleLeito(null);return}
     const origem=origemBundle.current;origemBundle.current=null
     setResumoBundleLeito(null)
     if(origem){setNavegador(origem.navegador);setEvolucaoMobile(origem.evolucaoMobile);setPesquisaTopicoAberta(origem.pesquisa);setPendenciasAberto(origem.pendencias);requestAnimationFrame(()=>{if(origem.foco?.isConnected)origem.foco.focus({preventScroll:true})})}
   }
   const abrirResumoBundle=()=>{
-    checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo)
+    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     if(!resumoTelaMobile){
       if(resumoBundleLeito!==null&&navegador){setResumoBundleLeito(null);return}
       const atual=leitoSelecionado??leitoAtivo
@@ -1145,7 +1145,7 @@ export function Painel({ setor }: { setor: string }) {
     setNavegador(true)
   }
   const fecharNavegador = () => {
-    checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo)
+    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     setResumoBundleLeito(null)
     setEvolucaoMobile(false)
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
@@ -1156,7 +1156,7 @@ export function Painel({ setor }: { setor: string }) {
     if (destino) requestAnimationFrame(()=>deslizarPara(destino))
   }
   const selecionarResumo = (n: number) => {
-    checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo)
+    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     setResumoBundleLeito(v=>v===null?null:n)
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     setAntibioticoRenalSelecionado(null)
@@ -1393,7 +1393,7 @@ export function Painel({ setor }: { setor: string }) {
     localStorage.setItem('uti-painel:modo-leitos-v2','navegacao')
   }
   const irParaLeito = (n: number) => {
-    checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo)
+    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     setResumoBundleLeito(null)
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     const mesmoLeito = leitoAtivo === n
@@ -1806,3 +1806,4 @@ function AdmissaoSalvaComparacao({s,id,onSelecionar,onFechar}:{s:LeitoState;id:s
   {original?<textarea aria-label="Texto integral da admissão salva, somente leitura" readOnly value={original.texto} data-p6-fonte-admissao="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed"  spellCheck={false}/>:<p className="text-sm text-muted-foreground">Nenhuma importação integral salva neste leito.</p>}
  </section>
 }
+

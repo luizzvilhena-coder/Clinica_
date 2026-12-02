@@ -7,18 +7,18 @@ export type RevisaoTextoEvolucaoP6={texto:string;fonte:string}
 export type AlteracoesTextoEvolucaoP6=Record<string,string>
 const chave=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
 const aliases:Record<string,string>={'ADMISSAO':'ADMISSOES','ADMISSAO HOSPITALAR':'ADMISSOES','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','GASOMETRIAS':'GASOMETRIA','LABORATORIOS':'LABORATORIO','SEDACAO E ANALGESIA':'SEDACAO','CONDUTAS':'CONDUTA','PLANO DE CONDUTA':'CONDUTA','PARECERES':'AVALIACAO','AVALIACOES DE ESPECIALISTAS':'AVALIACAO','AVALIACAO DE ESPECIALISTAS':'AVALIACAO','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','LAB':'LABORATORIO','EXAMES LABORATORIAIS':'LABORATORIO'}
-const nome=(titulo:string)=>{const n=chave(titulo.split(':')[0]);return n.startsWith('RECEBE (')?'RECEBE':aliases[n]||n}
+export const nomeTopicoTextoEvolucaoP6=(titulo:string)=>{const n=chave(titulo.split(':')[0]);return n.startsWith('RECEBE (')?'RECEBE':aliases[n]||n}
 const topicos=new Set(['EVOLUCAO MEDICA','DIH','DIU','PROCEDENCIA','SUPORTES INTENSIVOS','CONTROLES E SINAIS VITAIS','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO'])
 const limpar=(v:string)=>v.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim().replace(/^[-•*][ \t]*/, '')).filter(Boolean).join('\n')
 const igual=(a:string,b:string)=>chave(limpar(a))===chave(limpar(b))
-function blocos(texto:string){
+export function blocosTextoEvolucaoP6(texto:string){
  const mapa:Record<string,string>={}
  let atual='',linhas:string[]=[]
  const fechar=()=>{if(atual)mapa[atual]=linhas.join('\n').trim()}
  for(const linha of texto.replace(/\r\n?/g,'\n').split('\n')){
-  const m=/^[ \t]*#[ \t]*([^:\n]+)(?::[ \t]*(.*))?$/.exec(linha),k=m?nome(m[1]):''
+  const m=/^[ \t]*#[ \t]*([^:\n]+)(?::[ \t]*(.*))?$/.exec(linha),k=m?nomeTopicoTextoEvolucaoP6(m[1]):''
   if(m&&topicos.has(k)){fechar();atual=k;linhas=m[2]?[m[2]]:[]}
-  else if(m&&atual!=='EVOLUCAO'){fechar();atual='TEXTO LIVRE/'+chave(m[1]);linhas=m[2]?[m[2]]:[]}
+  else if(m){fechar();atual='TEXTO LIVRE/'+chave(m[1]);linhas=m[2]?[m[2]]:[]}
   else if(atual)linhas.push(linha)
  }
  fechar();return mapa
@@ -26,9 +26,10 @@ function blocos(texto:string){
 // Compare against exactly what was displayed when editing began, not the
 // newest chart: untouched stale blocks must never overwrite a later card edit.
 export function alteracoesTextoEvolucaoP6(base:string,texto:string):AlteracoesTextoEvolucaoP6{
- const antes=blocos(base),depois=blocos(texto),delta:AlteracoesTextoEvolucaoP6={}
- for(const [k,v] of Object.entries(depois)){
-  if(k==='EVOLUCAO MEDICA'||k==='DIH'||k==='DIU'||k==='ID'||k==='NOME COMPLETO'||k==='IDADE')continue
+ const antes=blocosTextoEvolucaoP6(base),depois=blocosTextoEvolucaoP6(texto),delta:AlteracoesTextoEvolucaoP6={}
+ for(const k of new Set([...Object.keys(antes),...Object.keys(depois)])){
+  const v=depois[k]??''
+  if(k==='EVOLUCAO MEDICA'||k==='DIH'||k==='DIU'||k==='ID'||k==='NOME COMPLETO'||k==='IDADE'||k==='SUPORTES INTENSIVOS'||k==='CONTROLES E SINAIS VITAIS'||k==='EXAMES COMPLEMENTARES')continue
   if(!igual(antes[k]||'',v))delta[k]=v
  }
  return delta
@@ -38,7 +39,7 @@ function fonteTopico(s:LeitoState,k:string,secoes:Secao[]){
  // The full laboratory history is part of the source even when the report
  // displays only two samples. No manual text may mask a changed sample.
  const extra=k==='LABORATORIO'||k==='EXAMES COMPLEMENTARES'?JSON.stringify(s.labHistory||[]):''
- return fonte(secoes.find(sec=>nome(sec.heading)===k))+extra
+ return fonte(secoes.find(sec=>nomeTopicoTextoEvolucaoP6(sec.heading)===k))+extra
 }
 export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoEvolucaoP6,secoes:Secao[],data:string,setor:string):LeitoState{
  const next={...s},revisoes={...s.revisoesTextoEvolucaoP6}
@@ -53,7 +54,7 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
   if(k==='ANTECEDENTES PESSOAIS'){next.antecedentes=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='ALERGIAS'){next.alergias=juntarLinhaUnicaP6(texto);delete revisoes[k];continue}
   if(k==='HDA'){Object.assign(next,{hdaP6:texto,hdaDataP6:data,hdaRascunhoP6:''});delete revisoes[k];continue}
-  if(k==='METAS'){next.metas=texto?texto.split('\n'):[];delete revisoes[k];continue}
+  if(k==='METAS'){next.metas=texto?texto.split('\n'):[];next.metasHistoricoP6=(s.metasHistoricoP6||[]).filter(m=>next.metas.includes(m.descricao));delete revisoes[k];continue}
   if(k==='ANTECEDENTES FAMILIARES'&&setor==='Pediatria'&&next.pediatricHistory){next.pediatricHistory={...next.pediatricHistory,familiares:juntarLinhaUnicaP6(texto)};delete revisoes[k];continue}
   if(k==='ADMISSOES'&&setor!=='Enfermaria'){
    const antigas=(s as LeitoState&{admissoesP6?:AdmissaoEditavelP6[]}).admissoesP6||[]
@@ -85,9 +86,9 @@ export function revisoesAtivasEvolucaoP6(s:LeitoState,secoes:Secao[]){
 }
 export function aplicarRevisoesTextoEvolucaoP6(s:LeitoState,secoes:Secao[],fonteAtual:Secao[],opcoes:{incluirAtbs?:boolean;todosLabs?:boolean}={}){
  const revisoes=new Map(revisoesAtivasEvolucaoP6(s,fonteAtual))
- const presentes=new Set(secoes.map(sec=>nome(sec.heading)))
+ const presentes=new Set(secoes.map(sec=>nomeTopicoTextoEvolucaoP6(sec.heading)))
  const resultado=secoes.map(sec=>{
-  const k=nome(sec.heading),v=revisoes.get(k)
+  const k=nomeTopicoTextoEvolucaoP6(sec.heading),v=revisoes.get(k)
   if(!v||(opcoes.incluirAtbs===false&&k.startsWith('ANTIBIOTICOS')))return sec
   return {...sec,lines:v.texto?v.texto.split('\n'):[]}
  })
@@ -125,3 +126,4 @@ export function editarAdmissoesTextoP6(antigas:AdmissaoEditavelP6[],valor:string
   return exato||{...anterior,...atual,id:anterior?.id||crypto.randomUUID()}
  })
 }
+

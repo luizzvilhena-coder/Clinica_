@@ -11,7 +11,7 @@ export function separarNarrativaEvolucaoP6(texto:string){
   if(nome==='EVOLUCAO'){
    documento=true;emEvolucao=true;blocos.push(cab?.[2]?[cab[2]]:[]);continue
   }
-  if(cab&&(topicos.has(nome)||nome.startsWith('RECEBE ('))){documento=true;emEvolucao=false;continue}
+  if(cab){documento=true;emEvolucao=false;continue}
   if(emEvolucao)blocos[blocos.length-1].push(linha)
  }
  // A narrative-only legacy draft needs no header. Unknown # subheadings
@@ -19,3 +19,4 @@ export function separarNarrativaEvolucaoP6(texto:string){
  return {documento,temEvolucao:blocos.length>0,narrativa:blocos.length?Array.from(new Set(blocos.map(b=>b.join('\n').trim()))).join('\n\n').trim():documento?'':original.trim()}
 }
 export function narrativaEvolucaoP6(texto:string){return separarNarrativaEvolucaoP6(texto).narrativa}
+
