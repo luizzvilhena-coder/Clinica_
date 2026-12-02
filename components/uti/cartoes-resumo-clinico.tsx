@@ -20,7 +20,7 @@ function textoInfusao(nome:string,vazao?:string,dose?:string){
  return [nome,dose,valor?'('+(/^[0-9]+(?:[.,][0-9]+)?$/.test(valor)?valor+' mL/h':valor)+')':''].filter(Boolean).join(' · ')
 }
 export function previasDvaComDose(s:LeitoState){
- if(s.dvaStop&&!s.dvaSim)return [textoStopInfusao(s,'dva')]
+ if(!s.dvaSim)return s.confirmacoes?.dva?['Sem drogas vasoativas']:s.dvaStop?[textoStopInfusao(s,'dva')]:[]
  return DVAS.filter(droga=>infusaoAtiva(s.dva?.[droga.k])).map(droga=>{
   const registro=s.dva[droga.k]
   const dose=doseDva(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')
@@ -29,7 +29,7 @@ export function previasDvaComDose(s:LeitoState){
  })
 }
 export function previasSedoComDose(s:LeitoState){
- if(!s.sedoSim)return s.sedoStop?[textoStopInfusao(s,'sedo')]:[]
+ if(!s.sedoSim)return s.confirmacoes?.sedo?['Sem sedação e analgesia']:s.sedoStop?[textoStopInfusao(s,'sedo')]:[]
  return SEDATIVOS.filter(droga=>s.sedo?.[droga.k]?.on).map(droga=>{
   const registro=s.sedo[droga.k],cfg=referenciaSedo(droga.k)
   const dose=doseSedo(droga.k,registro.conc||'',registro.vazao||'',s.peso||'')

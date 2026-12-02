@@ -1,4 +1,5 @@
 'use client'
+import {TextoLivreTopicoP6} from '../texto-livre-topico-p6'
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
@@ -42,7 +43,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 ]
 const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
+export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [aviso,setAviso]=useState('')
@@ -120,6 +121,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
             <PainelCulturas data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">
+            <TextoLivreTopicoP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} setor={setor} topico="CULTURAS"/>
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_180px] text-xs font-semibold">Qual cultura?
               <select aria-label="Selecionar tipo de cultura" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(false)}} className="p6-cultura-seletor mt-1 h-14 w-full min-w-0 rounded border bg-background px-2 text-sm">
@@ -220,3 +222,4 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, parte='tudo' 
     </Section>
   )
 }
+

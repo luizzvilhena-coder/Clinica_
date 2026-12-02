@@ -1,3 +1,4 @@
+import {ausenciaSuporteTextoP6} from './ausencia-suportes-p6'
 import type {LeitoState} from './uti'
 import {juntarLinhaUnicaP6} from './itens-linha-unica-p6'
 import {lerAdmissaoLinhaP6} from './leitor-topicos-evolucao'
@@ -45,6 +46,7 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
  const next={...s},revisoes={...s.revisoesTextoEvolucaoP6}
  for(const [k,v] of Object.entries(delta)){
   const texto=limpar(v)
+  const ausencia=ausenciaSuporteTextoP6(next,k,texto);if(ausencia){Object.assign(next,ausencia);delete revisoes[k];continue}
   if(k==='EVOLUCAO'){Object.assign(next,{evolucaoRascunhoP6:v});continue}
   if(k==='CONDUTA'){next.condutas=texto?texto.split('\n'):[];next.condutasAtualizadasEmP6=new Date().toISOString();delete revisoes[k];continue}
   if(k==='HIPOTESE DIAGNOSTICA'){next.diag=setor==='Pediatria'?juntarLinhaUnicaP6(texto):v.trim().replace(/\r?\n/g,' ');delete revisoes[k];continue}

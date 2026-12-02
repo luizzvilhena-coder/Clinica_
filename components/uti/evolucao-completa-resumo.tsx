@@ -191,12 +191,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   if(recebido){naoConfirmados.current.delete(k);if(!naoConfirmados.current.size)setHaPendentes(false);baseEdicao.current=valor;window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
   return recebido
  }
- const confirmarTextoLivre=()=>{
-  if(timer.current!==null)clearTimeout(timer.current)
-  timer.current=null;pendente.current=null
-  const valor=textoAtual.current
-  if(enviar(valor,false,baseEdicao.current,true)){baseEdicao.current=valor;setLeituraLinha({ok:true,texto:'Texto livre confirmado. Salvamento encaminhado ao leito.',aplicado:true});window.dispatchEvent(new CustomEvent('uti:sincronizar-resumo',{detail:{numero,setor,identidade}}))}
- }
+ const confirmarTextoLivre=()=>{destinoSaida.current=null;sairComEsc.current=false;salvarAntesDeSair()}
  const retomarDestino=()=>{
   setAvisoSaida(false);setErroSaida('')
   const destino=destinoSaida.current;destinoSaida.current=null

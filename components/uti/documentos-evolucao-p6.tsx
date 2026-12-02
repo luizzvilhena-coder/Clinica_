@@ -105,14 +105,14 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const hora=tipo==='dva'?s.dvaStopHora:s.sedoStopHora
   return (nomes.length?nomes:[tipo==='dva'?'DROGAS VASOATIVAS':'SEDAÇÃO']).map(nome=>['STOP '+nome,data?fmtDate(data):'DATA NÃO INFORMADA',hora?'ÀS '+hora:'HORÁRIO NÃO INFORMADO'].join('; '))
  }
- add('SEDAÇÃO:',...sedativos,...linhaStop('sedo'))
+ add('SEDAÇÃO:',...sedativos,...(!s.sedoSim&&s.confirmacoes?.sedo?['SEM SEDAÇÃO E ANALGESIA']:linhaStop('sedo')))
  const dvas=DVAS.flatMap(d=>{
   const v=s.dva?.[d.k]
   if(!s.dvaSim||!infusaoAtiva(v))return []
   const dose=doseDva(d.k,v.conc,v.vazao,s.peso)
   return [[d.n,dose!==null&&Number.isFinite(dose)?Number(dose.toPrecision(4)).toLocaleString('pt-BR',{maximumFractionDigits:8})+' '+unidadeDoseDva(d.k):v.vazao?v.vazao+' ML/H':''].filter(Boolean).join(' — ')]
  })
- add('DROGAS VASOATIVAS:',...dvas,...linhaStop('dva'))
+ add('DROGAS VASOATIVAS:',...dvas,...(!s.dvaSim&&s.confirmacoes?.dva?['SEM DROGAS VASOATIVAS']:linhaStop('dva')))
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(nomeProfilaxiaAtual(s.tevTxt,'tev')||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(nomeProfilaxiaAtual(s.lamgTxt,'lamg')||'SIM'):'LAMG: NÃO')
  add('PARÂMETROS VENTILATÓRIOS:',respiratoryText(s))
  add('AVALIAÇÃO NEUROLÓGICA:',line('RASS',s.rass),line('BPS',s.bps),line('GLASGOW',[s.glasgowOcular?'O'+s.glasgowOcular:'',s.glasgowVerbal?'V'+s.glasgowVerbal:'',s.glasgowMotora?'M'+s.glasgowMotora:''].filter(Boolean).join(' ')),line('PUPILAS',s.pupilas),line('DESCRIÇÃO',s.neuroDescricao))

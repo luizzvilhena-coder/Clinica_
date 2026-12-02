@@ -13,3 +13,9 @@ export function mesmoConteudo(a:unknown,b:unknown):boolean {
   return JSON.stringify(ordenar(a))===JSON.stringify(ordenar(b))
 }
 
+
+/** Transport nonces may change during PUT; every clinical value must still match. */
+export function mesmoConteudoClinico(a:unknown,b:unknown):boolean{
+ const clinico=(v:unknown)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v as Record<string,unknown>).filter(([k])=>k!=='_edicaoCondutasP6')):v
+ return mesmoConteudo(clinico(a),clinico(b))
+}

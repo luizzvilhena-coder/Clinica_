@@ -1,3 +1,4 @@
+import {ausenciaSuporteTextoP6} from './ausencia-suportes-p6'
 import {type LeitoState,nomeProfilaxiaAtual} from './uti'
 import {acrescentarItemLinhaUnicaP6} from './itens-linha-unica-p6'
 import {antibioticoNoInicioP6,encontrarAntibioticosP6} from './antibioticos-alias-p6'
@@ -113,6 +114,7 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  const t=norm(topico),original=linha.trim().replace(/^[-•*]\s*/,'').replace(/^\d+[.)]\s*/,'').trim()
  const v=['LABORATORIO','GASOMETRIA','CULTURAS','AVALIACAO DE ESPECIALISTAS','EXAMES DE IMAGEM','ADMISSOES','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','DISPOSITIVOS','DISPOSITIVOS PREVIOS'].includes(t)?original.replace(/\b(\d{1,2})\s+(?:de|do)\s+(\d{1,2})(?:\s+(?:de|do)\s+(\d{4}|\d{2}))?\b/gi,(_,dia,mes,ano)=>dia+'/'+mes+(ano?'/'+ano:'')):original
  const n=norm(v)
+ const ausencia=ausenciaSuporteTextoP6(s,t,v);if(ausencia)return ok(ausencia,t==='SEDACAO'?'Sem sedação e analgesia → Card':'Sem drogas vasoativas → Card')
  if(!v||v.startsWith('#'))return no('Escreva uma linha de conteúdo.')
  try{
  const camposLista={DIAGNOSTICO_SECUNDARIO:'diagSecundaria',PROCEDENCIA:'procedencia',RECONCILIACAO_MEDICAMENTOSA:'reconciliacaoMedicamentosa',ANTECEDENTES_PESSOAIS:'antecedentes',ALERGIAS:'alergias'} as const
@@ -286,3 +288,4 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
  return no('Formato não reconhecido. Confira o texto ou use o card correspondente.')
  }catch(e){return no(e instanceof Error?e.message:'Confira o formato antes de aplicar.')}
 }
+

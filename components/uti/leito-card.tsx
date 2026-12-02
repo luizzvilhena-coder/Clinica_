@@ -39,7 +39,7 @@ import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import {reconhecerLinhaEvolucaoP6} from '@/lib/leitor-topicos-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
-import { mesmoConteudo } from '@/lib/confirmar-salvamento'
+import { mesmoConteudo,mesmoConteudoClinico } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
 import type { JustificativaSaps3 } from '@/lib/uti'
 import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
@@ -948,18 +948,21 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         return
       }
       const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=salvoEm.slice(0,10)
+      const antesDaEdicao=stateRef.current
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
         const atualizado=aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
         return {...atualizado,...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },soNarrativa)
+      const esperado=stateRef.current
+      const camposEsperados=Object.keys(esperado).filter(k=>!mesmoConteudo(antesDaEdicao[k as keyof LeitoState],esperado[k as keyof LeitoState])) as Array<keyof LeitoState>
       if(!soNarrativa){
         saveLeito(numero,stateRef.current,Date.now(),setor)
         window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
         void sincronizarLeito()
       }
-      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(d.concluir).catch(()=>d.concluir(false))
+      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(d.concluir).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
@@ -1524,7 +1527,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         const titulo=({'suportes':'Suportes intensivos','7':'Controles e sinais vitais','8':'Laboratório','13':'Pendências ativas','12':'Problemas ativos','10':'Prescrição','culturas':'Culturas','11':'Avaliação de especialistas','17':'Exames de imagem','14':'Condutas'} as Record<string,string>)[topico]||ITENS_BUNDLE.find(([k])=>k===topico)?.[1]||'Editar tópico'
         const alvoFecharBundle=j.alvo?.closest('[data-bundle-resumo-secao]')?.querySelector<HTMLElement>('[data-p6-bundle-fechar-local]')
         const identidadeTitulo='Leito '+rotuloLeitoP6(setor,numero)+(s.nomeCompleto?' — '+s.nomeCompleto:s.iniciais?' — '+s.iniciais:'')
-        return createPortal(<JanelaClinicaP6 key={topico} origemResumo={j.origemResumo} alvoFecharBundle={alvoFecharBundle} embutida={!!j.alvo} topico={topico} escala={j.escala} titulo={alvoFecharBundle?identidadeTitulo:titulo+' · Leito '+rotuloLeitoP6(setor,numero)+' · '+s.nomeCompleto} onClose={fechar} onSave={async()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:j.identidade}}));sincronizarCamposTexto();const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===j.identidade&&mesmoConteudo(atual,esperado))}}>
+        return createPortal(<JanelaClinicaP6 key={topico} origemResumo={j.origemResumo} alvoFecharBundle={alvoFecharBundle} embutida={!!j.alvo} topico={topico} escala={j.escala} titulo={alvoFecharBundle?identidadeTitulo:titulo+' · Leito '+rotuloLeitoP6(setor,numero)+' · '+s.nomeCompleto} onClose={fechar} onSave={async()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:j.identidade}}));sincronizarCamposTexto();const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===j.identidade&&mesmoConteudoClinico(atual,esperado))}}>
           <AtalhoErrorBoundary inline nome={titulo} onClose={fechar}>{ITENS_BUNDLE.some(([k])=>k===topico)?<BundleUti {...props} setor={setor} turno={turno} expandido onExpandir={()=>{}} somenteItem={topico as typeof ITENS_BUNDLE[number][0]} onFecharEdicao={fechar}/>:topico==='suportes'?<div className="space-y-2">{(['oxigenio','sedacao','dva','dispositivos'] as const).map(part=><Terapias key={part} {...props} part={part} bundleAtivo={bundleAtivo}/>)}</div>:topico==='7'?<Controles {...props} pediatria={setor==='Pediatria'}/>:topico==='8'?<Laboratorio {...props} parte="separado"/>:topico==='13'?<Pendencias {...props}/>:topico==='12'?<Problemas {...props} setor={setor}/>:topico==='culturas'?<Laboratorio {...props} parte="culturas"/>:topico==='11'?<AvaliacaoPreviaEspecialistas {...props} setor={setor}/>:topico==='17'?<ExamesImagem {...props}/>:topico==='14'?<Condutas {...props} setor={setor}/>:<Prescricao {...props}/>}</AtalhoErrorBoundary>
         </JanelaClinicaP6>,j.alvo||document.body,numero+'-'+topico)
       })}
@@ -1532,6 +1535,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     </article>
   )
 }
+
 
 
 

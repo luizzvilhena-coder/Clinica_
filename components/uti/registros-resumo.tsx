@@ -1,4 +1,6 @@
 'use client'
+import {revisoesAtivasEvolucaoP6} from '@/lib/edicao-evolucao-p6'
+import {montarEvolucaoP6} from './documentos-evolucao-p6'
 import {useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {registrosCulturasCompactosP6} from '@/lib/culturas-importacao'
@@ -13,9 +15,10 @@ export function registrosResumo(s:LeitoState,tipo:'culturas'|'especialistas'|'im
  ]
  return registrosCulturasCompactosP6(s).map(({titulo,texto})=>({titulo,texto}))
 }
-export function RegistrosResumo({s,tipo,titulo,onEditar,somenteLeitura}:{s:LeitoState;tipo:'culturas'|'especialistas'|'imagens';titulo:string;onEditar:()=>void;somenteLeitura:boolean}){
+export function RegistrosResumo({s,tipo,titulo,onEditar,somenteLeitura,setor='UTI',hoje=new Date().toISOString().slice(0,10)}:{s:LeitoState;tipo:'culturas'|'especialistas'|'imagens';titulo:string;onEditar:()=>void;somenteLeitura:boolean;setor?:string;hoje?:string}){
  const [aberto,setAberto]=useState(false)
- const itens=registrosResumo(s,tipo)
+ const livre=tipo==='culturas'&&s.revisoesTextoEvolucaoP6?.CULTURAS?revisoesAtivasEvolucaoP6(s,montarEvolucaoP6(s,hoje,setor)).find(([k])=>k==='CULTURAS')?.[1]:undefined
+ const itens=livre?[{titulo:'Texto livre confirmado',texto:livre.texto||'Sem texto informado.'}]:registrosResumo(s,tipo)
  return <section className="p6-resumo-card min-w-0 rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4" aria-label={titulo}>
   <button type="button" className="p6-resumo-editar" disabled={somenteLeitura} aria-label={`Editar ${titulo.toLowerCase()} no resumo`} onClick={onEditar}>Editar</button>
   <b className="text-[10px] uppercase text-primary lg:text-sm">{titulo}</b>
