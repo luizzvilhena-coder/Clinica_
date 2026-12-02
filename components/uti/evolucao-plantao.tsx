@@ -47,7 +47,7 @@ function tendency(value?: string) {
     'Tendendo a hipertensão': 'TENDENDO A HIPERTENSÃO',
   }
   const text = String(value || '').trim()
-  return (map[text] || text || 'NÃO INFORMADO').toUpperCase()
+  return (map[text] || text || '').toUpperCase()
 }
 
 export function respiratoryText(s: LeitoState) {
@@ -93,7 +93,7 @@ function sedationText(s: LeitoState) {
 
 function glucoseText(s: LeitoState) {
   if (s.glicemia === 'Sem registro de glicemias') return 'SEM REGISTRO DE GLICEMIAS'
-  if (!s.glicemia) return 'GLICEMIA NÃO INFORMADA'
+  if (!s.glicemia) return ''
 
   let text = s.glicemia.toUpperCase()
   if (s.glicemiaValor) text += ' (' + s.glicemiaValor + ' MG/DL)'
@@ -122,7 +122,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
     sections.push('HEMODINAMICAMENTE ESTÁVEL, EM USO DE '+(drogas.length?drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DROGAS VASOATIVAS'))
   } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
 
-  const controls: string[] = [tendency(s.fc), tendency(s.pa)]
+  const controls: string[] = [tendency(s.fc), tendency(s.pa)].filter(Boolean)
   const temperatura=String(s.temp||'').trim().replace('.',',')
   const statusTermico=(s as LeitoState & {tempStatus?:string}).tempStatus
   const numeroTemperatura=Number(temperatura.replace(',','.'))
@@ -131,7 +131,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
     :statusTermico==='Hipotermia'||s.hipotermiaSim?'HIPOTÉRMICO'
     :statusTermico==='Normotermia'||statusTermico==='Afebril'?'AFEBRIL'
     :temperatura&&Number.isFinite(numeroTemperatura)?(numeroTemperatura>37.8?'FEBRIL':numeroTemperatura<35?'HIPOTÉRMICO':'AFEBRIL'):''
-  controls.push(perfilTermico+(temperatura?' '+temperatura+' °C':perfilTermico?' — TEMPERATURA NÃO INFORMADA':'TEMPERATURA NÃO INFORMADA'))
+  if(perfilTermico||temperatura)controls.push([perfilTermico,temperatura?temperatura+' °C':''].filter(Boolean).join(' '))
   if(s.fcAfericoes?.length)controls.push('FC '+Math.min(...s.fcAfericoes)+'–'+Math.max(...s.fcAfericoes)+' BPM')
   if(s.paAfericoes?.length)controls.push('PA '+Math.min(...s.paAfericoes.map(p=>p.pas))+'–'+Math.max(...s.paAfericoes.map(p=>p.pas))+' MMHG SISTÓLICA')
   const v=s as LeitoState & {pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string}
@@ -140,7 +140,9 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if(v.pasMin&&v.padMin)controls.push('PA MENOR '+v.pasMin+'/'+v.padMin+' MMHG'+(pamMenor!==null?' (PAM '+pamMenor+' MMHG)':''))
   if(v.pasMax&&v.padMax)controls.push('PA MAIOR '+v.pasMax+'/'+v.padMax+' MMHG'+(pamMaior!==null?' (PAM '+pamMaior+' MMHG)':''))
   if(v.spo2Min||v.spo2Max)controls.push('SPO2 '+[v.spo2Min,v.spo2Max].filter(Boolean).join('–')+'%')
-  sections.push('AOS CONTROLES: ' + controls.join(', '))
+  else if(s.spo2?.trim())controls.push('SPO2 '+s.spo2.trim().replace(/%$/,'')+'%')
+  if(s.fr?.trim())controls.push('FR '+s.fr.trim()+' IRPM')
+  if(controls.length)sections.push('AOS CONTROLES: ' + controls.join(', '))
   const alertasHidricos=alertaRestricaoHidrica(s)
   if(alertasHidricos.length)sections.push(alertasHidricos.join('; ').toUpperCase())
 
@@ -176,9 +178,9 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
   nutrition.push(glucoseText(s))
   if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim()&&!/^(NORMAIS?|NORMAL)$/i.test(s.evacAspecto.trim()) ? ' ' + s.evacAspecto.trim().toUpperCase() : ''))
-  else if (s.evac === 'nao') nutrition.push('SEM REGISTRO DE EVACUAÇÕES NO PERÍODO')
-  else nutrition.push('EVACUAÇÕES NÃO INFORMADAS')
-  sections.push(nutrition.join(', '))
+  else if (s.evac === 'nao') nutrition.push('SEM EVACUAÇÕES NO PERÍODO')
+  else nutrition.push('EVACUAÇÕES NÃO REGISTRADAS')
+  sections.push(nutrition.filter(Boolean).join(', '))
   if(s.sngSim&&(s.sngDebito?.trim()||s.sngAspecto?.trim())){
     sections.push((s.sngImplante===dataPlantao?'REALIZADA PASSAGEM DE SNG':'SNG')+(s.sngDebito?.trim()?' COM DÉBITO DE '+s.sngDebito.trim()+' ML':'')+(s.sngAspecto?.trim()?' DE CONTEÚDO '+s.sngAspecto.trim().toUpperCase():''))
   }
