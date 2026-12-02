@@ -1,3 +1,4 @@
+import {diaAntibioticoP6,doseAntibioticoP6} from './antibiotico-resumo-p6'
 import {textoDietaCompacto} from './dieta-hidratacao'
 import {SEDATIVOS,DVAS,prescricaoVisualAtual,nomeProfilaxiaAtual,type LeitoState,type PrescricaoVisualItem} from './uti'
 import {itemPrescricaoSOS,ordenarPrescricaoSOS} from './prescricao-padrao'
@@ -13,7 +14,7 @@ const abreviarUnidade=(v:string)=>{
  return n
 }
 const limparPrefixo=(v:string)=>v.replace(/^ANTIBI[ÓO]TICOS?\s*:\s*/i,'').replace(/\s*\(\s*(?:IN[IÍ]CIO|D[01]|FIM)\s*:\s*[^)]*\)/ig,'').replace(/\$1/g,'').trim()
-export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualItem){
+export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualItem,hoje?:string){
  const base=limparPrefixo(item.texto)
  const lida=seccionarPrescricao(base)
  const profilaxiaAuto=!!item.sourceText&&((s.lamgSim&&!!s.lamgTxt?.trim()&&item.sourceText===nomeProfilaxiaAtual(s.lamgTxt,'lamg'))||(s.tevSim&&!!s.tevTxt?.trim()&&item.sourceText===nomeProfilaxiaAtual(s.tevTxt,'tev')))
@@ -31,7 +32,9 @@ export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualIt
   // Do not infer a dose from the catalogue presentation.
   const dose=String(d.dose||'').trim().replace(/\$1/g,'').replace(/(\d)\s+(?=(?:MCG|µG|MG|G|UI)\b)/ig,'$1')
   const aprazamento=String(d.aprazamento||'').trim().replace(/\b(\d{1,2})\s*\/\s*\1\s*h\b/ig,'$1/$1h')
-  return [nomeAntibioticoCardP6(base),dose,aprazamento].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR')
+  const cadastro=s.atbSim?s.atbs.find(a=>nomeAntibioticoCardP6(a.nome)===atb.nome):undefined
+  const dados=cadastro?doseAntibioticoP6(s,cadastro):undefined,dia=cadastro?diaAntibioticoP6(cadastro.data,hoje):null
+  return [nomeAntibioticoCardP6(base),dose||dados?.dose,aprazamento||dados?.aprazamento,dia===null?'':'D'+dia].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR')
  }
  // Presentation strength is displayed only when actually saved; the summary
  // never adds a default dose or assumes one ampoule from the catalogue.
@@ -44,6 +47,6 @@ export function linhaPrescricaoResumoLeitos(s:LeitoState,item:PrescricaoVisualIt
  const nomeComDose=[nome,dose&&!forca.test(nome)?dose:''].filter(Boolean).join(' ')
  return [nomeComDose,quantidade?[quantidade,unidade].filter(Boolean).join(' '):'',via,d.aprazamento].filter(Boolean).join(' ').toLocaleUpperCase('pt-BR')
 }
-export function resumoPrescricaoLeitos(s:LeitoState){
- return ordenarPrescricaoSOS(prescricaoVisualAtual(s),s).map(item=>({texto:item.texto,curto:linhaPrescricaoResumoLeitos(s,item)})).filter(item=>item.curto)
+export function resumoPrescricaoLeitos(s:LeitoState,hoje?:string){
+ return ordenarPrescricaoSOS(prescricaoVisualAtual(s),s).map(item=>({texto:item.texto,curto:linhaPrescricaoResumoLeitos(s,item,hoje)})).filter(item=>item.curto)
 }

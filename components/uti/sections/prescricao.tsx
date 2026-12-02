@@ -1,10 +1,11 @@
+import {diaAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomeCadastradoP6,nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {DietaHidratacao} from '../dieta-hidratacao'
 import {linhasDietaHidratacao} from '@/lib/dieta-hidratacao'
 import {nomeAntibioticoCardP6,antibioticoNoInicioP6,somenteNomeAntibioticoP6} from '@/lib/antibioticos-alias-p6'
 import {lerProfilaxiaPrescrita} from '@/lib/profilaxias-prescricao'
-import {ANTIBIOTICOS,emptyAtb,atualizarLamgPrescricao,diffDays} from '@/lib/uti'
+import {ANTIBIOTICOS,emptyAtb,atualizarLamgPrescricao} from '@/lib/uti'
 import {ProfilaxiasAtb} from './terapias'
 import {DoseEspecificaPrescricao,useNomesIndicacoesP6,type ReferenciaDoseP6} from '../dose-especifica-prescricao'
 import {usePremium} from '../premium-access'
@@ -304,7 +305,7 @@ function DataAntibioticoPrescricaoP6({s,texto,hoje}:{s:LeitoState;texto:string;h
  if(!reconhecido||reconhecido.abreviaturaAmbigua||!s.atbSim)return null
  const atb=s.atbs.find(a=>nomeAntibioticoCardP6(a.nome)===reconhecido.nome)
  if(!atb?.data)return null
- const dias=diffDays(atb.data,hoje)
+ const dias=diaAntibioticoP6(atb.data,hoje)
  return <span aria-label={'Início e dia do antibiótico '+reconhecido.nome} className="ml-1 text-[10px] font-semibold text-primary">({dias!==null&&dias>=0?'D'+dias+' · ':''}{atb.data.split('-').reverse().join('/')})</span>
 }
 type PropsBaseP6=Pick<SectionProps,'s'|'set'|'update'|'hoje'>
@@ -344,8 +345,8 @@ function SeletorBasePrescricaoP6({s,set,update,hoje,categoria,onEscolheu}:{categ
  return <div className="w-full space-y-1 text-[10px]">
   <div className="flex items-center gap-1"><span className="flex-1 font-semibold">{rotulosBaseP6[categoria]}</span>{[true,false].map(v=><button type="button" key={String(v)} aria-pressed={!!confirmado&&sim===v} className={'rounded border px-3 py-1 '+(confirmado&&sim===v?'bg-primary text-primary-foreground':'bg-card')} onClick={()=>mudar(confirmado&&sim===v?false:v,!!confirmado&&sim===v)}>{v?'SIM':'NÃO'}</button>)}</div>
   {sim&&(categoria==='tev'||categoria==='lamg')&&<select aria-label={rotulosBaseP6[categoria]} className="w-full rounded border bg-background px-1 py-1" value={nomeProfilaxiaAtual(categoria==='tev'?s.tevTxt:s.lamgTxt,categoria)} onChange={e=>escolherProfilaxia(e.target.value)}><option value="">SELECIONAR MEDICAÇÃO</option>{(categoria==='tev'?['Enoxaparina','Heparina não fracionada']:['Omeprazol','Pantoprazol','Famotidina']).map(n=><option key={n}>{n}</option>)}</select>}
-  {categoria==='atb'&&sim&&<><div className="flex flex-wrap items-end gap-1"><div className="min-w-0 flex-1"><AutoCompleteInput value={novo} onChange={setNovo} options={catalogoAtb} placeholder="Selecionar antimicrobiano" ariaLabel="Selecionar antimicrobiano"/></div><label className="flex min-w-0 flex-col text-[10px]">Data de início / D0<input aria-label="Data de início do novo antibiótico" type="date" value={dataNovo} onChange={e=>setDataNovo(e.target.value)} className="min-w-0 rounded border bg-background px-1 py-1"/></label><button type="button" aria-label="Adicionar antibiótico selecionado" disabled={!nomeNovo||s.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{if(!nomeNovo)return;update(st=>({...st,atbSim:true,confirmacoes:{...st.confirmacoes,atb:true},atbs:st.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)?st.atbs:[...st.atbs.filter(a=>a.nome.trim()),{...emptyAtb(),nome:nomeNovo,data:dataNovo}]}));setNovo('');setDataNovo(hoje)}}>✓</button></div>
-   <div aria-label="Datas e dias dos antibióticos atuais">{s.atbs.map((a,i)=>a.nome&&<label key={i} className="flex flex-wrap items-center gap-1"><span className="min-w-0 flex-1">{a.nome}</span>{a.data&&diffDays(a.data,hoje)!==null&&diffDays(a.data,hoje)!>=0&&<b>D{diffDays(a.data,hoje)}</b>}<input aria-label={'Data de início de '+a.nome} type="date" className="min-w-0 rounded border bg-background" value={a.data} onChange={e=>{const data=e.target.value;update(st=>alterarDataAtbPrescricaoP6(st,i,data))}}/></label>)}</div><details><summary className="cursor-pointer">Antibióticos prévios</summary><ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} part="atb-previo" prescricao/></details></>}
+  {categoria==='atb'&&sim&&<><div className="flex flex-wrap items-end gap-1"><div className="min-w-0 flex-1"><AutoCompleteInput value={novo} onChange={setNovo} options={catalogoAtb} placeholder="Selecionar antimicrobiano" ariaLabel="Selecionar antimicrobiano"/></div><label className="flex min-w-0 flex-col text-[10px]">Data de início / D1<input aria-label="Data de início do novo antibiótico" type="date" value={dataNovo} onChange={e=>setDataNovo(e.target.value)} className="min-w-0 rounded border bg-background px-1 py-1"/></label><button type="button" aria-label="Adicionar antibiótico selecionado" disabled={!nomeNovo||s.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{if(!nomeNovo)return;update(st=>({...st,atbSim:true,confirmacoes:{...st.confirmacoes,atb:true},atbs:st.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)?st.atbs:[...st.atbs.filter(a=>a.nome.trim()),{...emptyAtb(),nome:nomeNovo,data:dataNovo}]}));setNovo('');setDataNovo(hoje)}}>✓</button></div>
+   <div aria-label="Datas e dias dos antibióticos atuais">{s.atbs.map((a,i)=>a.nome&&<label key={i} className="flex flex-wrap items-center gap-1"><span className="min-w-0 flex-1">{a.nome}</span>{a.data&&diaAntibioticoP6(a.data,hoje)!==null&&<b>D{diaAntibioticoP6(a.data,hoje)}</b>}<input aria-label={'Data de início de '+a.nome} type="date" className="min-w-0 rounded border bg-background" value={a.data} onChange={e=>{const data=e.target.value;update(st=>alterarDataAtbPrescricaoP6(st,i,data))}}/></label>)}</div><details><summary className="cursor-pointer">Antibióticos prévios</summary><ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} part="atb-previo" prescricao/></details></>}
   {!sim&&confirmado&&<p className="normal-case text-muted-foreground">A seleção clínica não exclui ordens manuais já existentes; confira a lista.</p>}
  </div>
 }

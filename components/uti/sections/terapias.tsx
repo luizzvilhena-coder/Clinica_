@@ -1,3 +1,4 @@
+import {diaAntibioticoP6,doseAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
@@ -124,6 +125,7 @@ const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
 const RENAL_FONTE = 'https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
 
 function AtbList({
+  s,
   titulo,
   atbs,
   peso,
@@ -132,6 +134,7 @@ function AtbList({
   comFim,
   onChange,
 }: {
+  s: LeitoState
   titulo: string
   atbs: Atb[]
   peso: string
@@ -146,7 +149,8 @@ function AtbList({
     <>
       {atbs.map((atb, j) => {
         const setAtb = (patch: Partial<Atb>) => onChange(j, patch)
-        const dias = !comFim && atb.data ? diffDays(atb.data, hoje) : null
+        const dias = !comFim && atb.data ? diaAntibioticoP6(atb.data, hoje) : null
+        const dose = !comFim ? doseAntibioticoP6(s,atb) : {dose:'',aprazamento:''}
         const nomeBase=nomeAntibioticoCardP6(atb.nome)
         const apresentacaoAtual=atb.nome.split(' — ').slice(1).join(' — ')
         const opcoes=MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===nomeBase.toLocaleUpperCase('pt-BR'))||'']||[]
@@ -158,10 +162,11 @@ function AtbList({
               <strong className="text-xs">Antibiótico {j + 1}</strong>
               {dias !== null && dias >= 0 && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
-                  {dias} {dias === 1 ? 'dia' : 'dias'} de uso
+                  D{dias}
                 </span>
               )}
             </div>
+            {!comFim&&dose.dose&&<p aria-label={'Dose de '+nomeBase} className="text-xs font-semibold">{dose.dose}{dose.aprazamento?' · '+dose.aprazamento:''}</p>}
             <div className={'grid gap-2 [&>*]:min-w-0 '+(comFim?'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,.55fr)_minmax(7rem,.55fr)]':'grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)]')}>
               <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome: apresentacaoAtual ? nome + " — " + apresentacaoAtual : nome })} options={catalogoAtb} placeholder="Ex: Meropenem" /></Field>
               <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /></Field>
@@ -393,7 +398,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
           </div>}<YesNo label="Antibióticos atuais" semResposta={!s.atbSim&&!s.confirmacoes?.atb} onClear={()=>set({atbSim:false,confirmacoes:{...s.confirmacoes,atb:false}})} pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)} actions={<>{s.atbSim&&<QuantidadeAtb titulo="antibióticos atuais" atbs={s.atbs} onChange={atbs=>set({atbs})}/>}<button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="flex h-9 items-center gap-1 rounded border border-primary px-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}><RefreshCcw size={14} aria-hidden="true"/> Exportar para prévios</button></>}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>nomeAntibioticoCardP6(a.nome)).join(', ')}</Alert>}
             </YesNo>
-            {s.atbSim && <AtbList titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(index, patch)=>update(prev=>({...prev, atbs:prev.atbs.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
+            {s.atbSim && <AtbList s={s} titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(index, patch)=>update(prev=>({...prev, atbs:prev.atbs.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
           </div>
         </details>}
         {!prescricao&&!bundleAtivo&&(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary><Clock aria-hidden="true" className="p6-subtopico-icone"/>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="atb" /></details>}
@@ -401,13 +406,14 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
           <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200"><span className="p6-subtopico-icone" aria-hidden="true"><Skull size={14}/><X size={8} className="absolute -bottom-0.5 -right-0.5 rounded bg-background"/></span>Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>nomeAntibioticoCardP6(a.nome)).join(' · ')||'sem registro':'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" semResposta={!s.atbPrevSim&&!s.confirmacoes?.atbPrev} onClear={()=>set({atbPrevSim:false,confirmacoes:{...s.confirmacoes,atbPrev:false}})} pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             </YesNo>
-            {s.atbPrevSim && <AtbList titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(index, patch)=>update(prev=>({...prev, atbsPrev:prev.atbsPrev.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
+            {s.atbPrevSim && <AtbList s={s} titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(index, patch)=>update(prev=>({...prev, atbsPrev:prev.atbsPrev.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
           </div>
         </details>}
       </div>}
     </Section>
   )
 }
+
 
 
 

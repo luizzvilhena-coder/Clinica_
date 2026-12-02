@@ -1,3 +1,4 @@
+import {resumoAntibioticoP6} from './antibiotico-resumo-p6'
 import { separarGasometrias } from './gasometria'
 import { parseLabText } from './lab-history'
 import type { LeitoState } from './uti'
@@ -90,10 +91,10 @@ export function previaProfilaxias(s: LeitoState) {
   return [s.tevSim ? 'TEV +' : 'TEV ×', s.lamgSim ? 'LAMG +' : 'LAMG ×']
 }
 
-export function previaAntibioticosAtuais(s: LeitoState) {
+export function previaAntibioticosAtuais(s: LeitoState,hoje?:string) {
   if (s.confirmacoes?.atb && !s.atbSim) return []
   return (s.atbs || []).flatMap(item => {
     const nome = item.nome?.split(' — ')[0].trim()
-    return nome ? [[nome, formatarData(item.data)].filter(Boolean).join(' — ')] : []
+    return nome ? [resumoAntibioticoP6(s,item,hoje)] : []
   })
 }
