@@ -1,4 +1,5 @@
 'use client'
+import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import {TextoLivreTopicoP6} from '../texto-livre-topico-p6'
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
@@ -43,7 +44,7 @@ const TC: { k: keyof LeitoState['tc']; label: string }[] = [
 ]
 const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data:'Sem data'
 
-export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
+export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
   const [aviso,setAviso]=useState('')
@@ -183,6 +184,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, setor='
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border border-primary/30 p-2 space-y-2" aria-label="Laboratórios recentes">
         <strong className="block text-sm text-primary">Laboratórios recentes</strong>
+        <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento}/>
         <div className="flex flex-wrap items-end gap-2">
           <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
         </div>
