@@ -29,3 +29,14 @@ export function revisarDieta(s:LeitoState,d:Record<string,string>,data:string){
  ...observacoes]}
 }
 
+
+
+export const CRITERIOS_RETORNO=[
+ ['retornoPerfusao','Perfusão restabelecida e choque controlado'],
+ ['retornoRespiratorio','Sem hipoxemia, hipercapnia ou acidose ameaçadoras não controladas'],
+ ['retornoSangramento','Sem sangramento digestivo ativo não controlado'],
+ ['retornoIntestinal','Sem isquemia, obstrução ou síndrome compartimental abdominal'],
+ ['retornoAcesso','Via planejada viável; deglutição segura para VO ou acesso enteral adequado'],
+ ['retornoProcedimento','Jejum de procedimento encerrado ou com liberação definida'],
+ ['retornoTolerancia','Tolerância, eletrólitos e risco de realimentação avaliados'],
+] as const

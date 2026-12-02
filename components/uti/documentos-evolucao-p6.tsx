@@ -1,4 +1,5 @@
 'use client'
+import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,infusaoAtiva,doseDva,nomeProfilaxiaAtual,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
 import {doseSedo,CALCULOS_SEDO,unidadeDoseDva} from '@/lib/preparos-infusao'
@@ -201,9 +202,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>item.nome),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('METAS:',...new Map([...(s.metas||[]),...(s.metasHistoricoP6||[]).map(m=>m.descricao)].filter(Boolean).map(t=>[norm(t),t])).values())
  add('CONDUTA:',...(s.condutas||[]))
+ const bundle=linhasBundleEvolucaoP6(s,hoje,_setor)
+ if(bundle.length)add('BUNDLE DE UTI:',...bundle)
 
  return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,filtrarSecoesEvolucaoP6(secoes,opcoes.topicosExcluidos),prescricaoVisualAtual(s).map(item=>item.texto),opcoes.todosLabs,opcoes.topicosExcluidos):secoes
 }
+
 
 
 

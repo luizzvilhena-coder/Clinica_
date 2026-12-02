@@ -1,4 +1,5 @@
 'use client'
+import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import {EscolherTextoComparativoP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
@@ -93,6 +94,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
+ const bundleAutomatico=useMemo(()=>linhasBundleEvolucaoP6(s,plantaoAtual().data,setor),[s,setor])
+ const bundleAtual=useRef(bundleAutomatico);bundleAtual.current=bundleAutomatico
  const textoAtual=useRef(origem)
  const valorInicial=useRef(origem)
  const baseEdicao=useRef(origem)
@@ -159,6 +162,8 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    enviarRascunho(valor)
  }
  const editarTexto=(valor:string)=>{
+   valor=atualizarBlocoBundleEvolucaoP6(valor,bundleAtual.current)
+   if(ref.current&&ref.current.value!==valor){const pos=ref.current.selectionStart;ref.current.value=valor;ref.current.setSelectionRange(Math.min(pos,valor.length),Math.min(pos,valor.length))}
    // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
    textoAtual.current=valor
    naoConfirmados.current.add('__RASCUNHO__')
@@ -247,6 +252,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  const inserir=(campo:HTMLTextAreaElement,inicio:number,fim:number,valor:string)=>{const texto=campo.value.slice(0,inicio)+valor+campo.value.slice(fim);campo.value=texto;editarTexto(texto);const pos=inicio+valor.length;cursorDigitado.current=pos;campo.setSelectionRange(pos,pos)}
  const abrirVinculo=(c:ReturnType<typeof contextoLinhaP6>)=>{cancelado.current=null;vinculo.current={topico:c.topico,novoInicio:null};setSugestoes([]);setLeituraLinha(null);setPreviaLinha({...c,linha:''})}
  const atualizarLeitor=(campo:HTMLTextAreaElement,ativar=false)=>{
+   const protegido=intervaloBundleEvolucaoP6(campo.value);if(protegido&&campo.selectionStart>=protegido.inicio&&campo.selectionStart<=protegido.fim){fecharVinculo();return}
    if(somenteLeitura)return
    if(cancelado.current?.pos===campo.selectionStart&&cancelado.current.texto===campo.value)return
    cancelado.current=null
@@ -381,10 +387,14 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
  enterNativo.current=tratarEnter
  useEffect(()=>{
    const campo=ref.current;if(!campo)return
-   const before=(evento:Event)=>{const e=evento as InputEvent;if(!e.isComposing&&e.cancelable&&/^(insertLineBreak|insertParagraph)$/.test(e.inputType)&&enterNativo.current(campo))e.preventDefault()}
+   const before=(evento:Event)=>{const e=evento as InputEvent;const bloco=intervaloBundleEvolucaoP6(campo.value);if(bloco&&campo.selectionStart<=bloco.fim&&campo.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return;}if(!e.isComposing&&e.cancelable&&/^(insertLineBreak|insertParagraph)$/.test(e.inputType)&&enterNativo.current(campo))e.preventDefault()}
    campo.addEventListener('beforeinput',before)
    return()=>campo.removeEventListener('beforeinput',before)
  },[])
+ useEffect(()=>{
+   const atualizado=atualizarBlocoBundleEvolucaoP6(textoAtual.current,bundleAutomatico)
+   if(atualizado!==textoAtual.current){aplicarTexto(atualizado,false);if(pendente.current!==null)pendente.current=atualizado}
+ },[bundleAutomatico])
  useEffect(()=>{
    if(aguardandoEspelho.current===origemNarrativa)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
@@ -508,6 +518,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   {previaLinha&&<div className="p6-evolucao-vinculo shrink-0 rounded border border-primary/30 bg-background p-2"><div className="flex items-center justify-between gap-1"><span className="block text-xs font-semibold text-primary">Destino: {previaLinha.topico}</span><button type="button" aria-label="Cancelar vínculo" onPointerDown={e=>e.preventDefault()} onClick={()=>{const campo=ref.current;if(campo){cancelado.current={pos:campo.selectionStart,texto:campo.value};cursorDigitado.current=campo.selectionStart}fecharVinculo();campo?.focus()}}>×</button></div><output aria-label="Prévia do texto no card" className="mt-1 block min-h-7 w-full whitespace-pre-wrap rounded border bg-muted/30 px-2 py-1 text-xs" onPointerDown={e=>{e.preventDefault();ref.current?.focus({preventScroll:true})}}>{previaLinha.linha.replace(/^\s*[-•*]\s*/,'')||'Digite na evolução abaixo.'}</output><p className="text-[10px] text-muted-foreground">Continue na evolução · Enter confirma e abre outro item · Enter vazio ou X encerra.</p></div>}
   <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite # para sugestões. Enter confirma; outro Enter na linha vazia encerra o tópico." onPaste={e=>{
     if(somenteLeitura)return
+    const bloco=intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
     if(!colado)return
     e.preventDefault()
@@ -519,7 +530,7 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
     campo.value=proximo
     editarTexto(proximo)
     requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;if(e.key==='Escape'&&vinculo.current){e.preventDefault();e.stopPropagation();cancelado.current={pos:e.currentTarget.selectionStart,texto:e.currentTarget.value};fecharVinculo();return}if(sugestoes.length&&['ArrowDown','ArrowUp','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')fecharVinculo();else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='ArrowDown'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd&&(vinculo.current?.novoInicio==null)&&pontoVinculoEvolucaoP6(e.currentTarget.value,e.currentTarget.selectionStart,setor)){if(confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation();return}}if(e.key==='Enter'){enterLivre.current=e.shiftKey;if(e.shiftKey){fecharVinculo();return}if(tratarEnter(e.currentTarget)){e.preventDefault();e.stopPropagation()}}}} onKeyUp={e=>{if(e.key==='Enter')enterLivre.current=false;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length){cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}}} onClick={e=>{cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}} onSelect={e=>{const campo=e.currentTarget;if(campo.value===textoAtual.current&&campo.selectionStart!==cursorDigitado.current&&!sugestoes.length)atualizarLeitor(campo,true)}} onChange={e=>{const entrada=e.nativeEvent as InputEvent;const campo=e.currentTarget;const anterior=textoAtual.current;if(!entrada.isComposing&&!enterLivre.current&&/^(insertLineBreak|insertParagraph)$/.test(entrada.inputType||'')){const pos=campo.selectionStart-1;if(pos>=0&&campo.value===anterior.slice(0,pos)+'\n'+anterior.slice(pos)){const digitado=campo.value;campo.value=anterior;campo.setSelectionRange(pos,pos);if(tratarEnter(campo))return;campo.value=digitado;campo.setSelectionRange(pos+1,pos+1)}}if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;cursorDigitado.current=campo.selectionStart;editarTexto(campo.value);atualizarLeitor(campo,false)}} onBlur={flush}/>
+  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;const bloco=intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio&&['Enter','Backspace','Delete'].includes(e.key)){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}if(e.key==='Escape'&&vinculo.current){e.preventDefault();e.stopPropagation();cancelado.current={pos:e.currentTarget.selectionStart,texto:e.currentTarget.value};fecharVinculo();return}if(sugestoes.length&&['ArrowDown','ArrowUp','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')fecharVinculo();else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='ArrowDown'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd&&(vinculo.current?.novoInicio==null)&&pontoVinculoEvolucaoP6(e.currentTarget.value,e.currentTarget.selectionStart,setor)){if(confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation();return}}if(e.key==='Enter'){enterLivre.current=e.shiftKey;if(e.shiftKey){fecharVinculo();return}if(tratarEnter(e.currentTarget)){e.preventDefault();e.stopPropagation()}}}} onKeyUp={e=>{if(e.key==='Enter')enterLivre.current=false;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length){cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}}} onClick={e=>{cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}} onSelect={e=>{const campo=e.currentTarget;if(campo.value===textoAtual.current&&campo.selectionStart!==cursorDigitado.current&&!sugestoes.length)atualizarLeitor(campo,true)}} onChange={e=>{const entrada=e.nativeEvent as InputEvent;const campo=e.currentTarget;const anterior=textoAtual.current;if(!entrada.isComposing&&!enterLivre.current&&/^(insertLineBreak|insertParagraph)$/.test(entrada.inputType||'')){const pos=campo.selectionStart-1;if(pos>=0&&campo.value===anterior.slice(0,pos)+'\n'+anterior.slice(pos)){const digitado=campo.value;campo.value=anterior;campo.setSelectionRange(pos,pos);if(tratarEnter(campo))return;campo.value=digitado;campo.setSelectionRange(pos+1,pos+1)}}if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;cursorDigitado.current=campo.selectionStart;editarTexto(campo.value);atualizarLeitor(campo,false)}} onBlur={flush}/>
   {premium&&metasPrompt&&<section className="shrink-0 rounded border border-primary/30 bg-card p-2 text-xs" aria-label="Gerar metas clínicas">
    <div className="flex items-center justify-between gap-2"><b>Gerar metas do dia?</b><button type="button" className="rounded border px-2 py-1" aria-label="Fechar metas" onClick={fecharMetas}>×</button></div>
    {!origemMetas&&!metasOcupado&&<><p className="my-1 text-muted-foreground">A IA lê somente o texto clínico da evolução para sugerir metas, sem discutir diagnósticos. Identificadores conhecidos são retirados; confira dados sensíveis no texto.</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fecharMetas}>Não</button><button type="button" className="rounded bg-primary px-3 py-1 font-semibold text-primary-foreground" onClick={()=>void consultarMetas()}>Sim, gerar metas</button></div></>}
@@ -578,5 +589,6 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
   </div>}
  </section>
 }
+
 
 

@@ -2,17 +2,9 @@
 import {MetasNutricionais} from './metas-nutricionais'
 import type {LeitoState} from '@/lib/uti'
 import {dietaZeroExclusiva} from '@/lib/avaliacao-nutricional'
-import {criteriosAdiarDieta} from '@/lib/revisao-dieta'
+import {criteriosAdiarDieta,CRITERIOS_RETORNO} from '@/lib/revisao-dieta'
 import {Checkbox} from './form'
-export const CRITERIOS_RETORNO=[
- ['retornoPerfusao','Perfusão restabelecida e choque controlado'],
- ['retornoRespiratorio','Sem hipoxemia, hipercapnia ou acidose ameaçadoras não controladas'],
- ['retornoSangramento','Sem sangramento digestivo ativo não controlado'],
- ['retornoIntestinal','Sem isquemia, obstrução ou síndrome compartimental abdominal'],
- ['retornoAcesso','Via planejada viável; deglutição segura para VO ou acesso enteral adequado'],
- ['retornoProcedimento','Jejum de procedimento encerrado ou com liberação definida'],
- ['retornoTolerancia','Tolerância, eletrólitos e risco de realimentação avaliados'],
-] as const
+export {CRITERIOS_RETORNO} from '@/lib/revisao-dieta'
 export function RevisaoDieta({s,dados,dado,hoje}:{s:LeitoState;dados:Record<string,string>;dado:(k:string,v:string)=>void;hoje:string}){
  const idade=parseFloat(s.idade||'')
  if(Number.isFinite(idade)&&idade<18)return <p>Revisão nutricional disponível para adultos; utilizar protocolo pediátrico nesta faixa etária.</p>
@@ -31,3 +23,4 @@ export function RevisaoDieta({s,dados,dado,hoje}:{s:LeitoState;dados:Record<stri
  <details className="text-[11px]"><summary>Referências da revisão</summary><a className="block underline" href="https://braspenjournal.org/journal/braspen/article/doi/10.37111/braspenj.diretrizDOENTEGRAVE" target="_blank" rel="noreferrer">BRASPEN — paciente grave</a><a className="block underline" href="https://www.espen.org/files/ESPEN-Guidelines/ESPEN_practical_and_partially_revised_guideline_Clinical_nutrition_in_the_intensive_care_unit.pdf" target="_blank" rel="noreferrer">ESPEN 2023 — UTI</a><a className="block underline" href="https://link.springer.com/article/10.1007/s00134-016-4665-0" target="_blank" rel="noreferrer">ESICM — início / adiamento da nutrição enteral</a></details>
  </div></details>
 }
+

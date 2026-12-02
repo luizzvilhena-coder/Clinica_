@@ -9,7 +9,7 @@ export type AlteracoesTextoEvolucaoP6=Record<string,string>
 const chave=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()
 const aliases:Record<string,string>={'ADMISSAO':'ADMISSOES','ADMISSAO HOSPITALAR':'ADMISSOES','HD':'HIPOTESE DIAGNOSTICA','AMP':'ANTECEDENTES PESSOAIS','AMF':'ANTECEDENTES FAMILIARES','GASOMETRIAS':'GASOMETRIA','LABORATORIOS':'LABORATORIO','SEDACAO E ANALGESIA':'SEDACAO','CONDUTAS':'CONDUTA','PLANO DE CONDUTA':'CONDUTA','PARECERES':'AVALIACAO','AVALIACOES DE ESPECIALISTAS':'AVALIACAO','AVALIACAO DE ESPECIALISTAS':'AVALIACAO','ATB ATUAL':'ANTIBIOTICOS ATUAIS','ATBS ATUAIS':'ANTIBIOTICOS ATUAIS','ATB PREVIO':'ANTIBIOTICOS PREVIOS','ATBS PREVIOS':'ANTIBIOTICOS PREVIOS','LAB':'LABORATORIO','EXAMES LABORATORIAIS':'LABORATORIO'}
 export const nomeTopicoTextoEvolucaoP6=(titulo:string)=>{const n=chave(titulo.split(':')[0]);return n.startsWith('RECEBE (')?'RECEBE':aliases[n]||n}
-const topicos=new Set(['EVOLUCAO MEDICA','DIH','DIU','PROCEDENCIA','SUPORTES INTENSIVOS','CONTROLES E SINAIS VITAIS','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO'])
+const topicos=new Set(['EVOLUCAO MEDICA','DIH','DIU','PROCEDENCIA','SUPORTES INTENSIVOS','CONTROLES E SINAIS VITAIS','NOME COMPLETO','IDADE','ID','HIPOTESE DIAGNOSTICA','HD','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','AMP','AMF','ALERGIAS','ANTIBIOTICOS ATUAIS','ANTIBIOTICOS PREVIOS','CULTURAS','DISPOSITIVOS','DISPOSITIVOS PREVIOS','SEDACAO','DROGAS VASOATIVAS','PROFILAXIAS','PARAMETROS VENTILATORIOS','HDA','ADMISSOES','EVOLUCAO','EXAME FISICO','LABORATORIO','EXAMES DE IMAGEM','EXAMES COMPLEMENTARES','AVALIACAO','PROBLEMAS ATIVOS','PENDENCIAS','CONDUTA','DIETA','RECEBE','SINAIS VITAIS','HIDRATACAO','GASOMETRIA','AVALIACAO NEUROLOGICA','PRESCRICAO','METAS','ANTECEDENTES FAMILIARES','RECONCILIACAO MEDICAMENTOSA','HEMODIALISE','DIURESE E BALANCO HIDRICO','EVACUACAO','BUNDLE DE UTI'])
 const limpar=(v:string)=>v.replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim().replace(/^[-•*][ \t]*/, '')).filter(Boolean).join('\n')
 const igual=(a:string,b:string)=>chave(limpar(a))===chave(limpar(b))
 export function blocosTextoEvolucaoP6(texto:string){
@@ -30,7 +30,7 @@ export function alteracoesTextoEvolucaoP6(base:string,texto:string):AlteracoesTe
  const antes=blocosTextoEvolucaoP6(base),depois=blocosTextoEvolucaoP6(texto),delta:AlteracoesTextoEvolucaoP6={}
  for(const k of new Set([...Object.keys(antes),...Object.keys(depois)])){
   const v=depois[k]??''
-  if(k==='EVOLUCAO MEDICA'||k==='DIH'||k==='DIU'||k==='ID'||k==='NOME COMPLETO'||k==='IDADE'||k==='SUPORTES INTENSIVOS'||k==='CONTROLES E SINAIS VITAIS'||k==='EXAMES COMPLEMENTARES')continue
+  if(k==='BUNDLE DE UTI'||k==='EVOLUCAO MEDICA'||k==='DIH'||k==='DIU'||k==='ID'||k==='NOME COMPLETO'||k==='IDADE'||k==='SUPORTES INTENSIVOS'||k==='CONTROLES E SINAIS VITAIS'||k==='EXAMES COMPLEMENTARES')continue
   if(!igual(antes[k]||'',v))delta[k]=v
  }
  return delta
@@ -45,6 +45,7 @@ function fonteTopico(s:LeitoState,k:string,secoes:Secao[]){
 export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoEvolucaoP6,secoes:Secao[],data:string,setor:string):LeitoState{
  const next={...s},revisoes={...s.revisoesTextoEvolucaoP6}
  for(const [k,v] of Object.entries(delta)){
+  if(k==='BUNDLE DE UTI'||k==='TEXTO LIVRE/BUNDLE DE UTI')continue
   const texto=limpar(v)
   const ausencia=ausenciaSuporteTextoP6(next,k,texto);if(ausencia){Object.assign(next,ausencia);delete revisoes[k];continue}
   if(k==='EVOLUCAO'){Object.assign(next,{evolucaoRascunhoP6:v});continue}
@@ -84,7 +85,7 @@ export function aplicarEdicaoTextoEvolucaoP6(s:LeitoState,delta:AlteracoesTextoE
  return next
 }
 export function revisoesAtivasEvolucaoP6(s:LeitoState,secoes:Secao[]){
- return Object.entries(s.revisoesTextoEvolucaoP6||{}).filter(([k,v])=>v.fonte===fonteTopico(s,k,secoes))
+ return Object.entries(s.revisoesTextoEvolucaoP6||{}).filter(([k,v])=>k!=='BUNDLE DE UTI'&&k!=='TEXTO LIVRE/BUNDLE DE UTI'&&v.fonte===fonteTopico(s,k,secoes))
 }
 export function aplicarRevisoesTextoEvolucaoP6(s:LeitoState,secoes:Secao[],fonteAtual:Secao[],opcoes:{incluirAtbs?:boolean;todosLabs?:boolean}={}){
  const revisoes=new Map(revisoesAtivasEvolucaoP6(s,fonteAtual))
@@ -128,4 +129,5 @@ export function editarAdmissoesTextoP6(antigas:AdmissaoEditavelP6[],valor:string
   return exato||{...anterior,...atual,id:anterior?.id||crypto.randomUUID()}
  })
 }
+
 
