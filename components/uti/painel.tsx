@@ -1113,14 +1113,14 @@ export function Painel({ setor }: { setor: string }) {
     return dados&&copia?.identidade===identidadeCondutas(n,setor,dados)?{...dados,condutas:copia.condutas}:dados
   }
   const fecharResumoBundle=()=>{
-    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
+    if((resumoTelaMobile||!navegador)&&!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     if(navegador&&!resumoTelaMobile){origemBundle.current=null;setResumoBundleLeito(null);return}
     const origem=origemBundle.current;origemBundle.current=null
     setResumoBundleLeito(null)
     if(origem){setNavegador(origem.navegador);setEvolucaoMobile(origem.evolucaoMobile);setPesquisaTopicoAberta(origem.pesquisa);setPendenciasAberto(origem.pendencias);requestAnimationFrame(()=>{if(origem.foco?.isConnected)origem.foco.focus({preventScroll:true})})}
   }
   const abrirResumoBundle=()=>{
-    if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
+    if(resumoTelaMobile&&!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     if(!resumoTelaMobile){
       if(resumoBundleLeito!==null&&navegador){setResumoBundleLeito(null);return}
       const atual=leitoSelecionado??leitoAtivo

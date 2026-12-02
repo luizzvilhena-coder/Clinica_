@@ -222,9 +222,10 @@ export function EvolucaoCompletaResumo({s,numero,setor,profissional,hospital='',
    if(liberarClique.current){liberarClique.current=false;return}
    const alvo=e.target as HTMLElement
    if(!temPendencia()||alvo===ref.current||alvo.closest('[data-p6-confirmar-texto-livre],[data-p6-aviso-edicao],[data-p6-confirmacao-catalogo],.p6-evolucao-vinculo'))return
+   if(!alvo.closest('[data-p6-sair-evolucao],.p6-evolucao-voltar'))return
    e.preventDefault();e.stopPropagation();destinoSaida.current=alvo.closest<HTMLElement>('button,a,summary,input,textarea,select')||alvo;setAvisoSaida(true)
   }
-  const esc=(e:KeyboardEvent)=>{if((e.key==='Escape'||e.key==='Tab'&&e.target===ref.current)&&temPendencia()){e.preventDefault();e.stopPropagation();sairComEsc.current=e.key==='Escape';setAvisoSaida(true)}}
+  const esc=(e:KeyboardEvent)=>{if((e.key==='Escape'&&e.target===ref.current)&&temPendencia()){e.preventDefault();e.stopPropagation();sairComEsc.current=e.key==='Escape';setAvisoSaida(true)}}
   const antesDeSair=(e:Event)=>{const d=(e as CustomEvent<{setor:string;numero:number}>).detail;if(d&&(d.setor!==setor||d.numero!==numero))return;if(temPendencia()){e.preventDefault();setAvisoSaida(true)}}
   const fecharAba=(e:BeforeUnloadEvent)=>{if(temPendencia()){e.preventDefault();e.returnValue=''}}
   document.addEventListener('click',captura,true);window.addEventListener('keydown',esc,true);window.addEventListener('uti:antes-sair-evolucao',antesDeSair);window.addEventListener('beforeunload',fecharAba)
