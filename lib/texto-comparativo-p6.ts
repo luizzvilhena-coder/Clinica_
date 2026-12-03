@@ -49,3 +49,17 @@ export function dataEvolucaoColadaP6(texto:string,hoje=plantaoAtual().data){
  }
  return hoje
 }
+
+/** A data clínica explícita prevalece sobre a hora em que a evolução foi salva. */
+export function dataRegistroComparativoP6(registro: Pick<TextoComparativoP6,'data'|'salvoEm'>) {
+ const valor=registro.data||registro.salvoEm||''
+ if(/^\d{4}-\d{2}-\d{2}$/.test(valor))return valor
+ const instante=new Date(valor)
+ return Number.isNaN(instante.getTime())?'':plantaoAtual(instante).data
+}
+export function evolucoesComparativasDaDataP6(s:LeitoState,data:string){
+ return textosComparativosP6(s).filter(e=>e.tipo==='evolucao'&&dataRegistroComparativoP6(e)===data)
+}
+export function datasEvolucoesComparativasP6(s:LeitoState){
+ return [...new Set(textosComparativosP6(s).filter(e=>e.tipo==='evolucao').map(dataRegistroComparativoP6).filter(Boolean))].sort().reverse()
+}

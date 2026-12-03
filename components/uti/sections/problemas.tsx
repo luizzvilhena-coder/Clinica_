@@ -386,9 +386,9 @@ export function Metas({ s, update }: SectionProps) {
           <label className="text-[11px] font-medium">Reavaliar em<input type="date" className="mt-1 h-8 w-full rounded-md border bg-card px-2 text-xs" value={m.prazo||''} onChange={e=>alterar(m.id,{prazo:e.target.value})}/></label>
           <label className="text-[11px] font-medium">Evolução do plantão<textarea className="mt-1 w-full rounded-md border bg-card p-2 text-xs" rows={1} value={m.observacoes||''} onChange={e=>alterar(m.id,{observacoes:e.target.value})} placeholder="Atualização breve"/></label>
         </div>
-        <button type="button" className="mt-2 rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir meta</button>
+<div className="mt-2 flex justify-end"><button type="button" className="rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir meta</button></div>
       </article>})}
-      <div className="flex justify-center"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar meta</button></div>
+      <div className="flex justify-end"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar meta</button></div>
     </div>
   </Section>
 }
