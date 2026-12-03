@@ -59,10 +59,10 @@ export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSal
       <p className="rounded bg-muted p-2">{interpretarGasometria(item)}</p>
       <details><summary className="cursor-pointer">Texto original da coleta</summary><p className="whitespace-pre-wrap">{item.texto}</p></details>
     </article>)}
-    <button type="button" disabled={salvando||itens.some(item=>!Object.values(item.valores).some(Boolean))} onClick={()=>void salvar()}
+    <div className="flex justify-end"><button type="button" disabled={salvando||itens.some(item=>!Object.values(item.valores).some(Boolean))} onClick={()=>void salvar()}
       className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
       {salvando?'Salvando...':'Confirmar gasometrias'}
-    </button>
+    </button></div>
     {aviso&&<p role="status">{aviso}</p>}
   </div>
 }
@@ -91,8 +91,8 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={4} value={texto} onChange={e=>{setTexto(e.target.value);setRevisao([]);setAviso('')}}
         placeholder="Gasometria arterial (16/11): pH 7,40 | PCO₂ 40 | HCO₃⁻ 24"/>
     </label>
-    <button data-p6-import type="button" disabled={!texto.trim()} onClick={ler}
-      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Ler gasometria</button>
+    <div className="flex justify-end"><button data-p6-import type="button" disabled={!texto.trim()} onClick={ler}
+      className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">Ler gasometria</button></div>
     {revisao.length>0&&<RevisaoGasometrias coletas={revisao} update={update} confirmarSalvamento={confirmarSalvamento}
       onSalvo={()=>{setRevisao([]);setTexto('');setAviso('Gasometria salva e confirmada no banco.')}}/>}
     {aviso&&<p role="status">{aviso}</p>}

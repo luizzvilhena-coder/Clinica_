@@ -23,11 +23,11 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
   return <section className="space-y-2 rounded border border-primary/30 p-3" aria-label="Interpretação ácido-base">
     <b>Interpretação ácido-base arterial</b>
     <p className="text-xs">Use pH, PaCO₂ e HCO₃⁻ da mesma gasometria arterial. Para o gap, informe sódio e cloro da mesma avaliação. O CO₂ total sérico é preferível para esse cálculo.</p>
-    {atual && <button type="button" className="rounded border px-2 py-1.5 text-xs" onClick={() => {
+    {atual && <div className="flex justify-end"><button type="button" className="rounded border px-2 py-1.5 text-xs" onClick={() => {
       const {ph,pco2,hco3,be}=atual
       setEntrada({...vazio,ph,pco2,hco3,be})
       setResultado(null)
-    }}>Usar gasometria arterial atual</button>}
+    }}>Usar gasometria arterial atual</button></div>}
     <div className="grid grid-cols-2 gap-2">
       {campos.map(([chave, titulo]) => <label className="min-w-0 text-xs font-semibold" key={chave}>
         {titulo}
@@ -38,8 +38,8 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
           }} />
       </label>)}
     </div>
-    <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground"
-      onClick={() => setResultado(analisarAcidoBase(entrada))}>Ver interpretação</button>
+    <div className="flex justify-end"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground"
+      onClick={() => setResultado(analisarAcidoBase(entrada))}>Ver interpretação</button></div>
     {resultado && <div role="status" className="space-y-2 rounded border bg-muted/30 p-2 text-sm">
       {'erro' in resultado ? <p>{resultado.erro}</p> : <>
         <strong>{resultado.estado} · {resultado.padrao}</strong>
