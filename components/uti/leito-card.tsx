@@ -60,6 +60,7 @@ import { lerCadastroLocal } from '@/lib/cadastro-local'
 import { identificacaoDivergente,podeComplementarIdentificacao } from '@/lib/identidade-prontuario'
 import {agruparPacientesHistorico} from '@/lib/historico-pacientes'
 import { ProfilaxiasAtb, Terapias } from './sections/terapias'
+import { SuportesIntensivosEditor } from './suportes-intensivos-editor'
 import {alertasTopicosP6} from './pendencias-alertas-p6'
 import { Controles } from './sections/controles'
 import { alternarControlesSemAlteracoes } from '@/lib/controles-sem-alteracoes'
@@ -1581,13 +1582,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         const alvoFecharBundle=j.alvo?.closest('[data-bundle-resumo-secao]')?.querySelector<HTMLElement>('[data-p6-bundle-fechar-local]')
         const identidadeTitulo='Leito '+rotuloLeitoP6(setor,numero)+(s.nomeCompleto?' — '+s.nomeCompleto:s.iniciais?' — '+s.iniciais:'')
         return createPortal(<JanelaClinicaP6 key={topico} origemResumo={j.origemResumo} alvoFecharBundle={alvoFecharBundle} embutida={!!j.alvo} topico={topico} escala={j.escala} titulo={alvoFecharBundle?identidadeTitulo:titulo+' · Leito '+rotuloLeitoP6(setor,numero)+' · '+s.nomeCompleto} onClose={fechar} onSave={async()=>{window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:j.identidade}}));sincronizarCamposTexto();const esperado=JSON.parse(JSON.stringify(stateRef.current)) as LeitoState;return confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===j.identidade&&mesmoConteudoClinico(atual,esperado))}}>
-          <AtalhoErrorBoundary inline nome={titulo} onClose={fechar}>{ITENS_BUNDLE.some(([k])=>k===topico)?<BundleUti {...props} setor={setor} turno={turno} expandido onExpandir={()=>{}} somenteItem={topico as typeof ITENS_BUNDLE[number][0]} onFecharEdicao={fechar}/>:topico==='suportes'?<div className="space-y-2">{(['oxigenio','sedacao','dva','dispositivos'] as const).map(part=><Terapias key={part} {...props} part={part} bundleAtivo={bundleAtivo}/>)}</div>:topico==='7'?<Controles {...props} pediatria={setor==='Pediatria'}/>:topico==='8'?<Laboratorio {...props} parte="separado"/>:topico==='13'?<Pendencias {...props}/>:topico==='12'?<Problemas {...props} setor={setor}/>:topico==='culturas'?<Laboratorio {...props} parte="culturas"/>:topico==='11'?<AvaliacaoPreviaEspecialistas {...props} setor={setor}/>:topico==='17'?<ExamesImagem {...props}/>:topico==='14'?<Condutas {...props} setor={setor}/>:<Prescricao {...props}/>}</AtalhoErrorBoundary>
+          <AtalhoErrorBoundary inline nome={titulo} onClose={fechar}>{ITENS_BUNDLE.some(([k])=>k===topico)?<BundleUti {...props} setor={setor} turno={turno} expandido onExpandir={()=>{}} somenteItem={topico as typeof ITENS_BUNDLE[number][0]} onFecharEdicao={fechar}/>:topico==='suportes'?<SuportesIntensivosEditor {...props} bundleAtivo={bundleAtivo}/>:topico==='7'?<Controles {...props} pediatria={setor==='Pediatria'}/>:topico==='8'?<Laboratorio {...props} parte="separado"/>:topico==='13'?<Pendencias {...props}/>:topico==='12'?<Problemas {...props} setor={setor}/>:topico==='culturas'?<Laboratorio {...props} parte="culturas"/>:topico==='11'?<AvaliacaoPreviaEspecialistas {...props} setor={setor}/>:topico==='17'?<ExamesImagem {...props}/>:topico==='14'?<Condutas {...props} setor={setor}/>:<Prescricao {...props}/>}</AtalhoErrorBoundary>
         </JanelaClinicaP6>,j.alvo||document.body,numero+'-'+topico)
       })}
 
     </article>
   )
 }
+
 
 
 
