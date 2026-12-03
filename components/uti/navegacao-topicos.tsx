@@ -18,7 +18,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
   const culturas = topico('culturas', 'Culturas', FlaskConical)
   return [
     topico('1', 'Identificação', UserRound),
-    topico('18', 'Prontuário', ClipboardPen),
+    topico('18', 'Prontuário e impressos médicos', ClipboardPen),
     {
       ...topico('exames', 'Exames complementares', FlaskConical),
       filhos: [
@@ -105,4 +105,5 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
     {itens.map((item, i) => renderizar(item, i % 2 === 0 ? 'azul' : 'branco'))}
   </nav>
 }
+
 

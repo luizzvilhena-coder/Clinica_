@@ -172,6 +172,7 @@ export type LeitoState = {
   /** Cópias integrais dos textos colados e efetivamente aplicados ao prontuário. */
   importacoesOriginaisP6?: ImportacaoOriginalP6[]
   /** Texto integral colado para comparação, sem interpretação clínica. */
+  evolucoesComparativasP6?: Array<{id:string;texto:string;salvoEm:string;data:string}>
   evolucaoAtualComparativaP6?: {id:string;texto:string;salvoEm:string}
   saps3Justificativas?: JustificativaSaps3[]
  pediatricPATSelections?: { appearance:string[]; breathing:string[]; circulation:string[] }
@@ -1226,5 +1227,6 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 

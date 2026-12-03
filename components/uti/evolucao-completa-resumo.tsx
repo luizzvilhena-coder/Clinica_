@@ -1,5 +1,7 @@
 'use client'
 import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
+import {pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
+import {modeloExameFisicoP6,textoExameFisicoP6} from '@/lib/modelo-exame-fisico-p6'
 import {EscolherTextoComparativoP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
@@ -40,9 +42,10 @@ function normalizarEvolucaoColada(valor:string){
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
  let narrativa=narrativaEvolucaoP6(texto)
  if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data)
- const configuracao=opcoes.topicosExcluidos??configuracaoEvolucaoDoLeitoP6(s,setor)
+ const configuracao=opcoes.topicosExcluidos??(pacienteCadastradoP6(s)||s.configuracaoEvolucaoP6?configuracaoEvolucaoDoLeitoP6(s,setor):[])
  const originais=montarEvolucaoP6(s,data,setor,narrativa,{todosLabs:true,...opcoes,topicosExcluidos:configuracao})
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
+ for(const sec of secoes)if(sec.heading==='EXAME FÍSICO:'&&!sec.lines.length&&!s.revisoesTextoEvolucaoP6?.['EXAME FISICO'])sec.lines=textoExameFisicoP6(modeloExameFisicoP6(s)).split('\n').map(l=>'- '+l.toLocaleUpperCase('pt-BR'))
  const selecionadas=filtrarSecoesEvolucaoP6(secoes,configuracao).filter(sec=>!['NOME COMPLETO:','IDADE:'].includes(sec.heading)&&!(setor==='Enfermaria'&&sec.heading==='ADMISSÕES:'))
  const ordenadas=setor==='Pediatria'?selecionadas:inserirTitulosGruposEvolucaoP6(ordenarSecoesEvolucaoP6(selecionadas))
  return ordenadas.map(sec=>['# '+(sec.heading==='LABORATÓRIO:'?'LABORATÓRIOS:':sec.heading==='GASOMETRIA:'?'GASOMETRIAS:':sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading==='HIPÓTESE DIAGNÓSTICA:'?'HIPÓTESE DIAGNÓSTICA':sec.heading).replace(/:\s*$/,''),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).map((bloco,i)=>ordenadas[i].heading==='HIPÓTESE DIAGNÓSTICA:'?bloco:bloco.replace(/\s*\|\s*/g,'; ')).join('\n\n')
@@ -58,6 +61,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
  const permitirExcel=permitirExportar
  const [escolhendoComparativo,setEscolhendoComparativo]=useState(false)
  const [comparativoLocal,setComparativoLocal]=useState('')
+ const [dataSalvar,setDataSalvar]=useState(plantaoAtual().data)
  const registro=s as Dados
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
  const origemBruta=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
@@ -68,7 +72,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
  const [gruposConfigAbertos,setGruposConfigAbertos]=useState<string[]>([])
  const alternarGrupoConfig=(id:string)=>setGruposConfigAbertos(ant=>ant.includes(id)?ant.filter(x=>x!==id):[...ant,id])
  useEffect(()=>{setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor));const atualizar=(ev:Event)=>{const d=(ev as CustomEvent<{setor:string;excluidos:string[]}>).detail;if(d?.setor===setor)setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor))};window.addEventListener('uti:configuracao-evolucao',atualizar);return()=>window.removeEventListener('uti:configuracao-evolucao',atualizar)},[setor,s.configuracaoEvolucaoP6])
- const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,excluidos,chaveBundle])
+ const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:pacienteCadastradoP6(s)||s.configuracaoEvolucaoP6?excluidos:[]}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,excluidos,chaveBundle])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
@@ -89,8 +93,6 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
  const destinoSaida=useRef<HTMLElement|null>(null),liberarClique=useRef(false),sairComEsc=useRef(false),gravandoSaida=useRef(false)
  const [haPendentes,setHaPendentes]=useState(false)
 
- const [evolucaoDoDia,setEvolucaoDoDia]=useState<string|null>(null)
- const [avisoCopia,setAvisoCopia]=useState('')
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
@@ -139,7 +141,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
    const alteracoes=Object.fromEntries(Object.entries(delta).filter(([k])=>confirmarLivre||!naoConfirmados.current.has(k)))
    if(!salvar&&!Object.keys(alteracoes).length)return true
    let recebido=false
-   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
    if(recebido&&confirmarLivre){naoConfirmados.current.clear();setHaPendentes(false)}
    return recebido
  }
@@ -402,7 +404,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
  },[origem,origemNarrativa])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const [opcoesGeracao,setOpcoesGeracao]=useState(false)
- const abrirConfiguracao=()=>{setEscopoConfig('leito');setErroConfig('');setRascunhoConfig([...configuracaoEvolucaoDoLeitoP6(dadosRecentes(),setor)]);setOpcoesGeracao(true)}
+ const abrirConfiguracao=()=>{setEscopoConfig('leito');setErroConfig('');const atual=dadosRecentes();setRascunhoConfig(pacienteCadastradoP6(atual)||atual.configuracaoEvolucaoP6?[...configuracaoEvolucaoDoLeitoP6(atual,setor)]:[]);setOpcoesGeracao(true)}
  const marcar=(ids:string[],marcado:boolean)=>setRascunhoConfig(ant=>{const folhas=exclusoesFolhasEvolucaoP6(ant);return marcado?folhas.filter(id=>!ids.includes(id)):[...new Set([...folhas,...ids])]})
  const salvarConfig=async()=>{
   if(somenteLeitura||salvandoConfig)return
@@ -451,42 +453,64 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
    },recebido:()=>{atendido=true}}}))
    if(!atendido){setMetasOcupado(false);setErroMetas('Editor do leito não disponível. Nenhuma meta foi alterada.')}
  }
- const gerarEvolucao=()=>{
-   if(somenteLeitura)return
-   concluirEdicao()
-   if(naoConfirmados.current.size){setAvisoSaida(true);return}
-   setPreviaLinha(null);setLeituraLinha(null);setSugestoes([])
-   if(leitorTimer.current!==null)clearTimeout(leitorTimer.current)
-   confirmadas.current.clear()
-   normalizarAoSair.current=false
-   const plantao=plantaoAtual()
-   setOpcoesGeracao(false)
-   let dadosAtuais=s
-   window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:identidadeCondutas(numero,setor,s)}}))
-   window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidadeCondutas(numero,setor,s))dadosAtuais=dados}}}))
-   const atual=dadosAtuais as Dados
-   const historico=[...(atual.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data))
-   const narrativaAtual=atual.evolucaoRascunhoP6??historico.at(-1)?.evolucao??atual.evolucoesClinicasP6?.at(-1)?.texto??''
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(dadosAtuais,plantao.data,setor,narrativaAtual,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(dadosAtuais,setor)}),dadosAtuais,plantao.data,setor,numero,plantao.turno,hospital)
+ const salvarRegistro=()=>{
+   if(somenteLeitura||salvando||!dataSalvar)return
+   const valor=textoAtual.current
    if(timer.current!==null)clearTimeout(timer.current)
-   timer.current=null;pendente.current=null;aplicarTexto(gerado)
-   // A geração é leitura do prontuário, não uma edição de todos os tópicos.
-   if(!narrativaEvolucaoP6(narrativaAtual).trim()&&narrativaEvolucaoP6(gerado).trim())enviar('# EVOLUÇÃO:\n'+narrativaEvolucaoP6(gerado),false,'# EVOLUÇÃO:')
-   void navigator.clipboard?.writeText(gerado).catch(()=>{})
-   setAviso('Evolução gerada no modelo habitual e colocada na caixa de texto para revisão.')
-   if(premium){
-     fecharMetas()
-     const ids=[dadosAtuais.nomeCompleto||'',dadosAtuais.iniciais||'',dadosAtuais.prontuario||'',dadosAtuais.dataNascimento||'',profissional]
-     const clinico=textoMetasSemIdentificacaoP6(gerado,ids)
-     setMetasPrompt({texto:clinico,identidade})
-   }else ref.current?.focus()
+   timer.current=null;pendente.current=null;setSalvando(true)
+   const recebido=enviar(valor,true,baseEdicao.current,true,ok=>{
+     if(!ok)return
+     baseEdicao.current=valor
+     try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{}
+   })
+   if(!recebido){setSalvando(false);setAviso('Editor do leito indisponível. O texto foi mantido; tente salvar novamente.')}
  }
- const abrirEvolucaoDoDia=()=>{setAvisoCopia('');const data=plantaoAtual().data;setEvolucaoDoDia(setor==='Pediatria'?gerarTextoEvolucaoResumo(s,data,setor,'',premium):evolutionText(s,data))}
- const copiarEvolucaoDoDia=async()=>{
-   if(evolucaoDoDia===null)return
-   try{await navigator.clipboard.writeText(evolucaoDoDia);setAvisoCopia('Evolução do dia copiada.')}
-   catch{setAvisoCopia('Não foi possível copiar automaticamente. Selecione o texto e copie pelo teclado.')}
+ const confirmarSubstituicao=()=>!textoAtual.current.trim()||window.confirm('Substituir o texto em edição? As evoluções já salvas no histórico serão preservadas.')
+ const prepararSubstituicao=()=>{
+   if(timer.current!==null)clearTimeout(timer.current)
+   timer.current=null;pendente.current=null
+   naoConfirmados.current.clear();setHaPendentes(false);confirmadas.current.clear();normalizarAoSair.current=false
+   fecharVinculo()
+   try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{}
  }
+ const gerarEvolucao=()=>{
+   if(somenteLeitura||!confirmarSubstituicao())return
+   prepararSubstituicao()
+   const plantao=plantaoAtual(),atual=dadosRecentes()
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(atual,plantao.data,setor,'',false,{chaveBundle,todosLabs:true,topicosExcluidos:pacienteCadastradoP6(atual)||atual.configuracaoEvolucaoP6?configuracaoEvolucaoDoLeitoP6(atual,setor):[]}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+   aplicarTexto(gerado)
+   // A nova evolução lê os cards e inicia o corpo narrativo em branco.
+   aguardandoEspelho.current=''
+   enviar('# EVOLUÇÃO',false,'# EVOLUÇÃO\n'+origemAtual.current)
+   setAviso('Nova evolução gerada com os dados dos cards. Revise e atualize o exame físico do modelo antes de salvar.')
+   ref.current?.focus()
+ }
+ const abrirEvolucaoDoDia=()=>{
+   if(somenteLeitura)return
+   if(narrativaEvolucaoP6(textoAtual.current).replace(/[-•*\s]/g,'')&&!window.confirm('Substituir o texto do tópico Evolução pela evolução do dia?'))return
+   concluirEdicao()
+   const data=plantaoAtual().data,atual=dadosRecentes()
+   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoEvolucaoResumo(atual,data,setor,'',true)):evolutionText(atual,data)
+   const anterior=textoAtual.current,gerado=substituirNarrativaEvolucaoP6(anterior,narrativa)
+   if(timer.current!==null)clearTimeout(timer.current)
+   timer.current=null;pendente.current=null
+   aplicarTexto(gerado,false)
+   enviarRascunho(gerado)
+   setAviso('Evolução do dia inserida no tópico # EVOLUÇÃO. Revise antes de salvar.')
+   if(premium){fecharMetas();setMetasPrompt({texto:textoMetasSemIdentificacaoP6(gerado,[atual.nomeCompleto||'',atual.iniciais||'',atual.prontuario||'',atual.dataNascimento||'',profissional]),identidade})}
+   ref.current?.focus()
+ }
+ const escolherComparativo=(id:string)=>{setEscolhendoComparativo(false);if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
+ const adicionarComparativo=(conteudo:string,data:string):Promise<boolean>=>new Promise(resolve=>{
+   const paciente=identidade
+   let recebido=false
+   window.dispatchEvent(new CustomEvent('uti:adicionar-evolucao-comparativa',{detail:{numero,setor,identidade:paciente,texto:conteudo,data,recebido:()=>{recebido=true},concluir:(ok:boolean,id:string)=>{
+     if(metaIdentidade.current!==paciente){resolve(false);return}
+     if(ok)escolherComparativo(id)
+     resolve(ok)
+   }}}))
+   if(!recebido)resolve(false)
+ })
  const voltar=()=>{flush();onVoltar?.()}
  const abrirPdf=()=>{flush();const plantao=plantaoAtual(),atual=dadosRecentes() as Dados;const narrativa=atual.evolucaoRascunhoP6??origemNarrativa;const conteudo=gerarTextoEvolucaoResumo(atual,plantao.data,setor,narrativa,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)});setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,atual,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
@@ -538,14 +562,15 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
    {origemMetas&&<><p className="my-1 font-medium">{origemMetas==='aprendidas'?'Metas aprendidas · sem consulta à IA':'Metas sugeridas pela IA · revise antes de salvar'}</p><div className="max-h-40 overflow-y-auto">{metasSugeridas.map((m,i)=><label key={i} className="flex items-start gap-2 py-1"><input type="checkbox" checked={m.selecionada} disabled={metasOcupado} onChange={e=>setMetasSugeridas(v=>v.map((x,j)=>i===j?{...x,selecionada:e.target.checked}:x))}/><span>{m.texto}</span></label>)}</div><div className="flex flex-wrap gap-2">{origemMetas==='aprendidas'&&<button type="button" className="rounded border px-2 py-1" disabled={metasOcupado} onClick={()=>void consultarMetas(true)}>Complementar com IA</button>}<button type="button" disabled={metasOcupado||!metasSugeridas.some(m=>m.selecionada)} className="rounded bg-primary px-3 py-1 text-primary-foreground disabled:opacity-50" onClick={()=>void aplicarMetasSugeridas()}>Confirmar metas selecionadas</button></div></>}
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
+  {!somenteLeitura&&<div data-p6-confirmacao-catalogo className="flex shrink-0 flex-wrap items-end justify-end gap-2"><label className="text-xs">Data da evolução<input type="date" aria-label="Data para salvar a evolução" value={dataSalvar} disabled={salvando} onChange={e=>setDataSalvar(e.target.value)} className="ml-2 min-h-11 rounded border bg-background px-2 py-2 text-sm"/></label><button type="button" disabled={salvando||!dataSalvar} className="min-h-11 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar evolução'}</button></div>}
   <div className={'p6-evolucao-botoes p6-evolucao-acoes-principais grid shrink-0 grid-cols-3 gap-1 '+(premium?'md:grid-cols-5':'md:grid-cols-4')} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
-   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar evolução em texto</button>
+   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar nova evolução</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
-   {(escolhendoComparativo||comparativoLocal)&&<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Escolher texto comparativo" className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-3"><div className={'relative flex min-h-0 w-full flex-col rounded-lg bg-background p-3 shadow-xl '+(comparativoLocal?'h-[85dvh] max-w-3xl':'max-w-lg')}><button type="button" aria-label="Fechar seleção de texto comparativo" className="mb-2 self-end rounded border px-3 py-1" onClick={()=>{setEscolhendoComparativo(false);setComparativoLocal('')}}>×</button>{comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} onEscolher={id=>{setEscolhendoComparativo(false);if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}}/>}</div></div>}
-   <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Escolher entre a admissão e a última evolução salva, sem alterar a evolução em edição" className={btn+' bg-background'} onClick={()=>{setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar texto comparativo</button>
-   {premium&&<button type="button" className={btn+' hidden bg-background md:flex'} onClick={abrirEvolucaoDoDia}>Gerar evolução do dia</button>}
+   {(escolhendoComparativo||comparativoLocal)&&<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Escolher texto comparativo" className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-3"><div className={'relative flex min-h-0 w-full flex-col rounded-lg bg-background p-3 shadow-xl '+(comparativoLocal?'h-[85dvh] max-w-3xl':'max-h-[85dvh] max-w-sm overflow-y-auto')}><button type="button" aria-label="Fechar seleção de texto comparativo" className="mb-2 min-h-11 min-w-11 self-end rounded border px-3 py-2 text-lg" onClick={()=>{setEscolhendoComparativo(false);setComparativoLocal('')}}>×</button>{comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo}/>}</div></div>}
+   <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
+   {premium&&<button type="button" disabled={somenteLeitura} className={btn+' bg-background'} onClick={abrirEvolucaoDoDia}>Gerar evolução do dia</button>}
   </div>
 {premium&&<>
   <div className="p6-evolucao-botoes p6-evolucao-ia grid shrink-0 grid-cols-2 gap-1 md:grid-cols-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
@@ -573,13 +598,6 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
     </section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
-  {evolucaoDoDia!==null&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Evolução do dia gerada" onClick={()=>setEvolucaoDoDia(null)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEvolucaoDoDia(null)}}}>
-    <div className="p6-clinical-dialog-panel flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-xl bg-background p-3 shadow-2xl" onClick={e=>e.stopPropagation()}>
-      <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-3 py-2"><strong>Evolução do dia gerada</strong><button type="button" aria-label="Fechar evolução gerada" className="rounded border px-3 py-1" onClick={()=>setEvolucaoDoDia(null)}>×</button></header>
-      <textarea readOnly aria-label="Texto gerado da evolução do dia" value={evolucaoDoDia} className="min-h-40 flex-1 resize-y rounded border bg-background p-3 text-sm leading-relaxed" rows={16}/>
-      <footer className="p6-clinical-dialog-actions mt-2 flex shrink-0 items-center justify-end gap-2"><span role="status" className="mr-auto text-xs">{avisoCopia}</span><button type="button" className="rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>void copiarEvolucaoDoDia()}>Copiar evolução</button></footer>
-    </div>
-  </div>}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>

@@ -83,7 +83,7 @@ const BUSCA_TOPICOS_P6 = [
   { id: 'saps3', label: 'SAPS 3 · Escores clínicos', aliases: 'saps score gravidade' },
   { id: 'escores', label: 'Escores clínicos', aliases: 'score escalas calculadoras' },
   { id: 'criterios', label: 'Critérios diagnósticos', aliases: 'classificação critérios diagnósticos' },
-  { id: '18', label: 'Prontuário', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
+  { id: '18', label: 'Prontuário e impressos médicos', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
   { id: '2', label: 'Suporte de O₂ e VM', aliases: 'oxigênio o2 o₂ ventilação vm iot tqt' },
   { id: '3', label: 'Sedação e neurologia', aliases: 'sedação sedoanalgesia analgesia rass bps glasgow neurologia' },
   { id: '4', label: 'Drogas vasoativas', aliases: 'dva noradrenalina vasopressina choque vasoativa' },

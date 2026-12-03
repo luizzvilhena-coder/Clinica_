@@ -1,4 +1,5 @@
 'use client'
+import {plantaoAtual} from '@/lib/plantao-atual'
 import {EvolucaoAtualP6} from './evolucao-atual-p6'
 import {pacienteCadastradoP6} from '@/lib/texto-comparativo-p6'
 import type {PedidoConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
@@ -82,7 +83,7 @@ import { PediatriaSalina3 } from './pediatria-salina3'
 const CondutasEspecificas = dynamic(() => import('./condutas-especificas').then(m => m.CondutasEspecificas), {loading:()=> <p className="p-3">Abrindo condutas específicas…</p>})
 
 const BUSCA_TOPICOS_P6 = [
-  {label:'Prontuário — HDA, admissão, evolução e documentos', id:'18'},
+  {label:'Prontuário e impressos médicos', id:'18'},
   {label:'Suporte de O2 e ventilatório — O2, IOT, TQT, VM, modo e parâmetros', id:'2'},
   {label:'Sedação e Avaliação neurológica — sedação, RASS, BPS e Glasgow', id:'3'},
   {label:'Drogas vasoativas e Choque — DVA, noradrenalina, vasopressina, dose e vazão', id:'4'},
@@ -947,8 +948,22 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   },[numero,setor,update,confirmarSalvamento,somenteLeitura])
 
   useEffect(()=>{
+    const adicionar=(evento:Event)=>{
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;data:string;recebido:()=>void;concluir:(ok:boolean,id:string)=>void}>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      d.recebido()
+      if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade||!d.texto.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.data)){d.concluir(false,'');return}
+      const registro=stateRef.current.evolucoesComparativasP6?.find(e=>e.texto===d.texto&&e.data===d.data)||{id:crypto.randomUUID(),texto:d.texto,data:d.data,salvoEm:new Date().toISOString()}
+      update(atual=>identidadeCondutas(numero,setor,atual)===d.identidade?{...atual,evolucoesComparativasP6:[...(atual.evolucoesComparativasP6||[]).filter(e=>e.id!==registro.id),registro]}:atual)
+      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean(atual.evolucoesComparativasP6?.some(e=>e.id===registro.id&&e.texto===registro.texto))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok,'evolucao-colada:'+registro.id)}).catch(()=>d.concluir(false,''))
+    }
+    window.addEventListener('uti:adicionar-evolucao-comparativa',adicionar)
+    return()=>window.removeEventListener('uti:adicionar-evolucao-comparativa',adicionar)
+  },[numero,setor,update,confirmarSalvamento,somenteLeitura])
+
+  useEffect(()=>{
     const editar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       d.recebido?.()
@@ -966,13 +981,13 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
         return
       }
-      const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=salvoEm.slice(0,10)
+      const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=d.dataEvolucao&&/^\d{4}-\d{2}-\d{2}$/.test(d.dataEvolucao)?d.dataEvolucao:plantaoAtual().data
       const antesDaEdicao=stateRef.current
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
         const atualizado=aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
-        return {...atualizado,...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
+        return {...atualizado,...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },soNarrativa)
       const esperado=stateRef.current
       const camposEsperados=Object.keys(esperado).filter(k=>!mesmoConteudo(antesDaEdicao[k as keyof LeitoState],esperado[k as keyof LeitoState])) as Array<keyof LeitoState>
@@ -981,7 +996,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
         void sincronizarLeito()
       }
-      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(d.concluir).catch(()=>d.concluir(false))
+      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
@@ -1434,7 +1449,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 </div>{botaoRetrairTopico()}</details>
 
           {setor==='Pediatria'&&<details data-topico-leito="true" data-posicao-topico="30" data-faixa-topico="true" style={{'--posicao-topico':30} as CSSProperties} id={`leito-${numero}-topico-pediatria`} className="min-w-0 scroll-mt-24 rounded-lg border border-rose-200 bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold text-rose-800 dark:text-rose-200"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-800">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-label">Avaliação pediátrica</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Pediatria" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-pediatria') as HTMLDetailsElement|null;if(el)el.open=false}}><PediatriaVisual s={s} update={update} readonly={somenteLeitura}/></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>}
-          <details data-topico-leito="true" data-posicao-topico="40" data-faixa-topico="false" style={{'--posicao-topico':40} as CSSProperties} id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label"><span className="lg:hidden">Prontuário e evolução médica</span><span className="hidden lg:inline">Prontuário</span></span></span><ChevronDown size={16} aria-hidden="true" className="p6-prontuario-seta shrink-0 transition-transform"/></summary><AtalhoErrorBoundary inline nome="Prontuário" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><EvolucaoClinicaP6 somenteLeitura={somenteLeitura} setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium} pediatria={setor==='Pediatria'} documentos={<AtalhoErrorBoundary inline nome="Documentos" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><DocumentosProntuarioP6 leitosDocumentos={leitosDocumentos?Object.fromEntries(Object.entries(leitosDocumentos).map(([n,dados])=>[numeroFisicoLeito(setor,Number(n)),dados])):undefined} s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numeroFisicoLeito(setor,numero)} hoje={hoje} hospital={hospital} profissional={profissional}/></AtalhoErrorBoundary>}/></AtalhoErrorBoundary>{botaoRetrairTopico()}</details>
+          <details data-topico-leito="true" data-posicao-topico="40" data-faixa-topico="false" style={{'--posicao-topico':40} as CSSProperties} id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Prontuário e impressos médicos</span></span><ChevronDown size={16} aria-hidden="true" className="p6-prontuario-seta shrink-0 transition-transform"/></summary><AtalhoErrorBoundary inline nome="Prontuário" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><EvolucaoClinicaP6 somenteLeitura={somenteLeitura} setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium} pediatria={setor==='Pediatria'} documentos={<AtalhoErrorBoundary inline nome="Documentos" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><DocumentosProntuarioP6 leitosDocumentos={leitosDocumentos?Object.fromEntries(Object.entries(leitosDocumentos).map(([n,dados])=>[numeroFisicoLeito(setor,Number(n)),dados])):undefined} s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numeroFisicoLeito(setor,numero)} hoje={hoje} hospital={hospital} profissional={profissional}/></AtalhoErrorBoundary>}/></AtalhoErrorBoundary>{botaoRetrairTopico()}</details>
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="suporte" data-expandido={grupoMobile==='suporte'} style={{'--posicao-topico':45} as CSSProperties}>
             <button type="button" aria-expanded={grupoMobile==='suporte'} aria-controls={`leito-${numero}-grupo-suporte`}
               className="p6-grupo-cabecalho w-full cursor-pointer px-3 py-3 text-left text-base font-semibold"
@@ -1555,6 +1570,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     </article>
   )
 }
+
 
 
 

@@ -70,7 +70,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   const abrirSubtopico=(event:Event)=>{
    const detalhe=(event as CustomEvent<{numero:number;aba:'hda'|'exame'|'evolucao'|'documentos'}>).detail
    if(detalhe?.numero!==numero||!detalhe.aba)return
-   if(detalhe.aba==='hda'){setAba('evolucao');setHdaAberta(true)}else setAba(detalhe.aba)
+   if(detalhe.aba==='hda'){setAba('hda');setHdaAberta(true)}else setAba(detalhe.aba)
   }
   window.addEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
   return()=>window.removeEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
@@ -261,15 +261,14 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const secoes=[
   {id:'pediatrico',titulo:'Antecedentes pediátricos',Icone:ClipboardList,mostrar:pediatria},
   {id:'crescimento',titulo:'Curvas de crescimento',Icone:Activity,mostrar:pediatria},
-  {id:'evolucao',titulo:'Evolução',Icone:PenLine,mostrar:true},
-  {id:'exame',titulo:'Exame físico',Icone:PersonStanding,mostrar:true},
+  {id:'evolucao',titulo:'Evolução completa',Icone:PenLine,mostrar:true},
   {id:'documentos',titulo:'Impressos médicos',Icone:ClipboardList,mostrar:!!documentos},
  ] as const
  const conteudoAtual=(<>
   {aba==='documentos'&&documentos}
   {aba==='pediatrico'&&pediatria&&<PediatriaHistorico s={s} update={update}/>}
   {aba==='crescimento'&&pediatria&&<PediatriaCrescimento s={s} update={update}/>}
-  {aba==='evolucao'&&<div data-p6-frame="none" className="px-2"><button type="button" aria-expanded={hdaAberta} onClick={()=>setHdaAberta(v=>!v)} className="flex w-full items-center justify-between gap-2 py-2 text-left font-semibold">HDA e admissões <ChevronDown size={16} className={hdaAberta?'rotate-180':''}/></button>{hdaAberta&&<><div className="space-y-3">
+  {aba==='hda'&&<div data-p6-frame="none" className="px-2"><button type="button" aria-expanded={hdaAberta} onClick={()=>setHdaAberta(v=>!v)} className="flex w-full items-center justify-between gap-2 py-2 text-left font-semibold">HDA e admissões <ChevronDown size={16} className={hdaAberta?'rotate-180':''}/></button>{hdaAberta&&<><div className="space-y-3">
    <strong>HDA</strong>
    {st.hdaP6&&!editandoHda?<article className="space-y-2 rounded-md border bg-muted/20 p-2"><p className="whitespace-pre-wrap break-words">{st.hdaP6}</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={()=>{editarHda(st.hdaP6||'');setEditandoHda(true)}}>Editar</button><button type="button" disabled={salvando} className="rounded border px-3 py-1 text-destructive" onClick={async()=>{if(!window.confirm('Excluir a HDA atual deste paciente?'))return;update(prev=>({...prev,hdaP6:'',hdaDataP6:'',hdaRascunhoP6:''}));setHda('');setEditandoHda(false);await confirmar(d=>!(d as Estado).hdaP6,'HDA EXCLUÍDA')}}>Excluir</button></div></article>:<><AutoGrowTextarea className={area} value={hda} onChange={editarHda} placeholder="História da doença atual"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void salvarHda()}>Salvar HDA</button>{st.hdaP6&&<button type="button" className="rounded border px-3 py-1" onClick={()=>{editarHda('');setEditandoHda(false)}}>Cancelar</button>}</div></>}
    <strong className="block">Admissões</strong>
@@ -277,8 +276,8 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
    {(!!admissaoEditId||novaAdmissao||!admissoes.length)&&<div className="space-y-2"><div className="grid grid-cols-2 gap-2"><label>Setor<input className={area} value={local} onChange={e=>editarSetorAdmissao(e.target.value)}/></label><label>Data (opcional)<input type="date" className={area} value={data} onChange={e=>editarDataAdmissao(e.target.value)}/></label></div><AutoGrowTextarea className={area} value={admissao} onChange={editarAdmissao} placeholder="Texto da admissão"/><div className="flex gap-2"><button type="button" className={botaoSalvar} disabled={salvando} onClick={()=>void adicionarAdmissao()}>Salvar admissão</button><button type="button" className="rounded border px-3 py-1" onClick={()=>{setAdmissaoEditId('');setNovaAdmissao(false);editarAdmissao('');editarSetorAdmissao('');editarDataAdmissao('')}}>Cancelar</button></div></div>}
    {admissoes.length>0&&!novaAdmissao&&!admissaoEditId&&<button type="button" className="rounded border px-3 py-1" onClick={()=>setNovaAdmissao(true)}>Nova admissão</button>}
   </div>
-  {aba==='evolucao'&&hdaAberta&&<ImportarRegistrosP6 setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
-  {aba==='evolucao'&&hdaAberta&&admissoesParaRevisar.length>0&&<section className="space-y-3 rounded-lg border border-sky-500/40 p-3" aria-label="Revisão de múltiplas admissões">
+  {aba==='hda'&&hdaAberta&&<ImportarRegistrosP6 setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>}
+  {aba==='hda'&&hdaAberta&&admissoesParaRevisar.length>0&&<section className="space-y-3 rounded-lg border border-sky-500/40 p-3" aria-label="Revisão de múltiplas admissões">
    <strong>{admissoesParaRevisar.length} ADMISSÕES PARA REVISAR</strong>
    <p className="text-xs text-muted-foreground">Cada bloco será um registro separado. Confira setor, data e texto. A data pode ficar em branco.</p>
    {admissoesParaRevisar.map((a,i)=><article key={a.id} className="space-y-2 rounded-lg border bg-muted/20 p-3">
@@ -303,9 +302,11 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
     </button>{aberta&&<div id={`leito-${numero}-prontuario-${id}`} className="p6-prontuario-conteudo space-y-3">{conteudoAtual}</div>}</div>
    })}
   </div>
+  {(aba==='hda'||aba==='exame')&&conteudoAtual}
 {pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-evolucao-pdf-titulo"><div className="p6-clinical-dialog-panel flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl"><header className="p6-clinical-dialog-title shrink-0 px-5 py-4"><div className="flex items-center justify-between gap-3"><div><h3 id="p6-evolucao-pdf-titulo" className="text-lg font-bold">{(hospital||'HOSPITAL').toLocaleUpperCase('pt-BR')} — EVOLUÇÃO CLÍNICA</h3><p className="mt-1 text-sm">{(s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')} · {s.idade?String(s.idade)+' ANOS · ':''}{s.prontuario?'PRONTUÁRIO '+s.prontuario+' · ':''}LEITO {rotuloLeitoP6(setor,numero)} · {fmt(hoje)}</p></div><button type="button" aria-label="Fechar revisão do PDF" className="rounded border border-white/50 px-3 py-1 text-xl" onClick={()=>setPdfEditorAberto(false)}>×</button></div></header><div className="min-h-0 flex-1 overflow-y-auto p-4"><p className="mb-2 text-xs text-muted-foreground">Cabeçalho fixo. Abaixo, apenas o texto salvo na evolução, revisável antes de gerar o PDF.</p><textarea aria-label="Conteúdo editável da evolução em PDF" rows={20} value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)} className="min-h-[55vh] w-full resize-y rounded-md border bg-background p-4 text-sm leading-relaxed"/><div className="mt-3 border-t pt-3 text-sm"><strong>{profissional||'MÉDICO RESPONSÁVEL'}</strong><div className="mt-5 h-10 border-b border-dashed"/><span className="text-xs text-muted-foreground">ÁREA PARA CARIMBO E ASSINATURA</span></div></div><footer className="p6-clinical-dialog-actions flex shrink-0 flex-wrap justify-end gap-2 border-t p-3"><button type="button" className="rounded-md border px-4 py-2" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md border border-primary px-4 py-2 font-semibold" onClick={()=>void gerarPdfEditavel()}>BAIXAR PDF COM CAMPOS EDITÁVEIS</button><button type="button" className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={gerarPdfEvolucao}>GERAR PDF NORMAL</button></footer></div></div>}
   {aviso&&<p role={erroSave?"alert":"status"} className={"rounded-md border p-2 text-sm font-bold "+(erroSave?"border-red-600 bg-red-50 text-red-800":"border-emerald-600/40 bg-emerald-50 text-emerald-900")}>{aviso}</p>}
  </div>
 }
+
 
 
