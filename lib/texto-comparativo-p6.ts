@@ -3,10 +3,11 @@ import type {LeitoState} from './uti'
 export type TextoComparativoP6={id:string;tipo:'admissao'|'evolucao';titulo:string;texto:string;data:string;salvoEm?:string;profissional?:string;turno?:string}
 export function pacienteCadastradoP6(s:LeitoState){return Boolean(s.nomeCompleto?.trim()||s.iniciais?.trim()||s.prontuario?.trim())}
 export function textosComparativosP6(s:LeitoState):TextoComparativoP6[]{
- const originais=[...(s.importacoesOriginaisP6||[])].filter(x=>x?.texto?.trim()).reverse()
+ // Registros antigos sem origem só entram quando têm conteúdo clínico de admissão.
+ // Fichas de identificação continuam arquivadas no cadastro, fora desta seleção.
+ const originais=[...(s.importacoesOriginaisP6||[])].filter(x=>x?.texto?.trim()&&(x.origem==='admissao'||!x.origem&&/^[ \t]*[#*]*[ \t]*(?:HDA|HMA|HIST[ÓO]RIA (?:DA|DE) DOEN[ÇC]A|ADMISS[ÃA]O|EVOLU[ÇC][ÃA]O|EXAME F[ÍI]SICO)\b/im.test(x.texto))).reverse()
  const admissoes:TextoComparativoP6[]=originais.map((x,i)=>({id:x.id,tipo:'admissao',titulo:'Admissão salva'+(originais.length>1?' '+(originais.length-i):''),texto:x.texto,data:x.importadoEm}))
  const estado=s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{id?:string;data:string;salvoEm?:string;textoCompleto?:string;evolucao:string;hda?:string;exameFisico?:string;profissional?:string;turno?:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
- if(!admissoes.length)for(const a of [...(estado.admissoesP6||[])].reverse())if(a.texto?.trim())admissoes.push({id:'admissao:'+a.id,tipo:'admissao',titulo:'Admissão · '+a.local,texto:a.texto,data:a.data})
  const evolucoes:TextoComparativoP6[]=[]
  for(const [i,e] of (estado.evolucoesEstruturadasP6||[]).entries()){
   const texto=e.textoCompleto?.trim()?e.textoCompleto:[e.hda?'# HDA\n'+e.hda:'',e.evolucao?'# EVOLUÇÃO\n'+e.evolucao:'',e.exameFisico?'# EXAME FÍSICO\n'+e.exameFisico:''].filter(Boolean).join('\n\n')
@@ -19,6 +20,11 @@ export function textosComparativosP6(s:LeitoState):TextoComparativoP6[]{
  if(atual?.texto?.trim()&&!s.evolucoesComparativasP6?.some(e=>e.id===atual.id))evolucoes.push({id:'evolucao-atual',tipo:'evolucao',titulo:'Evolução adicionada',texto:atual.texto,data:atual.salvoEm,salvoEm:atual.salvoEm})
  evolucoes.sort((a,b)=>(b.salvoEm||b.data).localeCompare(a.salvoEm||a.data))
  return [...admissoes,...evolucoes]
+}
+
+export function modoInicialComparativoP6(s:LeitoState):'escolher'|'listar'|'admissoes'{
+ const registros=textosComparativosP6(s),admissao=registros.some(r=>r.tipo==='admissao'),evolucao=registros.some(r=>r.tipo==='evolucao')
+ return admissao?(evolucao?'escolher':'admissoes'):'listar'
 }
 
 /** Substitui somente o corpo de # EVOLUÇÃO; preserva os outros tópicos e o bundle. */
@@ -68,4 +74,5 @@ export function evolucoesComparativasDaDataP6(s:LeitoState,data:string){
 export function datasEvolucoesComparativasP6(s:LeitoState){
  return [...new Set(textosComparativosP6(s).filter(e=>e.tipo==='evolucao').map(dataRegistroComparativoP6).filter(Boolean))].sort().reverse()
 }
+
 

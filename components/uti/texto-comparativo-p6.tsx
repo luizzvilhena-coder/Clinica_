@@ -2,7 +2,7 @@
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {useState,useEffect} from 'react'
 import type {LeitoState} from '@/lib/uti'
-import {textosComparativosP6,dataRegistroComparativoP6,datasEvolucoesComparativasP6,evolucoesComparativasDaDataP6,dataEvolucaoColadaP6} from '@/lib/texto-comparativo-p6'
+import {textosComparativosP6,modoInicialComparativoP6,dataRegistroComparativoP6,datasEvolucoesComparativasP6,evolucoesComparativasDaDataP6,dataEvolucaoColadaP6} from '@/lib/texto-comparativo-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 
 function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoEm?:string;turno?:string}){
@@ -16,12 +16,13 @@ export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeit
  const dataAtiva=data||datas[0]||''
  const evolucoes=evolucoesComparativasDaDataP6(s,dataAtiva)
  const admissoes=textosComparativosP6(s).filter(e=>e.tipo==='admissao')
- const [modo,setModo]=useState<'escolher'|'adicionar'|'listar'|'admissoes'>('escolher')
+ const [passo,setModo]=useState<'escolher'|'adicionar'|'listar'|'admissoes'>('escolher')
+ const inicial=modoInicialComparativoP6(s),modo=passo==='escolher'?inicial:passo
  const [texto,setTexto]=useState(''),[salvando,setSalvando]=useState(false),[erro,setErro]=useState('')
  const salvar=async()=>{if(!onAdicionar||salvando||!texto.trim())return;setSalvando(true);setErro('');try{if(!await onAdicionar(texto,dataEvolucaoColadaP6(texto),''))setErro('O banco ainda não confirmou. O texto foi mantido; tente salvar novamente.')}catch{setErro('Não foi possível salvar. O texto foi mantido.')}finally{setSalvando(false)}}
  return <div className="p6-escolher-evolucao">
   <header className="p6-comparativo-modal-cabecalho">
-   {modo!=='escolher'?<button type="button" disabled={salvando} aria-label="Voltar às opções da evolução anterior" onClick={()=>{setModo('escolher');setErro('')}}>←</button>:<span/>}
+   {modo!==inicial?<button type="button" disabled={salvando} aria-label="Voltar às opções da evolução anterior" onClick={()=>{setModo('escolher');setErro('')}}>←</button>:<span/>}
    <h3>{modo==='adicionar'?'Adicionar evolução':modo==='listar'?'Evoluções da data':modo==='admissoes'?'Admissões salvas':'Usar evolução anterior'}</h3>
    <button type="button" disabled={salvando} aria-label="Fechar seleção de texto comparativo" onClick={onFechar}>×</button>
   </header>
@@ -33,6 +34,7 @@ export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeit
   </div>}
   {modo==='listar'&&<div className="p6-comparativo-opcoes">{evolucoes.length?evolucoes.map(e=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)}</button>):<p>Nenhuma evolução salva nesta data.</p>}</div>}
   {modo==='admissoes'&&<div className="p6-comparativo-opcoes">{admissoes.map(e=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)}</button>)}</div>}
+  {(modo==='listar'||modo==='admissoes')&&!somenteLeitura&&onAdicionar&&<div className="p6-comparativo-opcoes"><button type="button" onClick={()=>setModo('adicionar')}>Adicionar nova evolução</button></div>}
   {modo==='adicionar'&&<div className="p6-comparativo-formulario">
 
    <textarea autoFocus aria-label="Nova evolução para comparação" rows={12} disabled={salvando} value={texto} onChange={e=>setTexto(e.target.value)} placeholder="Cole ou escreva a evolução…"/>
@@ -57,4 +59,5 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar}:{s:LeitoState;id
   {original?<textarea aria-label="Texto comparativo salvo, somente leitura" readOnly value={original.texto} data-p6-fonte-comparativa="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed" spellCheck={false}/>:<p className="text-xs text-muted-foreground">Este texto não está mais disponível neste leito.</p>}
  </section>
 }
+
 

@@ -889,8 +889,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     // Arquiva exatamente o texto colado, não os fragmentos ou uma versão limpa.
     if(!texto.trim())return proximo
     const anteriores=proximo.importacoesOriginaisP6||[]
-    if(anteriores.some(registro=>registro.id===importacaoAtualRef.current||registro.texto===texto))return proximo
-    return {...proximo,importacoesOriginaisP6:[...anteriores,{id:importacaoAtualRef.current,importadoEm:new Date().toISOString(),texto}]}
+    if(anteriores.some(registro=>registro.id===importacaoAtualRef.current||registro.texto===texto))return {...proximo,importacoesOriginaisP6:anteriores.map(registro=>registro.id===importacaoAtualRef.current||registro.texto===texto?{...registro,origem:'admissao'}:registro)}
+    return {...proximo,importacoesOriginaisP6:[...anteriores,{id:importacaoAtualRef.current,importadoEm:new Date().toISOString(),texto,origem:'admissao'}]}
   }
   async function interpretar(forcarIA=false) {
     if(aplicando)return
@@ -1286,5 +1286,6 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     </div>
   </div>
 }
+
 
 

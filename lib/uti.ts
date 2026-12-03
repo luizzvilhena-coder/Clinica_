@@ -159,7 +159,7 @@ export type PediatriaCalculo = { medicamento:string; pesoKg:string; doseMgKg:str
 
 export type JustificativaSaps3 = { id: string; profissional: string; texto: string; dataHora: string; acao: 'salvar' | 'limpar' | 'sair' }
 
-export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string }
+export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string; origem?:'cadastro'|'admissao' }
 
 export type LeitoState = {
   revisoesProfilaxiasP6?: Record<string,Record<string,string>>
@@ -1229,6 +1229,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 
