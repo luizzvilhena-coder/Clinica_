@@ -118,11 +118,14 @@ export function dadosFluidosComProntuario(d:Record<string,string>,s:LeitoState):
 }
 export function laboratorioFluidos(s:LeitoState,hoje:string){
  const valida=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v&&v<=hoje
- const h=(s.labHistory||[]).filter(x=>valida(x.date)).slice().sort((a,b)=>b.date.localeCompare(a.date)),atual=h[0],antes=h.find(x=>x.date<atual?.date)
- const values=atual?.values||{creat:s.creat,ureia:s.ureia,sodio:s.sodio,potassio:s.potassio,magnesio:s.magnesio}
+ const h=(s.labHistory||[]).filter(x=>valida(x.date)).slice().sort((a,b)=>b.date.localeCompare(a.date))
+ const campos=['creat','ureia','sodio','potassio','magnesio'] as const
+ const values={creat:'',ureia:'',sodio:'',potassio:'',magnesio:''},datas:Record<string,string>={}
+ for(const key of campos){const amostra=h.find(x=>String(x.values[key]??'').trim());values[key]=String(amostra?.values[key]??s[key]??'');datas[key]=amostra?.date||''}
+ const atual=h.find(x=>String(x.values.creat??'').trim()),antes=atual?h.find(x=>x.date<atual.date&&String(x.values.creat??'').trim()):undefined
  const c=n(values.creat||''),a=n(antes?.values.creat||''),dias=atual&&antes?(Date.parse(atual.date)-Date.parse(antes.date))/86400000:NaN
  const alertaRenal=Number.isFinite(c)&&a>0&&((dias>0&&dias<=2&&c-a>=.3-1e-8)||(dias>0&&dias<=7&&c/a>=1.5))
- return {values,data:atual?.date||'',anterior:antes,alertaRenal}
+ return {values,datas,data:atual?.date||h[0]?.date||'',anterior:antes,alertaRenal}
 }
 // Maintenance arithmetic is a simulation, separate from the clinical decision to give fluids.
 // NICE CG174 §1.4; SCCM SSC 2026 (dynamic assessment and fluid removal);
@@ -229,3 +232,4 @@ export function pendenciasCalculoFluidos(d:Record<string,string>,peso:string){
  if(!Number.isFinite(n(d.fluidosReposicao||'')))manutencao.push('reposição adicional em mL, inclusive zero')
  return {diurese,balanco,manutencao}
 }
+

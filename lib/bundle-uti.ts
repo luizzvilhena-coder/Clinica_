@@ -1,3 +1,5 @@
+import {motivoCondutaPreenchidoP6,motivosProfilaxiaBundleP6} from './motivos-conduta-bundle-p6'
+import {validarCondutaHidricaP6} from './hidratacao-integrada-bundle-p6'
 import {condutaAtualBundle} from './condutas-bundle-p6'
 import {emVentilacaoMecanica,sincroniaAtualVm,textoSincroniaVm,type RevisaoVmPlantaoP6} from './revisao-ventilatoria'
 import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
@@ -36,16 +38,18 @@ export function pendenciasBundle(s:LeitoState,chave:string){
  const plantao=s.bundleUtiP6?.plantoes?.[chave],x=s.p6Integracoes||{},dados=plantao?.dados||{}
  return ITENS_BUNDLE.filter(([id])=>{
   const c=plantao?.checagens?.[id]
-  if(condutaAtualBundle(s,id,dados).trim())return false
-  if(id==='9'&&s.revisoesProfilaxiasP6?.[chave.split(':')[0]]?.tevConduta&&s.revisoesProfilaxiasP6?.[chave.split(':')[0]]?.lamgConduta)return false
+  if(id==='bundle-delirium'&&['contencaoMecanica','contencaoQuimica'].some(k=>['Mantenho temporariamente','Inicio temporariamente'].includes(dados[k])&&!dados[k+'Motivo']?.trim()))return true
+  const conduta=condutaAtualBundle(s,id,dados).trim()
+  if(conduta)return !motivoCondutaPreenchidoP6(s,id,dados,conduta,chave)||(id==='bundle-hidratacao'&&validarCondutaHidricaP6(dados,conduta).length>0)
+  if(id==='9'){const r=s.revisoesProfilaxiasP6?.[chave.slice(0,10)]||{};if(r.tevConduta||r.lamgConduta)return !(r.tevConduta&&r.lamgConduta&&motivosProfilaxiaBundleP6('tev',r).length&&motivosProfilaxiaBundleP6('lamg',r).length)}
   if(id==='bundle-delirium'&&(s.camIcu||[]).some(r=>r.data===chave.split(':')[0]&&r.turno===chave.slice(11)&&r.resultado!=='Pendente'))return false
 
   if(id==='bundle-tre'&&treNaoAplicavel(s)||id==='bundle-dor'&&dorSedacaoNaoAplicavel(s))return false
   if(id==='6'&&dados.dietaPodeProgredir)return false
-  if(id==='bundle-tre'&&x.tre&&x.tre!=='Pendente')return x.tre==='Realizado'?!(x.resultadoTre&&x.viaAereaPosTre):x.tre==='Não elegível'&&!dados.treMotivo?.trim()
-  if(id==='bundle-dispositivos'){const atuais=[...(x.dispositivos||[]).filter(r=>!r.retirado),...dispositivosLegadosBundle(s)];return atuais.some(r=>!('revisao' in r)||!r.revisao)}
-  if(id==='21'||id==='bundle-atb'){if(!s.atbSim)return !s.confirmacoes?.atb;return (s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'})}
-  if(id==='bundle-familia'){const f=s.bundleUtiP6?.contatos?.[plantao?.contatoId||''];if(f&&f.status!=='Pendente')return f.status==='Realizada'?!(f.nome?.trim()&&f.forma&&f.horario&&f.resumo?.trim()):!f.motivo?.trim()}
+  if(id==='bundle-tre'&&x.tre&&x.tre!=='Pendente')return x.tre==='Realizado'?!(x.resultadoTre&&x.viaAereaPosTre)||x.viaAereaPosTre==='Permanece intubado'&&x.resultadoTre!=='Não tolerado'&&!dados.motivoViaAerea?.trim():x.tre==='Não elegível'&&!dados.treMotivo?.trim()
+  if(id==='bundle-dispositivos'){const atuais=[...(x.dispositivos||[]).filter(r=>!r.retirado),...dispositivosLegadosBundle(s)];return atuais.some(r=>!('revisao' in r)||!r.revisao||!('justificativa' in r)||!String(r.justificativa??'').trim())}
+  if(id==='21'||id==='bundle-atb'){if(!s.atbSim)return !s.confirmacoes?.atb;return (s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'||!String(r.justificativa??'').trim()})}
+  if(id==='bundle-familia'){const f=s.bundleUtiP6?.contatos?.[plantao?.contatoId||''];if(f&&f.status!=='Pendente')return f.status==='Realizada'?!(f.nome?.trim()&&f.forma&&f.horario&&f.resumo?.trim()&&f.motivo?.trim()):!f.motivo?.trim()}
   if(!c||c.status==='pendente')return true
   if(c.status!=='realizado')return !(c.observacao||'').trim()
   if(id==='6')return !dados.dietaTolerancia||['Não tolerada','Interrompida'].includes(dados.dietaTolerancia)&&!dados.dietaMotivo?.trim()
