@@ -1,15 +1,15 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {EXAMES_MANUAIS_RAPIDOS_P6 as exames,blocoLaboratorioManualP6} from '@/lib/laboratorio-manual-rapido-p6'
 import {datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6} from '@/lib/laboratorio-gasometria-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import type {LabValues} from '@/lib/lab-history'
 import type {SectionProps} from './types'
-export function LaboratorioManualRapidoP6({s,numero,setor='UTI',hoje,update,confirmarSalvamento}:Pick<SectionProps,'s'|'numero'|'setor'|'hoje'|'update'|'confirmarSalvamento'>){
+export function LaboratorioManualRapidoP6({s,numero,setor='UTI',hoje,update,confirmarSalvamento,acoesImportacao}:Pick<SectionProps,'s'|'numero'|'setor'|'hoje'|'update'|'confirmarSalvamento'>&{acoesImportacao?:ReactNode}){
  const identidade=identidadeCondutas(numero||0,setor,s)
- return <EntradaManual key={identidade} identidade={identidade} hoje={hoje} s={s} update={update} confirmarSalvamento={confirmarSalvamento}/>
+ return <EntradaManual key={identidade} identidade={identidade} hoje={hoje} s={s} update={update} confirmarSalvamento={confirmarSalvamento} acoesImportacao={acoesImportacao}/>
 }
-function EntradaManual({identidade,hoje,update,confirmarSalvamento}:Pick<SectionProps,'s'|'hoje'|'update'|'confirmarSalvamento'>&{identidade:string}){
+function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportacao}:Pick<SectionProps,'s'|'hoje'|'update'|'confirmarSalvamento'>&{identidade:string;acoesImportacao?:ReactNode}){
  const [aberto,setAberto]=useState(false),[data,setData]=useState(hoje),[indice,setIndice]=useState(-1),[valores,setValores]=useState<LabValues>({}),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
  const campoRef=useRef<HTMLInputElement>(null),dataRef=useRef<HTMLInputElement>(null),montado=useRef(true)
  const chave='p6-lab-manual-rapido:'+identidade
@@ -49,7 +49,11 @@ function EntradaManual({identidade,hoje,update,confirmarSalvamento}:Pick<Section
  }
  const campo=exames[indice]
  return <section aria-label="Adicionar laboratório manualmente" className="space-y-2">
-  {!aberto?<button type="button" className={acao} onClick={abrir}>Adicionar manualmente</button>:<div className="space-y-3 rounded border border-primary/40 bg-background p-3">
+  {acoesImportacao?<div data-p6-frame="none" className="p6-laboratorio-acoes grid grid-cols-3 items-stretch gap-3 text-xs">
+   {acoesImportacao}
+   <button type="button" disabled={ocupado} aria-expanded={aberto} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-slate-400 bg-white px-2 py-2 text-center font-semibold text-slate-900 disabled:opacity-50" onClick={aberto?fechar:abrir}>ADICIONAR MANUALMENTE</button>
+  </div>:!aberto&&<button type="button" className={acao} onClick={abrir}>Adicionar manualmente</button>}
+  {aberto&&<div className="space-y-3 rounded border border-primary/40 bg-background p-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><strong>Laboratório · preenchimento rápido</strong><button type="button" disabled={ocupado} className={acao} onClick={fechar}>Cancelar</button></div>
    <label className="block text-sm font-semibold">Data da coleta<input ref={dataRef} aria-label="Data da coleta manual" type="date" className="mt-1 block min-h-10 rounded border bg-background px-2" disabled={ocupado} value={data} onChange={e=>setData(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(indice===-1)avancar();else campoRef.current?.focus()}}}/></label>
    {indice===-1?<><p className="text-xs text-muted-foreground">Uma data para todos os resultados. Enter confirma e passa ao próximo; vazio pula. Você pode voltar para corrigir.</p><div className="flex justify-end"><button type="button" className={acao+' bg-primary text-primary-foreground'} onClick={avancar}>Começar · Enter</button></div></>:campo?<>
