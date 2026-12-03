@@ -20,8 +20,8 @@ export function SinaisVitaisResumo({s,pediatria=false}:{s:LeitoState;pediatria?:
  const bh=texto(s.balanco),bhNumero=Number(bh.replace(',','.'))
  const hd=s.hdSim?[(texto(s.hdTxt)?s.hdTxt+(numero(s.hdTxt)?' mL':''):'Em hemodiálise'),data(s.p6Integracoes?.hdData)].filter(Boolean).join(' · '):s.confirmacoes?.hd?'Não':''
  const evac=s.evac==='sim'?['Sim',texto(s.evacAspecto)].filter(Boolean).join(', '):s.evac==='nao'?'Não'+(s.evacUltima?' / última '+data(s.evacUltima):''):''
- return <dl className="p6-sinais-resumo" aria-label="Sinais vitais resumidos">
- {linhas.filter(l=>l.valor||l.min||l.max||l.atual).map(l=><div className="p6-sinal-resumo" key={l.id} data-sinal={l.id}><dt>{l.nome}</dt><dd><span>{l.valor}{l.atual&&!l.min&&!l.max?(l.valor?' · ':'')+l.atual+' '+l.unidade:''}</span>{(l.min||l.max)&&<div className="p6-sinal-extremos">{l.min&&<span className="p6-sinal-min">↓ mín. {l.min} <small>{l.unidade}</small></span>}{l.max&&<span className="p6-sinal-max">↑ máx. {l.max} <small>{l.unidade}</small></span>}</div>}</dd></div>)}
- {([['du','DU',du],['bh','BH',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','HD',hd],['evac','Evac',evac]] as const).filter(([, ,valor])=>valor).map(([id,nome,valor])=><div className="p6-sinal-resumo" key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor}</dd></div>)}
+ return <dl className="p6-sinais-resumo grid grid-cols-2 gap-x-3" aria-label="Sinais vitais resumidos">
+ {linhas.filter(l=>l.valor||l.min||l.max||l.atual).map(l=><div className="p6-sinal-resumo col-span-2" key={l.id} data-sinal={l.id}><dt>{l.nome}</dt><dd><span>{l.valor}{l.atual&&!l.min&&!l.max?(l.valor?' · ':'')+l.atual+' '+l.unidade:''}</span>{(l.min||l.max)&&<div className="p6-sinal-extremos">{l.min&&<span className="p6-sinal-min">↓ mín. {l.min} <small>{l.unidade}</small></span>}{l.max&&<span className="p6-sinal-max">↑ máx. {l.max} <small>{l.unidade}</small></span>}</div>}</dd></div>)}
+ {([['du','DU',du],['bh','BH',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','HD',hd],['evac','Evac',evac]] as const).filter(([, ,valor])=>valor).map(([id,nome,valor])=><div className={'p6-sinal-resumo '+(du&&bh&&(id==='du'||id==='bh')?'col-span-1':'col-span-2')} key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor}</dd></div>)}
  </dl>
 }

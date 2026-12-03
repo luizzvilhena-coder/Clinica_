@@ -92,5 +92,5 @@ function ConteudoResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,o
 
 
 export function ResumoBundle(props:Props){
- return props.premium===true?<ConteudoResumoBundle {...props}/>:null
+ return <ConteudoResumoBundle {...props}/>
 }

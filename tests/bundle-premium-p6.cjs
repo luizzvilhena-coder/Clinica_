@@ -11,8 +11,8 @@ const load=p=>{
 }
 for(const [p,nome] of [['components/uti/resumo-bundle.tsx','ResumoBundle'],['components/uti/sections/bundle-uti.tsx','BundleUti']]){
  const render=load(p)[nome]
- assert.equal(render({premium:false}),null)
- assert.equal(render({}),null)
+ assert.ok(render({premium:false}))
+ assert.ok(render({}))
  assert.ok(render({premium:true}))
 }
 const {NavegacaoResumos}=load('components/uti/navegacao-resumos.tsx')
@@ -34,4 +34,6 @@ for(const nome of ['abrirResumoBundle','abrirTopicoLateral']){
  assert.doesNotThrow(()=>fn('bundle-hidratacao'))
 }
 assert.ok(source.includes("querySelector<HTMLButtonElement>('button.p6-bundle-titulo-fechar')"))
-console.log('OK: sem premium não renderiza nem executa o bundle; acessos diretos bloqueados; atalhos PC/celular mantêm retorno e resumo; premium mantém bundle.')
+assert.ok(source.includes('const bundleDisponivel=usaBundleUti(setor)'));
+console.log('OK: bundle disponível na área normal e premium; navegação e acessos por setor preservados.')
+
