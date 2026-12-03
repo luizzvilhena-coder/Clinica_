@@ -129,20 +129,23 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    const ds=[...(x.dispositivos||[]),...dispositivosLegadosBundle(s).map(a=>({...a,id:'legado-'+a.nome,revisao:'',justificativa:'',retirado:''}))]
    for(const a of ds){
     if(a.retirado){add('Registro retirada de '+a.nome+' em '+a.retirado);continue}
-    if(a.revisao&&a.justificativa)add((a.revisao==='Manter'?'Mantenho '+a.nome:a.revisao==='Planejar retirada'?'Planejo retirada de '+a.nome:'Reavalio '+a.nome)+(a.justificativa?' por '+a.justificativa:''))
-    else if(a.justificativa)add('Registro indicação de '+a.nome+': '+a.justificativa)
+    const partes:string[]=[]
+    if(a.revisao&&a.justificativa)partes.push((a.revisao==='Manter'?'Mantenho '+a.nome:a.revisao==='Planejar retirada'?'Planejo retirada de '+a.nome:'Reavalio '+a.nome)+' por '+a.justificativa)
+    else partes.push(a.nome+(a.justificativa?' por '+a.justificativa:''))
     const m=s.bundleUtiP6?.dispositivos?.[a.id]
-    if(m?.funcionamento)add('Avalio funcionamento de '+a.nome+': '+m.funcionamento)
-    if(m?.curativo)add('Avalio curativo / local de '+a.nome+': '+m.curativo)
-    if(m?.acao)add('Programo '+m.acao.toLocaleLowerCase('pt-BR')+' de '+a.nome+(m.dataReferencia?' a partir de '+m.dataReferencia:'')+(m.intervaloDias?' a cada '+m.intervaloDias+' dia(s)':'')+(m.protocolo?' conforme '+m.protocolo:''))
+    if(m?.funcionamento)partes.push('funcionamento '+m.funcionamento.toLocaleLowerCase('pt-BR'))
+    if(m?.curativo)partes.push('curativo local '+m.curativo.toLocaleLowerCase('pt-BR'))
+    if(m?.acao)partes.push('programação: '+m.acao.toLocaleLowerCase('pt-BR')+(m.dataReferencia?' a partir de '+m.dataReferencia:'')+(m.intervaloDias?' a cada '+m.intervaloDias+' dia(s)':'')+(m.protocolo?' conforme '+m.protocolo:''))
+    if(partes.length>1||a.revisao&&a.justificativa||a.justificativa)add(partes.join(', '))
    }
   }else if(sec.id==='21'){
    for(const [i,a] of (s.atbSim?s.atbs||[]:[]).entries()){
     const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];if(!r)continue
     const partes:string[]=[]
-    if(r.conduta&&r.justificativa)partes.push((r.conduta==='Manter'?'Mantenho ':r.conduta==='Suspender'?'Suspendo ':r.conduta==='Trocar'?'Defino troca de ':r.conduta==='Descalonar'?'Defino descalonamento de ':'Defino escalonamento de ')+a.nome+' por '+r.justificativa)
-    else partes.push(a.nome+' em revisão')
-    if(r.renal&&r.renal!=='Pendente')partes.push(r.renal==='Realizo ajuste renal'?'Ajuste renal realizado conforme função renal revisada':r.renal==='Programo ajuste renal'?'Ajuste renal programado':r.renal==='Mantenho dose após revisão renal'?'Dose mantida após revisão renal':r.renal==='Revisado'?'Necessidade de ajuste renal revisada':r.renal==='Não aplicável'?'Ajuste renal não aplicável':r.renal==='Sem ajuste'?'Sem ajuste renal nesta revisão':'Revisão renal: '+r.renal)
+    let principal=r.conduta&&r.justificativa?(r.conduta==='Manter'?'Mantenho ':r.conduta==='Suspender'?'Suspendo ':r.conduta==='Trocar'?'Defino troca de ':r.conduta==='Descalonar'?'Defino descalonamento de ':'Defino escalonamento de ')+a.nome+' por '+r.justificativa:a.nome
+    const renal=r.renal==='Realizo ajuste renal'?'com ajuste renal realizado':r.renal==='Programo ajuste renal'?'com ajuste renal programado':['Mantenho dose após revisão renal','Sem ajuste'].includes(r.renal)?'sem ajuste renal':r.renal==='Não aplicável'?'ajuste renal não aplicável':r.renal&&r.renal!=='Pendente'&&r.renal!=='Revisado'?'ajuste renal: '+r.renal:''
+    if(renal)principal+=', '+renal
+    partes.push(principal)
     if(r.culturas)partes.push('Culturas '+(r.culturas==='Aguardar'?'pendentes':r.culturas.toLocaleLowerCase('pt-BR')))
     if(r.duracao)partes.push('Duração planejada: '+r.duracao+(/^\d+(?:[.,]\d+)?$/.test(r.duracao)?' dias':''))
     add(partes.join('. '))
