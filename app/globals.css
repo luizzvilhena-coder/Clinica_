@@ -3136,3 +3136,11 @@ html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-ponto{width:6px;heigh
  html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo>p[role="status"]{order:-1}
  html body .p6-resumo-popup .p6-resumo-coluna-com-atalhos>.p6-texto-comparativo{flex:1 1 0;min-height:0}
 }
+
+/* Support groups use the full card width below the edit header, without inner boxes. */
+html body .p6-suportes-intensivos .p6-suportes-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0;margin-bottom:8px}
+html body .p6-suportes-intensivos .p6-suportes-cabecalho>.p6-resumo-editar{float:none;flex:none;margin-left:0}
+html body .p6-suportes-intensivos .p6-suportes-lista{display:flex;flex-direction:column;gap:10px;width:100%;min-width:0;clear:both}
+html body .p6-suportes-intensivos .p6-suporte-item{width:100%;min-width:0;border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+html body .p6-suportes-intensivos :is(.p6-suporte-rotulo,.p6-suporte-dados){display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+html body .p6-suportes-intensivos .p6-suporte-dados{margin:2px 0 0}

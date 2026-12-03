@@ -94,9 +94,9 @@ export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false
     ['Cateteres e dispositivos', dispositivos.join(' · ')],
   ]
   return <section aria-label="Suportes intensivos" className={compacto?'p6-resumo-card p6-suportes-intensivos rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4':'p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2'}>
-    {onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar}>Editar</button>}{compacto?<b className="mb-1 block text-[10px] lg:text-sm uppercase text-primary">Suportes intensivos</b>:<h3 className="mb-1.5 text-sm font-extrabold">Suportes intensivos</h3>}
-    <dl className="grid min-w-0 grid-cols-2 gap-1.5">
-      {itens.map(([rotulo, valor]) => <div key={rotulo} className="min-w-0 rounded border px-2 py-1">
+    <div className="p6-suportes-cabecalho">{compacto?<b className="block text-[10px] lg:text-sm uppercase text-primary">Suportes intensivos</b>:<h3 className="text-sm font-extrabold">Suportes intensivos</h3>}{onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar}>Editar</button>}</div>
+    <dl className="p6-suportes-lista">
+      {itens.map(([rotulo, valor]) => <div key={rotulo} className="p6-suporte-item">
         <dt className="p6-suporte-rotulo text-sm font-extrabold leading-snug">{rotulo}</dt>
         <dd className="p6-suporte-dados break-words text-[12px] font-normal leading-snug">{valor || '—'}</dd>
       </div>)}
@@ -110,3 +110,4 @@ export function PreviasCompactas({ itens }: { itens: { label: string }[] }) {
     {itens.map((item, i) => {const profilaxia=item.label.match(/^(TEV|LAMG) ([+×X])$/);return <span key={i}>{profilaxia?<>{profilaxia[1]} <span data-p6-profilaxia-sinal={profilaxia[2]==='+'?'sim':'nao'}>{profilaxia[2]}</span></>:item.label}</span>})}
   </span>
 }
+
