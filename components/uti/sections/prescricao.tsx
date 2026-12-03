@@ -1,3 +1,4 @@
+import '../prescricao-layout.css'
 import {HistoricoPrescricaoPorDataP6} from '../historico-prescricao-por-data-p6'
 import {ultimaDataAcrescimosP6} from '@/lib/historico-prescricao-p6'
 import {AdicionarAcrescimosDoDiaP6} from '../adicionar-acrescimos-do-dia-p6'
@@ -679,13 +680,6 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     finally{setSalvandoAcrescimo(false)}
   }
   const gerarAcrescimo=()=>salvarAcrescimos(true)
-  const adicionarManualmente=()=>{
-    const vazio=s.prescManual.findIndex(item=>!item.trim()),indice=vazio<0?s.prescManual.length:vazio
-    if(vazio<0)update(old=>({...old,prescManual:[...old.prescManual,'']}))
-    setManuaisEditando(v=>({...v,[indice]:true}))
-    setDetalhesAbertos(v=>({...v,['manual-'+indice]:true}))
-    requestAnimationFrame(()=>requestAnimationFrame(()=>prescricaoEditorRef.current?.querySelector<HTMLInputElement>('[data-p6-prescricao-manual-index="'+indice+'"] input')?.focus()))
-  }
   const renderAutomatico=(item:typeof itensVisiveis[number],i:number,categoria?:CategoriaPrescricaoP6,primeiro?:boolean)=>{
               const baseDetalhes=item.sourceText?(s.prescEditados?.[item.sourceText]??linhaAutomaticaBasicaP6(item.sourceText,s)):item.texto
               const detalhes={...sugestaoDetalhes(baseDetalhes),...(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined)}
@@ -748,8 +742,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
 
       
       <div ref={prescricaoEditorRef} className="p6-prescricao-conteudo min-w-0 max-w-full rounded-md border border-primary/20 bg-primary/5 p-2">
-        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><b className="text-xs font-bold text-primary">Itens da prescrição</b><button type="button" className="rounded border border-primary bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>setPadraoAberto(true)}>ADICIONAR PRESCRIÇÃO PADRÃO</button></div>
-        <div className="mb-2 flex justify-end"><button type="button" className="rounded border border-primary px-3 py-2 text-xs font-semibold text-primary" onClick={adicionarManualmente}>+ Adicionar manualmente</button></div>
+        <div className="p6-prescricao-cabecalho-itens mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><span className="p6-prescricao-itens-titulo font-bold text-primary">Itens da prescrição</span><button type="button" className="rounded border border-primary bg-primary px-3 py-2 text-xs font-bold text-primary-foreground" onClick={()=>setPadraoAberto(true)}>ADICIONAR PRESCRIÇÃO PADRÃO</button></div>
         {adicionarAcrescimosAberto&&<AdicionarAcrescimosDoDiaP6 s={s} dataInicial={dataAdicionarAcrescimos||dataPrescricao} onFechar={()=>setAdicionarAcrescimosAberto(false)} formatar={item=>linhaAcrescimoP6(item.texto,0,{data:dataPrescricao,itens:[item.texto],detalhes:item.detalhe?{0:item.detalhe}:undefined,marcadores:item.marcadores?{0:item.marcadores}:undefined})} onAdicionar={itens=>{
           update(old=>adicionarAcrescimosNaPrescricaoP6(old,itens));setAdicionarAcrescimosAberto(false);setAvisoPrescricao(itens.length+' ACRÉSCIMO(S) ADICIONADO(S). CONFIRA E SALVE A PRESCRIÇÃO.')
         }}/>}
