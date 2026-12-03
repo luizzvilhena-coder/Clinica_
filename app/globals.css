@@ -3123,3 +3123,16 @@ html body .p6-paciente-cabecalho-unico .p6-paciente-hd{min-width:0;font-size:10p
 html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-inline{display:inline-flex;flex:none;align-items:center;justify-content:end;gap:4px;min-height:22px;padding:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;white-space:nowrap;font-size:10px!important;line-height:1.25!important;font-weight:700}
 html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-inline :is(span,b){font-size:inherit!important;line-height:inherit!important;white-space:nowrap}
 html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-ponto{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+
+/* Shared navigation stays below summary, bundle and comparison alike. */
+@media(min-width:768px){
+ html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"]{--p6-acoes-altura:40px;--p6-acoes-gap:5px;zoom:1!important;gap:3px!important;width:100%!important;flex:0 0 auto;margin-top:auto;padding:0 3px 3px!important;border:0;background:transparent}
+ html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] :is(.p6-resumos-acoes,.p6-resumos-leitos){display:grid!important;gap:var(--p6-acoes-gap)!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent;min-height:0!important}
+ html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-leitos{grid-template-columns:repeat(var(--p6-total-leitos),minmax(0,1fr))!important}
+ html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] nav>button{box-sizing:border-box;width:100%!important;min-width:0!important;height:var(--p6-acoes-altura)!important;min-height:var(--p6-acoes-altura)!important;padding:4px 6px!important;border-width:1px;border-radius:6px;font-size:10px!important;font-weight:600;line-height:1.2!important}
+ html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-leitos>button{font-size:13px!important}
+ html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo>.p6-evolucao-botoes{zoom:1!important;gap:5px!important}
+ html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-botao{box-sizing:border-box;height:40px!important;min-height:40px!important;padding:4px 6px!important;border-radius:6px;font-size:10px!important;line-height:1.2!important}
+ html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo>p[role="status"]{order:-1}
+ html body .p6-resumo-popup .p6-resumo-coluna-com-atalhos>.p6-texto-comparativo{flex:1 1 0;min-height:0}
+}
