@@ -1,8 +1,6 @@
 import {revisarRimHidratacaoP6} from './revisao-renal-hidratacao-p6'
-import {resumoPlanejamentoHidricoP6} from './planejamento-hidrico-p6'
 import {prescricaoVisualAtual,type LeitoState} from './uti'
 import {dadosFluidosComProntuario,dadosParaCalculoFluidos,aplicarPerdasInsensiveis,calcularRevisaoFluidos,laboratorioFluidos,estimarPerdasInsensiveis,statusUrgenciaTrs} from './revisao-fluidos'
-import {motivosCondutaBundleP6} from './motivos-conduta-bundle-p6'
 import {campoCondutaBundle} from './condutas-bundle-p6'
 const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
 export function numeroHidratacaoP6(v?:string){let t=(v??'').trim().replace(/\s*(?:mL\/h|mL|h)\s*$/i,'');if(/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(t))t=t.replace(/\./g,'');const n=/^[+-]?\d+(?:[.,]\d+)?$/.test(t)?Number(t.replace(',','.')):NaN;return Number.isFinite(n)?n:null}
@@ -73,44 +71,31 @@ export function validarCondutaHidricaP6(d:Record<string,string>,acao:string){
  return faltam
 }
 
+/** Texto do bundle: somente conduta, controles, evolução renal e meta. */
 export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,string>,hoje:string){
- const r=avaliarHidratacaoIntegradaP6(s,dados,hoje),d=r.d,acao=dados[campoCondutaBundle('bundle-hidratacao')]||'',motivos=motivosCondutaBundleP6(s,'bundle-hidratacao',dados,acao),linhas:string[]=[]
+ const r=avaliarHidratacaoIntegradaP6(s,dados,hoje),d=r.d,acao=dados[campoCondutaBundle('bundle-hidratacao')]||'',linhas:string[]=[]
  const revisado=!!acao||Object.keys(dados).some(k=>/^(fluidos|pi|trs)/.test(k)&&dados[k]?.trim())
  if(!revisado)return []
- const por=motivos.length?' por '+motivos.join('; '):''
- if(acao&&por&&!validarCondutaHidricaP6(dados,acao).length){
-  const antes=numeroHidratacaoP6(dados.fluidosVazaoAntes)??r.prescricao.vazao,nova=numeroHidratacaoP6(dados.fluidosNovaVazao),estado=dados.fluidosEstadoConduta
-  let intervencao=acao
-  if(/Aumento|Reduzo|Ajusto a hidratação/.test(acao))intervencao='Hidratação venosa '+(/Aumento/.test(acao)?'aumentada':/Reduzo/.test(acao)?'reduzida':'ajustada')+(antes!==null?' de '+fmt(antes):'')+' para '+fmt(nova!)+' mL/h'
-  if(acao==='Ajusto a oferta hídrica oral / enteral')intervencao='Reposição adicional oral / enteral de '+dados.fluidosReposicao+' mL'
-  if(acao==='Administro diurético')intervencao='Administrado '+dados.fluidosDiureticoNome+' '+dados.fluidosDiureticoDose+' '+dados.fluidosDiureticoVia
-  if(acao==='Realizo teste de responsividade')intervencao='Teste de responsividade realizado: '+dados.fluidosTeste
-  if(acao==='Suspendo a hidratação venosa')intervencao='Hidratação venosa suspensa'
-  if(estado==='Planejada')intervencao='Planejado: '+intervencao.replace('Administrado ','administrar ').replace(' realizada','').replace(' realizado','').replace(' aumentada',' — aumento').replace(' reduzida',' — redução').replace(' ajustada',' — ajuste').replace(' suspensa',' — suspensão')
-  if(estado==='Não realizada')intervencao='Conduta não realizada: '+acao+'; impedimento: '+dados.fluidosImpedimento
-  linhas.push(intervencao+por)
+ const sinal=(v:number)=>v>0?'+'+fmt(v):fmt(v)
+ if(acao&&!validarCondutaHidricaP6(dados,acao).length){
+  let texto=acao.replace('Mantenho a hidratação atual',r.prescricao.ev.length?'Mantenho hidratação venosa':'Mantenho hidratação')
+  if(/Aumento|Reduzo|Ajusto a hidratação/.test(acao))texto=(/Aumento/.test(acao)?'Aumento':/Reduzo/.test(acao)?'Reduzo':'Ajusto')+' hidratação venosa para '+fmt(numeroHidratacaoP6(dados.fluidosNovaVazao)!)+' mL/h'
+  if(acao==='Ajusto a oferta hídrica oral / enteral')texto='Ajusto oferta hídrica oral / enteral: adicional de '+dados.fluidosReposicao+' mL'
+  if(acao==='Administro diurético')texto='Administro '+dados.fluidosDiureticoNome+' '+dados.fluidosDiureticoDose+' '+dados.fluidosDiureticoVia
+  if(dados.fluidosEstadoConduta==='Planejada')texto='Planejado: '+texto.charAt(0).toLocaleLowerCase('pt-BR')+texto.slice(1)
+  if(dados.fluidosEstadoConduta==='Não realizada')texto='Não realizado: '+acao
+  linhas.push(texto)
  }
- if(r.prescricao.vazao!==null)linhas.push('Oferta EV prescrita atual: '+fmt(r.prescricao.vazao)+' mL/h ('+fmt(r.prescricao.volume24h!)+' mL/24h)')
- if(r.prescricao.limite24h!==null)linhas.push('Restrição hídrica de '+fmt(r.prescricao.limite24h)+' mL/24h, considerando todas as vias')
- if(d.fluidosDiurese?.trim())linhas.push('Diurese '+d.fluidosDiurese+' mL'+(d.fluidosHoras?' em '+d.fluidosHoras+' h':'')+(r.calculo.diureseKgHora!==null?' ('+fmt(r.calculo.diureseKgHora)+' mL/kg/h)':''))
- if(r.balanco!==null)linhas.push('BH '+fmt(r.balanco)+' mL'+(r.calculo.balanco===null?' informado nos controles':' calculado pelas entradas e saídas'))
- if(r.divergenciaBalanco)linhas.push('BH dos controles '+fmt(r.balancoInformado!)+' mL; divergência com o cálculo a conferir')
- if(r.balancoAjustado!==null)linhas.push('BH com perdas não medidas estimadas: '+fmt(r.balancoAjustado)+' mL')
- if(d.piFebre==='sim'&&r.pi.total!==null)linhas.push('Febre de '+d.piTemperatura+' °C por '+d.piHorasFebre+' h; perdas estimadas: basal '+fmt(r.pi.basal!)+' mL + adicional térmico '+fmt(r.pi.febre!)+' mL'+(r.pi.sudorese?' + sudorese '+fmt(r.pi.sudorese)+' mL':''))
- if(r.lab.values.ureia||r.lab.values.creat)linhas.push('Ureia '+(r.lab.values.ureia||'não informada')+'; creatinina '+(r.lab.values.creat||'não informada')+(r.lab.anterior?.values.creat?' (anterior '+r.lab.anterior.values.creat+')':''))
- if(d.fluidosCongestao==='Sinais de congestão')linhas.push('Sinais de congestão')
- if(d.fluidosCongestao==='Sem sinais identificados')linhas.push('Sem sinais de congestão identificados')
- if(d.fluidosDiureticoResposta)linhas.push('Resposta ao diurético: '+d.fluidosDiureticoResposta.toLocaleLowerCase('pt-BR'))
- if(d.fluidosPosOperatorio==='sim')linhas.push('Pós-operatório: considerar retenção / redistribuição e perdas por drenos')
- if(d.fluidosReavaliar)linhas.push('Reavaliação: '+d.fluidosReavaliar)
- linhas.push(...resumoPlanejamentoHidricoP6(d,s.peso))
- if(r.renal.reavaliar)linhas.push('Revisão renal e hídrica: '+r.renal.titulo+'. '+r.renal.texto+' '+r.renal.meta)
- if(d.fluidosOfertaInsuficiente)linhas.push('Oferta insuficiente avaliada: '+d.fluidosOfertaInsuficiente)
- if(d.fluidosDeficitVolume)linhas.push('Déficit de volume: '+d.fluidosDeficitVolume)
- if(d.fluidosCausaRenal)linhas.push('Investigação da piora renal: '+d.fluidosCausaRenal)
- if(d.fluidosEvidenciasDeficit)linhas.push('Evidências de déficit: '+d.fluidosEvidenciasDeficit)
- if(d.fluidosRespostaRenal)linhas.push('Resposta após ajuste hídrico: '+d.fluidosRespostaRenal)
- if(d.fluidosPlano)linhas.push('Plano de fluidos: '+d.fluidosPlano)
+ const diurese=numeroHidratacaoP6(d.fluidosDiurese)
+ if(diurese!==null)linhas.push('Diurese: '+fmt(diurese)+' mL'+(d.fluidosHoras?'/'+d.fluidosHoras+' h':''))
+ if(r.balanco!==null)linhas.push('BH: '+(r.balanco===0?'neutro':sinal(r.balanco)+' mL'))
+ const outras=numeroHidratacaoP6(d.fluidosOutrasPerdas)
+ if(outras!==null)linhas.push('Outras perdas: '+fmt(outras)+' mL')
+ const delta=r.renal.deltaCreat,tendencia=d.fluidosTendenciaRenal
+ if(r.lab.alertaRenal||delta!==null&&delta>0||tendencia==='Piora')linhas.push('Piora da função renal')
+ else if(tendencia==='Melhora'||delta!==null&&delta<0&&!r.renal.oliguria)linhas.push('Melhora da função renal')
+ else if(tendencia==='Estável'||delta===0&&!r.renal.oliguria)linhas.push('Função renal estável')
+ const meta=numeroHidratacaoP6(d.fluidosMetaBalanco)
+ if(meta!==null)linhas.push('Meta de BH: '+(meta===0?'neutro':sinal(meta)+' mL')+'/'+(d.fluidosHorasPlano||'24')+' h'+(d.fluidosMetaTipo==='estimado'?' (com perdas estimadas)':''))
  return linhas
 }
-

@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const {createLeito}=load('lib/uti'),{relatoHidratacaoIntegradaP6:relato}=load('lib/hidratacao-integrada-bundle-p6'),{campoCondutaBundle}=load('lib/condutas-bundle-p6'),{gerarResumoBundle}=load('lib/resumo-bundle'),{relatosClinicosBundleP6}=load('lib/relato-clinico-bundle-p6');
+const s={...createLeito(),peso:'80',idade:'40',hidroVia:'venosa',hidroSol:'SF 0,9%',hidroMlH:'60',labHistory:[{date:'2026-12-01',values:{creat:'1',ureia:'40'}},{date:'2026-12-03',values:{creat:'1.4',ureia:'102'}}]};
+const d={[campoCondutaBundle('bundle-hidratacao')]:'Mantenho a hidratação atual',fluidosHoras:'24',fluidosDiurese:'2500',fluidosEntradas:'3100',fluidosOutrasPerdas:'0',fluidosMetaBalanco:'0',fluidosHorasPlano:'24',piFebre:'sim',piTemperatura:'39',piHorasFebre:'12',fluidosPlano:'Texto longo de avaliação e cálculos que deve ficar no editor'};
+assert.deepEqual(relato(s,d,'2026-12-03'),['Mantenho hidratação venosa','Diurese: 2.500 mL/24 h','BH: +600 mL','Outras perdas: 0 mL','Piora da função renal','Meta de BH: neutro/24 h']);
+assert.match(relato(s,{...d,fluidosMetaBalanco:'-500'},'2026-12-03').at(-1),/Meta de BH: -500 mL\/24 h/);
+assert.match(relato(s,{...d,fluidosMetaBalanco:'+500',fluidosMetaTipo:'estimado'},'2026-12-03').at(-1),/\+500 mL\/24 h \(com perdas estimadas\)/);
+assert.equal(relato(s,{...d,fluidosMetaBalanco:''},'2026-12-03').some(x=>x.startsWith('Meta de BH')),false);
+assert.equal(relato(s,{...d,fluidosDiurese:'abc'},'2026-12-03').some(x=>x.startsWith('Diurese')),false);
+const melhora={...s,labHistory:[{date:'2026-12-01',values:{creat:'1.4'}},{date:'2026-12-03',values:{creat:'1'}}]};assert(relato(melhora,d,'2026-12-03').includes('Melhora da função renal'));
+assert.match(relato(s,{...d,[campoCondutaBundle('bundle-hidratacao')]:'Aumento a hidratação venosa',fluidosNovaVazao:'80',fluidosEstadoConduta:'Planejada'},'2026-12-03')[0],/^Planejado: aumento hidratação venosa para 80 mL\/h$/);
+const isolada={...s,labHistory:[],ureia:'102',creat:''};assert(!relato(isolada,d,'2026-12-03').includes('Piora da função renal'),'ureia isolada não vira diagnóstico de piora renal');
+s.bundleUtiP6={plantoes:{'2026-12-03:Diurno':{dados:d}}};const sec=gerarResumoBundle(s,'2026-12-03:Diurno').find(x=>x.id==='hidratacao');assert.deepEqual(sec.revisao,relato(s,d,'2026-12-03'));
+const gerado=relatosClinicosBundleP6(s,'2026-12-03:Diurno').find(x=>x.id==='hidratacao').linhas.join(' ');assert.match(gerado,/Meta de BH: neutro/);assert.doesNotMatch(gerado,/Texto longo|Simulação|Fórmula|Investigar|125|1.085/);
+console.log('OK: resumo só com conduta, diurese, BH, outras perdas, função renal e meta; zero é neutro; positivo/negativo e planejamento preservados.');

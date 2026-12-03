@@ -1,3 +1,4 @@
+import {relatoHidratacaoIntegradaP6} from './hidratacao-integrada-bundle-p6'
 import {narrarItemBundleP6} from './narrativa-bundle-p6'
 import {previaGlicemiaAtualP6} from './revisao-glicemia-p6'
 import {registrosCulturasCompactosP6} from './culturas-importacao'
@@ -31,7 +32,7 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
  const sol=s.hidroVia==='ambas'?s.hidroVenosaSol||'':s.hidroVia==='venosa'?s.hidroSol:''
  const q=s.hidroVia==='ambas'?s.hidroVenosaMlH:s.hidroMlH
  const g=aporteGlicemico(sol)&&q?glicosePorPeso(d.nutriGlicosePeso??s.peso,d.nutriGlicoseKg||'1.5'):null
- const fPlano=presentes([temFluidos&&bf.diureseKgHora!==null&&`Diurese calculada: ${fmt(bf.diureseKgHora)} mL/kg/h.`,temFluidos&&bf.balanco!==null&&`Balanço calculado: ${bf.balanco>0?'+':''}${fmt(bf.balanco)} mL${d.fluidosHoras?' em '+d.fluidosHoras+' h':''}.`,temFluidos&&bf.balancoEstimado!==null&&`Balanço estimado com perdas não medidas: ${fmt(bf.balancoEstimado)} mL.`,registrado(d.fluidosCongestao)&&`Congestão na revisão: ${d.fluidosCongestao}.`,...orientacoesPreviaFluidos(d,s,chave.split(':')[0]),d.fluidosAjusteRealizado&&`Ajuste de hidratação realizado: ${d.fluidosAjusteRealizado}.`,d.fluidosAjusteRealizado==='Sim'&&d.fluidosAjusteDescricao,d.fluidosPlano,d.fluidosReavaliar&&`Reavaliação: ${d.fluidosReavaliar}.`,g!==null&&`Meta do aporte glicêmico na revisão: ${fmt(g)} g/dia (${d.nutriGlicoseKg||'1,5'} g/kg/dia), vazão registrada ${q} mL/h.`])
+ const fPlano=relatoHidratacaoIntegradaP6(s,d,chave.split(':')[0])
  const atb=(s.atbSim?s.atbs||[]:[]).flatMap((a,i)=>{const v=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];if(!v)return [];const partes=[v.conduta,v.renal&&'ajuste renal: '+v.renal,v.duracao&&'duração: '+v.duracao,v.culturas&&'culturas: '+v.culturas,v.justificativa].filter(z=>registrado(z));return partes.length?[`${a.nome} — revisão cadastrada: ${partes.join('; ')}.`]:[]})
  const culturas=registrosCulturasCompactosP6(s).map(c=>c.linha)
  const delirium=(s.camIcu||[]).filter(c=>c.data===chave.split(':')[0]&&c.turno===chave.split(':').slice(1).join(':')&&registrado(c.resultado)).at(-1)
@@ -45,7 +46,7 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
  const vmAtual=emVm&&s.vmModo?'VM '+s.vmModo+(s.vmParams?' — '+s.vmParams:''):''
  const sedativos=s.sedoSim?SEDATIVOS.filter(a=>s.sedo?.[a.k]?.on).map(a=>a.n+(s.sedo[a.k].vazao?' '+s.sedo[a.k].vazao+' mL/h':'')):[]
  return [
-  seccao('dieta','Dieta',dieta,revisaoDieta),seccao('hidratacao','Hidratação',[...hidr,s.balanco&&'Balanço informado no prontuário: '+s.balanco+' mL.'],fPlano),
+  seccao('dieta','Dieta',dieta,revisaoDieta),seccao('hidratacao','Hidratação',hidr,fPlano),
   seccao('bundle-dor','Dor e sedação',[!s.sedoSim&&s.confirmacoes?.sedo&&'Sem sedação e analgesia.',s.bps&&'BPS atual: '+s.bps+'.',...(dorSedacaoNaoAplicavel(s)?['Meta RASS não se aplica.']: [s.rass&&'RASS atual: '+s.rass+'.',...sedativos,x.rassMeta&&`Meta RASS: ${x.rassMeta}.`,x.indicacaoProfunda&&`Indicação de sedação profunda: ${x.indicacaoProfunda}.`])],[(d.revisaoSedacao||x.revisaoSedacao)&&`Sedação: ${d.revisaoSedacao||x.revisaoSedacao}.`,d.sedacaoPlano]),
   seccao('bundle-tre','Despertar e teste de respiração espontânea',[(s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado))?registrado(x.despertar)&&`Despertar: ${x.despertar}.`:'Não avaliável — sem ventilação mecânica invasiva.',x.tre==='Realizado'?`TRE previamente registrado${x.resultadoTre?': '+x.resultadoTre:''}.`:s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&registrado(x.tre)&&`TRE: ${x.tre}.`,x.tre==='Realizado'&&x.viaAereaPosTre&&`Via aérea após TRE: ${x.viaAereaPosTre}.`],s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)?[d.despertarMotivo,d.treMotivo]:[]),
   seccao('bundle-delirium','Delirium e sono',[],[camIcuNaoAvaliavel(s)?'CAM-ICU não avaliável.':delirium&&`CAM-ICU: ${delirium.resultado}.`,medidas.length>0&&`Medidas registradas: ${medidas.join('; ')}.`,d.sono,...Array.from({length:6},(_,i)=>d['deliriumStatus'+i]&&['Orientação e comunicação','Ciclo dia/noite e sono','Óculos / aparelhos auditivos','Revisão de medicamentos','Dor controlada','Mobilização'][i]+': '+d['deliriumStatus'+i]+(d['deliriumStatus'+i]!=='Realizada'&&d['deliriumMotivo'+i]?' · '+d['deliriumMotivo'+i]:''))]),
@@ -59,5 +60,6 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
  ]
 }
 export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+separarItensResumoBundle(x.atual)+'\n':'')+(x.revisao.length?'Revisão: '+separarItensResumoBundle(x.revisao.map(v=>narrarItemBundleP6(x.id,v))):x.naoAvaliavel?(x.atual.length?'':'Não avaliável.'):'Sem revisão específica registrada neste plantão.')).join('\n\n')}
+
 
 
