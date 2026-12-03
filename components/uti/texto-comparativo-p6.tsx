@@ -1,13 +1,15 @@
 'use client'
+import {plantaoAtual} from '@/lib/plantao-atual'
 import {useState,useEffect} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {textosComparativosP6,dataRegistroComparativoP6,datasEvolucoesComparativasP6,evolucoesComparativasDaDataP6,dataEvolucaoColadaP6} from '@/lib/texto-comparativo-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 
-function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoEm?:string}){
+function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoEm?:string;turno?:string}){
  const data=dataRegistroComparativoP6(e).split('-').reverse().join('/')
  const hora=new Date(e.salvoEm||(e.data.length===10?e.data+'T12:00:00':e.data)).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'})
- return `${e.profissional||e.titulo} · ${data} ${hora}`
+ const turno=e.turno||(e.salvoEm&&!Number.isNaN(Date.parse(e.salvoEm))?plantaoAtual(new Date(e.salvoEm)).turno:'')
+ return `${e.profissional||e.titulo} · ${data} ${hora}${turno?' · '+turno:''}`
 }
 export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeitura=false,onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onAdicionar?:(texto:string,data:string,autor?:string)=>Promise<boolean>;somenteLeitura?:boolean;onFechar?:()=>void}){
  const datas=datasEvolucoesComparativasP6(s),[data,setData]=useState('')
@@ -55,3 +57,4 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar}:{s:LeitoState;id
   {original?<textarea aria-label="Texto comparativo salvo, somente leitura" readOnly value={original.texto} data-p6-fonte-comparativa="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed" spellCheck={false}/>:<p className="text-xs text-muted-foreground">Este texto não está mais disponível neste leito.</p>}
  </section>
 }
+

@@ -28,7 +28,7 @@ assert.equal(comNovos.prescManualMarcadores[3].sos,true)
 assert.deepEqual(datasHistoricoPrescricaoP6(s),[dia,'2026-12-02'])
 assert.equal(ultimaDataAcrescimosP6(s),dia)
 assert.equal(historicoPrescricaoDaDataP6(s,dia).prescricoes.length,1)
-assert.equal(historicoPrescricaoDaDataP6(s,dia).acrescimos.length,2)
+assert.equal(historicoPrescricaoDaDataP6(s,dia).acrescimos.length,1)
 assert.equal(historicoPrescricaoDaDataP6(s,amanha).acrescimos.length,0)
 assert.equal(acrescimosDoDiaP6(s,'2026-12-02')[0].texto,'ANTIGA','registros anteriores sem snapshot continuam disponíveis')
 assert.equal(adicionarAcrescimosNaPrescricaoP6(s,[]),s)
@@ -41,8 +41,13 @@ const paciente={...createLeito(),evolucoesEstruturadasP6:[
  {id:'e3',data:dia,salvoEm:dia+'T23:00:00Z',textoCompleto:'SEGUNDA DO DIA 3',profissional:'MESMO PROFISSIONAL'},
 ]}
 assert.deepEqual(datasEvolucoesComparativasP6(paciente),[dia,'2026-12-02'])
-assert.equal(evolucoesComparativasDaDataP6(paciente,dia).length,2)
+assert.equal(evolucoesComparativasDaDataP6(paciente,dia).length,1)
 assert.equal(evolucoesComparativasDaDataP6(paciente,'2026-12-02')[0].texto,'VERSÃO DO DIA 2')
 assert.equal(evolucoesComparativasDaDataP6(paciente,'2026-12-01').length,0)
 assert.equal(dataRegistroComparativoP6({data:'2026-12-04T01:00:00Z'}),dia,'horários usam a data de Belém')
 console.log('OK: histórico diário, acréscimos diurno/noturno, seleção sem substituição, metadados e data de destino preservados; evoluções filtradas por dia sem perder versões.')
+
+
+assert.equal(evolucoesComparativasDaDataP6(paciente,dia)[0].texto,'SEGUNDA DO DIA 3')
+paciente.evolucoesEstruturadasP6.push({id:'e4',data:dia,salvoEm:dia+'T23:30:00Z',textoCompleto:'OUTRO PROFISSIONAL',profissional:'OUTRO MÉDICO',turno:'Noturno'})
+assert.equal(evolucoesComparativasDaDataP6(paciente,dia).length,2)

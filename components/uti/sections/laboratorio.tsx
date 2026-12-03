@@ -73,7 +73,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
   const separarImportacao=()=>{
     const blocos=separarLabGasoP6(aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases),ano)
-    if(!blocos.length){setAviso('Nenhum resultado reconhecido. Use Adicionar exame ao banco de dados para associar o nome.');return}
+    if(!blocos.length){setAviso('Nenhum resultado reconhecido. Confira os nomes e valores dos exames no texto.');return}
     setBlocosImportados(blocos)
     setAviso(blocos.some(b=>!b.date)?'Confira os resultados e informe a data de coleta não identificada.':'Confira as datas e confirme os resultados.')
   }
@@ -191,11 +191,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>
           <button type="button" disabled={!textoImportacao.trim()||salvando} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
           </>}/>
-          <div className="flex justify-end"><button type="button" className="rounded border border-primary px-2 py-1 font-semibold text-primary" disabled={salvando} onClick={()=>{const termo=sugerirTermoCadastroP6(textoImportacao.split(/\r?\n|[;|]/)[0]||'','LABORATORIO');setCadastroLab({termo,nome:termo,ocupado:false,erro:''})}}>+ Adicionar exame ao banco de dados</button></div>
           <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
           <span className="block text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
         </div>
-        {cadastroLab&&<div className="space-y-1 rounded border p-2 text-xs"><label>Nome digitado<TextInput value={cadastroLab.termo} onChange={termo=>setCadastroLab({...cadastroLab,termo})}/></label><label>Nome no catálogo<input list="p6-lab-catalogo" className="block w-full rounded border bg-background p-1" value={cadastroLab.nome} onChange={e=>setCadastroLab({...cadastroLab,nome:e.target.value})}/><datalist id="p6-lab-catalogo">{catalogoCadastroP6('LABORATORIO').map(n=><option key={n} value={n}/>)}</datalist></label><p>Somente o nome do exame é cadastrado, nunca valores ou informações do paciente.</p>{cadastroLab.erro&&<p role="alert">{cadastroLab.erro}</p>}<div className="flex justify-end gap-1"><button type="button" disabled={cadastroLab.ocupado} className="rounded border px-2 py-1" onClick={()=>setCadastroLab(null)}>Cancelar</button><button type="button" disabled={cadastroLab.ocupado} className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>void cadastrarLab()}>Confirmar cadastro</button></div></div>}
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
@@ -225,4 +223,5 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     </Section>
   )
 }
+
 

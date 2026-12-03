@@ -10,7 +10,7 @@ const campos: [keyof EntradaAcidoBase, string][] = [
   ['albumina', 'Albumina (g/dL)'], ['co2Total', 'CO₂ total sérico (mmol/L)'],
   ['limiteGap', 'Limite superior do ânion gap (mmol/L)'], ['limiteCloro', 'Limite superior do cloro (mmol/L)'],
   ['lactato', 'Lactato (mmol/L, opcional)'], ['cetonas', 'β-hidroxibutirato sanguíneo (mmol/L, opcional)'],
-  ['cloroUrina', 'Cloro urinário (mmol/L, opcional)'], ['potassio', 'Potássio sérico (mmol/L, opcional)'],
+  ['cloroUrina', 'Cloro urinário (mmol/L, opcional)'], ['potassio', 'Potássio sérico (mmol/L)'],
 ]
 const vazio: EntradaAcidoBase = {
   ph:'', pco2:'', hco3:'', be:'', sodio:'', cloro:'', albumina:'', co2Total:'', limiteGap:'', limiteCloro:'',
@@ -19,6 +19,9 @@ const vazio: EntradaAcidoBase = {
 export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }) {
   const [entrada, setEntrada] = useState(vazio)
   const [resultado, setResultado] = useState<ReturnType<typeof analisarAcidoBase> | null>(null)
+  const [opcionais,setOpcionais]=useState(false)
+  const obrigatorios: Array<keyof EntradaAcidoBase>=['ph','pco2','hco3','be','sodio','potassio']
+  const preenchidos=obrigatorios.every(k=>String(entrada[k]??'').trim())
   const etiologias = resultado ? sugerirEtiologiasAcidoBase(entrada, resultado) : null
   return <section className="space-y-2 rounded border border-primary/30 p-3" aria-label="Interpretação ácido-base">
     <b>Interpretação ácido-base arterial</b>
@@ -29,17 +32,17 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
       setResultado(null)
     }}>Usar gasometria arterial atual</button></div>}
     <div className="grid grid-cols-2 gap-2">
-      {campos.map(([chave, titulo]) => <label className="min-w-0 text-xs font-semibold" key={chave}>
+      {[...obrigatorios.map(k=>campos.find(([chave])=>chave===k)!),...(opcionais?campos.filter(([k])=>!obrigatorios.includes(k)):[])].map(([chave, titulo]) => <label className="min-w-0 text-xs font-semibold" key={String(chave)}>
         {titulo}
-        <input inputMode="decimal" className="mt-1 block w-full min-w-0 rounded border bg-card p-2"
+        <input required={obrigatorios.includes(chave)} aria-label={titulo} inputMode="decimal" className="mt-1 block w-full min-w-0 rounded border bg-card p-2"
           value={entrada[chave] ?? ''} onChange={evento => {
             setEntrada({...entrada,[chave]:evento.target.value})
             setResultado(null)
           }} />
       </label>)}
     </div>
-    <div className="flex justify-end"><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground"
-      onClick={() => setResultado(analisarAcidoBase(entrada))}>Ver interpretação</button></div>
+    <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={!preenchidos} className="rounded bg-primary disabled:opacity-50 px-3 py-2 font-semibold text-primary-foreground"
+      onClick={() => {if(preenchidos)setResultado(analisarAcidoBase(entrada))}}>Ver interpretação</button><button type="button" aria-expanded={opcionais} className="rounded border px-3 py-2 font-semibold" onClick={()=>setOpcionais(v=>!v)}>{opcionais?'Ocultar opcionais':'Adicionar opcionais'}</button></div>
     {resultado && <div role="status" className="space-y-2 rounded border bg-muted/30 p-2 text-sm">
       {'erro' in resultado ? <p>{resultado.erro}</p> : <>
         <strong>{resultado.estado} · {resultado.padrao}</strong>
@@ -69,3 +72,4 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
     </div>}
   </section>
 }
+
