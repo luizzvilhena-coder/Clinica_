@@ -293,3 +293,11 @@ button.p6-editar-prescricao-lateral,.p6-instrumento-salvar>button{display:flex!i
 }
 html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
 html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{min-height:52px!important;padding-block:8px!important}
+
+/* Toda a prévia alterna a edição; o formulário mantém seus próprios controles. */
+.p6-bundle-resumo-papel>section[data-bundle-clicavel="true"]{cursor:pointer}
+.p6-bundle-resumo-papel [data-p6-bundle-editor-local]{cursor:auto}
+.p6-bundle-resumo-papel .p6-bundle-titulo-fechar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.p6-bundle-resumo-papel .p6-bundle-titulo-fechar:focus-visible{outline:2px solid #2563eb;outline-offset:3px;border-radius:4px}
+.p6-bundle-resumo-papel .p6-bundle-card-chevron{flex:none;transition:transform .15s}
+.p6-bundle-resumo-papel .p6-bundle-titulo-fechar[aria-expanded="true"] .p6-bundle-card-chevron{transform:rotate(180deg)}

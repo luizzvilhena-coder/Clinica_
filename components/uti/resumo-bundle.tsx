@@ -13,6 +13,7 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
  const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose),irResumo=useRef(onResumo),navegacao=useRef({leitos,onLeito,leito}),secaoAtiva=useRef(-1)
  fechar.current=onClose;irResumo.current=onResumo;navegacao.current={leitos,onLeito,leito}
  const [copia,setCopia]=useState('')
+ const [editoresAbertos,setEditoresAbertos]=useState<string[]>([])
  const contexto=identidadeCondutas(leito,setor,s)+':'+chave
  useEffect(()=>()=>{window.dispatchEvent(new CustomEvent('uti:fechar-editores-bundle',{detail:{numero:leito,setor}}))},[leito,setor,contexto])
  useEffect(()=>{
@@ -48,6 +49,30 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
   return()=>{window.removeEventListener('keydown',tecla,true);if(!embutido){document.body.style.overflow=overflow;if(anterior?.isConnected)anterior.focus({preventScroll:true})}}
  },[embutido])
  useEffect(()=>{setCopia('');secaoAtiva.current=-1;painel.current?.querySelector('[data-bundle-papel-rolagem]')?.scrollTo({top:0});painel.current?.querySelectorAll<HTMLElement>('[data-bundle-resumo-secao]').forEach(sec=>delete sec.dataset.bundleSelecionada)},[leito,chave])
+ useEffect(()=>{
+  const raiz=painel.current
+  if(!raiz)return
+  const sincronizar=()=>{
+   const ids=Array.from(raiz.querySelectorAll<HTMLElement>('[data-bundle-resumo-secao]')).filter(sec=>sec.querySelector('[data-p6-bundle-editor-local] [data-p6-janela-clinica]')).map(sec=>sec.dataset.bundleResumoSecao!)
+   setEditoresAbertos(antes=>antes.join('|')===ids.join('|')?antes:ids)
+  }
+  sincronizar()
+  const observador=new MutationObserver(sincronizar)
+  observador.observe(raiz,{childList:true,subtree:true})
+  return()=>observador.disconnect()
+ },[contexto,!!s])
+ const alternarEdicao=(secao:HTMLElement,id:string)=>{
+  if(somenteLeitura||!onEditar)return
+  const alvo=secao.querySelector<HTMLElement>('[data-p6-bundle-editor-local]')
+  if(!alvo)return
+  const jaAberto=!!alvo.querySelector('[data-p6-janela-clinica]')
+  const rolagem=painel.current?.querySelector<HTMLElement>('[data-bundle-papel-rolagem]')
+  const antes=secao.getBoundingClientRect().top
+  onEditar(topicoEditorBundle(id),alvo)
+  if(!jaAberto&&rolagem)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(secao.isConnected)rolagem.scrollTop+=secao.getBoundingClientRect().top-antes
+  }))
+ }
  const secoes=s?gerarResumoBundle(s,chave):[]
  const relatos=s?relatosClinicosBundleP6(s,chave):[]
  const narrativas=new Map(relatos.map(r=>[r.id,r.linhas]))
@@ -56,7 +81,10 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
  return <div data-p6-resumo-bundle={!embutido||undefined} className={embutido?"p6-bundle-resumo-embutido":"p6-bundle-resumo-fundo"} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
  <div ref={painel} tabIndex={-1} role={embutido?"region":"dialog"} aria-modal={embutido?undefined:true} aria-label="Revisão do bundle" className="p6-bundle-resumo-painel">
   {!embutido&&<CabecalhoResumo identidade={'LEITO '+rotuloLeitoP6(setor,leito)+((s?.nomeCompleto||s?.iniciais)?' — '+(s.nomeCompleto||s.iniciais):'')} diagnostico={s?.diag} zoom={zoom} onZoom={onZoom} padrao={padrao} area="bundle" onClose={onClose} acoes={<button type="button" className="p6-bundle-copiar" disabled={!s} onClick={()=>void copiar()}>{copia||'Copiar'}</button>}/>}
-  <div data-bundle-papel-rolagem className="p6-bundle-resumo-rolagem">{s?<article key={contexto} className="p6-bundle-resumo-papel" style={{zoom:zoom/100}}>{secoes.map(sec=><section key={sec.id} data-bundle-resumo-secao={sec.id}><div className="p6-bundle-secao-cabecalho"><h4><button data-p6-ui-keep type="button" disabled={somenteLeitura||!onEditar} className="p6-bundle-titulo-fechar" aria-label={'Fechar edição de '+sec.titulo.toLocaleLowerCase('pt-BR')} onClick={e=>{const alvo=e.currentTarget.closest('[data-bundle-resumo-secao]')?.querySelector<HTMLElement>('[data-p6-bundle-editor-local]');if(alvo?.querySelector('[data-p6-janela-clinica]'))onEditar?.(topicoEditorBundle(sec.id),alvo)}}>{sec.titulo}</button></h4>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label={'Editar '+sec.titulo.toLocaleLowerCase('pt-BR')+' no bundle'} disabled={somenteLeitura} onClick={e=>{const secao=e.currentTarget.closest<HTMLElement>('[data-bundle-resumo-secao]');const alvo=secao?.querySelector<HTMLElement>('[data-p6-bundle-editor-local]');if(!alvo)return;const jaAberto=!!alvo.querySelector('[data-p6-janela-clinica]');const rolagem=painel.current?.querySelector<HTMLElement>('[data-bundle-papel-rolagem]');const antes=secao?.getBoundingClientRect().top;onEditar(topicoEditorBundle(sec.id),alvo);if(!jaAberto&&rolagem&&secao&&antes!==undefined)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!secao.isConnected)return;const depois=secao.getBoundingClientRect().top;rolagem.scrollTop+=depois-antes}))}}>Editar</button>}<div data-p6-bundle-fechar-local className="p6-bundle-fechar-local"/></div>{sec.atual.length>0&&<p><b>Atual: </b>{separarItensResumoBundle(sec.atual)}</p>}{(narrativas.get(sec.id)?.length||0)>0&&<p data-p6-relato-bundle={sec.id}>{narrativas.get(sec.id)!.join(' ')}</p>}<div data-p6-bundle-editor-local style={{zoom:escalaReferencia/zoom}} className="empty:hidden mt-2 min-w-0"/></section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
+  <div data-bundle-papel-rolagem className="p6-bundle-resumo-rolagem">{s?<article key={contexto} className="p6-bundle-resumo-papel" style={{zoom:zoom/100}}>{secoes.map(sec=><section key={sec.id} data-bundle-resumo-secao={sec.id} data-bundle-clicavel={!somenteLeitura&&!!onEditar||undefined} onClick={e=>{
+    if((e.target as Element).closest('[data-p6-bundle-editor-local],[data-p6-bundle-fechar-local]'))return
+    alternarEdicao(e.currentTarget,sec.id)
+   }}><div className="p6-bundle-secao-cabecalho"><h4><button data-p6-ui-keep type="button" disabled={somenteLeitura||!onEditar} className="p6-bundle-titulo-fechar" aria-expanded={editoresAbertos.includes(sec.id)} aria-label={(editoresAbertos.includes(sec.id)?'Recolher edição de ':'Abrir edição de ')+sec.titulo.toLocaleLowerCase('pt-BR')}><span>{sec.titulo}</span><span className="p6-bundle-card-chevron" aria-hidden="true">⌄</span></button></h4><div data-p6-bundle-fechar-local className="p6-bundle-fechar-local"/></div>{sec.atual.length>0&&<p><b>Atual: </b>{separarItensResumoBundle(sec.atual)}</p>}{(narrativas.get(sec.id)?.length||0)>0&&<p data-p6-relato-bundle={sec.id}>{narrativas.get(sec.id)!.join(' ')}</p>}<div data-p6-bundle-editor-local style={{zoom:escalaReferencia/zoom}} className="empty:hidden mt-2 min-w-0"/></section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
  {!ocultarNavegacao&&<NavegacaoResumos area="bundle" escala={escalaAtalhos} leitos={leitos} leito={leito} setor={setor} onLeito={onLeito} onApp={onApp} onResumo={onResumo}/>}
  </div></div>
 }
