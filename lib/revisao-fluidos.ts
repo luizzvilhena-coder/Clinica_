@@ -9,32 +9,42 @@ const n=(s:string)=>s.trim()!==''&&/^\d+(?:[.,]\d+)?$/.test(s.trim())?Number(s.r
 export function estimarPerdasInsensiveis(d:Record<string,string>,peso:string){
  const p=n(peso),h=n(d.fluidosHoras||''),base=n(d.piBaseKgDia??'12')
  const faltam:string[]=[]
- if(!(Number.isFinite(p)&&p>0))faltam.push('peso maior que zero e finito')
- if(!(h>0&&h<=168))faltam.push('período válido')
- if(!(base>=0&&base<=30))faltam.push('estimativa basal entre 0 e 30 mL/kg/dia')
- let febre=0,suor=0
+ const pesoValido=Number.isFinite(p)&&p>0,periodoValido=h>0&&h<=168,baseValida=base>=0&&base<=30
+ if(!pesoValido)faltam.push('peso de cálculo: informar kg maiores que zero')
+ if(!periodoValido)faltam.push('período total avaliado: informar horas maiores que zero e até 168 h')
+ if(!baseValida)faltam.push('perda basal: usar 0–30 mL/kg/dia (referência 12); o valor 125 pertence ao adicional da febre')
+ let febre:number|null=0,suor:number|null=0
  if(d.piFebre==='sim'){
   const temp=n(d.piTemperatura||''),horas=n(d.piHorasFebre||''),fator=n(d.piFatorFebre??'1')
-  if(!(temp>=35&&temp<=43))faltam.push('temperatura entre 35 e 43 °C')
-  if(!(horas>=0&&horas<=h))faltam.push('horas de febre dentro do período')
+  const tempValida=temp>=35&&temp<=43,horasValidas=horas>=0&&horas<=168&&(!periodoValido||horas<=h)
+  if(!tempValida)faltam.push('temperatura da febre: informar 35–43 °C')
+  if(!horasValidas)faltam.push('duração da febre: informar horas dentro do período total avaliado')
   const porPeso=(d.piMetodoFebre??(d.piFatorFebre!==undefined?'peso':'adulto-dia'))==='peso'
   const adicional=n(d.piAdicionalFebreDia??'125')
-  if(porPeso&&!(fator>=0&&fator<=5))faltam.push('fator térmico entre 0 e 5')
-  if(!porPeso&&!(adicional>=100&&adicional<=150))faltam.push('adicional adulto entre 100 e 150 mL/dia/°C')
-  febre=(porPeso?p*fator:adicional)*Math.max(0,temp-37)*horas/24
+  const fatorValido=porPeso?fator>=0&&fator<=5:adicional>=100&&adicional<=150
+  if(porPeso&&!fatorValido)faltam.push('fator térmico por peso: informar 0–5 mL/kg/dia/°C')
+  if(!porPeso&&!fatorValido)faltam.push('adicional adulto da febre: informar 100–150 mL/dia/°C')
+  // No método adulto, a febre independe do peso e da estimativa basal.
+  febre=tempValida&&horasValidas&&fatorValido&&(!porPeso||pesoValido)?(porPeso?p*fator:adicional)*Math.max(0,temp-37)*horas/24:null
  }
  if(d.piSudorese==='sim'){
   const taxa=n(d.piSuorMlHora||''),horas=n(d.piHorasSuor||'')
-  if(!Number.isFinite(taxa))faltam.push('taxa estimada de sudorese em mL/h')
-  if(!(horas>=0&&horas<=h))faltam.push('horas de sudorese dentro do período')
-  if(!['sim','nao'].includes(d.piSuorJaContado))faltam.push('confirmar se a sudorese já foi contada nas outras perdas')
-  if(d.piSuorJaContado!=='sim')suor=taxa*horas
+  const contagemValida=['sim','nao'].includes(d.piSuorJaContado)
+  if(!contagemValida)faltam.push('sudorese: confirmar se já foi contada nas outras perdas')
+  if(d.piSuorJaContado==='sim')suor=0
+  else{
+   const taxaValida=Number.isFinite(taxa),horasValidas=horas>=0&&horas<=168&&(!periodoValido||horas<=h)
+   if(!taxaValida)faltam.push('taxa estimada de sudorese em mL/h')
+   if(!horasValidas)faltam.push('horas de sudorese dentro do período')
+   suor=contagemValida&&taxaValida&&horasValidas?taxa*horas:null
+  }
  }
- if(faltam.length)return {faltam,basal:null,febre:null,sudorese:null,total:null,metodo:''}
- const basal=p*base*h/24,total=basal+febre+suor
- const metodo=base+' mL/kg/dia × '+p+' kg × '+h+'/24 h; adicional térmico '+febre.toFixed(0)+' mL; sudorese não contabilizada '+suor.toFixed(0)+' mL'
+ const basal=pesoValido&&periodoValido&&baseValida?p*base*h/24:null
+ const total=!faltam.length&&basal!==null&&febre!==null&&suor!==null?basal+febre+suor:null
+ const metodo=total===null?'':base+' mL/kg/dia × '+p+' kg × '+h+'/24 h; adicional térmico '+febre!.toFixed(0)+' mL; sudorese não contabilizada '+suor!.toFixed(0)+' mL'
  return {faltam,basal,febre,sudorese:suor,total,metodo}
 }
+
 export function aplicarPerdasInsensiveis(d:Record<string,string>,peso:string){
  if(d.fluidosInsensiveisModo!=='calculado')return d
  const e=estimarPerdasInsensiveis(d,peso)

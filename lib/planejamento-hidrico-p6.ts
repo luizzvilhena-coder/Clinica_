@@ -16,7 +16,7 @@ export function planejamentoHidricoP6(d:Dados,peso:string){
  const basal=p!==null&&p>0&&h!==null&&h>0&&h<=24&&fator!==null&&fator>0&&fator<=100?p*fator*h/24:null
  const pi=estimarPerdasInsensiveis(d,d.fluidosPesoCalculo??peso)
  const controles=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),d.fluidosPesoCalculo??peso)
- const extras=pi.total!==null?pi.febre!+pi.sudorese!:null
+ const extras=pi.febre!==null&&pi.sudorese!==null?pi.febre+pi.sudorese:null
  const horasObservadas=positivo(d.fluidosHoras)
  const extrasPlano=d.fluidosProjetarExtras==='sim'&&extras!==null&&horasObservadas!==null&&horasObservadas>0&&h!==null?extras*h/horasObservadas:0
  const reposicao=positivo(d.fluidosReposicao??'0')
