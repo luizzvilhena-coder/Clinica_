@@ -1,4 +1,22 @@
 /* Mesmo contorno nos grupos e subtópicos de prontuário, exames e plano. */
+@layer p6-interface {
+ html body :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-prontuario-secao {
+  box-sizing: border-box !important;
+  border: 1px solid #bfdbfe !important;
+  border-radius: 1rem !important;
+  background: var(--p6-card-fundo,#fff) !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+ }
+ html body :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-prontuario-secao > .p6-subtopico-prontuario {
+  border: 0 !important;
+  border-radius: inherit !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+ }
+ html body :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-prontuario-secao:has(> .p6-subtopico-prontuario:focus-visible) { border-color: #2563eb !important; }
+ html.dark body :is(.p6-nextpep-shell,.p6-editor-card-painel) .p6-prontuario-secao { border-color: #3b82f6 !important; }
+}
 @layer p6-central-padrao {
  html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) :is(.p6-grupo-card[data-grupo-card="exames"],.p6-grupo-card[data-grupo-card="plano"],details[id$="-topico-18"],details[data-mobile-grupo="exames"],details[data-mobile-grupo="plano"],.p6-prontuario-secao) {
   border: 1px solid #3b82f6 !important;
@@ -10,3 +28,4 @@
   background-image: none !important;
  }
 }
+

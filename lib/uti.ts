@@ -14,9 +14,9 @@ export type Sedativo = { refPerfil?:string;preparo?:PreparoInfusao; refMin?:stri
 export type TcRegiao = { on: boolean; data: string }
 export type OutroComData = { texto: string; data: string }
 export type OutroDispositivo = { texto: string; data: string }
-export type ResultadoCulturaP6 = { id: string; detalhe: string; resultadoData: string; sensibilidade: string; coletaData?: string }
-export type ColetaCulturaP6 = { id:string; on:boolean; detalhe:string; data:string; sensibilidade?:string; solicitacao?:string; coletaConfirmada?:boolean; resultadoData?:string }
-export type Cultura = { on: boolean; detalhe: string; data: string; sensibilidade?: string; solicitacao?: string; coletaConfirmada?: boolean; resultadoData?: string; resultados?: ResultadoCulturaP6[]; coletas?: ColetaCulturaP6[] }
+export type ResultadoCulturaP6 = { id: string; detalhe: string; resultadoData: string; sensibilidade: string; coletaData?: string; pendente?:boolean }
+export type ColetaCulturaP6 = { id:string; on:boolean; detalhe:string; data:string; sensibilidade?:string; solicitacao?:string; coletaConfirmada?:boolean; resultadoData?:string; pendente?:boolean }
+export type Cultura = { on: boolean; detalhe: string; data: string; sensibilidade?: string; solicitacao?: string; coletaConfirmada?: boolean; resultadoData?: string; resultados?: ResultadoCulturaP6[]; coletas?: ColetaCulturaP6[]; pendente?:boolean }
 export type AvaliacaoEspecialista = { data: string; conduta: string; solicitacao?:string; motivo?:string }
 
 export const DVAS = [

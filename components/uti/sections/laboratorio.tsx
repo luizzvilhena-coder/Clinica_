@@ -144,11 +144,11 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             return <div key={tipo} className="space-y-1.5 rounded-md border border-border bg-background p-2">
               <strong className="text-sm">{tipo}</strong>
               {coletas.map((c,i)=><div key={c.id} className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-xs">
-                <div className="min-w-0 flex-1 break-words"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}</b> · {c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</div>
+                <div className="min-w-0 flex-1 break-words"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}</b> · {c.pendente?'PENDENTE':<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
                 <button type="button" className="rounded border px-2 py-1 font-semibold" onClick={()=>{setCulturaSelecionada(tipo);setColetaAtiva(c.id);setCulturaAberta(true)}}>Editar</button>
                 <button type="button" className="rounded border border-red-500/40 px-2 py-1" onClick={()=>{
                   if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;
-                  update(st=>{const atual=st.culturas[tipo];if(!atual)return st;if(c.id==='principal')return {...st,culturas:{...st.culturas,[tipo]:{...atual,on:false,detalhe:'',data:'',sensibilidade:''}}};return {...st,culturas:{...st.culturas,[tipo]:{...atual,coletas:(atual.coletas||[]).filter(item=>item.id!==c.id)}}}});
+                  update(st=>{const atual=st.culturas[tipo];if(!atual)return st;if(c.id==='principal')return {...st,culturas:{...st.culturas,[tipo]:{...atual,on:false,detalhe:'',data:'',sensibilidade:'',pendente:false}}};return {...st,culturas:{...st.culturas,[tipo]:{...atual,coletas:(atual.coletas||[]).filter(item=>item.id!==c.id)}}}});
                   setCulturaAberta(false);
                 }}>Excluir</button>
               </div>)}
@@ -170,11 +170,11 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <Field label="Data"><TextInput type="date" value={coleta.data||''} onChange={data=>patch({data,coletaConfirmada:Boolean(data)})}/></Field>
                 <Field label="Patógeno / resultado"><AutoCompleteInput value={coleta.detalhe||''} onChange={detalhe=>patch({detalhe})} options={PATOGENOS} placeholder="Ex.: negativo ou patógeno identificado"/></Field>
-                <Field label="Sensibilidade"><TextInput value={coleta.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma"/></Field>
+                <div className="min-w-0 space-y-1"><Field label="Sensibilidade"><TextInput value={coleta.sensibilidade||''} onChange={sensibilidade=>patch({sensibilidade})} placeholder="Antibiograma"/></Field><label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(coleta.pendente)} onChange={e=>patch({pendente:e.target.checked})}/>Pendente</label></div>
               </div>
               <div className="flex justify-end"><button type="button" disabled={salvando} className="rounded bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>{
-                const id=coletaAtiva,snapshot={data:coleta.data||'',detalhe:coleta.detalhe||'',sensibilidade:coleta.sensibilidade||''};
-                void confirmar(dados=>{const salvo=dados.culturas?.[tipo];const registro=id==='principal'?salvo:salvo?.coletas?.find(x=>x.id===id);return Boolean(registro&&registro.on&&registro.data===snapshot.data&&registro.detalhe===snapshot.detalhe&&(registro.sensibilidade||'')===snapshot.sensibilidade)},'CULTURA SALVA E CONFIRMADA NO BANCO').then(ok=>{if(ok)setCulturaAberta(false)});
+                const id=coletaAtiva,snapshot={data:coleta.data||'',detalhe:coleta.detalhe||'',sensibilidade:coleta.sensibilidade||'',pendente:Boolean(coleta.pendente)};
+                void confirmar(dados=>{const salvo=dados.culturas?.[tipo];const registro=id==='principal'?salvo:salvo?.coletas?.find(x=>x.id===id);return Boolean(registro&&registro.on&&registro.data===snapshot.data&&registro.detalhe===snapshot.detalhe&&(registro.sensibilidade||'')===snapshot.sensibilidade&&Boolean(registro.pendente)===snapshot.pendente)},'CULTURA SALVA E CONFIRMADA NO BANCO').then(ok=>{if(ok)setCulturaAberta(false)});
               }}>Salvar cultura</button></div>
             </div>
           })()}
@@ -223,5 +223,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     </Section>
   )
 }
+
 
 

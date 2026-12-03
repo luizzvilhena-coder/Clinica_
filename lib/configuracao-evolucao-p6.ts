@@ -18,7 +18,17 @@ export function expandirExclusoesEvolucaoP6(excluidos:string[]){const out=new Se
 const itens=gruposEvolucaoP6.flatMap(g=>g.filhos||[])
 export const todasFolhasEvolucaoP6=gruposEvolucaoP6.flatMap(idsFolhasEvolucaoP6)
 export function exclusoesFolhasEvolucaoP6(excluidos:string[]){const expandidos=expandirExclusoesEvolucaoP6(excluidos);return todasFolhasEvolucaoP6.filter(id=>expandidos.has(id))}
-export const exclusoesPadraoEvolucaoP6=()=>exclusoesFolhasEvolucaoP6(['grupo:controles','AVALIACAO NEUROLOGICA','HEMODIALISE','PRESCRICAO'])
+export const exclusoesPadraoEvolucaoP6=(setor='')=>exclusoesFolhasEvolucaoP6(setor==='Enfermaria'?['grupo:controles','SEDACAO','DROGAS VASOATIVAS','HEMODIALISE','PRESCRICAO','PROCEDENCIA','GASOMETRIA']:['grupo:controles','AVALIACAO NEUROLOGICA','HEMODIALISE','PRESCRICAO'])
+export function preencherAusenciasEvolucaoP6(secoes:SecaoEvolucaoP6[],setor:string){
+ if(setor==='Pediatria')return secoes
+ const vazios=new Set(['HIPOTESE DIAGNOSTICA','DIAGNOSTICO SECUNDARIO','ANTECEDENTES PESSOAIS','ANTECEDENTES FAMILIARES','PROCEDENCIA','RECONCILIACAO MEDICAMENTOSA','ANTIBIOTICOS PREVIOS','CULTURAS','EXAMES DE IMAGEM','AVALIACAO DE ESPECIALISTAS','PENDENCIAS'])
+ return secoes.map(sec=>{
+  if(sec.lines.some(l=>l.replace(/^[-•*\s]+/,'').trim()))return sec
+  const chave=chaveTopicoEvolucaoP6(sec.heading)
+  if(chave==='ALERGIAS')return {...sec,lines:[setor==='Enfermaria'?'- SEM':'- NEGA']}
+  return vazios.has(chave)?{...sec,lines:['- SEM']}:sec
+ })
+}
 const aliases:Record<string,string>={HD:'HIPOTESE DIAGNOSTICA',AMP:'ANTECEDENTES PESSOAIS',AMF:'ANTECEDENTES FAMILIARES'}
 export function filtrarSecoesEvolucaoP6(secoes:SecaoEvolucaoP6[],excluidos:string[]=[]):SecaoEvolucaoP6[]{
  const omitidos=expandirExclusoesEvolucaoP6(excluidos)
@@ -34,8 +44,8 @@ export function filtrarSecoesEvolucaoP6(secoes:SecaoEvolucaoP6[],excluidos:strin
 }
 export const chaveConfiguracaoEvolucaoP6=(setor:string)=>'p6:config-evolucao:v3:'+setor.trim().toLocaleLowerCase('pt-BR')
 export function lerConfiguracaoEvolucaoP6(setor:string):string[]{
- if(typeof window==='undefined')return exclusoesPadraoEvolucaoP6()
- try{const salvo=window.localStorage.getItem(chaveConfiguracaoEvolucaoP6(setor));if(salvo===null)return exclusoesPadraoEvolucaoP6();const value=JSON.parse(salvo);return Array.isArray(value)?exclusoesFolhasEvolucaoP6(value.filter((v:unknown):v is string=>typeof v==='string')):exclusoesPadraoEvolucaoP6()}catch{return exclusoesPadraoEvolucaoP6()}
+ if(typeof window==='undefined')return exclusoesPadraoEvolucaoP6(setor)
+ try{const salvo=window.localStorage.getItem(chaveConfiguracaoEvolucaoP6(setor));if(salvo===null)return exclusoesPadraoEvolucaoP6(setor);const value=JSON.parse(salvo);return Array.isArray(value)?exclusoesFolhasEvolucaoP6(value.filter((v:unknown):v is string=>typeof v==='string')):exclusoesPadraoEvolucaoP6(setor)}catch{return exclusoesPadraoEvolucaoP6(setor)}
 }
 export function salvarConfiguracaoEvolucaoP6(setor:string,excluidos:string[]){
  window.localStorage.setItem(chaveConfiguracaoEvolucaoP6(setor),JSON.stringify(exclusoesFolhasEvolucaoP6(excluidos)))
@@ -72,4 +82,5 @@ export function configurarEvolucaoDosLeitosP6(setor:string,numero:number|null,id
   else conferir()
  })
 }
+
 

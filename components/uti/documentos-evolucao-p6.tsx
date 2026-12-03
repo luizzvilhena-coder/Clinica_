@@ -12,7 +12,7 @@ import {respiratoryText} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 import {montarSecoesEvolucaoPediatrica} from '@/lib/evolucao-pediatrica'
-import {filtrarSecoesEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
+import {filtrarSecoesEvolucaoP6,preencherAusenciasEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
 export type OpcoesEvolucaoTexto={chaveBundle?:string;todosLabs?:boolean;incluirAtbs?:boolean;topicosExcluidos?:string[]}
@@ -48,7 +48,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('ANTECEDENTES PESSOAIS:',...itensLinhaUnicaP6(s.antecedentes||''))
  add('ALERGIAS:',...itensLinhaUnicaP6(s.alergias||''))
  if(_setor==='Pediatria')add('ANTECEDENTES FAMILIARES:',...itensLinhaUnicaP6(s.pediatricHistory?.familiares||''))
- if(s.procedencia?.trim())add('PROCEDÊNCIA:',...itensLinhaUnicaP6(s.procedencia||''))
+ if(_setor!=='Pediatria'||s.procedencia?.trim())add('PROCEDÊNCIA:',...itensLinhaUnicaP6(s.procedencia||''))
  add('RECONCILIAÇÃO MEDICAMENTOSA:',...itensLinhaUnicaP6(s.reconciliacaoMedicamentosa||''))
  add('CULTURAS:',...registrosCulturasCompactosP6(s).map(c=>c.linha))
 
@@ -205,8 +205,9 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const bundle=linhasBundleEvolucaoP6(s,hoje,_setor,opcoes.chaveBundle)
  if(bundle.length)add('BUNDLE DE UTI:',...bundle)
 
- return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,filtrarSecoesEvolucaoP6(secoes,opcoes.topicosExcluidos),prescricaoVisualAtual(s).map(item=>item.texto),opcoes.todosLabs,opcoes.topicosExcluidos):secoes
+ return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,filtrarSecoesEvolucaoP6(secoes,opcoes.topicosExcluidos),prescricaoVisualAtual(s).map(item=>item.texto),opcoes.todosLabs,opcoes.topicosExcluidos):preencherAusenciasEvolucaoP6(secoes,_setor)
 }
+
 
 
 

@@ -48,10 +48,11 @@ export function aplicarCulturaImportada(s:LeitoState, valor:string, data:string)
 
 
 // Shared presentation only; keep collection, request and result dates in the chart.
-export function textoCulturaCompactoP6(nome:string,registro:{data?:string;coletaData?:string;solicitacao?:string;resultadoData?:string;detalhe?:string;sensibilidade?:string}){
+export function textoCulturaCompactoP6(nome:string,registro:{data?:string;coletaData?:string;solicitacao?:string;resultadoData?:string;detalhe?:string;sensibilidade?:string;pendente?:boolean}){
  const dataBr=(v?:string)=>String(v||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
  const coleta=registro.coletaData||registro.data||'',solicitacao=registro.solicitacao||'',liberacao=registro.resultadoData||''
  const titulo=[nome,coleta?dataBr(coleta):solicitacao?'(sol. '+dataBr(solicitacao)+')':liberacao?'(lib. '+dataBr(liberacao)+')':''].filter(Boolean).join(' ')
+ if(registro.pendente)return {titulo,texto:'PENDENTE',linha:titulo+': PENDENTE'}
  const detalhe=String(registro.detalhe||'').trim().replace(/^resultado\s*:\s*/i,'')
  const sens=String(registro.sensibilidade||'').trim()
  const texto=[detalhe,sens?( /^sens[ií]vel|^resistente|^sensibilidade/i.test(sens)?sens:'Sensibilidade: '+sens):'',liberacao&&(coleta||solicitacao)&&liberacao!==(coleta||solicitacao)?'(lib. '+dataBr(liberacao)+')':''].filter(Boolean).join('; ')
@@ -59,8 +60,8 @@ export function textoCulturaCompactoP6(nome:string,registro:{data?:string;coleta
 }
 export function registrosCulturasCompactosP6(s:LeitoState){
  const itens=Object.entries(s.culturas||{}).flatMap(([nome,grupo])=>[
-  ...[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade).map(c=>textoCulturaCompactoP6(nome,c)),
-  ...(grupo.resultados||[]).filter(r=>r.detalhe?.trim()||r.sensibilidade?.trim()).map(r=>textoCulturaCompactoP6(nome,r))
+  ...[grupo,...(grupo.coletas||[])].filter(c=>c.on||c.data||c.solicitacao||c.detalhe||c.resultadoData||c.sensibilidade||c.pendente).map(c=>textoCulturaCompactoP6(nome,c)),
+  ...(grupo.resultados||[]).filter(r=>r.detalhe?.trim()||r.sensibilidade?.trim()||r.pendente).map(r=>textoCulturaCompactoP6(nome,r))
  ])
  for(const item of s.outrasCulturas||[]){
   if(!item.texto.trim())continue
@@ -69,3 +70,4 @@ export function registrosCulturasCompactosP6(s:LeitoState){
  }
  return itens.filter((x,i,a)=>a.findIndex(y=>y.linha===x.linha)===i)
 }
+
