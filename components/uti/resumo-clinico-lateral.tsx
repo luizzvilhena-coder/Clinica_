@@ -88,8 +88,9 @@ function montarAtbPrevios(s?:DadosResumo|null){
 function CartaoAtbPrevios({conteudo,mobile=false}:{conteudo?:string;mobile?:boolean}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}><div className="mb-1.5 flex shrink-0 items-center justify-between gap-2"><h3 className="text-sm font-extrabold">Antibióticos prévios</h3></div><div className={`whitespace-pre-wrap break-words text-[13px] leading-snug ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}>{texto(conteudo)||'Nenhum antibiótico prévio registrado.'}</div></section>
 }
-function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirHda}:{titulo:string;conteudo?:ReturnType<typeof montarResumoNarrativo>;complemento?:string;mobile?:boolean;onAbrir?:()=>void;onAbrirHda?:()=>void}){
- return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
+function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirHda,cabecalhoId}:{titulo:string;conteudo?:ReturnType<typeof montarResumoNarrativo>;complemento?:string;mobile?:boolean;onAbrir?:()=>void;onAbrirHda?:()=>void;cabecalhoId?:string}){
+ return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col`}>
+  {cabecalhoId&&<div id={cabecalhoId} className="mb-2 shrink-0"/>}
   <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
   <div className={`text-[13px] leading-[1.45] tracking-[-0.01em] ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}><div className="mb-2" data-p6-frame="none"><div className="space-y-2 py-1"><p className="whitespace-pre-wrap break-words"><b>HDA:</b>{'\n'}{texto(conteudo?.hda)}</p><p className="whitespace-pre-wrap break-words"><b>ADMISSÕES:</b>{'\n'}{texto(conteudo?.admissoes)}</p></div></div><p className="whitespace-pre-wrap break-words"><b>EVOLUÇÃO:</b>{'\n'}{texto(conteudo?.evolucao)}</p></div>
  </section>
@@ -216,9 +217,8 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
  return <><aside data-p6-resumo-lateral aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="p6-lateral-rolavel sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex">
-  <div id={`p6-cabecalho-lateral-${setor}-${numero}`} className="shrink-0"/>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
-   <CartaoResumo titulo="Resumo clínico" onAbrir={onAbrirEvolucao} onAbrirHda={onAbrirHda} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
+   <CartaoResumo cabecalhoId={`p6-cabecalho-lateral-${setor}-${numero}`} titulo="Resumo clínico" onAbrir={onAbrirEvolucao} onAbrirHda={onAbrirHda} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
 
 
 

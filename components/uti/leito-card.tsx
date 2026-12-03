@@ -1276,8 +1276,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     window.addEventListener('resize',atualizar)
     return()=>{observer.disconnect();window.removeEventListener('resize',atualizar)}
   },[open,numero,setor])
+  const cabecalhoNaLateral=Boolean(destinoCabecalho&&open)
   const cabecalhoPaciente=(
-      <h2 className={cn('p6-leito-heading relative flex w-full items-center gap-1.5 p-1.5',open&&'p6-leito-heading-active')}>
+      <h2 className={cn('p6-leito-heading relative flex w-full items-center gap-1.5',cabecalhoNaLateral?'p-0':'p-1.5',open&&'p6-leito-heading-active')}>
         <button type="button" aria-expanded={open} data-p6-cabecalho-leito aria-controls={bodyId}
           onClick={event=>{
             event.currentTarget.focus({preventScroll:true})
@@ -1287,9 +1288,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             }
             toggle()
           }}
-          className={cn('p6-cabecalho-compacto grid min-h-[58px] min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors',open?'bg-primary/10':'bg-white')}
+          className={cn('p6-cabecalho-compacto grid min-h-[58px] min-w-0 flex-1 items-center gap-2 py-2 text-left transition-colors',cabecalhoNaLateral?'grid-cols-[minmax(0,1fr)_auto] bg-transparent px-0':'grid-cols-[auto_minmax(0,1fr)_auto] rounded-lg px-2',!cabecalhoNaLateral&&(open?'bg-primary/10':'bg-white'))}
           aria-label={open?'Recolher '+label:'Abrir '+label}>
-          <span data-leito-numero="true" className="flex w-9 shrink-0 items-center justify-center text-2xl font-black tabular-nums text-blue-700 sm:w-11 sm:text-3xl" aria-hidden="true">{rotuloLeitoP6(setor,numero)}</span>
+          {!cabecalhoNaLateral&&<span data-leito-numero="true" className="flex w-9 shrink-0 items-center justify-center text-2xl font-black tabular-nums text-blue-700 sm:w-11 sm:text-3xl" aria-hidden="true">{rotuloLeitoP6(setor,numero)}</span>}
           <span className="flex min-w-0 flex-col items-start justify-center gap-0.5 text-left">
             <span className="w-full break-words text-left text-sm font-extrabold leading-tight tracking-wide sm:text-base" title={nomeCabecalho}>{nomeCabecalho||s.iniciais||'Leito livre'}</span>
             {idadeCabecalho&&<span className="w-full text-left text-[11px] font-semibold leading-tight sm:text-xs">{idadeCabecalho}</span>}
