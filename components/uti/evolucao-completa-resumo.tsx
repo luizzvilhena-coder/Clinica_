@@ -21,6 +21,7 @@ import {rotaSetor,rotuloLeitoP6} from '@/lib/setores-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,categoriaCadastroP6,canonicoCadastroP6,catalogoCadastroP6,permiteNomeNovoP6,sugerirTermoCadastroP6,chaveCadastroP6,substituirTermoCadastroP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
+import './evolucao-acoes-mobile.css'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {nomeTopicoTextoEvolucaoP6,blocosTextoEvolucaoP6,alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6,pontoVinculoEvolucaoP6,tituloVinculavelP6} from '@/lib/leitor-topicos-evolucao'
@@ -584,13 +585,16 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
 
    <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
-   <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} className={btn+' bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar evolução do dia'}</button>
+   <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} className={btn+' p6-evolucao-salvar-desktop hidden md:flex bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar evolução do dia'}</button>
+  </div>
+  <div className={'p6-evolucao-botoes p6-evolucao-ia grid shrink-0 grid-cols-3 gap-1 md:grid-cols-2'+(premium?'':' md:hidden')} aria-label="Discussão clínica com inteligência artificial" data-p6-tem-ia={premium?'true':'false'} data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
+   {premium&&<>
+   <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}><span className="md:hidden">Gemini</span><span className="hidden md:inline">Discutir com Gemini</span></button>
+   <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}><span className="md:hidden">GPT</span><span className="hidden md:inline">Discutir com ChatGPT</span></button>
+   </>}
+   <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} aria-label="Salvar evolução do dia" className={btn+' p6-evolucao-salvar-mobile md:hidden bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar'}</button>
   </div>
 {premium&&<>
-  <div className="p6-evolucao-botoes p6-evolucao-ia grid shrink-0 grid-cols-2 gap-1 md:grid-cols-2" aria-label="Discussão clínica com inteligência artificial" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
-   <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}>Discutir com Gemini</button>
-   <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}>Discutir com ChatGPT</button>
-  </div>
   {ia==='gemini'&&<div className="shrink-0"><ExportacaoIaClinica s={dadosIA} abertoInicial/></div>}
   {ia==='chatgpt'&&<div className="shrink-0"><DiscussaoChatgpt s={dadosIA} abertoInicial onSalvar={salvarDiscussao} historico={registro.discussoesIAP6||[]}/></div>}
   </>}

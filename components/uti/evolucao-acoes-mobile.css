@@ -1,0 +1,13 @@
+/* Apenas a organização das ações no celular; cores e destaques são preservados. */
+@media (max-width: 767px) {
+  html body .p6-evolucao-completa-resumo > .p6-evolucao-botoes.p6-evolucao-acoes-principais,
+  html body .p6-evolucao-completa-resumo > .p6-evolucao-botoes.p6-evolucao-ia {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  html body .p6-evolucao-completa-resumo .p6-evolucao-salvar-desktop {
+    display: none !important;
+  }
+  html body .p6-evolucao-completa-resumo .p6-evolucao-ia[data-p6-tem-ia="false"] > .p6-evolucao-salvar-mobile {
+    grid-column: 1 / -1;
+  }
+}
