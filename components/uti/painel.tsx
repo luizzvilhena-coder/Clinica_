@@ -1,4 +1,5 @@
 'use client'
+import {FotosResumoPersistentes} from './foto-sinais-vitais-resumo'
 import {TextoComparativoP6} from './texto-comparativo-p6'
 import {previaGlicemiaAtualP6,controleRecenteParaPreviaP6} from '@/lib/revisao-glicemia-p6'
 import {checkpointAntesDeSair} from './checkpoint-edicoes'
@@ -1484,7 +1485,7 @@ export function Painel({ setor }: { setor: string }) {
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
-      <AvisosAberturaP6 key={setor} setor={setor}/>
+      <AvisosAberturaP6 key={setor} setor={setor}/><FotosResumoPersistentes setor={setor} leito={leitoSelecionado??leitoAtivo}/>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
       <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
       <style>{`
