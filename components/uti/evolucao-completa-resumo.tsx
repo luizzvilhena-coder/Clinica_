@@ -3,6 +3,7 @@ import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvo
 import {pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
 import {modeloExameFisicoP6,textoExameFisicoP6} from '@/lib/modelo-exame-fisico-p6'
 import {EscolherTextoComparativoP6,TextoComparativoP6} from './texto-comparativo-p6'
+import {createPortal} from 'react-dom'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -61,6 +62,14 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
  const permitirExcel=permitirExportar
  const [escolhendoComparativo,setEscolhendoComparativo]=useState(false)
  const [comparativoLocal,setComparativoLocal]=useState('')
+ const [fonteComparativa,setFonteComparativa]=useState('9.6px')
+ const modalComparativo=useRef<HTMLDivElement>(null)
+ useEffect(()=>{
+  if(!escolhendoComparativo&&!comparativoLocal)return
+  const anterior=document.activeElement
+  modalComparativo.current?.focus({preventScroll:true})
+  return()=>{if(anterior instanceof HTMLElement&&anterior.isConnected)anterior.focus({preventScroll:true})}
+ },[escolhendoComparativo,comparativoLocal])
  const [dataSalvar,setDataSalvar]=useState(plantaoAtual().data)
  const registro=s as Dados
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
@@ -534,7 +543,10 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
  return <section data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   {!cabecalhoCompartilhado&&<header className="p6-evolucao-cabecalho-texto flex shrink-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate" title={s.nomeCompleto}>Leito {numero}{s.nomeCompleto?' · '+s.nomeCompleto:' · Novo paciente'}</strong>{onEditarIdentificacao&&!somenteLeitura&&<button type="button" aria-label="Editar identificação" className="shrink-0 rounded border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={onEditarIdentificacao}>Editar</button>}</header>}
 
-  <div className="p6-evolucao-ferramentas flex shrink-0 flex-wrap items-center justify-between gap-2"><input type="date" aria-label="Data da evolução" title="Data da evolução" value={dataSalvar} disabled={somenteLeitura||salvando} onChange={e=>setDataSalvar(e.target.value)} className="min-h-8 w-32 shrink-0 rounded border bg-background px-1 text-xs"/>{ultimaReferencia?.profissional&&<span className="text-xs text-muted-foreground">{ultimaReferencia.profissional}</span>}<AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" /><p className="text-xs text-muted-foreground"># tópico · Enter adiciona · Enter vazio encerra</p><button type="button" className="shrink-0 rounded-md border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={abrirConfiguracao}>⚙ Configurar evolução</button></div>
+  <div className="p6-evolucao-toolbar">
+   <div className="p6-evolucao-meta"><input type="date" aria-label="Data da evolução" title="Data da evolução" value={dataSalvar} disabled={somenteLeitura||salvando} onChange={e=>setDataSalvar(e.target.value)}/>{ultimaReferencia?.profissional&&<span title={ultimaReferencia.profissional}>{ultimaReferencia.profissional}</span>}</div>
+   <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><p># tópico · Enter adiciona · Enter vazio encerra</p><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução">⚙ Configurar</button></div>
+  </div>
   {!somenteLeitura&&haPendentes&&<div data-p6-confirmacao-catalogo className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded border border-amber-500 bg-background px-2 py-1 text-xs"><span>Alterações aguardando confirmação.</span><button type="button" data-p6-confirmar-texto-livre disabled={salvandoSaida} className="rounded border px-3 py-1 font-bold" onClick={salvarAntesDeSair}>{salvandoSaida?'Salvando no banco...':'Confirmar e salvar alterações'}</button></div>}
   {!somenteLeitura&&tituloDesconhecido&&<div data-p6-confirmacao-catalogo className="shrink-0 space-y-1 rounded border border-primary/40 bg-background p-2 text-xs"><b>Hashtag não reconhecida · adicionar ao banco de dados</b><label className="block">Vincular a um tópico existente<select className="block w-full rounded border bg-background p-1" value={tituloDesconhecido.destino} disabled={tituloDesconhecido.ocupado} onChange={e=>setTituloDesconhecido({...tituloDesconhecido,destino:e.target.value})}><option value="">Selecionar tópico</option>{sugestoesTopicosP6('#',setor).map(t=><option key={t}>{t}</option>)}</select></label>{tituloDesconhecido.erro&&<p role="alert">{tituloDesconhecido.erro}</p>}<div className="flex gap-1"><button type="button" disabled={!tituloDesconhecido.destino||tituloDesconhecido.ocupado} className="flex-1 rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={()=>void salvarTituloDesconhecido()}>{tituloDesconhecido.ocupado?'Salvando…':'Adicionar ao banco de dados'}</button><button type="button" disabled={tituloDesconhecido.ocupado} className="rounded border px-2 py-1" onClick={()=>setTituloDesconhecido(null)}>Cancelar</button></div></div>}
   {sugestoes.length>0&&<div role="listbox" aria-label="Sugestões de tópicos da evolução" className="max-h-36 shrink-0 overflow-auto rounded border border-primary/40 bg-background p-1"><p className="px-2 text-xs text-muted-foreground">↑ ↓ para escolher · Enter para inserir</p>{sugestoes.map((t,i)=><button key={t} type="button" role="option" aria-selected={i===indiceSugestao} onMouseDown={ev=>ev.preventDefault()} onClick={()=>selecionarTopico(t)} className={'block w-full rounded px-2 py-1 text-left text-xs '+(i===indiceSugestao?'bg-primary/15 font-bold text-primary':'')}># {t}</button>)}</div>}
@@ -570,8 +582,8 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
    <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
-   {(escolhendoComparativo||comparativoLocal)&&<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Usar evolução anterior" className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-3"><div className={'relative flex min-h-0 w-full flex-col rounded-lg bg-background p-3 shadow-xl '+(comparativoLocal?'h-[85dvh] max-w-3xl':'max-h-[80dvh] max-w-md overflow-y-auto text-sm')}><button type="button" aria-label="Fechar seleção de texto comparativo" className="mb-2 min-h-11 min-w-11 self-end rounded border px-3 py-2 text-lg" onClick={()=>{setEscolhendoComparativo(false);setComparativoLocal('')}}>×</button>{comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} profissionalAtual={profissional} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo}/>}</div></div>}
-   <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
+
+   <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
    <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} className={btn+' bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar evolução do dia'}</button>
   </div>
 {premium&&<>
@@ -600,6 +612,11 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
     </section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
+  {(escolhendoComparativo||comparativoLocal)&&createPortal(<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Usar evolução anterior" ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);setComparativoLocal('')}}}>
+   <div className={'p6-comparativo-modal'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa} as import('react').CSSProperties}>
+    {comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} profissionalAtual={profissional} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
+   </div>
+  </div>,document.body)}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>

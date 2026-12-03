@@ -1,22 +1,24 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {ControleZoom} from './controle-zoom'
-import {limitarZoom} from '@/lib/zoom-sessao'
+import {limitarZoom,fonteEvolucaoPadraoPorDispositivo} from '@/lib/zoom-sessao'
 
-type Props={chave:string;seletor:string;global?:boolean;rotulo?:string}
+type Props={chave:string;seletor:string;global?:boolean;rotulo?:string;compacto?:boolean}
 
-export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da evolução'}:Props){
- const [percentual,setPercentual]=useState(100)
+export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da evolução',compacto=false}:Props){
+ const [percentual,setPercentual]=useState(100),[padrao,setPadrao]=useState(100)
+ const armazenamento=useRef('p6-fonte-evolucao-'+chave)
  const container=useRef<HTMLDivElement>(null)
  useEffect(()=>{
-  try{
-   const valor=Number(localStorage.getItem('p6-fonte-evolucao-'+chave))
-   if(Number.isInteger(valor)&&valor>=1)setPercentual(limitarZoom(valor))
-  }catch{}
+  const inicial=chave==='normal'?fonteEvolucaoPadraoPorDispositivo(window.innerWidth,navigator.userAgent,navigator.platform,navigator.maxTouchPoints,window.matchMedia('(pointer: coarse)').matches):100
+  setPadrao(inicial)
+  armazenamento.current=inicial===70?'p6-fonte-evolucao-tablet-v2-'+chave:'p6-fonte-evolucao-'+chave
+  try{const salvo=localStorage.getItem(armazenamento.current),valor=Number(salvo);setPercentual(salvo!==null&&Number.isInteger(valor)&&valor>=1?limitarZoom(valor):inicial)}catch{setPercentual(inicial)}
  },[chave])
+
  useEffect(()=>{
   const aplicar=()=>{
-   const raiz=global?document:(container.current?.closest('.p6-evolucao-completa-resumo')||container.current?.parentElement)
+   const raiz=global?document:(container.current?.closest('.p6-evolucao-completa-resumo,.p6-texto-comparativo')||container.current?.parentElement)
    if(!raiz)return
    raiz.querySelectorAll<HTMLElement>(seletor).forEach(campo=>{
     campo.style.removeProperty('font-size')
@@ -31,7 +33,7 @@ export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da
  const ajustar=(valor:number)=>{
   const proximo=limitarZoom(valor)
   setPercentual(proximo)
-  try{localStorage.setItem('p6-fonte-evolucao-'+chave,String(proximo))}catch{}
+  try{localStorage.setItem(armazenamento.current,String(proximo))}catch{}
  }
- return <div ref={container} className="p6-evolucao-ajuste-fonte flex shrink-0 items-center gap-1" role="group" aria-label={rotulo==="Fonte da evolução"?"Tamanho da fonte da evolução":rotulo}><span className="p6-fonte-rotulo-tablet">Fonte</span><ControleZoom valor={percentual} onChange={ajustar} padrao={100} rotulo={rotulo}/></div>
+ return <div ref={container} className={'p6-evolucao-ajuste-fonte flex shrink-0 items-center gap-1'+(compacto?' p6-fonte-compacta':'')} role="group" aria-label={rotulo==="Fonte da evolução"?"Tamanho da fonte da evolução":rotulo}>{compacto?<span>Fonte</span>:<span className="p6-fonte-rotulo-tablet">Fonte</span>}<ControleZoom valor={percentual} onChange={ajustar} padrao={padrao} rotulo={rotulo} compacto={compacto}/></div>
 }

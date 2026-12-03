@@ -3069,3 +3069,44 @@ html body .p6-o2-tres-controles .p6-field-label{overflow-wrap:anywhere;font-size
  html body .p6-ferramentas-clinicas > .p6-grupo-subtopicos > details > summary{padding:.75rem!important;min-height:0!important;display:flex!important;align-items:center!important;gap:.75rem!important}
 }
 
+
+
+/* Compact evolution controls: metadata and tools have independent, aligned rows. */
+html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar{display:flex;flex:none;min-width:0;flex-direction:column;gap:4px;padding:0 0 4px;border-bottom:1px solid var(--border);font-size:9.6px!important;line-height:1.25!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-meta{display:flex;align-items:center;gap:8px;min-width:0}
+html body .p6-evolucao-completa-resumo .p6-evolucao-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground)}
+html body .p6-evolucao-completa-resumo .p6-evolucao-meta>input{width:112px;flex:none}
+html body .p6-evolucao-completa-resumo .p6-evolucao-controles{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
+html body .p6-evolucao-completa-resumo .p6-evolucao-controles>p{min-width:0;margin:0;text-align:center;color:var(--muted-foreground);text-wrap:balance}
+html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar :is(input,button,p,span){font-size:9.6px!important;line-height:1.25!important;font-style:normal!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar :is(input,button){box-sizing:border-box;height:26px!important;min-height:26px!important;border:1px solid var(--border);border-radius:4px;padding:2px 5px!important;background:var(--background);color:var(--foreground)}
+html body .p6-fonte-compacta{display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap;font-size:9.6px!important}
+html body .p6-fonte-compacta .p6-zoom-controle{width:auto;flex-wrap:nowrap;gap:0;font-size:9.6px!important}
+html body .p6-fonte-compacta .p6-zoom-controle label{width:auto;gap:2px}
+html body .p6-fonte-compacta .p6-zoom-controle input{box-sizing:border-box;width:32px!important;height:26px!important;min-height:26px!important;border:1px solid var(--border);border-radius:4px;padding:2px!important;font-size:9.6px!important}
+html body .p6-fonte-compacta .p6-zoom-controle label>span{font-size:9.6px!important}
+
+/* Comparison dialogs live outside the action row's zoom and typography. */
+.p6-comparativo-overlay{position:fixed;inset:0;z-index:15000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgb(0 0 0 / .45)}
+.p6-comparativo-modal{box-sizing:border-box;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);padding:10px;box-shadow:0 16px 48px rgb(0 0 0 / .22);font-size:11px;line-height:1.35}
+.p6-comparativo-modal-leitura{width:min(600px,calc(100vw - 24px));height:min(80dvh,720px)}
+html body .p6-escolher-evolucao{display:flex;flex-direction:column;gap:10px;font-size:11px!important;line-height:1.35!important}
+html body .p6-escolher-evolucao :is(button,input,label,p,span){font-family:inherit;font-size:11px!important;line-height:1.35!important;font-style:normal}
+html body .p6-comparativo-modal-cabecalho{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:4px;align-items:center}
+html body .p6-comparativo-modal-cabecalho>h3{margin:0;text-align:center;font-size:12px!important;line-height:1.3!important;font-weight:700}
+html body .p6-escolher-evolucao button{box-sizing:border-box;min-height:32px;padding:6px 8px;border:1px solid var(--border);border-radius:5px;background:var(--background);color:var(--foreground);cursor:pointer}
+html body .p6-escolher-evolucao button:disabled{opacity:.45;cursor:default}
+html body .p6-escolher-evolucao .p6-comparativo-modal-cabecalho>button{width:28px;height:28px;min-height:28px;padding:0;font-size:16px!important}
+html body .p6-comparativo-opcoes{display:flex;flex-direction:column;gap:6px}
+html body .p6-comparativo-opcoes>button{width:100%;text-align:center}
+html body .p6-comparativo-formulario{display:flex;flex-direction:column;gap:8px}
+html body .p6-comparativo-metadados{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:8px}
+html body .p6-comparativo-metadados>label{display:flex;flex-direction:column;gap:3px;min-width:0}
+html body .p6-comparativo-metadados input{box-sizing:border-box;width:100%;min-width:0;height:30px;border:1px solid var(--border);border-radius:4px;background:var(--background);padding:3px 5px;color:var(--foreground)}
+html body .p6-comparativo-formulario>textarea{box-sizing:border-box;width:100%;min-width:0;min-height:180px;height:34dvh;max-height:48dvh;resize:vertical;border:1px solid var(--border);border-radius:4px;background:var(--background);padding:7px;color:var(--foreground);font-family:inherit;font-size:var(--p6-comparativo-fonte-texto,9.6px)!important;line-height:1.45!important}
+html body .p6-escolher-evolucao .p6-comparativo-salvar{background:var(--primary);color:var(--primary-foreground)}
+html body .p6-texto-comparativo{gap:5px}
+html body .p6-texto-comparativo .p6-comparativo-barra{display:flex;align-items:center;gap:6px;flex:none;min-width:0;font-size:9.6px!important;line-height:1.25!important}
+html body .p6-texto-comparativo .p6-comparativo-barra>:is(strong,select){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.6px!important;line-height:1.25!important}
+html body .p6-texto-comparativo .p6-comparativo-barra>select{height:26px;border:1px solid var(--border);border-radius:4px;background:var(--background);padding:2px;color:var(--foreground)}
+html body .p6-texto-comparativo .p6-comparativo-barra>button{box-sizing:border-box;flex:none;width:26px;height:26px;min-height:26px!important;border:1px solid var(--border);border-radius:4px;padding:0!important;background:var(--background);font-size:16px!important;line-height:1!important}

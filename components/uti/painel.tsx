@@ -555,7 +555,7 @@ export function Painel({ setor }: { setor: string }) {
   const revisaoLocalRef = useRef(0)
   const revisaoLeitoRef = useRef<Record<number,number>>({})
   useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key!=='Escape'||e.ctrlKey||e.altKey||e.metaKey)return;
-    if(document.querySelector('[data-p6-resumo-bundle],[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal'))return;
+    if(document.querySelector('[data-p6-resumo-bundle],[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal,.p6-comparativo-overlay'))return;
     if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
     if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
     if(comparandoAdmissao){e.preventDefault();e.stopImmediatePropagation();setComparacaoAdmissao(null);return}
