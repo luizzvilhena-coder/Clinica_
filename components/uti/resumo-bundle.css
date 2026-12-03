@@ -301,3 +301,13 @@ html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabe
 .p6-bundle-resumo-papel .p6-bundle-titulo-fechar:focus-visible{outline:2px solid #2563eb;outline-offset:3px;border-radius:4px}
 .p6-bundle-resumo-papel .p6-bundle-card-chevron{flex:none;transition:transform .15s}
 .p6-bundle-resumo-papel .p6-bundle-titulo-fechar[aria-expanded="true"] .p6-bundle-card-chevron{transform:rotate(180deg)}
+
+/* Títulos do bundle acompanham os tópicos principais, sem alterar o espaço do card. */
+html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho > h4 {
+  font-size: calc(1.3rem * var(--p6-fator-fonte, 1)) !important;
+}
+html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-fechar,
+html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-fechar > span:first-child {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
