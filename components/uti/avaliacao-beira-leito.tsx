@@ -37,7 +37,7 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
 }){
   const posicao={2:50,3:60,4:70,5:80}[id]
   const idDetalhes=`leito-${numero}-topico-${id}`
-  return <article className="min-w-0 self-start rounded-lg border border-border bg-background p-3">
+  return <article className="w-full min-w-0 self-start rounded-lg border border-border bg-background p-3">
     <div className="mb-1 flex items-center gap-2 text-sm font-extrabold text-primary">
       <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center">{icone}</span>
       <strong className="min-w-0 flex-1">{titulo}</strong>
@@ -67,8 +67,8 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
   if(s.svdSim)adicionar('SVD',s.svdImplante)
   if(s.o2Interface==='iot')adicionar('TOT',s.viaAereaImplante)
   if(s.o2Interface==='tqt')adicionar('TQT',s.viaAereaImplante)
-  return <div aria-label="Suportes intensivos" className="mb-2 p-1">
-    <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
+  return <div aria-label="Suportes intensivos" className="col-span-full mb-2 w-full min-w-0 p-1">
+    <div className="grid w-full grid-cols-1 items-start gap-2">
       <CardSuporte id={2} numero={numero} onAbrir={onAbrir} titulo="Suporte de O₂ e ventilatório" icone={<Wind size={18}/>} 
         previa={<>{s.confirmacoes?.o2||s.o2Sim||s.o2Interface==='tqt'?previaSuporteVentilatorio(s)||'Não informado':'Não confirmado'}{s.saturacaoAcima94P6&&' · Sat > 94%: '+(s.saturacaoAcima94P6==='sim'?'Sim':'Não')}{s.cabeceiraGraus&&' · Cabeceira '+s.cabeceiraGraus+'°'}</>}
         rapido={s.o2Sim&&['Cateter Nasal','MNR','tqt'].includes(s.o2Interface)&&
