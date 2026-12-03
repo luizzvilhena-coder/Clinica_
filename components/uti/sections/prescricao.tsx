@@ -515,17 +515,18 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const [edicaoItem,setEdicaoItem]=useState<{source:string;value:string;sos:boolean;acm:boolean}|null>(null)
   const [pdfEditorAberto,setPdfEditorAberto]=useState(false)
   const [itensPdfDraft,setItensPdfDraft]=useState<string[]>([])
+  const [pdfPendente,setPdfPendente]=useState<NonNullable<LeitoState['prescricaoHistorico']>[number]|null>(null)
   const [detalhesAbertos,setDetalhesAbertos]=useState<Record<string,boolean>>({})
  const salvarPrescricaoDia=async()=>{
   if(!s.nomeCompleto?.trim()){window.alert('Identifique o paciente antes de salvar a prescrição.');return}
   const snapshot={prescManual:[...s.prescManual],prescManualMarcadores:s.prescManualMarcadores,prescManualDetalhes:s.prescManualDetalhes,prescEditados:s.prescEditados,prescEditadosMarcadores:s.prescEditadosMarcadores,prescEditadosDetalhes:s.prescEditadosDetalhes,prescOcultos:s.prescOcultos,atbs:[...(s.atbs||[])],atbSim:s.atbSim,tevSim:s.tevSim,tevTxt:s.tevTxt,lamgSim:s.lamgSim,lamgTxt:s.lamgTxt,dietaVia:s.dietaVia,dietaTipo:s.dietaTipo,dietaVazao:s.dietaVazao,dietaHorario:s.dietaHorario,dietaDrc:s.dietaDrc,dietaDiabetico:s.dietaDiabetico,dietaHipertenso:s.dietaHipertenso,aporteMeta:s.aporteMeta,aporteUnidade:s.aporteUnidade,aporteConcentracao:s.aporteConcentracao,hidroVenosaDoseMl:s.hidroVenosaDoseMl,hidroVenosaIntervaloMin:s.hidroVenosaIntervaloMin,hidroVenosaDoseUnicaMl:s.hidroVenosaDoseUnicaMl,hidroVenosaIntervaloUnicoMin:s.hidroVenosaIntervaloUnicoMin,hidroVia:s.hidroVia,hidroSol:s.hidroSol,hidroVol:s.hidroVol,hidroMlH:s.hidroMlH,hidroDoseMl:s.hidroDoseMl,hidroIntervaloH:s.hidroIntervaloH,hidroOralSol:s.hidroOralSol,hidroOralDoseMl:s.hidroOralDoseMl,hidroOralIntervaloH:s.hidroOralIntervaloH,hidroVenosaSol:s.hidroVenosaSol,hidroVenosaVol:s.hidroVenosaVol,hidroVenosaMlH:s.hidroVenosaMlH}
   const atual={id:crypto.randomUUID(),data:dataPrescricao,profissional:profissional?.trim()||'Profissional não registrado',salvoEm:new Date().toISOString(),turno:plantaoAtual().turno,itens:todosComMarcadores.map(item=>item.texto),antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a})),snapshot}
-  if(!window.confirm('Salvar prescrição de '+dataPrescricao+' para '+s.nomeCompleto+'?'))return
+  if(!window.confirm('Salvar rascunho da prescrição de '+dataPrescricao+' para '+s.nomeCompleto+'?'))return
   setSalvandoPrescricao(true);setAvisoPrescricao('SALVANDO NO BANCO...')
-  update(old=>({...old,prescricaoDataAtualP6:dataPrescricao,prescricaoHistorico:[...(old.prescricaoHistorico||[]),atual].sort((a,b)=>a.data.localeCompare(b.data))}))
-  const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoHistorico?.some(item=>item.id===atual.id&&mesmoConteudo(item,atual))))
+  update(old=>({...old,prescricaoDataAtualP6:dataPrescricao,prescricaoRascunhoP6:atual}))
+  const confirmou=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoRascunhoP6?.id===atual.id&&mesmoConteudo(dados.prescricaoRascunhoP6,atual)))
   setSalvandoPrescricao(false)
-  setAvisoPrescricao(confirmou?'PRESCRIÇÃO SALVA NO BANCO':'PRESCRIÇÃO AINDA NÃO CONFIRMADA NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
+  setAvisoPrescricao(confirmou?'RASCUNHO SALVO. A PRESCRIÇÃO ATUAL É REGISTRADA AO GERAR O PDF':'PRESCRIÇÃO AINDA NÃO CONFIRMADA NO BANCO. CONFIRA A CONEXÃO E TENTE NOVAMENTE.')
  }
  const replicarPrescricao=(ultima:NonNullable<LeitoState['prescricaoHistorico']>[number])=>{
   if(!window.confirm('Replicar a prescrição salva de '+ultima.data+'? Os itens e detalhes atuais serão substituídos.'))return
@@ -606,6 +607,26 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       }
     }
   }
+  const registrarPdfAtual=async(registro:NonNullable<LeitoState['prescricaoHistorico']>[number])=>{
+    if(salvandoPrescricao)return
+    if(!gerarModeloPrescricao(registro.itens,registro.data))return
+    setPdfPendente(null);setPdfEditorAberto(false);setSalvandoPrescricao(true)
+    try{
+      update(old=>({...old,prescricaoDataAtualP6:registro.data,prescricaoHistorico:[...(old.prescricaoHistorico||[]),registro]}))
+      const ok=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoHistorico?.some(r=>r.id===registro.id&&mesmoConteudo(r,registro))))
+      setAvisoPrescricao(ok?'PDF GERADO E PRESCRIÇÃO ATUAL SALVA NO BANCO':'PDF GERADO. A GRAVAÇÃO AINDA NÃO FOI CONFIRMADA NO BANCO.')
+    }catch{setAvisoPrescricao('PDF GERADO. FALHA AO CONFIRMAR A GRAVAÇÃO NO BANCO.')}
+    finally{setSalvandoPrescricao(false)}
+  }
+  const solicitarPdfAtual=()=>{
+    if(salvandoPrescricao)return
+    if(!s.nomeCompleto?.trim()||!dataPrescricao){window.alert('Informe o paciente e a data da prescrição.');return}
+    const snapshot={prescManual:[...s.prescManual],prescManualMarcadores:s.prescManualMarcadores,prescManualDetalhes:s.prescManualDetalhes,prescEditados:s.prescEditados,prescEditadosMarcadores:s.prescEditadosMarcadores,prescEditadosDetalhes:s.prescEditadosDetalhes,prescOcultos:s.prescOcultos,atbs:[...(s.atbs||[])],atbSim:s.atbSim,tevSim:s.tevSim,tevTxt:s.tevTxt,lamgSim:s.lamgSim,lamgTxt:s.lamgTxt,dietaVia:s.dietaVia,dietaTipo:s.dietaTipo,dietaVazao:s.dietaVazao,dietaHorario:s.dietaHorario,dietaDrc:s.dietaDrc,dietaDiabetico:s.dietaDiabetico,dietaHipertenso:s.dietaHipertenso,aporteMeta:s.aporteMeta,aporteUnidade:s.aporteUnidade,aporteConcentracao:s.aporteConcentracao,hidroVenosaDoseMl:s.hidroVenosaDoseMl,hidroVenosaIntervaloMin:s.hidroVenosaIntervaloMin,hidroVenosaDoseUnicaMl:s.hidroVenosaDoseUnicaMl,hidroVenosaIntervaloUnicoMin:s.hidroVenosaIntervaloUnicoMin,hidroVia:s.hidroVia,hidroSol:s.hidroSol,hidroVol:s.hidroVol,hidroMlH:s.hidroMlH,hidroDoseMl:s.hidroDoseMl,hidroIntervaloH:s.hidroIntervaloH,hidroOralSol:s.hidroOralSol,hidroOralDoseMl:s.hidroOralDoseMl,hidroOralIntervaloH:s.hidroOralIntervaloH,hidroVenosaSol:s.hidroVenosaSol,hidroVenosaVol:s.hidroVenosaVol,hidroVenosaMlH:s.hidroVenosaMlH}
+    const registro={id:crypto.randomUUID(),data:dataPrescricao,salvoEm:new Date().toISOString(),profissional:profissional?.trim()||'Profissional não registrado',turno:plantaoAtual().turno,itens:ordenarItensPrescricaoPdf(itensPdfDraft.map(x=>x.trim()).filter(Boolean)),antibioticos:(s.atbs||[]).filter(a=>a.nome.trim()).map(a=>({...a})),snapshot}
+    if(!registro.itens.length)return
+    if((s.prescricaoHistorico||[]).some(r=>r.data===dataPrescricao)){setPdfPendente(JSON.parse(JSON.stringify(registro)));return}
+    void registrarPdfAtual(registro)
+  }
   const medicamentosAtivos=[...autoComHidratacao,...manuais].filter(Boolean)
   const atualizarMarcadorManual=(index:number,tipo:'sos'|'acm',checked:boolean)=>update(old=>{
     const chave=String(index),marcadores={...(old.prescManualMarcadores||{})},flags={...(marcadores[chave]||{}),[tipo]:checked}
@@ -668,7 +689,18 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const salvarAcrescimos=async(gerarPdf=false)=>{
     const linhas=itensAcrescimo.map((item,index)=>item.trim()?formatarLinhaPrescricaoPdf(linhaAcrescimoP6(item,index,registroAcrescimo)):'').filter(Boolean)
     if(salvandoAcrescimo||!dataAcrescimo||!linhas.length)return
-    if(gerarPdf&&!gerarModeloPrescricao(linhas,dataAcrescimo))return
+    if(!gerarPdf){
+      setSalvandoAcrescimo(true)
+      try{
+        const rascunho=JSON.parse(JSON.stringify(registroAcrescimo)) as AcrescimoPrescricaoP6
+        update(old=>editarAcrescimoP6(old,dataAcrescimo,()=>rascunho))
+        const ok=await confirmarSalvamento?.(dados=>Boolean(dados.prescricaoAcrescimos?.some(r=>r.data===dataAcrescimo&&mesmoConteudo(r,rascunho))))
+        setAvisoAcrescimo(ok?'RASCUNHO SALVO. O HISTÓRICO É REGISTRADO AO GERAR O PDF.':'RASCUNHO MANTIDO; SALVAMENTO AINDA NÃO CONFIRMADO.')
+      }catch{setAvisoAcrescimo('FALHA AO CONFIRMAR O RASCUNHO. OS ITENS FORAM MANTIDOS.')}
+      finally{setSalvandoAcrescimo(false)}
+      return
+    }
+    if(!gerarModeloPrescricao(linhas,dataAcrescimo))return
     const snapshot=JSON.parse(JSON.stringify(registroAcrescimo)) as AcrescimoPrescricaoP6
     const registro={id:crypto.randomUUID(),data:dataAcrescimo,geradoEm:new Date().toISOString(),itens:linhas,snapshot,turno:plantaoAtual().turno,profissional:profissional?.trim()||'Profissional não registrado'}
     setSalvandoAcrescimo(true);setAvisoAcrescimo('SALVANDO ACRÉSCIMOS...')
@@ -728,14 +760,14 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
 
               </li>
   }
-  const historicoPorData=(somentePrescricoes=false)=><HistoricoPrescricaoPorDataP6 somentePrescricoes={somentePrescricoes} s={s} onReplicar={replicarPrescricao} onAdicionarAcrescimos={data=>{setAbaPrescricao('atual');abrirAcrescimosDoDia(data)}} onPdfAcrescimo={registro=>gerarModeloPrescricao(registro.itens,registro.data)} onExcluirPrescricao={registro=>{
+  const historicoPorData=(somentePrescricoes=false,somenteAcrescimos=false)=><HistoricoPrescricaoPorDataP6 somenteAcrescimos={somenteAcrescimos} somentePrescricoes={somentePrescricoes} s={s} onReplicar={replicarPrescricao} onAdicionarAcrescimos={data=>{setAbaPrescricao('atual');abrirAcrescimosDoDia(data)}} onPdfAcrescimo={registro=>gerarModeloPrescricao(registro.itens,registro.data)} onExcluirPrescricao={registro=>{
     if(!window.confirm('Apagar a prescrição salva de '+registro.data+'?'))return
     update(st=>({...st,prescricaoHistorico:(st.prescricaoHistorico||[]).filter(item=>(item.id||item.salvoEm||item.data)!==(registro.id||registro.salvoEm||registro.data))}))
   }}/>
   if(abaPrescricao==='acrescimos')return <Section index={4} title="Prescrição Médica"><div className="mb-2 grid grid-cols-2 gap-1 rounded-md border p-1"><button type="button" className="rounded border px-3 py-2 text-sm font-semibold" onClick={()=>setAbaPrescricao('atual')}>Prescrição atual</button><span className="rounded bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground">Acréscimos</span></div><div className="space-y-3 rounded-md border border-primary/30 p-3"><div><h3 className="text-base font-bold">Acréscimos de medicações</h3><p className="mt-1 text-xs text-muted-foreground">Inclua aqui apenas as medicações acrescentadas para a data selecionada. As alterações ficam vinculadas ao leito e são salvas com os dados do prontuário.</p></div><ol className="space-y-0.5 text-[11px]">{itensAcrescimo.map((item,index)=><ItemAcrescimoPrescricaoP6 key={dataAcrescimo+':'+versaoItensAcrescimo+':'+index} texto={item} index={index} detalhe={registroAcrescimo.detalhes?.[String(index)]||{}} flags={registroAcrescimo.marcadores?.[String(index)]} onTexto={(texto,apresentacao)=>textoAcrescimo(index,texto,apresentacao)} onDetalhe={(campo,valor)=>detalheAcrescimo(index,{[campo]:valor,...(campo==='apresentacao'?{unidade:unidadeApresentacao(valor)}:{})})} onFlags={(tipo,valor)=>marcadorAcrescimo(index,tipo,valor)} onRemover={()=>{update(old=>removerAcrescimoP6(old,dataAcrescimo,index));setVersaoItensAcrescimo(v=>v+1)}} premium={premium&&!(Number(s.idade)>0&&Number(s.idade)<18)} setor={setor} nomes={nomesIndicacoes} onReferencia={ref=>detalheAcrescimo(index,{...ref,dose:'',textoOriginal:undefined,revisaoImportacao:undefined})}/>)}</ol><div className="p6-acrescimos-adicionar grid grid-cols-2 items-end gap-2"><label style={{marginLeft:0,marginRight:0}} className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Data do acréscimo<input aria-label="Data do acréscimo" type="date" value={dataAcrescimo} onChange={e=>setDataAcrescimo(e.target.value)} className="h-10 w-full min-w-0 rounded border bg-background px-2 text-sm font-normal"/></label><button type="button" className="ml-auto min-h-12 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>atualizarItensAcrescimo([...itensAcrescimo,''])}>+ Adicionar medicação</button></div><div className="p6-acrescimos-documentos flex flex-wrap items-stretch justify-end gap-2 border-t pt-3">
 <button type="button" className="rounded border border-primary px-4 py-2 text-sm font-semibold text-primary disabled:opacity-50" disabled={salvandoAcrescimo||!dataAcrescimo||!itensAcrescimo.some(item=>item.trim())} onClick={()=>void gerarAcrescimo()}>Gerar PDF do acréscimo</button>
 <button type="button" disabled={salvandoAcrescimo||!dataAcrescimo||!itensAcrescimo.some(item=>item.trim())} className="rounded bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarAcrescimos()}>{salvandoAcrescimo?'Salvando…':'Salvar acréscimos'}</button>
-{avisoAcrescimo&&<span role="status" className="w-full text-xs font-semibold">{avisoAcrescimo}</span>}</div></div>{historicoPorData()}</Section>
+{avisoAcrescimo&&<span role="status" className="w-full text-xs font-semibold">{avisoAcrescimo}</span>}</div></div>{historicoPorData(false,true)}</Section>
 
   return (
     <Section index={4} title="Prescrição Médica"><div className="mb-2 grid grid-cols-2 gap-1 rounded-md border p-1"><span className="rounded bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground">Prescrição atual</span><button type="button" className="rounded border px-3 py-2 text-sm font-semibold" onClick={()=>{setDataAcrescimo(hoje);setAbaPrescricao('acrescimos')}}>Acréscimos</button></div>{pares.length>0&&<div className="mb-2 rounded border p-2 text-xs"><strong>Conferir itens repetidos entre tópicos</strong>{pares.map(p=><div key={p.i+'-'+p.j} className="my-2 rounded border p-2"><p>Tópico: {p.a}</p><p>Prescrição: {p.m}</p><div className="flex flex-wrap gap-2">{(['topico','prescricao','ambos'] as const).map(op=><button type="button" key={op} className={'rounded border px-2 py-1 '+(escolhas[p.i+'-'+p.j]===op?'bg-primary text-primary-foreground':'')} onClick={()=>set({prescEscolhas:{...escolhas,[p.i+'-'+p.j]:op}})}>{op==='ambos'?'Manter os dois':op==='topico'?'Exibir tópico':'Exibir prescrição'}</button>)}</div><p className="text-[10px]">A seleção controla o resumo. Revise os campos de origem antes de alterá-los.</p></div>)}</div>}
@@ -766,7 +798,8 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       </div>
       {!evolucaoAberta&&historicoPorData()}
       {evolucaoAberta&&<section id={evolucaoId} className="space-y-2 rounded border border-primary p-3" aria-label="Últimas prescrições salvas"><div className="flex justify-end"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setEvolucaoAberta(false)}>Fechar prescrições</button></div>{historicoPorData(true)}</section>}
-      {pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-prescricao-pdf-titulo" onClick={()=>setPdfEditorAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfEditorAberto(false)}}}><div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[92vh] w-full max-w-3xl flex-col rounded-lg bg-background p-4 shadow-xl"><div className="p6-clinical-dialog-title mb-3 flex items-center justify-between gap-2"><h3 id="p6-prescricao-pdf-titulo" className="text-base font-bold">REVISAR PRESCRIÇÃO — PDF</h3><button type="button" aria-label="Fechar editor" className="rounded border px-3 py-1" onClick={()=>setPdfEditorAberto(false)}>×</button></div><p className="mb-2 text-xs text-muted-foreground">Edite o conteúdo antes de salvar. Itens SOS vão para o fim do PDF.</p><textarea aria-label="Conteúdo editável do PDF da prescrição" rows={Math.min(18,Math.max(8,itensPdfDraft.length+2))} value={itensPdfDraft.join('\n')} onChange={e=>setItensPdfDraft(e.target.value.split(/\r?\n/))} className="min-h-52 w-full flex-1 resize-y rounded-md border bg-background p-3 text-sm"/><div className="p6-clinical-dialog-actions mt-3 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>{if(gerarModeloPrescricao(ordenarItensPrescricaoPdf(itensPdfDraft.map(x=>x.trim()).filter(Boolean))))setPdfEditorAberto(false)}}>Salvar e gerar PDF</button></div></div></div>}
+      {pdfPendente&&<div className="p6-clinical-dialog fixed inset-0 z-[14000] flex items-center justify-center bg-black/40 p-3" role="alertdialog" aria-modal="true" aria-labelledby="p6-substituir-prescricao" onKeyDown={e=>{if(e.key==='Escape'&&!salvandoPrescricao)setPdfPendente(null)}}><div className="w-full max-w-sm space-y-3 rounded-lg border bg-background p-4 shadow-xl"><strong id="p6-substituir-prescricao" className="block text-sm">Substituir a prescrição anterior?</strong><p className="text-sm">Já existe uma prescrição de {pdfPendente.data.split('-').reverse().join('/')}. Deseja gerar este PDF e registrá-lo como a prescrição atual desta data?</p><div className="flex justify-end gap-2"><button type="button" disabled={salvandoPrescricao} className="rounded border px-4 py-2 text-sm" onClick={()=>setPdfPendente(null)}>Não</button><button type="button" disabled={salvandoPrescricao} className="rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>void registrarPdfAtual(pdfPendente)}>Sim</button></div></div></div>}
+      {pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-prescricao-pdf-titulo" onClick={()=>setPdfEditorAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfEditorAberto(false)}}}><div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[92vh] w-full max-w-3xl flex-col rounded-lg bg-background p-4 shadow-xl"><div className="p6-clinical-dialog-title mb-3 flex items-center justify-between gap-2"><h3 id="p6-prescricao-pdf-titulo" className="text-base font-bold">REVISAR PRESCRIÇÃO — PDF</h3><button type="button" aria-label="Fechar editor" className="rounded border px-3 py-1" onClick={()=>setPdfEditorAberto(false)}>×</button></div><p className="mb-2 text-xs text-muted-foreground">Edite o conteúdo antes de salvar. Itens SOS vão para o fim do PDF.</p><textarea aria-label="Conteúdo editável do PDF da prescrição" rows={Math.min(18,Math.max(8,itensPdfDraft.length+2))} value={itensPdfDraft.join('\n')} onChange={e=>setItensPdfDraft(e.target.value.split(/\r?\n/))} className="min-h-52 w-full flex-1 resize-y rounded-md border bg-background p-3 text-sm"/><div className="p6-clinical-dialog-actions mt-3 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" disabled={salvandoPrescricao} onClick={solicitarPdfAtual}>Salvar e gerar PDF</button></div></div></div>}
       {verificacaoAberta&&<section aria-label="Verificação de alergias e interações" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-50/70 p-2 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
         <div className="mt-2 space-y-2 border-t border-amber-700/20 pt-2">
         {s.alergias.trim()?<p><b>Alergias registradas:</b> {s.alergias}</p>:<p className="font-semibold">Alergias não registradas. Confirme com paciente/família e complete Identificação antes de prescrever.</p>}
@@ -781,5 +814,6 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     </Section>
   )
 }
+
 
 

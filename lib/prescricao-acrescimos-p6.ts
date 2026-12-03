@@ -49,7 +49,6 @@ export function acrescimosDoDiaP6(s: LeitoState, data: string): ItemAcrescimoDoD
     if (r.snapshot) incluirRegistro(r.snapshot)
     else r.itens.forEach(texto => incluir(texto))
   }
-  for (const r of s.prescricaoAcrescimos || []) if (r.data === data) incluirRegistro(r)
   return [...itens.values()]
 }
 
@@ -68,3 +67,4 @@ export function adicionarAcrescimosNaPrescricaoP6(s: LeitoState, itens: readonly
   if (!prescManual.some(item => !item.trim())) prescManual.push('')
   return { ...s, prescManual, prescManualDetalhes: detalhes, prescManualMarcadores: marcadores }
 }
+

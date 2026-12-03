@@ -419,6 +419,7 @@ export type LeitoState = {
   prescricaoAcrescimosHistorico?: Array<{id:string;data:string;geradoEm:string;itens:string[];turno?:string;profissional?:string;snapshot?:NonNullable<LeitoState['prescricaoAcrescimos']>[number]}>
   /** Data selecionada na prescrição atual, visível também no atalho Resumo dos Leitos. */
   prescricaoDataAtualP6?: string
+  prescricaoRascunhoP6?: NonNullable<LeitoState['prescricaoHistorico']>[number]
   prescricaoHistorico?: {id?:string; data:string; profissional?:string; salvoEm?:string; turno?:string; itens:string[]; antibioticos:Atb[]; snapshot?: Partial<LeitoState>}[]
   prescManual: string[]
   pendencias: Record<string, boolean>
@@ -1228,6 +1229,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 

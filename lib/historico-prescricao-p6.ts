@@ -5,8 +5,7 @@ export function datasHistoricoPrescricaoP6(s:LeitoState){
 }
 export function ultimaDataAcrescimosP6(s:LeitoState){
  const salvos=(s.prescricaoAcrescimosHistorico||[]).filter(r=>r.itens.some(item=>item.trim()))
- const registros=salvos.length?salvos:(s.prescricaoAcrescimos||[]).filter(r=>r.itens.some(item=>item.trim()))
- return [...new Set(registros.map(r=>r.data).filter(Boolean))].sort().at(-1)||''
+ return [...new Set(salvos.map(r=>r.data).filter(Boolean))].sort().at(-1)||''
 }
 export function historicoPrescricaoDaDataP6(s:LeitoState,data:string){
  const ultimas=<T extends {profissional?:string}>(registros:T[])=>{
@@ -15,7 +14,8 @@ export function historicoPrescricaoDaDataP6(s:LeitoState,data:string){
  }
  return {
   prescricoes:ultimas((s.prescricaoHistorico||[]).filter(r=>r.data===data).slice().sort((a,b)=>(b.salvoEm||b.data).localeCompare(a.salvoEm||a.data))),
-  acrescimos:ultimas((s.prescricaoAcrescimosHistorico||[]).filter(r=>r.data===data).slice().sort((a,b)=>b.geradoEm.localeCompare(a.geradoEm))),
+  acrescimos:(s.prescricaoAcrescimosHistorico||[]).filter(r=>r.data===data).slice().sort((a,b)=>b.geradoEm.localeCompare(a.geradoEm)),
  }
 }
+
 
