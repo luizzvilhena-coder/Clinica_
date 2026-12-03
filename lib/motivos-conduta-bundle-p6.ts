@@ -6,7 +6,7 @@ import {totalOutrasCalorias} from './outras-calorias'
 import {avaliarRiscoLamg,CAPRINI,PADUA,revisarLamg,revisarTev} from './revisao-profilaxias'
 export const OPCOES_MOTIVO_BUNDLE:Record<string,string[]>={
  '6':['Boa tolerância à dieta atual','Oferta abaixo da meta nutricional','Retorno após resolução do impedimento à alimentação','Intolerância / vômitos','Jejum para procedimento com retorno programado'],
- 'bundle-hidratacao':['Perfusão adequada e oferta hídrica compatível com a meta','Perdas adicionais quantificadas','Sinais de congestão / sobrecarga hídrica','Restrição hídrica prescrita','Hipoperfusão com responsividade documentada','Necessidade de esclarecer responsividade a fluidos','Pós-operatório com retenção / redistribuição'],
+ 'bundle-hidratacao':['Perfusão adequada e oferta hídrica compatível com a meta','Perdas adicionais quantificadas','Sinais de congestão / sobrecarga hídrica','Restrição hídrica prescrita','Hipoperfusão com responsividade documentada','Necessidade de esclarecer responsividade a fluidos','Pós-operatório com retenção / redistribuição','Piora renal com evidências de déficit de volume / oferta insuficiente','Reavaliação da oferta e meta por piora renal'],
  'bundle-dor':['Conforto e adaptação à ventilação mecânica','Agitação com risco ao paciente','Procedimento em curso','Meta de sedação atingida','Preparação para despertar / desmame ventilatório','Ausência de indicação atual de sedação'],
  'bundle-delirium':['Prevenção de delirium','CAM-ICU positivo para delirium','Agitação com risco ao paciente','Preservação do ciclo sono-vigília'],
  'bundle-mobilizacao':['Estabilidade clínica e segurança para mobilização','Progressão funcional conforme tolerância','Instabilidade hemodinâmica','Instabilidade respiratória','Restrição de procedimento / pós-operatório'],
@@ -47,3 +47,4 @@ export function motivosProfilaxiaBundleP6(tipo:'tev'|'lamg',d:Record<string,stri
  else if(d.lamgRevisada==='sim'&&revisarLamg(d).titulo.startsWith('Sem indicação'))xs.push('Ausência de fatores de risco após revisão completa e sem outra indicação')
  return [...new Set(xs)]
 }
+

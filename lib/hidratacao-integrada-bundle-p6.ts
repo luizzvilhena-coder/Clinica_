@@ -1,3 +1,4 @@
+import {revisarRimHidratacaoP6} from './revisao-renal-hidratacao-p6'
 import {resumoPlanejamentoHidricoP6} from './planejamento-hidrico-p6'
 import {prescricaoVisualAtual,type LeitoState} from './uti'
 import {dadosFluidosComProntuario,dadosParaCalculoFluidos,aplicarPerdasInsensiveis,calcularRevisaoFluidos,laboratorioFluidos,estimarPerdasInsensiveis,statusUrgenciaTrs} from './revisao-fluidos'
@@ -48,21 +49,24 @@ export function avaliarHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,st
  const tetoEv=limitePeriodo!==null&&valido(outros)?Math.max(0,limitePeriodo-outros!)/horas:null
  const excede=prescricao.volume24h!==null&&prescricao.limite24h!==null&&prescricao.volume24h>prescricao.limite24h
  let sugestao={acao:'Programo reavaliação hídrica',motivo:'Completar avaliação de perfusão, congestão e perdas antes de definir a intervenção',texto:'Conferir perfusão e congestão; creatinina e balanço isolados não definem soro ou diurético.'}
+ const renal=revisarRimHidratacaoP6(s,d,hoje)
  const adequado=d.fluidosPerfusao==='Adequada',congesto=d.fluidosCongestao==='Sinais de congestão',semCongestao=d.fluidosCongestao==='Sem sinais identificados',estavel=d.fluidosFase==='Estabilizado / sem necessidade de expansão'
  if(statusUrgenciaTrs(d)==='Sim')sugestao={acao:'Solicito avaliação da nefrologia / TRS',motivo:'Critério de urgência dialítica assinalado',texto:'Discussão imediata de suporte renal conforme complicação e resposta ao tratamento.'}
  else if(d.fluidosPerfusao==='Comprometida')sugestao={acao:'Realizo teste de responsividade',motivo:congesto?'Hipoperfusão com congestão; necessidade de avaliação hemodinâmica individual':'Hipoperfusão; necessidade de esclarecer responsividade e tolerância a fluidos',texto:congesto?'Avaliação hemodinâmica imediata; não indicar expansão ou diurético automaticamente.':'Considerar teste dinâmico com avaliação de débito / volume sistólico e tolerância, antes de decidir por expansão.'}
  else if(congesto&&adequado&&estavel)sugestao={acao:d.fluidosRenal==='Terapia renal substitutiva'?'Solicito avaliação da nefrologia / TRS':'Administro diurético',motivo:'Congestão com perfusão adequada e estabilidade hemodinâmica',texto:'Considerar redução de aportes dispensáveis e remoção de fluidos após avaliação renal, eletrólitos e resposta prévia; individualizar a dose.'}
+ else if(renal.reavaliar)sugestao={acao:renal.acao,motivo:renal.titulo,texto:renal.texto+' '+renal.meta}
  else if(excede&&adequado&&semCongestao)sugestao={acao:'Reduzo a hidratação venosa',motivo:'Aporte EV prescrito de '+fmt(prescricao.volume24h!)+' mL/24h acima da restrição de '+fmt(prescricao.limite24h!)+' mL/24h',texto:'Conferir todos os aportes e a vigência do limite hídrico antes de ajustar a vazão.'}
  else if(adequado&&semCongestao&&estavel)sugestao={acao:prescricao.restricao?'Mantenho a restrição hídrica':prescricao.ev.length?'Mantenho a hidratação atual':'Mantenho acompanhamento do balanço',motivo:lab.alertaRenal?'Perfusão adequada sem congestão; piora renal requer reavaliação individual':'Perfusão adequada e sem congestão identificada',texto:lab.alertaRenal?'Rever tendência renal, medicamentos, perdas e metas; não aumentar volume apenas pela elevação de creatinina.':'Rever a oferta total e as perdas quantificadas. Febre e pós-operatório exigem individualização, sem reposição fixa automática.'}
  if(d.fluidosPosOperatorio==='sim')sugestao.texto+=' Considerar retenção / redistribuição do pós-operatório e perdas por drenos.'
- return {prescricao,d,calculo,lab,balanco,balancoInformado:informado,divergenciaBalanco:informado!==null&&calculo.balanco!==null&&Math.abs(informado-calculo.balanco)>1,balancoAjustado,pi,tetoEv,excede,sugestao}
+ return {prescricao,d,calculo,lab,balanco,balancoInformado:informado,divergenciaBalanco:informado!==null&&calculo.balanco!==null&&Math.abs(informado-calculo.balanco)>1,balancoAjustado,pi,tetoEv,excede,sugestao,renal}
 }
 export function validarCondutaHidricaP6(d:Record<string,string>,acao:string){
  const faltam:string[]=[]
  if(/Aumento|Reduzo|Ajusto a hidratação/.test(acao)&&!valido(numeroHidratacaoP6(d.fluidosNovaVazao)))faltam.push('nova vazão em mL/h')
  if(acao==='Administro diurético'&&!(d.fluidosDiureticoNome?.trim()&&d.fluidosDiureticoDose?.trim()&&d.fluidosDiureticoVia?.trim()))faltam.push('diurético, dose e via definidos')
+ if(acao==='Ajusto a oferta hídrica oral / enteral'&&!(numeroHidratacaoP6(d.fluidosReposicao)!>0))faltam.push('volume adicional oral / enteral em mL')
  if(acao==='Realizo teste de responsividade'&&!d.fluidosTeste?.trim())faltam.push('teste utilizado')
- if(/Aumento|Reduzo|Ajusto a hidratação|diurético|teste de|reposição|Suspendo/.test(acao)&&!['Planejada','Realizada','Não realizada'].includes(d.fluidosEstadoConduta))faltam.push('situação da intervenção')
+ if(/Aumento|Reduzo|Ajusto a hidratação|oferta hídrica|diurético|teste de|reposição|Suspendo/.test(acao)&&!['Planejada','Realizada','Não realizada'].includes(d.fluidosEstadoConduta))faltam.push('situação da intervenção')
  if(d.fluidosEstadoConduta==='Não realizada'&&!d.fluidosImpedimento?.trim())faltam.push('motivo de não realização')
  const antes=numeroHidratacaoP6(d.fluidosVazaoAntes),depois=numeroHidratacaoP6(d.fluidosNovaVazao)
  if(antes!==null&&depois!==null&&(/Aumento/.test(acao)&&depois<=antes||/Reduzo/.test(acao)&&depois>=antes))faltam.push('nova vazão compatível com o aumento ou redução selecionado')
@@ -78,6 +82,7 @@ export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,str
   const antes=numeroHidratacaoP6(dados.fluidosVazaoAntes)??r.prescricao.vazao,nova=numeroHidratacaoP6(dados.fluidosNovaVazao),estado=dados.fluidosEstadoConduta
   let intervencao=acao
   if(/Aumento|Reduzo|Ajusto a hidratação/.test(acao))intervencao='Hidratação venosa '+(/Aumento/.test(acao)?'aumentada':/Reduzo/.test(acao)?'reduzida':'ajustada')+(antes!==null?' de '+fmt(antes):'')+' para '+fmt(nova!)+' mL/h'
+  if(acao==='Ajusto a oferta hídrica oral / enteral')intervencao='Reposição adicional oral / enteral de '+dados.fluidosReposicao+' mL'
   if(acao==='Administro diurético')intervencao='Administrado '+dados.fluidosDiureticoNome+' '+dados.fluidosDiureticoDose+' '+dados.fluidosDiureticoVia
   if(acao==='Realizo teste de responsividade')intervencao='Teste de responsividade realizado: '+dados.fluidosTeste
   if(acao==='Suspendo a hidratação venosa')intervencao='Hidratação venosa suspensa'
@@ -99,6 +104,12 @@ export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,str
  if(d.fluidosPosOperatorio==='sim')linhas.push('Pós-operatório: considerar retenção / redistribuição e perdas por drenos')
  if(d.fluidosReavaliar)linhas.push('Reavaliação: '+d.fluidosReavaliar)
  linhas.push(...resumoPlanejamentoHidricoP6(d,s.peso))
+ if(r.renal.reavaliar)linhas.push('Revisão renal e hídrica: '+r.renal.titulo+'. '+r.renal.texto+' '+r.renal.meta)
+ if(d.fluidosOfertaInsuficiente)linhas.push('Oferta insuficiente avaliada: '+d.fluidosOfertaInsuficiente)
+ if(d.fluidosDeficitVolume)linhas.push('Déficit de volume: '+d.fluidosDeficitVolume)
+ if(d.fluidosCausaRenal)linhas.push('Investigação da piora renal: '+d.fluidosCausaRenal)
+ if(d.fluidosEvidenciasDeficit)linhas.push('Evidências de déficit: '+d.fluidosEvidenciasDeficit)
+ if(d.fluidosRespostaRenal)linhas.push('Resposta após ajuste hídrico: '+d.fluidosRespostaRenal)
  if(d.fluidosPlano)linhas.push('Plano de fluidos: '+d.fluidosPlano)
  return linhas
 }
