@@ -1,5 +1,6 @@
 'use client'
 import {nomeAssinaturaDocumento} from './profissional-cliente'
+import {downloadEvolucaoEditavelPdf} from './pdf-evolucao-editavel'
 
 const latin=(s:string)=>String(s||'').replace(/[–—]/g,'-').replace(/[•·]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,' ').replace(/\s{2,}/g,' ').trim()
 const abrirPdfNovaAba=(url:string)=>{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';document.body.appendChild(link);link.click();link.remove()}
@@ -233,89 +234,9 @@ function downloadCanvasPagesPdf(filename:string,canvases:HTMLCanvasElement[],pag
  abrirPdfNovaAba(url);setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
-/** Evolução em páginas A4 com fonte legível e texto salvo preservado. */
+/** Evolução normal e editável compartilham o mesmo modelo compacto de até duas folhas. */
 export function downloadEvolucaoModeloPdf(filename:string, patient:{nomeCompleto?:string;idade?:number|string;prontuario?:string;sexo?:string;peso?:number|string;admissaoHospital?:string;admissaoSetor?:string;diag?:string;hospital?:string;profissional?:string}, numero:number, data:string, setor:string, sections:{heading:string;lines:string[]}[]){
- const W=595,H=842,scale=3,margin=38,contentBottom=744
- const canvases:HTMLCanvasElement[]=[]
- let canvas:HTMLCanvasElement,ctx!:CanvasRenderingContext2D,y=156
- const font=(bold:boolean,size:number)=>(bold?'700 ':'400 ')+size+'px Arial, sans-serif'
- const wrap=(value:string,width:number,size:number,bold=false)=>{
-  ctx.font=font(bold,size)
-  const lines:string[]=[];let line=''
-  for(const word of value.split(/\s+/).filter(Boolean)){
-   if(ctx.measureText(word).width>width){
-    if(line){lines.push(line);line=''}
-    let part=''
-    for(const char of word){
-     if(part&&ctx.measureText(part+char).width>width){lines.push(part);part=char}else part+=char
-    }
-    line=part
-   }else{
-    const next=line?line+' '+word:word
-    if(line&&ctx.measureText(next).width>width){lines.push(line);line=word}else line=next
-   }
-  }
-  if(line)lines.push(line)
-  return lines
- }
- const fit=(value:string,width:number,initial:number)=>{
-  let size=initial
-  while(size>9&&ctx.measureText(value).width>width){size-=.3;ctx.font=font(true,size)}
-  return size
- }
- const startPage=()=>{
-  canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale
-  const context=canvas.getContext('2d');if(!context)throw Error('Canvas indisponível')
-  ctx=context;ctx.scale(scale,scale)
-  ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,W,H)
-  ctx.fillStyle='#08645d';ctx.fillRect(margin,25,W-margin*2,55)
-  const hospital=(String(patient.hospital||'HOSPITAL').trim()||'HOSPITAL').toLocaleUpperCase('pt-BR')
-  ctx.fillStyle='#fff';ctx.font=font(true,11);const size=fit(hospital,285,11);ctx.font=font(true,size);ctx.fillText(hospital,margin+12,48)
-  ctx.textAlign='right';ctx.font=font(true,13);ctx.fillText('EVOLUÇÃO MÉDICA',W-margin-12,47)
-  ctx.font=font(false,8);ctx.fillText(formatPdfDate(data)+'  |  '+(setor||'UTI').toLocaleUpperCase('pt-BR'),W-margin-12,64);ctx.textAlign='left'
-  ctx.fillStyle='#17312e';ctx.font=font(true,13)
-  const nome=(String(patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO')).toLocaleUpperCase('pt-BR')
-  ctx.font=font(true,fit(nome,W-margin*2-110,13));ctx.fillText(nome,margin,103)
-  ctx.textAlign='right';ctx.font=font(true,10);ctx.fillText('LEITO '+String(numero).padStart(2,'0'),W-margin,103);ctx.textAlign='left'
-  const identificacao=[patient.idade?String(patient.idade)+' ANOS':'',patient.prontuario?'PRONTUÁRIO '+patient.prontuario:'',patient.sexo?'SEXO '+patient.sexo:'',patient.admissaoHospital?'DIH '+formatPdfDate(patient.admissaoHospital):''].filter(Boolean).join('   |   ')
-  ctx.fillStyle='#526965';ctx.font=font(false,8.6);ctx.fillText(identificacao,margin,121)
-  ctx.strokeStyle='#91aaa5';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(margin,136);ctx.lineTo(W-margin,136);ctx.stroke()
-  y=157
- }
- const finishPage=()=>{
-  ctx.strokeStyle='#91aaa5';ctx.beginPath();ctx.moveTo(margin,760);ctx.lineTo(W-margin,760);ctx.stroke()
-  const medico=cleanDoctorName(patient.profissional)
-  ctx.fillStyle='#17312e';ctx.font=font(true,8.5);ctx.fillText('CARIMBO / ASSINATURA MÉDICA',margin,779)
-  ctx.font=font(true,10.5);ctx.fillText(medico||'MÉDICO RESPONSÁVEL',margin,801,W-margin*2-190)
-  ctx.strokeStyle='#738d88';ctx.strokeRect(W-220,773,181,37)
-  ctx.fillStyle='#526965';ctx.font=font(false,7.5);ctx.fillText('ÁREA PARA CARIMBO',W-213,825)
-  ctx.textAlign='right';ctx.fillText('PÁGINA '+String(canvases.length+1),W-margin,825);ctx.textAlign='left'
-  canvases.push(canvas)
- }
- const ensure=(height:number)=>{if(y+height>contentBottom){finishPage();startPage()}}
- startPage()
- for(const section of sections){
-  const heading=String(section.heading||'').trim()
-  if(heading){
-   ensure(30);ctx.fillStyle='#08645d';ctx.font=font(true,10.5)
-   ctx.fillText(heading.toLocaleUpperCase('pt-BR'),margin,y);y+=21
-  }
-  for(const raw of section.lines){
-   const value=String(raw||'').trim()
-   if(!value){ensure(8);y+=8;continue}
-   const isHeading=value.length<=64&&!/^[-•]/.test(value)&&value===value.toLocaleUpperCase('pt-BR')&&/^[\p{L}0-9\s:/—-]+$/u.test(value)&&!/[.;]$/.test(value)
-   const size=isHeading?10.2:9.7,lineHeight=isHeading?16:13.7
-   const lines=wrap(value,W-margin*2-(isHeading?0:7),size,isHeading)
-   if(isHeading)ensure(28)
-   for(const line of lines){
-    ensure(lineHeight);ctx.fillStyle=isHeading?'#173c38':'#223330';ctx.font=font(isHeading,size)
-    ctx.fillText(line,margin+(isHeading?0:7),y);y+=lineHeight
-   }
-   if(isHeading)y+=2
-  }
- }
- finishPage()
- downloadCanvasPagesPdf(filename,canvases,W,H)
+ return downloadEvolucaoEditavelPdf(filename,{nome:patient.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',idade:patient.idade,prontuario:patient.prontuario||'',sexo:patient.sexo,admissaoHospital:patient.admissaoHospital,hospital:patient.hospital||'',profissional:patient.profissional||'',leito:numero,data,setor,texto:sections.flatMap(section=>[...(section.heading?[section.heading]:[]),...section.lines]).join('\n')},false)
 }
 
 /** Gera o receituário preenchido no modelo visual do P6 (A4 paisagem). */
@@ -578,4 +499,5 @@ export async function downloadModeloOficialPng(
   const a=document.createElement('a');a.href=url;a.download=filename.endsWith('.png')?filename:filename+'.png'
   document.body.appendChild(a);a.click();a.remove()
 }
+
 

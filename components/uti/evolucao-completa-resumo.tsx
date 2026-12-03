@@ -530,9 +530,9 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    setPdfCarregando(true)
    try{
      const data=plantaoAtual().data
-     await downloadEvolucaoEditavelPdf('evolucao-editavel-leito-'+String(numero).padStart(2,'0')+'-'+data+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numero,data,hospital:hospital||setor,profissional,prontuario:s.prontuario||'',texto:pdfDraft})
-     setAviso('PDF editável gerado. Alterações no PDF não mudam o prontuário.');setPdfAberto(false)
-   }catch(error){console.error('Falha ao gerar PDF editável',error);setAviso('Não foi possível gerar o PDF editável.')}
+     await downloadEvolucaoEditavelPdf('evolucao-leito-'+String(numero).padStart(2,'0')+'-'+data+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numero,data,hospital:hospital||setor,profissional,prontuario:s.prontuario||'',texto:pdfDraft,idade:s.idade,sexo:s.sexo,admissaoHospital:s.admissaoHospital,setor})
+     setAviso('PDF aberto no navegador. Alterações no PDF não mudam o prontuário.');setPdfAberto(false)
+   }catch(error){console.error('Falha ao gerar PDF editável',error);setAviso('Não foi possível gerar o PDF.')}
    finally{setPdfCarregando(false)}
  }
  const salvarDiscussao=(resposta:string):Promise<boolean>=>new Promise(resolve=>{
@@ -582,7 +582,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar nova evolução</button>
    <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
   {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
-   <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF editável</button>
+   <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF</button>
 
    <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
    <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} className={btn+' p6-evolucao-salvar-desktop hidden md:flex bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar evolução do dia'}</button>
@@ -621,15 +621,16 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     {comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
    </div>
   </div>,document.body)}
-  {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
+  {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3"><p className="mb-2 text-xs text-muted-foreground">Revise o documento antes de gerar o mesmo PDF editável utilizado anteriormente.</p><textarea aria-label="Texto para o PDF editável" rows={18} className="min-h-[50vh] w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)}/></div>
-      <footer className="p6-clinical-dialog-actions flex shrink-0 justify-end gap-2 border-t p-3"><button type="button" className="rounded border px-3 py-2" onClick={()=>setPdfAberto(false)}>Cancelar</button><button type="button" disabled={pdfCarregando||!pdfDraft.trim()} className="rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void baixarPdf()}>{pdfCarregando?'Gerando…':'Gerar PDF editável'}</button></footer>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3"><p className="mb-2 text-xs text-muted-foreground">Revise o texto antes de abrir o PDF no navegador. A fonte será ajustada para até duas folhas.</p><textarea aria-label="Texto para o PDF" rows={18} className="min-h-[50vh] w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)}/></div>
+      <footer className="p6-clinical-dialog-actions flex shrink-0 justify-end gap-2 border-t p-3"><button type="button" className="rounded border px-3 py-2" onClick={()=>setPdfAberto(false)}>Cancelar</button><button type="button" disabled={pdfCarregando||!pdfDraft.trim()} className="rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void baixarPdf()}>{pdfCarregando?'Gerando…':'Gerar PDF'}</button></footer>
     </div>
   </div>}
  </section>
 }
+
 
 
 

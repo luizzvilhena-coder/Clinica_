@@ -8,7 +8,6 @@ import {extrairHdaAdmissoes as extrair} from '@/lib/importar-hda-admissoes'
 import {plantaoAtual,formatarDataHoraRegistro} from '@/lib/plantao-atual'
 import {todayISO, type LeitoState} from '@/lib/uti'
 import {segmentosExameP6 as SEGMENTOS,modeloExameFisicoP6,textoExameFisicoP6 as textoExame,lerExameFisicoP6 as lerExame} from '@/lib/modelo-exame-fisico-p6'
-import {downloadEvolucaoModeloPdf} from '@/lib/pdf-download'
 import {downloadEvolucaoEditavelPdf} from '@/lib/pdf-evolucao-editavel'
 import {evolutionText} from '../evolucao-plantao'
 import {montarEvolucaoP6} from '../documentos-evolucao-p6'
@@ -243,17 +242,9 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const gerarPdfEditavel=async()=>{
   if(!pdfDraft.trim()){setAviso('PREENCHA O TEXTO DA EVOLUÇÃO');return}
   try{
-   await downloadEvolucaoEditavelPdf('evolucao-editavel-leito-'+rotuloLeitoP6(setor,numero)+'-'+hoje+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numeroFisicoLeito(setor,numero),data:hoje,hospital,profissional,prontuario:s.prontuario||'',texto:pdfDraft})
-   setAviso('PDF COM CAMPOS EDITÁVEIS GERADO. AS ALTERAÇÕES NO PDF NÃO MODIFICAM O PRONTUÁRIO.')
-  }catch(error){console.error('PDF editável',error);setAviso('FALHA AO GERAR PDF EDITÁVEL')}
- }
- const gerarPdfEvolucao=()=>{
-  if(!pdfDraft.trim()){setAviso('O PDF PRECISA TER O TEXTO DA EVOLUÇÃO');return}
-  try{
-   downloadEvolucaoModeloPdf('evolucao-clinica-'+(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'),{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,sexo:s.sexo,admissaoHospital:s.admissaoHospital,hospital:hospital.trim(),profissional},numero,hoje,setor.toLocaleUpperCase('pt-BR')+' · PLANTÃO '+(turno||'NÃO INFORMADO').toLocaleUpperCase('pt-BR'),[{heading:'',lines:pdfDraft.replace(/\r\n/g,'\n').split('\n')}])
-   setPdfEditorAberto(false)
-   setAviso('PDF DA EVOLUÇÃO GERADO')
-  }catch(error){console.error('Falha ao gerar PDF da evolução',error);setAviso('NÃO FOI POSSÍVEL GERAR O PDF DA EVOLUÇÃO')}
+   await downloadEvolucaoEditavelPdf('evolucao-leito-'+rotuloLeitoP6(setor,numero)+'-'+hoje+'.pdf',{nome:s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',leito:numeroFisicoLeito(setor,numero),data:hoje,hospital,profissional,prontuario:s.prontuario||'',texto:pdfDraft,idade:s.idade,sexo:s.sexo,admissaoHospital:s.admissaoHospital,setor})
+   setAviso('PDF ABERTO NO NAVEGADOR. AS ALTERAÇÕES NO PDF NÃO MODIFICAM O PRONTUÁRIO.');setPdfEditorAberto(false)
+  }catch(error){console.error('PDF editável',error);setAviso('FALHA AO GERAR PDF')}
  }
  const area='mt-1 block w-full rounded-md border bg-background p-2 text-sm'
  const botaoSalvar='rounded-md border-2 border-[#056579] bg-[#056579] px-4 py-2 font-extrabold text-white shadow-md disabled:cursor-wait disabled:opacity-60'
@@ -303,10 +294,11 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
    })}
   </div>
   {(aba==='hda'||aba==='exame')&&conteudoAtual}
-{pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-evolucao-pdf-titulo"><div className="p6-clinical-dialog-panel flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl"><header className="p6-clinical-dialog-title shrink-0 px-5 py-4"><div className="flex items-center justify-between gap-3"><div><h3 id="p6-evolucao-pdf-titulo" className="text-lg font-bold">{(hospital||'HOSPITAL').toLocaleUpperCase('pt-BR')} — EVOLUÇÃO CLÍNICA</h3><p className="mt-1 text-sm">{(s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')} · {s.idade?String(s.idade)+' ANOS · ':''}{s.prontuario?'PRONTUÁRIO '+s.prontuario+' · ':''}LEITO {rotuloLeitoP6(setor,numero)} · {fmt(hoje)}</p></div><button type="button" aria-label="Fechar revisão do PDF" className="rounded border border-white/50 px-3 py-1 text-xl" onClick={()=>setPdfEditorAberto(false)}>×</button></div></header><div className="min-h-0 flex-1 overflow-y-auto p-4"><p className="mb-2 text-xs text-muted-foreground">Cabeçalho fixo. Abaixo, apenas o texto salvo na evolução, revisável antes de gerar o PDF.</p><textarea aria-label="Conteúdo editável da evolução em PDF" rows={20} value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)} className="min-h-[55vh] w-full resize-y rounded-md border bg-background p-4 text-sm leading-relaxed"/><div className="mt-3 border-t pt-3 text-sm"><strong>{profissional||'MÉDICO RESPONSÁVEL'}</strong><div className="mt-5 h-10 border-b border-dashed"/><span className="text-xs text-muted-foreground">ÁREA PARA CARIMBO E ASSINATURA</span></div></div><footer className="p6-clinical-dialog-actions flex shrink-0 flex-wrap justify-end gap-2 border-t p-3"><button type="button" className="rounded-md border px-4 py-2" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md border border-primary px-4 py-2 font-semibold" onClick={()=>void gerarPdfEditavel()}>BAIXAR PDF COM CAMPOS EDITÁVEIS</button><button type="button" className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={gerarPdfEvolucao}>GERAR PDF NORMAL</button></footer></div></div>}
+{pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-evolucao-pdf-titulo"><div className="p6-clinical-dialog-panel flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl"><header className="p6-clinical-dialog-title shrink-0 px-5 py-4"><div className="flex items-center justify-between gap-3"><div><h3 id="p6-evolucao-pdf-titulo" className="text-lg font-bold">{(hospital||'HOSPITAL').toLocaleUpperCase('pt-BR')} — EVOLUÇÃO CLÍNICA</h3><p className="mt-1 text-sm">{(s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO').toLocaleUpperCase('pt-BR')} · {s.idade?String(s.idade)+' ANOS · ':''}{s.prontuario?'PRONTUÁRIO '+s.prontuario+' · ':''}LEITO {rotuloLeitoP6(setor,numero)} · {fmt(hoje)}</p></div><button type="button" aria-label="Fechar revisão do PDF" className="rounded border border-white/50 px-3 py-1 text-xl" onClick={()=>setPdfEditorAberto(false)}>×</button></div></header><div className="min-h-0 flex-1 overflow-y-auto p-4"><p className="mb-2 text-xs text-muted-foreground">Cabeçalho fixo. Abaixo, apenas o texto salvo na evolução, revisável antes de gerar o PDF.</p><textarea aria-label="Conteúdo editável da evolução em PDF" rows={20} value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)} className="min-h-[55vh] w-full resize-y rounded-md border bg-background p-4 text-sm leading-relaxed"/><div className="mt-3 border-t pt-3 text-sm"><strong>{profissional||'MÉDICO RESPONSÁVEL'}</strong><div className="mt-5 h-10 border-b border-dashed"/><span className="text-xs text-muted-foreground">ÁREA PARA CARIMBO E ASSINATURA</span></div></div><footer className="p6-clinical-dialog-actions flex shrink-0 flex-wrap justify-end gap-2 border-t p-3"><button type="button" className="rounded-md border px-4 py-2" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground" onClick={()=>void gerarPdfEditavel()}>Gerar PDF</button></footer></div></div>}
   {aviso&&<p role={erroSave?"alert":"status"} className={"rounded-md border p-2 text-sm font-bold "+(erroSave?"border-red-600 bg-red-50 text-red-800":"border-emerald-600/40 bg-emerald-50 text-emerald-900")}>{aviso}</p>}
  </div>
 }
+
 
 
 
