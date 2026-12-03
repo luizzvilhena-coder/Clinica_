@@ -32,5 +32,5 @@ let dados={...base};const render=()=>component.PlanejamentoHidricoP6({s:{peso:'8
 const walk=(n,test)=>{if(!n||typeof n!=='object')return null;if(test(n))return n;for(const c of [n.props?.children].flat(Infinity)){const found=walk(c,test);if(found)return found}return null};
 const control=label=>React.Children.toArray(walk(render(),n=>n.type===form.Field&&n.props.label===label).props.children)[0];
 control('Perfil do paciente').props.onChange('Idoso / frágil');assert.equal(dados.fluidosAlvoKgDia,'20');
-control('Entradas totais efetivamente recebidas (mL)').props.onChange('3200');assert.equal(calcular(dados,'80').controles.balanco,700);
+control('Entradas totais (mL)').props.onChange('3200');assert.equal(calcular(dados,'80').controles.balanco,700);
 console.log('OK: exemplo de 80 kg, febre proporcional, todas as vias, perfis, metas com sinal, entradas incompletas, compatibilidade e persistência dos campos.');
