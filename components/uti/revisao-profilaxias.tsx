@@ -1,4 +1,5 @@
 'use client'
+import {CondutaProfilaxiaBundle} from './conduta-profilaxia-bundle'
 import type {LeitoState} from '@/lib/uti'
 import {CAPRINI,PADUA,criteriosLamg,criteriosLamgMaiores,criteriosLamgMenores,avaliarRiscoLamg,revisarLamg,revisarTev,selecionarCriterioTev} from '@/lib/revisao-profilaxias'
 import {Checkbox,Field,SelectInput,TextArea} from './form'
@@ -7,7 +8,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  const modelo=dados.tevModelo||'padua',lista=modelo==='caprini'?CAPRINI:PADUA
  const campoCriterios=modelo==='caprini'?'tevCaprini':'tevPadua'
  const ids=(dados[campoCriterios]||'').split('|').filter(Boolean)
- const dado=(k:string,v:string)=>update(atual=>({...atual,revisoesProfilaxiasP6:{...atual.revisoesProfilaxiasP6,[hoje]:{...atual.revisoesProfilaxiasP6?.[hoje],[k]:v,...(k.startsWith('lamg')?{lamgModelo:k==='lamgModelo'?v:modeloLamg}:{}),...(k==='conclusao'?{conclusaoRevisar:''}:atual.revisoesProfilaxiasP6?.[hoje]?.conclusao?{conclusaoRevisar:'sim'}:{}),...(k.startsWith('tev')&&k!=='tevRevisado'?{tevRevisado:''}:{}),...(k.startsWith('lamg')&&k!=='lamgRevisada'?{lamgRevisada:''}:{})}}}))
+ const dado=(k:string,v:string)=>update(atual=>({...atual,revisoesProfilaxiasP6:{...atual.revisoesProfilaxiasP6,[hoje]:{...atual.revisoesProfilaxiasP6?.[hoje],[k]:v,...(k.startsWith('lamg')?{lamgModelo:k==='lamgModelo'?v:modeloLamg}:{}),...(k==='conclusao'?{conclusaoRevisar:''}:atual.revisoesProfilaxiasP6?.[hoje]?.conclusao&&!/^(tev|lamg)(Conduta|Motivo)$/.test(k)?{conclusaoRevisar:'sim'}:{}),...(k.startsWith('tev')&&!['tevRevisado','tevConduta','tevMotivo'].includes(k)?{tevRevisado:'',tevConduta:''}:{}),...(k.startsWith('lamg')&&!['lamgRevisada','lamgConduta','lamgMotivo'].includes(k)?{lamgRevisada:'',lamgConduta:''}:{})}}}))
  const modeloLamg=dados.lamgModelo||(dados.lamgRevisada==='sim'?'sccm2024':'spci2019')
  const dadosLamg={...dados,lamgModelo:modeloLamg},riscoLamg=avaliarRiscoLamg(dadosLamg)
  const lamg=revisarLamg(dadosLamg),tev=revisarTev(dados)
@@ -31,7 +32,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  {escolha('Nutrição enteral em curso','lamgEnteral',['Não','Sim','Não avaliada'])}
  <p>Na SCCM/ASHP 2024, VM isolada não confirma indicação; choque, coagulopatia e hepatopatia crônica são fatores independentes. Nutrição enteral não exclui profilaxia se houver risco.</p>
  <Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox>
- <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div>
+ <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div><CondutaProfilaxiaBundle tipo="lamg" dados={dados} dado={dado}/>
  </section>
  <section className="min-w-0 space-y-2 rounded border p-2" aria-label="Revisão TEV">
  <h3 className="font-bold">TEV — risco e indicação</h3>
@@ -44,7 +45,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  {escolha('Contraindicação a heparinas / história de HIT','tevContraHeparina',['Não','Sim','Não avaliada'])}
  {escolha('Disfunção renal relevante para agente/dose','tevDisfuncaoRenal',['Não','Sim','Não avaliada'])}
  <Checkbox checked={dados.tevRevisado==='sim'} onChange={v=>dado('tevRevisado',v?'sim':'')}>Revisei riscos e contraindicações para paciente adulto nesta data</Checkbox>
- <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{tev.titulo}</b><p>{tev.texto}</p></div>
+ <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{tev.titulo}</b><p>{tev.texto}</p></div><CondutaProfilaxiaBundle tipo="tev" dados={dados} dado={dado}/>
  <p>Idade, tipo de cirurgia e graus de imobilidade não são somados entre si dentro da mesma categoria. Conferir função renal, plaquetas, peso e procedimentos antes de definir fármaco, dose e horário.</p>
  </section>
  </div>
@@ -62,4 +63,5 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  </ul></details>
  </div></details>
 }
+
 

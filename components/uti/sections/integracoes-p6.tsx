@@ -57,7 +57,7 @@ export function IconeDispositivo({nome}:{nome:string}){
 }
 function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="p6-campo-data-limpar min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="p6-limpar-data mt-1 block w-full text-left text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
-function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{v}</option>)}</select></label>}
+function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{nome==='Conduta'?({Manter:'Mantenho o antibiótico',Suspender:'Suspendo o antibiótico',Trocar:'Defino troca',Descalonar:'Defino descalonamento',Escalonar:'Defino escalonamento'} as Record<string,string>)[v]||v:v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalvamento,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
  const CaixaAtb=atbDireto?'section':'details'
  const {aliases}=useDicionarioClinicoP6(part==='all'||part==='dispositivos')
@@ -157,7 +157,7 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  <div className="mt-2 grid grid-cols-2 gap-2">
  <Escolha nome="Culturas" valor={rev.culturas} opcoes={['Pendentes','Positivas','Negativas','Não coletadas']} onChange={v=>save({culturas:v})}/>
  <Escolha nome="Conduta" valor={atbDireto&&rev.conduta==='Escalonar'?'':rev.conduta} opcoes={atbDireto?['Manter','Descalonar','Trocar','Suspender']:['Manter','Descalonar','Escalonar','Trocar','Suspender']} onChange={v=>save({conduta:v})}/>
- <Escolha nome="Ajuste renal revisado" valor={rev.renal} opcoes={['Pendente','Revisado','Não aplicável']} onChange={v=>save({renal:v})}/>
+ <Escolha nome="Ajuste renal revisado" valor={rev.renal} opcoes={['Revisado','Mantenho dose após revisão renal','Realizo ajuste renal','Programo ajuste renal','Não aplicável']} onChange={v=>save({renal:v})}/>
  <Campo nome="Duração planejada (dias)" type="number" valor={rev.duracao} onChange={v=>save({duracao:v})}/>
  <div className="col-span-2"><Campo nome="Justificativa / novo esquema" valor={rev.justificativa} onChange={v=>save({justificativa:v})}/></div>
  </div>{atbDireto&&rev.conduta==='Trocar'&&<TrocaAntibiotico key={key} s={s} anterior={a} indice={i} update={update} confirmarSalvamento={confirmarSalvamento} informar={setAvisoTroca}/>}<p className="mt-1 text-[10px] text-muted-foreground">ClCr Cockcroft-Gault: {calcTfg(s)?.toFixed(1)||'não disponível'} mL/min. Conferir dose, intervalo e diálise conforme protocolo.</p>
@@ -239,3 +239,4 @@ function EscalonarAntibiotico({s,numero,setor,update,confirmarSalvamento}:{s:Sec
   </div>
  </details>
 }
+

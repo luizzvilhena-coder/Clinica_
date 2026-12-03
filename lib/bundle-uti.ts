@@ -1,3 +1,4 @@
+import {condutaAtualBundle} from './condutas-bundle-p6'
 import {emVentilacaoMecanica,sincroniaAtualVm,textoSincroniaVm,type RevisaoVmPlantaoP6} from './revisao-ventilatoria'
 import type { ProtocoloGlicemicoP6 } from './protocolo-glicemico'
 import type { LeitoState } from './uti'
@@ -35,16 +36,22 @@ export function pendenciasBundle(s:LeitoState,chave:string){
  const plantao=s.bundleUtiP6?.plantoes?.[chave],x=s.p6Integracoes||{},dados=plantao?.dados||{}
  return ITENS_BUNDLE.filter(([id])=>{
   const c=plantao?.checagens?.[id]
+  if(condutaAtualBundle(s,id,dados).trim())return false
+  if(id==='9'&&s.revisoesProfilaxiasP6?.[chave.split(':')[0]]?.tevConduta&&s.revisoesProfilaxiasP6?.[chave.split(':')[0]]?.lamgConduta)return false
+  if(id==='bundle-delirium'&&(s.camIcu||[]).some(r=>r.data===chave.split(':')[0]&&r.turno===chave.slice(11)&&r.resultado!=='Pendente'))return false
+
   if(id==='bundle-tre'&&treNaoAplicavel(s)||id==='bundle-dor'&&dorSedacaoNaoAplicavel(s))return false
+  if(id==='6'&&dados.dietaPodeProgredir)return false
+  if(id==='bundle-tre'&&x.tre&&x.tre!=='Pendente')return x.tre==='Realizado'?!(x.resultadoTre&&x.viaAereaPosTre):x.tre==='Não elegível'&&!dados.treMotivo?.trim()
+  if(id==='bundle-dispositivos'){const atuais=[...(x.dispositivos||[]).filter(r=>!r.retirado),...dispositivosLegadosBundle(s)];return atuais.some(r=>!('revisao' in r)||!r.revisao)}
+  if(id==='21'||id==='bundle-atb'){if(!s.atbSim)return !s.confirmacoes?.atb;return (s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'})}
+  if(id==='bundle-familia'){const f=s.bundleUtiP6?.contatos?.[plantao?.contatoId||''];if(f&&f.status!=='Pendente')return f.status==='Realizada'?!(f.nome?.trim()&&f.forma&&f.horario&&f.resumo?.trim()):!f.motivo?.trim()}
   if(!c||c.status==='pendente')return true
   if(c.status!=='realizado')return !(c.observacao||'').trim()
   if(id==='6')return !dados.dietaTolerancia||['Não tolerada','Interrompida'].includes(dados.dietaTolerancia)&&!dados.dietaMotivo?.trim()
   if(id==='bundle-dor')return !x.rassMeta||['-4','-5'].includes(x.rassMeta)&&!x.indicacaoProfunda?.trim()
   if(id==='bundle-tre')return s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)&&(!x.tre||x.tre==='Pendente'||x.tre==='Realizado'&&(!x.resultadoTre||!x.viaAereaPosTre)||x.tre==='Não elegível'&&!dados.treMotivo?.trim())||x.tre==='Realizado'&&(!x.resultadoTre||!x.viaAereaPosTre)
   if(id==='bundle-delirium')return !camIcuNaoAvaliavel(s)&&!(s.camIcu||[]).some(r=>chave.startsWith(r.data)&&chave.endsWith(r.turno))
-  if(id==='bundle-dispositivos')return dispositivosLegadosBundle(s).length>0||(x.dispositivos||[]).some(r=>!r.retirado&&!r.revisao)
-  if(id==='21')return !s.confirmacoes?.atb
-  if(id==='bundle-atb')return !!s.atbSim&&(s.atbs||[]).filter(a=>a.nome).some((a,i)=>{const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];return !r?.conduta||!r.renal||r.renal==='Pendente'})
   if(id==='bundle-cabeceira')return !s.cabeceiraGraus||!dados.cabeceiraAlvo||!dados.cabeceiraMotivo
   if(id==='bundle-mobilizacao')return !dados.imsAtual||!dados.imsAlvo||(emVentilacaoMecanica(s)&&!plantao?.ventilacao?.historico?.length)
   if(id==='bundle-familia'){const f=s.bundleUtiP6?.contatos?.[plantao?.contatoId||''];return !f?.status||f.status==='Pendente'||f.status==='Realizada'&&(!f.nome.trim()||!f.forma||!f.horario||!f.resumo.trim())||['Tentativa sem sucesso','Não se aplica'].includes(f.status)&&!f.motivo.trim()}
@@ -126,3 +133,4 @@ export function observarAcordeaoBundle(raiz:HTMLElement){
  raiz.addEventListener('toggle',alternou,true)
  return ()=>raiz.removeEventListener('toggle',alternou,true)
 }
+

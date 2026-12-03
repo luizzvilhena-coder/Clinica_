@@ -1,4 +1,5 @@
 'use client'
+import {usarAvaliacaoNutricionalNoPlanoP6} from '@/lib/relato-clinico-bundle-p6'
 import {OutrasCalorias} from './outras-calorias'
 import {GuiaDietas} from './guia-dietas'
 import {CARACTERISTICAS_DIETA,filtrarEnteral} from '@/lib/caracteristicas-dieta'
@@ -61,7 +62,7 @@ export function MetasNutricionais({s,dados,dado}:Props){
  <section className={card} role="status"><h4 className="text-xs font-bold text-blue-900 dark:text-blue-100">3 · ALCANÇA O VET?</h4><div className="grid grid-cols-2 gap-2"><div className="rounded-md bg-white p-2 text-xs dark:bg-slate-900"><span>Energia {r.energiaCompleta?'recebida / estimada':'já quantificada'}</span><b className="block text-base">{br(r.kcal)} kcal/dia</b><span>{r.percentual!==null?br(r.percentual)+'% do VET':'Definir meta do paciente'}</span></div><div className="rounded-md bg-white p-2 text-xs dark:bg-slate-900"><span>Proteína {r.proteinaCompleta?'recebida / estimada':'já quantificada'}</span><b className="block text-base">{br(r.ptn)} g/dia</b><span>{alvo.proteina!==null?br(r.ptn/alvo.proteina*100)+'% da meta':'Definir meta proteica'}</span></div></div>
  <p className="text-xs font-bold">VET: {r.alcanca===null?'avaliação incompleta':r.alcanca?'SIM — meta calculada atingida':'NÃO — abaixo da meta calculada'}. Proteína: {r.alcancaProteina===null?'avaliação incompleta':r.alcancaProteina?'meta atingida':'abaixo da meta'}.</p>{!r.energiaCompleta&&<p className="text-xs">Complete as ofertas sem quantificação para concluir o alcance do VET.</p>}{r.percentual!==null&&r.percentual>110&&<p className="text-xs">Oferta acima da meta selecionada; reavaliar risco de hiperalimentação e outras fontes.</p>}
  <p className="text-[11px]">Progressão depende da fase, tolerância e risco de realimentação. Atingir energia não garante atingir proteína. Este cálculo não inicia nem ajusta automaticamente a dieta.</p>
- <button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={()=>dado('dietaMotivo',[dados.dietaMotivo,`VET ${alvo.vet!==null?br(alvo.vet):'não definido'} kcal/dia; oferta quantificada ${br(r.kcal)} kcal/dia; proteína ${br(r.ptn)} g/dia. Alcance do VET: ${r.alcanca===null?'incompleto':r.alcanca?'sim':'não'}.`].filter(Boolean).join('\n'))}>Usar avaliação no plano</button>
+ <button type="button" className="rounded border px-3 py-1.5 text-xs font-semibold" onClick={()=>{const avaliacao=usarAvaliacaoNutricionalNoPlanoP6(s,dados);dado('dietaMotivo',avaliacao.plano);dado('dietaResumoAvaliacao',avaliacao.resumo);dado('dietaMotivoVia',s.dietaVia)}}>Usar avaliação no plano</button>
  <details className="text-[11px]"><summary>Diretrizes das metas</summary><a className="block underline" href="https://braspenjournal.org/journal/braspen/article/doi/10.37111/braspenj.diretrizDOENTEGRAVE" target="_blank" rel="noreferrer">BRASPEN 2023 — paciente grave</a><a className="block underline" href="https://www.espen.org/files/ESPEN-Guidelines/ESPEN_guideline_on_hospital_nutrition.pdf" target="_blank" rel="noreferrer">ESPEN — nutrição hospitalar</a></details>
  </section>
  </div>
@@ -75,3 +76,4 @@ export function RevisaoAporteGlicemico({s,dados,dado}:Props){
  <p className="text-[10px]">Montagem para 24h, com a faixa configurada de 1,5–2,0 g/kg/dia. O cálculo não define necessidade de SF. SG 25%/50% são concentrados para diluição; conferir mistura final e acesso venoso. Aporte de glicose não substitui nutrição completa. Revisão sem alteração automática da prescrição.</p>
  </div></details>
 }
+

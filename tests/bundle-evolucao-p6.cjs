@@ -15,7 +15,7 @@ const state=require('../lib/uti.ts').createLeito();
 assert.deepEqual(lines(state,'2026-12-02','UTI',key),[],'untouched bundle must be omitted');
 state.dietaVia='Zero';state.peso='70';state.bundleUtiP6={plantoes:{[key]:{dados:{dietaPodeProgredir:'Não',dietaChoque:'sim',retornoPerfusao:'nao',fluidosHoras:'24',fluidosDiurese:'0',fluidosEntradas:'1000',fluidosOutrasPerdas:'0',fluidosCongestao:'Sinais de congestão',fluidosDiureticoResposta:'Insuficiente',imsAtual:'0',mobilizacaoEvolucao:'Manter'}}}};
 const output=lines(state,'2026-12-02','UTI',key).join('\n');
-assert.match(output,/Não progrido a dieta/);assert.match(output,/Choque não controlado/);assert.match(output,/Não confirmo/);assert.match(output,/diurese de 0 mL/);assert.match(output,/balanço hídrico de 1000 mL/);assert.match(output,/Observo resposta insuficiente ao diurético/);assert.match(output,/Avalio IMS atual em 0/);assert(!output.includes('considerar diurético'));
+assert.match(output,/Mantenho dieta zero/);assert.match(output,/Choque não controlado/);assert(!output.includes('Confirmo: Perfusão restabelecida'));assert.match(output,/diurese de 0 mL/);assert.match(output,/balanço hídrico de 1\.000 mL/);assert.match(output,/Observo resposta insuficiente ao diurético/);assert.match(output,/Avalio IMS atual em 0/);assert(!output.includes('considerar diurético'));
 assert.deepEqual(lines(state,'2026-12-02','Enfermaria',key),[]);assert.deepEqual(lines(state,'2026-12-02','UTI','2026-12-02:Noturno'),[]);
 state.bundleUtiP6.plantoes[key].dados={};assert.deepEqual(lines(state,'2026-12-02','UTI',key),[],'cleared selections remove section');
 const {alteracoesTextoEvolucaoP6,aplicarEdicaoTextoEvolucaoP6}=require('../lib/edicao-evolucao-p6.ts');
