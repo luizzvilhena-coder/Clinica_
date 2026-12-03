@@ -8,8 +8,8 @@ import {destinoLeitoBundle,indiceSecaoBundle,topicoEditorBundle} from '@/lib/nav
 import {rotuloLeitoP6} from '@/lib/setores-p6'
 import {NavegacaoResumos} from './navegacao-resumos'
 import {CabecalhoResumo} from './cabecalho-resumo'
-type Props={ocultarNavegacao?:boolean;s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number;escalaReferencia?:number;somenteLeitura?:boolean;onEditar?:(topico:string,alvo?:HTMLElement)=>void;embutido?:boolean}
-export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos,escalaReferencia=100,somenteLeitura=false,onEditar,embutido=false,ocultarNavegacao=false}:Props){
+type Props={premium?:boolean;ocultarNavegacao?:boolean;s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number;escalaReferencia?:number;somenteLeitura?:boolean;onEditar?:(topico:string,alvo?:HTMLElement)=>void;embutido?:boolean}
+function ConteudoResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos,escalaReferencia=100,somenteLeitura=false,onEditar,embutido=false,ocultarNavegacao=false}:Props){
  const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose),irResumo=useRef(onResumo),navegacao=useRef({leitos,onLeito,leito}),secaoAtiva=useRef(-1)
  fechar.current=onClose;irResumo.current=onResumo;navegacao.current={leitos,onLeito,leito}
  const [copia,setCopia]=useState('')
@@ -90,3 +90,7 @@ export function ResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,on
 }
 
 
+
+export function ResumoBundle(props:Props){
+ return props.premium===true?<ConteudoResumoBundle {...props}/>:null
+}

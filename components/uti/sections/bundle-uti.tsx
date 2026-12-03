@@ -29,7 +29,7 @@ import { CamIcu } from './cam-icu'
 
 const ims=['0 — Sem mobilização ativa','1 — Exercícios no leito','2 — Transferência passiva para cadeira','3 — Sentado à beira do leito','4 — Em pé','5 — Transferência ativa leito–cadeira','6 — Marcha estacionária','7 — Caminha com 2 ou mais pessoas','8 — Caminha com 1 pessoa','9 — Caminha com auxiliar de marcha','10 — Caminha sem auxiliar de marcha']
 const sinais=(v:number|null)=>v===null?'—':v.toLocaleString('pt-BR')
-export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',confirmarSalvamento,turno,setor,expandido,onExpandir,somenteItem,onFecharEdicao}:SectionProps&{turno:string;setor:string;expandido:boolean;onExpandir:(v:boolean)=>void;somenteItem?:ItemBundle;onFecharEdicao?:()=>void}){
+function ConteudoBundleUti({s,set,update,hoje,numero=1,hospital,profissional='',confirmarSalvamento,turno,setor,expandido,onExpandir,somenteItem,onFecharEdicao}:SectionProps&{turno:string;setor:string;expandido:boolean;onExpandir:(v:boolean)=>void;somenteItem?:ItemBundle;onFecharEdicao?:()=>void}){
  const prefixo=somenteItem?'editor-bundle-'+numero:'leito-'+numero
  const chave=hoje+':'+turno,b=s.bundleUtiP6||{},plantao=b.plantoes?.[chave]||{},dados=plantao.dados||{},x=s.p6Integracoes||{}
  const props={s,set,update,hoje,numero,hospital,profissional,confirmarSalvamento}
@@ -144,3 +144,7 @@ export function BundleUti({s,set,update,hoje,numero=1,hospital,profissional='',c
 }
 
 
+
+export function BundleUti(props:Parameters<typeof ConteudoBundleUti>[0]){
+ return props.premium===true?<ConteudoBundleUti {...props}/>:null
+}
