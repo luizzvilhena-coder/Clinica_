@@ -1,0 +1,12 @@
+/* Mesmo contorno nos grupos e subtópicos de prontuário, exames e plano. */
+@layer p6-central-padrao {
+ html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) :is(.p6-grupo-card[data-grupo-card="exames"],.p6-grupo-card[data-grupo-card="plano"],details[id$="-topico-18"],details[data-mobile-grupo="exames"],details[data-mobile-grupo="plano"],.p6-prontuario-secao) {
+  border: 1px solid #3b82f6 !important;
+ }
+ html body :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel) :is(.p6-grupo-card[data-grupo-card="exames"],.p6-grupo-card[data-grupo-card="plano"],details[id$="-topico-18"],details[data-mobile-grupo="exames"],details[data-mobile-grupo="plano"],.p6-prontuario-secao) > :is(summary,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho) {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: #fff !important;
+  background-image: none !important;
+ }
+}

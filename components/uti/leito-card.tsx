@@ -1,4 +1,5 @@
 'use client'
+import './topicos-clinicos-layout.css'
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {CabecalhoPacienteLateral} from './cabecalho-paciente-lateral'
 import {EvolucaoAtualP6} from './evolucao-atual-p6'

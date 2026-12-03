@@ -261,7 +261,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
  const secoes=[
   {id:'pediatrico',titulo:'Antecedentes pediátricos',Icone:ClipboardList,mostrar:pediatria},
   {id:'crescimento',titulo:'Curvas de crescimento',Icone:Activity,mostrar:pediatria},
-  {id:'evolucao',titulo:'Evolução completa',Icone:PenLine,mostrar:true},
+  {id:'evolucao',titulo:'Evolução',Icone:PenLine,mostrar:true},
   {id:'documentos',titulo:'Impressos médicos',Icone:ClipboardList,mostrar:!!documentos},
  ] as const
  const conteudoAtual=(<>
