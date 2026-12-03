@@ -30,7 +30,7 @@ const PAUSA_DIGITACAO_MS=1800
 
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string;profissional?:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
-type Props={chaveBundle?:string;cabecalhoCompartilhado?:boolean;s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void;onEditarIdentificacao?:()=>void;onCompararAdmissao?:(id:string)=>void;comparandoAdmissao?:boolean}
+type Props={contextoFonte?:'atalho'|'card';chaveBundle?:string;cabecalhoCompartilhado?:boolean;s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void;onEditarIdentificacao?:()=>void;onCompararAdmissao?:(id:string)=>void;comparandoAdmissao?:boolean}
 
 // Ao colar uma evolução, normaliza CR/LF e transforma qualquer quantidade de
 // quebras vazias em exatamente uma linha em branco entre as linhas do texto.
@@ -55,7 +55,7 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
 }
 
-export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao,onCompararAdmissao,comparandoAdmissao=false}:Props){
+export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao,onCompararAdmissao,comparandoAdmissao=false}:Props){
  const premium=usePremium()
  const [metasPrompt,setMetasPrompt]=useState<{texto:string;identidade:string}|null>(null),[metasSugeridas,setMetasSugeridas]=useState<{texto:string;id?:string;selecionada:boolean}[]>([]),[origemMetas,setOrigemMetas]=useState(''),[bilheteMetas,setBilheteMetas]=useState(''),[metasOcupado,setMetasOcupado]=useState(false),[erroMetas,setErroMetas]=useState('')
  const requisicaoMetas=useRef<AbortController|null>(null),metaIdentidade=useRef('')
@@ -545,7 +545,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
 
   <div className="p6-evolucao-toolbar">
    <div className="p6-evolucao-meta"><input type="date" aria-label="Data da evolução" title="Data da evolução" value={dataSalvar} disabled={somenteLeitura||salvando} onChange={e=>setDataSalvar(e.target.value)}/>{ultimaReferencia?.profissional&&<span title={ultimaReferencia.profissional}>{ultimaReferencia.profissional}</span>}</div>
-   <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><p># tópico · Enter adiciona · Enter vazio encerra</p><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução">⚙ Configurar</button></div>
+   <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave={'normal-'+contextoFonte} chaveLegada="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><p># tópico · Enter adiciona · Enter vazio encerra</p><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução">⚙ Configurar</button></div>
   </div>
   {!somenteLeitura&&haPendentes&&<div data-p6-confirmacao-catalogo className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded border border-amber-500 bg-background px-2 py-1 text-xs"><span>Alterações aguardando confirmação.</span><button type="button" data-p6-confirmar-texto-livre disabled={salvandoSaida} className="rounded border px-3 py-1 font-bold" onClick={salvarAntesDeSair}>{salvandoSaida?'Salvando no banco...':'Confirmar e salvar alterações'}</button></div>}
   {!somenteLeitura&&tituloDesconhecido&&<div data-p6-confirmacao-catalogo className="shrink-0 space-y-1 rounded border border-primary/40 bg-background p-2 text-xs"><b>Hashtag não reconhecida · adicionar ao banco de dados</b><label className="block">Vincular a um tópico existente<select className="block w-full rounded border bg-background p-1" value={tituloDesconhecido.destino} disabled={tituloDesconhecido.ocupado} onChange={e=>setTituloDesconhecido({...tituloDesconhecido,destino:e.target.value})}><option value="">Selecionar tópico</option>{sugestoesTopicosP6('#',setor).map(t=><option key={t}>{t}</option>)}</select></label>{tituloDesconhecido.erro&&<p role="alert">{tituloDesconhecido.erro}</p>}<div className="flex gap-1"><button type="button" disabled={!tituloDesconhecido.destino||tituloDesconhecido.ocupado} className="flex-1 rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={()=>void salvarTituloDesconhecido()}>{tituloDesconhecido.ocupado?'Salvando…':'Adicionar ao banco de dados'}</button><button type="button" disabled={tituloDesconhecido.ocupado} className="rounded border px-2 py-1" onClick={()=>setTituloDesconhecido(null)}>Cancelar</button></div></div>}

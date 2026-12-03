@@ -3,9 +3,9 @@ import {useEffect,useRef,useState} from 'react'
 import {ControleZoom} from './controle-zoom'
 import {limitarZoom,fonteEvolucaoPadraoPorDispositivo} from '@/lib/zoom-sessao'
 
-type Props={chave:string;seletor:string;global?:boolean;rotulo?:string;compacto?:boolean}
+type Props={chave:string;chaveLegada?:string;seletor:string;global?:boolean;rotulo?:string;compacto?:boolean}
 
-export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da evolução',compacto=false}:Props){
+export function AjusteFonteEvolucao({chave,chaveLegada,seletor,global=false,rotulo='Fonte da evolução',compacto=false}:Props){
  const [percentual,setPercentual]=useState(70),[padrao,setPadrao]=useState(70)
  const armazenamento=useRef('p6-fonte-evolucao-'+chave)
  const container=useRef<HTMLDivElement>(null)
@@ -13,8 +13,15 @@ export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da
   const inicial=fonteEvolucaoPadraoPorDispositivo(window.innerWidth,navigator.userAgent,navigator.platform,navigator.maxTouchPoints,window.matchMedia('(pointer: coarse)').matches)
   setPadrao(inicial)
   armazenamento.current='p6-fonte-evolucao-v3-'+chave
-  try{const salvo=localStorage.getItem(armazenamento.current),valor=Number(salvo);setPercentual(salvo!==null&&Number.isInteger(valor)&&valor>=1?limitarZoom(valor):inicial)}catch{setPercentual(inicial)}
- },[chave])
+  try{
+   const salvoAtual=localStorage.getItem(armazenamento.current)
+   const salvo=salvoAtual??(chaveLegada?localStorage.getItem('p6-fonte-evolucao-v3-'+chaveLegada):null)
+   const valor=Number(salvo)
+   const valido=salvo!==null&&Number.isInteger(valor)&&valor>=1
+   setPercentual(valido?limitarZoom(valor):inicial)
+   if(salvoAtual===null&&valido)localStorage.setItem(armazenamento.current,String(limitarZoom(valor)))
+  }catch{setPercentual(inicial)}
+ },[chave,chaveLegada])
 
  useEffect(()=>{
   const aplicar=()=>{
