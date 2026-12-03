@@ -1,3 +1,4 @@
+import {resumoPlanejamentoHidricoP6} from './planejamento-hidrico-p6'
 import {prescricaoVisualAtual,type LeitoState} from './uti'
 import {dadosFluidosComProntuario,dadosParaCalculoFluidos,aplicarPerdasInsensiveis,calcularRevisaoFluidos,laboratorioFluidos,estimarPerdasInsensiveis,statusUrgenciaTrs} from './revisao-fluidos'
 import {motivosCondutaBundleP6} from './motivos-conduta-bundle-p6'
@@ -35,7 +36,7 @@ export function dadosHidratacaoIntegradosP6(s:LeitoState,d:Record<string,string>
  // Intake is measured data, whereas an infusion rate is a prescription reference.
  if(d.fluidosEntradas===undefined&&d.fluidosEntradasModo!=='detalhar'&&h===24&&valido(ingesta))f.fluidosEntradas=String(ingesta)
  if(d.piFebre==='sim'&&d.piTemperatura===undefined&&numeroHidratacaoP6(s.temp)!==null)f.piTemperatura=s.temp
- const auto=d.fluidosInsensiveisModo==='calculado'||d.fluidosInsensiveisModo===undefined&&(d.piFebre==='sim'||d.piSudorese==='sim')
+ const auto=d.fluidosInsensiveisModo==='calculado'||d.fluidosInsensiveisModo===undefined
  return dadosParaCalculoFluidos(aplicarPerdasInsensiveis({...f,...(auto?{fluidosInsensiveisModo:'calculado'}:{})},d.fluidosPesoCalculo||s.peso))
 }
 export function avaliarHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,string>,hoje:string){
@@ -97,6 +98,8 @@ export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,str
  if(d.fluidosDiureticoResposta)linhas.push('Resposta ao diurético: '+d.fluidosDiureticoResposta.toLocaleLowerCase('pt-BR'))
  if(d.fluidosPosOperatorio==='sim')linhas.push('Pós-operatório: considerar retenção / redistribuição e perdas por drenos')
  if(d.fluidosReavaliar)linhas.push('Reavaliação: '+d.fluidosReavaliar)
+ linhas.push(...resumoPlanejamentoHidricoP6(d,s.peso))
  if(d.fluidosPlano)linhas.push('Plano de fluidos: '+d.fluidosPlano)
  return linhas
 }
+

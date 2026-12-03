@@ -2,10 +2,12 @@ const n=(s:string)=>s.trim()!==''&&/^\d+(?:[.,]\d+)?$/.test(s.trim())?Number(s.r
 
 
 // Estimativa operacional de perdas não medidas, não uma dose de reposição.
-// NCBI Bookshelf NBK544219 (2025): 10 mL/kg/d + 1 mL/kg/d/°C acima de 37.
+// Basal operacional: 0,5 mL/kg/h (12 mL/kg/dia).
+// CMDT 2026: adicional adulto de 100–150 mL/dia/°C acima de 37.
+// Preservar o método por peso quando um fator térmico anterior foi salvo.
 // Ajuste térmico proporcional às horas informadas; sudorese visível é separada.
 export function estimarPerdasInsensiveis(d:Record<string,string>,peso:string){
- const p=n(peso),h=n(d.fluidosHoras||''),base=n(d.piBaseKgDia??'10')
+ const p=n(peso),h=n(d.fluidosHoras||''),base=n(d.piBaseKgDia??'12')
  const faltam:string[]=[]
  if(!(Number.isFinite(p)&&p>0))faltam.push('peso maior que zero e finito')
  if(!(h>0&&h<=168))faltam.push('período válido')
@@ -15,8 +17,11 @@ export function estimarPerdasInsensiveis(d:Record<string,string>,peso:string){
   const temp=n(d.piTemperatura||''),horas=n(d.piHorasFebre||''),fator=n(d.piFatorFebre??'1')
   if(!(temp>=35&&temp<=43))faltam.push('temperatura entre 35 e 43 °C')
   if(!(horas>=0&&horas<=h))faltam.push('horas de febre dentro do período')
-  if(!(fator>=0&&fator<=5))faltam.push('fator térmico entre 0 e 5')
-  febre=p*Math.max(0,temp-37)*fator*horas/24
+  const porPeso=(d.piMetodoFebre??(d.piFatorFebre!==undefined?'peso':'adulto-dia'))==='peso'
+  const adicional=n(d.piAdicionalFebreDia??'125')
+  if(porPeso&&!(fator>=0&&fator<=5))faltam.push('fator térmico entre 0 e 5')
+  if(!porPeso&&!(adicional>=100&&adicional<=150))faltam.push('adicional adulto entre 100 e 150 mL/dia/°C')
+  febre=(porPeso?p*fator:adicional)*Math.max(0,temp-37)*horas/24
  }
  if(d.piSudorese==='sim'){
   const taxa=n(d.piSuorMlHora||''),horas=n(d.piHorasSuor||'')
@@ -65,13 +70,13 @@ export function sugerirAlvoManutencao(d:Record<string,string>,peso:string,alerta
   return {alvo:null,faixa:'Individualizar',texto:'O cenário exige avaliação hemodinâmica/renal; não selecionar 20, 25 ou 30 mL/kg/dia apenas pelo balanço. Reduzir aportes dispensáveis se congesto e definir a estratégia à beira-leito.'}
  if(!(Number.isFinite(n(d.fluidosPesoCalculo??peso))&&n(d.fluidosPesoCalculo??peso)>0)||r.balanco===null||r.diureseKgHora===null||d.fluidosInsensiveisModo==='calculado'&&estimarPerdasInsensiveis(d,peso).total===null||renal.urgencia==='pendente'||d.fluidosPerfusao!=='Adequada'||d.fluidosCongestao!=='Sem sinais identificados'||d.fluidosFase!=='Estabilizado / sem necessidade de expansão'||!['Sem disfunção identificada','Doença renal crônica estável'].includes(d.fluidosRenal)||d.fluidosEletrolitos!=='Sem alteração relevante'||d.fluidosCasoComplexo!=='Não')
   return {alvo:null,faixa:'Completar avaliação',texto:'Completar balanço, diurese, estimativa selecionada, perfusão, congestão, fase hemodinâmica, função renal, eletrólitos e situações complexas antes de sugerir manutenção.'}
- const reduzir=d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
+ const reduzir=['Idoso / frágil','Insuficiência cardíaca / renal','Desnutrição / risco de realimentação'].includes(d.fluidosPerfil)||d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
  return {alvo:reduzir?20:25,faixa:reduzir?'20–25 mL/kg/dia':'25–30 mL/kg/dia',texto:reduzir?'Referência inicial menor para idoso/frágil, insuficiência cardíaca/renal estável ou risco de realimentação: considerar 20 mL/kg/dia e titular na faixa de 20–25.':'Para manutenção simples em paciente estável, considerar 25 mL/kg/dia como referência inicial; titular entre 25–30 conforme avaliação e perdas. Não corresponde a bolus de expansão.'}
 }
 
 export function perfilManutencao(d:Record<string,string>,peso:string){
  const p=n(d.fluidosPesoCalculo??peso),h=n(d.fluidosHorasPlano??(d.fluidosHoras||'24'))
- const reduzido=d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
+ const reduzido=['Idoso / frágil','Insuficiência cardíaca / renal','Desnutrição / risco de realimentação'].includes(d.fluidosPerfil)||d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
  const alvo=reduzido?20:25
  return {alvo,faixa:reduzido?'20–25':'25–30',volume:p>0&&h>0&&h<=24?p*alvo*h/24:null,mlHora:p>0?p*alvo/24:null}
 }
@@ -232,4 +237,5 @@ export function pendenciasCalculoFluidos(d:Record<string,string>,peso:string){
  if(!Number.isFinite(n(d.fluidosReposicao||'')))manutencao.push('reposição adicional em mL, inclusive zero')
  return {diurese,balanco,manutencao}
 }
+
 
