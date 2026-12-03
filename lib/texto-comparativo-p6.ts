@@ -1,18 +1,19 @@
 import type {LeitoState} from './uti'
-export type TextoComparativoP6={id:string;tipo:'admissao'|'evolucao';titulo:string;texto:string;data:string;salvoEm?:string}
+export type TextoComparativoP6={id:string;tipo:'admissao'|'evolucao';titulo:string;texto:string;data:string;salvoEm?:string;profissional?:string}
 export function pacienteCadastradoP6(s:LeitoState){return Boolean(s.nomeCompleto?.trim()||s.iniciais?.trim()||s.prontuario?.trim())}
 export function textosComparativosP6(s:LeitoState):TextoComparativoP6[]{
  const originais=[...(s.importacoesOriginaisP6||[])].filter(x=>x?.texto?.trim()).reverse()
  const admissoes:TextoComparativoP6[]=originais.map((x,i)=>({id:x.id,tipo:'admissao',titulo:'Admissão salva'+(originais.length>1?' '+(originais.length-i):''),texto:x.texto,data:x.importadoEm}))
- const estado=s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{id?:string;data:string;salvoEm?:string;textoCompleto?:string;evolucao:string;hda?:string;exameFisico?:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
+ const estado=s as LeitoState&{admissoesP6?:{id:string;local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{id?:string;data:string;salvoEm?:string;textoCompleto?:string;evolucao:string;hda?:string;exameFisico?:string;profissional?:string}[];evolucoesClinicasP6?:{data:string;texto:string}[]}
  if(!admissoes.length)for(const a of [...(estado.admissoesP6||[])].reverse())if(a.texto?.trim())admissoes.push({id:'admissao:'+a.id,tipo:'admissao',titulo:'Admissão · '+a.local,texto:a.texto,data:a.data})
  const evolucoes:TextoComparativoP6[]=[]
  for(const [i,e] of (estado.evolucoesEstruturadasP6||[]).entries()){
   const texto=e.textoCompleto?.trim()?e.textoCompleto:[e.hda?'# HDA\n'+e.hda:'',e.evolucao?'# EVOLUÇÃO\n'+e.evolucao:'',e.exameFisico?'# EXAME FÍSICO\n'+e.exameFisico:''].filter(Boolean).join('\n\n')
-  if(texto.trim())evolucoes.push({id:'evolucao-salva:'+(e.id||e.salvoEm||e.data+':'+i),tipo:'evolucao',titulo:'Evolução salva',texto,data:e.data,salvoEm:e.salvoEm||e.data})
+  if(texto.trim())evolucoes.push({id:'evolucao-salva:'+(e.id||e.salvoEm||e.data+':'+i),tipo:'evolucao',titulo:'Evolução salva',texto,data:e.data,salvoEm:e.salvoEm||e.data,profissional:e.profissional})
  }
  for(const [i,e] of (estado.evolucoesClinicasP6||[]).entries())if(e.texto?.trim())evolucoes.push({id:'evolucao-legada:'+i,tipo:'evolucao',titulo:'Evolução salva',texto:e.texto,data:e.data})
- for(const e of s.evolucoesComparativasP6||[])if(e.texto?.trim())evolucoes.push({id:'evolucao-colada:'+e.id,tipo:'evolucao',titulo:'Evolução adicionada',texto:e.texto,data:e.data||e.salvoEm,salvoEm:e.salvoEm})
+ for(const e of s.evolucoesComparativasP6||[])if(e.texto?.trim())evolucoes.push({id:'evolucao-colada:'+e.id,tipo:'evolucao',titulo:'Evolução adicionada',texto:e.texto,data:e.data||e.salvoEm,salvoEm:e.salvoEm,profissional:e.profissional})
+ for(const e of Object.values(s.evolucoesRecentesP6||{}))if(e.texto.trim())evolucoes.push({id:'evolucao-recente:'+e.id,tipo:'evolucao',titulo:'Evolução salva',texto:e.texto,data:e.data,salvoEm:e.salvoEm,profissional:e.profissional})
  const atual=s.evolucaoAtualComparativaP6
  if(atual?.texto?.trim()&&!s.evolucoesComparativasP6?.some(e=>e.id===atual.id))evolucoes.push({id:'evolucao-atual',tipo:'evolucao',titulo:'Evolução adicionada',texto:atual.texto,data:atual.salvoEm,salvoEm:atual.salvoEm})
  evolucoes.sort((a,b)=>(b.salvoEm||b.data).localeCompare(a.salvoEm||a.data))
@@ -28,4 +29,10 @@ export function substituirNarrativaEvolucaoP6(texto:string,narrativa:string){
  const proximo=/^[ \t]*#[ \t]*\S/m.exec(texto.slice(fimTitulo))
  const fim=proximo?fimTitulo+proximo.index:texto.length
  return texto.slice(0,inicio)+bloco+'\n\n'+texto.slice(fim)
+}
+
+export function ultimasEvolucoesPorProfissionalP6(s:LeitoState){
+ const ultimas=new Map<string,TextoComparativoP6>()
+ for(const e of textosComparativosP6(s).filter(e=>e.tipo==='evolucao')){const autor=(e.profissional||'Profissional não informado').trim().toLocaleLowerCase('pt-BR');if(!ultimas.has(autor))ultimas.set(autor,e)}
+ return [...ultimas.values()]
 }

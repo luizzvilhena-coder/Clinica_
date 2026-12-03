@@ -15,7 +15,7 @@ const s={...createLeito(),evolucoesEstruturadasP6:[{id:'1',data:'2026-12-01',sal
 const antes=structuredClone(s),textos=textosComparativosP6(s).filter(e=>e.tipo==='evolucao');assert.equal(textos.length,4);assert.equal(textos[0].id,'evolucao-colada:colada');assert.equal(textos.find(e=>e.id==='evolucao-salva:2').texto,anterior);assert.match(textos.find(e=>e.id==='evolucao-salva:1').texto,/# HDA\nHDA ANTIGA/);assert.deepEqual(s,antes);
 const semDuplicata={...s,evolucaoAtualComparativaP6:{...s.evolucoesComparativasP6[0]}};assert.equal(textosComparativosP6(semDuplicata).filter(e=>e.tipo==='evolucao').length,4);
 
-const {EscolherTextoComparativoP6}=load('components/uti/texto-comparativo-p6');const html=renderToStaticMarkup(React.createElement(EscolherTextoComparativoP6,{s,onEscolher:()=>{},onAdicionar:async()=>true}));for(const label of ['Usar última evolução salva','Adicionar nova evolução','Escolher evolução salva por data','evolucao-salva:1','evolucao-salva:2'])assert(html.includes(label),label);
+const {EscolherTextoComparativoP6}=load('components/uti/texto-comparativo-p6');const html=renderToStaticMarkup(React.createElement(EscolherTextoComparativoP6,{s,onEscolher:()=>{},onAdicionar:async()=>true}));for(const label of ['Replicar última evolução','Adicionar nova evolução'])assert(html.includes(label),label);assert(!html.includes('Buscar por data'));
 const {EvolucaoClinicaP6}=load('components/uti/sections/evolucao-clinica-p6');const central=renderToStaticMarkup(React.createElement(EvolucaoClinicaP6,{s:vazio,numero:1,hoje:data,update:()=>{},documentos:'IMPRESSOS'}));assert(central.includes('Evolução completa'));assert(central.includes('Impressos médicos'));assert(!central.includes('HDA e admissões'));assert(!central.includes('Exame físico'));
 const fonte=fs.readFileSync('components/uti/evolucao-completa-resumo.tsx','utf8');
 const inicio=fonte.indexOf(' const confirmarSubstituicao=()=>'),fim=fonte.indexOf(' const escolherComparativo=',inicio);
@@ -36,3 +36,12 @@ contexto.adicionar({detail:pedido});await new Promise(setImmediate);assert.equal
 contexto.stateRef.current={prontuario:'B'};contexto.adicionar({detail:pedido});assert.equal(resultado.ok,false);assert.equal(contexto.stateRef.current.evolucoesComparativasP6,undefined);
 console.log('OK: prontuário compacto, modelo completo, troca/cancelamento, geração direta, histórico integral por data, comparação sem alterar cards, proteção de identidade e repetição segura.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const {ultimasEvolucoesPorProfissionalP6:ultimas}=load('lib/texto-comparativo-p6');
+const colegas={...createLeito(),evolucoesEstruturadasP6:[{id:'a1',data:'2026-12-02',salvoEm:'2026-12-02T10:00:00Z',profissional:'A',evolucao:'antiga'},{id:'a2',data:'2026-12-03',salvoEm:'2026-12-03T10:00:00Z',profissional:'A',evolucao:'nova'},{id:'b',data:'2026-12-02',salvoEm:'2026-12-02T12:00:00Z',profissional:'B',evolucao:'colega'}],evolucoesRecentesP6:{a:{id:'draft',data:'2026-12-03',salvoEm:'2026-12-03T12:00:00Z',profissional:'A',texto:'automática'}}};
+assert.equal(ultimas(colegas).length,2);assert.equal(ultimas(colegas)[0].texto,'automática');assert.equal(ultimas(colegas)[1].profissional,'B');
+ctx.premium=true;ctx.nova();assert.equal(narrativaEvolucaoP6(texto),'DESCRIÇÃO DO DIA','premium gera modelo já com narrativa do dia');
+const {ResumoClinicoLateral}=load('components/uti/resumo-clinico-lateral');const lateral=renderToStaticMarkup(React.createElement(ResumoClinicoLateral,{numero:1,dados:createLeito(),topo:0,onAbrirEvolucao:()=>{},onAbrirHda:()=>{},onAbrirControles:()=>{},onAbrirAntibioticos:()=>{}}));
+for(const removido of ['Abrir no prontuário','>Abrir<','HDA e admissões','Suportes intensivos','Antibióticos prévios'])assert(!lateral.includes(removido),removido);
+assert(lateral.includes('p6-cabecalho-lateral-UTI-1'));assert(lateral.includes('HDA:'));assert(lateral.includes('ADMISSÕES:'));assert(lateral.includes('EVOLUÇÃO:'));
+console.log('OK: geração premium combinada, últimas versões por profissional e lateral somente com cabeçalho e resumo.');

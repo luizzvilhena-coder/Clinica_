@@ -949,11 +949,11 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
   useEffect(()=>{
     const adicionar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;data:string;recebido:()=>void;concluir:(ok:boolean,id:string)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;data:string;profissional?:string;recebido:()=>void;concluir:(ok:boolean,id:string)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       d.recebido()
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade||!d.texto.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.data)){d.concluir(false,'');return}
-      const registro=stateRef.current.evolucoesComparativasP6?.find(e=>e.texto===d.texto&&e.data===d.data)||{id:crypto.randomUUID(),texto:d.texto,data:d.data,salvoEm:new Date().toISOString()}
+      const registro=stateRef.current.evolucoesComparativasP6?.find(e=>e.texto===d.texto&&e.data===d.data&&(e.profissional||'')===(d.profissional||''))||{id:crypto.randomUUID(),texto:d.texto,data:d.data,profissional:d.profissional,salvoEm:new Date().toISOString()}
       update(atual=>identidadeCondutas(numero,setor,atual)===d.identidade?{...atual,evolucoesComparativasP6:[...(atual.evolucoesComparativasP6||[]).filter(e=>e.id!==registro.id),registro]}:atual)
       void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&Boolean(atual.evolucoesComparativasP6?.some(e=>e.id===registro.id&&e.texto===registro.texto))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok,'evolucao-colada:'+registro.id)}).catch(()=>d.concluir(false,''))
     }
@@ -967,6 +967,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       d.recebido?.()
+      const chaveAutor=(d.profissional||'Profissional não informado').trim().toLocaleLowerCase('pt-BR')
+      const recente=/^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?\s*$/im.test(d.textoCompleto||'')&&d.textoCompleto?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado'}:null
+      const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)
       const delta=d.alteracoes??{EVOLUCAO:narrativa}
       if(!d.salvar&&!Object.keys(delta).length)return
@@ -975,7 +978,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       if(!d.salvar&&soNarrativa&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
-        stateRef.current={...stateRef.current,evolucaoRascunhoP6:narrativa} as LeitoState
+        stateRef.current={...stateRef.current,evolucaoRascunhoP6:narrativa,evolucoesRecentesP6:recentes(stateRef.current)} as LeitoState
         dirtyRef.current=true;editSeqRef.current++;rascunhoIsoladoRef.current=true
         saveLeito(numero,stateRef.current,agora,setor)
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
@@ -987,7 +990,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
         const atualizado=aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
-        return {...atualizado,...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
+        return {...atualizado,evolucoesRecentesP6:recentes(atualizado),...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },soNarrativa)
       const esperado=stateRef.current
       const camposEsperados=Object.keys(esperado).filter(k=>!mesmoConteudo(antesDaEdicao[k as keyof LeitoState],esperado[k as keyof LeitoState])) as Array<keyof LeitoState>
@@ -1263,8 +1266,17 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
-  return (
-    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-12 lg:min-h-[72px]')}>
+  const [destinoCabecalho,setDestinoCabecalho]=useState<HTMLElement|null>(null)
+  useEffect(()=>{
+    if(!open){setDestinoCabecalho(null);return}
+    const atualizar=()=>setDestinoCabecalho(open&&window.matchMedia('(min-width: 1024px)').matches?document.getElementById('p6-cabecalho-lateral-'+setor+'-'+numero):null)
+    atualizar()
+    const observer=new MutationObserver(atualizar)
+    observer.observe(document.body,{childList:true,subtree:true})
+    window.addEventListener('resize',atualizar)
+    return()=>{observer.disconnect();window.removeEventListener('resize',atualizar)}
+  },[open,numero,setor])
+  const cabecalhoPaciente=(
       <h2 className={cn('p6-leito-heading relative flex w-full items-center gap-1.5 p-1.5',open&&'p6-leito-heading-active')}>
         <button type="button" aria-expanded={open} data-p6-cabecalho-leito aria-controls={bodyId}
           onClick={event=>{
@@ -1301,10 +1313,14 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
             <span className="text-[11px] font-extrabold">Perfil +</span><span className="text-[9px] font-semibold">paciente</span>
           </button>)}{onAvisoGlicemia&&<AvisoGlicemicoLeito s={s} numero={numero} onAbrir={()=>onAvisoGlicemia(numero)}/>}</div>
       </h2>
+  )
+  return (
+    <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-12 lg:min-h-[72px]')}>
+      {destinoCabecalho&&open?createPortal(cabecalhoPaciente,destinoCabecalho):cabecalhoPaciente}
 
       {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} />}
       <fieldset aria-disabled={somenteLeitura||undefined} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
-        {open&&<RevisoesTextoEvolucao s={s} data={hoje} setor={setor}/>}
+        
         <div onClickCapture={evento => {
           const target = evento.target as HTMLElement
           if(somenteLeitura){
@@ -1407,12 +1423,12 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 
           <details data-topico-leito="true" data-posicao-topico="10" data-faixa-topico="false" style={{'--posicao-topico':10} as CSSProperties} id={`leito-${numero}-topico-1`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="p6-topic-number mr-3 inline-flex items-center justify-center text-3xl font-black leading-none text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><UserRound aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Identificação</span></span></summary><div className="px-1 pb-2">        <div className="p6-history-panel w-full min-w-0 mb-2 rounded-md border p-2 text-xs">
           <div className="p6-patient-actions grid grid-cols-2 gap-2">
-            {pacienteCadastradoP6(s)?<button type="button" onClick={()=>setAcaoPainel(acaoPainel==='evolucao'?null:'evolucao')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><span>Evolução atual</span></button>:(<button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>)}
+            <button type="button" onClick={() => setAcaoPainel(acaoPainel==='novo'?null:'novo')} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-400 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-amber-950 shadow-sm transition hover:bg-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c.4-4 2.8-6 6.5-6s6.1 2 6.5 6M18 8v8M14 12h8"/></svg><span>Novo paciente</span></button>
             <button type="button" disabled={historicoCarregando} onClick={() => { if(acaoPainel==='historico'){setAcaoPainel(null);return} setAcaoPainel('historico');void consultarHistorico() }} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-600/30 bg-sky-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Consultar histórico</span></button>
             <button type="button" disabled={arquivando} onClick={() => void arquivar()} className="flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 4h12l3 3v13H4V4z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg><span>Salvar prontuário</span></button>
             <button data-p6-import type="button" onClick={() => setAcaoPainel(acaoPainel==='admissao'?null:'admissao')} className={cn("flex min-w-0 min-h-16 flex-row flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-600 px-2 py-2 text-center text-[11px] font-bold !not-italic !text-white shadow-sm transition hover:bg-violet-700",!s.importacoesOriginaisP6?.length&&acaoPainel!=='admissao'&&"motion-safe:animate-pulse")}><span>Importar admissão</span></button>
           </div>
-          {acaoPainel==='novo'&&!pacienteCadastradoP6(s)&&<div className="mt-2 rounded-lg border bg-background p-3">
+          {acaoPainel==='novo'&&<div className="mt-2 rounded-lg border bg-background p-3">
             <p className="mb-2 text-xs font-bold">Novo prontuário — preenchimento local</p>
             <textarea aria-label="Texto do novo paciente" rows={7} value={novoTexto} onChange={e=>{setNovoTexto(e.target.value);setNovoNome('');setNovoNascimento('');setNovoDiagnostico('')}} className="min-h-40 w-full rounded-md border bg-background p-3 text-sm" placeholder={"Cole as informações básicas: nome, nascimento ou idade, admissão, diagnóstico e procedência."}/>
             {idadeIdentifica&&<label className="mt-2 block text-sm">Idade em anos<input type="number" inputMode="numeric" min={0} max={130} step={1} value={novaIdade || novoLido.idade || ''} onChange={e=>setNovaIdade(e.target.value)} className="mt-1 block w-full rounded border bg-background p-2"/></label>}

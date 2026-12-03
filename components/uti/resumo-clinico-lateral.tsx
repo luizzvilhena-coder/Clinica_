@@ -90,8 +90,8 @@ function CartaoAtbPrevios({conteudo,mobile=false}:{conteudo?:string;mobile?:bool
 }
 function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirHda}:{titulo:string;conteudo?:ReturnType<typeof montarResumoNarrativo>;complemento?:string;mobile?:boolean;onAbrir?:()=>void;onAbrirHda?:()=>void}){
  return <section className={`flex min-h-0 ${mobile?'flex-none':'flex-1'} flex-col rounded-md border bg-background p-2`}>
-  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}{onAbrir&&<button type="button" onClick={onAbrir} className="shrink-0 rounded border px-2 py-1 text-xs font-semibold">Abrir</button>}</div>
-  <div className={`text-[13px] leading-[1.45] tracking-[-0.01em] ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}><div className="mb-2" data-p6-frame="none"><h4 className="font-semibold">HDA e admissões</h4><div className="space-y-2 py-1"><p className="whitespace-pre-wrap break-words"><b>HDA:</b>{'\n'}{texto(conteudo?.hda)}</p><p className="whitespace-pre-wrap break-words"><b>ADMISSÕES:</b>{'\n'}{texto(conteudo?.admissoes)}</p>{onAbrirHda&&<button type="button" className="rounded border px-2 py-1 text-xs" onClick={onAbrirHda}>Abrir no prontuário</button>}</div></div><p className="whitespace-pre-wrap break-words"><b>EVOLUÇÃO:</b>{'\n'}{texto(conteudo?.evolucao)}</p></div>
+  <div className="mb-1 flex shrink-0 items-center justify-between gap-1"><h3 className="text-base font-extrabold">{titulo}</h3>{complemento&&<span className="text-[11px] font-medium text-muted-foreground">{complemento}</span>}</div>
+  <div className={`text-[13px] leading-[1.45] tracking-[-0.01em] ${mobile?'min-h-0 flex-none overflow-visible':'min-h-0 flex-1 overflow-y-auto'}`}><div className="mb-2" data-p6-frame="none"><div className="space-y-2 py-1"><p className="whitespace-pre-wrap break-words"><b>HDA:</b>{'\n'}{texto(conteudo?.hda)}</p><p className="whitespace-pre-wrap break-words"><b>ADMISSÕES:</b>{'\n'}{texto(conteudo?.admissoes)}</p></div></div><p className="whitespace-pre-wrap break-words"><b>EVOLUÇÃO:</b>{'\n'}{texto(conteudo?.evolucao)}</p></div>
  </section>
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
@@ -216,20 +216,22 @@ export function ResumoClinicoLateral({numero,setor='UTI',dados,dataSalvamento,to
  const carimboMaisRecente=instanteSalvamento(evolucao?.data)??instanteSalvamento(evolucao?.salvoEm)??instanteSalvamento(dataSalvamento)
  const dataResumo=carimboMaisRecente?new Date(carimboMaisRecente).toLocaleDateString('pt-BR'):''
  return <><aside data-p6-resumo-lateral aria-label="Resumo clínico do leito" style={{top:topo,height:`calc(100dvh - ${topo+8}px)`}} className="p6-lateral-rolavel sticky hidden min-h-0 min-w-0 flex-col space-y-3 overflow-y-auto rounded-lg border border-primary/30 bg-card p-3 shadow-sm lg:flex">
+  <div id={`p6-cabecalho-lateral-${setor}-${numero}`} className="shrink-0"/>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo titulo="Resumo clínico" onAbrir={onAbrirEvolucao} onAbrirHda={onAbrirHda} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <ResumoSuportes s={s}/>
 
-   <CartaoAtbPrevios conteudo={montarAtbPrevios(s)}/>
+
+
   </>}
  </aside>
  <aside data-p6-resumo-lateral aria-label="Resumo clínico do leito em tela compacta" className={`p6-lateral-rolavel ${mobileOpen?'flex':'hidden'} min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-lg border border-primary/30 bg-card p-2 shadow-sm lg:hidden`}>
   {!s?<p className="rounded-md border p-2 text-xs text-muted-foreground">Aguardando dados do paciente.</p>:<>
    <CartaoResumo mobile titulo="Resumo clínico" onAbrir={onAbrirEvolucao} onAbrirHda={onAbrirHda} complemento={dataResumo?'Salvo em '+dataResumo:'Data de salvamento indisponível'} conteudo={evolucaoResumo}/>
-   <ResumoSuportes s={s}/>
 
-   <CartaoAtbPrevios mobile conteudo={montarAtbPrevios(s)}/>
+
+
   </>}
  </aside></>
 }
+
 
