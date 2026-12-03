@@ -1,6 +1,6 @@
 const limpar=(v:string)=>v.trim().replace(/[.;\s]+$/,'')
 const inicialMinuscula=(v:string)=>v.charAt(0).toLocaleLowerCase('pt-BR')+v.slice(1)
-const primeiraPessoa=/^(?:não\s+)?(?:mantenho|planejo|registro|avalio|reavalio|defino|identifico|observo|confirmo|realizo|progrido|reduzo|suspendo|retomo|considero|programo|converso|oriento|solicito|reviso|encontro|consigo|indico)\b/i
+const primeiraPessoa=/^(?:não\s+)?(?:aumento|ajusto|administro|retiro|troco|inicio|intensifico|descalono|escalono|trato|mantenho|planejo|registro|avalio|reavalio|defino|identifico|observo|confirmo|realizo|progrido|reduzo|suspendo|retomo|considero|programo|converso|oriento|solicito|reviso|encontro|consigo|indico)\b/i
 
 /** Clinical prose from explicit selections. Proposed actions remain proposals. */
 export function narrarItemBundleP6(id:string,valor:string):string{
@@ -87,4 +87,5 @@ export function narrarItemBundleP6(id:string,valor:string):string{
  // Free text is preserved verbatim; no treatment or completion is inferred.
  return 'Registro: '+t
 }
+
 

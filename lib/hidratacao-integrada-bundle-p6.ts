@@ -1,3 +1,4 @@
+import {motivosCondutaBundleP6} from './motivos-conduta-bundle-p6'
 import {revisarRimHidratacaoP6} from './revisao-renal-hidratacao-p6'
 import {prescricaoVisualAtual,type LeitoState} from './uti'
 import {dadosFluidosComProntuario,dadosParaCalculoFluidos,aplicarPerdasInsensiveis,calcularRevisaoFluidos,laboratorioFluidos,estimarPerdasInsensiveis,statusUrgenciaTrs} from './revisao-fluidos'
@@ -75,7 +76,9 @@ export function validarCondutaHidricaP6(d:Record<string,string>,acao:string){
 export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,string>,hoje:string){
  const r=avaliarHidratacaoIntegradaP6(s,dados,hoje),d=r.d,acao=dados[campoCondutaBundle('bundle-hidratacao')]||'',linhas:string[]=[]
  const revisado=!!acao||Object.keys(dados).some(k=>/^(fluidos|pi|trs)/.test(k)&&dados[k]?.trim())
- if(!revisado)return []
+ if(!revisado||!acao)return []
+ const motivos=motivosCondutaBundleP6(s,'bundle-hidratacao',dados,acao)
+ if(!motivos.length||validarCondutaHidricaP6(dados,acao).length)return []
  const sinal=(v:number)=>v>0?'+'+fmt(v):fmt(v)
  if(acao&&!validarCondutaHidricaP6(dados,acao).length){
   let texto=acao.replace('Mantenho a hidratação atual',r.prescricao.ev.length?'Mantenho hidratação venosa':'Mantenho hidratação')
@@ -84,7 +87,7 @@ export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,str
   if(acao==='Administro diurético')texto='Administro '+dados.fluidosDiureticoNome+' '+dados.fluidosDiureticoDose+' '+dados.fluidosDiureticoVia
   if(dados.fluidosEstadoConduta==='Planejada')texto='Planejado: '+texto.charAt(0).toLocaleLowerCase('pt-BR')+texto.slice(1)
   if(dados.fluidosEstadoConduta==='Não realizada')texto='Não realizado: '+acao
-  linhas.push(texto)
+  linhas.push(texto+' por '+motivos.join('; '))
  }
  const diurese=numeroHidratacaoP6(d.fluidosDiurese)
  if(diurese!==null)linhas.push('Diurese: '+fmt(diurese)+' mL'+(d.fluidosHoras?'/'+d.fluidosHoras+' h':''))
@@ -97,5 +100,5 @@ export function relatoHidratacaoIntegradaP6(s:LeitoState,dados:Record<string,str
  else if(tendencia==='Estável'||delta===0&&!r.renal.oliguria)linhas.push('Função renal estável')
  const meta=numeroHidratacaoP6(d.fluidosMetaBalanco)
  if(meta!==null)linhas.push('Meta de BH: '+(meta===0?'neutro':sinal(meta)+' mL')+'/'+(d.fluidosHorasPlano||'24')+' h'+(d.fluidosMetaTipo==='estimado'?' (com perdas estimadas)':''))
- return linhas
+ return linhas.length?[linhas[0]+(linhas.length>1?'; '+linhas.slice(1).map(v=>/^BH\b/.test(v)?v:v.charAt(0).toLocaleLowerCase('pt-BR')+v.slice(1)).join('; '):'')]:[]
 }

@@ -15,6 +15,6 @@ assert.equal(avaliar(isolada,{...d,fluidosTendenciaRenal:'Não avaliada'},hoje).
 const estavel={...s,labHistory:[{date:'2026-12-01',values:{creat:'1',ureia:'40'}},{date:'2026-12-03',values:{creat:'1',ureia:'40'}}]};assert.equal(avaliar(estavel,d,hoje).sugestao.acao,'Mantenho a hidratação atual');
 assert.equal(renal({...s,labHistory:[...s.labHistory,{date:'2026-12-04',values:{creat:'9',ureia:'999'}}]},d,hoje).u,102);
 assert.equal(validar({...deficit,fluidosEstadoConduta:'Planejada'},'Ajusto a oferta hídrica oral / enteral').length,1);assert.equal(validar({...deficit,fluidosEstadoConduta:'Planejada',fluidosReposicao:'300'},'Ajusto a oferta hídrica oral / enteral').length,0);
-assert.match(relato(s,deficit,hoje).join(' '),/Piora da função renal/);
+assert.deepEqual(relato(s,deficit,hoje),[],'avaliação não vira conduta sem seleção explícita');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{RevisaoRenalHidratacaoP6}=load('components/uti/revisao-renal-hidratacao-p6');const html=renderToStaticMarkup(React.createElement(RevisaoRenalHidratacaoP6,{renal:renal(s,deficit,hoje),dados:deficit,dado:()=>{}}));assert.match(html,/102 mg\/dL/);assert.match(html,/Considerar aumento da oferta/);assert.match(html,/25–30 mL\/kg\/dia não garante oferta suficiente/);
 console.log('OK: piora renal muda a revisão, déficit/tolerância condicionam aumento, congestão e ausência de resposta bloqueiam repetição, ureia isolada não prescreve volume e evolução registra a avaliação.');
