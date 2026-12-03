@@ -3110,3 +3110,16 @@ html body .p6-texto-comparativo .p6-comparativo-barra{display:flex;align-items:c
 html body .p6-texto-comparativo .p6-comparativo-barra>:is(strong,select){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.6px!important;line-height:1.25!important}
 html body .p6-texto-comparativo .p6-comparativo-barra>select{height:26px;border:1px solid var(--border);border-radius:4px;background:var(--background);padding:2px;color:var(--foreground)}
 html body .p6-texto-comparativo .p6-comparativo-barra>button{box-sizing:border-box;flex:none;width:26px;height:26px;min-height:26px!important;border:1px solid var(--border);border-radius:4px;padding:0!important;background:var(--background);font-size:16px!important;line-height:1!important}
+
+/* The lateral identity and profile are text inside the clinical summary card. */
+html body .p6-paciente-cabecalho-unico{display:flex;min-width:0;flex-direction:column;gap:4px;padding:0 0 4px;border:0;background:transparent;box-shadow:none}
+html body .p6-paciente-cabecalho-unico .p6-paciente-identidade{display:flex;width:100%;min-width:0;align-items:start;justify-content:space-between;gap:6px;border:0;border-radius:0;background:transparent;padding:0;text-align:left;color:var(--foreground);box-shadow:none}
+html body .p6-paciente-cabecalho-unico .p6-paciente-identidade>span{display:flex;min-width:0;flex:1;flex-direction:column;gap:2px}
+html body .p6-paciente-cabecalho-unico .p6-paciente-identidade strong{font-size:14px!important;line-height:1.2!important;font-weight:800;overflow-wrap:anywhere}
+html body .p6-paciente-cabecalho-unico .p6-paciente-identidade small{font-size:10px!important;line-height:1.25!important}
+html body .p6-paciente-cabecalho-unico .p6-paciente-identidade>svg{flex:none;margin-top:2px;transform:rotate(180deg)}
+html body .p6-paciente-cabecalho-unico .p6-paciente-hd-perfil{display:grid;min-width:0;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px}
+html body .p6-paciente-cabecalho-unico .p6-paciente-hd{min-width:0;font-size:10px!important;line-height:1.35!important;overflow-wrap:anywhere;color:var(--muted-foreground)}
+html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-inline{display:inline-flex;flex:none;align-items:center;justify-content:end;gap:4px;min-height:22px;padding:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;white-space:nowrap;font-size:10px!important;line-height:1.25!important;font-weight:700}
+html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-inline :is(span,b){font-size:inherit!important;line-height:inherit!important;white-space:nowrap}
+html body .p6-paciente-cabecalho-unico .p6-paciente-perfil-ponto{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}

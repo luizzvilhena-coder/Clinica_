@@ -512,7 +512,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
    ref.current?.focus()
  }
  const escolherComparativo=(id:string)=>{setEscolhendoComparativo(false);if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
- const adicionarComparativo=(conteudo:string,data:string,autor=profissional):Promise<boolean>=>new Promise(resolve=>{
+ const adicionarComparativo=(conteudo:string,data:string,autor=''):Promise<boolean>=>new Promise(resolve=>{
    const paciente=identidade
    let recebido=false
    window.dispatchEvent(new CustomEvent('uti:adicionar-evolucao-comparativa',{detail:{numero,setor,identidade:paciente,texto:conteudo,data,profissional:autor,recebido:()=>{recebido=true},concluir:(ok:boolean,id:string)=>{
@@ -614,7 +614,7 @@ export function EvolucaoCompletaResumo({chaveBundle,s,numero,setor,profissional,
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
   {(escolhendoComparativo||comparativoLocal)&&createPortal(<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Usar evolução anterior" ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);setComparativoLocal('')}}}>
    <div className={'p6-comparativo-modal'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa} as import('react').CSSProperties}>
-    {comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} profissionalAtual={profissional} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
+    {comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
    </div>
   </div>,document.body)}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF editável" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>

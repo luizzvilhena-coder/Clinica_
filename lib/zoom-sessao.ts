@@ -23,5 +23,5 @@ export function zoomPadraoPorDispositivo(area:keyof typeof CHAVES_ZOOM_SESSAO,pa
 
 
 export function fonteEvolucaoPadraoPorDispositivo(largura:number,agente='',plataforma='',toques=0,ponteiroGrosso=false){
- return zoomPadraoPorDispositivo('resumo',ZOOM_RESUMO_PADRAO,largura,agente,plataforma,toques,ponteiroGrosso)===60?70:100
+ return 70
 }

@@ -1,8 +1,7 @@
 'use client'
 import {useState,useEffect} from 'react'
-import {plantaoAtual} from '@/lib/plantao-atual'
 import type {LeitoState} from '@/lib/uti'
-import {textosComparativosP6,ultimasEvolucoesPorProfissionalP6} from '@/lib/texto-comparativo-p6'
+import {textosComparativosP6,ultimasEvolucoesPorProfissionalP6,dataEvolucaoColadaP6} from '@/lib/texto-comparativo-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 
 function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoEm?:string}){
@@ -10,11 +9,11 @@ function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoE
  const hora=new Date(e.salvoEm||(e.data.length===10?e.data+'T12:00:00':e.data)).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'})
  return `${e.profissional||e.titulo} · ${data} ${hora}`
 }
-export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeitura=false,profissionalAtual='',onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onAdicionar?:(texto:string,data:string,autor?:string)=>Promise<boolean>;somenteLeitura?:boolean;profissionalAtual?:string;onFechar?:()=>void}){
+export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeitura=false,onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onAdicionar?:(texto:string,data:string,autor?:string)=>Promise<boolean>;somenteLeitura?:boolean;onFechar?:()=>void}){
  const evolucoes=ultimasEvolucoesPorProfissionalP6(s)
  const [modo,setModo]=useState<'escolher'|'adicionar'|'listar'>('escolher')
- const [autor,setAutor]=useState(profissionalAtual),[texto,setTexto]=useState(''),[data,setData]=useState(plantaoAtual().data),[salvando,setSalvando]=useState(false),[erro,setErro]=useState('')
- const salvar=async()=>{if(!onAdicionar||salvando||!texto.trim()||!data)return;setSalvando(true);setErro('');try{if(!await onAdicionar(texto,data,autor))setErro('O banco ainda não confirmou. O texto foi mantido; tente salvar novamente.')}catch{setErro('Não foi possível salvar. O texto foi mantido.')}finally{setSalvando(false)}}
+ const [texto,setTexto]=useState(''),[salvando,setSalvando]=useState(false),[erro,setErro]=useState('')
+ const salvar=async()=>{if(!onAdicionar||salvando||!texto.trim())return;setSalvando(true);setErro('');try{if(!await onAdicionar(texto,dataEvolucaoColadaP6(texto),''))setErro('O banco ainda não confirmou. O texto foi mantido; tente salvar novamente.')}catch{setErro('Não foi possível salvar. O texto foi mantido.')}finally{setSalvando(false)}}
  return <div className="p6-escolher-evolucao">
   <header className="p6-comparativo-modal-cabecalho">
    {modo!=='escolher'?<button type="button" disabled={salvando} aria-label="Voltar às opções da evolução anterior" onClick={()=>{setModo('escolher');setErro('')}}>←</button>:<span/>}
@@ -27,9 +26,9 @@ export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeit
   </div>}
   {modo==='listar'&&<div className="p6-comparativo-opcoes">{evolucoes.map(e=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)}</button>)}</div>}
   {modo==='adicionar'&&<div className="p6-comparativo-formulario">
-   <div className="p6-comparativo-metadados"><label>Profissional<input autoFocus aria-label="Profissional da evolução adicionada" value={autor} onChange={e=>setAutor(e.target.value)} disabled={salvando}/></label><label>Data<input aria-label="Data da evolução adicionada" type="date" value={data} disabled={salvando} onChange={e=>setData(e.target.value)}/></label></div>
-   <textarea aria-label="Nova evolução para comparação" rows={12} disabled={salvando} value={texto} onChange={e=>setTexto(e.target.value)} placeholder="Cole ou escreva a evolução…"/>
-   <button type="button" className="p6-comparativo-salvar" disabled={salvando||!texto.trim()||!data} onClick={()=>void salvar()}>{salvando?'Salvando…':'Salvar e usar na comparação'}</button>
+
+   <textarea autoFocus aria-label="Nova evolução para comparação" rows={12} disabled={salvando} value={texto} onChange={e=>setTexto(e.target.value)} placeholder="Cole ou escreva a evolução…"/>
+   <button type="button" className="p6-comparativo-salvar" disabled={salvando||!texto.trim()} onClick={()=>void salvar()}>{salvando?'Salvando…':'Salvar e usar na comparação'}</button>
   </div>}
   {erro&&<p role="alert">{erro}</p>}
  </div>

@@ -6,13 +6,13 @@ import {limitarZoom,fonteEvolucaoPadraoPorDispositivo} from '@/lib/zoom-sessao'
 type Props={chave:string;seletor:string;global?:boolean;rotulo?:string;compacto?:boolean}
 
 export function AjusteFonteEvolucao({chave,seletor,global=false,rotulo='Fonte da evolução',compacto=false}:Props){
- const [percentual,setPercentual]=useState(100),[padrao,setPadrao]=useState(100)
+ const [percentual,setPercentual]=useState(70),[padrao,setPadrao]=useState(70)
  const armazenamento=useRef('p6-fonte-evolucao-'+chave)
  const container=useRef<HTMLDivElement>(null)
  useEffect(()=>{
-  const inicial=chave==='normal'?fonteEvolucaoPadraoPorDispositivo(window.innerWidth,navigator.userAgent,navigator.platform,navigator.maxTouchPoints,window.matchMedia('(pointer: coarse)').matches):100
+  const inicial=fonteEvolucaoPadraoPorDispositivo(window.innerWidth,navigator.userAgent,navigator.platform,navigator.maxTouchPoints,window.matchMedia('(pointer: coarse)').matches)
   setPadrao(inicial)
-  armazenamento.current=inicial===70?'p6-fonte-evolucao-tablet-v2-'+chave:'p6-fonte-evolucao-'+chave
+  armazenamento.current='p6-fonte-evolucao-v3-'+chave
   try{const salvo=localStorage.getItem(armazenamento.current),valor=Number(salvo);setPercentual(salvo!==null&&Number.isInteger(valor)&&valor>=1?limitarZoom(valor):inicial)}catch{setPercentual(inicial)}
  },[chave])
 

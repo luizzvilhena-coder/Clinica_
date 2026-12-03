@@ -1,5 +1,6 @@
 'use client'
 import {plantaoAtual} from '@/lib/plantao-atual'
+import {CabecalhoPacienteLateral} from './cabecalho-paciente-lateral'
 import {EvolucaoAtualP6} from './evolucao-atual-p6'
 import {pacienteCadastradoP6} from '@/lib/texto-comparativo-p6'
 import type {PedidoConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
@@ -1277,7 +1278,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     return()=>{observer.disconnect();window.removeEventListener('resize',atualizar)}
   },[open,numero,setor])
   const cabecalhoNaLateral=Boolean(destinoCabecalho&&open)
-  const cabecalhoPaciente=(
+  const cabecalhoPaciente=cabecalhoNaLateral?<CabecalhoPacienteLateral nome={nomeCabecalho||s.iniciais||'Leito livre'} idade={idadeCabecalho} diagnostico={hdCabecalho} perfil={perfilResumo} temPaciente={Boolean(s.nomeCompleto?.trim())} somenteLeitura={somenteLeitura} naoSalvo={syncStatus==='erro'} bodyId={bodyId} onRecolher={toggle} onPerfil={()=>onPerfilEditar?.(numero)} aviso={onAvisoGlicemia?<AvisoGlicemicoLeito s={s} numero={numero} onAbrir={()=>onAvisoGlicemia(numero)}/>:undefined}/>: (
       <h2 className={cn('p6-leito-heading relative flex w-full items-center gap-1.5',cabecalhoNaLateral?'p-0':'p-1.5',open&&'p6-leito-heading-active')}>
         <button type="button" aria-expanded={open} data-p6-cabecalho-leito aria-controls={bodyId}
           onClick={event=>{

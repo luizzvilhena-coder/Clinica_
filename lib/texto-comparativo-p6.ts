@@ -1,3 +1,4 @@
+import {plantaoAtual} from './plantao-atual'
 import type {LeitoState} from './uti'
 export type TextoComparativoP6={id:string;tipo:'admissao'|'evolucao';titulo:string;texto:string;data:string;salvoEm?:string;profissional?:string}
 export function pacienteCadastradoP6(s:LeitoState){return Boolean(s.nomeCompleto?.trim()||s.iniciais?.trim()||s.prontuario?.trim())}
@@ -35,4 +36,16 @@ export function ultimasEvolucoesPorProfissionalP6(s:LeitoState){
  const ultimas=new Map<string,TextoComparativoP6>()
  for(const e of textosComparativosP6(s).filter(e=>e.tipo==='evolucao')){const autor=(e.profissional||'Profissional não informado').trim().toLocaleLowerCase('pt-BR');if(!ultimas.has(autor))ultimas.set(autor,e)}
  return [...ultimas.values()]
+}
+
+/** Usa a data explícita do cabeçalho, sem confundir datas de exames/admissão. */
+export function dataEvolucaoColadaP6(texto:string,hoje=plantaoAtual().data){
+ for(const linha of texto.replace(/\r\n?/g,'\n').split('\n').slice(0,30)){
+  const normal=linha.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/^[#*\s]+/,'')
+  if(!/^(?:EVOLUCAO\b|DATA(?:\s+DA\s+EVOLUCAO)?\s*[:—-])/i.test(normal))continue
+  const iso=normal.match(/\b(\d{4})-(\d{2})-(\d{2})\b/),br=normal.match(/\b(\d{2})[/.](\d{2})[/.](\d{4})\b/)
+  const data=iso?iso[1]+'-'+iso[2]+'-'+iso[3]:br?br[3]+'-'+br[2]+'-'+br[1]:''
+  if(data&&!Number.isNaN(Date.parse(data))&&new Date(data).toISOString().slice(0,10)===data)return data
+ }
+ return hoje
 }
