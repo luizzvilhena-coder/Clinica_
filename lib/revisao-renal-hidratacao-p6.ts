@@ -1,14 +1,19 @@
+import {prepararRevisaoHidricaSimplesP6} from './revisao-hidrica-simples-p6'
 import type {LeitoState} from './uti'
 import {laboratorioFluidos,calcularRevisaoFluidos,dadosParaCalculoFluidos} from './revisao-fluidos'
 const numero=(v?:string)=>{const s=(v||'').trim();return /^\d+(?:[.,]\d+)?$/.test(s)?Number(s.replace(',','.')):null}
 
 export function revisarRimHidratacaoP6(s:LeitoState,d:Record<string,string>,hoje:string){
+ if(d.fluidosRevisaoSimplificada==='sim')d=prepararRevisaoHidricaSimplesP6(d)
  const lab=laboratorioFluidos(s,hoje),diurese=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),d.fluidosPesoCalculo??s.peso)
  const c=numero(lab.values.creat),ca=numero(lab.anterior?.values.creat),u=numero(lab.values.ureia)
  const anteriorUreia=(s.labHistory||[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Date.parse(x.date+'T12:00:00Z'))&&x.date<=(hoje)&&x.date<(lab.datas.ureia||hoje)&&numero(String(x.values.ureia??''))!==null).sort((a,b)=>b.date.localeCompare(a.date))[0]
  const ua=numero(String(anteriorUreia?.values.ureia??'')),deltaCreat=c!==null&&ca!==null?c-ca:null,deltaUreia=u!==null&&ua!==null?u-ua:null
  const oliguria=diurese.diureseKgHora!==null&&diurese.diureseKgHora<.5&&Number(d.fluidosHoras)>=6
- const piora=lab.alertaRenal||deltaCreat!==null&&deltaCreat>0||deltaUreia!==null&&deltaUreia>0||oliguria||d.fluidosTendenciaRenal==='Piora'
+ const pioraAutomatica=lab.alertaRenal||deltaCreat!==null&&deltaCreat>0||deltaUreia!==null&&deltaUreia>0||oliguria||d.fluidosTendenciaRenal==='Piora'
+ const clinica=['Piora','Estável','Melhora'].includes(d.fluidosTendenciaRenal)?d.fluidosTendenciaRenal:''
+ const tendencia=d.fluidosRevisaoSimplificada==='sim'&&clinica?clinica:pioraAutomatica?'Piora':deltaCreat!==null&&deltaCreat<0?'Melhora':deltaCreat===0?'Estável':clinica||'Sem comparação'
+ const piora=tendencia==='Piora'
  const deficit=d.fluidosDeficitVolume==='Provável / confirmado'||d.fluidosVolemia==='Hipovolêmico'
  const ofertaBaixa=d.fluidosOfertaInsuficiente==='Sim',congesto=d.fluidosCongestao==='Sinais de congestão'||d.fluidosVolemia==='Congesto'||d.fluidosEdemaPulmonar==='Sim'
  const hipoperfusao=d.fluidosPerfusao==='Comprometida',tolerante=d.fluidosTolerancia==='Sem sinais de intolerância'
@@ -30,5 +35,5 @@ export function revisarRimHidratacaoP6(s:LeitoState,d:Record<string,string>,hoje
  else if(piora){titulo='Piora renal: reavaliar antes de manter a oferta';texto='Investigar possível déficit, sepse, medicamentos/nefrótoxicos e obstrução. Não presumir hipovolemia pela ausência de outra causa aparente. Sem evidência de déficit, não indicar soro apenas para baixar ureia ou creatinina.';meta='A meta anterior precisa ser reavaliada, sem aumento ou retirada automáticos.'}
  else if(comparativoIncompleto){titulo='Comparação renal incompleta';texto='Há exame disponível sem comparação anterior suficiente. Conferir tendência e avaliação clínica antes de concluir que a oferta atual é adequada.'}
  const reavaliar=piora||deficit||ofertaBaixa||comparativoIncompleto||respostaRuim||d.fluidosTolerancia==='Sinais de intolerância'
- return {lab,c,ca,u,ua,anteriorUreia,deltaCreat,deltaUreia,oliguria,piora,deficit,ofertaBaixa,congesto,comparativoIncompleto,reavaliar,titulo,texto,meta,acao}
+ return {lab,c,ca,u,ua,tendencia,pioraAutomatica,anteriorUreia,deltaCreat,deltaUreia,oliguria,piora,deficit,ofertaBaixa,congesto,comparativoIncompleto,reavaliar,titulo,texto,meta,acao}
 }

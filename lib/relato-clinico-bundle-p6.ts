@@ -49,14 +49,14 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
  const p=s.bundleUtiP6?.plantoes?.[chave],d=p?.dados||{},x=s.p6Integracoes||{},data=chave.split(':')[0],turno=chave.slice(11)
  return gerarResumoBundle(s,chave).map(sec=>{
   const id=sec.id==='dieta'?'6':sec.id==='hidratacao'?'bundle-hidratacao':sec.id
-  const acaoSelecionada=limpo(condutaAtualBundle(s,id,d)),motivos=motivosCondutaBundleP6(s,id,d,acaoSelecionada,chave),motivo=motivos.join('; '),acao=motivo?acaoSelecionada:''
+  const acaoSelecionada=limpo(condutaAtualBundle(s,id,d)),motivos=motivosCondutaBundleP6(s,id,d,acaoSelecionada,chave),motivo=motivos.join('; '),acao=acaoSelecionada
   let linhas:string[]=[]
   const add=(...vs:(string|false|undefined|null)[])=>linhas.push(...juntar(vs))
   if(sec.id==='dieta'){
    const zero=dietaZeroExclusiva(s.dietaVia),criterios=criteriosAdiarDieta.filter(([k])=>d[k]==='sim').map(([,v])=>v)
    const conduta=acao||(zero&&d.dietaPodeProgredir==='Não'&&criterios.length?'Não progrido a dieta':'')
    const causaDieta=motivo||(zero?criterios.join('; '):'')
-   if(conduta&&causaDieta)add(conduta+' por '+causaDieta)
+   if(conduta)add(conduta+(causaDieta?' por '+causaDieta:''))
    else if(criterios.length)add('Identifico impedimentos à progressão da dieta: '+criterios.join('; '))
    if(!acao&&!zero&&d.dietaProgressao)add(narrarItemBundleP6(sec.id,'Evolução da dieta registrada: '+d.dietaProgressao))
    const avaliacao=avaliacaoNutricionalBundleP6(s,d);add(...avaliacao)
@@ -72,7 +72,7 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    const revisao=d.revisaoSedacao||x.revisaoSedacao
    const legada:Record<string,string>={Manter:'Mantenho sedação',Reduzir:'Planejo reduzir a sedação','Avaliar troca':'Avalio a troca da sedação','Sem sedação / não se aplica':'Mantenho o paciente sem sedação'}
    const conduta=acao||revisao&&legada[revisao]||''
-   if(conduta&&motivo){
+   if(conduta){
     const detalhes:string[]=[]
     if(s.bps)detalhes.push('BPS '+s.bps)
     if(!dorSedacaoNaoAplicavel(s)){
@@ -80,7 +80,7 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
      if(x.rassMeta)detalhes.push('meta de RASS '+x.rassMeta)
     }
     if(s.sedoSim){const sedativos=SEDATIVOS.filter(v=>s.sedo?.[v.k]?.on).map(v=>v.n+(s.sedo[v.k].vazao?' '+s.sedo[v.k].vazao+' mL/h':''));if(sedativos.length)detalhes.push('em uso de '+sedativos.join('; '))}
-    add(conduta+' por '+motivo+(detalhes.length?'; '+detalhes.join('; '):''))
+    add(conduta+(motivo?' por '+motivo:'')+(detalhes.length?'; '+detalhes.join('; '):''))
     if(d.sedacaoPlano)add('Programo reavaliação da sedoanalgesia: '+d.sedacaoPlano)
    }
   }else if(sec.id==='bundle-tre'){
@@ -112,15 +112,15 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
     const nome=tipo==='tev'?'TEV':'LAMG',v=pr[tipo+'Conduta'],riscos=tipo==='lamg'?avaliarRiscoLamg(pr).riscos:(pr[pr.tevModelo==='caprini'?'tevCaprini':'tevPadua']||'').split('|').map(id=>(pr.tevModelo==='caprini'?CAPRINI:PADUA).find(c=>c.id===id)?.label).filter((v):v is string=>!!v)
     const detalhes=tipo==='tev'?juntar([pr.tevContexto==='uti'&&'paciente crítico / UTI',pr.tevSangramento==='Sim'&&'sangramento ativo / risco hemorrágico',pr.tevTerapeutica==='Sim'&&'anticoagulação terapêutica em curso',pr.tevContraHeparina==='Sim'&&'contraindicação a heparinas / HIT',...riscos]):riscos
     const causas=motivosProfilaxiaBundleP6(tipo,pr)
-    if(v&&causas.length){const agente=(tipo==='tev'?s.tevSim&&s.tevTxt:s.lamgSim&&s.lamgTxt)||'';add(v+' profilaxia de '+nome+(['Mantenho','Inicio'].includes(v)&&agente?' com '+nomeProfilaxiaAtual(agente,tipo):'')+' por '+causas.join('; '))}
+    if(v){const agente=(tipo==='tev'?s.tevSim&&s.tevTxt:s.lamgSim&&s.lamgTxt)||'';add(v+' profilaxia de '+nome+(['Mantenho','Inicio'].includes(v)&&agente?' com '+nomeProfilaxiaAtual(agente,tipo):'')+(causas.length?' por '+causas.join('; '):''))}
     else if(pr[tipo==='tev'?'tevRevisado':'lamgRevisada']==='sim')add('Reviso indicação de profilaxia de '+nome+(detalhes.length>0?': '+detalhes.join('; '):' sem critérios de risco assinalados'))
     if(tipo==='tev'&&(pr.tevPadua||pr.tevCaprini)){const r=revisarTev(pr);add('Calculo '+(r.modelo==='caprini'?'Caprini':'Pádua')+' de '+r.pontos+' pontos')}
    }
    if(!pr.tevConduta&&!pr.lamgConduta&&pr.conclusao&&pr.conclusaoRevisar!=='sim')add('Defino plano de profilaxias: '+pr.conclusao)
   }else if(sec.id==='bundle-mobilizacao'){
    const motivos=MOTIVOS_MOBILIZACAO.filter(([k])=>d[k]==='sim').map(([,v])=>v)
-   if(acao)add(acao+' por '+motivo)
-   else if(d.mobilizacaoEvolucao&&motivo)add(narrarItemBundleP6(sec.id,'Mobilização: '+d.mobilizacaoEvolucao)+' por '+motivo)
+   if(acao)add(acao+(motivo?' por '+motivo:''))
+   else if(d.mobilizacaoEvolucao&&motivo)add(narrarItemBundleP6(sec.id,'Mobilização: '+d.mobilizacaoEvolucao)+(motivo?' por '+motivo:''))
    else if(motivos.length)add('Identifico impedimentos à mobilização: '+motivos.join('; '))
    if(d.mobilizacaoPlano)add('Defino atividade / reavaliação: '+d.mobilizacaoPlano)
    if(limpo(d.imsAtual))add('Avalio IMS atual em '+d.imsAtual)
@@ -131,21 +131,21 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    for(const a of ds){
     if(a.retirado){add('Retiro '+a.nome+' em '+a.retirado);continue}
     const verbos:Record<string,string>={Manter:'Mantenho ',Reavaliar:'Reavalio a indicação de ','Planejar retirada':'Planejo retirada de ',Retirar:'Retiro ',Trocar:'Troco '}
-    if(!a.revisao||!verbos[a.revisao]||!a.justificativa?.trim())continue
-    const partes:string[]=[verbos[a.revisao]+a.nome+' por '+a.justificativa]
+    if(!a.revisao||!verbos[a.revisao])continue
+    const partes:string[]=[verbos[a.revisao]+a.nome+(a.justificativa?.trim()?' por '+a.justificativa:'')]
     const m=s.bundleUtiP6?.dispositivos?.[a.id]
     if(m?.funcionamento)partes.push('funcionamento '+m.funcionamento.toLocaleLowerCase('pt-BR'))
     if(m?.curativo)partes.push('curativo local '+m.curativo.toLocaleLowerCase('pt-BR'))
     if(m?.acao)partes.push('programação: '+m.acao.toLocaleLowerCase('pt-BR')+(m.dataReferencia?' a partir de '+m.dataReferencia:'')+(m.intervaloDias?' a cada '+m.intervaloDias+' dia(s)':'')+(m.protocolo?' conforme '+m.protocolo:''))
-    if(partes.length>1||a.revisao&&a.justificativa||a.justificativa)add(partes.join(', '))
+    if(partes.length)add(partes.join(', '))
    }
   }else if(sec.id==='21'){
    for(const [i,a] of (s.atbSim?s.atbs||[]:[]).entries()){
     const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];if(!r)continue
     const partes:string[]=[]
     const verbos:Record<string,string>={Manter:'Mantenho ',Suspender:'Suspendo ',Trocar:'Defino troca de ',Descalonar:'Defino descalonamento de ',Escalonar:'Defino escalonamento de '}
-    if(!r.conduta||!verbos[r.conduta]||!r.justificativa?.trim())continue
-    let principal=verbos[r.conduta]+a.nome+' por '+r.justificativa
+    if(!r.conduta||!verbos[r.conduta])continue
+    let principal=verbos[r.conduta]+a.nome+(r.justificativa?.trim()?' por '+r.justificativa:'')
     const renal=r.renal==='Realizo ajuste renal'?'com ajuste renal realizado':r.renal==='Programo ajuste renal'?'com ajuste renal programado':['Mantenho dose após revisão renal','Sem ajuste'].includes(r.renal)?'sem ajuste renal':r.renal==='Não aplicável'?'ajuste renal não aplicável':r.renal&&r.renal!=='Pendente'&&r.renal!=='Revisado'?'ajuste renal: '+r.renal:''
     if(renal)principal+=', '+renal
     partes.push(principal)
@@ -158,19 +158,19 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    add(...sec.revisao.filter(v=>!v.startsWith('Observação registrada:')).map(v=>narrarItemBundleP6(sec.id,v)))
    if(aval?.fatores)add('Identifico fatores relacionados à glicemia: '+aval.fatores)
    if(aval?.justificativa)add('Defino avaliação glicêmica: '+aval.justificativa)
-   if(acao==='Mantenho o esquema de insulina prescrito'&&motivo){
+   if(acao==='Mantenho o esquema de insulina prescrito'){
     const ins=insulinasPrescritasP6(s)
-    if(ins.length)add('Mantenho insulinoterapia nas doses prescritas: '+ins.map(i=>i.texto+(i.horario?' ('+i.horario+')':'')).join('; ')+' por '+motivo)
-    else add('Planejo manter insulinoterapia por '+motivo+'; esquema de insulina não identificado na prescrição atual')
-   }else if(acao)add(acao+' por '+motivo)
+    if(ins.length)add('Mantenho insulinoterapia nas doses prescritas: '+ins.map(i=>i.texto+(i.horario?' ('+i.horario+')':'')).join('; ')+(motivo?' por '+motivo:''))
+    else add('Planejo manter insulinoterapia'+(motivo?' por '+motivo:'')+'; esquema de insulina não identificado na prescrição atual')
+   }else if(acao)add(acao+(motivo?' por '+motivo:''))
    if(d.glicemiaAjusteDescricao&&acao)add('Ajuste definido: '+d.glicemiaAjusteDescricao)
   }else if(sec.id==='bundle-cabeceira'){
-   if(acao){const angulo=acao==='Ajusto a cabeceira para o ângulo alvo'?d.cabeceiraAlvo:s.cabeceiraGraus;add((acao==='Mantenho a cabeceira no ângulo atual'?'Mantenho cabeceira':acao==='Ajusto a cabeceira para o ângulo alvo'?'Ajusto cabeceira':'Individualizo posicionamento')+(angulo&&angulo!=='Outro'?' a '+angulo+'°':'')+((d.cabeceiraMotivo||motivo)?' por '+motivo:''))}
+   if(acao){const angulo=acao==='Ajusto a cabeceira para o ângulo alvo'?d.cabeceiraAlvo:s.cabeceiraGraus;add((acao==='Mantenho a cabeceira no ângulo atual'?'Mantenho cabeceira':acao==='Ajusto a cabeceira para o ângulo alvo'?'Ajusto cabeceira':'Individualizo posicionamento')+(angulo&&angulo!=='Outro'?' a '+angulo+'°':'')+(motivo?' por '+motivo:''))}
    else {if(s.cabeceiraGraus)add('Registro cabeceira atual a '+s.cabeceiraGraus+'°');if(d.cabeceiraAlvo)add('Defino cabeceira alvo em '+d.cabeceiraAlvo+(d.cabeceiraAlvo!=='Outro'?'°':''));if(d.cabeceiraMotivo)add('Defino finalidade do posicionamento: '+d.cabeceiraMotivo)}
    if(d.cabeceiraJustificativa)add('Registro justificativa do posicionamento: '+d.cabeceiraJustificativa)
   }else if(sec.id==='bundle-familia'){
    const c=s.bundleUtiP6?.contatos?.[p?.contatoId||'']
-   if(c?.status&&c.status!=='Pendente'&&c.motivo?.trim())add((c.status==='Realizada'?'Realizo comunicação com a família':c.status==='Tentativa sem sucesso'?'Registro tentativa de comunicação sem sucesso':'Registro comunicação familiar não aplicável')+(c.nome?' — '+c.nome:'')+(c.forma?', '+c.forma:'')+(c.horario?' às '+c.horario:'')+(c.motivo?' por '+c.motivo:''))
+   if(c?.status&&['Realizada','Tentativa sem sucesso','Não aplicável'].includes(c.status))add((c.status==='Realizada'?'Realizo comunicação com a família':c.status==='Tentativa sem sucesso'?'Registro tentativa de comunicação sem sucesso':'Registro comunicação familiar não aplicável')+(c.nome?' — '+c.nome:'')+(c.forma?', '+c.forma:'')+(c.horario?' às '+c.horario:'')+(c.motivo?' por '+c.motivo:''))
    if(c?.resumo)add(narrarItemBundleP6(sec.id,c.resumo))
    if(c?.pendencias)add('Programo retorno / apoio: '+c.pendencias)
   }

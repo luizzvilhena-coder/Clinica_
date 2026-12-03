@@ -9,10 +9,10 @@ export const estadosVolemicosP6=['Hipovolêmico','Euvolêmico','Congesto','Indet
 export function planejamentoHidricoP6(d:Dados,peso:string){
  const p=positivo(d.fluidosPesoCalculo??peso),h=positivo(d.fluidosHorasPlano??'24')
  const perfil=d.fluidosPerfil||''
- const reduzido=['Idoso / frágil','Insuficiência cardíaca / renal','Desnutrição / risco de realimentação'].includes(perfil)||d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável'
+ const reduzido=['Idoso / frágil','Insuficiência cardíaca / renal','Desnutrição / risco de realimentação'].includes(perfil)||d.fluidosRevisaoSimplificada!=='sim'&&(d.fluidosIdosoFragil==='sim'||d.fluidosCardiopatia==='sim'||d.fluidosDesnutricao==='sim'||d.fluidosRenal==='Doença renal crônica estável')
  const min=reduzido?20:25,max=reduzido?25:30
  const faixa=perfil&&perfil!=='Individualizado'&&p!==null&&p>0?[p*min,p*max]:null
- const fator=positivo(d.fluidosAlvoKgDia??(perfil&&perfil!=='Individualizado'?String(min):''))
+ const fator=positivo(d.fluidosRevisaoSimplificada==='sim'&&perfil!=='Individualizado'?(perfil?String(min):''):d.fluidosAlvoKgDia??(perfil&&perfil!=='Individualizado'?String(min):''))
  const basal=p!==null&&p>0&&h!==null&&h>0&&h<=24&&fator!==null&&fator>0&&fator<=100?p*fator*h/24:null
  const pi=estimarPerdasInsensiveis(d,d.fluidosPesoCalculo??peso)
  const controles=calcularRevisaoFluidos(dadosParaCalculoFluidos(d),d.fluidosPesoCalculo??peso)

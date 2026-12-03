@@ -16,15 +16,17 @@ export function Field({
   label,
   children,
   className,
+  optional = false,
 }: {
   label: string
+  optional?: boolean
   children: ReactNode
   className?: string
 }) {
   const [visitedEmpty,setVisitedEmpty]=useState(true)
   const control=Children.toArray(children).find(child=>isValidElement(child)&&'value' in (child.props as object))
   const currentValue=control&&isValidElement(control)?(control.props as {value?:unknown}).value:undefined
-  const showRequired=currentValue===undefined?visitedEmpty:String(currentValue??'').trim()===''
+  const showRequired=!optional&&(currentValue===undefined?visitedEmpty:String(currentValue??'').trim()==='')
   return (
     <label className={cn('flex min-w-0 flex-col gap-1', className)} onBlurCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){if(target instanceof HTMLInputElement&&['checkbox','radio','button'].includes(target.type))return;setVisitedEmpty(!target.value.trim())}}} onChangeCapture={e=>{const target=e.target;if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLSelectElement){setVisitedEmpty(!target.value.trim())}}}>
       <span className="p6-field-label text-sm font-semibold text-foreground">{label}{showRequired&&<span className="ml-1 font-bold text-red-600" aria-label="Campo visitado e vazio">*</span>}</span>
@@ -378,5 +380,6 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     </div>}
   </div>
 }
+
 
 
