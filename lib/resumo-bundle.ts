@@ -1,3 +1,4 @@
+import {narrarItemBundleP6} from './narrativa-bundle-p6'
 import {previaGlicemiaAtualP6} from './revisao-glicemia-p6'
 import {registrosCulturasCompactosP6} from './culturas-importacao'
 import {SEDATIVOS, nomeProfilaxiaAtual, type LeitoState} from './uti'
@@ -57,5 +58,6 @@ export function gerarResumoBundle(s:LeitoState,chave:string):SecaoResumoBundle[]
   seccao('bundle-familia','Comunicação com família',[],[contato&&registrado(contato.status)&&`Contato: ${contato.status}${contato.nome?' — '+contato.nome:''}${contato.forma?', '+contato.forma:''}${contato.horario?' às '+contato.horario:''}.`,contato?.resumo,contato?.pendencias&&`Retorno / apoio: ${contato.pendencias}.`,contato?.motivo])
  ]
 }
-export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+separarItensResumoBundle(x.atual)+'\n':'')+(x.revisao.length?'Revisão: '+separarItensResumoBundle(x.revisao):x.naoAvaliavel?(x.atual.length?'':'Não avaliável.'):'Sem revisão específica registrada neste plantão.')).join('\n\n')}
+export function textoResumoBundle(s:LeitoState,chave:string){return gerarResumoBundle(s,chave).map(x=>'# '+x.titulo+'\n'+(x.atual.length?'Atual: '+separarItensResumoBundle(x.atual)+'\n':'')+(x.revisao.length?'Revisão: '+separarItensResumoBundle(x.revisao.map(v=>narrarItemBundleP6(x.id,v))):x.naoAvaliavel?(x.atual.length?'':'Não avaliável.'):'Sem revisão específica registrada neste plantão.')).join('\n\n')}
+
 

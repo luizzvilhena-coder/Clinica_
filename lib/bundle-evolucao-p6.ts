@@ -1,3 +1,4 @@
+import {narrarItemBundleP6} from './narrativa-bundle-p6'
 import type {LeitoState} from './uti'
 import {gerarResumoBundle} from './resumo-bundle'
 import {criteriosAdiarDieta,CRITERIOS_RETORNO} from './revisao-dieta'
@@ -42,7 +43,8 @@ export function linhasBundleEvolucaoP6(s:LeitoState,data:string,setor:string,cha
     for(const [key,label] of criteriosTrs)if(d[key]==='Sim')partes.push('Critério de TRS: '+label)
    }
   }else if(sec.id==='bundle-dor'){
-   if(s.bps||d.revisaoSedacao||d.sedacaoPlano||x.rassMeta||x.indicacaoProfunda)partes=[...sec.atual,...partes]
+   if(s.bps||d.revisaoSedacao||x.revisaoSedacao||d.sedacaoPlano||x.rassMeta||x.indicacaoProfunda)partes=[...sec.atual,...partes]
+   if((d.revisaoSedacao||x.revisaoSedacao)==='Manter')partes=partes.map(v=>v.replace(/^Meta RASS:/,'Meta RASS mantida:'))
   }else if(sec.id==='bundle-cabeceira'){
    if(s.cabeceiraGraus)partes=[...sec.atual,...partes]
   }else if(sec.id==='bundle-tre'){
@@ -56,7 +58,7 @@ export function linhasBundleEvolucaoP6(s:LeitoState,data:string,setor:string,cha
   if(checagem?.status&&checagem.status!=='pendente')partes.push('Revisão: '+({'realizado':'realizada','nao-indicado':'não indicada','contraindicado':'contraindicada'}[checagem.status]||checagem.status))
   if(checagem?.observacao)partes.push(checagem.observacao)
   partes.push(...linhasExecucaoBundle(id,d))
-  const unicas=[...new Set(partes.map(presente).filter(Boolean))]
+  const unicas=[...new Set(partes.map(presente).filter(Boolean).map(v=>narrarItemBundleP6(sec.id,v)))]
   if(unicas.length)resultado.push(sec.titulo+': '+unicas.map(frase).join(' '))
  }
  return resultado
@@ -76,3 +78,4 @@ export function intervaloBundleEvolucaoP6(texto:string){
  const m=/^[ \t]*#[ \t]*BUNDLE DE UTI[ \t]*:?(?:[ \t]*\r?\n|$)[\s\S]*?(?=^[ \t]*#|(?![\s\S]))/im.exec(texto)
  return m?{inicio:m.index,fim:m.index+m[0].length}:null
 }
+

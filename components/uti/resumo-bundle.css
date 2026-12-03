@@ -155,7 +155,7 @@ html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"
 .p6-bundle-resumo-papel .p6-bundle-editor-salvar>button{width:100%;min-height:38px!important;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 /* Summary editors: tablet and desktop only; preserve existing font and zoom. */
 @media(min-width:768px){
- .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:26px!important;height:auto;box-sizing:border-box;touch-action:manipulation}
+ .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:52px!important;min-width:66px;padding:8px 10px!important;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
  [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
  [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
  [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
@@ -164,7 +164,7 @@ html[data-p6-dispositivo="tablet"] .p6-cabecalho-resumo-unico[data-area="resumo"
  [data-p6-janela-resumo="true"] .p6-janela-acoes{align-items:stretch;align-self:stretch;gap:4px}
  [data-p6-janela-resumo="true"] .p6-janela-acoes>button{min-height:calc(36px / var(--p6-janela-escala,1))!important;min-width:calc(64px / var(--p6-janela-escala,1));display:flex;align-items:center;justify-content:center;box-sizing:border-box;white-space:nowrap;touch-action:manipulation}
 }
-html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:26px!important;height:auto;box-sizing:border-box;touch-action:manipulation}
+html[data-p6-dispositivo="tablet"] .p6-resumo-popup .p6-resumo-sections .p6-resumo-editar{min-height:52px!important;min-width:66px;padding:8px 10px!important;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
 html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]{height:auto!important;max-height:calc(100dvh - var(--p6-janela-topo,4px) - 4px)!important;overflow:hidden}
 html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel{flex:0 1 auto;min-height:0;max-height:100%}
 html[data-p6-dispositivo="tablet"] [data-p6-janela-resumo="true"]>.p6-editor-card-painel>.p6-janela-conteudo{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
@@ -284,3 +284,12 @@ button.p6-editar-prescricao-lateral,.p6-instrumento-salvar>button{display:flex!i
 .p6-resumo-popup .p6-resumo-laboratorio-topo>.p6-laboratorio-cabecalho{min-width:0;flex:1;margin:0;padding:0}
 .p6-resumo-popup .p6-resumo-laboratorio-topo>.p6-resumo-editar{float:none;flex:none;margin-top:0}
 
+
+
+/* Larger section actions use the existing header space and font. */
+@media(min-width:768px){
+ .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
+ .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{min-height:52px!important;padding-block:8px!important}
+}
+html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-resumo-editar,
+html[data-p6-dispositivo="tablet"] .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-fechar-editor{min-height:52px!important;padding-block:8px!important}
