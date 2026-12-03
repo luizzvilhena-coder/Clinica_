@@ -2,6 +2,7 @@
 import {useState} from 'react'
 import type {LeitoState,PediatriaVacina} from '@/lib/uti'
 import {PERFIS_PEDIATRICOS,apresentacoesDoPerfil,diluentesDoPerfil} from '@/lib/pediatria-medicamentos'
+import {PediatriaIntoxicacoes} from './pediatria-intoxicacoes'
 type Props={s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;readonly?:boolean}
 const PAT={appearance:['Interação preservada','Interação reduzida','Hipoatividade','Irritabilidade','Hipotonia','Choro inconsolável','Olhar fixo ou ausente','Resposta à voz reduzida'],breathing:['Sem esforço aparente','Taquipneia visual','Batimento de asa do nariz','Tiragem intercostal','Tiragem subcostal','Uso de musculatura acessória','Gemência','Estridor','Sibilância audível','Apneia'],circulation:['Coloração habitual','Palidez','Cianose central','Cianose periférica','Moteamento','Pele acinzentada','Sudorese fria']} as const
 const titulo={appearance:'Aparência',breathing:'Trabalho respiratório',circulation:'Circulação à pele'}
@@ -90,6 +91,7 @@ export function PediatriaDose({s,update,readonly}:Props){
   ['volumeFinalMl','Volume FINAL da infusão (mL; inclui medicação)'],['tempoMin','Tempo (min)']
  ] as const
  return <div className="mb-3 rounded border border-primary/40 p-3">
+  <PediatriaIntoxicacoes peso={s.peso} idadeMeses={idadeMeses}/>
   <h3 className="font-bold">Cálculo pediátrico na prescrição</h3>
   <p className="mb-2 text-xs text-muted-foreground">Volume em mL = dose total ÷ concentração da apresentação. Confira o frasco e a reconstituição do seu serviço antes de usar o resultado; o mL não aparece sem concentração. Doses por indicação, não prescrição automática.</p>
   <label className="mb-2 grid gap-1 text-xs font-semibold">Protocolo por indicação
@@ -147,3 +149,4 @@ export function PediatriaDose({s,update,readonly}:Props){
   }}>Adicionar preparo em mL à prescrição</button>}
  </div>
 }
+
