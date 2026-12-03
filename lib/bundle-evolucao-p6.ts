@@ -9,7 +9,7 @@ export function secoesBundleEvolucaoP6(s:LeitoState,data:string,setor:string,cha
  const k=chave??(data===atual.data?data+':'+atual.turno:Object.keys(s.bundleUtiP6?.plantoes||{}).filter(k=>k.startsWith(data+':')).sort().at(-1)||data+':Diurno')
  return relatosClinicosBundleP6(s,k)
 }
-export function linhasBundleEvolucaoP6(s:LeitoState,data:string,setor:string,chave?:string){return secoesBundleEvolucaoP6(s,data,setor,chave).filter(sec=>sec.linhas.length).map(sec=>sec.titulo+': '+sec.linhas.join(' '))}
+export function linhasBundleEvolucaoP6(s:LeitoState,data:string,setor:string,chave?:string){return secoesBundleEvolucaoP6(s,data,setor,chave).filter(sec=>sec.linhas.length).map(sec=>sec.linhas.join(' '))}
 
 /** Replace only the managed section, retaining every other character of the draft. */
 export function atualizarBlocoBundleEvolucaoP6(texto:string,linhas:string[]){

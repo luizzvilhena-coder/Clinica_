@@ -117,13 +117,13 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    }
    if(!pr.tevConduta&&!pr.lamgConduta&&pr.conclusao&&pr.conclusaoRevisar!=='sim')add('Defino plano de profilaxias: '+pr.conclusao)
   }else if(sec.id==='bundle-mobilizacao'){
-   if(limpo(d.imsAtual))add('Avalio IMS atual em '+d.imsAtual)
-   if(limpo(d.imsAlvo))add('Defino IMS alvo em '+d.imsAlvo)
    const motivos=MOTIVOS_MOBILIZACAO.filter(([k])=>d[k]==='sim').map(([,v])=>v)
    if(acao)add(acao+' por '+motivo)
    else if(d.mobilizacaoEvolucao&&motivo)add(narrarItemBundleP6(sec.id,'Mobilização: '+d.mobilizacaoEvolucao)+' por '+motivo)
    else if(motivos.length)add('Identifico impedimentos à mobilização: '+motivos.join('; '))
    if(d.mobilizacaoPlano)add('Defino atividade / reavaliação: '+d.mobilizacaoPlano)
+   if(limpo(d.imsAtual))add('Avalio IMS atual em '+d.imsAtual)
+   if(limpo(d.imsAlvo))add('Defino IMS alvo em '+d.imsAlvo)
    add(...sec.revisao.filter(v=>/^Revisão em|^Após ajuste/.test(v)).map(v=>narrarItemBundleP6(sec.id,v)))
   }else if(sec.id==='bundle-dispositivos'){
    const ds=[...(x.dispositivos||[]),...dispositivosLegadosBundle(s).map(a=>({...a,id:'legado-'+a.nome,revisao:'',justificativa:'',retirado:''}))]

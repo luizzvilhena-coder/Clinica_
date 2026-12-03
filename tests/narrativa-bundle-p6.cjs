@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
 const {narrarItemBundleP6:narrar}=load('lib/narrativa-bundle-p6');
-const {createLeito}=load('lib/uti'),{linhasBundleEvolucaoP6:gerar}=load('lib/bundle-evolucao-p6');
+const {createLeito}=load('lib/uti'),{linhasBundleEvolucaoP6:gerar,secoesBundleEvolucaoP6}=load('lib/bundle-evolucao-p6');
 const pares=[
  ['dieta','Progressão da dieta proposta nesta revisão','Planejo progredir a dieta'],
  ['dieta','Evolução da dieta registrada: Mantida.','Mantenho a dieta atual'],
@@ -31,7 +31,10 @@ s.p6Integracoes={rassMeta:'-1',despertar:'Possível / programado',tre:'Elegível
 s.revisoesProfilaxiasP6={'2026-12-03':{conclusao:'Manter HNF'}};
 s.bundleUtiP6={plantoes:{[chave]:{contatoId:'familia',dados:{dietaPodeProgredir:'Não',dietaChoque:'sim',fluidosCongestao:'Sinais de congestão',revisaoSedacao:'Manter','motivoBundle:bundle-dor':'Conforto e adaptação à ventilação mecânica','motivoBundle:bundle-mobilizacao':'Progressão funcional conforme tolerância',deliriumStatus0:'Realizada',mobilizacaoEvolucao:'Progredir',glicemiaAtual:'145',cabeceiraAlvo:'45'}}},contatos:{familia:{status:'Realizada',nome:'Familiar',forma:'Telefone',horario:'10:00',resumo:'Converso sobre o quadro e esclareço dúvidas.'}}};
 const linhas=gerar(s,'2026-12-03','UTI',chave),texto=linhas.join('\n');
-for(const titulo of ['DIETA','HIDRATAÇÃO','DOR E SEDAÇÃO','DESPERTAR E TESTE','DELIRIUM E SONO','PROFILAXIAS','MOBILIZAÇÃO E VENTILAÇÃO','DISPOSITIVOS','ANTIBIÓTICOS','CONTROLE GLICÊMICO','CABECEIRA','COMUNICAÇÃO COM FAMÍLIA'])assert(linhas.some(l=>l.startsWith(titulo)),titulo);
+const secoes=secoesBundleEvolucaoP6(s,'2026-12-03','UTI',chave).filter(sec=>sec.linhas.length);
+assert.equal(secoes.length,12);
+assert.deepEqual(linhas,secoes.map(sec=>sec.linhas.join(' ')));
+for(const sec of secoes)assert(!linhas.some(l=>l.startsWith(sec.titulo+':')),sec.titulo);
 assert.match(texto,/Mantenho a sedação atual/);assert.match(texto,/Meta de RASS -1/);assert.match(texto,/Planejo progredir a mobilização/);assert.match(texto,/Mantenho CVC/);assert.match(texto,/Mantenho Meropenem/);assert.match(texto,/Converso sobre o quadro e esclareço dúvidas/);
 assert(!texto.includes('revisão cadastrada'));assert(!texto.includes('não confirma progressão realizada'));assert(!texto.includes('Realizo teste de respiração espontânea'));
 const {textoResumoBundle}=load('lib/resumo-bundle');assert.match(textoResumoBundle(s,chave),/Mantenho a sedação atual/);
