@@ -1,8 +1,10 @@
-export type PreparoInfusao={apresentacao:string;medicamentoMl:string;diluenteMl:string;unidade:'mg/mL'|'mcg/mL'|'UI/mL';diluente:string}
+export type PreparoInfusao={apresentacao:string;medicamentoMl:string;diluenteMl:string;unidade:'mg/mL'|'mcg/mL'|'UI/mL';diluente:string;embalagem?:string;volumeFinalMl?:string}
 export const PREPAROS:Record<string,PreparoInfusao>={
+ noradrenalina:{apresentacao:'1000',medicamentoMl:'16',diluenteMl:'234',unidade:'mcg/mL',diluente:'SG 5%',embalagem:'Ampola 4 mg/4 mL (1 mg/mL de base; 2 mg/mL de hemitartarato)'},
+ adrenalina:{apresentacao:'1000',medicamentoMl:'4',diluenteMl:'246',unidade:'mcg/mL',diluente:'SG 5%',embalagem:'Ampola 1 mg/1 mL (1 mg/mL)'},
  fentanil:{apresentacao:'50',medicamentoMl:'40',diluenteMl:'60',unidade:'mcg/mL',diluente:'Diluente conforme protocolo'},
  midazolam:{apresentacao:'5',medicamentoMl:'40',diluenteMl:'60',unidade:'mg/mL',diluente:'Diluente conforme protocolo'},
- nipride:{apresentacao:'25',medicamentoMl:'2',diluenteMl:'248',unidade:'mg/mL',diluente:'SG 5% · proteger da luz · 50 mg reconstituídos em 2 mL'},
+ nipride:{apresentacao:'25',medicamentoMl:'2',diluenteMl:'248',unidade:'mg/mL',diluente:'SG 5% · proteger da luz · 50 mg reconstituídos em 2 mL',embalagem:'Frasco-ampola 50 mg, pó + diluente 2 mL'},
  dopamina:{apresentacao:'5',medicamentoMl:'50',diluenteMl:'200',unidade:'mg/mL',diluente:'Diluente conforme protocolo'},
  nitroglicerina:{apresentacao:'5',medicamentoMl:'10',diluenteMl:'240',unidade:'mg/mL',diluente:'SF 0,9% ou SG 5% · conferir recipiente e equipo compatíveis'},
  dobutamina:{apresentacao:'12.5',medicamentoMl:'40',diluenteMl:'210',unidade:'mg/mL',diluente:'Diluente conforme protocolo'},
@@ -22,10 +24,13 @@ export function concentracaoDigitadaArmazenada(k:string,entrada:string,unidade:P
  if(!Number.isFinite(numero)||numero<0)return null
  return String(unidade==='mg/mL'&&k!=='midazolam'?numero*1000:numero)
 }
-export function concentracaoPreparo(p:PreparoInfusao){const a=numeroInfusao(p.apresentacao),v=numeroInfusao(p.medicamentoMl),d=numeroInfusao(p.diluenteMl);return a>0&&v>0&&d>=0?a*v/(v+d):null}
+export function concentracaoPreparo(p:PreparoInfusao){const a=numeroInfusao(p.apresentacao),v=numeroInfusao(p.medicamentoMl),d=numeroInfusao(p.diluenteMl),total=p.volumeFinalMl?numeroInfusao(p.volumeFinalMl):v+d;if(d>0&&/sem dilui|propofol.*puro/i.test(p.diluente))return null;return a>0&&v>0&&d>=0&&Number.isFinite(total)&&Math.abs(total-v-d)<.001?a*v/(v+d):null}
 // Existing records use mg/mL for midazolam and mcg/mL for the other sedoanalgesics.
 export function concentracaoArmazenada(k:string,p:PreparoInfusao){const c=concentracaoPreparo(p);return c===null?'':String(p.unidade==='mg/mL'&&k!=='midazolam'?c*1000:c)}
-export function padraoInfusao(k:string){if(k==='noradrenalina')return {conc:'64'};const p=PREPAROS[k];return p?{conc:concentracaoArmazenada(k,p),preparo:{...p}}:{conc:''}}
+export function padraoInfusao(k:string){const p=PREPAROS[k];return p?{conc:concentracaoArmazenada(k,p),preparo:{...p,diluente:diluentePadraoInfusao(k)}}:{conc:''}}
+export function diluentePadraoInfusao(k:string){
+ return ({noradrenalina:'SG 5%',adrenalina:'SG 5%',fentanil:'SF 0,9%',midazolam:'SF 0,9%',nipride:'SG 5%',dopamina:'SG 5%',nitroglicerina:'SG 5%',dobutamina:'SG 5%',vasopressina:'SF 0,9%',morfina:'SF 0,9%',precedex:'SF 0,9%',ketamina:'SF 0,9%',propofol:'Sem diluição'} as Record<string,string>)[k]||''
+}
 export function aplicarPadraoSeguro<T extends {conc?:string;vazao:string;textoImportado?:string}>(k:string,valor:T){return valor.conc||valor.vazao||valor.textoImportado?valor:{...valor,...padraoInfusao(k)}}
 // AMIB, Analgesia e sedação em COVID (2020), tabela 1, p. 15.
 // Use published maintenance doses, NOT the source's dilution-specific mL/h table.
@@ -64,3 +69,4 @@ export function referenciaDva(k:string,_id?:string):ReferenciaInfusao|undefined{
  const faixa=AMIB_VASOATIVOS[k]
  return faixa?{id:'amib-ms-2021',nome:'MS / participação AMIB 2021 · COVID-19 adulto',min:faixa[0],max:faixa[1],url:AMIB_DVA}:undefined
 }
+

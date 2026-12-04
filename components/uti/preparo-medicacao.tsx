@@ -1,8 +1,10 @@
 'use client'
 import {useState} from 'react'
+import {apresentacoesParaMedicamento} from '@/lib/medication-presentations'
+import {NOMES_INFUSAO_P6,editarVolumePreparoP6,selecionarEmbalagemInfusaoP6} from '@/lib/prescricao-infusoes-p6'
 import {
  PREPAROS,concentracaoPreparo,concentracaoArmazenada,concentracaoDigitadaArmazenada,
- padraoInfusao,numeroInfusao,type PreparoInfusao
+ padraoInfusao,numeroInfusao,diluentePadraoInfusao,type PreparoInfusao
 } from '@/lib/preparos-infusao'
 
 type Unidade=PreparoInfusao['unidade']
@@ -13,6 +15,9 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
  const [edicao,setEdicao]=useState<Edicao|null>(null)
  const [aviso,setAviso]=useState('')
  const preparo=valor.preparo
+ const embalagens=apresentacoesParaMedicamento(NOMES_INFUSAO_P6[droga]||droga)?.opcoes||[]
+ const volumeFinal=preparo?(preparo.volumeFinalMl?numeroInfusao(preparo.volumeFinalMl):numeroInfusao(preparo.medicamentoMl)+numeroInfusao(preparo.diluenteMl)):NaN
+ const diluente=preparo&&/conforme protocolo|\bou\b/i.test(preparo.diluente)?diluentePadraoInfusao(droga):preparo?.diluente.split(' · ')[0]||''
  const mg=['midazolam','propofol','ketamina','morfina'].includes(droga)
  const unidadePadrao:Unidade=droga==='vasopressina'?'UI/mL':mg?'mg/mL':'mcg/mL'
  const unidadeExibida=edicao?.unidade??preparo?.unidade??unidadePadrao
@@ -23,7 +28,7 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
  const campo='mt-0.5 block min-w-0 w-full rounded border bg-background px-1.5 py-1 text-xs'
  const mudar=(campo:keyof PreparoInfusao,v:string)=>{
    if(!preparo)return
-   const proximo={...preparo,[campo]:v}
+   const proximo=campo==='medicamentoMl'||campo==='diluenteMl'?editarVolumePreparoP6(preparo,campo,v):{...preparo,[campo]:v}
    setEdicao(null);setAviso('')
    onChange({preparo:proximo,conc:concentracaoArmazenada(droga,proximo)})
  }
@@ -48,7 +53,10 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
  }
  return <div className="space-y-1.5 rounded border bg-background/70 p-2 text-xs">
   <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">
+   {preparo&&<label className="col-span-2 p-1">Embalagem disponível<select aria-label="Embalagem da infusão" className={campo} value={preparo.embalagem||''} onChange={e=>{const p=selecionarEmbalagemInfusaoP6(preparo,e.target.value);setEdicao(null);onChange({preparo:p,conc:concentracaoArmazenada(droga,p)})}}><option value="">Selecionar para calcular ampolas/frasco</option>{preparo.embalagem&&!embalagens.includes(preparo.embalagem)&&<option>{preparo.embalagem}</option>}{embalagens.map(e=><option key={e} value={e}>{e}</option>)}</select></label>}
    {preparo&&([['medicamentoMl','Medicação [mL]'],['diluenteMl','Diluente [mL]']] as const).map(([k,label])=><label key={k} className="p-1">{label}<input aria-label={label} type="number" min="0" step="any" className={campo} value={preparo[k]} onChange={e=>mudar(k,e.target.value)}/></label>)}
+   {preparo&&<label className="p-1">Volume final [mL]<input aria-label="Volume final da infusão [mL]" type="number" min="0" step="any" className={campo} value={Number.isFinite(volumeFinal)?volumeFinal:''} onChange={e=>{const p=editarVolumePreparoP6(preparo,'volumeFinalMl',e.target.value);setEdicao(null);onChange({preparo:p,conc:concentracaoArmazenada(droga,p)})}}/></label>}
+   {preparo&&<label className="p-1">Soro / diluente<select aria-label="Soro ou diluente da infusão" className={campo} value={diluente} onChange={e=>mudar('diluente',e.target.value)}><option value="">Selecionar diluente</option>{diluente&&!['SF 0,9%','SG 5%','SG 10%','Ringer lactato','Água para injetáveis','Sem diluição'].includes(diluente)&&<option>{diluente}</option>}{['SF 0,9%','SG 5%','SG 10%','Ringer lactato','Água para injetáveis','Sem diluição'].map(d=><option key={d}>{d}</option>)}</select></label>}
    {preparo&&<label className="p-1">Apresentação [{preparo.unidade}]<input aria-label={'Apresentação ['+preparo.unidade+']'} type="number" min="0" step="any" className={campo} value={preparo.apresentacao} onChange={e=>mudar('apresentacao',e.target.value)}/></label>}
    <label className={(preparo?'':'col-span-2 ')+'min-w-0 rounded bg-violet-700 p-1 font-semibold text-white'}>
     Concentração final [{unidadeExibida}]
@@ -63,7 +71,7 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
     />
    </label>
   </div>
-  {preparo&&<p className="text-[10px] text-muted-foreground">{preparo.diluente}</p>}
+  {preparo&&<p className="text-[10px] text-muted-foreground">Ao alterar a medicação, o diluente completa o volume final informado. O preparo segue para a prescrição. Confira a compatibilidade do soro escolhido.</p>}
   {preparo&&calculada===null&&<p className="text-[10px] text-amber-700 dark:text-amber-300">Concentração não calculada: confira apresentação e volumes.</p>}
   <div className="flex flex-wrap items-center gap-2">
    {preparo&&<button type="button" className="rounded border px-2 py-1 text-[11px] font-semibold" onClick={manual}>Informar concentração manualmente</button>}
@@ -72,3 +80,4 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
   {aviso&&<p role="status" className="text-[10px] font-medium text-violet-900 dark:text-violet-200">{aviso}</p>}
  </div>
 }
+

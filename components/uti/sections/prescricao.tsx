@@ -19,6 +19,7 @@ import {aplicarOrdemBundle,reconhecerOrdemBundle} from '@/lib/importacao-bundle-
 import {aplicarProfilaxiasPrescritas} from '@/lib/profilaxias-prescricao'
 import {separarAdministracao} from '@/lib/prescricao-administracao'
 import {completarViaPrescricaoP6,detalhesApresentacaoP6,alertaRenalEnoxaparinaP6,alertaInteracaoClopidogrelP6,alertaViaHeparinaP6} from '@/lib/prescricao-vias-alertas-p6'
+import {detalhesInfusaoPrescricaoP6} from '@/lib/prescricao-infusoes-p6'
 import {PrescricaoPadrao} from '../prescricao-padrao'
 import {adicionarPrescricaoPadrao,ordenarPrescricaoSOS,itemPrescricaoSOS} from '@/lib/prescricao-padrao'
 import {AjusteRenalAtbPopup,identificarAtbRenal} from '../ajuste-renal-atb'
@@ -142,7 +143,7 @@ function organizarMedicamento(linha:string){
 const OPCOES_MEDICAMENTOS = doseAutocompleteOptions([...MEDICAMENTOS,...Object.keys(APRESENTACOES_INJETAVEIS)])
 // O nome e a apresentação selecionados compõem a linha editável da prescrição.
 // A apresentação é uma informação de embalagem, não uma dose administrada.
-const FORMATOS_MEDICAMENTOS = Object.entries(APRESENTACOES_INJETAVEIS).flatMap(([medicamento,dados])=>
+const FORMATOS_MEDICAMENTOS_BASE = Object.entries(APRESENTACOES_INJETAVEIS).flatMap(([medicamento,dados])=>
  dados.opcoes.map(apresentacao=>({
   medicamento, apresentacao,
   texto:medicamento+' '+apresentacao
@@ -151,6 +152,8 @@ const FORMATOS_MEDICAMENTOS = Object.entries(APRESENTACOES_INJETAVEIS).flatMap((
    .trim()
  }))
 )
+const SINONIMOS_APRESENTACOES_P6:Record<string,string[]>={'Soro fisiológico 0,9%':['SF 0,9%','NaCl 0,9%'],'Soro glicosado 5%':['SG 5%'],'Soro glicosado 10%':['SG 10%'],'Glicose 25%':['SG 25%'],'Glicose 50%':['SG 50%'],'Cloreto de sódio':['NaCl'],'Cloreto de potássio':['KCl'],'Sulfato de magnésio':['MgSO4'],'Ringer lactato':['RL'],'Albumina humana 20%':['Albumina 20%'],'Albumina humana 5%':['Albumina 5%'],'Albumina humana 25%':['Albumina 25%']}
+const FORMATOS_MEDICAMENTOS=FORMATOS_MEDICAMENTOS_BASE.flatMap(item=>[item,...(SINONIMOS_APRESENTACOES_P6[item.medicamento]||[]).map(nome=>({...item,texto:item.texto.replace(item.medicamento,nome)}))])
 const OPCOES_MEDICAMENTOS_COM_APRESENTACOES=Array.from(new Set([...FORMATOS_MEDICAMENTOS.map(item=>item.texto),...OPCOES_MEDICAMENTOS].map(x=>x.toLocaleUpperCase('pt-BR'))))
 // Mostra somente o item a prescrever: os valores clínicos ficam nos tópicos de origem.
 function linhaAutomaticaBasicaP6(origem:string,s:SectionProps['s']):string{
@@ -166,7 +169,7 @@ function linhaAutomaticaBasicaP6(origem:string,s:SectionProps['s']):string{
 }
 function sugestaoApresentacao(texto:string){
  const formato=FORMATOS_MEDICAMENTOS.find(item=>item.texto.toLocaleUpperCase('pt-BR')===texto.trim().toLocaleUpperCase('pt-BR'));if(formato)return formato
- const medicamento=MEDICAMENTOS.find(nome=>nome.toLocaleUpperCase('pt-BR')===texto.trim().toLocaleUpperCase('pt-BR'));if(!medicamento)return null
+ const medicamento=[...MEDICAMENTOS,...Object.keys(APRESENTACOES_INJETAVEIS)].find(nome=>nome.toLocaleUpperCase('pt-BR')===texto.trim().toLocaleUpperCase('pt-BR'));if(!medicamento)return null
  const opcoes=apresentacoesParaMedicamento(texto)?.opcoes||[]
  return {medicamento,apresentacao:opcoes.length===1?opcoes[0]:'',texto:medicamento}
 }
@@ -194,14 +197,19 @@ function contextoViaPrescricaoP6(s:LeitoState,texto:string){
  const perfil=lerProfilaxiaPrescrita(texto)
  return s.tevSim&&perfil?.campo==='tevTxt'&&perfil.nome===nomeProfilaxiaAtual(s.tevTxt,'tev')?(Number(s.idade)>=18?'tev':'tev-sem-dose'):''
 }
-function detalhesPrescricaoP6(texto:string,salvos:ResumoDetalhe={},contexto=''):ResumoDetalhe{
- const base={...sugestaoDetalhes(texto),...salvos,via:salvos.via}
+function detalhesPrescricaoP6(texto:string,salvos:ResumoDetalhe={},contexto='',infusao?:ResumoDetalhe|null):ResumoDetalhe{
+ const base={...sugestaoDetalhes(texto),...infusao,...salvos,via:salvos.via??infusao?.via}
  return completarViaPrescricaoP6(texto,base,contexto)
 }
 function atualizarCampoPrescricaoP6(texto:string,salvos:ResumoDetalhe,campo:ResumoCampo,valor:string,contexto=''):ResumoDetalhe{
  const atual={...separarAdministracao(salvos),[campo]:valor,camposAdministracaoSeparados:true,...(campo==='apresentacao'?{unidade:unidadeApresentacao(valor)}:{})}
  if((campo==='quantidade'||campo==='unidade')&&/\b(?:HEPARINA|HNF)\b/i.test(texto))atual.dose=undefined
  return campo==='apresentacao'?detalhesApresentacaoP6(texto,atual,valor,contexto):atual
+}
+function atualizarCampoInfusaoP6(s:LeitoState,texto:string,source:string|undefined,salvos:ResumoDetalhe,campo:ResumoCampo,valor:string){
+ const atual=atualizarCampoPrescricaoP6(texto,salvos,campo,valor,contextoViaPrescricaoP6(s,source||texto))
+ const infusao=campo==='apresentacao'?detalhesInfusaoPrescricaoP6(s,texto,source,valor):null
+ return infusao?{...atual,...infusao}:atual
 }
 function AlertasMedicacaoPrescricaoP6({s,texto,detalhe={},setor='',adicionais=[]}:{s:LeitoState;texto:string;detalhe?:ResumoDetalhe;setor?:string;adicionais?:string[]}){
  const ativos=[...prescricaoVisualAtual(s).map(i=>i.texto),...adicionais]
@@ -210,15 +218,18 @@ function AlertasMedicacaoPrescricaoP6({s,texto,detalhe={},setor='',adicionais=[]
  return avisos.length?<div className="w-full space-y-1 text-[11px] normal-case">{avisos.map(a=><p key={a.id} role="alert" className="rounded border border-amber-500/50 bg-amber-50 px-2 py-1 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">⚠ {a.texto} <a href={a.fonte} target="_blank" rel="noreferrer" className="underline">Referência</a></p>)}</div>:null
 }
 function EscolherApresentacao({medicamento,valor,onChange,indice}:{medicamento:string;valor:string;onChange:(v:string)=>void;indice:number}){
+ const [personalizada,setPersonalizada]=useState(false)
  const catalogo=apresentacoesParaMedicamento(medicamento)
  const opcoes=opcoesApresentacoes(medicamento,valor)
- useEffect(()=>{if(!valor&&catalogo?.opcoes.length===1)onChange(catalogo.opcoes[0])},[medicamento,valor])
+ useEffect(()=>{if(!personalizada&&!valor&&catalogo?.opcoes.length===1)onChange(catalogo.opcoes[0])},[medicamento,valor,personalizada])
  return <div className="flex min-w-0 flex-col gap-1 text-xs font-semibold">
   <label htmlFor={`presc-apresentacao-${indice}`}>Apresentação da embalagem (não é a dose)</label>
-  <select id={`presc-apresentacao-${indice}`} aria-label={`Apresentação do item ${indice}`} value={valor} onChange={e=>onChange(e.target.value)} className="uppercase h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal">
+  <select id={`presc-apresentacao-${indice}`} aria-label={`Apresentação do item ${indice}`} value={personalizada?'__personalizada__':valor} onChange={e=>{if(e.target.value==='__personalizada__'){setPersonalizada(true);return}setPersonalizada(false);onChange(e.target.value)}} className="uppercase h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal">
    <option value="">SELECIONE A APRESENTAÇÃO</option>{opcoes.map(opcao=><option key={opcao} value={opcao}>{opcao.toLocaleUpperCase('pt-BR')}</option>)}
    {!catalogo&&APRESENTACOES_PRESCRICAO.filter(x=>!opcoes.includes(x)).map(opcao=><option key={opcao} value={opcao}>{opcao.toLocaleUpperCase('pt-BR')}</option>)}
+   <option value="__personalizada__">OUTRA APRESENTAÇÃO / INFORMAR EMBALAGEM</option>
   </select>
+  {personalizada&&<input aria-label="Apresentação personalizada" value={valor} onChange={e=>onChange(e.target.value)} placeholder="CONCENTRAÇÃO E VOLUME DA EMBALAGEM" className="h-10 min-w-0 rounded border bg-background px-2 text-sm font-normal"/>}
 
  </div>
 }
@@ -449,7 +460,7 @@ export function PrescricaoResumo({ s, set, update, confirmarSalvamento, hoje, se
   const chaveItem=(item: {sourceText?:string; index?:number}, i:number)=>item.sourceText||('manual-'+(item.index ?? i))
   const detalheItem=(item: {sourceText?:string; index?:number}, i:number):ResumoDetalhe => {
     const chave=item.sourceText ? item.sourceText : String(item.index ?? i)
-    const texto=item.sourceText?(s.prescEditados?.[item.sourceText]||item.sourceText):(s.prescManual[item.index??i]||'');return detalhesPrescricaoP6(texto,(item.sourceText?s.prescEditadosDetalhes?.[chave]:s.prescManualDetalhes?.[chave])||{},contextoViaPrescricaoP6(s,texto))
+    const texto=item.sourceText?(s.prescEditados?.[item.sourceText]||item.sourceText):(s.prescManual[item.index??i]||'');return detalhesPrescricaoP6(texto,(item.sourceText?s.prescEditadosDetalhes?.[chave]:s.prescManualDetalhes?.[chave])||{},contextoViaPrescricaoP6(s,texto),detalhesInfusaoPrescricaoP6(s,texto,item.sourceText))
   }
   const alterarTexto=(item: {sourceText?:string; index?:number}, valor:string)=>{
     const escolhida=sugestaoApresentacao(valor),nome=escolhida?.medicamento.toLocaleUpperCase('pt-BR')||valor
@@ -465,7 +476,7 @@ export function PrescricaoResumo({ s, set, update, confirmarSalvamento, hoje, se
     const chave=item.sourceText ? item.sourceText : String(item.index ?? i)
     const origem=item.sourceText ? 'prescEditadosDetalhes' : 'prescManualDetalhes'
     const todos={...(old[origem]||{})} as Record<string,ResumoDetalhe>
-    const texto=item.sourceText?(old.prescEditados?.[item.sourceText]||item.sourceText):(old.prescManual[item.index??i]||'');const atual=atualizarCampoPrescricaoP6(texto,todos[chave]||{},campo,valor,contextoViaPrescricaoP6(old,texto))
+    const texto=item.sourceText?(old.prescEditados?.[item.sourceText]||item.sourceText):(old.prescManual[item.index??i]||'');const atual=atualizarCampoInfusaoP6(old,texto,item.sourceText,todos[chave]||{},campo,valor)
     if(!atual.via&&!atual.aprazamento&&!atual.dose?.trim()&&!atual.diluicao?.trim()&&!atual.modoAdministracao?.trim()&&!atual.apresentacao&&!atual.quantidade&&!atual.unidade&&!atual.textoOriginal)delete todos[chave]
     else todos[chave]=atual
     return {...old,[origem]:todos}
@@ -589,7 +600,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       const ehProfilaxia=(s.tevSim&&fonteNormal===nomeProfilaxiaAtual(s.tevTxt,'tev').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'))||(s.lamgSim&&fonteNormal===nomeProfilaxiaAtual(s.lamgTxt,'lamg').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'))
       const semSOSACM=/DIETA|HIDRATA[ÇC]|PROFILAXIA|ANTIBI[ÓO]TICO/i.test(fonte)||ehProfilaxia
       const sufixos=semSOSACM?[]:[(marcadores?.sos||/\bSOS\b|\bS\/N\b/i.test(conteudo))?'SOS':'',(marcadores?.acm||/\bACM\b/i.test(conteudo))?'ACM':''].filter(Boolean)
-      const detalhes=detalhesPrescricaoP6(conteudo,(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:undefined)||{},contextoViaPrescricaoP6(s,fonte))
+      const detalhes=detalhesPrescricaoP6(conteudo,(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:item.index!==undefined?s.prescManualDetalhes?.[String(item.index)]:undefined)||{},contextoViaPrescricaoP6(s,fonte),detalhesInfusaoPrescricaoP6(s,conteudo,item.sourceText))
       const linhaBase=formatarLinhaCardPrescricao(conteudo,detalhes)
       const textoFinal=[linhaBase,...sufixos.filter(flag=>!new RegExp('\\b'+flag+'\\b','i').test(linhaBase))].filter(Boolean).join(' ')
 
@@ -661,7 +672,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     return {...old,prescManualDetalhes:detalhes}
   })
   const atualizarDetalheAuto=(sourceText:string,campo:'via'|'aprazamento'|'dose'|'diluicao'|'modoAdministracao'|'apresentacao'|'quantidade'|'unidade',valor:string)=>update(old=>{
-    const detalhes={...(old.prescEditadosDetalhes||{})},texto=old.prescEditados?.[sourceText]||sourceText,atual=atualizarCampoPrescricaoP6(texto,detalhes[sourceText]||{},campo,valor,contextoViaPrescricaoP6(old,sourceText))
+    const detalhes={...(old.prescEditadosDetalhes||{})},texto=old.prescEditados?.[sourceText]||sourceText,atual=atualizarCampoInfusaoP6(old,texto,sourceText,detalhes[sourceText]||{},campo,valor)
     if(!atual.via&&!atual.aprazamento&&!atual.dose?.trim()&&!atual.diluicao?.trim()&&!atual.modoAdministracao?.trim()&&!atual.apresentacao&&!atual.quantidade&&!atual.unidade&&!atual.textoOriginal)delete detalhes[sourceText]
     else detalhes[sourceText]=atual
     return {...old,prescEditadosDetalhes:detalhes}
@@ -735,7 +746,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const gerarAcrescimo=()=>salvarAcrescimos(true)
   const renderAutomatico=(item:typeof itensVisiveis[number],i:number,categoria?:CategoriaPrescricaoP6,primeiro?:boolean)=>{
               const baseDetalhes=item.sourceText?(s.prescEditados?.[item.sourceText]??linhaAutomaticaBasicaP6(item.sourceText,s)):item.texto
-              const detalhes=detalhesPrescricaoP6(baseDetalhes,(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined)||{},contextoViaPrescricaoP6(s,item.sourceText||baseDetalhes))
+              const detalhes=detalhesPrescricaoP6(baseDetalhes,(item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:undefined)||{},contextoViaPrescricaoP6(s,item.sourceText||baseDetalhes),detalhesInfusaoPrescricaoP6(s,baseDetalhes,item.sourceText))
               const detalheKey=item.sourceText?`auto-${item.sourceText}`:''
               const aberto=!!detalhesAbertos[detalheKey]||!!categoria&&primeiro&&categoriaAberta===categoria
               const resumo=[detalhes?.dose,detalhes?.quantidade?`${detalhes.quantidade}${detalhes.apresentacao?' '+detalhes.apresentacao:' un.'}`:detalhes?.apresentacao,detalhes?.via,detalhes?.diluicao,detalhes?.aprazamento,detalhes?.modoAdministracao?.trim()?`Modo: ${detalhes.modoAdministracao.trim().slice(0,24)}${detalhes.modoAdministracao.trim().length>24?'…':''}`:''].filter(Boolean).join(' · ')||'Definir aprazamento e via'

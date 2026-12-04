@@ -99,7 +99,7 @@ export const APRESENTACOES_INJETAVEIS: Record<string, Apresentacoes> = {
   'Dobutamina': inj(['Ampola 250 mg/20 mL (12,5 mg/mL)']),
   'Efedrina': reme(['Ampola 50 mg/1 mL (50 mg/mL)']),
   'Metaraminol': reme(['Ampola 10 mg/1 mL (10 mg/mL)']),
-  'Dopamina': inj(['Ampola 200 mg/5 mL (40 mg/mL)']),
+  'Dopamina': inj(['Ampola 50 mg/10 mL (5 mg/mL)', 'Ampola 200 mg/5 mL (40 mg/mL)']),
   'Vasopressina': inj(['Ampola 20 UI/1 mL (20 UI/mL)']),
   'Nitroprussiato de sódio': manual(['Ampola 50 mg/2 mL (25 mg/mL), solução', 'Frasco-ampola 50 mg, pó + diluente 2 mL']),
   'Nitroglicerina': inj(['Ampola 25 mg/5 mL (5 mg/mL)', 'Ampola 50 mg/10 mL (5 mg/mL)']),
@@ -117,8 +117,8 @@ export const APRESENTACOES_INJETAVEIS: Record<string, Apresentacoes> = {
   'Bupivacaína': reme(['Ampola 20 mg/4 mL (5 mg/mL), isobárica', 'Frasco-ampola 100 mg/20 mL (5 mg/mL)', 'Ampola 4 mL (5 mg/mL de bupivacaína + 80 mg/mL de glicose), hiperbárica']),
   'Glicose 50%': inj(['Ampola 10 mL (500 mg/mL)', 'Ampola 20 mL (500 mg/mL)']),
   'Bicarbonato de sódio': inj(['Ampola 8,4% (1 mEq/mL)']),
-  'Cloreto de potássio': inj(['Ampola 10% (aprox. 1,34 mEq/mL)', 'Ampola 19,1% (aprox. 2,56 mEq/mL)']),
-  'Sulfato de magnésio': inj(['Ampola 10% (100 mg/mL)', 'Ampola 50% (500 mg/mL)']),
+  'Cloreto de potássio': inj(['Ampola 10% 10 mL (100 mg/mL; aprox. 1,34 mEq/mL)', 'Ampola 19,1% 10 mL (191 mg/mL; aprox. 2,56 mEq/mL)']),
+  'Sulfato de magnésio': inj(['Ampola 10% 10 mL (100 mg/mL)', 'Ampola 50% 10 mL (500 mg/mL)', 'Solução 20% (200 mg/mL), apresentação personalizada: informar volume da embalagem']),
   'Gluconato de cálcio': inj(['Ampola 10% — 1 g/10 mL (100 mg/mL)']),
   'Omeprazol': inj(['Frasco-ampola 40 mg, pó']),
   'Aminofilina': reme(['Ampola 240 mg/10 mL (24 mg/mL)']),
@@ -154,6 +154,17 @@ export const APRESENTACOES_INJETAVEIS: Record<string, Apresentacoes> = {
   'Cimetidina': reme(['Ampola 300 mg/2 mL (150 mg/mL)']),
   'Tramadol': inj(['Ampola 50 mg/1 mL (50 mg/mL)', 'Ampola 100 mg/2 mL (50 mg/mL)']),
   'Paracetamol': inj(['Bolsa 1 g/100 mL (10 mg/mL)']),
+  'Soro fisiológico 0,9%': {opcoes:['Ampola 10 mL','Ampola 20 mL','Bolsa 100 mL','Frasco 250 mL','Bolsa 500 mL','Frasco 500 mL','Bolsa 1000 mL'],fonte:'https://www.cristalia.com.br/produtos?L=s'},
+  'Soro glicosado 5%': {opcoes:['Bolsa 50 mL','Bolsa 100 mL','Bolsa 250 mL','Frasco 250 mL','Bolsa 500 mL','Frasco 500 mL','Bolsa 1000 mL','Frasco 1000 mL'],fonte:'https://www.cristalia.com.br/produtos?L=s'},
+  'Soro glicosado 10%': {opcoes:['Bolsa 250 mL','Frasco 250 mL','Bolsa 500 mL','Frasco 500 mL','Bolsa 1000 mL','Frasco 1000 mL'],fonte:'https://www.cristalia.com.br/produtos?L=s'},
+  'Glicose 25%': {opcoes:['Ampola 10 mL (250 mg/mL)'],fonte:'https://halexistar.com.br/produto/solucao-de-glicose-25-e-50/'},
+  'Ringer lactato': {opcoes:['Bolsa 250 mL','Bolsa 500 mL','Bolsa 1000 mL'],fonte:'https://halexistar.com.br/produto/ringer-com-lactato/'},
+  'Ringer simples': {opcoes:['Bolsa 500 mL','Bolsa 1000 mL'],fonte:'https://halexistar.com.br/bulas/'},
+  'Soro glicofisiológico': {opcoes:['Frasco 250 mL','Frasco 500 mL','Frasco 1000 mL'],fonte:'https://www.cristalia.com.br/novo_ajax/busca_produtos.php'},
+  'Cloreto de sódio': {opcoes:['Ampola 0,9% 10 mL (9 mg/mL)','Ampola 0,9% 20 mL (9 mg/mL)','Ampola 10% 10 mL (100 mg/mL)','Ampola 20% 10 mL (200 mg/mL)','Ampola 20% 20 mL (200 mg/mL)'],fonte:'https://halexistar.com.br/produto/solucao-de-cloreto-de-sodio-09-10-e-20/'},
+  'Albumina humana 20%': {opcoes:['Frasco-ampola 10 mL (2 g)','Frasco-ampola 50 mL (10 g)','Frasco-ampola 100 mL (20 g)'],fonte:'https://www.blau.com/produtos/todos-os-produtos/hemoderivados/'},
+  'Albumina humana 5%': {opcoes:['Frasco-ampola 50 mL (2,5 g)','Frasco-ampola 250 mL (12,5 g)','Frasco-ampola 500 mL (25 g)'],fonte:'https://www.grifols.com/en/albutein'},
+  'Albumina humana 25%': {opcoes:['Frasco-ampola 50 mL (12,5 g)','Frasco-ampola 100 mL (25 g)'],fonte:'https://www.grifols.com/en/albutein'},
 }
 
 const normalizar = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]+/g,' ').trim()
@@ -165,6 +176,10 @@ const aliases: Record<string,string> = {
  DRAMIN:'Dimenidrinato + piridoxina + glicose + frutose', PLASIL:'Metoclopramida', NOVALGINA:'Dipirona',
  PHENERGAN:'Prometazina',
  HNF:'Heparina não fracionada', HEPARINA:'Heparina não fracionada', ENOXA:'Enoxaparina', CLEXANE:'Enoxaparina',
+ SF:'Soro fisiológico 0,9%', 'SF 0 9':'Soro fisiológico 0,9%', 'SORO FISIOLOGICO':'Soro fisiológico 0,9%',
+ 'SG 5':'Soro glicosado 5%', 'SG5':'Soro glicosado 5%', 'SG 10':'Soro glicosado 10%', 'SG10':'Soro glicosado 10%',
+ NACL:'Cloreto de sódio', KCL:'Cloreto de potássio', 'MGSO4':'Sulfato de magnésio', ALBUMINA:'Albumina humana 20%',
+ 'RL':'Ringer lactato', 'RINGER COM LACTATO':'Ringer lactato',
 }
 export function apresentacoesParaMedicamento(texto:string): Apresentacoes | undefined {
  // O texto de uma prescrição oral não deve receber sugestões de ampolas do mesmo fármaco.
@@ -172,6 +187,7 @@ export function apresentacoesParaMedicamento(texto:string): Apresentacoes | unde
  const valor=normalizar(texto.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''))
  const apelido=Object.keys(aliases).sort((a,b)=>b.length-a.length).find(a=>valor===a||valor.startsWith(a+' '))
  if(/^HEPARINA\s+(?:FRACIONADA|(?:DE\s+)?BAIXO\s+PESO)\b/.test(valor))return undefined
+ if(/^ALBUMINA\b/.test(valor)){const percentual=valor.match(/\b(5|20|25)(?:\s|$)/)?.[1];if(percentual)return APRESENTACOES_INJETAVEIS['Albumina humana '+percentual+'%']}
  if(apelido)return APRESENTACOES_INJETAVEIS[aliases[apelido]]
  const nome=nomes.find(n=>valor===normalizar(n)||valor.startsWith(normalizar(n)+' '))
  return nome ? APRESENTACOES_INJETAVEIS[nome] : undefined

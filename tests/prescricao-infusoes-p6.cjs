@@ -1,0 +1,62 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript')
+const load=require('./helpers/carregar-ts.cjs')()
+const {createLeito,DVAS,SEDATIVOS,prescricaoAuto}=load('lib/uti')
+const {padraoInfusao,concentracaoPreparo,concentracaoArmazenada}=load('lib/preparos-infusao')
+const h=load('lib/prescricao-infusoes-p6'),catalogo=load('lib/medication-presentations')
+const s={...createLeito(),sedoSim:true,dvaSim:true}
+for(const d of DVAS)s.dva[d.k]={...padraoInfusao(d.k),on:true,vazao:'10'}
+for(const d of SEDATIVOS)s.sedo[d.k]={...padraoInfusao(d.k),on:true,vazao:'5'}
+for(const d of [...DVAS,...SEDATIVOS.filter(d=>h.NOMES_INFUSAO_P6[d.k])]){
+ const fonte=prescricaoAuto(s).find(t=>t.startsWith(d.n))
+ const r=h.detalhesInfusaoPrescricaoP6(s,d.n,fonte)
+ assert.equal(r?.via,'EV',d.k);assert.equal(r.aprazamento,'Contínuo',d.k)
+ assert.ok(r.diluicao,d.k);assert.ok(r.modoAdministracao.includes('ACM'),d.k)
+ assert.ok(r.modoAdministracao.includes('concentração final'),d.k)
+}
+const nora=h.detalhesInfusaoPrescricaoP6(s,'Noradrenalina','Noradrenalina — Concentração: 64 mcg/ml')
+assert.equal(nora.dose,'16 mg');assert.equal(nora.quantidade,'4');assert.equal(nora.unidade,'Ampola')
+assert.equal(nora.diluicao,'234 mL de SG 5%');assert.ok(nora.modoAdministracao.includes('250 mL'))
+let r=h.detalhesInfusaoPrescricaoP6(s,'Fentanil','Fentanil','Frasco-ampola 500 mcg/10 mL (50 mcg/mL)')
+assert.equal(r.quantidade,'4');assert.equal(r.diluicao,'60 mL de SF 0,9%');assert.equal(r.dose,'2 mg')
+r=h.detalhesInfusaoPrescricaoP6(s,'Midazolam','Midazolam','Ampola 50 mg/10 mL (5 mg/mL)')
+assert.equal(r.quantidade,'4');assert.equal(r.dose,'200 mg')
+r=h.detalhesInfusaoPrescricaoP6(s,'Cetamina','Cetamina','Escetamina/dextrocetamina: frasco-ampola 500 mg/10 mL (50 mg/mL)')
+assert.equal(r.quantidade,'1');assert.equal(r.dose,'500 mg')
+r=h.detalhesInfusaoPrescricaoP6(s,'Dexmedetomidina','Dexmedetomidina')
+assert.equal(r.quantidade,'1');assert.equal(r.diluicao,'98 mL de SF 0,9%')
+r=h.detalhesInfusaoPrescricaoP6(s,'Nipride (nitroprussiato)','Nipride (nitroprussiato)')
+assert.equal(r.quantidade,'1');assert.equal(r.diluicao,'248 mL de SG 5%');assert.ok(r.modoAdministracao.includes('Proteger da luz'))
+r=h.detalhesInfusaoPrescricaoP6(s,'Dopamina','Dopamina')
+assert.equal(r.quantidade,'5');assert.equal(r.dose,'250 mg')
+r=h.detalhesInfusaoPrescricaoP6(s,'Propofol','Propofol')
+assert.equal(r.diluicao,'Sem diluição')
+assert.equal(h.detalhesInfusaoPrescricaoP6(s,'Fentanil'),null,'bolus manual não herda infusão')
+r=h.detalhesInfusaoPrescricaoP6({...s,dva:{...s.dva,noradrenalina:{on:true,conc:'128',vazao:'10'}}},'Noradrenalina','Noradrenalina')
+assert.equal(r.quantidade,undefined,'concentração manual não permite inventar preparo');assert.ok(r.modoAdministracao.includes('confirmar'))
+r=h.detalhesInfusaoPrescricaoP6(s,'Midazolam','Midazolam','Ampola 5 mg/5 mL (1 mg/mL)')
+assert.equal(r.quantidade,'');assert.ok(r.modoAdministracao.includes('divergentes'))
+let p={...padraoInfusao('midazolam').preparo,medicamentoMl:'30',diluenteMl:'70'}
+p=h.editarVolumePreparoP6(p,'medicamentoMl','40');assert.equal(p.diluenteMl,'60');assert.equal(concentracaoPreparo(p),2)
+p=h.editarVolumePreparoP6(p,'medicamentoMl','');p=h.editarVolumePreparoP6(p,'medicamentoMl','40');assert.equal(p.diluenteMl,'60','apagar e redigitar preserva volume final')
+p=h.editarVolumePreparoP6(p,'volumeFinalMl','250');assert.equal(p.diluenteMl,'210')
+p=h.editarVolumePreparoP6(p,'medicamentoMl','300');assert.equal(p.diluenteMl,'');assert.equal(concentracaoPreparo(p),null)
+p=h.editarVolumePreparoP6(padraoInfusao('propofol').preparo,'medicamentoMl','40');assert.equal(p.diluenteMl,'0');assert.equal(p.volumeFinalMl,'40');assert.equal(concentracaoPreparo(p),10)
+for(const nome of ['Soro fisiológico 0,9%','Soro glicosado 5%','Soro glicosado 10%','Glicose 25%','Glicose 50%','Ringer lactato','Ringer simples','Cloreto de sódio','Cloreto de potássio','Sulfato de magnésio','Gluconato de cálcio','Albumina humana 20%','Albumina humana 5%','Albumina humana 25%'])assert.ok(catalogo.apresentacoesParaMedicamento(nome)?.opcoes.length,nome)
+assert.ok(catalogo.apresentacoesParaMedicamento('NaCl 20%').opcoes.some(o=>o.includes('20% 20 mL')))
+assert.ok(catalogo.apresentacoesParaMedicamento('KCl 19,1%').opcoes.some(o=>o.includes('19,1% 10 mL')))
+assert.ok(catalogo.apresentacoesParaMedicamento('MgSO4').opcoes.some(o=>o.includes('20%')&&o.includes('personalizada')))
+
+// Verifica os eventos reais do editor do suporte: embalagem, volume e diluente.
+const src=ts.transpileModule(fs.readFileSync('components/uti/preparo-medicacao.tsx','utf8'),{compilerOptions:{target:99,module:1,jsx:4}}).outputText
+const m={exports:{}},jsx=(type,props)=>({type,props:props||{}})
+new Function('require','module','exports',src)(name=>name==='react'?{useState:v=>[v,()=>{}]}:name==='react/jsx-runtime'?{jsx,jsxs:jsx}:load(name.slice(2)),m,m.exports)
+let updated
+const tree=m.exports.PreparoMedicacao({droga:'midazolam',valor:padraoInfusao('midazolam'),onChange:v=>updated=v})
+function find(n,label){if(!n||typeof n!=='object')return;if(n.props?.['aria-label']===label)return n;for(const child of [n.props?.children].flat(Infinity)){const r=find(child,label);if(r)return r}}
+find(tree,'Medicação [mL]').props.onChange({target:{value:'50'}})
+assert.equal(updated.preparo.diluenteMl,'50');assert.equal(updated.conc,'2.5')
+find(tree,'Soro ou diluente da infusão').props.onChange({target:{value:'SG 5%'}})
+assert.equal(updated.preparo.diluente,'SG 5%')
+find(tree,'Embalagem da infusão').props.onChange({target:{value:'Ampola 50 mg/10 mL (5 mg/mL)'}})
+assert.equal(updated.preparo.embalagem,'Ampola 50 mg/10 mL (5 mg/mL)')
+console.log('OK: catálogo, 13 infusões, volumes/ampolas, nora 64, soluções padrão, proteção do propofol e eventos do editor.')

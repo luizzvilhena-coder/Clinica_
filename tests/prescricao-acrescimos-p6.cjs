@@ -21,9 +21,9 @@ assert.deepEqual(JSON.parse(JSON.stringify(removido)),removido)
 assert.equal(editarAcrescimoP6(removido,'2026-12-03',r=>({...r,itens:['']})).prescricaoAcrescimos.length,1)
 
 // Carrega o editor com os catálogos e formatadores reais, isolando integrações externas.
-const reais=new Set(['@/lib/uti','@/lib/medication-options','@/lib/medication-presentations','@/lib/prescricao-administracao','@/lib/seccionar-prescricao','@/lib/prescricao-vias-alertas-p6'])
+const reais=new Set(['@/lib/uti','@/lib/medication-options','@/lib/medication-presentations','@/lib/prescricao-administracao','@/lib/seccionar-prescricao','@/lib/prescricao-vias-alertas-p6','@/lib/prescricao-infusoes-p6'])
 const src=fs.readFileSync('components/uti/sections/prescricao.tsx','utf8')
-const code=ts.transpileModule(src+'\nexport {linhaAcrescimoP6,ItemAcrescimoPrescricaoP6,CompactoDetalhesPrescricao,OPCOES_MEDICAMENTOS_COM_APRESENTACOES,formatarLinhaPrescricaoPdf,AlertasMedicacaoPrescricaoP6};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
+const code=ts.transpileModule(src+'\nexport {linhaAcrescimoP6,ItemAcrescimoPrescricaoP6,CompactoDetalhesPrescricao,OPCOES_MEDICAMENTOS_COM_APRESENTACOES,formatarLinhaPrescricaoPdf,AlertasMedicacaoPrescricaoP6,detalhesPrescricaoP6,formatarLinhaCardPrescricao};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
 const jsx=(type,props,key)=>({type,props:props||{},key})
 const AutoCompleteInput=()=>null
 const m={exports:{}}
@@ -58,5 +58,11 @@ let aviso=api.AlertasMedicacaoPrescricaoP6({s:paciente,texto:'Omeprazol',adicion
 assert.ok(JSON.stringify(aviso).includes('reduzir o efeito antiagregante'),'interação aparece imediatamente ao acrescentar')
 aviso=api.AlertasMedicacaoPrescricaoP6({s:paciente,texto:'Enoxaparina'})
 assert.ok(JSON.stringify(aviso).includes('ClCr estimado'),'alerta renal aparece sem abrir edição')
+const infusoes=load('lib/prescricao-infusoes-p6'),prep=load('lib/preparos-infusao')
+paciente.dvaSim=true;paciente.dva.noradrenalina={...prep.padraoInfusao('noradrenalina'),on:true,vazao:'12'}
+const d=api.detalhesPrescricaoP6('Noradrenalina',{},'',infusoes.detalhesInfusaoPrescricaoP6(paciente,'Noradrenalina','Noradrenalina'))
+const pdf=api.formatarLinhaPrescricaoPdf(api.formatarLinhaCardPrescricao('Noradrenalina',d))
+for(const texto of ['16 MG','4 AMPOLA','234 ML DE SG 5%','EV','CONTÍNUO','12 ML/H','64 MCG/ML','ACM'])assert.ok(pdf.includes(texto),texto+': '+pdf)
+for(const termo of ['SG 5% 500 ML','NACL 20% 10 ML','KCL 19,1% 10 ML','ALBUMINA 20% 50 ML'])assert.ok(api.OPCOES_MEDICAMENTOS_COM_APRESENTACOES.some(t=>t.includes(termo)),termo)
 console.log('OK: catálogo compartilhado, escrita livre, campos no PDF, persistência por data e exclusão sem trocar doses entre linhas.')
 
