@@ -21,9 +21,9 @@ assert.deepEqual(JSON.parse(JSON.stringify(removido)),removido)
 assert.equal(editarAcrescimoP6(removido,'2026-12-03',r=>({...r,itens:['']})).prescricaoAcrescimos.length,1)
 
 // Carrega o editor com os catálogos e formatadores reais, isolando integrações externas.
-const reais=new Set(['@/lib/uti','@/lib/medication-options','@/lib/medication-presentations','@/lib/prescricao-administracao','@/lib/seccionar-prescricao'])
+const reais=new Set(['@/lib/uti','@/lib/medication-options','@/lib/medication-presentations','@/lib/prescricao-administracao','@/lib/seccionar-prescricao','@/lib/prescricao-vias-alertas-p6'])
 const src=fs.readFileSync('components/uti/sections/prescricao.tsx','utf8')
-const code=ts.transpileModule(src+'\nexport {linhaAcrescimoP6,ItemAcrescimoPrescricaoP6,CompactoDetalhesPrescricao,OPCOES_MEDICAMENTOS_COM_APRESENTACOES,formatarLinhaPrescricaoPdf};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
+const code=ts.transpileModule(src+'\nexport {linhaAcrescimoP6,ItemAcrescimoPrescricaoP6,CompactoDetalhesPrescricao,OPCOES_MEDICAMENTOS_COM_APRESENTACOES,formatarLinhaPrescricaoPdf,AlertasMedicacaoPrescricaoP6};',{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
 const jsx=(type,props,key)=>({type,props:props||{},key})
 const AutoCompleteInput=()=>null
 const m={exports:{}}
@@ -53,4 +53,10 @@ assert.equal(alteracoes[1][0],'DIPIRONA')
 const preenchido=api.ItemAcrescimoPrescricaoP6({texto:'MEDICAMENTO LIVRE',index:0,detalhe:registro.detalhes[0],premium:false,setor:'UTI',nomes:[]})
 const semEdicao=find(preenchido,n=>n.type==='button'&&String(n.props.children).includes('MEDICAMENTO LIVRE'))
 assert.ok(semEdicao)
+const paciente={...load('lib/uti').createLeito(),idade:'70',peso:'70',sexo:'Masculino',creat:'3',prescManual:['Clopidogrel 75 mg']}
+let aviso=api.AlertasMedicacaoPrescricaoP6({s:paciente,texto:'Omeprazol',adicionais:['Omeprazol 40 mg']})
+assert.ok(JSON.stringify(aviso).includes('reduzir o efeito antiagregante'),'interação aparece imediatamente ao acrescentar')
+aviso=api.AlertasMedicacaoPrescricaoP6({s:paciente,texto:'Enoxaparina'})
+assert.ok(JSON.stringify(aviso).includes('ClCr estimado'),'alerta renal aparece sem abrir edição')
 console.log('OK: catálogo compartilhado, escrita livre, campos no PDF, persistência por data e exclusão sem trocar doses entre linhas.')
+

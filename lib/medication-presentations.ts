@@ -131,7 +131,7 @@ export const APRESENTACOES_INJETAVEIS: Record<string, Apresentacoes> = {
   'Metoclopramida': inj(['Ampola 10 mg/2 mL (5 mg/mL)']),
   'Ondansetrona': inj(['Ampola 4 mg/2 mL (2 mg/mL)', 'Ampola 8 mg/4 mL (2 mg/mL)']),
   'Enoxaparina': inj(['Seringa 20 mg/0,2 mL (100 mg/mL)', 'Seringa 40 mg/0,4 mL (100 mg/mL)', 'Seringa 60 mg/0,6 mL (100 mg/mL)', 'Seringa 80 mg/0,8 mL (100 mg/mL)']),
-  'Heparina não fracionada': inj(['Frasco-ampola 25.000 UI/5 mL (5.000 UI/mL)']),
+  'Heparina não fracionada': inj(['Ampola 5.000 UI/0,25 mL (20.000 UI/mL), uso SC', 'Frasco-ampola 25.000 UI/5 mL (5.000 UI/mL)']),
   'Hidrocortisona': inj(['Frasco-ampola 100 mg, pó', 'Frasco-ampola 500 mg, pó']),
   'Metilprednisolona (succinato)': inj(['Frasco-ampola 500 mg, pó liofilizado + diluente']),
   'Dexametasona': inj(['Ampola 4 mg/mL', 'Ampola 10 mg/2,5 mL (4 mg/mL)']),
@@ -164,6 +164,7 @@ const aliases: Record<string,string> = {
  KETAMINA:'Cetamina', ESCETAMINA:'Cetamina', DEXTROCETAMINA:'Cetamina', BUSCOPAN:'Butilbrometo de escopolamina',
  DRAMIN:'Dimenidrinato + piridoxina + glicose + frutose', PLASIL:'Metoclopramida', NOVALGINA:'Dipirona',
  PHENERGAN:'Prometazina',
+ HNF:'Heparina não fracionada', HEPARINA:'Heparina não fracionada', ENOXA:'Enoxaparina', CLEXANE:'Enoxaparina',
 }
 export function apresentacoesParaMedicamento(texto:string): Apresentacoes | undefined {
  // O texto de uma prescrição oral não deve receber sugestões de ampolas do mesmo fármaco.
@@ -178,3 +179,4 @@ export function opcoesApresentacoes(texto:string, atual:string): string[] {
  const disponiveis=apresentacoesParaMedicamento(texto)?.opcoes||[]
  return atual&&!disponiveis.includes(atual)?[...disponiveis,atual]:[...disponiveis]
 }
+
