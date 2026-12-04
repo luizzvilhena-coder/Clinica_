@@ -171,6 +171,7 @@ export function apresentacoesParaMedicamento(texto:string): Apresentacoes | unde
  if(/\b(?:VO|ORAL|SNE|SNG|GOTAS|COMPRIMIDOS?|C[ÁA]PSULAS?)\b/i.test(texto)&&!/\b(?:EV|IV|IM|SC)\b/i.test(texto))return undefined
  const valor=normalizar(texto.replace(/^ANTIBI[ÓO]TICO\s*:\s*/i,''))
  const apelido=Object.keys(aliases).sort((a,b)=>b.length-a.length).find(a=>valor===a||valor.startsWith(a+' '))
+ if(/^HEPARINA\s+(?:FRACIONADA|(?:DE\s+)?BAIXO\s+PESO)\b/.test(valor))return undefined
  if(apelido)return APRESENTACOES_INJETAVEIS[aliases[apelido]]
  const nome=nomes.find(n=>valor===normalizar(n)||valor.startsWith(normalizar(n)+' '))
  return nome ? APRESENTACOES_INJETAVEIS[nome] : undefined

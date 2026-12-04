@@ -12,6 +12,7 @@ assert.equal(h.sugerirViaPrescricaoP6('Dipirona VO','Ampola 1 g/2 mL'),'VO','via
 assert.equal(h.sugerirViaPrescricaoP6('Insulina NPH','Frasco 100 UI/mL, suspensão injetável'),'SC')
 assert.equal(h.sugerirViaPrescricaoP6('Prometazina','Ampola 50 mg/2 mL'),'','não inventar EV para todo injetável')
 assert.equal(h.sugerirViaPrescricaoP6('Medicamento desconhecido','Ampola'),'')
+assert.equal(apresentacoesParaMedicamento('Heparina de baixo peso molecular'),undefined,'não confundir HBPM com HNF')
 assert.equal(h.sugerirViaPrescricaoP6('Enoxaparina'),'SC')
 assert.equal(h.sugerirViaPrescricaoP6('Enoxaparina bolus EV'),'EV','indicação especial continua editável')
 assert.equal(h.sugerirViaPrescricaoP6('Heparina não fracionada','','tev'),'SC')
