@@ -3156,3 +3156,9 @@ html body .p6-suportes-intensivos .p6-suporte-dados{margin:2px 0 0}
   text-transform: uppercase !important;
  }
 }
+
+
+/* No celular, a prévia do parecer ocupa duas linhas. */
+@media(max-width:767px){
+ html body .p6-especialistas-lista>button>span{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal!important;overflow:hidden;text-overflow:ellipsis;line-height:1.4!important;min-height:2.8em;max-height:2.8em;overflow-wrap:anywhere}
+}
