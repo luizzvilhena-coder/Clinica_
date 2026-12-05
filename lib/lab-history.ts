@@ -99,7 +99,42 @@ export function resumirValoresLaboratorio(valores: LabValues, incluirDetalhes: b
 // Preserva separadores que desaparecem no Ctrl+A/Ctrl+C de portais e PDFs.
 function normalizarLaudo(texto:string){
  return texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\ufeff]/g,'')
-  .replace(/([^\n[(])(?=(?:\[?DATA\s+(?:DA\s+|DE\s+)?COLETA\s*:|MATERIAL\s*[:\-]|M[ÉE]TODO\s*:|RESULTADO\b|(?:VALORES?\s+DE|INTERVALO\s+DE)\s+REFER[ÊE]NCIA\b))/gi,'$1\n')
+  .replace(/([^\n[(])(?=(?:\[?DATA\s+(?:DA\s+|DE\s+)?COLETA\s*:|MATERIAL\s*[:\-]|M[ÉE]TODO\s*:|RESULTADO\b|(?:VALOR(?:ES)?\s+DE|INTERVALO\s+DE)\s+REFER[ÊE]NCIA\b))/gi,'$1\n')
+}
+const marcaReferenciaLab=/(?:\b(?:valor(?:es)?|intervalo(?:s)?|faixa(?:s)?)(?:\s+de)?\s+refer[êe]ncia\b|\brefer[êe]ncia\b|\bV\.?\s*R\.?(?=\s*[:=]|\s+\d))/i
+const demografiaReferenciaLab=/^(?:adultos?|homens|mulheres|gestantes|gr[aá]vidas|crian[cç]as|lactentes|neonatos?|rec[eé]m[- ]nascidos?|masculino|feminino|ambos\s+os\s+sexos|idosos?|faixa\s+et[aá]ria|de\s+\d+\s+a\s+\d+\s+anos)(?:\b|\s*[:=])/i
+const faixaReferenciaLab=/^[\s:=(|]*[<>≤≥]?\s*[+-]?\d+(?:[.,]\d+)*\s*(?:a\s+|[-–—]\s*)\d/i
+/** Remove referências antes de todos os caminhos de leitura, inclusive exames livres. */
+function semReferenciasLaboratorio(texto:string){
+ const linhas=texto.split('\n'),saida:string[]=[]
+ let emReferencia=false,referenciaGlobal=false,resultadoPendente=false,viuResultado=false
+ for(let i=0;i<linhas.length;i++){
+  let linha=linhas[i],l=linha.trim()
+  if(!l){saida.push(linha);continue}
+  const marca=marcaReferenciaLab.exec(l)
+  if(marca){
+   const antes=l.slice(0,marca.index).replace(/[\s|([:]+$/,'').trim()
+   if(antes&&!(antes.toUpperCase()==='RESULTADO')){saida.push(antes);if(/\d/.test(antes))viuResultado=true}
+   const temNumero=/\d/.test(l.slice(marca.index))
+   if(resultadoPendente&&!temNumero){saida.push('INTERVALO DE REFERÊNCIA');continue}
+   emReferencia=true;referenciaGlobal=!viuResultado;saida.push('VALOR DE REFERÊNCIA');continue
+  }
+  if(demografiaReferenciaLab.test(l)){continue}
+  const resultado=/^RESULTADO\b\s*[:=]?\s*/i.exec(l)
+  if(resultado){emReferencia=false;referenciaGlobal=false;resultadoPendente=!/\d|reagente|positivo|negativo|detect/i.test(l.slice(resultado[0].length));if(!resultadoPendente)viuResultado=true;saida.push(linha);continue}
+  if(emReferencia){
+   if(faixaReferenciaLab.test(l)||/^[\d\s.,+<>≤≥%-]+(?:\s*[A-Za-zµμ/³]+)?$/.test(l))continue
+   const proximas=linhas.slice(i+1,i+9).join('\n'),novoTitulo=/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 /().-]{2,75}:?$/.test(l)&&/^\s*(?:(?:Material|M[ée]todo|Data|Amostra)[^\n]*\n\s*)*RESULTADO\b/im.test(proximas)
+   if(novoTitulo){emReferencia=false;referenciaGlobal=false}
+   else if(referenciaGlobal)continue
+   else if(/^[A-Za-zÀ-ÿ]/.test(l)&&!faixaReferenciaLab.test(l.replace(/^[^:=]+[:=]\s*/,''))){emReferencia=false}
+   else continue
+  }
+  if(resultadoPendente&&/^[<>≤≥+-]?\s*\d/.test(l)&&!faixaReferenciaLab.test(l)){resultadoPendente=false;viuResultado=true}
+  if(!resultadoPendente&&/^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 /().-]*?(?:\s*[:=]\s*|\s+)[<>≤≥+-]?\s*\d/.test(l))viuResultado=true
+  saida.push(linha)
+ }
+ return saida.join('\n')
 }
 function resultadosDoLaudo(texto:string){
  type Marca={key:LabField;inicio:number;fim:number;nome:string;excluir:boolean}
@@ -136,7 +171,7 @@ function resultadosDoLaudo(texto:string){
    if(!linha)continue
    if(/^(?:[\[(]?data\b|coleta\b|coletad[oa]\b|material\b|amostra\b|m[ée]todo\b|paciente\b|idade\b|nascimento\b|libera[cç][aã]o\b|assinad[oa]\b|resp\.|p[aá]g(?:ina)?\b)/i.test(linha))continue
    if(/^(?:resultados?\s+anteriores?|hist[oó]rico|resultado\s+anterior)\b/i.test(linha))break
-   if(/^(?:valores?\s+de\s+refer[êe]ncia|intervalo\s+de\s+refer[êe]ncia|refer[êe]ncia)\b/i.test(linha)){
+   if(/^(?:valor(?:es)?\s+de\s+refer[êe]ncia|intervalo\s+de\s+refer[êe]ncia|refer[êe]ncia)\b/i.test(linha)){
     // Cabeçalho de coluna sem números pode vir antes do resultado, após RESULTADO.
     referencia=!temResultado||/\d/.test(linha);if(referencia)break;continue
    }
@@ -158,7 +193,7 @@ function limparMetadadosLaboratorio(texto: string) {
     linha.split('|').map(trecho=>trecho.trim()).filter(trecho=>{
       if(!trecho)return false
       if(/\b(?:www\.|https?:\/\/|[\w.-]+@[\w.-]+|endere[cç]o|cnpj|cep|bairro|respons[aá]vel t[eé]cnico|assinad[oa] eletronicamente|raz[aã]o social)\b/i.test(trecho))return false
-      if(/^(?:paciente|nascimento|idade|prontu[aá]rio|solicitante|m[eé]dico|unidade|protocolo|cpf|p[aá]gina|emitido|liberado|impress[aã]o|refer[eê]ncia|valores? de refer[eê]ncia|m[eé]todo|material|amostra|observa[cç][oõ]es?|rua|avenida|travessa|rodovia|contato|telefone|acesse|data (?:da? |de )?(?:emiss[aã]o|libera[cç][aã]o|cadastro|atendimento|nascimento|impress[aã]o|assinatura))(?:\s|[:.=])/i.test(trecho))return false
+      if(/^(?:paciente|nascimento|idade|prontu[aá]rio|solicitante|m[eé]dico|unidade|protocolo|cpf|p[aá]gina|emitido|liberado|impress[aã]o|refer[eê]ncia|valor(?:es)? de refer[eê]ncia|m[eé]todo|material|amostra|observa[cç][oõ]es?|rua|avenida|travessa|rodovia|contato|telefone|acesse|data (?:da? |de )?(?:emiss[aã]o|libera[cç][aã]o|cadastro|atendimento|nascimento|impress[aã]o|assinatura))(?:\s|[:.=])/i.test(trecho))return false
       return true
     }).join(' | ')
   ).join('\n').trim()
@@ -234,7 +269,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
 
 export function parseLabText(text:string):LabValues {
   const result:LabValues={}
-  const original=normalizarLaudo(separarGasometrias(text).restante)
+  const original=semReferenciasLaboratorio(normalizarLaudo(separarGasometrias(text).restante))
   const bruto=limparMetadadosLaboratorio(original).replace(/(\d)(?=K\+?\s+\d)/g,'$1 ')
   const easMatch=/\b(?:eas|urina\s*(?:tipo\s*)?1|sum[aá]rio\s+de\s+urina)\b/i.exec(bruto)
   const proximoExame=/(?:\n\s*|[;|]\s*)(?=(?:eas|urina\s*(?:tipo\s*)?1|hiv|vdrl|hbsag|anti[- ]?hbs|anti[- ]?hbc|anti[- ]?hcv|hb|hgb|ht|hct|leuco|leu|leuc|wbc|gb|plaq|plq|plt|na\+?|k\+?|mg|ca|creatinina|ureia|pcr|crp|trop(?:onina)?|d[íi]-?d[íi]mero|ggt|fa|alp)(?=\s*[:=]|\s+\d))/i
@@ -258,7 +293,7 @@ export function parseLabText(text:string):LabValues {
     if(direto&&!estruturado.vistos.has(key))result[key]=direto[1]
   }
   Object.assign(result,estruturado.values)
-  const tokens=brutoNumerico.split(/[;\n/|]+|,(?=\s*[A-Za-zÀ-ÿ])/)
+  const tokens=brutoNumerico.split(/[;\n|]+|\/(?!\s*(?:dL|L|mL|min|mm[23³²]|uL|µL|kg|h|s)\b)|,(?=\s*[A-Za-zÀ-ÿ])/)
   const sorologias:Array<[RegExp,string]>=[
     [/\bhiv(?:\s*1\s*[/+&]?\s*2)?\b/i,'HIV'],
     [/\bhbs?ag\b/i,'HBsAg'],[/\banti[- ]?hbs\b/i,'Anti-HBs'],[/\banti[- ]?hbc\b/i,'Anti-HBc'],
@@ -289,11 +324,11 @@ export function parseLabText(text:string):LabValues {
   // Com ':'/'=' aceitamos o valor textual; sem separador exigimos um valor numérico ou qualitativo claro.
   const qualitativos=/^(?:n[aã]o\s+reagente|reagente|positivo|negativo|indeterminado|detect[aá]vel|n[aã]o\s+detect[aá]vel|presente|ausente|inconclusivo|normal|alterado)(?:\s+(?:fraco|forte|homog[eê]neo|pontilhado|nuclear|citoplasm[aá]tico))?$/i
   const extras=new Map<string,LabExtraValue>()
-  const metadados=/^(?:laborat[oó]rio|data|hora|paciente|resultado|refer[eê]ncia|valores? de refer[eê]ncia|m[eé]todo|material|amostra|m[eé]dico|prontu[aá]rio)$/i
+  const metadados=/^(?:laborat[oó]rio|data|hora|coleta|coletad[oa] em|paciente|resultado|refer[eê]ncia|valor(?:es)? de refer[eê]ncia|m[eé]todo|material|amostra|m[eé]dico|prontu[aá]rio)$/i
   const semAcentos=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()
   for(const tokenOriginal of tokens){
     const token=tokenOriginal.trim().replace(/^[-•*\s]+/,'')
-    if(!token||/^(?:[\[(]?data\b|resultado\b|adultos?\b|homens\b|mulheres\b|\d[\d.,]*\s+a\s+\d)/i.test(token))continue
+    if(!token||demografiaReferenciaLab.test(token)||marcaReferenciaLab.test(token)||/^(?:[\[(]?data\b|resultado\b|adultos?\b|homens\b|mulheres\b|\d[\d.,]*\s+a\s+\d)/i.test(token))continue
     let nome='',valor=''
     const delimitado=/^(.{2,70}?)\s*[:=]\s*(.{1,120})$/.exec(token)
     if(delimitado){
@@ -307,7 +342,7 @@ export function parseLabText(text:string):LabValues {
     }
     nome=nome.replace(/\s+/g,' ').replace(/[.\-–—]+$/,'').trim()
     valor=valor.replace(/\s+/g,' ').trim()
-    if(metadados.test(nome)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
+    if(metadados.test(nome)||marcaReferenciaLab.test(nome)||demografiaReferenciaLab.test(nome)||faixaReferenciaLab.test(valor)||!/[A-Za-zÀ-ÿ]/.test(nome)||nome.length<3||!valor)continue
     if(!delimitado&&!/[0-9]/.test(valor)&&!qualitativos.test(valor))continue
     const conhecido=LAB_FIELDS.find(([, , alias])=>{alias.lastIndex=0;return alias.test(nome)})
     if(conhecido){
@@ -344,4 +379,5 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
+
 

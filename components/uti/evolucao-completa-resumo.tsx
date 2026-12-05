@@ -575,22 +575,22 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
 
-  <div className={'p6-evolucao-botoes p6-evolucao-acoes-principais grid shrink-0 grid-cols-3 gap-1 '+'md:grid-cols-5'} aria-label="Ações da evolução" data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
-   <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar nova evolução</button>
-   <button type="button" className={btn+' p6-evolucao-voltar bg-background md:hidden'} onClick={voltar}><span aria-hidden="true" className="mr-1">←</span> Voltar ao resumo</button>
-  {permitirExcel&&<button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
-   <button type="button" className={btn+' p6-evolucao-documento hidden bg-background md:flex'} onClick={abrirPdf}>Gerar PDF</button>
-
-   <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
-   <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} className={btn+' p6-evolucao-salvar-desktop hidden md:flex bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar evolução do dia'}</button>
-  </div>
-  <div className={'p6-evolucao-botoes p6-evolucao-ia grid shrink-0 grid-cols-3 gap-1 md:grid-cols-2'+(premium?'':' md:hidden')} aria-label="Discussão clínica com inteligência artificial" data-p6-tem-ia={premium?'true':'false'} data-p6-oculto-teclado={tecladoAberto?"true":undefined}>
-   {premium&&<>
-   <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}><span className="md:hidden">Gemini</span><span className="hidden md:inline">Discutir com Gemini</span></button>
-   <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}><span className="md:hidden">GPT</span><span className="hidden md:inline">Discutir com ChatGPT</span></button>
-   </>}
-   <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} aria-label="Salvar evolução do dia" className={btn+' p6-evolucao-salvar-mobile md:hidden bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar'}</button>
-  </div>
+  <footer className="p6-evolucao-acoes" data-p6-oculto-teclado={tecladoAberto?"true":undefined} aria-label="Ações da evolução">
+   <div className="p6-evolucao-acoes-documentos" data-excel={permitirExcel} role="group" aria-label="Gerar e consultar evolução">
+    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar nova evolução</button>
+    <button type="button" data-p6-sair-evolucao className={btn+' p6-evolucao-retornar bg-background'} onClick={voltar}>← Voltar ao resumo</button>
+    {permitirExcel&&<button type="button" className={btn+' p6-evolucao-excel bg-background'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
+    <button type="button" className={btn+' p6-evolucao-pdf bg-background'} onClick={abrirPdf}>Gerar PDF</button>
+    <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
+   </div>
+   <div className="p6-evolucao-acoes-final" data-premium={premium} role="group" aria-label="Discussão clínica e salvamento">
+    {premium&&<>
+     <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}><span className="p6-acao-curta">Gemini</span><span className="p6-acao-longa">Discutir com Gemini</span></button>
+     <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}><span className="p6-acao-curta">GPT</span><span className="p6-acao-longa">Discutir com ChatGPT</span></button>
+    </>}
+    <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} aria-label="Salvar evolução do dia" className={btn+' bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar'}</button>
+   </div>
+  </footer>
 {premium&&<>
   {ia==='gemini'&&<div className="shrink-0"><ExportacaoIaClinica s={dadosIA} abertoInicial/></div>}
   {ia==='chatgpt'&&<div className="shrink-0"><DiscussaoChatgpt s={dadosIA} abertoInicial onSalvar={salvarDiscussao} historico={registro.discussoesIAP6||[]}/></div>}

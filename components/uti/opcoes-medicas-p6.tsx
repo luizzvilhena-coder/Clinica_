@@ -5,7 +5,8 @@ import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {numeroFisicoLeito,rotaSetor,rotuloLeitoP6} from '@/lib/setores-p6'
 import {CATALOGO_SOLICITACOES_P6} from '@/lib/catalogo-solicitacoes-p6'
-import {criarSolicitacaoMedicaP6,normalizarBuscaExameP6,unirCatalogoExamesP6,type ExameCatalogoP6,type SolicitacaoMedicaP6} from '@/lib/solicitacoes-medicas-p6'
+import {lerPadroesExamesP6,aplicarPadraoExamesP6,type PadraoExamesP6} from '@/lib/padroes-exames-p6'
+import {criarSolicitacaoMedicaP6,chaveSolicitacaoMedicaP6,normalizarBuscaExameP6,unirCatalogoExamesP6,type ExameCatalogoP6,type SolicitacaoMedicaP6} from '@/lib/solicitacoes-medicas-p6'
 import {abrirPdfSolicitacaoP6} from '@/lib/pdf-solicitacoes-p6'
 type Props={s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;somenteLeitura?:boolean;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;onClose:()=>void;documentos:ReactNode}
 function Janela({titulo,onClose,children}:{titulo:string;onClose:()=>void;children:ReactNode}){
@@ -19,6 +20,7 @@ function Janela({titulo,onClose,children}:{titulo:string;onClose:()=>void;childr
 export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somenteLeitura=false,update,confirmarSalvamento,onClose,documentos}:Props){
  const [janela,setJanela]=useState<'solicitacoes'|'documentos'|null>(null),[busca,setBusca]=useState(''),[catalogo,setCatalogo]=useState(CATALOGO_SOLICITACOES_P6),[fonte,setFonte]=useState('Catálogo local'),[selecionados,setSelecionados]=useState<Record<string,ExameCatalogoP6&{complemento?:string}>>({})
  const [data,setData]=useState(hoje),[local,setLocal]=useState(setor),[indicacao,setIndicacao]=useState(''),[manual,setManual]=useState(''),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
+ const [padroes,setPadroes]=useState<PadraoExamesP6[]>([]),[padraoEscolhido,setPadraoEscolhido]=useState(''),[salvarPadraoAberto,setSalvarPadraoAberto]=useState(false),[nomePadrao,setNomePadrao]=useState(''),[salvandoPadrao,setSalvandoPadrao]=useState(false),[avisoPadrao,setAvisoPadrao]=useState('')
  const identidade=identidadeCondutas(numero,setor,s),refIdentidade=useRef(identidade),montado=useRef(true),impressao=useRef(false),rascunho=useRef<SolicitacaoMedicaP6|null>(null)
  refIdentidade.current=identidade
  useEffect(()=>{montado.current=true;return()=>{montado.current=false}},[])
@@ -28,6 +30,17 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
   void fetch(rotaSetor('/api/sigtap-exames',setor),{signal:abort.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!abort.signal.aborted){setCatalogo(unirCatalogoExamesP6(CATALOGO_SOLICITACOES_P6,Array.isArray(d.procedimentos)?d.procedimentos:[]));setFonte('Catálogo local + SIGTAP')}}).catch(()=>{if(!abort.signal.aborted)setFonte('Catálogo local · SIGTAP indisponível no momento')})
   return()=>abort.abort()
  },[janela,setor])
+ useEffect(()=>{
+  if(janela!=='solicitacoes')return
+  const abort=new AbortController()
+  void fetch('/api/padroes-exames',{signal:abort.signal,cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar os padrões.');return d}).then(d=>{if(!abort.signal.aborted)setPadroes(lerPadroesExamesP6(d.padroes))}).catch(e=>{if(!abort.signal.aborted)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível consultar os padrões.')})
+  return()=>abort.abort()
+ },[janela])
+ const salvarPadrao=async()=>{
+  if(salvandoPadrao||!nomePadrao.trim()||!Object.keys(selecionados).length)return
+  setSalvandoPadrao(true);setAvisoPadrao('')
+  try{const r=await fetch('/api/padroes-exames',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({padrao:{nome:nomePadrao,exames:Object.values(selecionados)}})}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível salvar o padrão.');if(!montado.current)return;setPadroes(lerPadroesExamesP6(d.padroes));setSalvarPadraoAberto(false);setNomePadrao('');setAvisoPadrao('Padrão salvo na sua conta.')}catch(e){if(montado.current)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível salvar o padrão.')}finally{if(montado.current)setSalvandoPadrao(false)}
+ }
  const historico=s.solicitacoesMedicasP6||[],itens=Object.values(selecionados),termos=normalizarBuscaExameP6(busca).split(' ').filter(Boolean)
  const filtrados=catalogo.filter(e=>termos.every(t=>normalizarBuscaExameP6([e.nome,e.grupo,e.subgrupo,e.codigo].join(' ')).includes(t)))
  const grupos=[...new Set(filtrados.map(e=>e.grupo))]
@@ -42,7 +55,7 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
    const registro=rascunho.current||criarSolicitacaoMedicaP6({data,paciente:{nome:s.nomeCompleto||s.iniciais||'',prontuario:s.prontuario||'',setor,leito:String(numeroFisicoLeito(setor,numero)),hospital,nascimento:s.dataNascimento},profissional,localColeta:local.trim()||setor,indicacao},itens,historico)
    rascunho.current=registro
    update(prev=>{if(identidadeCondutas(numero,setor,prev)!==paciente)throw Error('O paciente do leito mudou. Reabra a solicitação.');return {...prev,solicitacoesMedicasP6:[...(prev.solicitacoesMedicasP6||[]).filter(r=>r.id!==registro.id),registro]}})
-   const ok=await confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===paciente&&Boolean(atual.solicitacoesMedicasP6?.some(r=>r.id===registro.id&&r.exames.length===registro.exames.length&&r.exames.every((e,i)=>e.chave===registro.exames[i]?.chave))))
+   const ok=await confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===paciente&&Boolean(atual.solicitacoesMedicasP6?.some(r=>r.id===registro.id&&r.exames.length===registro.exames.length&&chaveSolicitacaoMedicaP6(r)===chaveSolicitacaoMedicaP6(registro)&&r.exames.every((e,i)=>e.nome===registro.exames[i]?.nome))))
    if(!ok)throw Error('O banco ainda não confirmou. A solicitação foi mantida; tente novamente para imprimir.')
    if(!montado.current||refIdentidade.current!==paciente){aba?.close();return}
    await abrirPdfSolicitacaoP6(registro,aba)
@@ -50,7 +63,7 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
   }catch(e){aba?.close();if(montado.current)setAviso(e instanceof Error?e.message:'Não foi possível salvar a solicitação.')}
   finally{if(montado.current)setOcupado(false)}
  }
- const fechar=()=>{if(!ocupado)setJanela(null)}
+ const fechar=()=>{if(!ocupado&&!salvandoPadrao)setJanela(null)}
  return <>
   <header className="p6-painel-cabecalho"><strong>Opções</strong><button type="button" aria-label="Recolher opções médicas" onClick={onClose}>×</button></header>
   <div className="p6-opcoes-medicas-lista"><button type="button" onClick={()=>setJanela('solicitacoes')}><span>1</span><div><strong>Solicitações médicas</strong><small>Selecionar e imprimir exames</small></div></button><button type="button" onClick={()=>setJanela('documentos')}><span>2</span><div><strong>Documentos médicos</strong><small>Formulários e impressos</small></div></button></div>
@@ -58,6 +71,11 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
   {janela==='solicitacoes'&&<Janela titulo="Solicitações médicas" onClose={fechar}>
    <div className="p6-medical-dialog-body">
     <p className="p6-medical-paciente"><strong>{s.nomeCompleto||s.iniciais||'Paciente não identificado'}</strong><span>{setor} · Leito {rotuloLeitoP6(setor,numero)} · Prontuário {s.prontuario||'não informado'}</span></p>
+    <section className="p6-padroes-exames" aria-label="Padrões de exames">
+     <div className="p6-padroes-exames-acoes"><label>Padrão salvo<select aria-label="Usar padrão de exames" value={padraoEscolhido} disabled={ocupado||salvandoPadrao} onChange={e=>{const id=e.target.value;setPadraoEscolhido(id);const p=padroes.find(p=>p.id===id);if(p){rascunho.current=null;setSelecionados(atuais=>aplicarPadraoExamesP6(atuais,p));setBusca('');setAvisoPadrao(p.nome+': exames selecionados para revisão.')}}}><option value="">Selecionar padrão…</option>{padroes.map(p=><option key={p.id} value={p.id}>{p.nome} · {p.exames.length} exames</option>)}</select></label><button type="button" disabled={!itens.length||ocupado||salvandoPadrao||somenteLeitura} onClick={()=>{setSalvarPadraoAberto(v=>!v);setAvisoPadrao('')}}>Salvar padrão</button></div>
+     {salvarPadraoAberto&&<div className="p6-padroes-exames-acoes"><label>Nome do padrão<input aria-label="Nome do padrão de exames" maxLength={80} placeholder="Ex.: Rotina UTI" value={nomePadrao} onChange={e=>setNomePadrao(e.target.value)} disabled={salvandoPadrao}/></label><button type="button" disabled={salvandoPadrao||!nomePadrao.trim()} onClick={()=>void salvarPadrao()}>{salvandoPadrao?'Salvando…':'Salvar seleção'}</button></div>}
+     {avisoPadrao&&<p role="status">{avisoPadrao}</p>}
+    </section>
     <div className="p6-solicitacao-campos"><label>Data<input type="date" value={data} disabled={ocupado} onChange={e=>{setData(e.target.value);rascunho.current=null}}/></label><label>Local de coleta / realização<input value={local} disabled={ocupado} onChange={e=>{setLocal(e.target.value);rascunho.current=null}}/></label></div>
     <label className="p6-solicitacao-indicacao">Indicação clínica / observações<textarea rows={2} value={indicacao} disabled={ocupado} onChange={e=>{setIndicacao(e.target.value);rascunho.current=null}}/></label>
     <label className="p6-solicitacao-busca">Buscar exame<input type="search" value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Nome, região, abreviação ou código SUS…"/></label>
@@ -68,7 +86,7 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
      <div className="p6-exame-manual"><label>Outro exame<input value={manual} onChange={e=>setManual(e.target.value)} placeholder="Nome completo do exame"/></label><button type="button" disabled={!manual.trim()} onClick={()=>{const e={id:'manual-'+crypto.randomUUID(),nome:manual.trim(),grupo:'Outros exames',subgrupo:'Adicionados manualmente'};escolher(e,true);setManual('')}}>Adicionar</button></div>
     </fieldset>
     {itens.length>0&&<section className="p6-exames-selecionados"><h3>Selecionados ({itens.length})</h3>{itens.map(e=><div key={e.id}><div><strong>{e.nome}</strong><button type="button" disabled={ocupado} aria-label={'Remover '+e.nome+' da seleção'} onClick={()=>escolher(e,false)}>×</button></div><input aria-label={'Complemento de '+e.nome} disabled={ocupado} placeholder="Lado, contraste, material, amostras ou observações (opcional)" value={e.complemento||''} onChange={ev=>{const complemento=ev.target.value;rascunho.current=null;setSelecionados(prev=>({...prev,[e.id]:{...prev[e.id],complemento}}))}}/></div>)}</section>}
-    {historico.length>0&&<details className="p6-solicitacoes-historico"><summary>Solicitações salvas ({historico.length})</summary>{[...historico].reverse().map(r=><article key={r.id}><strong>{r.data.split('-').reverse().join('/')} · {r.exames.length} exame(s)</strong><small>{r.profissional}</small><ul>{r.exames.map(e=><li key={e.chave}>{e.nome}<code>{e.chave}</code></li>)}</ul><button type="button" onClick={()=>void imprimir(r)}>Reimprimir</button></article>)}</details>}
+    {historico.length>0&&<details className="p6-solicitacoes-historico"><summary>Solicitações salvas ({historico.length})</summary>{[...historico].reverse().map(r=><article key={r.id}><strong>{r.data.split('-').reverse().join('/')} · {r.exames.length} exame(s)</strong><small>{r.profissional}</small><ul>{r.exames.map(e=><li key={e.id}>{e.nome}</li>)}</ul><code>Chave da solicitação: {chaveSolicitacaoMedicaP6(r)}</code><button type="button" onClick={()=>void imprimir(r)}>Reimprimir</button></article>)}</details>}
    </div>
    <footer className="p6-medical-dialog-footer"><span role="status">{aviso}</span><button type="button" disabled={ocupado} onClick={fechar}>Fechar</button><button type="button" className="p6-acao-primaria" disabled={ocupado||somenteLeitura||!itens.length||!data||!(s.nomeCompleto||s.iniciais)} onClick={()=>void gerar()}>{ocupado?'Salvando…':`Gerar solicitação (${itens.length})`}</button></footer>
   </Janela>}

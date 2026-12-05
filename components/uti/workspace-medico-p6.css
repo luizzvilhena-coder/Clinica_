@@ -13,20 +13,21 @@ html body .p6-barra-ferramentas-acoes>button{min-width:0;min-height:42px;border:
 html body .p6-barra-ferramentas-acoes>button[aria-expanded="true"]{background:color-mix(in srgb,var(--primary) 12%,var(--background));border-color:var(--primary);color:var(--primary)}
 html body [data-p6-barra-leitos] [role="tablist"]{display:none!important}
 @media(min-width:768px){
- html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(230px,25fr) minmax(0,75fr)!important}
- html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(0,78fr) minmax(220px,22fr)!important}
- html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(220px,24fr) minmax(0,54fr) minmax(210px,22fr)!important}
+ html body [data-p6-paineis-leito="true"]{grid-template-columns:minmax(0,1fr) minmax(0,7fr) minmax(0,1fr)!important}
+ html body [data-p6-paineis-leito="true"]>section[aria-label="Leitos"]{display:block!important;grid-column:2!important;grid-row:1}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(220px,2fr) minmax(0,7fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(0,7fr) minmax(220px,2fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]>section[aria-label="Leitos"]{grid-column:1!important}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(200px,2fr) minmax(0,5fr) minmax(200px,2fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]>section[aria-label="Leitos"]{grid-column:2!important}
+ html body .p6-resumo-clinico-esquerda{grid-column:1;grid-row:1}
+ html body .p6-opcoes-medicas-lateral{grid-column:2;grid-row:1}
+ html body [data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]>.p6-opcoes-medicas-lateral{grid-column:3}
  html body .p6-resumo-clinico-esquerda,html body .p6-opcoes-medicas-lateral{position:sticky;top:var(--p6-aside-top,150px)}
- html body [data-p6-paineis-leito="true"]>section[aria-label="Leitos"]{display:block!important}
-}
-@media(max-width:1099px){
- html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(0,1fr)!important}
- html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(220px,30fr) minmax(0,70fr)!important}
- html body .p6-opcoes-medicas-lateral{position:fixed;inset:var(--p6-aside-top,130px) 12px auto auto;width:min(360px,calc(100vw - 24px));z-index:100;box-shadow:0 18px 50px #0f172a30}
 }
 @media(max-width:767px){
- html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(0,1fr)!important}
- html body .p6-resumo-clinico-esquerda{position:fixed;inset:100px 10px 100px;z-index:101;box-shadow:0 18px 50px #0f172a40;overflow:auto}
+ html body .p6-opcoes-medicas-lateral{position:fixed;inset:var(--p6-aside-top,100px) 10px auto auto;width:min(420px,calc(100vw - 20px));z-index:100;box-shadow:0 18px 50px #0f172a30}
+ html body .p6-resumo-clinico-esquerda{position:fixed;inset:var(--p6-aside-top,100px) 10px 100px;z-index:101;box-shadow:0 18px 50px #0f172a40;overflow:auto}
  html body .p6-resumo-clinico-esquerda [data-p6-resumo-lateral]{max-height:none}
  html body .p6-barra-ferramentas-leito{padding:6px}
  html body .p6-barra-ferramentas-acoes{gap:6px}
@@ -65,21 +66,12 @@ html body .p6-evolucao-completa-resumo .p6-evolucao-controles{display:flex;align
 html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar :is(button,input){height:30px!important;min-height:30px!important;border-radius:7px;padding:3px 7px!important}
 html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar .p6-autosave-status{font-size:10px!important;color:var(--muted-foreground);font-style:normal}
 html body .p6-resumo-popup .p6-evolucao-completa-resumo>p[role="status"]{order:0}
-html body .p6-evolucao-completa-resumo>.p6-evolucao-botoes{display:grid!important;width:100%;gap:8px!important;zoom:1!important;margin:0!important}
-html body .p6-evolucao-completa-resumo>.p6-evolucao-acoes-principais{grid-template-columns:repeat(4,minmax(0,1fr))!important}
-html body .p6-evolucao-completa-resumo>.p6-evolucao-ia{grid-template-columns:repeat(3,minmax(0,1fr))!important}
-html body .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-botao,html body .p6-navegacao-resumos .p6-resumos-acoes>button{box-sizing:border-box;height:44px!important;min-height:44px!important;width:100%;min-width:0!important;margin:0!important;padding:5px 8px!important;border-radius:9px!important;font-size:11px!important;font-weight:600!important;font-style:normal!important;line-height:1.25!important;text-wrap:balance;overflow-wrap:anywhere;touch-action:manipulation}
-html body .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-salvar-desktop{display:none!important}
-html body .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-salvar-mobile{display:flex!important}
 html body .p6-evolucao-completa-resumo .p6-evolucao-ia[data-p6-tem-ia="false"]>.p6-evolucao-salvar-mobile{grid-column:1/-1}
-html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo>.p6-evolucao-botoes{gap:8px!important}
 html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"]{gap:8px!important;padding:0!important}
 html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-leitos>button{height:44px!important;min-height:44px!important}
-html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-botao,html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-acoes>button{height:44px!important;min-height:44px!important;border-radius:9px!important;padding:5px 8px!important;font-size:11px!important}
 html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-completa-resumo>.p6-painel-cabecalho,html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-completa-resumo>.p6-painel-cabecalho :is(strong,span){font-size:14px!important}
 html body .p6-navegacao-resumos .p6-resumos-acoes{gap:8px!important}
 @media(min-width:768px){html body .p6-resumo-popup .p6-resumo-com-evolucao{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:12px!important}}
-@media(max-width:767px){html body .p6-evolucao-completa-resumo>.p6-evolucao-acoes-principais{grid-template-columns:repeat(3,minmax(0,1fr))!important}html body .p6-evolucao-completa-resumo>.p6-evolucao-botoes[data-p6-oculto-teclado="true"]{display:none!important}html body .p6-painel-cabecalho{gap:6px;min-height:52px!important;padding:8px!important}html body .p6-painel-cabecalho strong{font-size:14px!important}html body .p6-cabecalho-resumo-unico{gap:6px;padding:6px!important}}
 /* Etapas recolhíveis: mesma hierarquia visual, sem abrir todos os cálculos. */
 html body .p6-bundle-etapa{min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--background);overflow:hidden}
 html body .p6-bundle-etapa>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:10px 12px;list-style:none;font-size:13px;font-weight:600;cursor:pointer}
@@ -131,3 +123,27 @@ html body .p6-medical-dialog .p6-medical-dialog-footer>button.p6-acao-primaria{b
 html body .p6-medical-dialog button:disabled{opacity:.5;cursor:default}
 html body .p6-medical-dialog :is(button,input,textarea,summary):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 @media(max-width:640px){html body .p6-medical-overlay{padding:8px}html body .p6-medical-dialog{max-height:calc(100dvh - 16px);border-radius:12px}html body .p6-medical-dialog-body{padding:12px}html body .p6-catalogo-exames{grid-template-columns:minmax(0,1fr)}html body .p6-medical-dialog-footer{padding:10px}html body .p6-medical-dialog-footer>span{flex-basis:100%}}
+
+@media(max-width:767px){html body .p6-painel-cabecalho{gap:6px;min-height:52px!important;padding:8px!important}html body .p6-painel-cabecalho strong{font-size:14px!important}}
+
+/* Mais espaço nos campos clínicos, preservando a organização da prescrição. */
+html body .p6-bed-responsive .p6-field-control:not([id$="-topico-10"] .p6-field-control){--p6-ui-body:17px!important;font-size:17px!important;line-height:1.4!important;min-height:46px!important;padding:8px 10px!important}
+html body .p6-bed-responsive .p6-field-label:not([id$="-topico-10"] .p6-field-label){--p6-ui-body:16px!important;font-size:16px!important;line-height:1.35!important;margin-bottom:3px}
+html body .p6-bed-responsive label:has(>.p6-field-label):not([id$="-topico-10"] label){gap:6px!important}
+html body .p6-bed-responsive .grid:has(>label>.p6-field-label):not([id$="-topico-10"] .grid){gap:12px!important}
+html body .p6-bed-responsive .p6-data-com-limpar:not([id$="-topico-10"] .p6-data-com-limpar)>button{min-height:46px!important}
+html body .p6-resumo-popup .p6-resumo-coluna{gap:12px!important}
+html body .p6-resumo-popup .p6-resumo-card:not(:has(.p6-resumo-rx)){--p6-resumo-conteudo-fonte:16px!important;--p6-resumo-titulo-card:18px!important;padding:12px!important;min-height:94px;line-height:1.45!important}
+html body .p6-resumo-popup .p6-resumo-card:not(:has(.p6-resumo-rx)) :is(p,li,span,dt,dd){font-size:16px!important;line-height:1.45!important}
+html body .p6-resumo-popup .p6-resumo-card:not(:has(.p6-resumo-rx))>b{display:inline-block;font-size:17px!important;line-height:1.35!important;margin-bottom:8px}
+html body .p6-bundle-resumo-papel>section[data-bundle-resumo-secao]{padding:14px!important;margin-top:12px!important}
+html body .p6-bundle-resumo-papel>section[data-bundle-resumo-secao]>p,html body .p6-bundle-resumo-papel>section[data-bundle-resumo-secao]>p :is(b,span){font-size:16px!important;line-height:1.5!important;margin-top:8px!important}
+html body .p6-bundle-etapa>summary{min-height:48px!important;font-size:15px!important;padding:12px!important}
+html body .p6-hidratacao-compacta output{font-size:15px!important;line-height:1.5!important;padding:12px!important}
+html body .p6-laboratorio-acoes{gap:12px!important}
+html body .p6-laboratorio-acoes>button{min-height:56px!important;font-size:14px!important;line-height:1.3!important}
+html body .p6-padroes-exames{display:grid;gap:10px;margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:9px}
+html body .p6-padroes-exames-acoes{display:flex;align-items:end;gap:10px}
+html body .p6-padroes-exames-acoes>label{flex:1;min-width:0}
+html body .p6-padroes-exames>p{font-size:12px;line-height:1.4}
+html body .p6-navegacao-resumos .p6-resumos-acoes>button{min-height:48px!important;height:48px!important;padding:6px 8px!important;font-size:12px!important}
