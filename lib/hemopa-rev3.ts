@@ -151,19 +151,19 @@ export const HEMOPA_RETANGULOS:Ret[][]=[
 export type CampoHemopa={key:string;label:string;page:number;x:number;y:number;w:number;h:number;grupo:string}
 const campo=(key:string,label:string,page:number,x:number,y:number,w:number,h:number,grupo:string):CampoHemopa=>({key,label,page,x,y,w,h,grupo})
 export const HEMOPA_CAMPOS=[
- campo('nome','Nome completo',0,154,86,409,10,'Identificação'),
- campo('mae','Nome da mãe',0,97,103.4,465,10,'Identificação'),
+ campo('nome','Nome completo',0,153.63,86,409.44,10,'Identificação'),
+ campo('mae','Nome da mãe',0,96.86,103.4,465.04,10,'Identificação'),
  campo('nascimento','Nascimento (DD/MM/AAAA)',0,127,120.6,106,11,'Identificação'),
- campo('sexo','Sexo',0,265,120.6,66,10,'Identificação'),campo('peso','Peso',0,374,120.6,60,10,'Identificação'),campo('raca','Raça',0,478,120.6,79,10,'Identificação'),
- campo('hospital','Hospital',0,76,137.9,486,10,'Identificação'),campo('prontuario','Registro hospitalar',0,97,155.1,126,10,'Identificação'),campo('setor','Enfermaria / setor',0,295,155.1,131,10,'Identificação'),campo('leito','Leito',0,467,155.1,94,10,'Identificação'),campo('cns','CNS / SUS',0,78,172.3,181,10,'Identificação'),campo('planoNumero','Nº do plano',0,369,172.3,109,10,'Identificação'),
- campo('transfusaoPeriodo','Período',0,265,189.6,76,10,'Histórico e exames'),campo('transfusaoLocal','Local',0,374,189.6,176,10,'Histórico e exames'),
- campo('ht','Hematócrito',0,98,206.9,44,10,'Histórico e exames'),campo('hb','Hemoglobina',0,222,206.9,42,10,'Histórico e exames'),campo('plaquetas','Plaquetas',0,375,206.9,60,10,'Histórico e exames'),campo('tp','TP',0,451,206.9,27,10,'Histórico e exames'),campo('ttpa','TTPA',0,507,206.9,48,10,'Histórico e exames'),
- campo('diagnostico','Diagnóstico',0,140,224.1,421,10,'Histórico e exames'),campo('justificativa','Justificativa transfusional detalhada',0,201,241.3,360,10,'Histórico e exames'),
+ campo('sexo','Sexo',0,266.03,120.6,64.72,10,'Identificação'),campo('peso','Peso',0,372.35,120.6,59.16,10,'Identificação'),campo('raca','Raça',0,478.08,120.6,77.23,10,'Identificação'),
+ campo('hospital','Hospital',0,70.18,137.9,492.84,10,'Identificação'),campo('prontuario','Registro hospitalar',0,97.41,155.1,125.88,10,'Identificação'),campo('setor','Enfermaria / setor',0,294.96,155.1,131.44,10,'Identificação'),campo('leito','Leito',0,468.84,155.1,92.52,10,'Identificação'),campo('cns','CNS / SUS',0,78.81,172.3,181.48,10,'Identificação'),campo('planoNumero','Nº do plano',0,364.88,172.3,109.2,10,'Identificação'),
+ campo('transfusaoPeriodo','Período',0,263.12,189.6,75.84,10,'Histórico e exames'),campo('transfusaoLocal','Local',0,372.7,189.6,175.92,10,'Histórico e exames'),
+ campo('ht','Hematócrito',0,99.71,206.9,42.48,10,'Histórico e exames'),campo('hb','Hemoglobina',0,225.32,206.9,36.92,10,'Histórico e exames'),campo('plaquetas','Plaquetas',0,375.97,206.9,59.16,10,'Histórico e exames'),campo('tp','TP',0,452.69,206.9,25.8,10,'Histórico e exames'),campo('ttpa','TTPA',0,507.63,206.9,48.04,10,'Histórico e exames'),
+ campo('diagnostico','Diagnóstico',0,140.78,224.1,420.56,10,'Histórico e exames'),campo('justificativa','Justificativa transfusional detalhada',0,199.65,241.3,359.4,10,'Histórico e exames'),
  campo('hemacias','Concentrado de hemácias — unidade / mL',0,293,316.6,253,14,'Hemocomponentes'),campo('plaquetasPedido','Concentrado de plaquetas — unidade / mL',0,293,334.3,253,14,'Hemocomponentes'),campo('plasma','Plasma fresco congelado — unidade / mL',0,293,352,253,14,'Hemocomponentes'),campo('outroNome','Outros — componente',0,70,369.8,213,14,'Hemocomponentes'),campo('outroVolume','Outros — unidade / mL',0,293,369.8,253,14,'Hemocomponentes'),
- campo('dataProgramada','Data programada',0,348,543.6,88,11,'Tipo e médico'),campo('horaProgramada','Hora programada',0,462,543.6,40,10,'Tipo e médico'),
- campo('medico','Médico(a) solicitante / CRM',0,134,624.1,308,10,'Tipo e médico'),campo('dataPedido','Data do pedido',0,479,624.1,87,11,'Tipo e médico'),
- campo('medicoTermo','Médico(a) responsável pelo termo',0,135,751.4,313,10,'Termo de extrema urgência'),campo('dataTermo','Data do termo',0,484,751.4,76,11,'Termo de extrema urgência'),
- campo('dataConsentimento','Data do consentimento',1,478,350.6,73,11,'Consentimento e coleta'),campo('tecnico','Técnico responsável',1,153,404.2,166,10,'Consentimento e coleta'),campo('dataColeta','Data da coleta',1,354,404.2,82,11,'Consentimento e coleta'),campo('horaColeta','Hora da coleta',1,460,404.2,79,10,'Consentimento e coleta')
+ campo('dataProgramada','Data programada',0,348,543.6,88,11,'Tipo e médico'),campo('horaProgramada','Hora programada',0,465.43,543.6,36.92,10,'Tipo e médico'),
+ campo('medico','Médico(a) solicitante / CRM',0,133.62,624.1,309.36,10,'Tipo e médico'),campo('dataPedido','Data do pedido',0,479,624.1,87,11,'Tipo e médico'),
+ campo('medicoTermo','Médico(a) responsável pelo termo',0,133.82,751.4,314.92,10,'Termo de extrema urgência'),campo('dataTermo','Data do termo',0,484,751.4,76,11,'Termo de extrema urgência'),
+ campo('dataConsentimento','Data do consentimento',1,478,350.6,73,11,'Consentimento e coleta'),campo('tecnico','Técnico responsável',1,151,404.2,170.36,10,'Consentimento e coleta'),campo('dataColeta','Data da coleta',1,354,404.2,82,11,'Consentimento e coleta'),campo('horaColeta','Hora da coleta',1,464.83,404.2,75.84,10,'Consentimento e coleta')
 ]
 export type MarcaHemopa={key:string;label:string;page:number;x:number;y:number;grupo:string;exclusivo?:string}
 const marca=(key:string,label:string,page:number,x:number,y:number,grupo:string,exclusivo?:string):MarcaHemopa=>({key,label,page,x,y,grupo,exclusivo})
