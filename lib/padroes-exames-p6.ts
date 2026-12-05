@@ -21,6 +21,8 @@ export function lerPadroesExamesP6(v:unknown):PadraoExamesP6[]{
  if(!Array.isArray(v))return []
  return v.flatMap(item=>{const p=validarPadraoExamesP6(item);return p&&typeof item.id==='string'&&typeof item.atualizadoEm==='string'?[{...p,id:item.id,atualizadoEm:item.atualizadoEm}]:[]}).slice(0,50)
 }
+/** JSONB pode devolver as propriedades em outra ordem; comparar o conteúdo normalizado. */
+export const mesmosPadroesExamesP6=(a:unknown,b:unknown)=>JSON.stringify(lerPadroesExamesP6(a))===JSON.stringify(lerPadroesExamesP6(b))
 export function acrescentarPadraoExamesP6(anteriores:PadraoExamesP6[],entrada:unknown){
  const validado=validarPadraoExamesP6(entrada);if(!validado)throw Error('Informe um nome e selecione os exames do padrão.')
  const anterior=anteriores.find(p=>normalizarBuscaExameP6(p.nome)===normalizarBuscaExameP6(validado.nome))

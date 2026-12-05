@@ -338,10 +338,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         <summary className="cursor-pointer text-base font-extrabold"><span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><AirVent className="size-5" aria-hidden="true"/>{s.o2Interface==='tqt'?'Traqueostomia · ventilação opcional':'Ventilação mecânica · parâmetros'}<span className="text-sm font-semibold text-muted-foreground">{(s.o2Interface==='iot'||s.vmAcoplado)&&[s.vmModo,...([['FiO₂',s.vmParametrosP6?.fio2,'%'],['PEEP',s.vmParametrosP6?.peep,'cmH₂O'],['FR',s.vmParametrosP6?.frequencia,'irpm'],['PS',s.vmParametrosP6?.pressaoSuporte,'cmH₂O'],['VC',s.vmParametrosP6?.volumeCorrente,'mL']] as const).filter(([,value])=>value?.trim()).map(([label,value,unit])=>`${label} ${value}${unit==='%'?'%':' '+unit}`)].filter(Boolean).join(' · ')}</span></span></summary>
         <div className="mt-2">
 <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
-            <Grid>
+            <div className="p6-vm-datas"><Grid>
               <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>
               <Field label="Data de troca"><TextInput type="date" value={s.viaAereaTroca} onChange={(viaAereaTroca) => set({ viaAereaTroca })} /></Field>
-            </Grid>
+            </Grid></div>
             {(s.o2Interface==='iot'||s.vmAcoplado)&&<><div className="p6-vm-sincronia grid grid-cols-3 gap-3 items-center [&_label]:min-w-0">
               {s.o2Interface==='iot'&&<Checkbox checked={s.vmAcoplado} onChange={(vmAcoplado) => set({ vmAcoplado })}>Acoplado</Checkbox>}
               <Checkbox checked={s.vmSincronico} onChange={(vmSincronico) => set({ vmSincronico, vmAssincronico: vmSincronico ? false : s.vmAssincronico, ...(vmSincronico?{vmAssincroniaTipoP6:'',vmAssincroniasAssociadasP6:[]}: {}) })}>Sincrônico</Checkbox>

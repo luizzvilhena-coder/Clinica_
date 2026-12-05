@@ -1,3 +1,4 @@
+import {tamanhoCampoHemopaP6} from './hemopa-fonte-p6'
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib'
 import {HEMOPA_W,HEMOPA_H,HEMOPA_LOGO,HEMOPA_TEXTOS,HEMOPA_RETANGULOS,HEMOPA_CAMPOS,HEMOPA_MARCAS,dataCampoHemopa,formatarDataHemopa} from './hemopa-rev3'
 import {dadosAutomaticosPhm,chavePacientePhm} from './phm-pdf'
@@ -34,8 +35,8 @@ export async function gerarHemopaPdf(campos:Record<string,string>){
   const campo=form.createTextField(f.key),texto=pdfText(dataCampoHemopa(f.key)?formatarDataHemopa(campos[f.key]||''):campos[f.key]||'')
   campo.setText(texto)
   campo.addToPage(pdf.getPage(f.page),{x:f.x,y:HEMOPA_H-f.y-f.h,width:f.w,height:f.h,borderWidth:0,borderColor:undefined,backgroundColor:undefined,font:regular,textColor:rgb(0,0,0)})
-  if(dataCampoHemopa(f.key)){campo.setAlignment(1);campo.setFontSize(9.2)}
-  else campo.setFontSize(Math.max(5,Math.min(9.2,(f.w-2)/Math.max(1,regular.widthOfTextAtSize(texto,1)))))
+  if(dataCampoHemopa(f.key))campo.setAlignment(1)
+  campo.setFontSize(tamanhoCampoHemopaP6(f,texto,t=>regular.widthOfTextAtSize(t,1)))
   campo.updateAppearances(regular)
  }
  // Native radio groups enforce mutual exclusion even when the PDF is edited.
@@ -52,3 +53,4 @@ export async function gerarHemopaPdf(campos:Record<string,string>){
  pdf.setSubject('Modelo A4 retrato reconstruído a partir da ficha fornecida')
  return pdf.save()
 }
+

@@ -39,7 +39,7 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
  const salvarPadrao=async()=>{
   if(salvandoPadrao||!nomePadrao.trim()||!Object.keys(selecionados).length)return
   setSalvandoPadrao(true);setAvisoPadrao('')
-  try{const r=await fetch('/api/padroes-exames',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({padrao:{nome:nomePadrao,exames:Object.values(selecionados)}})}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível salvar o padrão.');if(!montado.current)return;setPadroes(lerPadroesExamesP6(d.padroes));setSalvarPadraoAberto(false);setNomePadrao('');setAvisoPadrao('Padrão salvo na sua conta.')}catch(e){if(montado.current)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível salvar o padrão.')}finally{if(montado.current)setSalvandoPadrao(false)}
+  try{const r=await fetch('/api/padroes-exames',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({padrao:{nome:nomePadrao,exames:Object.values(selecionados)}})}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível salvar o padrão.');if(!montado.current)return;const salvos=lerPadroesExamesP6(d.padroes);setPadroes(salvos);setPadraoEscolhido(salvos.find(p=>normalizarBuscaExameP6(p.nome)===normalizarBuscaExameP6(nomePadrao))?.id||'');setSalvarPadraoAberto(false);setNomePadrao('');setAvisoPadrao('Padrão salvo na sua conta.')}catch(e){if(montado.current)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível salvar o padrão.')}finally{if(montado.current)setSalvandoPadrao(false)}
  }
  const historico=s.solicitacoesMedicasP6||[],itens=Object.values(selecionados),termos=normalizarBuscaExameP6(busca).split(' ').filter(Boolean)
  const filtrados=catalogo.filter(e=>termos.every(t=>normalizarBuscaExameP6([e.nome,e.grupo,e.subgrupo,e.codigo].join(' ')).includes(t)))
@@ -59,7 +59,7 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
    if(!ok)throw Error('O banco ainda não confirmou. A solicitação foi mantida; tente novamente para imprimir.')
    if(!montado.current||refIdentidade.current!==paciente){aba?.close();return}
    await abrirPdfSolicitacaoP6(registro,aba)
-   setAviso('Solicitação salva. PDF aberto para impressão.');setSelecionados({});rascunho.current=null
+   setAviso('Solicitação salva. PDF aberto para impressão.');setSelecionados({});setPadraoEscolhido('');rascunho.current=null
   }catch(e){aba?.close();if(montado.current)setAviso(e instanceof Error?e.message:'Não foi possível salvar a solicitação.')}
   finally{if(montado.current)setOcupado(false)}
  }

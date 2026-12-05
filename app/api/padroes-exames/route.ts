@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {comAutorRota,contextoAutorAtual} from '@/lib/contexto-profissional-server'
 import {clienteAutenticacao} from '@/lib/autenticacao-profissional'
-import {CHAVE_PADROES_EXAMES_P6,lerPadroesExamesP6,validarPadraoExamesP6,acrescentarPadraoExamesP6} from '@/lib/padroes-exames-p6'
+import {CHAVE_PADROES_EXAMES_P6,lerPadroesExamesP6,validarPadraoExamesP6,acrescentarPadraoExamesP6,mesmosPadroesExamesP6} from '@/lib/padroes-exames-p6'
 const reply=(v:unknown,status=200)=>NextResponse.json(v,{status,headers:{'Cache-Control':'private, no-store'}})
 async function preferencias(req:NextRequest){
  const autor=contextoAutorAtual()
@@ -14,7 +14,7 @@ async function preferencias(req:NextRequest){
   const body=await req.json(),padrao=validarPadraoExamesP6(body.padrao)
   if(!padrao)return reply({error:'Informe um nome e selecione os exames do padrão.'},400)
   const padroes=acrescentarPadraoExamesP6(atuais,padrao),salvo=await db.auth.admin.updateUserById(id,{user_metadata:{[CHAVE_PADROES_EXAMES_P6]:padroes}})
-  if(salvo.error||!salvo.data.user||JSON.stringify(salvo.data.user.user_metadata?.[CHAVE_PADROES_EXAMES_P6])!==JSON.stringify(padroes))throw Error('O banco ainda não confirmou o padrão. Tente novamente.')
+  if(salvo.error||!salvo.data.user||!mesmosPadroesExamesP6(salvo.data.user.user_metadata?.[CHAVE_PADROES_EXAMES_P6],padroes))throw Error('O banco ainda não confirmou o padrão. Tente novamente.')
   return reply({padroes})
  }catch(e){return reply({error:e instanceof Error?e.message:'Não foi possível salvar o padrão.'},503)}
 }

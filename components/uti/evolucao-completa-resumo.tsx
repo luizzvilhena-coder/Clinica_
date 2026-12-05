@@ -1,6 +1,6 @@
 'use client'
 import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
-import {pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
+import {textosComparativosP6,pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
 import {modeloExameFisicoP6,textoExameFisicoP6} from '@/lib/modelo-exame-fisico-p6'
 import {chaveAutorEvolucaoP6,rascunhoDoAutorP6} from '@/lib/evolucao-por-autor-p6'
 import {EscolherTextoComparativoP6,TextoComparativoP6} from './texto-comparativo-p6'
@@ -64,14 +64,15 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const permitirExcel=permitirExportar
  const [escolhendoComparativo,setEscolhendoComparativo]=useState(false)
  const [comparativoLocal,setComparativoLocal]=useState('')
+ const [escolhaAnterior,setEscolhaAnterior]=useState('')
  const [fonteComparativa,setFonteComparativa]=useState('9.6px')
  const modalComparativo=useRef<HTMLDivElement>(null)
  useEffect(()=>{
-  if(!escolhendoComparativo&&!comparativoLocal)return
+  if(!escolhendoComparativo&&!comparativoLocal&&!escolhaAnterior)return
   const anterior=document.activeElement
   modalComparativo.current?.focus({preventScroll:true})
   return()=>{if(anterior instanceof HTMLElement&&anterior.isConnected)anterior.focus({preventScroll:true})}
- },[escolhendoComparativo,comparativoLocal])
+ },[escolhendoComparativo,comparativoLocal,escolhaAnterior])
  const [dataSalvar,setDataSalvar]=useState(plantaoAtual().data)
  const registro=s as Dados
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
@@ -510,13 +511,14 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(premium){fecharMetas();setMetasPrompt({texto:textoMetasSemIdentificacaoP6(gerado,[atual.nomeCompleto||'',atual.iniciais||'',atual.prontuario||'',atual.dataNascimento||'',profissional]),identidade})}
    ref.current?.focus()
  }
- const escolherComparativo=(id:string)=>{setEscolhendoComparativo(false);if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
- useEffect(()=>{
-  if(contextoFonte!=='atalho'||somenteLeitura)return
-  const replicar=(evento:Event)=>{const d=(evento as CustomEvent<{numero:number;setor:string;texto:string}>).detail;if(d?.numero!==numero||d.setor!==setor)return;const plantao=plantaoAtual(),valor=atualizarCabecalhoEvolucaoMedicaP6(d.texto,s,plantao.data,setor,numero,plantao.turno,hospital);aplicarTexto(valor,false);editarTexto(valor);setAviso('Evolução replicada para a versão atual. Revise antes de salvar.')}
-  window.addEventListener('uti:replicar-evolucao-atual',replicar)
-  return()=>window.removeEventListener('uti:replicar-evolucao-atual',replicar)
- },[contextoFonte,somenteLeitura,numero,setor,s,hospital])
+ const compararAnterior=(id:string)=>{if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
+ const escolherComparativo=(id:string)=>{setEscolhendoComparativo(false);if(textosComparativosP6(s).find(r=>r.id===id)?.tipo==='evolucao')setEscolhaAnterior(id);else compararAnterior(id)}
+ const substituirAnterior=()=>{
+  const anterior=textosComparativosP6(s).find(r=>r.id===escolhaAnterior)
+  if(!anterior||somenteLeitura)return
+  const plantao=plantaoAtual(),valor=atualizarCabecalhoEvolucaoMedicaP6(anterior.texto,s,plantao.data,setor,numero,plantao.turno,hospital)
+  aplicarTexto(valor,false);editarTexto(valor);setEscolhaAnterior('');setAviso('Evolução anterior aplicada à versão atual. Revise o conteúdo.')
+ }
  const adicionarComparativo=(conteudo:string,data:string,autor=''):Promise<boolean>=>new Promise(resolve=>{
    const paciente=identidade
    let recebido=false
@@ -621,9 +623,9 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     </section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
-  {(escolhendoComparativo||comparativoLocal)&&createPortal(<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Usar evolução anterior" ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);setComparativoLocal('')}}}>
-   <div className={'p6-comparativo-modal'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa} as import('react').CSSProperties}>
-    {comparativoLocal?<TextoComparativoP6 s={s} onReplicar={somenteLeitura?undefined:(valor=>{const plantao=plantaoAtual(),atualizado=atualizarCabecalhoEvolucaoMedicaP6(valor,s,plantao.data,setor,numero,plantao.turno,hospital);aplicarTexto(atualizado,false);editarTexto(atualizado);setComparativoLocal('');setAviso('Evolução replicada para a versão atual. Revise antes de salvar.')})} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
+  {(escolhendoComparativo||comparativoLocal||escolhaAnterior)&&createPortal(<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={escolhaAnterior?'Comparar ou substituir evolução':'Usar evolução anterior'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);setComparativoLocal('');setEscolhaAnterior('')}}}>
+   <div className={'p6-comparativo-modal'+(escolhaAnterior?' p6-comparativo-escolha':comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa} as import('react').CSSProperties}>
+    {escolhaAnterior?<div><header className="flex items-center justify-between gap-3"><strong>EVOLUÇÃO ANTERIOR</strong><button type="button" aria-label="Fechar escolha da evolução" onClick={()=>setEscolhaAnterior('')}>×</button></header><div className="p6-comparativo-escolha-acoes"><button type="button" onClick={()=>{const id=escolhaAnterior;setEscolhaAnterior('');compararAnterior(id)}}>Comparar</button><button type="button" disabled={somenteLeitura} onClick={substituirAnterior}>Substituir</button></div></div>:comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/><section className="p6-comparativo-atual"><strong>EVOLUÇÃO ATUAL</strong><textarea aria-label="Evolução atual para comparação" readOnly value={texto} style={{fontSize:fonteComparativa}}/></section></div>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
    </div>
   </div>,document.body)}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
