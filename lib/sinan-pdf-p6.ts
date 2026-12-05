@@ -1,5 +1,5 @@
-import {PDFDocument,StandardFonts,rgb} from 'pdf-lib'
-import {valorCampoSinanP6,type ModeloSinanP6,type CampoSinanP6} from './sinan-p6'
+import {PDFDocument,StandardFonts,rgb,TextAlignment} from 'pdf-lib'
+import {celulasCampoSinanP6,valorCampoSinanP6,type ModeloSinanP6,type CampoSinanP6} from './sinan-p6'
 const seguro=(v:string)=>v.replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\u0020-\u007e\u00a0-\u00ff\n]/g,'?')
 export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,valores:Record<string,string>,extras:CampoSinanP6[]=[]){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))).map(v=>v.toString(16).padStart(2,'0')).join('')
@@ -9,6 +9,17 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   if(f.page<0||f.page>=doc.getPageCount())continue
   const page=doc.getPage(f.page),texto=seguro(valorCampoSinanP6(f,valores[f.key]||''))
   if(f.x<0||f.y<0||f.w<=0||f.h<=0||f.x+f.w>page.getWidth()||f.y+f.h>page.getHeight())throw Error('Campo fora da página: '+f.label)
+  const celulas=celulasCampoSinanP6(f)
+  if(celulas.length){
+   if(texto.length>celulas.length)throw Error('Confira '+f.label+': o campo tem '+celulas.length+' quadrinhos.')
+   for(const [i,c] of celulas.entries()){
+    if(c.x<0||c.y<0||c.w<=0||c.h<=0||c.x+c.w>page.getWidth()||c.y+c.h>page.getHeight())throw Error('Quadrinho fora da página: '+f.label)
+    const digito=form.createTextField('p6_'+f.id+'_digito_'+(i+1));digito.setText(texto[i]==='_'?'':texto[i]||'');digito.setMaxLength(1);digito.setAlignment(TextAlignment.Center)
+    digito.addToPage(page,{x:c.x,y:page.getHeight()-c.y-c.h,width:c.w,height:c.h,font,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
+    digito.setFontSize(Math.max(2,Math.min(10,c.h*.85,c.w*1.2)));digito.updateAppearances(font)
+   }
+   continue
+  }
   const campo=form.createTextField('p6_'+f.id)
   campo.setText(texto)
   if(f.comb&&f.comb>1){campo.setMaxLength(f.comb);campo.enableCombing()}
