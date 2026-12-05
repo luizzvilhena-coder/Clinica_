@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: string }) {
+export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,opcoesAberto }: { numero: number; bodyId: string;onResumo?:()=>void;onOpcoes?:()=>void;resumoAberto?:boolean;opcoesAberto?:boolean }) {
   const [expandida, setExpandida] = useState(false)
   const [busca, setBusca] = useState('')
   const [indice, setIndice] = useState(0)
@@ -48,7 +48,7 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
     setExpandida(false)
   }
 
-  return <section data-p6-pesquisa-inline className="hidden px-3 pt-2 md:block" aria-label="Pesquisa do leito"
+  return <section data-p6-pesquisa-inline className="p6-barra-ferramentas-leito px-3 pt-2" aria-label="Pesquisa do leito"
     onKeyDown={event=>{
       if(event.key!=='Escape'||!expandida)return
       event.preventDefault()
@@ -56,12 +56,13 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
       setExpandida(false)
       botao.current?.focus({preventScroll:true})
     }}>
+    <div className="p6-barra-ferramentas-acoes">{onResumo&&<button type="button" aria-expanded={resumoAberto} onClick={onResumo}>Resumo clínico</button>}
     <button ref={botao} data-p6-pesquisar-neste-leito type="button" aria-expanded={expandida}
       className="w-full rounded-lg border border-primary/35 bg-primary/5 px-3 py-2 text-left font-semibold"
       onClick={() => {
         setExpandida(!expandida)
         if (!expandida) requestAnimationFrame(() => input.current?.focus())
-      }}>Pesquisar neste leito <span className="ml-2 text-xs text-muted-foreground">Enter</span></button>
+      }}>Pesquisar neste leito</button>{onOpcoes&&<button type="button" aria-expanded={opcoesAberto} onClick={onOpcoes}>Opções</button>}</div>
     {expandida && <div className="mt-2 space-y-2 rounded-lg border bg-background p-2">
       <input ref={input} aria-label="Buscar tópico ou informação do leito"
         placeholder="Buscar tópico ou informação..."
@@ -90,3 +91,4 @@ export function PesquisaDoLeito({ numero, bodyId }: { numero: number; bodyId: st
     </div>}
   </section>
 }
+

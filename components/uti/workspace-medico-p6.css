@@ -1,0 +1,133 @@
+/* Workspace do leito: o prontuário ocupa a largura livre; painéis são opcionais. */
+html body [data-p6-paineis-leito="true"]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;align-items:start}
+html body [data-p6-paineis-leito="true"]>.p6-navegacao-lateral{display:none!important}
+html body [data-p6-paineis-leito="true"]>section[aria-label="Leitos"]{grid-column:auto!important;width:100%;min-width:0;padding:8px;border-radius:14px}
+html body .p6-opcoes-medicas-lateral[hidden]{display:none!important}
+html body .p6-resumo-clinico-esquerda{order:-1;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden}
+html body .p6-resumo-clinico-esquerda [data-p6-resumo-lateral]{position:static!important;display:flex!important;top:auto!important;width:100%;height:auto!important;max-height:calc(100dvh - 260px);overflow:auto;border:0;border-radius:0}
+html body .p6-resumo-clinico-esquerda [aria-label="Resumo clínico do leito em tela compacta"]{display:none!important}
+html body .p6-opcoes-medicas-lateral{min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden}
+html body .p6-barra-ferramentas-leito{display:block!important;padding:8px 12px}
+html body .p6-barra-ferramentas-acoes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:10px}
+html body .p6-barra-ferramentas-acoes>button{min-width:0;min-height:42px;border:1px solid color-mix(in srgb,var(--primary) 30%,var(--border));border-radius:9px;padding:8px 10px;background:var(--background);color:var(--foreground);font-family:inherit;font-size:13px;font-weight:600;line-height:1.25;text-align:center;overflow-wrap:anywhere;cursor:pointer}
+html body .p6-barra-ferramentas-acoes>button[aria-expanded="true"]{background:color-mix(in srgb,var(--primary) 12%,var(--background));border-color:var(--primary);color:var(--primary)}
+html body [data-p6-barra-leitos] [role="tablist"]{display:none!important}
+@media(min-width:768px){
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(230px,25fr) minmax(0,75fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(0,78fr) minmax(220px,22fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(220px,24fr) minmax(0,54fr) minmax(210px,22fr)!important}
+ html body .p6-resumo-clinico-esquerda,html body .p6-opcoes-medicas-lateral{position:sticky;top:var(--p6-aside-top,150px)}
+ html body [data-p6-paineis-leito="true"]>section[aria-label="Leitos"]{display:block!important}
+}
+@media(max-width:1099px){
+ html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(0,1fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(220px,30fr) minmax(0,70fr)!important}
+ html body .p6-opcoes-medicas-lateral{position:fixed;inset:var(--p6-aside-top,130px) 12px auto auto;width:min(360px,calc(100vw - 24px));z-index:100;box-shadow:0 18px 50px #0f172a30}
+}
+@media(max-width:767px){
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(0,1fr)!important}
+ html body .p6-resumo-clinico-esquerda{position:fixed;inset:100px 10px 100px;z-index:101;box-shadow:0 18px 50px #0f172a40;overflow:auto}
+ html body .p6-resumo-clinico-esquerda [data-p6-resumo-lateral]{max-height:none}
+ html body .p6-barra-ferramentas-leito{padding:6px}
+ html body .p6-barra-ferramentas-acoes{gap:6px}
+ html body .p6-barra-ferramentas-acoes>button{padding:6px 4px;font-size:11px}
+}
+/* Cabeçalhos e controles mantêm suas próprias áreas quando o zoom muda. */
+@media(min-width:640px){
+html body .p6-header>div>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.4fr);align-items:center;gap:12px}
+html body .p6-header>div>div:first-child>div{min-width:0;max-width:100%;flex-shrink:1;flex-wrap:wrap}
+html body .p6-header h1{max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:clamp(14px,1.4vw,20px)}
+html body .p6-header select{min-width:0;max-width:100%}
+html body .p6-header p{overflow-wrap:anywhere}
+}
+@media(max-width:1050px) and (min-width:640px){html body .p6-header>div>div:first-child{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)}html body .p6-header>div>div:first-child>div:nth-child(3){grid-column:1/-1;justify-content:space-between;gap:8px}}
+html body .p6-painel-cabecalho{box-sizing:border-box;display:flex!important;flex:none;align-items:center;justify-content:space-between;gap:12px;min-height:54px!important;padding:10px 12px!important;margin:0!important;border-bottom:1px solid var(--border);background:var(--card);color:var(--foreground);font-size:14px!important;line-height:1.25!important;zoom:1!important}
+html body .p6-painel-cabecalho strong{font-size:15px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:-.02em}
+html body .p6-painel-cabecalho button{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;border:1px solid var(--border);border-radius:7px;background:var(--background);font:inherit;cursor:pointer}
+html body .p6-painel-titulo{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+html body .p6-painel-titulo>span{font-size:11px!important;line-height:1.3;overflow-wrap:anywhere;color:var(--muted-foreground)}
+html body .p6-painel-cabecalho>.p6-evolucao-meta{flex:0 1 auto;min-width:0;max-width:50%;gap:6px}
+html body .p6-painel-cabecalho input[type="date"]{min-width:0;width:125px;max-width:100%;min-height:32px;padding:4px 5px;border:1px solid var(--border);border-radius:7px;background:var(--background);font-size:12px!important}
+html body .p6-resumo-coluna-cabecalho{margin-bottom:8px!important;border:1px solid var(--border);border-radius:10px}
+html body .p6-resumo-coluna-cabecalho>span{font-size:12px;color:var(--muted-foreground);white-space:nowrap}
+html body .p6-cabecalho-resumo-unico{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:46px;padding:7px 10px!important;overflow:hidden}
+html body .p6-cabecalho-resumo-unico .p6-cabecalho-identidade{display:flex!important;flex-wrap:wrap;align-items:center;gap:5px 10px;width:auto;max-width:none!important;min-width:0}
+html body .p6-cabecalho-resumo-unico .p6-cabecalho-identidade>b{font-size:13px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.25}
+html body .p6-cabecalho-resumo-unico .p6-cabecalho-identidade>span{min-width:0;max-width:100%;font-size:11px!important;overflow-wrap:anywhere}
+html body .p6-cabecalho-resumo-unico .p6-cabecalho-acoes{display:flex!important;align-items:center;gap:6px;width:auto!important;min-width:0;margin:0!important}
+html body .p6-cabecalho-resumo-unico .p6-cabecalho-fechar-direita{position:static!important}
+html body .p6-cabecalho-resumo-unico button{min-height:30px!important;min-width:28px!important}
+html body .p6-evolucao-completa-resumo{gap:8px!important;padding:8px!important;border-radius:12px!important}
+html body .p6-evolucao-completa-resumo>.p6-painel-cabecalho{margin:-8px -8px 0!important}
+html body .p6-evolucao-completa-resumo>.p6-painel-cabecalho .p6-painel-titulo>strong{font-size:15px!important;font-weight:700!important;line-height:1.25!important}
+html body .p6-evolucao-completa-resumo>.p6-evolucao-toolbar{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:0 4px 7px;border-bottom:1px solid var(--border)}
+html body .p6-evolucao-completa-resumo .p6-evolucao-controles{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar :is(button,input){height:30px!important;min-height:30px!important;border-radius:7px;padding:3px 7px!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-toolbar .p6-autosave-status{font-size:10px!important;color:var(--muted-foreground);font-style:normal}
+html body .p6-resumo-popup .p6-evolucao-completa-resumo>p[role="status"]{order:0}
+html body .p6-evolucao-completa-resumo>.p6-evolucao-botoes{display:grid!important;width:100%;gap:8px!important;zoom:1!important;margin:0!important}
+html body .p6-evolucao-completa-resumo>.p6-evolucao-acoes-principais{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body .p6-evolucao-completa-resumo>.p6-evolucao-ia{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-botao,html body .p6-navegacao-resumos .p6-resumos-acoes>button{box-sizing:border-box;height:44px!important;min-height:44px!important;width:100%;min-width:0!important;margin:0!important;padding:5px 8px!important;border-radius:9px!important;font-size:11px!important;font-weight:600!important;font-style:normal!important;line-height:1.25!important;text-wrap:balance;overflow-wrap:anywhere;touch-action:manipulation}
+html body .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-salvar-desktop{display:none!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-salvar-mobile{display:flex!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-ia[data-p6-tem-ia="false"]>.p6-evolucao-salvar-mobile{grid-column:1/-1}
+html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo>.p6-evolucao-botoes{gap:8px!important}
+html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"]{gap:8px!important;padding:0!important}
+html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-leitos>button{height:44px!important;min-height:44px!important}
+html body .p6-resumo-popup .p6-resumo-com-evolucao .p6-evolucao-completa-resumo .p6-evolucao-botoes>.p6-evolucao-botao,html body .p6-resumo-popup .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-acoes>button{height:44px!important;min-height:44px!important;border-radius:9px!important;padding:5px 8px!important;font-size:11px!important}
+html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-completa-resumo>.p6-painel-cabecalho,html body .p6-nextpep-shell [id^="leito-body-"] .p6-prontuario-evolucao .p6-evolucao-completa-resumo>.p6-painel-cabecalho :is(strong,span){font-size:14px!important}
+html body .p6-navegacao-resumos .p6-resumos-acoes{gap:8px!important}
+@media(min-width:768px){html body .p6-resumo-popup .p6-resumo-com-evolucao{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:12px!important}}
+@media(max-width:767px){html body .p6-evolucao-completa-resumo>.p6-evolucao-acoes-principais{grid-template-columns:repeat(3,minmax(0,1fr))!important}html body .p6-evolucao-completa-resumo>.p6-evolucao-botoes[data-p6-oculto-teclado="true"]{display:none!important}html body .p6-painel-cabecalho{gap:6px;min-height:52px!important;padding:8px!important}html body .p6-painel-cabecalho strong{font-size:14px!important}html body .p6-cabecalho-resumo-unico{gap:6px;padding:6px!important}}
+/* Etapas recolhíveis: mesma hierarquia visual, sem abrir todos os cálculos. */
+html body .p6-bundle-etapa{min-width:0;border:1px solid var(--border);border-radius:9px;background:var(--background);overflow:hidden}
+html body .p6-bundle-etapa>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:10px 12px;list-style:none;font-size:13px;font-weight:600;cursor:pointer}
+html body .p6-bundle-etapa>summary::after{content:'⌄';flex:none;transition:transform .15s}
+html body .p6-bundle-etapa[open]>summary{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--primary) 6%,var(--background))}
+html body .p6-bundle-etapa[open]>summary::after{transform:rotate(180deg)}
+html body .p6-bundle-etapa>summary::-webkit-details-marker{display:none}
+/* Solicitações e documentos: painel lateral com formulários no centro da tela. */
+html body .p6-opcoes-medicas-lista{display:grid;gap:12px;padding:12px}
+html body .p6-opcoes-medicas-lista>button{display:flex;align-items:center;gap:12px;padding:16px 12px;min-width:0;text-align:left;border:1px solid var(--border);border-radius:10px;background:var(--background);cursor:pointer}
+html body .p6-opcoes-medicas-lista>button>span{display:grid;place-items:center;flex:none;width:30px;height:30px;background:color-mix(in srgb,var(--primary) 10%,var(--background));color:var(--primary);border-radius:8px;font-weight:700}
+html body .p6-opcoes-medicas-lista strong{font-size:14px;display:block}
+html body .p6-opcoes-medicas-lista small{display:block;margin-top:4px;font-size:11px;color:var(--muted-foreground)}
+html body .p6-medical-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:14000;padding:18px;background:#0f172a88;color:var(--foreground)}
+html body .p6-medical-dialog{display:flex;flex-direction:column;width:min(980px,100%);max-height:calc(100dvh - 36px);min-height:0;overflow:hidden;border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:0 24px 80px #0004;outline:none}
+html body .p6-medical-dialog-body{min-height:0;overflow:auto;padding:18px;overscroll-behavior:contain}
+html body .p6-medical-paciente{display:flex;flex-direction:column;gap:4px;padding:0 0 14px;font-size:14px}
+html body .p6-medical-paciente>span{font-size:12px;color:var(--muted-foreground)}
+html body .p6-solicitacao-campos{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,2fr);gap:12px}
+html body .p6-medical-dialog label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;min-width:0}
+html body .p6-medical-dialog :is(input:not([type="checkbox"]),textarea,select){width:100%;min-width:0;min-height:38px;border:1px solid var(--border);border-radius:7px;background:var(--background);padding:8px 10px;font-size:13px;font-weight:400;color:var(--foreground)}
+html body .p6-solicitacao-indicacao,html body .p6-solicitacao-busca{margin-top:12px}
+html body .p6-catalogo-fonte{margin:8px 0 12px;font-size:11px;color:var(--muted-foreground)}
+html body .p6-catalogo-grupos{display:grid;gap:8px;min-width:0}
+html body .p6-catalogo-grupos>details{border:1px solid var(--border);border-radius:9px;overflow:hidden}
+html body .p6-catalogo-grupos summary{padding:11px 12px;font-size:13px;font-weight:600;cursor:pointer}
+html body .p6-catalogo-grupos>details>summary{background:color-mix(in srgb,var(--primary) 7%,var(--background))}
+html body .p6-catalogo-grupos>details>summary>span{float:right;font-size:11px;color:var(--muted-foreground)}
+html body .p6-catalogo-subgrupo{margin:6px 10px;border-bottom:1px solid var(--border)}
+html body .p6-catalogo-exames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:0 6px 12px}
+html body .p6-catalogo-exames>label{flex-direction:row;align-items:flex-start;gap:8px;padding:8px;border-radius:6px;font-weight:400;cursor:pointer;overflow-wrap:anywhere}
+html body .p6-catalogo-exames>label:has(:checked){background:color-mix(in srgb,var(--primary) 10%,var(--background))}
+html body .p6-catalogo-exames input[type="checkbox"]{flex:none;margin-top:2px;width:16px;height:16px;accent-color:var(--primary)}
+html body .p6-exame-manual{display:flex;align-items:end;gap:10px;margin-top:8px}
+html body .p6-exame-manual>label{flex:1}
+html body .p6-medical-dialog button:not(.p6-painel-cabecalho button){min-height:38px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--background);font-size:12px;font-weight:600;cursor:pointer}
+html body .p6-exames-selecionados{display:grid;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--border)}
+html body .p6-exames-selecionados h3{font-size:14px;font-weight:700}
+html body .p6-exames-selecionados>div{border:1px solid var(--border);border-radius:8px;padding:10px}
+html body .p6-exames-selecionados>div>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:12px}
+html body .p6-solicitacoes-historico{margin-top:18px;border-top:1px solid var(--border);padding-top:12px;font-size:13px}
+html body .p6-solicitacoes-historico>summary{cursor:pointer;font-weight:600}
+html body .p6-solicitacoes-historico article{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:8px}
+html body .p6-solicitacoes-historico ul{width:100%;padding:0;list-style:none;font-size:12px}
+html body .p6-solicitacoes-historico code{display:block;margin:3px 0 6px;color:var(--muted-foreground);font-size:10px;overflow-wrap:anywhere}
+html body .p6-medical-dialog-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;border-top:1px solid var(--border);padding:12px 18px}
+html body .p6-medical-dialog-footer>span{flex:1;min-width:150px;font-size:12px}
+html body .p6-medical-dialog .p6-medical-dialog-footer>button.p6-acao-primaria{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+html body .p6-medical-dialog button:disabled{opacity:.5;cursor:default}
+html body .p6-medical-dialog :is(button,input,textarea,summary):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+@media(max-width:640px){html body .p6-medical-overlay{padding:8px}html body .p6-medical-dialog{max-height:calc(100dvh - 16px);border-radius:12px}html body .p6-medical-dialog-body{padding:12px}html body .p6-catalogo-exames{grid-template-columns:minmax(0,1fr)}html body .p6-medical-dialog-footer{padding:10px}html body .p6-medical-dialog-footer>span{flex-basis:100%}}

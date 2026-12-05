@@ -144,16 +144,12 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    return()=>{viewport?.removeEventListener('resize',verificar);viewport?.removeEventListener('scroll',verificar);window.removeEventListener('resize',verificar);document.removeEventListener('focusin',verificar);document.removeEventListener('focusout',verificar)}
  },[])
  const enviar=(valor:string,salvar=false,base=baseEdicao.current,confirmarLivre=false,aoSalvar?:(ok:boolean)=>void)=>{
-   const delta=alteracoesTextoEvolucaoP6(base,valor)
-   if(naoConfirmados.current.delete('__RASCUNHO__')){for(const k of Object.keys(delta))naoConfirmados.current.add(k);if(!naoConfirmados.current.size)setHaPendentes(false)}
-   const blocos=blocosTextoEvolucaoP6(valor)
-   for(const k of Object.keys(delta))if(k.startsWith('TEXTO LIVRE/')&&!s.revisoesTextoEvolucaoP6?.[k])naoConfirmados.current.add(k)
-   if(confirmarLivre){for(const k of naoConfirmados.current)delta[k]=blocos[k]??''}
-   const alteracoes=Object.fromEntries(Object.entries(delta).filter(([k])=>confirmarLivre||!naoConfirmados.current.has(k)))
-   if(!salvar&&!Object.keys(alteracoes).length)return true
+   // Todo o texto editado entra no autosave, inclusive títulos/termos desconhecidos.
+   const alteracoes=alteracoesTextoEvolucaoP6(base,valor)
+   if(!salvar&&!Object.keys(alteracoes).length){naoConfirmados.current.clear();setHaPendentes(false);return true}
    let recebido=false
-   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
-   if(recebido&&confirmarLivre){naoConfirmados.current.clear();setHaPendentes(false)}
+   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(ok&&textoAtual.current===valor){try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{};setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')}else if(!ok){try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade,valor)}catch{};setAviso('Salvamento não confirmado. O rascunho foi preservado.')}aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+   if(recebido){naoConfirmados.current.clear();setHaPendentes(false)}
    return recebido
  }
  // Digitar atualiza somente a caixa local. O prontuário recebe um único
@@ -239,13 +235,14 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   const captura=(e:MouseEvent)=>{
    if(liberarClique.current){liberarClique.current=false;return}
    const alvo=e.target as HTMLElement
+   if(alvo.closest('[data-p6-sair-evolucao],.p6-evolucao-voltar'))flush()
    if(!temPendencia()||alvo===ref.current||alvo.closest('[data-p6-confirmar-texto-livre],[data-p6-aviso-edicao],[data-p6-confirmacao-catalogo],.p6-evolucao-vinculo'))return
    if(!alvo.closest('[data-p6-sair-evolucao],.p6-evolucao-voltar'))return
    e.preventDefault();e.stopPropagation();destinoSaida.current=alvo.closest<HTMLElement>('button,a,summary,input,textarea,select')||alvo;setAvisoSaida(true)
   }
   const esc=(e:KeyboardEvent)=>{if((e.key==='Escape'&&e.target===ref.current)&&temPendencia()){e.preventDefault();e.stopPropagation();sairComEsc.current=e.key==='Escape';setAvisoSaida(true)}}
   const antesDeSair=(e:Event)=>{const d=(e as CustomEvent<{setor:string;numero:number}>).detail;if(d&&(d.setor!==setor||d.numero!==numero))return;if(temPendencia()){e.preventDefault();setAvisoSaida(true)}}
-  const fecharAba=(e:BeforeUnloadEvent)=>{if(temPendencia()){e.preventDefault();e.returnValue=''}}
+  const fecharAba=(e:BeforeUnloadEvent)=>{flush();if(temPendencia()){e.preventDefault();e.returnValue=''}}
   document.addEventListener('click',captura,true);window.addEventListener('keydown',esc,true);window.addEventListener('uti:antes-sair-evolucao',antesDeSair);window.addEventListener('beforeunload',fecharAba)
   return()=>{document.removeEventListener('click',captura,true);window.removeEventListener('keydown',esc,true);window.removeEventListener('uti:antes-sair-evolucao',antesDeSair);window.removeEventListener('beforeunload',fecharAba)}
  },[identidade])
@@ -257,7 +254,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const delta=alteracoesTextoEvolucaoP6(origem,rascunho),keys=Object.keys(delta)
    if(!keys.length)return
    for(const k of keys)naoConfirmados.current.add(k)
-   aplicarTexto(rascunho,false);setHaPendentes(true);setAviso('Rascunho local recuperado. Confirme as alterações antes de salvar no prontuário.')
+   aplicarTexto(rascunho,false);editarTexto(rascunho);setAviso('Rascunho recuperado. Salvando automaticamente…')
   }catch{}
  },[identidade])
  const dadosRecentes=()=>{let atual=s;window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidade)atual=dados}}}));return atual}
@@ -282,8 +279,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
        if(!valido())return
        const normalizada=aplicarAliasDicionarioP6(atual.topico,c.linha,dicionario.aliases)
        const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,normalizada,plantaoAtual().data,setor,dicionario.aliases)
-       if(!leitura.estado)naoConfirmados.current.add(nomeTopicoTextoEvolucaoP6(atual.topico))
-       setLeituraLinha({ok:!!leitura.estado,texto:leitura.estado?'Reconhecido: '+leitura.descricao+' · Enter confirma':leitura.descricao})
+       setLeituraLinha({ok:!!leitura.estado,texto:leitura.estado?'Reconhecido: '+leitura.descricao+' · Salvamento automático':leitura.descricao})
        if(!leitura.estado&&normalizada===c.linha){
          leitorTimer.current=setTimeout(()=>{if(valido())void sugerirAlias(atual,c)},1100)
        }
@@ -292,7 +288,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    }
    if(c.linha.trimStart().startsWith('#')&&campo.selectionStart===c.fim){
      const titulo=tituloVinculavelP6(c.linha,setor)
-     if(!titulo){const opcoes=sugestoesTopicosP6(c.linha,setor);fecharVinculo();setSugestoes(opcoes);setIndiceSugestao(0);const termo=c.linha.trim().replace(/^#\s*/,'').replace(/:\s*$/,'').trim();if(termo&&!opcoes.length)naoConfirmados.current.add('TEXTO LIVRE/'+nomeTopicoTextoEvolucaoP6(termo));if(termo&&!opcoes.length)setTituloDesconhecido({linha:c.linha,inicio:c.inicio,destino:'',ocupado:false,erro:''});return}
+     if(!titulo){const opcoes=sugestoesTopicosP6(c.linha,setor);fecharVinculo();setSugestoes(opcoes);setIndiceSugestao(0);const termo=c.linha.trim().replace(/^#\s*/,'').replace(/:\s*$/,'').trim();if(termo&&!opcoes.length)setTituloDesconhecido({linha:c.linha,inicio:c.inicio,destino:'',ocupado:false,erro:''});return}
      setTituloDesconhecido(null);setSugestoes([])
    }else if(sugestoes.length)setSugestoes([])
    if(ativar){
@@ -308,7 +304,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(normalizada===c.linha)return
    const leitura=reconhecerLinhaEvolucaoP6(dadosRecentes(),atual.topico,normalizada,plantaoAtual().data,setor,dicionario.aliases)
    sugestaoAlias.current={linha:c.linha,inicio:c.inicio,topico:atual.topico,alias}
-   setLeituraLinha({ok:!!leitura.estado,texto:'Sugestão IA: '+alias.termo+' → '+alias.canonico+(leitura.estado?' · Enter confirma e aprende':'. '+leitura.descricao)})
+   setLeituraLinha({ok:!!leitura.estado,texto:'Sugestão IA: '+alias.termo+' → '+alias.canonico+(leitura.estado?' · Associação sugerida':'. '+leitura.descricao)})
  }
  const selecionarTopico=(titulo:string)=>{
    const campo=ref.current;if(!campo)return
@@ -542,20 +538,21 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const btn='p6-evolucao-botao flex min-h-11 min-w-0 w-full items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold leading-tight disabled:opacity-50'
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section data-p6-contexto-fonte={contextoFonte} data-p6-excel={permitirExcel?'true':'false'} data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
-  {!cabecalhoCompartilhado&&<header className="p6-evolucao-cabecalho-texto flex shrink-0 items-center gap-2"><strong className="min-w-0 flex-1 truncate" title={s.nomeCompleto}>Leito {numero}{s.nomeCompleto?' · '+s.nomeCompleto:' · Novo paciente'}</strong>{onEditarIdentificacao&&!somenteLeitura&&<button type="button" aria-label="Editar identificação" className="shrink-0 rounded border border-primary/40 px-2 py-1 text-xs font-semibold text-primary" onClick={onEditarIdentificacao}>Editar</button>}</header>}
-
+  <header className="p6-evolucao-cabecalho-texto p6-painel-cabecalho">
+   <div className="p6-painel-titulo"><strong>Evolução médica atual</strong>{!cabecalhoCompartilhado&&<span title={s.nomeCompleto}>Leito {rotuloLeitoP6(setor,numero)} · {s.nomeCompleto||'Novo paciente'}</span>}</div>
+   <div className="p6-evolucao-meta"><label><span className="sr-only">Data da evolução</span><input type="date" aria-label="Data da evolução" value={dataSalvar} disabled={somenteLeitura||salvando} onChange={e=>setDataSalvar(e.target.value)}/></label>{onEditarIdentificacao&&!somenteLeitura&&<button type="button" aria-label="Editar identificação" onClick={onEditarIdentificacao}>Editar</button>}</div>
+  </header>
   <div className="p6-evolucao-toolbar">
-   <div className="p6-evolucao-meta"><input type="date" aria-label="Data da evolução" title="Data da evolução" value={dataSalvar} disabled={somenteLeitura||salvando} onChange={e=>setDataSalvar(e.target.value)}/>{ultimaReferencia?.profissional&&<span title={ultimaReferencia.profissional}>{ultimaReferencia.profissional}</span>}</div>
-   <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave={'normal-'+contextoFonte} chaveLegada="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><p># tópico · Enter adiciona · Enter vazio encerra</p><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução">⚙ Configurar</button></div>
+   <span className="p6-autosave-status" role="status">{somenteLeitura?'Somente leitura':haPendentes?'Salvando automaticamente…':'Salvamento automático'}</span>
+   <div className="p6-evolucao-controles"><AjusteFonteEvolucao chave={'normal-'+contextoFonte} chaveLegada="normal" seletor="[data-p6-digitacao-evolucao]" compacto/><button type="button" onClick={abrirConfiguracao} aria-label="Configurar evolução">⚙</button></div>
   </div>
-  {!somenteLeitura&&haPendentes&&<div data-p6-confirmacao-catalogo className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded border border-amber-500 bg-background px-2 py-1 text-xs"><span>Alterações aguardando confirmação.</span><button type="button" data-p6-confirmar-texto-livre disabled={salvandoSaida} className="rounded border px-3 py-1 font-bold" onClick={salvarAntesDeSair}>{salvandoSaida?'Salvando no banco...':'Confirmar e salvar alterações'}</button></div>}
   {!somenteLeitura&&tituloDesconhecido&&<div data-p6-confirmacao-catalogo className="shrink-0 space-y-1 rounded border border-primary/40 bg-background p-2 text-xs"><b>Hashtag não reconhecida · adicionar ao banco de dados</b><label className="block">Vincular a um tópico existente<select className="block w-full rounded border bg-background p-1" value={tituloDesconhecido.destino} disabled={tituloDesconhecido.ocupado} onChange={e=>setTituloDesconhecido({...tituloDesconhecido,destino:e.target.value})}><option value="">Selecionar tópico</option>{sugestoesTopicosP6('#',setor).map(t=><option key={t}>{t}</option>)}</select></label>{tituloDesconhecido.erro&&<p role="alert">{tituloDesconhecido.erro}</p>}<div className="flex gap-1"><button type="button" disabled={!tituloDesconhecido.destino||tituloDesconhecido.ocupado} className="flex-1 rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={()=>void salvarTituloDesconhecido()}>{tituloDesconhecido.ocupado?'Salvando…':'Adicionar ao banco de dados'}</button><button type="button" disabled={tituloDesconhecido.ocupado} className="rounded border px-2 py-1" onClick={()=>setTituloDesconhecido(null)}>Cancelar</button></div></div>}
   {sugestoes.length>0&&<div role="listbox" aria-label="Sugestões de tópicos da evolução" className="max-h-36 shrink-0 overflow-auto rounded border border-primary/40 bg-background p-1"><p className="px-2 text-xs text-muted-foreground">↑ ↓ para escolher · Enter para inserir</p>{sugestoes.map((t,i)=><button key={t} type="button" role="option" aria-selected={i===indiceSugestao} onMouseDown={ev=>ev.preventDefault()} onClick={()=>selecionarTopico(t)} className={'block w-full rounded px-2 py-1 text-left text-xs '+(i===indiceSugestao?'bg-primary/15 font-bold text-primary':'')}># {t}</button>)}</div>}
-  {leituraLinha&&<div role="status" className={'shrink-0 rounded border px-2 py-1 text-xs '+(leituraLinha.ok?'border-emerald-500 text-emerald-700 dark:text-emerald-400':'border-amber-500 text-amber-700 dark:text-amber-300')}><span className={leituraLinha.ok&&!leituraLinha.aplicado?'animate-pulse font-bold':'font-bold'}>{leituraLinha.aplicado?'✓ Aplicado: ':leituraLinha.ok?'✓ Reconhecido: ':'Não aplicado: '}</span>{leituraLinha.texto}{leituraLinha.ok&&!leituraLinha.aplicado&&' · Enter para confirmar'}{!leituraLinha.ok&&<button data-p6-confirmar-texto-livre type="button" className="ml-2 rounded border px-2 py-1 font-bold" onClick={confirmarTextoLivre}>Confirmar como texto livre</button>}</div>}
+  {leituraLinha&&<div role="status" className={'shrink-0 rounded border px-2 py-1 text-xs '+(leituraLinha.ok?'border-emerald-500 text-emerald-700 dark:text-emerald-400':'border-amber-500 text-amber-700 dark:text-amber-300')}><span className={leituraLinha.ok&&!leituraLinha.aplicado?'animate-pulse font-bold':'font-bold'}>{leituraLinha.aplicado?'✓ Aplicado: ':leituraLinha.ok?'✓ Reconhecido: ':'Texto preservado: '}</span>{leituraLinha.texto}</div>}
   {!somenteLeitura&&previaLinha&&leituraLinha&&!leituraLinha.ok&&categoriaCadastroP6(previaLinha.topico)&&!cadastroTermo&&<button type="button" className="shrink-0 self-end rounded border border-primary px-2 py-1 text-xs font-semibold text-primary" onPointerDown={e=>e.preventDefault()} data-p6-confirmacao-catalogo onClick={abrirCadastroTermo}>+ Adicionar a {previaLinha.topico.toLocaleLowerCase('pt-BR')} / banco de dados</button>}
   {cadastroTermo&&<div data-p6-confirmacao-catalogo className="shrink-0 space-y-1 rounded border border-primary/40 bg-background p-2 text-xs"><b>Adicionar a {cadastroTermo.topico}</b><label className="block">Termo digitado<input className="w-full rounded border bg-background p-1" value={cadastroTermo.termo} disabled={cadastroTermo.ocupado} onChange={e=>setCadastroTermo({...cadastroTermo,termo:e.target.value,erro:''})}/></label><label className="block">Nome no catálogo<input list="p6-cadastro-termos" className="w-full rounded border bg-background p-1" value={cadastroTermo.canonico} disabled={cadastroTermo.ocupado} placeholder={cadastroTermo.topico==='DIETA'?'Ex.: Via Oral TM2':'Nome ou associação correta'} onChange={e=>setCadastroTermo({...cadastroTermo,canonico:e.target.value,erro:''})}/><datalist id="p6-cadastro-termos">{catalogoCadastroP6(cadastroTermo.topico).map(v=><option key={v} value={v}/>)}</datalist></label><p className="text-muted-foreground">Somente nome clínico reutilizável. Sem informações do paciente. As datas e valores continuam no card.</p>{cadastroTermo.erro&&<p role="alert">{cadastroTermo.erro}</p>}<div className="flex gap-1"><button type="button" disabled={cadastroTermo.ocupado} className="flex-1 rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={()=>void salvarCadastroTermo()}>{cadastroTermo.ocupado?'Salvando…':'Confirmar cadastro e aplicar'}</button><button type="button" disabled={cadastroTermo.ocupado} className="rounded border px-2 py-1" onClick={()=>{setCadastroTermo(null);ref.current?.focus()}}>Cancelar</button></div></div>}
-  {previaLinha&&<div className="p6-evolucao-vinculo shrink-0 rounded border border-primary/30 bg-background p-2"><div className="flex items-center justify-between gap-1"><span className="block text-xs font-semibold text-primary">Destino: {previaLinha.topico}</span><button type="button" aria-label="Cancelar vínculo" onPointerDown={e=>e.preventDefault()} onClick={()=>{const campo=ref.current;if(campo){cancelado.current={pos:campo.selectionStart,texto:campo.value};cursorDigitado.current=campo.selectionStart}fecharVinculo();campo?.focus()}}>×</button></div><output aria-label="Prévia do texto no card" className="mt-1 block min-h-7 w-full whitespace-pre-wrap rounded border bg-muted/30 px-2 py-1 text-xs" onPointerDown={e=>{e.preventDefault();ref.current?.focus({preventScroll:true})}}>{previaLinha.linha.replace(/^\s*[-•*]\s*/,'')||'Digite na evolução abaixo.'}</output><p className="text-[10px] text-muted-foreground">Continue na evolução · Enter confirma e abre outro item · Enter vazio ou X encerra.</p></div>}
-  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite # para sugestões. Enter confirma; outro Enter na linha vazia encerra o tópico." onPaste={e=>{
+  {previaLinha&&<div className="p6-evolucao-vinculo shrink-0 rounded border border-primary/30 bg-background p-2"><div className="flex items-center justify-between gap-1"><span className="block text-xs font-semibold text-primary">Destino: {previaLinha.topico}</span><button type="button" aria-label="Cancelar vínculo" onPointerDown={e=>e.preventDefault()} onClick={()=>{const campo=ref.current;if(campo){cancelado.current={pos:campo.selectionStart,texto:campo.value};cursorDigitado.current=campo.selectionStart}fecharVinculo();campo?.focus()}}>×</button></div><output aria-label="Prévia do texto no card" className="mt-1 block min-h-7 w-full whitespace-pre-wrap rounded border bg-muted/30 px-2 py-1 text-xs" onPointerDown={e=>{e.preventDefault();ref.current?.focus({preventScroll:true})}}>{previaLinha.linha.replace(/^\s*[-•*]\s*/,'')||'Digite na evolução abaixo.'}</output><p className="text-[10px] text-muted-foreground">Continue na evolução · Salvamento automático e abre outro item · Enter vazio ou X encerra.</p></div>}
+  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite a evolução. Use # para inserir tópicos. Salvamento automático." onPaste={e=>{
     if(somenteLeitura)return
     const bloco=intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))

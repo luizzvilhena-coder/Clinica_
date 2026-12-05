@@ -162,6 +162,7 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string; origem?:'cadastro'|'admissao' }
 
 export type LeitoState = {
+  solicitacoesMedicasP6?: import('./solicitacoes-medicas-p6').SolicitacaoMedicaP6[]
   revisoesProfilaxiasP6?: Record<string,Record<string,string>>
   datasUltimaAlteracaoTopicosP6?: {laboratorio?:string;vitais?:string}
   perfilPacienteP6?: {categoria:'instavel'|'observacao'|'estavel';ordem?:number}

@@ -1,3 +1,4 @@
+import {preservarRegistrosMedicosP6} from './preservar-registros-medicos-p6'
 import {NextResponse} from 'next/server'
 import {supabaseServer} from '@/lib/supabase-server'
 import { setorP6 } from '@/lib/setores-p6'
@@ -25,7 +26,12 @@ const table='p6_setor_leitos',hist='p6_setor_historico',gen='uti_painel_estado'
 const resp=(x:unknown)=>NextResponse.json(x,{headers:{'Cache-Control':'no-store'}})
 const key=(d:any,setor:string)=>{const n=String(d?.nomeCompleto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();const idade=String(d?.idade??'').trim();const id=/^UTI 2(?: - |$)/.test(setor)?(/^\d{1,3}$/.test(idade)&&Number(idade)<=130?'idade:'+Number(idade):''):String(d?.dataNascimento||d?.prontuario||'').trim();return n&&id?n+'|'+id:''}
 async function epoch(db:ReturnType<typeof supabaseServer>){const r=await db.from(gen).select('geracao').eq('id',1).single();if(r.error)throw r.error;return Number(r.data.geracao)}
-async function archive(db:ReturnType<typeof supabaseServer>,setor:string,numero:number,dados:any){const paciente_chave=key(dados,setor);if(!paciente_chave)return;const r=await db.from(hist).upsert({setor,numero,paciente_chave,dados,salvo_em:new Date().toISOString()},{onConflict:'setor,paciente_chave'});if(r.error)throw r.error}
+async function archive(db:ReturnType<typeof supabaseServer>,setor:string,numero:number,dados:any){
+ const paciente_chave=key(dados,setor);if(!paciente_chave)return
+ const anterior=await db.from(hist).select('dados').eq('setor',setor).eq('paciente_chave',paciente_chave).maybeSingle();if(anterior.error)throw anterior.error
+ const preservados=anterior.data?.dados?preservarRegistrosMedicosP6(anterior.data.dados,dados):dados
+ const r=await db.from(hist).upsert({setor,numero,paciente_chave,dados:preservados,salvo_em:new Date().toISOString()},{onConflict:'setor,paciente_chave'});if(r.error)throw r.error
+}
 export async function leitoExtra(req:Request,setor:string){
  try{
  const db=supabaseServer(),url=new URL(req.url),g=await epoch(db)
@@ -36,9 +42,11 @@ export async function leitoExtra(req:Request,setor:string){
   return resp(r.data?{...r.data,dados:Object.keys(r.data.dados||{}).length?r.data.dados:null,geracao:g}:{numero:n,dados:null,saved_at:null,versao:0,updated_at:null,geracao:g})
  }
  if(req.method==='PUT'){
-  const {numero,dados,savedAt,versao,geracao}=await req.json()
+  const corpo=await req.json(),{numero,savedAt,versao,geracao}=corpo
+  let {dados}=corpo
   if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object'||!Number.isInteger(versao)||versao<0)return NextResponse.json({error:'Dados inválidos'},{status:400})
   if(geracao!==g)return NextResponse.json({error:'painel_atualizado',geracao:g},{status:410})
+  if(versao>0){const anterior=await db.from(table).select('dados').eq('setor',setor).eq('numero',numero).eq('versao',versao).maybeSingle();if(anterior.error)throw anterior.error;if(anterior.data?.dados)dados=preservarRegistrosMedicosP6(anterior.data.dados,dados)}
   const r=versao===0?await db.from(table).insert({setor,numero,dados,saved_at:Number(savedAt)||Date.now(),versao:1}).select('versao,updated_at').maybeSingle():await db.from(table).update({dados,saved_at:Number(savedAt)||Date.now(),versao:versao+1,updated_at:new Date().toISOString()}).eq('setor',setor).eq('numero',numero).eq('versao',versao).select('versao,updated_at').maybeSingle()
   if(r.error)return NextResponse.json({error:r.error.code==='23505'?'conflito':r.error.message},{status:r.error.code==='23505'?409:500})
   if(!r.data)return NextResponse.json({error:'conflito'},{status:409})
@@ -85,3 +93,4 @@ export async function historicoExtra(req:Request,setor:string){
   return resp((r.data||[]).map((x:any)=>({id:x.id,numero:x.numero,saps3Justificativas:Array.isArray(x.dados?.saps3Justificativas)?x.dados.saps3Justificativas:[],nomeCompleto:String(x.dados?.nomeCompleto||''),iniciais:String(x.dados?.iniciais||''),dataNascimento:String(x.dados?.dataNascimento||''),prontuario:String(x.dados?.prontuario||''),idade:String(x.dados?.idade||''),salvo_em:x.salvo_em,hospital:'',data_plantao:'',turno:''})))
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro no histórico do setor'},{status:500})}
 }
+

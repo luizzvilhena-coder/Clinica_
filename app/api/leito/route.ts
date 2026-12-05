@@ -1,3 +1,4 @@
+import {preservarRegistrosMedicosP6} from '@/lib/preservar-registros-medicos-p6'
 import {comAutorRota} from '@/lib/contexto-profissional-server'
 import {setorAtual,setorSolicitado,leitoExtra} from '@/lib/setor-api'
 import { NextRequest, NextResponse } from 'next/server'
@@ -13,8 +14,11 @@ async function PUTAutenticado(req:Request){
   if(!Number.isInteger(numero)||numero<1||numero>10||!dados||typeof dados!=='object'||!Number.isInteger(versao)||versao<0||!Number.isInteger(geracao)||geracao<1)
     return NextResponse.json({error:'Dados, versão ou geração inválidos'},{status:400})
   const db=supabaseServer()
+  const {data:anterior,error:erroAnterior}=await db.from('uti_leitos').select('dados,versao').eq('numero',numero).maybeSingle()
+  if(erroAnterior)throw erroAnterior
+  const dadosProtegidos=anterior?.dados&&Number(anterior.versao)===versao?preservarRegistrosMedicosP6(anterior.dados,dados):dados
   const {data,error}=await db.rpc('p6_salvar_leito',{
-    p_numero:numero,p_dados:dados,p_saved_at:Number(savedAt)||Date.now(),p_versao:versao,p_geracao:geracao
+    p_numero:numero,p_dados:dadosProtegidos,p_saved_at:Number(savedAt)||Date.now(),p_versao:versao,p_geracao:geracao
   })
   if(error)throw error
   if(data?.error)return NextResponse.json(data,{status:data.error==='painel_atualizado'?410:409})
@@ -50,3 +54,4 @@ return NextResponse.json(data,{headers:{'Cache-Control':'no-store'}})
 export const GET=comAutorRota(GETAutenticado)
 export const PUT=comAutorRota(PUTAutenticado)
 export const DELETE=comAutorRota(DELETEAutenticado)
+

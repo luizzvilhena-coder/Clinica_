@@ -1,5 +1,6 @@
 'use client'
 import './topicos-clinicos-layout.css'
+import {preservarRegistrosMedicosP6} from '@/lib/preservar-registros-medicos-p6'
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {CabecalhoPacienteLateral} from './cabecalho-paciente-lateral'
 import {EvolucaoAtualP6} from './evolucao-atual-p6'
@@ -16,6 +17,7 @@ import { PreviasCompactas } from './cartoes-resumo-clinico'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { setorTemPrescricaoP6, numeroFisicoLeito, rotaSetor, rotuloLeitoP6, setorP6 } from '@/lib/setores-p6'
 
+import {OpcoesMedicasP6} from './opcoes-medicas-p6'
 import { PesquisaDoLeito } from './pesquisa-do-leito'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from 'react'
 import { JanelaClinicaP6 } from './janela-clinica-p6'
@@ -86,7 +88,7 @@ import { PediatriaSalina3 } from './pediatria-salina3'
 const CondutasEspecificas = dynamic(() => import('./condutas-especificas').then(m => m.CondutasEspecificas), {loading:()=> <p className="p-3">Abrindo condutas específicas…</p>})
 
 const BUSCA_TOPICOS_P6 = [
-  {label:'Prontuário e impressos médicos', id:'18'},
+  {label:'Evolução médica', id:'18'},
   {label:'Suporte de O2 e ventilatório — O2, IOT, TQT, VM, modo e parâmetros', id:'2'},
   {label:'Sedação e Avaliação neurológica — sedação, RASS, BPS e Glasgow', id:'3'},
   {label:'Drogas vasoativas e Choque — DVA, noradrenalina, vasopressina, dose e vazão', id:'4'},
@@ -143,7 +145,7 @@ export function posicionarNoLeito(alvo:HTMLElement,incluirCabecalho=true,preserv
   rolarCardSuave(alvo,preservarContexto)
 }
 
-type LeitoCardProps = { leitosDocumentos?:Record<number,LeitoState>; perfilResumo?:ResumoPerfilP6; onPerfilEditar?:(leito:number)=>void; onAvisoGlicemia?:(leito:number)=>void; mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
+type LeitoCardProps = { destinoOpcoes?:HTMLElement|null;resumoAberto?:boolean;opcoesAberto?:boolean;onResumo?:()=>void;onOpcoes?:()=>void; leitosDocumentos?:Record<number,LeitoState>; perfilResumo?:ResumoPerfilP6; onPerfilEditar?:(leito:number)=>void; onAvisoGlicemia?:(leito:number)=>void; mobileTopicSummaries?:Record<string,{label:string;kind:string}[]>; premium?:boolean; somenteLeitura?:boolean; numero: number; hoje: string; hospital: string; profissional: string; turno: string; setor: string; active?: boolean; onToggle?: (n:number)=>void; onJump?: (n:number)=>void; initialData?: LeitoState }
 
 export function LeitoCard(props: LeitoCardProps) {
   const callbacks = useRef({ onToggle: props.onToggle, onJump: props.onJump, onPerfilEditar: props.onPerfilEditar, onAvisoGlicemia: props.onAvisoGlicemia })
@@ -157,7 +159,7 @@ export function LeitoCard(props: LeitoCardProps) {
 }
 const LeitoCardMemo = memo(LeitoCardConteudo)
 
-function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar,leitosDocumentos,onAvisoGlicemia }: LeitoCardProps) {
+function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,onOpcoes,numero, hoje, hospital, profissional, turno, setor, active, onToggle, onJump, premium, somenteLeitura=false, initialData, mobileTopicSummaries,perfilResumo,onPerfilEditar,leitosDocumentos,onAvisoGlicemia }: LeitoCardProps) {
   const bundleAtivo=usaBundleUti(setor)
   const [condutasEspecificasAberta,setCondutasEspecificasAberta]=useState(false)
   const [s, setState] = useState<LeitoState>(()=>normalizarLeito(initialData))
@@ -670,7 +672,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     setLimpezaAviso('')
     // A alteração permanece recuperável mesmo ao trocar de preview.
     const anterior=stateRef.current
-    const proximo=fn(anterior)
+    const proximo=preservarRegistrosMedicosP6(anterior,fn(anterior))
     let atualizado=restaurarIntegral?proximo:marcarAlteracoesResumoP6(anterior,reconcileProblems(anterior,proximo))
     if(!restaurarIntegral&&atualizado.revisoesTextoEvolucaoP6&&Object.keys(atualizado.revisoesTextoEvolucaoP6).length){
       const revisoes=Object.fromEntries(revisoesAtivasEvolucaoP6(atualizado,montarEvolucaoP6(atualizado,hoje,setor)))
@@ -975,9 +977,9 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
       const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)
       const delta=d.alteracoes??{EVOLUCAO:narrativa}
-      if(!d.salvar&&!Object.keys(delta).length)return
+      if(!d.salvar&&!Object.keys(delta).length){d.concluir(true);return}
       const soNarrativa=Object.keys(delta).every(k=>k==='EVOLUCAO')
-      if(!d.salvar&&soNarrativa&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa)return
+      if(!d.salvar&&soNarrativa&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa){d.concluir(true);return}
       if(!d.salvar&&soNarrativa&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
@@ -985,6 +987,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         dirtyRef.current=true;editSeqRef.current++;rascunhoIsoladoRef.current=true
         saveLeito(numero,stateRef.current,agora,setor)
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
+        void sincronizarLeito().then(()=>confirmarSalvamento(atual=>(atual as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa)).then(d.concluir).catch(()=>d.concluir(false))
         return
       }
       const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=d.dataEvolucao&&/^\d{4}-\d{2}-\d{2}$/.test(d.dataEvolucao)?d.dataEvolucao:plantaoAtual().data
@@ -1002,7 +1005,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
         window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
         void sincronizarLeito()
       }
-      if(d.salvar)void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
+      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
@@ -1269,16 +1272,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
   const procAmanha = procedimentoAmanha(s, hoje)
   const trocaAtb = atbsFinalizando(s, hoje).length > 0
 
-  const [destinoCabecalho,setDestinoCabecalho]=useState<HTMLElement|null>(null)
-  useEffect(()=>{
-    if(!open){setDestinoCabecalho(null);return}
-    const atualizar=()=>setDestinoCabecalho(open&&window.matchMedia('(min-width: 1024px)').matches?document.getElementById('p6-cabecalho-lateral-'+setor+'-'+numero):null)
-    atualizar()
-    const observer=new MutationObserver(atualizar)
-    observer.observe(document.body,{childList:true,subtree:true})
-    window.addEventListener('resize',atualizar)
-    return()=>{observer.disconnect();window.removeEventListener('resize',atualizar)}
-  },[open,numero,setor])
+  // A identificação permanece no card central ao abrir ou recolher os painéis.
+  const destinoCabecalho:HTMLElement|null=null
   const cabecalhoNaLateral=Boolean(destinoCabecalho&&open)
   const cabecalhoPaciente=cabecalhoNaLateral?<CabecalhoPacienteLateral nome={nomeCabecalho||s.iniciais||'Leito livre'} idade={idadeCabecalho} diagnostico={hdCabecalho} perfil={perfilResumo} temPaciente={Boolean(s.nomeCompleto?.trim())} somenteLeitura={somenteLeitura} naoSalvo={syncStatus==='erro'} bodyId={bodyId} onRecolher={toggle} onPerfil={()=>onPerfilEditar?.(numero)} aviso={onAvisoGlicemia?<AvisoGlicemicoLeito s={s} numero={numero} onAbrir={()=>onAvisoGlicemia(numero)}/>:undefined}/>: (
       <h2 className={cn('p6-leito-heading relative flex w-full items-center gap-1.5',cabecalhoNaLateral?'p-0':'p-1.5',open&&'p6-leito-heading-active')}>
@@ -1322,7 +1317,8 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     <article ref={rootRef} data-p6-viewer={somenteLeitura?'true':'false'} onTouchStart={touchStart} onTouchEnd={touchEnd} id={`leito-${numero}`} className={cn('nextpep-clinical-section p6-nextpep-shell scroll-mt-4 overflow-visible rounded-lg border border-border bg-card shadow-sm',!open&&'min-h-12 lg:min-h-[72px]')}>
       {destinoCabecalho&&open?createPortal(cabecalhoPaciente,destinoCabecalho):cabecalhoPaciente}
 
-      {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} />}
+      {open&&opcoesAberto&&destinoOpcoes&&createPortal(<OpcoesMedicasP6 key={identidadeCondutas(numero,setor,s)} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={profissional} somenteLeitura={somenteLeitura} update={update} confirmarSalvamento={confirmarSalvamento} onClose={()=>onOpcoes?.()} documentos={<DocumentosProntuarioP6 leitosDocumentos={leitosDocumentos?Object.fromEntries(Object.entries(leitosDocumentos).map(([n,dados])=>[numeroFisicoLeito(setor,Number(n)),dados])):undefined} s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numeroFisicoLeito(setor,numero)} hoje={hoje} hospital={hospital} profissional={profissional}/>}/>,destinoOpcoes)}
+      {open && <PesquisaDoLeito numero={numero} bodyId={bodyId} resumoAberto={resumoAberto} opcoesAberto={opcoesAberto} onResumo={onResumo} onOpcoes={onOpcoes} />}
       <fieldset aria-disabled={somenteLeitura||undefined} id={bodyId} hidden={!open} className="p6-bed-responsive p-2 text-sm font-normal [&_label]:!text-sm [&_label]:!font-bold [&_input]:!text-sm [&_input]:!font-normal  [&_textarea]:!text-sm [&_textarea]:!font-normal  [&_select]:!text-sm [&_select]:!font-normal  [&_p]:!text-sm [&_button]:!text-sm [&_button]:!font-normal [&_button]:!italic [&_span]:!text-sm sm:p-3">
         
         <div onClickCapture={evento => {
@@ -1469,7 +1465,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
 </div>{botaoRetrairTopico()}</details>
 
           {setor==='Pediatria'&&<details data-topico-leito="true" data-posicao-topico="30" data-faixa-topico="true" style={{'--posicao-topico':30} as CSSProperties} id={`leito-${numero}-topico-pediatria`} className="min-w-0 scroll-mt-24 rounded-lg border border-rose-200 bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold text-rose-800 dark:text-rose-200"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-800">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-label">Avaliação pediátrica</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Pediatria" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-pediatria') as HTMLDetailsElement|null;if(el)el.open=false}}><PediatriaVisual s={s} update={update} readonly={somenteLeitura}/></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>}
-          <details data-topico-leito="true" data-posicao-topico="40" data-faixa-topico="false" style={{'--posicao-topico':40} as CSSProperties} id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Prontuário e impressos médicos</span></span><ChevronDown size={16} aria-hidden="true" className="p6-prontuario-seta shrink-0 transition-transform"/></summary><AtalhoErrorBoundary inline nome="Prontuário" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><EvolucaoClinicaP6 somenteLeitura={somenteLeitura} setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium} pediatria={setor==='Pediatria'} documentos={<AtalhoErrorBoundary inline nome="Documentos" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><DocumentosProntuarioP6 leitosDocumentos={leitosDocumentos?Object.fromEntries(Object.entries(leitosDocumentos).map(([n,dados])=>[numeroFisicoLeito(setor,Number(n)),dados])):undefined} s={s} update={update} confirmarSalvamento={confirmarSalvamento} numero={numeroFisicoLeito(setor,numero)} hoje={hoje} hospital={hospital} profissional={profissional}/></AtalhoErrorBoundary>}/></AtalhoErrorBoundary>{botaoRetrairTopico()}</details>
+          <details data-topico-leito="true" data-posicao-topico="40" data-faixa-topico="false" style={{'--posicao-topico':40} as CSSProperties} id={`leito-${numero}-topico-18`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ClipboardPen aria-hidden="true" size={18} color="#2563eb" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Evolução médica</span></span><ChevronDown size={16} aria-hidden="true" className="p6-prontuario-seta shrink-0 transition-transform"/></summary><AtalhoErrorBoundary inline nome="Prontuário" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-18') as HTMLDetailsElement|null;if(el)el.open=false}}><EvolucaoClinicaP6 somenteLeitura={somenteLeitura} setor={setor} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional} turno={turno} numero={numero} premium={!!premium} pediatria={setor==='Pediatria'}/></AtalhoErrorBoundary>{botaoRetrairTopico()}</details>
           <section className="p6-grupo-card min-w-0 rounded-lg border border-border bg-background" data-grupo-card="suporte" data-expandido={grupoMobile==='suporte'} style={{'--posicao-topico':45} as CSSProperties}>
             <button type="button" aria-expanded={grupoMobile==='suporte'} aria-controls={`leito-${numero}-grupo-suporte`}
               className="p6-grupo-cabecalho w-full cursor-pointer px-3 py-3 text-left text-base font-semibold"
@@ -1590,6 +1586,7 @@ function LeitoCardConteudo({ numero, hoje, hospital, profissional, turno, setor,
     </article>
   )
 }
+
 
 
 

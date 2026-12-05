@@ -1,4 +1,5 @@
 'use client'
+import {useId} from 'react'
 import './hidratacao-layout.css'
 import type {LeitoState} from '@/lib/uti'
 import {avaliarHidratacaoIntegradaP6,relatoHidratacaoIntegradaP6,validarCondutaHidricaP6,numeroHidratacaoP6,ajustarRestricaoHidricaPrescritaP6} from '@/lib/hidratacao-integrada-bundle-p6'
@@ -11,6 +12,7 @@ import {PlanejamentoHidricoP6} from './planejamento-hidrico-p6'
 const acoes=['Mantenho a hidratação atual','Ajusto a hidratação','Aumento a hidratação venosa','Reduzo a hidratação venosa','Suspendo a hidratação venosa','Ajusto a oferta hídrica oral / enteral','Mantenho a restrição hídrica','Restrinjo o aporte hídrico','Administro diurético','Realizo teste de responsividade','Programo reavaliação hídrica','Solicito avaliação da nefrologia / TRS','Mantenho acompanhamento do balanço']
 const fmt=(v:number|null)=>v===null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:1})
 export function RevisaoFluidos({s,dados,dado,hoje,onPeso,onPrescricao,premium=false}:{premium?:boolean;s:LeitoState;dados:Record<string,string>;dado:(k:string,v:string)=>void;hoje:string;onPeso?:(peso:string)=>void;onPrescricao?:(p:Partial<LeitoState>)=>void;numero?:number;setor?:string}){
+ const grupo='p6-revisao-hidrica-'+useId()
  const r=avaliarHidratacaoIntegradaP6(s,prepararRevisaoHidricaSimplesP6(dados),hoje),f=r.d,pr=r.prescricao
  const mudar=(k:string,v:string)=>{dado('fluidosRevisaoSimplificada','sim');dado(k,v)}
  const key=campoCondutaBundle('bundle-hidratacao'),motivoKey=campoMotivoBundle('bundle-hidratacao'),acao=f[key]||''
@@ -23,14 +25,14 @@ export function RevisaoFluidos({s,dados,dado,hoje,onPeso,onPrescricao,premium=fa
  return <section data-bundle-fluxo="hidratacao" className="p6-hidratacao-compacta space-y-3">
  {premium?<>
  <div data-p6-bundle-tratamento-atual className="rounded border p-2 text-xs"><b>Hidratação atual</b>{pr.linhas.length?pr.linhas.map((v,i)=><p key={i}>{v}</p>):<p>Sem hidratação identificada na prescrição.</p>}{pr.vazao!==null&&<p>EV: {fmt(pr.vazao)} mL/h.</p>}{pr.restricao&&<p>Restrição de todas as vias: {fmt(pr.limite24h)} mL/24h.</p>}</div>
- <section data-p6-hidratacao-calculos className="space-y-2 rounded border p-2"><b>Controles e cálculos pelo peso</b><PlanejamentoHidricoP6 s={s} dados={f} dado={mudar} onPeso={onPeso} alertaRenal={r.renal.piora}/></section>
- <div className="space-y-2 rounded border p-2"><b>Avaliação para orientar a oferta</b><div className="p6-hidro-linha">{escolha('Estado volêmico','fluidosVolemia',['Hipovolêmico','Euvolêmico','Congesto','Indeterminado'])}{escolha('Perfusão / estabilidade','fluidosPerfusaoClinica',['Adequada e estável','Comprometida / instável'])}</div>{f.fluidosEdemaPulmonar==='Sim'&&<p role="alert">Há edema pulmonar registrado. Reavalie a tolerância a líquidos; o registro pode ser atualizado em “Restrição prescrita e urgências renais”.</p>}<RevisaoRenalHidratacaoP6 renal={r.renal} dados={f} dado={mudar}/>
- <div data-p6-orientacao-hidrica role="status" className="rounded border bg-primary/5 p-2"><b>Orientação conforme a avaliação</b><p>{r.sugestao.motivo}.</p><p>{r.sugestao.texto}</p><button type="button" className="min-h-10 rounded border px-3 py-2" onClick={()=>{selecionar(r.sugestao.acao);mudar(motivoKey,r.sugestao.motivo)}}>Aplicar sugestão como planejada</button></div></div>
+ <section data-p6-hidratacao-calculos><PlanejamentoHidricoP6 s={s} dados={f} dado={mudar} onPeso={onPeso} alertaRenal={r.renal.piora}/></section>
+ <details name={grupo} className="p6-bundle-etapa"><summary>Avaliação para orientar a oferta</summary><div className="space-y-2 p-2"><div className="p6-hidro-linha">{escolha('Estado volêmico','fluidosVolemia',['Hipovolêmico','Euvolêmico','Congesto','Indeterminado'])}{escolha('Perfusão / estabilidade','fluidosPerfusaoClinica',['Adequada e estável','Comprometida / instável'])}</div>{f.fluidosEdemaPulmonar==='Sim'&&<p role="alert">Há edema pulmonar registrado. Reavalie a tolerância a líquidos; o registro pode ser atualizado em “Restrição prescrita e urgências renais”.</p>}<RevisaoRenalHidratacaoP6 renal={r.renal} dados={f} dado={mudar}/>
+ <div data-p6-orientacao-hidrica role="status" className="rounded border bg-primary/5 p-2"><b>Orientação conforme a avaliação</b><p>{r.sugestao.motivo}.</p><p>{r.sugestao.texto}</p><button type="button" className="min-h-10 rounded border px-3 py-2" onClick={()=>{selecionar(r.sugestao.acao);mudar(motivoKey,r.sugestao.motivo)}}>Aplicar sugestão como planejada</button></div></div></details>
 
  <details open={statusUrgenciaTrs(f)==='Sim'?true:undefined}><summary>Restrição prescrita e urgências renais (opcional)</summary><div className="space-y-2 p-2">{onPrescricao&&<><Checkbox checked={!!s.restricaoHidrica} onChange={v=>onPrescricao(ajustarRestricaoHidricaPrescritaP6(s,{restricaoHidrica:v}))}>Restrição hídrica</Checkbox><Field label="Limite de todas as vias (mL/24h)" optional><TextInput type="number" min={0} value={s.limiteHidrico24h||''} onChange={v=>onPrescricao(ajustarRestricaoHidricaPrescritaP6(s,{limiteHidrico24h:v}))}/></Field></>}{(s.hdSim||f.fluidosRenal==='Terapia renal substitutiva')&&<p>Paciente com terapia renal substitutiva registrada.</p>}{escolha('Edema pulmonar atual','fluidosEdemaPulmonar',['Sim','Não'])}{criteriosTrs.map(([k,label])=><div key={k}>{escolha(label,k,['Sim','Não'])}</div>)}</div></details>
  {r.tetoEv!==null&&numeroHidratacaoP6(f.fluidosNovaVazao)!>r.tetoEv&&<p role="status">A vazão informada excede o limite calculado pela restrição prescrita. Rever todos os aportes.</p>}
  </>:<div className="space-y-2 rounded border p-2"><b>Peso</b><Field label="Peso (kg)" optional><TextInput aria-label="Peso (kg)" type="number" min={0} step="any" value={f.fluidosPesoCalculo??s.peso??''} onChange={v=>mudar('fluidosPesoCalculo',v)}/></Field></div>}
- <div className="space-y-2 rounded border p-2"><b>Conduta e meta</b><Field label="Conduta hídrica"><SelectInput aria-label="Conduta hídrica" placeholder="Escolher a conduta" value={acao} options={acoes} onChange={selecionar}/></Field>
+ <details name={grupo} className="p6-bundle-etapa"><summary>Conduta e meta</summary><div className="space-y-2 p-2"><Field label="Conduta hídrica"><SelectInput aria-label="Conduta hídrica" placeholder="Escolher a conduta" value={acao} options={acoes} onChange={selecionar}/></Field>
  {premium&&<>
  <Field label="Motivo da conduta (opcional)" optional><TextArea compact aria-label="Motivo da conduta" value={f[motivoKey]||''} placeholder="Ex.: perdas aumentadas; piora renal com déficit; congestão" onChange={v=>mudar(motivoKey,v)}/></Field>
  {/Aumento|Reduzo|Ajusto a hidratação/.test(acao)&&numero('Nova vazão EV (mL/h, se definida)','fluidosNovaVazao')}
@@ -41,6 +43,7 @@ export function RevisaoFluidos({s,dados,dado,hoje,onPeso,onPrescricao,premium=fa
  {premium&&intervencao&&<details><summary>Execução e reavaliação (opcional)</summary><div className="space-y-2 p-2">{escolha('Situação da intervenção','fluidosEstadoConduta',['Planejada','Realizada','Não realizada'],'Planejada')}{f.fluidosEstadoConduta==='Não realizada'&&<Field label="Motivo de não realização" optional><TextArea compact value={f.fluidosImpedimento||''} onChange={v=>mudar('fluidosImpedimento',v)}/></Field>}{acao==='Realizo teste de responsividade'&&<><Field label="Teste utilizado (se definido)" optional><TextInput value={f.fluidosTeste||''} onChange={v=>mudar('fluidosTeste',v)}/></Field>{escolha('Resposta ao teste','fluidosResponsividade',['Responsivo','Não responsivo','Não avaliada'])}</>}<Field label="Reavaliar em (opcional)" optional><TextInput value={f.fluidosReavaliar||''} onChange={v=>mudar('fluidosReavaliar',v)}/></Field></div></details>}
  <output data-p6-hidratacao-previa aria-live="polite" className="block rounded border bg-primary/5 p-2"><b>Texto no bundle</b><p>{previa.join('. ')||'Escolha a conduta para aparecer no bundle.'}</p></output>
  {premium&&acao&&pendencias.length>0&&<p className="text-xs">Você pode detalhar: {pendencias.join('; ')}. A conduta permanece no bundle. Sem confirmação de execução, aparece como planejada.</p>}
- </div>
+ </div></details>
  </section>
 }
+

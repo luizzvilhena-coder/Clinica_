@@ -1,3 +1,4 @@
+import {preservarRegistrosMedicosP6} from './preservar-registros-medicos-p6'
 import { normalizarNascimento, normalizarNomePaciente } from '@/lib/historico-pacientes'
 
 type PatientData = Record<string, unknown>
@@ -45,13 +46,14 @@ export async function guardarHistoricoUnico(
 
   const coincidentes = (linhas || []).filter((linha: any) => linha?.dados && mesmaFicha(linha.dados, dados))
   const atual = coincidentes[0]
+  const preservados=coincidentes.reduce((novo:PatientData,linha:any)=>preservarRegistrosMedicosP6(linha.dados,novo),dados)
   const payload = {
     numero,
     iniciais: texto(dados, 'iniciais'),
     hospital,
     data_plantao: dataPlantao,
     turno,
-    dados: { ...dados, ocultoHistorico: Boolean(atual?.dados?.ocultoHistorico) },
+    dados: { ...preservados, ocultoHistorico: Boolean(atual?.dados?.ocultoHistorico) },
     salvo_em: agora,
     expira_em: expiraEm,
   }
@@ -78,3 +80,4 @@ export async function guardarHistoricoUnico(
   if (error) throw error
   return data
 }
+

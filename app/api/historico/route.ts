@@ -87,20 +87,8 @@ async function POSTAutenticado(req:Request){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao arquivar'},{status:500})}
 }
 
-async function DELETEAutenticado(req:NextRequest){
- if(!setorSolicitado(req))return NextResponse.json({error:'Atualize a aba para consultar ou gravar no histórico do setor correto.'},{status:409})
- try{
-  const {numero,id,password}=await req.json().catch(()=>({}))
-  if(!Number.isInteger(numero)||numero<1||numero>10||typeof id!=='string'||!id||typeof password!=='string')return NextResponse.json({error:'Dados inválidos'},{status:400})
-  const expected=process.env.APP_PASSWORD||''
-  if(!expected)return NextResponse.json({error:'Senha administrativa não configurada'},{status:503})
-  const hash=(value:string)=>Buffer.from(createHash('sha256').update(value).digest('hex'))
-  if(!timingSafeEqual(hash(password),hash(expected)))return NextResponse.json({error:'Senha incorreta'},{status:403})
-  const {data,error}=await supabaseServer().from(setorAtual(req)==='UTI'?'uti_historico':'p6_setor_historico').delete().eq('id',id).eq('numero',numero).eq(setorAtual(req)==='UTI'?'numero':'setor',setorAtual(req)==='UTI'?numero:setorAtual(req)).select('id')
-  if(error)throw error
-  if(!data?.length)return NextResponse.json({error:'Paciente não encontrado no histórico deste leito'},{status:404})
-  return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}})
- }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Erro ao excluir histórico'},{status:500})}
+async function DELETEAutenticado(_req:NextRequest){
+ return NextResponse.json({error:'Prontuários salvos são preservados. A exclusão do histórico está bloqueada.'},{status:403})
 }
 
 async function PATCHAutenticado(req:NextRequest){
@@ -126,3 +114,4 @@ export const GET=comAutorRota(GETAutenticado)
 export const POST=comAutorRota(POSTAutenticado)
 export const DELETE=comAutorRota(DELETEAutenticado)
 export const PATCH=comAutorRota(PATCHAutenticado)
+

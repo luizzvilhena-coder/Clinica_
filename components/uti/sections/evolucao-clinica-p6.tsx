@@ -125,7 +125,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   return salvo
  }
  const excluirRegistro=async(tipo:'hda'|'admissao'|'evolucao'|'evolucao-legado'|'exame',chave:string,dataRegistro:string,textoRegistro='')=>{
-  if(salvando)return
+  if(salvando||['evolucao','evolucao-legado'].includes(tipo)){setAviso('Evoluções salvas são preservadas no histórico.');return}
   const rotulos={hda:'HDA',admissao:'ADMISSÃO',evolucao:'EVOLUÇÃO CLÍNICA','evolucao-legado':'EVOLUÇÃO CLÍNICA (LEGADO)',exame:'EXAME FÍSICO'}
   const paciente=s.nomeCompleto?.trim()||'PACIENTE NÃO IDENTIFICADO'
   if(!window.confirm('EXCLUIR SOMENTE ESTE REGISTRO?\\n\\nPACIENTE: '+paciente+'\\nLEITO: '+rotuloLeitoP6(setor,numero)+'\\nTIPO: '+rotulos[tipo]+'\\nDATA: '+fmt(dataRegistro)+'\\n\\nO registro sairá do histórico clínico atual deste paciente. Outras entradas e os arquivos históricos de segurança serão preservados. Confirma?'))return
@@ -298,6 +298,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   {aviso&&<p role={erroSave?"alert":"status"} className={"rounded-md border p-2 text-sm font-bold "+(erroSave?"border-red-600 bg-red-50 text-red-800":"border-emerald-600/40 bg-emerald-50 text-emerald-900")}>{aviso}</p>}
  </div>
 }
+
 
 
 
