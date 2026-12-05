@@ -205,7 +205,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           </div> : <div className="min-w-0 space-y-2"><Checkbox checked={s.dvaStop??false} onChange={dvaStop=>update(st=>atualizarStopInfusao(st,'dva',dvaStop,hoje,new Date().toTimeString().slice(0,5)))}>STOP DVA?</Checkbox>{s.dvaStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={dvaStopData=>set({dvaStopData})}/></Field><Field label="Hora do STOP DVA"><input aria-label="Hora do STOP DVA" type="time" value={s.dvaStopHora??''} onChange={e=>set({dvaStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}</div>}
         </div>
         {s.dvaSim&&<div data-p6-frame="none" className="rounded-md border border-border p-2 space-y-2">
-          <div className="p6-dva-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k])||dvaAberta===d.k).map(d=>{
+          <div className="p6-dva-drug-grid grid grid-cols-1 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k])||dvaAberta===d.k).map(d=>{
             const inf=s.dva?.[d.k]??{conc:'',vazao:''}
             const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...(p.dva?.[d.k]??{conc:'',vazao:''}),on:true,...patch}}}))
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
@@ -234,8 +234,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
       </div>}
       {part==="sedacao"&&<div ref={editorRef} className="p6-sedacao-painel space-y-2">
-        <label className="p6-estado-geral flex flex-wrap items-center gap-2 p-0 text-xs font-semibold"><span>Estado geral</span>
-          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as 'regular'|'grave'|'gravissimo'|undefined})} className="min-w-0 flex-1 rounded border bg-background p-2 text-xs"><option value="">Não informado</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
+        <label className="p6-estado-geral flex flex-wrap items-center gap-2 p-0 text-sm font-semibold"><span>Estado geral</span>
+          <select aria-label="Estado geral do paciente" value={s.estadoGeralP6||''} onChange={e=>set({estadoGeralP6:(e.target.value||undefined) as LeitoState['estadoGeralP6']})} className="min-w-0 flex-1 rounded border bg-background p-2 text-sm"><option value="">Não informado</option><option value="bom">Bom estado geral (BEG)</option><option value="regular">Regular estado geral (REG)</option><option value="grave">Grave estado geral (GEG)</option><option value="gravissimo">Gravíssimo estado geral (GGEG)</option></select>
         </label>
         <div className="p6-sedacao-avaliacoes grid grid-cols-1 gap-2">
           <div className="p6-sedo-avaliacao-principal min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
@@ -247,7 +247,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             <select aria-label="Selecionar sedativo" className="p6-sedo-seletor min-h-14 min-w-0 rounded border bg-background p-2 text-sm" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
             <button type="button" disabled={!sedSelecionado} className="p6-sedo-adicionar min-h-14 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado);setSedSelecionado('')}}>+ Adicionar</button>
           </div>
-          <div className="p6-sedo-drug-grid grid grid-cols-2 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
+          <div className="p6-sedo-drug-grid grid grid-cols-1 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
             const sed=s.sedo[f.k]
             const setSed=(patch:Partial<typeof sed>)=>update(p=>({...p,sedo:{...p.sedo,[f.k]:{...p.sedo[f.k],...patch}}}))
             const unidadeMg=['midazolam','propofol','ketamina','morfina'].includes(f.k)

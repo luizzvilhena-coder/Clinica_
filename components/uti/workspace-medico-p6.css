@@ -159,7 +159,9 @@ html body .p6-bed-responsive .p6-field-control:not([id$="-topico-10"] .p6-field-
 html body .p6-bed-responsive .p6-field-label:not([id$="-topico-10"] .p6-field-label){--p6-ui-body:15px!important;font-size:15px!important}
 html body .p6-medical-dialog[data-documentos="true"]{height:min(860px,calc(100dvh - 36px))}
 html body .p6-medical-dialog[data-documentos="true"]>.p6-medical-dialog-body{flex:1}
-html body .p6-documentos-conteudo{zoom:.65}
+html body :is(.p6-documentos-conteudo,.p6-solicitacoes-conteudo){zoom:.65}
+@media(min-width:768px){html body .p6-resumo-coluna-cabecalho[data-resumo-leitos="true"]{display:none!important}}
+html[data-p6-dispositivo="tablet"] body .p6-resumo-coluna-cabecalho[data-resumo-leitos="true"]{display:none!important}
 @layer p6-interface{
  html body .p6-documento-modo>summary{--p6-ui-title:15px;--p6-ui-subtitle:15px;font-size:15px!important}
  html body .p6-suporte-formulario .p6-o2-tres-controles{--p6-ui-control:34px;--p6-ui-body:14px;gap:24px!important;align-items:start!important}
@@ -235,7 +237,7 @@ html body .p6-dva-controles-principais>div:last-child>label{margin:0!important;m
  html body .p6-vm-modo-parametros>label>select{height:54px!important;min-height:54px!important}
  html body .p6-vm-parametros{margin-top:23px!important}
  html body .p6-vm-parametros>summary{height:auto!important;min-height:54px!important;padding:12px!important;font-size:16px!important}
- html body .p6-estado-geral{display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;gap:16px!important;margin-bottom:16px!important}
+ html body .p6-estado-geral{--p6-ui-body:14px;display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;gap:16px!important;margin-bottom:16px!important}
  html body .p6-estado-geral>span{font-size:14px!important;align-self:center}
  html body .p6-estado-geral>select{font-size:14px!important;min-height:48px!important}
  html body .p6-sedo-avaliacao-principal .p6-field-label{font-size:18px!important}

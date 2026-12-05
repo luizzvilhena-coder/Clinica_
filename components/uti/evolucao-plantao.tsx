@@ -113,7 +113,7 @@ function gasometryText(s: LeitoState) {
 export function evolutionText(s: LeitoState, dataPlantao: string) {
   const sections: string[] = []
 
-  const estados:Record<string,string>={regular:'REGULAR ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
+  const estados:Record<string,string>={bom:'BOM ESTADO GERAL',regular:'REGULAR ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
   const estado=estados[s.estadoGeralP6||'']
   sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s))
   sections.push(sedationText(s))
