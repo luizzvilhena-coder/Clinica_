@@ -36,7 +36,7 @@ export async function leitoExtra(req:Request,setor:string){
  try{
  const db=supabaseServer(),url=new URL(req.url),g=await epoch(db)
  if(req.method==='GET'){
-  if(url.searchParams.get('todos')==='1'){const r=await db.from(table).select('numero,dados,saved_at,versao,updated_at').eq('setor',setor).neq('dados','{}').order('numero');if(r.error)throw r.error;return resp({leitos:r.data||[],geracao:g})}
+  if(url.searchParams.get('todos')==='1'){const r=await db.from(table).select('numero,dados,saved_at,versao,updated_at').eq('setor',setor).order('numero');if(r.error)throw r.error;return resp({leitos:r.data||[],geracao:g})}
   const n=Number(url.searchParams.get('numero'));if(!Number.isInteger(n)||n<1||n>10)return NextResponse.json({error:'Leito inválido'},{status:400})
   const r=await db.from(table).select('numero,dados,saved_at,versao,updated_at').eq('setor',setor).eq('numero',n).maybeSingle();if(r.error)throw r.error
   return resp(r.data?{...r.data,dados:Object.keys(r.data.dados||{}).length?r.data.dados:null,geracao:g}:{numero:n,dados:null,saved_at:null,versao:0,updated_at:null,geracao:g})

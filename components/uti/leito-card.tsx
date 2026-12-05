@@ -38,6 +38,7 @@ import { AtalhoErrorBoundary } from './atalho-error-boundary'
 import { Desfecho } from './sections/desfecho'
 import { EvolucaoClinicaP6 } from './sections/evolucao-clinica-p6'
 import { DocumentosProntuarioP6 } from './documentos-prontuario-p6'
+import {lerLeitoEmLoteP6,invalidarLeitosEmLoteP6,sincronizacaoEmPausaP6} from '@/lib/leitura-leitos-em-lote-p6'
 import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { aplicarEvolucaoDiaria, type EdicaoEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -363,6 +364,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
   const stateRef = useRef(s)
   const cacheRestauradoRef = useRef(false)
   const rascunhoIsoladoRef=useRef(false)
+  const snapshotIsoladoRef=useRef<{salvoEm:number|null;modificado:number}|null>(null)
 
   const receberSnapshot = useCallback((remote:{dados?:Partial<LeitoState>|null;versao:number;geracao:number;saved_at?:number|null;updated_at?:string|null}, preservarEdicoes=true) => {
     const remoto=normalizarLeito(remote.dados)
@@ -384,6 +386,16 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     recuperarSubstituindoRef.current=false
     editSeqRef.current++
     stateRef.current=resultado.dados
+    if(document.documentElement.dataset.p6ResumoPausado==='true'){
+      // Atualiza o resumo visível sem reconstruir os prontuários encobertos.
+      rascunhoIsoladoRef.current=true
+      const salvoEm=remote.dados?Number(remote.saved_at)||Date.now():resultado.pendente?Date.now():null
+      snapshotIsoladoRef.current={salvoEm,modificado:resultado.pendente?Date.now():remote.updated_at?new Date(remote.updated_at).getTime():salvoEm||0}
+      if(salvoEm!==null)saveLeito(numero,resultado.dados,salvoEm,setor)
+      else removeLeito(numero,setor)
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:resultado.dados,salvoEm}}))
+      return
+    }
     setState(resultado.dados)
     const salvoEm=remote.dados?Number(remote.saved_at)||Date.now():resultado.pendente?Date.now():null
     setSavedAt(salvoEm)
@@ -418,34 +430,31 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       serverSnapshotRef.current=pendingFromPreviousPage?(raw?normalizarLeito(JSON.parse(raw)):null):initialData?normalizarLeito(initialData):null
     }catch{serverSnapshotRef.current=null}
     const pull=async()=>{
-      if(cancelled||consultando||limpandoRef.current||sendingRef.current||document.documentElement.dataset.p6ResumoPausado==='true')return
+      if(cancelled||consultando||limpandoRef.current||sendingRef.current||sincronizacaoEmPausaP6())return
       consultando=true
       const revisao=revisaoLimpezaRef.current
       const versaoAoIniciar=versionRef.current,geracaoAoIniciar=generationRef.current
       try{
-        const response=await fetch(rotaSetor('/api/leito?numero='+numero,setor),{cache:'no-store'})
-        if(!response.ok)throw Error('Falha ao consultar Supabase')
-        if(document.documentElement.dataset.p6ResumoPausado==='true')return
-        const remote=await response.json()
-        if(document.documentElement.dataset.p6ResumoPausado==='true'||cancelled||sendingRef.current||limpandoRef.current||revisao!==revisaoLimpezaRef.current||versaoAoIniciar!==versionRef.current||geracaoAoIniciar!==generationRef.current)return
+        const remote=await lerLeitoEmLoteP6(rotaSetor('/api/leito?numero='+numero,setor),numero)
+        if(sincronizacaoEmPausaP6()||cancelled||sendingRef.current||limpandoRef.current||revisao!==revisaoLimpezaRef.current||versaoAoIniciar!==versionRef.current||geracaoAoIniciar!==generationRef.current)return
         if(!Number.isSafeInteger(remote.versao)||!Number.isSafeInteger(remote.geracao))throw Error('Resposta incompleta ao sincronizar o leito')
         const mesmaGeracao=generationRef.current===Number(remote.geracao)
         if(readyRef.current&&mesmaGeracao&&remote.dados&&remote.versao<=versionRef.current&&!mudouPaciente(serverSnapshotRef.current,remote.dados))return
         if(readyRef.current&&mesmaGeracao&&!remote.dados&&remote.versao===versionRef.current&&!dirtyRef.current&&!leitoOcupado(stateRef.current))return
         receberSnapshot(remote)
-      }catch(e){if(!cancelled&&document.documentElement.dataset.p6ResumoPausado!=='true'&&revisao===revisaoLimpezaRef.current){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
+      }catch(e){if(!cancelled&&!sincronizacaoEmPausaP6()&&revisao===revisaoLimpezaRef.current){setSyncErro(e instanceof Error?e.message:'Não foi possível consultar o banco');setSyncStatus('erro')}}
       finally{consultando=false}
     }
     void pull()
-    // Nenhuma consulta periódica enquanto o resumo estiver aberto.
+    // Consultas agrupadas por setor; não atualizar a interface durante a digitação.
     let poll:number|undefined
     let retomarTimer:number|undefined
-    const consultarPeriodico=()=>{if(document.visibilityState==='visible'&&document.documentElement.dataset.p6ResumoPausado!=='true')void pull()}
+    const consultarPeriodico=()=>{if(document.visibilityState==='visible'&&!sincronizacaoEmPausaP6())void pull()}
     const inicioPoll=window.setTimeout(()=>{
       consultarPeriodico()
-      poll=window.setInterval(consultarPeriodico,12000)
-    },12000+numero*350)
-    const retomar=()=>{window.clearTimeout(retomarTimer);retomarTimer=window.setTimeout(consultarPeriodico,numero*350)}
+      poll=window.setInterval(consultarPeriodico,3000)
+    },3000+numero*80)
+    const retomar=()=>{window.clearTimeout(retomarTimer);retomarTimer=window.setTimeout(consultarPeriodico,numero*80)}
     window.addEventListener('uti:retomar-painel',retomar)
     const onFocus=()=>{if(document.visibilityState==='visible'){void pull()}}
     window.addEventListener('focus',onFocus)
@@ -483,7 +492,9 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         throw Error('Libere o leito ocupado antes de recuperar outro paciente.')
       if(!recuperarSubstituindoRef.current&&base&&versao!==versionRef.current){
         const mesclado=mesclarAlteracoesLocais(base,stateRef.current,remoto,cacheRestauradoRef.current)
-        stateRef.current=mesclado;setState(mesclado)
+        stateRef.current=mesclado
+        if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
+        else setState(mesclado)
         seq=++editSeqRef.current
       }
       cacheRestauradoRef.current=false
@@ -494,7 +505,8 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       if(!mesmoConteudo(snapshot.condutas||[],remote.dados?.condutas||[])){
         snapshot={...snapshot,_edicaoCondutasP6:{nonce:crypto.randomUUID(),contexto:JSON.parse(identidadeCondutas(numero,setor,snapshot))}} as LeitoState
         stateRef.current=snapshot
-        setState(snapshot)
+        if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
+        else setState(snapshot)
       }
       const gravacao=await fetch(rotaSetor('/api/leito',setor),{
         method:'PUT',keepalive:document.visibilityState==='hidden'&&new Blob([JSON.stringify(snapshot)]).size<50000,headers:{'content-type':'application/json'},
@@ -512,11 +524,15 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const result=await gravacao.json()
       if(!result?.ok || !Number.isFinite(Number(result.versao)))
         throw Error('O banco não confirmou a gravação.')
+      invalidarLeitosEmLoteP6()
       versionRef.current=Number(result.versao)
       serverSnapshotRef.current=snapshot
       localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(snapshot))
       const hora=Date.now()
-      setSavedAt(hora)
+      if(document.documentElement.dataset.p6ResumoPausado==='true'){
+        rascunhoIsoladoRef.current=true
+        snapshotIsoladoRef.current={salvoEm:hora,modificado:hora}
+      }else setSavedAt(hora)
       retryRef.current=0
       recuperarSubstituindoRef.current=false
       setSyncErro('')
@@ -553,13 +569,16 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     const localTimer=window.setTimeout(persistirLocal,300)
     const aoSair=()=>{persistirLocal();if(dirtyRef.current)void sincronizarLeito()}
     const aoOcultar=()=>{if(document.visibilityState==='hidden'){persistirLocal();if(dirtyRef.current)void sincronizarLeito()}}
+    const aoDeixarCampo=()=>{queueMicrotask(()=>{if(dirtyRef.current){persistirLocal();void sincronizarLeito()}})}
+    document.addEventListener('focusout',aoDeixarCampo)
     window.addEventListener('pagehide',aoSair)
     document.addEventListener('visibilitychange',aoOcultar)
-    // Aguarda 7s sem novas alterações antes de gravar no Supabase; cache local continua imediato.
-    const remotoTimer=dirtyRef.current?window.setTimeout(()=>{if(document.documentElement.dataset.p6ResumoPausado!=='true')void sincronizarLeito()},7000):undefined
+    // Envio após uma pausa; nenhuma requisição bloqueia uma tecla.
+    const remotoTimer=dirtyRef.current?window.setTimeout(()=>{void sincronizarLeito()},1800):undefined
     return()=>{
       window.clearTimeout(localTimer)
       window.clearTimeout(remotoTimer)
+      document.removeEventListener('focusout',aoDeixarCampo)
       window.removeEventListener('pagehide',aoSair)
       document.removeEventListener('visibilitychange',aoOcultar)
     }
@@ -650,6 +669,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         const liberado=await response.json().catch(()=>({}))
         if(response.status===409)continue
         if(!response.ok||liberado.ok!==true)throw Error(liberado.error||'Não foi possível confirmar a liberação do leito.')
+        invalidarLeitosEmLoteP6()
         receberSnapshot({dados:null,versao:Number(liberado.versao)||0,geracao:Number(liberado.geracao)||Number(remoto.geracao)},false)
         setLimpezaAviso('Leito liberado. Limpeza confirmada no banco.')
         try{await listarHistorico()}catch{setHistoricoErro('Leito liberado. Não foi possível atualizar a lista do histórico agora.')}
@@ -753,9 +773,12 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     const publicarRascunho=()=>{
       if(!rascunhoIsoladoRef.current)return
       rascunhoIsoladoRef.current=false
-      const agora=Date.now()
-      setState(stateRef.current);setSavedAt(prev=>prev??agora);setModifiedAt(agora);setSyncStatus('pendente')
-      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:savedAt??agora}}))
+      const agora=Date.now(),snapshot=snapshotIsoladoRef.current
+      snapshotIsoladoRef.current=null
+      const salvoEm=snapshot?snapshot.salvoEm:savedAt??agora
+      setState(stateRef.current);setSavedAt(salvoEm);setModifiedAt(dirtyRef.current?agora:snapshot?.modificado??agora);setSyncStatus(dirtyRef.current?'pendente':'salvo')
+      if(!dirtyRef.current)setSyncErro('')
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm}}))
     }
     const checkpoint=(event:Event)=>{
       const d=(event as CustomEvent<{numero:number;setor:string}>).detail
