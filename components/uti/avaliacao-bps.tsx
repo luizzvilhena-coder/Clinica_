@@ -22,6 +22,7 @@ export function AvaliacaoBps({s,update,numero=0,setor='UTI',profissional='',conf
    setAviso(ok?'BPS confirmado e salvo no banco.':'BPS confirmado no prontuário; aguardando confirmação do salvamento automático.')
   }catch{if(identidadeAtiva.current===identidade)setAviso('Não foi possível confirmar o salvamento. Confira antes de repetir.')}finally{if(identidadeAtiva.current===identidade)setSalvando(false)}
  }
+ if(!emVentilacaoMecanica(s))return null
  return <section aria-label="Avaliação BPS no bundle" className="space-y-2 rounded border bg-card p-2 text-xs">
   <div className="flex items-center justify-between gap-2"><b>DOR · BPS</b><span>BPS registrado: <b>{s.bps||'—'}</b></span></div>
   <details><summary className="cursor-pointer font-semibold">Consultar e pontuar BPS</summary><div className="space-y-2 pt-2">

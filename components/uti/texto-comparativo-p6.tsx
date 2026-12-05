@@ -49,13 +49,20 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar}:{s:LeitoState;id
  const datas=datasEvolucoesComparativasP6(s),dataAtiva=original?dataRegistroComparativoP6(original):datas[0]||''
  const textos=evolucoesComparativasDaDataP6(s,dataAtiva)
  const opcoes=!textos.some(x=>x.id===original?.id)&&original?[original,...textos]:textos
- return <section aria-label="Texto salvo para comparação" className="p6-texto-comparativo flex h-full min-h-0 min-w-0 flex-col rounded-lg border bg-card p-2">
-  <header className="p6-comparativo-barra">
-   {original?.tipo==='evolucao'&&datas.length>0&&<select aria-label="Data da evolução para comparação" value={dataAtiva} onChange={e=>{const primeira=evolucoesComparativasDaDataP6(s,e.target.value)[0];if(primeira)onSelecionar(primeira.id)}}>{datas.map(d=><option key={d} value={d}>{d.split('-').reverse().join('/')}</option>)}</select>}
-   {opcoes.length>1?<select aria-label="Selecionar texto comparativo" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{!original&&<option value="">Selecionar evolução</option>}{opcoes.map(e=><option key={e.id} value={e.id}>{rotuloRegistro(e)}</option>)}</select>:<strong title={original?rotuloRegistro(original):'Texto comparativo'}>{original?rotuloRegistro(original):'Texto comparativo'}</strong>}
-   <AjusteFonteEvolucao chave="texto-comparativo" seletor="[data-p6-fonte-comparativa]" rotulo="Fonte do texto comparativo" compacto/>
-   <button type="button" aria-label="Fechar comparação e voltar ao resumo" onClick={onFechar}>×</button>
+ return <section aria-label="Texto salvo para comparação" className="p6-texto-comparativo p6-evolucao-completa-resumo flex h-full min-h-0 min-w-0 flex-col rounded-lg border bg-card p-2">
+  <header className="p6-evolucao-cabecalho-texto p6-painel-cabecalho">
+   <div className="p6-painel-titulo"><strong>{original?.tipo==='admissao'?'Admissão anterior':'Evolução médica anterior'}</strong></div>
+   <div className="p6-evolucao-meta">
+    {original?.tipo==='evolucao'&&datas.length>0?<select aria-label="Data da evolução para comparação" value={dataAtiva} onChange={e=>{const primeira=evolucoesComparativasDaDataP6(s,e.target.value)[0];if(primeira)onSelecionar(primeira.id)}}>{datas.map(d=><option key={d} value={d}>{d.split('-').reverse().join('/')}</option>)}</select>:<input type="date" aria-label="Data da admissão para comparação" value={dataAtiva} readOnly/>}
+   </div>
   </header>
+  <div className="p6-evolucao-toolbar">
+   {opcoes.length>1?<select className="p6-comparativo-autor" aria-label="Selecionar texto comparativo" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{!original&&<option value="">Selecionar evolução</option>}{opcoes.map(e=><option key={e.id} value={e.id}>{rotuloRegistro(e)}</option>)}</select>:<span className="p6-autosave-status" title={original?rotuloRegistro(original):'Texto comparativo'}>{original?rotuloRegistro(original):'Texto comparativo'}</span>}
+   <div className="p6-evolucao-controles">
+    <AjusteFonteEvolucao chave="texto-comparativo" seletor="[data-p6-fonte-comparativa]" rotulo="Fonte do texto comparativo" compacto/>
+    <button type="button" aria-label="Fechar comparação e voltar ao resumo" onClick={onFechar}>×</button>
+   </div>
+  </div>
   {original?<textarea aria-label="Texto comparativo salvo, somente leitura" readOnly value={original.texto} data-p6-fonte-comparativa="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed" spellCheck={false}/>:<p className="text-xs text-muted-foreground">Este texto não está mais disponível neste leito.</p>}
  </section>
 }

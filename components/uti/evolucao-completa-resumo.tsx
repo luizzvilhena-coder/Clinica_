@@ -586,7 +586,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
 
-  <AcoesEvolucaoP6 key={identidade} salvando={salvando} salvarDesabilitado={somenteLeitura||salvando||!dataSalvar} tecladoAberto={tecladoAberto} onSalvar={salvarRegistro} onVoltar={voltar} acoes={[
+  <AcoesEvolucaoP6 key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} acoes={[
+   {id:'salvar',nome:'Salvar evolução',grupo:'Prontuário',desabilitada:somenteLeitura||salvando||!dataSalvar,executar:salvarRegistro},
    {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
    {id:'anterior',nome:'Usar evolução anterior',executar:()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}},
    {id:'pdf',nome:'Gerar PDF',desktop:true,executar:abrirPdf},

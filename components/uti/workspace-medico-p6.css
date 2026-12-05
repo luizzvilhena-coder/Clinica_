@@ -289,3 +289,28 @@ html body .p6-prontuario-evolucao{height:156vh!important}
  html body .p6-evolucao-acoes-documentos>.p6-evolucao-anterior{order:2}
  html body .p6-evolucao-acoes-documentos>.p6-evolucao-retornar{order:3}
 }
+
+/* Cabeçalho e ferramentas do texto anterior seguem a evolução atual. */
+html body .p6-texto-comparativo{gap:8px;border-radius:12px}
+html body .p6-texto-comparativo>.p6-painel-cabecalho{margin:-8px -8px 0!important}
+html body .p6-texto-comparativo .p6-painel-titulo>strong{font-size:15px!important;font-weight:700!important;line-height:1.25!important}
+html body .p6-texto-comparativo .p6-evolucao-meta{display:flex;align-items:center;min-width:0}
+html body .p6-texto-comparativo .p6-evolucao-meta>select{box-sizing:border-box;width:125px;max-width:100%;height:32px;min-height:32px;padding:4px 5px;border:1px solid var(--border);border-radius:7px;background:var(--background);font-size:12px!important}
+html body .p6-texto-comparativo .p6-evolucao-toolbar{display:flex;flex:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:0 4px 7px;border-bottom:1px solid var(--border);font-size:9.6px!important;line-height:1.25!important}
+html body .p6-texto-comparativo .p6-evolucao-controles{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+html body .p6-texto-comparativo .p6-evolucao-toolbar :is(input,button,select,p,span){font-size:9.6px!important;line-height:1.25!important;font-style:normal!important}
+html body .p6-texto-comparativo .p6-evolucao-toolbar :is(input,button,select){box-sizing:border-box;height:30px!important;min-height:30px!important;border:1px solid var(--border);border-radius:7px;padding:3px 7px!important;background:var(--background);color:var(--foreground)}
+html body .p6-texto-comparativo .p6-autosave-status,html body .p6-texto-comparativo .p6-comparativo-autor{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--muted-foreground)}
+@layer p6-interface{
+ html body .p6-evolucao-completa-resumo [data-p6-digitacao-evolucao],html body .p6-texto-comparativo [data-p6-fonte-comparativa]{color:#000!important;-webkit-text-fill-color:#000!important}
+ /* Só as molduras externas dos editores do bundle são retiradas. */
+ html body [data-p6-editor-bundle="true"],html body [data-p6-editor-bundle="true"]>.p6-editor-card-painel,html body [data-p6-editor-bundle="true"] .p6-bundle[data-p6-bundle-editor="true"],html body [data-p6-editor-bundle="true"] .p6-bundle[data-p6-bundle-editor="true"]>.p6-grupo-subtopicos{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0!important}
+}
+@media(min-width:768px){
+ html body .p6-resumo-workspace{--p6-footer-acoes-altura:40px;--p6-footer-leitos-altura:44px;--p6-footer-gap:8px}
+ html body .p6-resumo-popup .p6-resumo-workspace .p6-navegacao-resumos[data-p6-pareada="true"]{gap:var(--p6-footer-gap)!important;padding-bottom:4px!important}
+ html body .p6-resumo-popup .p6-resumo-workspace .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-acoes>button{height:var(--p6-footer-acoes-altura)!important;min-height:var(--p6-footer-acoes-altura)!important}
+ html body .p6-resumo-popup .p6-resumo-workspace .p6-navegacao-resumos[data-p6-pareada="true"] .p6-resumos-leitos>button{height:var(--p6-footer-leitos-altura)!important;min-height:var(--p6-footer-leitos-altura)!important}
+}
+
+html body .p6-texto-comparativo>textarea[data-p6-fonte-comparativa]{font-size:9.6px!important}

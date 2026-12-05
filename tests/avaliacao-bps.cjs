@@ -13,3 +13,12 @@ itens.face='4';assert.equal(novo.avaliacoesBpsP6[0].itens.face,'2')
 assert.ok(previasBundleUti({...novo,escalaNeuroP6:'glasgow',sedoSim:false},'2026-12-01:Noturno')['bundle-dor'].includes('BPS 9'),'dor independente da aplicação da meta RASS')
 assert.equal(orientacaoRass('','-1'),'');assert.match(orientacaoRass('-4','-1'),/abaixo/);assert.match(orientacaoRass('1','-1'),/acima/)
 console.log('OK: 64 somas BPS, sem defaults, confirmação explícita, suporte/idade, histórico, idempotência e RASS.')
+
+
+const React=require('react'),{renderToStaticMarkup}=require('react-dom/server'),{AvaliacaoBps}=load('components/uti/avaliacao-bps.tsx')
+const html=dados=>renderToStaticMarkup(React.createElement(AvaliacaoBps,{s:dados,update:()=>{},numero:1,setor:'UTI'}))
+assert.ok(html(novo).includes('DOR · BPS'))
+for(const suporte of [{o2Sim:false,o2Interface:'iot'},{o2Sim:true,o2Interface:'Cateter Nasal'},{o2Sim:true,o2Interface:'tqt',vmAcoplado:false}])assert.equal(html({...novo,...suporte}),'','BPS oculto sem ventilação mecânica')
+assert.ok(html({...novo,o2Interface:'tqt',vmAcoplado:true}).includes('DOR · BPS'))
+assert.equal(novo.bps,'9','ocultar o card preserva o registro')
+console.log('OK: BPS visível com IOT/TQT ventilada e oculto sem VM, preservando o registro.')

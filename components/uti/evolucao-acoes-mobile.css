@@ -1,16 +1,15 @@
-/* Um seletor para ferramentas; salvamento permanece visível e separado. */
-html body .p6-evolucao-completa-resumo > .p6-evolucao-acoes{display:flex;flex:none;flex-direction:column;gap:8px;width:100%;min-width:0;margin-top:2px}
+/* O título acompanha a linha de navegação; o seletor acompanha os leitos. */
+html body .p6-evolucao-completa-resumo > .p6-evolucao-acoes{display:flex;flex:none;flex-direction:column;gap:var(--p6-footer-gap,8px);width:100%;min-width:0;margin-top:auto;order:10}
+html body .p6-evolucao-completa-resumo .p6-evolucao-acoes-titulo{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;min-height:var(--p6-footer-acoes-altura,40px);font-size:12px;font-weight:600}
 html body .p6-evolucao-completa-resumo .p6-evolucao-selecao{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;min-width:0}
-html body .p6-evolucao-completa-resumo .p6-evolucao-selecao>label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px!important;line-height:1.3;font-weight:600}
-html body .p6-evolucao-completa-resumo .p6-evolucao-selecao select{box-sizing:border-box;width:100%;min-width:0;height:40px!important;min-height:40px!important;padding:6px 10px!important;border:1px solid #3b82f6!important;border-radius:6px!important;background:#fff!important;color:#172554!important;font-family:inherit;font-size:12px!important;font-weight:400;line-height:1.3!important}
-html body .p6-evolucao-completa-resumo .p6-evolucao-acoes button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-width:0;height:40px!important;min-height:40px!important;margin:0;padding:6px 12px!important;border:1px solid var(--border);border-radius:6px!important;background:var(--background);color:var(--foreground);font-family:inherit;font-size:12px!important;font-weight:600;line-height:1.3!important;touch-action:manipulation}
+html body .p6-evolucao-completa-resumo .p6-evolucao-selecao>label{display:block;min-width:0;font-size:12px!important;line-height:1.3;font-weight:600}
+html body .p6-evolucao-completa-resumo .p6-evolucao-selecao select{box-sizing:border-box;width:100%;min-width:0;height:var(--p6-footer-leitos-altura,44px)!important;min-height:var(--p6-footer-leitos-altura,44px)!important;padding:6px 10px!important;border:1px solid #3b82f6!important;border-radius:6px!important;background:#fff!important;color:#172554!important;font-family:inherit;font-size:12px!important;font-weight:400;line-height:1.3!important}
+html body .p6-evolucao-completa-resumo .p6-evolucao-acoes button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-width:0;height:var(--p6-footer-leitos-altura,44px)!important;min-height:var(--p6-footer-leitos-altura,44px)!important;margin:0;padding:6px 12px!important;border:1px solid var(--border);border-radius:6px!important;background:var(--background);color:var(--foreground);font-family:inherit;font-size:12px!important;font-weight:600;line-height:1.3!important;touch-action:manipulation}
 html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-confirmar{border-color:#3b82f6;color:#1d4ed8}
-html body .p6-evolucao-completa-resumo .p6-evolucao-salvamento{display:flex;gap:8px;min-width:0}
-html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-salvar{flex:1;border-color:var(--primary);background:var(--primary);color:var(--primary-foreground)}
 html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-voltar{display:none}
 html body .p6-evolucao-completa-resumo .p6-evolucao-acoes :is(button,select):disabled{opacity:.5;cursor:default}
 html body .p6-evolucao-completa-resumo .p6-evolucao-acoes :is(button,select):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 @media(max-width:767px){
- html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-voltar{display:flex;flex:1}
+ html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-voltar{display:flex;height:var(--p6-footer-acoes-altura,40px)!important;min-height:var(--p6-footer-acoes-altura,40px)!important}
  html body .p6-evolucao-completa-resumo > .p6-evolucao-acoes[data-p6-oculto-teclado="true"]{display:none!important}
 }
