@@ -459,8 +459,18 @@ export const FICHAS_SINAN_P6: FichaSinanP6[]=[
     "fonte": "https://www.cevs.rs.gov.br/upload/arquivos/201707/27084147-ficha-de-notificacao-leptospirose-sinan.pdf"
   },
   {
+    "id": "sivep-malaria",
+    "nome": "Malária — Sivep-Malária (Pará e região amazônica)",
+    "modelo": "sivep-malaria",
+    "aliases": "malaria sivep belém pará amazonia",
+    "tipo": "especifica",
+    "nota": "Para notificação no Pará e nos demais estados da região amazônica. Gerar o PDF não registra o caso no Sivep-Malária.",
+    "fonte": "https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/svsa/malaria/vigilancia-epidemiologica-da-malaria/ficha-de-notificacao-sivep-malaria-v03-08-2020.pdf/view"
+  },
+  {
     "id": "sinan-36",
-    "nome": "Malária",
+    "nome": "Malária — SINAN (região extra-amazônica)",
+    "nota": "Para a região extra-amazônica. No Pará, use a ficha do Sivep-Malária.",
     "modelo": "sinan-36",
     "aliases": "",
     "tipo": "especifica",
@@ -752,4 +762,3 @@ export function buscarFichasSinanP6(termo:string){
  const tokens=normalizarBuscaDocumentoP6(termo).split(/\s+/).filter(Boolean)
  return FICHAS_SINAN_P6.filter(f=>tokens.every(t=>normalizarBuscaDocumentoP6(f.nome+' '+f.aliases+' sinan notificação ficha').includes(t)))
 }
-

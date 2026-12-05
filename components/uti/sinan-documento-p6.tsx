@@ -1,6 +1,7 @@
 'use client'
 import {Fragment,useEffect,useRef,useState} from 'react'
 import modelos from '@/lib/sinan-modelos-p6.json'
+import modeloSivepMalaria from '@/lib/sivep-malaria-modelo-p6.json'
 import {FICHAS_SINAN_P6} from '@/lib/catalogo-sinan-p6'
 import {chavePacienteSinanP6,dadosSinanP6,celulasCampoSinanP6,editarCelulaSinanP6,valorCampoSinanP6,type CampoSinanP6,type ModeloSinanP6,type RascunhoSinanP6} from '@/lib/sinan-p6'
 import {preencherSinanPdfP6} from '@/lib/sinan-pdf-p6'
@@ -15,7 +16,7 @@ function CampoNaFichaSinanP6({campo:f,valor,pagina,onChange,onBlur,onSelect}:{ca
  return <Fragment>{cells.map((c,i)=><input key={i} data-sinan-celula={f.id+':'+i} aria-label={f.label+' na imagem — dígito '+(i+1)+' de '+cells.length} title={f.label+' — quadrinho '+(i+1)} inputMode={f.numeric?'numeric':'text'} value={texto[i]==='_'?'':texto[i]||''} onClick={e=>{e.stopPropagation();onSelect();e.currentTarget.select()}} onChange={e=>{const entrada=valorCampoSinanP6(f,e.target.value);onChange(editarCelulaSinanP6(f,valor,i,entrada));if(entrada)focar(Math.min(cells.length-1,i+entrada.length))}} onPaste={e=>{e.preventDefault();const entrada=valorCampoSinanP6(f,e.clipboardData.getData('text'));onChange(editarCelulaSinanP6(f,valor,i,entrada));focar(Math.min(cells.length-1,i+entrada.length))}} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();focar(Math.max(0,Math.min(cells.length-1,i+(e.key==='ArrowRight'?1:-1))))}else if(e.key==='Backspace'&&!e.currentTarget.value&&i>0){e.preventDefault();onChange(editarCelulaSinanP6(f,valor,i-1,''));focar(i-1)}}} onBlur={onBlur} className="absolute min-w-0 text-black" ref={el=>{refs.current[i]=el;aplicar(el,c,true)}}/> )}</Fragment>
 }
 export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,fichaPersonalizada,modeloPersonalizado,dadosAutomaticos}:Props){
- const ficha=fichaPersonalizada?{id,modelo:id,...fichaPersonalizada}:FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=modeloPersonalizado||(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo],chave=chavePacienteSinanP6(s)
+ const ficha=fichaPersonalizada?{id,modelo:id,...fichaPersonalizada}:FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=modeloPersonalizado||(ficha.modelo==='sivep-malaria'?modeloSivepMalaria:(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo]),chave=chavePacienteSinanP6(s)
  const automaticos:Record<string,string>={...dadosSinanP6(s,hoje,hospital),agravo:ficha.id.startsWith('sinan-extra-')?ficha.nome:'',...dadosAutomaticos}
  const inicial=s.sinanP6?.[id]?.pacienteChave===chave?s.sinanP6[id]:{pacienteChave:chave,valores:{},extras:[]}
  const [rascunho,setRascunho]=useState<RascunhoSinanP6>(inicial),[pagina,setPagina]=useState(0),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false),[adicionando,setAdicionando]=useState(false),[selecionado,setSelecionado]=useState('')
@@ -47,7 +48,7 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,
  return <section className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
   <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="text-base font-bold">{ficha.nome}</h3><a className="text-xs underline" href={ficha.fonte} target="_blank" rel="noreferrer">Fonte oficial do modelo</a></div>
   {ficha.nota&&<p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">{ficha.nota}</p>}
-  <p className="text-sm text-muted-foreground">Dados disponíveis no prontuário já vêm preenchidos. Confira identificação, unidade e datas. Campos clínicos sem registro ficam em branco. {!fichaPersonalizada&&'Gerar a ficha não envia uma notificação ao SINAN.'}</p>
+  <p className="text-sm text-muted-foreground">Dados disponíveis no prontuário já vêm preenchidos. Confira identificação, unidade e datas. Campos clínicos sem registro ficam em branco. {!fichaPersonalizada&&'Gerar a ficha não envia a notificação ao sistema de vigilância.'}</p>
   <label className="flex items-center gap-2 text-sm font-semibold">Página do documento<select aria-label="Página dos campos" className="rounded border bg-background p-2" value={pagina} onChange={e=>{setPagina(Number(e.target.value));setSelecionado('')}}>{modelo.pages.map((_,i)=><option key={i} value={i}>{i+1} de {modelo.pages.length}</option>)}</select></label>
   <details open className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher os campos</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
    {Array.from(new Map(campos.filter(f=>f.page===pagina).map(f=>[f.key,f])).values()).map(f=><label className={'min-w-0 text-sm font-semibold '+(['nome','mae','unidade','endereco'].includes(f.key)?'sm:col-span-2':'')} key={f.key}>{f.label}<input className={input} inputMode={f.numeric?'numeric':'text'} value={(valores[f.key]||'').replace(/_/g,' ')} onChange={e=>alterar(f.key,e.target.value)} onBlur={()=>persistirRef.current()} placeholder="Preencher se disponível"/></label>)}
