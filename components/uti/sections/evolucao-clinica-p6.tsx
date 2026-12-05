@@ -77,7 +77,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   const abrirSubtopico=(event:Event)=>{
    const detalhe=(event as CustomEvent<{numero:number;aba:'hda'|'exame'|'evolucao'|'documentos'}>).detail
    if(detalhe?.numero!==numero||!detalhe.aba)return
-   if(detalhe.aba==='hda'){setAba('hda');setHdaAberta(true)}else setAba(detalhe.aba)
+   if(detalhe.aba==='hda'){const card=document.getElementById('leito-'+numero+'-topico-hda') as HTMLDetailsElement|null;if(card){card.open=true;card.scrollIntoView({block:'start',behavior:'smooth'})}}else setAba(detalhe.aba)
   }
   window.addEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
   return()=>window.removeEventListener('uti:abrir-prontuario-subtopico',abrirSubtopico)
@@ -306,6 +306,7 @@ export function EvolucaoClinicaP6({s,update,confirmarSalvamento,hoje:hojePlantao
   {aviso&&<p role={erroSave?"alert":"status"} className={"rounded-md border p-2 text-sm font-bold "+(erroSave?"border-red-600 bg-red-50 text-red-800":"border-emerald-600/40 bg-emerald-50 text-emerald-900")}>{aviso}</p>}
  </div>
 }
+
 
 
 
