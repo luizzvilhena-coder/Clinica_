@@ -45,6 +45,7 @@ function normalizarEvolucaoColada(valor:string){
 
 // Preserve the template order, the shared chart fields and active manual revisions.
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
+ opcoes={incluirBundle:premium,...opcoes}
  let narrativa=narrativaEvolucaoP6(texto)
  if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data)
  const configuracao=opcoes.topicosExcluidos??configuracaoEvolucaoDoLeitoP6(s,setor)
@@ -61,6 +62,7 @@ export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,t
 
 export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao,onCompararAdmissao,comparandoAdmissao=false}:Props){
  const premium=usePremium()
+ const gerarTextoAtual=(dados:LeitoState,data:string,setorAtual:string,narrativa:string,gerarNarrativa:boolean,opcoes:OpcoesEvolucaoTexto={})=>gerarTextoEvolucaoResumo(dados,data,setorAtual,narrativa,gerarNarrativa,{...opcoes,incluirBundle:premium})
  const [metasPrompt,setMetasPrompt]=useState<{texto:string;identidade:string}|null>(null),[metasSugeridas,setMetasSugeridas]=useState<{texto:string;id?:string;selecionada:boolean}[]>([]),[origemMetas,setOrigemMetas]=useState(''),[bilheteMetas,setBilheteMetas]=useState(''),[metasOcupado,setMetasOcupado]=useState(false),[erroMetas,setErroMetas]=useState('')
  const requisicaoMetas=useRef<AbortController|null>(null),metaIdentidade=useRef('')
  const permitirExcel=permitirExportar
@@ -89,7 +91,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const [gruposConfigAbertos,setGruposConfigAbertos]=useState<string[]>([])
  const alternarGrupoConfig=(id:string)=>setGruposConfigAbertos(ant=>ant.includes(id)?ant.filter(x=>x!==id):[...ant,id])
  useEffect(()=>{setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor));const atualizar=(ev:Event)=>{const d=(ev as CustomEvent<{setor:string;excluidos:string[]}>).detail;if(d?.setor===setor)setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor))};window.addEventListener('uti:configuracao-evolucao',atualizar);return()=>window.removeEventListener('uti:configuracao-evolucao',atualizar)},[setor,s.configuracaoEvolucaoP6])
- const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,excluidos,chaveBundle])
+ const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,excluidos,chaveBundle,premium])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
@@ -113,7 +115,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
  const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
- const bundleAutomatico=useMemo(()=>linhasBundleEvolucaoP6(s,plantaoAtual().data,setor,chaveBundle),[s,setor,chaveBundle])
+ const bundleAutomatico=useMemo(()=>premium?linhasBundleEvolucaoP6(s,plantaoAtual().data,setor,chaveBundle):[],[s,setor,chaveBundle,premium])
  const bundleAtual=useRef(bundleAutomatico);bundleAtual.current=bundleAutomatico
  const textoAtual=useRef(origem)
  const valorInicial=useRef(origem)
@@ -458,7 +460,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
      atendido=true
      if(metaIdentidade.current!==metasPrompt.identidade)return
      if(!ok){setMetasOcupado(false);setErroMetas('Não foi possível confirmar o salvamento das metas no banco. Revise o card.');return}
-     const plantao=plantaoAtual(),atual=dadosRecentes(),gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(atual,plantao.data,setor,narrativaEvolucaoP6(textoAtual.current),false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor).filter(id=>id!=='METAS')}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+     const plantao=plantaoAtual(),atual=dadosRecentes(),gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaEvolucaoP6(textoAtual.current),false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor).filter(id=>id!=='METAS')}),atual,plantao.data,setor,numero,plantao.turno,hospital)
      aplicarTexto(gerado)
      void navigator.clipboard?.writeText(gerado).catch(()=>{})
      const ids=escolhidas.flatMap(m=>m.id?[m.id]:[])
@@ -492,7 +494,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    prepararSubstituicao()
    const plantao=plantaoAtual(),atual=dadosRecentes()
    const narrativaNova=premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data):''
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
    aplicarTexto(gerado)
    // A nova evolução lê os cards e inicia o corpo narrativo em branco.
    aguardandoEspelho.current=narrativaEvolucaoP6(gerado)
@@ -505,7 +507,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(narrativaEvolucaoP6(textoAtual.current).replace(/[-•*\s]/g,'')&&!window.confirm('Substituir o texto do tópico Evolução pela evolução do dia?'))return
    concluirEdicao()
    const data=plantaoAtual().data,atual=dadosRecentes()
-   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoEvolucaoResumo(atual,data,setor,'',true)):evolutionText(atual,data)
+   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoAtual(atual,data,setor,'',true)):evolutionText(atual,data)
    const anterior=textoAtual.current,gerado=substituirNarrativaEvolucaoP6(anterior,narrativa)
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null
@@ -534,7 +536,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(!recebido)resolve(false)
  })
  const voltar=()=>{flush();onVoltar?.()}
- const abrirPdf=()=>{flush();const plantao=plantaoAtual(),atual=dadosRecentes() as Dados;const narrativa=atual.evolucaoRascunhoP6??origemNarrativa;const conteudo=gerarTextoEvolucaoResumo(atual,plantao.data,setor,narrativa,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)});setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,atual,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
+ const abrirPdf=()=>{flush();const plantao=plantaoAtual(),atual=dadosRecentes() as Dados;const narrativa=atual.evolucaoRascunhoP6??origemNarrativa;const conteudo=gerarTextoAtual(atual,plantao.data,setor,narrativa,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)});setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,atual,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
    if(pdfCarregando)return
    setPdfCarregando(true)

@@ -77,7 +77,7 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
     if(s.bps)detalhes.push('BPS '+s.bps)
     if(!dorSedacaoNaoAplicavel(s)){
      if(s.rass)detalhes.push('RASS '+s.rass)
-     if(x.rassMeta)detalhes.push('meta de RASS '+x.rassMeta)
+     if(s.rass?.trim()&&x.rassMeta)detalhes.push('meta de RASS '+x.rassMeta)
     }
     if(s.sedoSim){const sedativos=SEDATIVOS.filter(v=>s.sedo?.[v.k]?.on).map(v=>v.n+(s.sedo[v.k].vazao?' '+s.sedo[v.k].vazao+' mL/h':''));if(sedativos.length)detalhes.push('em uso de '+sedativos.join('; '))}
     add(conduta+(motivo?' por '+motivo:'')+(detalhes.length?'; '+detalhes.join('; '):''))
@@ -140,6 +140,7 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
     if(partes.length)add(partes.join(', '))
    }
   }else if(sec.id==='21'){
+   if(x.culturasAtb)add('Culturas '+x.culturasAtb.toLocaleLowerCase('pt-BR'))
    for(const [i,a] of (s.atbSim?s.atbs||[]:[]).entries()){
     const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];if(!r)continue
     const partes:string[]=[]
@@ -149,7 +150,7 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
     const renal=r.renal==='Realizo ajuste renal'?'com ajuste renal realizado':r.renal==='Programo ajuste renal'?'com ajuste renal programado':['Mantenho dose após revisão renal','Sem ajuste'].includes(r.renal)?'sem ajuste renal':r.renal==='Não aplicável'?'ajuste renal não aplicável':r.renal&&r.renal!=='Pendente'&&r.renal!=='Revisado'?'ajuste renal: '+r.renal:''
     if(renal)principal+=', '+renal
     partes.push(principal)
-    if(r.culturas)partes.push('Culturas '+(r.culturas==='Aguardar'?'pendentes':r.culturas.toLocaleLowerCase('pt-BR')))
+    if(r.culturas&&r.culturas!==x.culturasAtb)partes.push('Culturas '+(r.culturas==='Aguardar'?'pendentes':r.culturas.toLocaleLowerCase('pt-BR')))
     if(r.duracao)partes.push('Duração planejada: '+r.duracao+(/^\d+(?:[.,]\d+)?$/.test(r.duracao)?' dias':''))
     add(partes.join('; '))
    }

@@ -110,11 +110,12 @@ const BUSCA_PRIORITARIOS_P6 = ['8','7','21','12','14','1'] as const
 
 const normalizarBuscaP6 = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, ' ').trim()
 
-function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,escala,focarCampo,onClose,onLeito,onAbrir}:{
+function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,premium=false,escala,focarCampo,onClose,onLeito,onAbrir}:{
   leitoAtivo:number|null
   leitoSelecionado:number|null
   estadosLeitos:Record<number,LeitoState>
   setor:string
+  premium?:boolean
   escala:number
   focarCampo:boolean
   onClose:()=>void
@@ -135,8 +136,8 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
     const gasometria=gasometriaPesquisa?BUSCA_TOPICOS_P6.find(item=>item.id==='gasometria'):undefined
     const primeiros=gasometria?[gasometria,...prioritarios]:prioritarios
-    const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>(!item.label.startsWith('Bundle de UTI')||usaBundleUti(setor))&&!primeiros.some(primeiro=>primeiro.id===item.id))]
-      .filter(item=>(!item.label.startsWith('Bundle de UTI')||usaBundleUti(setor))&&permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
+    const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&&!primeiros.some(primeiro=>primeiro.id===item.id))]
+      .filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&&permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
     return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
   })()
   const listaPesquisaRef=useRef<HTMLDivElement>(null)
@@ -345,7 +346,7 @@ function evolucaoResumoSemProfilaxias(dados:LeitoState|undefined):LeitoState|und
 export function Painel({ setor }: { setor: string }) {
   usePadraoSubcards()
   const premium=usePremium()
-  const bundleDisponivel=usaBundleUti(setor)
+  const bundleDisponivel=premium&&usaBundleUti(setor)
   const carrosselRef = useRef<HTMLElement | null>(null)
   const rolagemTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [geracao, setGeracao] = useState(0)
@@ -1758,7 +1759,7 @@ export function Painel({ setor }: { setor: string }) {
         <span data-p6-ajuda-navegacao className="hidden lg:block fixed bottom-[78px] right-4 z-30 rounded bg-card/95 px-3 py-1 text-[11px] text-muted-foreground shadow">Alt + número: ir ao leito · ↑/↓ e Tab: navegar · Enter: abrir · ←/→: trocar leito · Esc: voltar</span>
         {pesquisaTopicoAberta&&<button type="button" aria-label="Fechar pesquisa ao tocar fora" onClick={fecharPesquisa} className="fixed inset-0 z-[9997] cursor-default bg-black/40"/>}
         {pesquisaTopicoAberta&&<AtalhoErrorBoundary nome="Pesquisa" onClose={fecharPesquisa}>
-          <PesquisaTopicosPainel leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}
+          <PesquisaTopicosPainel premium={premium} leitoAtivo={leitoAtivo} leitoSelecionado={leitoSelecionado} estadosLeitos={estadosLeitos} setor={setor} escala={escala}
             focarCampo={pesquisaPeloTeclado.current} onClose={fecharPesquisa} onLeito={n=>{setLeitoAtivo(n);setLeitoSelecionado(n)}}
             onAbrir={(id,subtopico)=>{setPesquisaTopicoAberta(false);abrirTopicoLateral(id,subtopico)}}/>
         </AtalhoErrorBoundary>}

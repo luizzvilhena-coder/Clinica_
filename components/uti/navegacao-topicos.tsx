@@ -14,6 +14,7 @@ type Item = Topico | Grupo
 const topico = (id: string, nome: string, Icone: LucideIcon): Topico => ({ id, nome, Icone })
 
 export function topicosLaterais(setor: string, temPrescricao: boolean, premium = false): Item[] {
+  const bundleAtivo=premium&&usaBundleUti(setor)
   const gasometria = topico('gasometria', 'Gasometria', Activity)
   const culturas = topico('culturas', 'Culturas', FlaskConical)
   return [
@@ -38,14 +39,14 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
     },
     ...(setor === 'Pediatria' ? [topico('pediatria', 'Avaliação pediátrica', Activity)] : []),
     topico('7', 'Controles e Sinais vitais', Activity),
-    ...(temPrescricao&&usaBundleUti(setor)?[topico('10','Prescrição',Pill)]:[]),
-    ...(!usaBundleUti(setor)?[
+    ...(temPrescricao&&bundleAtivo?[topico('10','Prescrição',Pill)]:[]),
+    ...(!bundleAtivo?[
       topico('6','Dieta e Hidratação',Droplets),
       topico('9','Profilaxias',ShieldPlus),
       topico('21','Antibióticos',ShieldCheck),
     ]:[]),
     topico('11', TITULO_ESPECIALISTAS_P6, Stethoscope),
-    ...(temPrescricao&&!usaBundleUti(setor) ? [topico('10', 'Prescrição', Pill)] : []),
+    ...(temPrescricao&&!bundleAtivo ? [topico('10', 'Prescrição', Pill)] : []),
     {
       ...topico('plano', 'Plano do plantão', ClipboardCheck),
       filhos: [

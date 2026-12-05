@@ -15,7 +15,7 @@ import {montarSecoesEvolucaoPediatrica} from '@/lib/evolucao-pediatrica'
 import {filtrarSecoesEvolucaoP6,preencherAusenciasEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
-export type OpcoesEvolucaoTexto={chaveBundle?:string;todosLabs?:boolean;incluirAtbs?:boolean;topicosExcluidos?:string[]}
+export type OpcoesEvolucaoTexto={incluirBundle?:boolean;chaveBundle?:string;todosLabs?:boolean;incluirAtbs?:boolean;topicosExcluidos?:string[]}
 export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucaoAtual?:string,opcoes:OpcoesEvolucaoTexto={}):Sec[]{
  const x=s as Extra
  const ultima=x.evolucoesEstruturadasP6?.at(-1)
@@ -202,7 +202,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PENDÊNCIAS:',...pendenciasUnicas.map(item=>item.nome),...(s.pendOutrasTexto||'').split(/\r?\n/).filter(Boolean))
  add('METAS:',...new Map([...(s.metas||[]),...(s.metasHistoricoP6||[]).map(m=>m.descricao)].filter(Boolean).map(t=>[norm(t),t])).values())
  add('CONDUTA:',...(s.condutas||[]))
- const bundle=linhasBundleEvolucaoP6(s,hoje,_setor,opcoes.chaveBundle)
+ const bundle=opcoes.incluirBundle===false?[]:linhasBundleEvolucaoP6(s,hoje,_setor,opcoes.chaveBundle)
  if(bundle.length)add('BUNDLE DE UTI:',...bundle)
 
  return _setor==='Pediatria'?montarSecoesEvolucaoPediatrica(s,hoje,filtrarSecoesEvolucaoP6(secoes,opcoes.topicosExcluidos),prescricaoVisualAtual(s).map(item=>item.texto),opcoes.todosLabs,opcoes.topicosExcluidos):preencherAusenciasEvolucaoP6(secoes,_setor)
