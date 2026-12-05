@@ -19,6 +19,13 @@ export function criarSolicitacaoMedicaP6(dados:Omit<SolicitacaoMedicaP6,'id'|'ch
 // Compatibilidade: solicitações antigas usam seu ID persistido para uma chave única e estável.
 export function chaveSolicitacaoMedicaP6(r:SolicitacaoMedicaP6){return r.chave||r.id.replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,20)}
 export const normalizarBuscaExameP6=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()
+/** Catálogos oficiais em caixa alta seguem a mesma leitura dos nomes locais. */
+export function nomeExameExibicaoP6(nome:string){
+ if(nome!==nome.toLocaleUpperCase('pt-BR'))return nome
+ const siglas:Record<string,string>={hiv:'HIV',dna:'DNA',rna:'RNA',pcr:'PCR',rt:'RT',tc:'TC',rm:'RM',usg:'USG',ecg:'ECG',eeg:'EEG',tsh:'TSH',t4:'T4',t3:'T3',psa:'PSA',inr:'INR',tp:'TP',ttpa:'TTPa',abo:'ABO',rh:'Rh',igg:'IgG',igm:'IgM',iga:'IgA',hbsag:'HBsAg',hbs:'HBs',hbc:'HBc',hcv:'HCV',hbv:'HBV',vdrl:'VDRL',lf:'LF',lam:'LAM',baar:'BAAR',sars:'SARS',cov:'CoV',cmv:'CMV',ldh:'LDH',dhl:'DHL',ck:'CK',mb:'MB',bnp:'BNP',nt:'NT',b12:'B12',cd4:'CD4',cd8:'CD8',g6pd:'G6PD',fan:'FAN',anca:'ANCA'}
+ const s=nome.toLocaleLowerCase('pt-BR').replace(/\b[a-z]+\d*\b/g,p=>siglas[p]||p)
+ return s.charAt(0).toLocaleUpperCase('pt-BR')+s.slice(1)
+}
 export function grupoSigtapP6(codigo:string,nome:string):[string,string]{
  const n=normalizarBuscaExameP6(nome)
  if(/gasometr/.test(n))return ['Laboratoriais','Gasometria']

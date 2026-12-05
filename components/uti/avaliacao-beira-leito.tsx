@@ -37,21 +37,19 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
 }){
   const posicao={2:50,3:60,4:70,5:80}[id]
   const idDetalhes=`leito-${numero}-topico-${id}`
-  return <article className="w-full min-w-0 self-start rounded-lg border border-border bg-background p-3">
-    <div className="mb-1 flex items-center gap-2 text-sm font-extrabold text-primary">
-      <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center">{icone}</span>
-      <strong className="min-w-0 flex-1">{titulo}</strong>
-    </div>
-    <div className="p6-suporte-previa min-h-8 break-words pl-9 text-xs">{previa}</div>
-    {rapido&&<div className={(id===3||id===4)?'mt-1 grid grid-cols-2 gap-1':'mt-1 space-y-1'}>{rapido}</div>}
-    <details id={idDetalhes} data-topico-leito="true" data-mobile-grupo="suporte"
-      data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{if(e.currentTarget.open)onAbrir?.()}}
-      style={{'--posicao-topico':posicao} as CSSProperties}
-      className="min-w-0">
-      <summary className="cursor-pointer">Detalhes de {titulo}</summary>
-      <div className="mt-2 min-w-0 border-t border-border p-1 pt-2">{children}</div>
-    </details>
-  </article>
+  return <details id={idDetalhes} data-topico-leito="true" data-mobile-grupo="suporte"
+    data-posicao-topico={posicao} data-faixa-topico="true" onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)onAbrir?.()}}
+    style={{'--posicao-topico':posicao} as CSSProperties}
+    className="p6-suporte-expansivel w-full min-w-0 self-start rounded-lg border border-border bg-background">
+    <summary className="cursor-pointer">
+      <span className="flex items-center gap-2 text-sm font-extrabold text-primary">
+        <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center">{icone}</span>
+        <strong className="min-w-0 flex-1">{titulo}</strong>
+      </span>
+      <span className="p6-suporte-previa block break-words pl-9 text-xs">{previa}</span>
+    </summary>
+    <div className="p6-suporte-formulario min-w-0">{children}</div>
+  </details>
 }
 
 export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pediatria=false,onAbrir,...resto}:Props){
@@ -108,3 +106,4 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
     </div>
   </div>
 }
+

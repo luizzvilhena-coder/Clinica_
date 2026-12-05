@@ -39,7 +39,7 @@ export function HemopaRev3Documento({s,numero,hoje,profissional,hospital,update,
  {HEMOPA_MARCAS.filter(m=>m.grupo===grupo).map(m=><label key={m.key} className="flex min-w-0 items-start gap-2 text-sm"><input type="checkbox" checked={campos[m.key]==='sim'} onChange={e=>marcar(m.key,e.target.checked)}/>{m.label}</label>)}
  </div></details>)}
  <div className="flex flex-wrap items-center gap-2"><b>Pré-visualização editável</b>{[0,1].map(p=><button key={p} type="button" aria-pressed={pagina===p} onClick={()=>setPagina(p)} className={'rounded border px-3 py-2 '+(pagina===p?'bg-primary text-primary-foreground':'')}>Página {p+1}</button>)}<div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
- <div ref={viewport} className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
+ <div ref={viewport} className="mx-auto w-full max-w-[760px] max-h-[80vh] overflow-auto rounded border bg-muted p-2">
  <div className="relative bg-white text-black" style={{width:HEMOPA_W*escala,height:HEMOPA_H*escala}}>
  <svg aria-hidden="true" viewBox={'0 0 '+HEMOPA_W+' '+HEMOPA_H} className="pointer-events-none absolute inset-0 size-full" xmlns="http://www.w3.org/2000/svg">
  <image href={HEMOPA_LOGO} x={113.9} y={12.25} width={321.7} height={62.25} preserveAspectRatio="none"/>
@@ -53,3 +53,4 @@ export function HemopaRev3Documento({s,numero,hoje,profissional,hospital,update,
  {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
 }
+

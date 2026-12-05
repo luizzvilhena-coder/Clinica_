@@ -3,7 +3,6 @@ import {PendenciaTexto} from '../pendencia-texto'
 import {rotaSetor} from '@/lib/setores-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
-import {ImportarRegistrosP6} from './importar-registros-p6'
 import { useState,useEffect,useRef } from 'react'
 import {FotosEspecialistaP6,enviarFotosEspecialistaP6,type FotoEspecialistaP6,type FotoPendenteP6} from '../fotos-especialista'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
@@ -84,7 +83,6 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
       </div>}
       <p className="text-[10px] text-muted-foreground">Registre aqui avaliações e interconsultas realizadas. Use Pendências para solicitações que aguardam avaliação.</p>
     </div>
-    <ImportarRegistrosP6 modo="especialista" update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje}/>
   </Section>
 }
 
@@ -397,6 +395,7 @@ export function Condutas({s,update,numero=0,setor='UTI'}:SectionProps & {setor?:
  const identidade=identidadeCondutas(numero,setor,s)
  return <Section index={9} title="Condutas"><CondutasEditor identidade={identidade} dados={s} value={s.condutas||[]} onSave={texto=>update(st=>identidadeCondutas(numero,setor,st)===identidade?{...st,condutas:texto===''?[]:texto.split('\n'),condutasAtualizadasEmP6:new Date().toISOString()}:st)}/></Section>
 }
+
 
 
 
