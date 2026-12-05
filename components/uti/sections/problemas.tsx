@@ -65,7 +65,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
   const abrir=(registro:{id:string;especialidade:string;data?:string;conduta?:string;solicitacao?:string;legado?:boolean;fotos?:FotoEspecialistaP6[]})=>{if(salvando)return;limparFotos();setFotos(registro.fotos||[]);setEsp(registro.especialidade);setEdit({id:registro.id,especialidade:registro.especialidade,legado:registro.legado});setRascunho({data:registro.data||'',conduta:registro.conduta||'',solicitacao:registro.solicitacao||''})}
   return <Section index={6} title={TITULO_ESPECIALISTAS_P6}>
     <div ref={editorRef} className="space-y-2 rounded-md border border-border p-2 text-xs">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+      <div className="p6-especialista-adicionar grid grid-cols-[minmax(0,1fr)_auto] gap-3">
         <div className="min-w-0"><input aria-label="Especialidade da avaliação" list={`p6-especialidades-${numero}-${setor}`} placeholder="Selecionar ou escrever a especialidade" className="w-full min-w-0 rounded border bg-background px-2 py-1.5" value={esp} onChange={e=>setEsp(e.target.value)}/><datalist id={`p6-especialidades-${numero}-${setor}`}>{lista.map(e=><option key={e} value={e}/>)}</datalist></div>
         <button type="button" disabled={!esp.trim()} className="rounded bg-primary px-3 py-1.5 text-primary-foreground disabled:opacity-40" onClick={abrirNova}>+ Adicionar</button>
       </div>
@@ -386,7 +386,7 @@ export function Metas({ s, update }: SectionProps) {
         </div>
 <div className="mt-2 flex justify-end"><button type="button" className="rounded border border-destructive/40 px-2 py-1 text-xs text-destructive" onClick={()=>update(st=>({...st,metasHistoricoP6:(st.metasHistoricoP6||[]).filter(x=>x.id!==m.id)}))}>Excluir meta</button></div>
       </article>})}
-      <div className="flex justify-end"><button type="button" className="w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar meta</button></div>
+      <div className="flex justify-end"><button type="button" className="p6-meta-adicionar w-fit rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" onClick={adicionar}>+ Adicionar meta</button></div>
     </div>
   </Section>
 }

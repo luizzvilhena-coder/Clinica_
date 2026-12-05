@@ -379,7 +379,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     {!oficial&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Hospital do cabeçalho — obrigatório<select aria-label="Hospital do cabeçalho" className="rounded-md border bg-background px-2 py-1.5" value={cnes} onChange={e=>setCnes(e.target.value)}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>}
     <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos acima ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
     <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
-    <div className="flex min-w-0 flex-col gap-2">
+    <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="flex min-w-0 flex-col gap-2">
     {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="min-w-0 w-full rounded-md border bg-background p-2">
       <summary className="cursor-pointer text-sm font-semibold">{grupo} · {itens.length} campos</summary>
       {((modelo==='controlados'&&grupo.startsWith('Via '))||(modelo==='sumarioAlta'&&grupo==='Identificação e datas'))&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Selecionar paciente do leito<select className="min-w-0 rounded border bg-background px-2 py-1" value={leitoSelecionado(modelo==='controlados'?Number(grupo.slice(4)):1)||''} onChange={e=>selecionarPaciente(modelo==='controlados'?Number(grupo.slice(4)):1,Number(e.target.value))}><option value="" disabled>Selecione o leito</option>{pacientesDocumentos.map(pac=><option key={pac.leito} value={pac.leito}>Leito {pac.leito} — {pac.nome}</option>)}</select></label>}
@@ -414,8 +414,8 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
         })}
       </div>
     </details>)}
-    </div>
-    <section className="min-w-0 space-y-2" aria-label="Documento original editável">
+    </div></details>
+    <details className="p6-documento-modo"><summary>Preencher na imagem</summary><section className="min-w-0 space-y-2" aria-label="Documento original editável">
       <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
       {(layout.paginas||1)>1&&<div className="flex gap-2" aria-label="Páginas do formulário">{Array.from({length:layout.paginas||1},(_,i)=><button key={i} type="button" className={'rounded-md border px-3 py-1.5 text-sm '+(pagina===i?'bg-primary text-primary-foreground':'')} onClick={()=>setPagina(i)}>Página {i+1}</button>)}</div>}
       {distribuicao.erros.map(erro=><p key={erro} role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-xs text-amber-900">{erro} O texto completo permanece nos campos ao lado.</p>)}
@@ -438,7 +438,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
         </div>
       </div>
       <p className="text-xs text-muted-foreground">Nos controlados, nome, leito e medicação são independentes por via. Revise cada paciente e medicamento antes de imprimir. O PDF baixado continua editável.</p>
-    </section>
+    </section></details>
     </div>
     {modelo!=='sumarioAlta'&&<datalist id={'p6-medicamentos-'+modelo}>{catalogoFormulario.map(nome=><option key={nome} value={nome}/>)}</datalist>}
     <div className="mt-3 flex flex-wrap gap-2">
@@ -451,5 +451,6 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     {mensagem && <p role="status" className="mt-2 text-xs">{mensagem}</p>}
   </div>
 }
+
 
 

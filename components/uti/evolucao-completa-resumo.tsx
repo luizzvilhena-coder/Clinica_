@@ -2,6 +2,7 @@
 import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import {pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
 import {modeloExameFisicoP6,textoExameFisicoP6} from '@/lib/modelo-exame-fisico-p6'
+import {chaveAutorEvolucaoP6,rascunhoDoAutorP6} from '@/lib/evolucao-por-autor-p6'
 import {EscolherTextoComparativoP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {createPortal} from 'react-dom'
 import {useEffect,useMemo,useRef,useState} from 'react'
@@ -75,7 +76,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const registro=s as Dados
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
  const ultimaReferencia=[...salvas,...Object.values(s.evolucoesRecentesP6||{})].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)).at(-1)
- const origemBruta=typeof registro.evolucaoRascunhoP6==='string'?registro.evolucaoRascunhoP6:(salvas.at(-1)?.evolucao||registro.evolucoesClinicasP6?.at(-1)?.texto||'')
+ const chaveAutor=chaveAutorEvolucaoP6(profissional)
+ const origemBruta=rascunhoDoAutorP6(s,profissional,plantaoAtual().data)
  const origemNarrativa=useMemo(()=>narrativaEvolucaoP6(origemBruta),[origemBruta])
  const [excluidos,setExcluidos]=useState<string[]>(()=>exclusoesPadraoEvolucaoP6(setor))
  const [escopoConfig,setEscopoConfig]=useState<'leito'|'todos'>('leito'),[salvandoConfig,setSalvandoConfig]=useState(false),[erroConfig,setErroConfig]=useState('')
@@ -148,7 +150,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const alteracoes=alteracoesTextoEvolucaoP6(base,valor)
    if(!salvar&&!Object.keys(alteracoes).length){naoConfirmados.current.clear();setHaPendentes(false);return true}
    let recebido=false
-   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(ok&&textoAtual.current===valor){try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{};setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')}else if(!ok){try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade,valor)}catch{};setAviso('Salvamento não confirmado. O rascunho foi preservado.')}aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(ok&&textoAtual.current===valor){try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{};setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')}else if(!ok){try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor,valor)}catch{};setAviso('Salvamento não confirmado. O rascunho foi preservado.')}aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
    if(recebido){naoConfirmados.current.clear();setHaPendentes(false)}
    return recebido
  }
@@ -165,7 +167,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    timer.current=null
    if(pendente.current===null)return
    const valor=pendente.current
-   try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade,valor)}catch{}
+   try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor,valor)}catch{}
    pendente.current=null
    if(document.documentElement.dataset.p6ResumoPausado!=='true')setTexto(valor)
    enviarRascunho(valor)
@@ -217,17 +219,17 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   if(salvandoSaida)return
   gravandoSaida.current=true;setSalvandoSaida(true);setAvisoSaida(true);setErroSaida('')
   const valor=textoAtual.current,naoConfirmadosAntes=new Set(naoConfirmados.current)
-  try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade,valor)}catch{}
+  try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor,valor)}catch{}
   if(timer.current!==null)clearTimeout(timer.current)
   timer.current=null;pendente.current=null
-  const recebido=enviar(valor,true,baseEdicao.current,true,ok=>{gravandoSaida.current=false;setSalvandoSaida(false);if(ok){baseEdicao.current=valor;try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{};retomarDestino()}else{for(const k of naoConfirmadosAntes)naoConfirmados.current.add(k);setHaPendentes(true);setErroSaida('O banco ainda não confirmou. Continue editando ou tente salvar novamente.')}})
+  const recebido=enviar(valor,true,baseEdicao.current,true,ok=>{gravandoSaida.current=false;setSalvandoSaida(false);if(ok){baseEdicao.current=valor;try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{};retomarDestino()}else{for(const k of naoConfirmadosAntes)naoConfirmados.current.add(k);setHaPendentes(true);setErroSaida('O banco ainda não confirmou. Continue editando ou tente salvar novamente.')}})
   if(!recebido){gravandoSaida.current=false;setSalvandoSaida(false);setErroSaida('Editor do leito indisponível. O texto foi mantido para tentar novamente.')}
  }
  const descartarPendencias=()=>{
   naoConfirmados.current.clear();setHaPendentes(false);setTituloDesconhecido(null);setCadastroTermo(null)
   if(timer.current!==null)clearTimeout(timer.current)
   timer.current=null;pendente.current=null;aplicarTexto(origem)
-  try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{}
+  try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{}
   retomarDestino()
  }
  useEffect(()=>{
@@ -249,7 +251,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  useEffect(()=>{
   if(somenteLeitura)return
   try{
-   const rascunho=localStorage.getItem('p6-evolucao-nao-confirmada:'+identidade)
+   const rascunho=localStorage.getItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)
    if(!rascunho)return
    const delta=alteracoesTextoEvolucaoP6(origem,rascunho),keys=Object.keys(delta)
    if(!keys.length)return
@@ -468,7 +470,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const recebido=enviar(valor,true,baseEdicao.current,true,ok=>{
      if(!ok)return
      baseEdicao.current=valor
-     try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{}
+     try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{}
    })
    if(!recebido){setSalvando(false);setAviso('Editor do leito indisponível. O texto foi mantido; tente salvar novamente.')}
  }
@@ -478,7 +480,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    timer.current=null;pendente.current=null
    naoConfirmados.current.clear();setHaPendentes(false);confirmadas.current.clear();normalizarAoSair.current=false
    fecharVinculo()
-   try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade)}catch{}
+   try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{}
  }
  const gerarEvolucao=()=>{
    if(somenteLeitura||!confirmarSubstituicao())return
@@ -509,6 +511,12 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    ref.current?.focus()
  }
  const escolherComparativo=(id:string)=>{setEscolhendoComparativo(false);if(onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
+ useEffect(()=>{
+  if(contextoFonte!=='atalho'||somenteLeitura)return
+  const replicar=(evento:Event)=>{const d=(evento as CustomEvent<{numero:number;setor:string;texto:string}>).detail;if(d?.numero!==numero||d.setor!==setor)return;const plantao=plantaoAtual(),valor=atualizarCabecalhoEvolucaoMedicaP6(d.texto,s,plantao.data,setor,numero,plantao.turno,hospital);aplicarTexto(valor,false);editarTexto(valor);setAviso('Evolução replicada para a versão atual. Revise antes de salvar.')}
+  window.addEventListener('uti:replicar-evolucao-atual',replicar)
+  return()=>window.removeEventListener('uti:replicar-evolucao-atual',replicar)
+ },[contextoFonte,somenteLeitura,numero,setor,s,hospital])
  const adicionarComparativo=(conteudo:string,data:string,autor=''):Promise<boolean>=>new Promise(resolve=>{
    const paciente=identidade
    let recebido=false
@@ -615,7 +623,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
   {(escolhendoComparativo||comparativoLocal)&&createPortal(<div data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label="Usar evolução anterior" ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);setComparativoLocal('')}}}>
    <div className={'p6-comparativo-modal'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa} as import('react').CSSProperties}>
-    {comparativoLocal?<TextoComparativoP6 s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
+    {comparativoLocal?<TextoComparativoP6 s={s} onReplicar={somenteLeitura?undefined:(valor=>{const plantao=plantaoAtual(),atualizado=atualizarCabecalhoEvolucaoMedicaP6(valor,s,plantao.data,setor,numero,plantao.turno,hospital);aplicarTexto(atualizado,false);editarTexto(atualizado);setComparativoLocal('');setAviso('Evolução replicada para a versão atual. Revise antes de salvar.')})} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={()=>setComparativoLocal('')}/>:<EscolherTextoComparativoP6 s={s} somenteLeitura={somenteLeitura} onEscolher={escolherComparativo} onAdicionar={adicionarComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
    </div>
   </div>,document.body)}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>

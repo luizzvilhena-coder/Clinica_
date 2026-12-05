@@ -75,7 +75,6 @@ import { BundleUti } from './sections/bundle-uti'
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
-import { ProtocolosMacedo } from './protocolos-macedo'
 import { EscoresDoLeito } from './protocolos-avancados/EscoresDoLeito'
 import {marcarProblemaManejadoP6} from '@/lib/problemas-ativos-p6'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
@@ -104,7 +103,6 @@ const BUSCA_TOPICOS_P6 = [
   {label:'Condutas específicas — doenças, tratamentos, doses, vias, intervalos e diluições', id:'condutas-especificas'},
   {label:'Escores clínicos', id:'escores'},
   {label:'Critérios diagnósticos', id:'criterios'},
-  {label:'Protocolos clínicos — SCA, TEP, sepse, AVC, emergência', id:'protocolos'},
   {label:TITULO_ESPECIALISTAS_P6+' — nefro, cardio, neuro, cirurgia, vascular e outras especialidades', id:'11'},
   {label:'Exames de imagem — RX, TC, ultrassom e laudos', id:'17'},
   {label:'Problemas ativos — diagnóstico, instabilidade e problemas manejados', id:'12'},
@@ -979,7 +977,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const delta=d.alteracoes??{EVOLUCAO:narrativa}
       if(!d.salvar&&!Object.keys(delta).length){d.concluir(true);return}
       const soNarrativa=Object.keys(delta).every(k=>k==='EVOLUCAO')
-      if(!d.salvar&&soNarrativa&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa){d.concluir(true);return}
+      if(!d.salvar&&soNarrativa&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa){d.concluir(true);return}
       if(!d.salvar&&soNarrativa&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
@@ -1532,7 +1530,6 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
             <summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><ClipboardCheck aria-hidden="true" size={18} className="mr-2 inline-block shrink-0 text-blue-600"/><span className="p6-topic-label">Condutas específicas</span></span><ChevronDown size={16} aria-hidden="true" className="p6-ferramenta-seta shrink-0"/></summary>
             {condutasEspecificasAberta&&<AtalhoErrorBoundary inline nome="Condutas específicas" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-condutas-especificas') as HTMLDetailsElement|null;if(el)el.open=false}}><CondutasEspecificas key={identidadeAtualEditor} idade={s.idade} setor={setor} s={s}/></AtalhoErrorBoundary>}{botaoRetrairTopico()}
           </details>}
-          {setor!=='Enfermaria'&&<details data-topico-leito="true" data-posicao-topico="220" data-mobile-grupo="ferramentas" onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)setGrupoMobile('ferramentas')}} data-faixa-topico="false" style={{'--posicao-topico':220} as CSSProperties} id={`leito-${numero}-topico-protocolos`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><ListChecks aria-hidden="true" size={18} className="mr-2 inline-block align-text-bottom shrink-0"/><span className="p6-topic-label">Protocolos clínicos</span></span><ChevronDown size={16} aria-hidden="true" className="p6-ferramenta-seta shrink-0"/></summary><div className="px-2 pb-3"><AtalhoErrorBoundary inline nome="Protocolos" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-protocolos') as HTMLDetailsElement|null;if(el)el.open=false}}><ProtocolosMacedo s={s} update={update} profissional={profissional}/></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>}
             </div>
           </section>
           <details data-topico-leito="true" data-posicao-topico="230" data-faixa-topico="true" style={{'--posicao-topico':230} as CSSProperties} id={`leito-${numero}-topico-16`} className="min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-alert-slot" aria-hidden="true"></span><Flag aria-hidden="true" size={18} color="#64748b" className="mr-2 inline-block align-text-bottom shrink-0" /><span className="p6-topic-label">Desfecho</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Desfecho" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-16') as HTMLDetailsElement|null;if(el)el.open=false}}><Desfecho {...sectionProps} /></AtalhoErrorBoundary></div>{botaoRetrairTopico()}</details>

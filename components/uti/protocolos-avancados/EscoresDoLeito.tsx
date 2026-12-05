@@ -486,7 +486,9 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
       </label>
       <button type="button" aria-expanded={listaAberta}
         className="p6-catalogo-todos w-full rounded border bg-background px-2 py-2 text-left font-semibold"
-        onClick={() => {
+        onClick={evento => {
+          const botao=evento.currentTarget
+          if(!listaAberta)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(botao.isConnected)botao.scrollIntoView({block:'start',behavior:'smooth'})}))
           setBusca('')
           setListaAberta(atual => !atual)
           setSelecionado('')
@@ -533,4 +535,5 @@ export function EscoresDoLeito({ contexto, numero, setor, posicao=900, sapsPende
     <TopicoInstrumentos {...props} tipo="criterios" />
   </HistoricoInstrumentosProvider>
 }
+
 

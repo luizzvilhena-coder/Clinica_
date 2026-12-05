@@ -159,7 +159,19 @@ html body .p6-bed-responsive .p6-field-control:not([id$="-topico-10"] .p6-field-
 html body .p6-bed-responsive .p6-field-label:not([id$="-topico-10"] .p6-field-label){--p6-ui-body:15px!important;font-size:15px!important}
 html body .p6-medical-dialog[data-documentos="true"]{height:min(860px,calc(100dvh - 36px))}
 html body .p6-medical-dialog[data-documentos="true"]>.p6-medical-dialog-body{flex:1}
-html body .p6-documentos-conteudo{zoom:.5}
+html body .p6-documentos-conteudo{zoom:.65}
+html body .p6-documento-modo{margin-top:14px;border:1px solid var(--border);border-radius:9px;padding:12px;min-width:0}
+html body .p6-documento-modo>summary{cursor:pointer;font-size:17px;font-weight:700;padding:10px;min-height:46px}
+html body .p6-documento-modo[open]>summary{margin-bottom:12px}
+html body .p6-documento-livre-folha{display:grid;gap:16px;max-width:760px;margin:auto;padding:14px;background:#e2e8f0;color:#111827}
+html body .p6-documento-duas-vias{max-width:1100px;grid-template-columns:repeat(2,minmax(0,1fr))}
+html body .p6-documento-livre-via{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:900px;padding:35px;background:white;border:1px solid #cbd5e1}
+html body .p6-documento-livre-via header{text-align:center;border-bottom:1px solid #64748b;padding-bottom:20px}
+html body .p6-documento-livre-via h4{margin-top:12px;font-size:19px}
+html body .p6-documento-livre-via textarea{flex:1;min-height:500px!important;resize:vertical}
+html body .p6-documento-livre-via :is(input,textarea){background:white!important;color:#111827!important;font-size:17px!important;border:1px dashed #93c5fd!important;padding:8px!important}
+html body .p6-documento-livre-via footer{text-align:center;margin-top:30px;padding-top:15px;border-top:1px solid #64748b;font-size:14px}
+@media(max-width:640px){html body .p6-documento-duas-vias{grid-template-columns:minmax(0,1fr)}}
 html body .p6-bed-responsive .p6-grupos-mobile{--p6-ui-heading:72px}
 html body .p6-suporte-expansivel>summary{display:block!important;list-style:none;padding:14px!important}
 html body .p6-suporte-expansivel>summary::-webkit-details-marker{display:none}
@@ -172,6 +184,40 @@ html body .p6-dva-controles-principais>div:last-child{justify-self:stretch!impor
 html body .p6-dva-controles-principais>div:last-child>label{margin:0!important;min-height:40px;align-items:center}
 @media(max-width:480px){html body .p6-dva-controles-principais{grid-template-columns:minmax(0,1fr)!important}}
 @layer p6-interface{
+ html body .p6-patient-actions{--p6-ui-control:72px;--p6-ui-body:16px}
+ html body .p6-sedacao-medicacoes{--p6-ui-control:56px;--p6-ui-body:16px}
+ html body .p6-estado-geral>select{--p6-ui-body:14px;--p6-ui-control:48px}
+ html body .p6-vm-modo-parametros{--p6-ui-control:54px;--p6-ui-body:16px}
+ html body .p6-imagem-tipo,html body .p6-imagem-adicionar{--p6-ui-control:68px;--p6-ui-body:16px}
+ html body .p6-especialista-adicionar,html body .p6-meta-adicionar{--p6-ui-control:60px;--p6-ui-body:16px}
+ html body .p6-patient-actions{gap:12px!important}
+ html body .p6-patient-actions>button{height:auto!important;min-height:72px!important;padding:14px 12px!important;font-size:16px!important;line-height:1.35!important}
+ html body .p6-patient-actions>button>span{font-size:inherit!important}
+ html body .p6-suporte-formulario{padding:18px!important}
+ html body .p6-suporte-formulario .p6-o2-tres-controles{gap:16px!important;margin-bottom:14px}
+ html body .p6-suporte-formulario .p6-vm-sincronia{gap:16px!important;margin:12px 0!important}
+ html body .p6-suporte-formulario .p6-vm-sincronia>label{min-height:48px!important;gap:10px!important;font-size:16px!important}
+ html body .p6-suporte-formulario .p6-vm-sincronia input[type="checkbox"]{width:24px!important;height:24px!important;min-width:24px!important;flex:none}
+ html body .p6-vm-modo-parametros{gap:16px!important;align-items:start!important}
+ html body .p6-vm-modo-parametros>label>select{height:54px!important;min-height:54px!important}
+ html body .p6-vm-parametros{margin-top:23px!important}
+ html body .p6-vm-parametros>summary{height:auto!important;min-height:54px!important;padding:12px!important;font-size:16px!important}
+ html body .p6-estado-geral{display:grid!important;grid-template-columns:minmax(140px,1fr) minmax(0,2fr)!important;gap:16px!important;margin-bottom:16px!important}
+ html body .p6-estado-geral>span{font-size:18px!important;align-self:center}
+ html body .p6-estado-geral>select{font-size:14px!important;min-height:48px!important}
+ html body .p6-sedo-avaliacao-principal .p6-field-label{font-size:18px!important}
+ html body .p6-sedacao-avaliacoes{gap:16px!important}
+ html body .p6-sedo-seletor{min-height:56px!important}
+ html body .p6-sedo-adicionar{min-height:56px!important;min-width:144px!important;padding:12px 20px!important;font-size:16px!important}
+ html body .p6-sedacao-medicacoes{padding-top:16px!important}
+ html body .p6-imagem-tipo{font-size:17px!important}
+ html body .p6-imagem-tipo>select,html body .p6-imagem-adicionar>button{height:68px!important;min-height:68px!important;font-size:16px!important}
+ html body .p6-especialista-adicionar{gap:14px!important;align-items:stretch!important}
+ html body .p6-especialista-adicionar input,html body .p6-especialista-adicionar>button{height:60px!important;min-height:60px!important;font-size:16px!important}
+ html body .p6-especialista-adicionar>button{min-width:144px!important;padding:12px 20px!important}
+ html body .p6-meta-adicionar{min-height:60px!important;min-width:160px!important;padding:12px 20px!important;font-size:16px!important}
+ html body .p6-catalogo-todos{scroll-margin-top:var(--p6-aside-top,150px)}
+ @media(max-width:639px){html body .p6-vm-parametros{margin-top:0!important}html body .p6-sedo-adicionar,html body .p6-especialista-adicionar>button{min-width:110px!important;padding:10px 14px!important}}
  html body .p6-suporte-expansivel>summary{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;padding:14px!important;min-height:68px!important}
  html body .p6-suporte-expansivel>summary>.p6-suporte-previa{font-size:14px!important;font-weight:400!important;text-transform:none!important}
  html body .p6-suporte-expansivel[open]>summary>.p6-suporte-previa{display:none!important}

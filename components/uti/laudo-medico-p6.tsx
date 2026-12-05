@@ -1,4 +1,5 @@
 'use client'
+import {DocumentoLivreImagemP6} from './documento-livre-imagem-p6'
 import {useState} from 'react'
 import {HOSPITAIS_DOCUMENTOS} from '@/lib/hospitais-documentos-p6'
 import {FileText} from 'lucide-react'
@@ -74,11 +75,12 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   <div className="flex items-center gap-2 font-bold"><FileText className="size-4 text-sky-700"/> LAUDO MÉDICO — A4</div>
   <p className="text-xs text-muted-foreground">Uma via em folha A4 vertical. Nome do paciente e data vêm preenchidos do prontuário; revise antes de imprimir.</p>
   <label className="block text-sm font-semibold">Hospital do cabeçalho<select className={input} value={cnes} disabled={somenteLeitura} onChange={e=>{setCnes(e.target.value);atualizar({hospitalCnes:e.target.value})}}><option value="" disabled>Selecione</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select></label>
-  <div className="grid gap-3 sm:grid-cols-2">
+  <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="grid gap-3 sm:grid-cols-2">
    <label className="text-sm font-semibold">Nome do paciente<input className={input} value={paciente} readOnly={somenteLeitura} onChange={e=>{setPaciente(e.target.value);atualizar({paciente:e.target.value})}}/></label>
    <label className="text-sm font-semibold">Data<input type="date" className={input} value={data} disabled={somenteLeitura} onChange={e=>{setData(e.target.value);atualizar({data:e.target.value})}}/></label>
   </div>
   <label className="block text-sm font-semibold">Texto do laudo médico<textarea className={input+' min-h-72 resize-y leading-relaxed'} value={texto} readOnly={somenteLeitura} onChange={e=>{setTexto(e.target.value);atualizar({texto:e.target.value})}} placeholder="Digite o laudo médico. Este texto será impresso em uma via no A4."/></label>
+  </details><DocumentoLivreImagemP6 titulo="Laudo médico" hospital={hospitalEscolhido?.nome||''} paciente={paciente} data={data} texto={texto} profissional={profissional} somenteLeitura={somenteLeitura} onPaciente={v=>{setPaciente(v);atualizar({paciente:v})}} onData={v=>{setData(v);atualizar({data:v})}} onTexto={v=>{setTexto(v);atualizar({texto:v})}}/>
   {!somenteLeitura&&<div className="flex flex-wrap gap-2">
    <button type="button" disabled={busy||!paciente.trim()||!texto.trim()} className="rounded-md border border-sky-500 px-4 py-2 text-sm font-bold disabled:opacity-40" onClick={()=>void salvar()}>{busy?'Processando…':'Salvar rascunho no leito'}</button>
    <button type="button" disabled={busy||!paciente.trim()||!texto.trim()||!data||!hospitalEscolhido} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40" onClick={()=>void gerar()}>Gerar laudo médico em A4</button>
@@ -86,3 +88,4 @@ export function LaudoMedicoP6({s,update,confirmarSalvamento,hoje,hospital,profis
   {aviso&&<p role="status" className="text-sm">{aviso}</p>}
  </section>
 }
+

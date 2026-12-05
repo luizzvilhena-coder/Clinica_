@@ -50,13 +50,13 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
   <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div>
   <p className="mt-1 text-sm text-muted-foreground">Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.</p>
   <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
-   <div className="min-w-0">
+   <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="min-w-0">
     <details open className="rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Dados do pedido</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
      {lista.map(f=><label key={f.key} className={'flex min-w-0 flex-col gap-1 text-sm font-semibold '+(f.multi?'sm:col-span-2':'')}>{f.label}{f.multi?<textarea className="rounded-md border bg-background px-2 py-2 text-base" rows={3} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>:<input className="w-full min-w-0 rounded-md border bg-background px-2 py-2 text-base" value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}
     </div></details>
     <details className="mt-2 rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Marcações do pedido</summary><div className="mt-2 grid gap-2 text-sm">{MARCAS_PHM.map(m=><label key={m.key} className="flex items-center gap-2"><input type="checkbox" checked={campos[m.key]==='sim'} onChange={e=>alterar(m.key,e.target.checked?'sim':'')}/>{m.label}</label>)}</div></details>
-   </div>
-   <section className="min-w-0 space-y-2" aria-label="Documento original editável">
+   </div></details>
+   <details className="p6-documento-modo"><summary>Preencher na imagem</summary><section className="min-w-0 space-y-2" aria-label="Documento original editável">
     <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
     <nav className="flex gap-2" aria-label="Páginas do formulário">{[0,1].map(p=><button key={p} type="button" aria-pressed={pagina===p} className={'rounded-md border px-3 py-1.5 text-sm '+(pagina===p?'bg-primary text-primary-foreground':'')} onClick={()=>setPagina(p)}>Página {p+1}</button>)}</nav>
     <div className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
@@ -70,9 +70,10 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
      </div>
     </div>
     <p className="text-xs text-muted-foreground">O PDF mantém as duas páginas do modelo original e continua editável.</p>
-   </section>
+   </section></details>
   </div>
   <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>salvar()} className="rounded-md border px-4 py-2 text-sm font-bold">Salvar rascunho</button><button type="button" disabled={gerando} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void gerar()}>{gerando?'Gerando…':'Gerar PDF editável'}</button></div>
   {aviso&&<p role="status" className="mt-2 text-xs">{aviso}</p>}
  </div>
 }
+
