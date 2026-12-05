@@ -3,7 +3,14 @@ import {NextResponse} from 'next/server'
 import {lerAcesso,mesmaOrigem,type ContextoProfissional} from './acesso-assinado'
 const armazenamento=new AsyncLocalStorage<ContextoProfissional>()
 export const contextoAutorAtual=()=>armazenamento.getStore()
-export function cabecalhosAutor():Record<string,string>{const c=contextoAutorAtual();return c?{'x-clinica-autor':JSON.stringify({id:c.autor?.id||null,nome:c.autor?.nomeCompleto||c.nomeLegado||'Visualização',nomeProfissional:c.autor?.nomeProfissional||c.nomeLegado||'',crmNumero:c.autor?.crmNumero||'',crmUf:c.autor?.crmUf||'',modo:c.modo})}:{}}
+export function cabecalhosAutor():Record<string,string>{
+ const c=contextoAutorAtual()
+ if(!c)return {}
+ // Cabeçalhos HTTP usam ASCII; escapes JSON preservam acentos e Unicode na auditoria.
+ const autor=JSON.stringify({id:c.autor?.id||null,nome:c.autor?.nomeCompleto||c.nomeLegado||'Visualização',nomeProfissional:c.autor?.nomeProfissional||c.nomeLegado||'',crmNumero:c.autor?.crmNumero||'',crmUf:c.autor?.crmUf||'',modo:c.modo})
+  .replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))
+ return {'x-clinica-autor':autor}
+}
 export function comAutorRota<T extends (...args:any[])=>Promise<Response>>(handler:T):T{
  return (async (...args:Parameters<T>)=>{
   const req=args[0] as Request,grava=!['GET','HEAD','OPTIONS'].includes(req.method)
