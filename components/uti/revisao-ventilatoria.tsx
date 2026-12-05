@@ -71,7 +71,7 @@ export function RevisaoVentilatoria({s,update,hoje,turno,profissional='',confirm
  </>}
  </div></details>
  {desatualizada&&<p role="alert">O suporte mudou durante a revisão. Reinicie para usar os dados atuais.</p>}
- <div className="flex flex-wrap gap-2"><button type="button" disabled={salvando||desatualizada} className="rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>void salvar()}>{salvando?'Salvando…':'Salvar revisão'}</button>{revisao.rascunho&&<button type="button" className="rounded border px-3 py-2" onClick={()=>editar(()=>iniciarRevisaoVm(s))}>Reiniciar com dados atuais</button>}</div>
+ <div className="p6-vm-revisao-acoes flex flex-wrap justify-end gap-2"><button type="button" disabled={salvando||desatualizada} className="rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>void salvar()}>{salvando?'Salvando…':'Salvar revisão'}</button>{revisao.rascunho&&<button type="button" className="rounded border px-3 py-2" onClick={()=>editar(()=>iniciarRevisaoVm(s))}>Reiniciar com dados atuais</button>}</div>
  <details><summary>Referências</summary><a className="block underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7655906/" target="_blank" rel="noreferrer">ESICM · ventilação na lesão cerebral aguda</a><a className="block underline" href="https://www.neurocriticalcare.org/Portals/0/ENLS%205.0/ENLS%205.0%20Protocol%20-%20AVS.pdf" target="_blank" rel="noreferrer">Neurocritical Care Society · sedação e ventilação</a></details>
  </>}
  {aviso&&<p role="status">{aviso}</p>}
