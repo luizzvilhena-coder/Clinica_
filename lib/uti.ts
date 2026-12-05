@@ -227,6 +227,7 @@ export type LeitoState = {
   nomeMae?: string
   cartaoSus?: string
   phmP6?: {pacienteChave:string;campos:Record<string,string>}
+  sinanP6?: Record<string,import('./sinan-p6').RascunhoSinanP6>
   hemopaRev3P6?: {pacienteChave:string;campos:Record<string,string>}
   prontuario: string
   dataNascimento: string
@@ -1230,6 +1231,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 
