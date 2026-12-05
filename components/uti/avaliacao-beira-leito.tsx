@@ -2,7 +2,7 @@
 
 import {useEffect,useState,type CSSProperties,type ReactNode} from 'react'
 import {Wind,Brain,HeartPulse,GitFork} from 'lucide-react'
-import {DVAS,SEDATIVOS,doseDva,infusaoAtiva} from '@/lib/uti'
+import {DVAS,SEDATIVOS,doseDva,infusaoAtiva,glasgowTotal} from '@/lib/uti'
 import {doseSedo,referenciaSedo,unidadeDoseDva} from '@/lib/preparos-infusao'
 import {textoStopInfusao} from '@/lib/stop-infusao'
 import {previasDvaComDose,previasSedoComDose,previaSuporteVentilatorio} from './cartoes-resumo-clinico'
@@ -56,6 +56,11 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
   const props={s,update,numero,hoje,bundleAtivo,...resto}
   const dvas=DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
   const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on)
+  const glasgow=glasgowTotal(s)
+  const previaNeurologica=(sedativos.length
+    ?[...previasSedoComDose(s),s.rass&&'RASS '+s.rass,s.bps&&'BPS '+s.bps]
+    :[glasgow===null?'Glasgow não informado':'Glasgow '+glasgow+(s.glasgowVerbal==='T'?'T':'/15'),s.sedoStop&&textoStopInfusao(s,'sedo')]
+  ).filter(Boolean).join(' · ')
   const dataCurta=(data?:string)=>{if(!data)return '';const iso=data.match(/^(\d{4})-(\d{2})-(\d{2})/);if(iso)return iso[3]+'/'+iso[2];const br=data.match(/^(\d{1,2})\/(\d{1,2})/);return br?br[1].padStart(2,'0')+'/'+br[2].padStart(2,'0'):''}
   const registros=s.p6Integracoes?.dispositivos?.filter(x=>!x.retirado&&x.nome?.trim())||[]
   const dispositivos=registros.map(x=>[x.nome,dataCurta(x.data)].filter(Boolean).join(' · '))
@@ -87,7 +92,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
         <Terapias {...props} part="dva" pediatria={pediatria}/>
       </CardSuporte>
       <CardSuporte id={3} numero={numero} onAbrir={onAbrir} titulo="Sedação e avaliação neurológica" icone={<Brain size={18}/>} 
-        previa={<>{s.rass?'RASS '+s.rass+' · ':''}{s.bps?'BPS '+s.bps+' · ':''}{sedativos.length?previasSedoComDose(s).join(' · '):s.sedoStop?textoStopInfusao(s,'sedo'):'Sem sedativo ativo registrado'}</>}
+        previa={previaNeurologica}
         rapido={sedativos.map(d=>{
           const registro=s.sedo[d.k],cfg=referenciaSedo(d.k)
           return <div key={d.k} className="mt-1 rounded border px-2 py-1">
