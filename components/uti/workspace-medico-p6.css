@@ -266,10 +266,13 @@ html body .p6-dva-controles-principais>div:last-child>label{margin:0!important;m
  @media(max-width:767px){html body .p6-patient-actions{--p6-ui-control:56px;--p6-ui-body:13px}html body .p6-patient-actions>button{min-height:56px!important;font-size:13px!important}}
 }
 
-/* Ajustes solicitados para o registro ventilatório e o resumo. */
-html body .p6-resumo-popup .p6-resumo-coluna-cabecalho{display:none!important}
-html body .p6-vm-salvar-config,html body .p6-vm-revisao-acoes{justify-content:flex-end!important;width:100%}
-html body .p6-vm-salvar-config>button{margin-left:auto}
-html body .p6-vm-campos{padding-top:0}
-@media(max-width:767px){html body :is(.p6-dva-drug-grid,.p6-sedo-drug-grid){grid-template-columns:minmax(0,1fr)!important}}
-html body .p6-vm-revisao-acoes>button:first-child{order:2}
+/* Padrão dos documentos nas solicitações e ampliação da evolução do card. */
+html body .p6-medical-dialog:has(.p6-solicitacao-campos) {font-family:Arial,sans-serif;font-size:13px}
+html body .p6-medical-dialog:has(.p6-solicitacao-campos) label{font-size:12px;line-height:1.4}
+html body .p6-medical-dialog:has(.p6-solicitacao-campos) :is(input:not([type="checkbox"]),textarea,select){font:400 13px/1.4 Arial,sans-serif;min-height:38px;border-radius:7px;padding:8px 10px}
+html body .p6-prontuario-evolucao{height:156vh!important}
+@media(max-width:767px){
+ html body .p6-evolucao-acoes-documentos>button:first-child{order:1}
+ html body .p6-evolucao-acoes-documentos>.p6-evolucao-anterior{order:2}
+ html body .p6-evolucao-acoes-documentos>.p6-evolucao-retornar{order:3}
+}

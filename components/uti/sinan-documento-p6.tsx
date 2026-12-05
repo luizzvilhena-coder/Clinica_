@@ -5,7 +5,7 @@ import {FICHAS_SINAN_P6} from '@/lib/catalogo-sinan-p6'
 import {chavePacienteSinanP6,dadosSinanP6,celulasCampoSinanP6,editarCelulaSinanP6,valorCampoSinanP6,type CampoSinanP6,type ModeloSinanP6,type RascunhoSinanP6} from '@/lib/sinan-p6'
 import {preencherSinanPdfP6} from '@/lib/sinan-pdf-p6'
 import type {LeitoState} from '@/lib/uti'
-type Props={id:string;s:LeitoState;hoje:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
+type Props={fichaPersonalizada?:{nome:string;fonte:string;nota?:string};modeloPersonalizado?:ModeloSinanP6;dadosAutomaticos?:Record<string,string>;id:string;s:LeitoState;hoje:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
 function CampoNaFichaSinanP6({campo:f,valor,pagina,onChange,onBlur,onSelect}:{campo:CampoSinanP6;valor:string;pagina:ModeloSinanP6['pages'][number];onChange:(v:string)=>void;onBlur:()=>void;onSelect:()=>void}){
  const refs=useRef<(HTMLInputElement|null)[]>([]),cells=celulasCampoSinanP6(f),texto=valorCampoSinanP6(f,valor)
  const focar=(i:number)=>{refs.current[i]?.focus();refs.current[i]?.select()}
@@ -14,9 +14,9 @@ function CampoNaFichaSinanP6({campo:f,valor,pagina,onChange,onBlur,onSelect}:{ca
  if(!cells.length)return <input aria-label={f.label+' na imagem'} title={f.label} value={texto} onClick={e=>{e.stopPropagation();onSelect()}} onChange={e=>onChange(e.target.value)} onBlur={onBlur} className="absolute min-w-0 text-black" ref={el=>aplicar(el,f)}/>
  return <Fragment>{cells.map((c,i)=><input key={i} data-sinan-celula={f.id+':'+i} aria-label={f.label+' na imagem — dígito '+(i+1)+' de '+cells.length} title={f.label+' — quadrinho '+(i+1)} inputMode={f.numeric?'numeric':'text'} value={texto[i]==='_'?'':texto[i]||''} onClick={e=>{e.stopPropagation();onSelect();e.currentTarget.select()}} onChange={e=>{const entrada=valorCampoSinanP6(f,e.target.value);onChange(editarCelulaSinanP6(f,valor,i,entrada));if(entrada)focar(Math.min(cells.length-1,i+entrada.length))}} onPaste={e=>{e.preventDefault();const entrada=valorCampoSinanP6(f,e.clipboardData.getData('text'));onChange(editarCelulaSinanP6(f,valor,i,entrada));focar(Math.min(cells.length-1,i+entrada.length))}} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();focar(Math.max(0,Math.min(cells.length-1,i+(e.key==='ArrowRight'?1:-1))))}else if(e.key==='Backspace'&&!e.currentTarget.value&&i>0){e.preventDefault();onChange(editarCelulaSinanP6(f,valor,i-1,''));focar(i-1)}}} onBlur={onBlur} className="absolute min-w-0 text-black" ref={el=>{refs.current[i]=el;aplicar(el,c,true)}}/> )}</Fragment>
 }
-export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento}:Props){
- const ficha=FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo],chave=chavePacienteSinanP6(s)
- const automaticos:Record<string,string>={...dadosSinanP6(s,hoje,hospital),agravo:ficha.id.startsWith('sinan-extra-')?ficha.nome:''}
+export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,fichaPersonalizada,modeloPersonalizado,dadosAutomaticos}:Props){
+ const ficha=fichaPersonalizada?{id,modelo:id,...fichaPersonalizada}:FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=modeloPersonalizado||(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo],chave=chavePacienteSinanP6(s)
+ const automaticos:Record<string,string>={...dadosSinanP6(s,hoje,hospital),agravo:ficha.id.startsWith('sinan-extra-')?ficha.nome:'',...dadosAutomaticos}
  const inicial=s.sinanP6?.[id]?.pacienteChave===chave?s.sinanP6[id]:{pacienteChave:chave,valores:{},extras:[]}
  const [rascunho,setRascunho]=useState<RascunhoSinanP6>(inicial),[pagina,setPagina]=useState(0),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false),[adicionando,setAdicionando]=useState(false),[selecionado,setSelecionado]=useState('')
  const atual=useRef(rascunho),pendente=useRef(false),timer=useRef<ReturnType<typeof setTimeout>|null>(null)
@@ -25,12 +25,21 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento}
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);persistirRef.current()},[])
  const mudar=(next:RascunhoSinanP6)=>{atual.current=next;pendente.current=true;setRascunho(next);setAviso('');if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>persistirRef.current(),1800)}
  const alterar=(key:string,value:string)=>mudar({...atual.current,valores:{...atual.current.valores,[key]:value}})
+ const automaticosAnteriores=useRef(automaticos)
+ useEffect(()=>{
+  const antes=automaticosAnteriores.current;automaticosAnteriores.current=automaticos
+  if(!fichaPersonalizada)return
+  const alterados=Object.keys(automaticos).filter(k=>antes[k]!==automaticos[k])
+  if(alterados.length)mudar({...atual.current,valores:{...atual.current.valores,...Object.fromEntries(alterados.map(k=>[k,automaticos[k]]))}})
+ // Mudanças no CID/procedimento selecionado também atualizam o editor do formulário.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[JSON.stringify(automaticos)])
  const valores:Record<string,string>={...automaticos,...rascunho.valores}
  const campos=[...modelo.fields,...rascunho.extras],pag=modelo.pages[pagina],campoSelecionado=rascunho.extras.find(f=>f.id===selecionado)
  const revisarCampo=(patch:Partial<CampoSinanP6>)=>mudar({...atual.current,extras:atual.current.extras.map(f=>f.id===selecionado?{...f,...patch,cells:undefined}:f)})
  const gerar=async()=>{
   persistirRef.current();const aba=window.open('','_blank');if(!aba){setAviso('Permita abrir uma nova aba para visualizar o PDF.');return}aba.opener=null;setBusy(true);setAviso('')
-  try{const r=await fetch(modelo.pdf,{cache:'force-cache'});if(!r.ok)throw Error('Não foi possível carregar a ficha oficial.');const bytes=await preencherSinanPdfP6(new Uint8Array(await r.arrayBuffer()),modelo,valores,rascunho.extras),url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}));aba.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000);setAviso('PDF editável aberto. Confira o preenchimento e encaminhe à vigilância pelo fluxo da unidade.')}
+  try{const r=await fetch(modelo.pdf,{cache:'force-cache'});if(!r.ok)throw Error('Não foi possível carregar a ficha oficial.');const bytes=await preencherSinanPdfP6(new Uint8Array(await r.arrayBuffer()),modelo,valores,rascunho.extras),url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}));aba.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000);setAviso(fichaPersonalizada?'PDF editável aberto. Confira os dados antes de imprimir.':'PDF editável aberto. Confira o preenchimento e encaminhe à vigilância pelo fluxo da unidade.')}
   catch(e){aba.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar a ficha.')}finally{setBusy(false)}
  }
  const salvar=async()=>{pendente.current=true;persistirRef.current();setBusy(true);try{const esperado=JSON.stringify(atual.current);const ok=await confirmarSalvamento(prev=>chavePacienteSinanP6(prev)===chave&&JSON.stringify(prev.sinanP6?.[id])===esperado);setAviso(ok?'Rascunho confirmado no prontuário.':'A confirmação no banco está pendente.')}catch(e){setAviso(e instanceof Error?e.message:'Não foi possível confirmar o salvamento.')}finally{setBusy(false)}}
@@ -38,7 +47,7 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento}
  return <section className="mt-3 min-w-0 space-y-3 rounded-lg border p-3">
   <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="text-base font-bold">{ficha.nome}</h3><a className="text-xs underline" href={ficha.fonte} target="_blank" rel="noreferrer">Fonte oficial do modelo</a></div>
   {ficha.nota&&<p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">{ficha.nota}</p>}
-  <p className="text-sm text-muted-foreground">Dados disponíveis no prontuário já vêm preenchidos. Confira identificação, unidade e datas. Campos clínicos sem registro ficam em branco. Gerar a ficha não envia uma notificação ao SINAN.</p>
+  <p className="text-sm text-muted-foreground">Dados disponíveis no prontuário já vêm preenchidos. Confira identificação, unidade e datas. Campos clínicos sem registro ficam em branco. {!fichaPersonalizada&&'Gerar a ficha não envia uma notificação ao SINAN.'}</p>
   <label className="flex items-center gap-2 text-sm font-semibold">Página do documento<select aria-label="Página dos campos" className="rounded border bg-background p-2" value={pagina} onChange={e=>{setPagina(Number(e.target.value));setSelecionado('')}}>{modelo.pages.map((_,i)=><option key={i} value={i}>{i+1} de {modelo.pages.length}</option>)}</select></label>
   <details open className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher os campos</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
    {Array.from(new Map(campos.filter(f=>f.page===pagina).map(f=>[f.key,f])).values()).map(f=><label className={'min-w-0 text-sm font-semibold '+(['nome','mae','unidade','endereco'].includes(f.key)?'sm:col-span-2':'')} key={f.key}>{f.label}<input className={input} inputMode={f.numeric?'numeric':'text'} value={(valores[f.key]||'').replace(/_/g,' ')} onChange={e=>alterar(f.key,e.target.value)} onBlur={()=>persistirRef.current()} placeholder="Preencher se disponível"/></label>)}

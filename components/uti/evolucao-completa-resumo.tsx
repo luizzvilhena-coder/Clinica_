@@ -591,7 +591,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     <button type="button" data-p6-sair-evolucao className={btn+' p6-evolucao-retornar bg-background'} onClick={voltar}>← Voltar ao resumo</button>
     {permitirExcel&&<button type="button" className={btn+' p6-evolucao-excel bg-background'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
     <button type="button" className={btn+' p6-evolucao-pdf bg-background'} onClick={abrirPdf}>Gerar PDF</button>
-    <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>Usar evolução anterior</button>
+    <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' p6-evolucao-anterior bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>↻ Usar evolução anterior</button>
    </div>
    <div className="p6-evolucao-acoes-final" data-premium={premium} role="group" aria-label="Discussão clínica e salvamento">
     {premium&&<>

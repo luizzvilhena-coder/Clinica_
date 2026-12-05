@@ -29,6 +29,6 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   campo.setFontSize(Math.max(.5,Math.min(10,f.h/1.3,f.comb?9:f.h>=24?9:(f.w-3)/Math.max(.01,w))))
   campo.updateAppearances(font)
  }
- doc.setTitle('Ficha de notificação / investigação — SINAN')
+ doc.setTitle(modelo.titulo||'Ficha de notificação / investigação — SINAN')
  return doc.save()
 }

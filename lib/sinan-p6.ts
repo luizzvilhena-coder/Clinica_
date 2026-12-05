@@ -2,7 +2,7 @@ import type {LeitoState} from './uti'
 import {hospitalDocumento} from './hospitais-documentos-p6'
 export type CelulaSinanP6={x:number;y:number;w:number;h:number}
 export type CampoSinanP6={id:string;key:string;label:string;page:number;x:number;y:number;w:number;h:number;comb?:number;cells?:CelulaSinanP6[];numeric?:boolean}
-export type ModeloSinanP6={pdf:string;sha256:string;pages:{w:number;h:number;imagem:string}[];fields:CampoSinanP6[]}
+export type ModeloSinanP6={titulo?:string;pdf:string;sha256:string;pages:{w:number;h:number;imagem:string}[];fields:CampoSinanP6[]}
 export type RascunhoSinanP6={pacienteChave:string;valores:Record<string,string>;extras:CampoSinanP6[]}
 export const chavePacienteSinanP6=(s:LeitoState)=>JSON.stringify([s.nomeCompleto.trim().toUpperCase(),s.dataNascimento,s.prontuario])
 const data=(v:string)=>/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10).split('-').reverse().join('/'):v

@@ -1,0 +1,10 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{PDFDocument}=require('pdf-lib'),load=require('./helpers/carregar-ts.cjs')()
+const {preencherSinanPdfP6}=load('lib/sinan-pdf-p6.ts'),models=require('../lib/modelos-hospitalares-imagem-p6.json')
+;(async()=>{for(const [nome,m]of Object.entries(models)){
+ const bytes=fs.readFileSync('public'+m.pdf);assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),m.sha256)
+ for(const p of m.pages)assert.ok(fs.existsSync('public'+p.imagem))
+ const pdf=await PDFDocument.load(await preencherSinanPdfP6(bytes,m,{paciente:'PACIENTE EXEMPLO',cns:'012345678901234',mae:'MARIA EXEMPLO'}))
+ assert.equal(pdf.getPageCount(),nome==='AIH'?2:1);assert.equal(pdf.getForm().getTextField('p6_paciente-0').getText(),'PACIENTE EXEMPLO')
+ for(let i=0;i<15;i++)assert.equal(pdf.getForm().getTextField('p6_cns-0_digito_'+(i+1)).getText(),'012345678901234'[i])
+ console.log('OK '+nome+': modelo original, páginas preservadas, identificação e CNS editáveis')
+}})().catch(e=>{console.error(e);process.exitCode=1})
