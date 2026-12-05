@@ -1,0 +1,26 @@
+'use client'
+import {useEffect,useState} from 'react'
+
+type Acao={id:string;nome:string;executar:()=>void;desabilitada?:boolean;desktop?:boolean;grupo?:string}
+type Props={acoes:Acao[];onSalvar:()=>void;onVoltar:()=>void;salvando:boolean;salvarDesabilitado:boolean;tecladoAberto:boolean}
+
+export function AcoesEvolucaoP6({acoes,onSalvar,onVoltar,salvando,salvarDesabilitado,tecladoAberto}:Props){
+ const [selecao,setSelecao]=useState(''),[desktop,setDesktop]=useState(false)
+ useEffect(()=>{const media=window.matchMedia('(min-width:768px)'),atualizar=()=>setDesktop(media.matches);atualizar();media.addEventListener('change',atualizar);return()=>media.removeEventListener('change',atualizar)},[])
+ const disponiveis=acoes.filter(a=>!a.desktop||desktop)
+ const escolhida=disponiveis.find(a=>a.id===selecao)
+ const confirmar=()=>{if(!escolhida||escolhida.desabilitada||salvando)return;setSelecao('');escolhida.executar()}
+ return <footer className="p6-evolucao-acoes" data-p6-oculto-teclado={tecladoAberto?'true':undefined} aria-label="Ações da evolução">
+  <div className="p6-evolucao-selecao">
+   <label><span>Ações da evolução</span><select aria-label="Selecionar ação da evolução" value={escolhida?selecao:''} disabled={salvando} onChange={e=>setSelecao(e.target.value)}>
+    <option value="">Selecione uma ação…</option>
+    {[...new Set(disponiveis.map(a=>a.grupo||'Gerar e consultar'))].map(grupo=><optgroup key={grupo} label={grupo}>{disponiveis.filter(a=>(a.grupo||'Gerar e consultar')===grupo).map(a=><option key={a.id} value={a.id} disabled={a.desabilitada}>{a.nome}</option>)}</optgroup>)}
+   </select></label>
+   <button type="button" className="p6-evolucao-confirmar" disabled={!escolhida||escolhida.desabilitada||salvando} onClick={confirmar}>Confirmar</button>
+  </div>
+  <div className="p6-evolucao-salvamento">
+   <button type="button" data-p6-sair-evolucao className="p6-evolucao-voltar" onClick={onVoltar}>← Voltar ao resumo</button>
+   <button type="button" className="p6-evolucao-salvar bg-primary text-primary-foreground" aria-label="Salvar evolução do dia" disabled={salvarDesabilitado} onClick={onSalvar}>{salvando?'Salvando…':'Salvar evolução'}</button>
+  </div>
+ </footer>
+}

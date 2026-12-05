@@ -268,10 +268,21 @@ html body .p6-dva-controles-principais>div:last-child>label{margin:0!important;m
  @media(max-width:767px){html body .p6-patient-actions{--p6-ui-control:56px;--p6-ui-body:13px}html body .p6-patient-actions>button{min-height:56px!important;font-size:13px!important}}
 }
 
-/* Padrão dos documentos nas solicitações e ampliação da evolução do card. */
-html body .p6-medical-dialog:has(.p6-solicitacao-campos) {font-family:Arial,sans-serif;font-size:13px}
-html body .p6-medical-dialog:has(.p6-solicitacao-campos) label{font-size:12px;line-height:1.4}
-html body .p6-medical-dialog:has(.p6-solicitacao-campos) :is(input:not([type="checkbox"]),textarea,select){font:400 13px/1.4 Arial,sans-serif;min-height:38px;border-radius:7px;padding:8px 10px}
+/* Solicitações usam as medidas dos campos dos documentos, além do zoom. */
+html body .p6-solicitacoes-conteudo{font-family:inherit;font-size:calc(var(--p6-ui-body,.75rem) * var(--p6-fator-fonte,1));line-height:1.45}
+html body .p6-solicitacoes-conteudo .p6-medical-paciente{gap:4px;margin:0 0 8px;padding:8px;border:1px solid var(--border);border-radius:6px;font-size:inherit}
+html body .p6-solicitacoes-conteudo .p6-medical-paciente>span{font-size:inherit}
+html body .p6-solicitacoes-conteudo .p6-padroes-exames{gap:8px;margin-bottom:8px;padding:8px;border-radius:6px}
+html body .p6-solicitacoes-conteudo :is(.p6-padroes-exames-acoes,.p6-solicitacao-campos){gap:8px}
+html body .p6-solicitacoes-conteudo label{gap:5px;font-size:inherit;line-height:1.3333333333}
+html body .p6-solicitacoes-conteudo label>:is(input:not([type="checkbox"]),textarea,select){margin-top:4px}
+html body .p6-solicitacoes-conteudo :is(.p6-solicitacao-indicacao,.p6-solicitacao-busca){margin-top:8px}
+html body .p6-solicitacoes-conteudo .p6-catalogo-grupos{gap:8px}
+html body .p6-solicitacoes-conteudo .p6-catalogo-exames{gap:8px;padding:8px}
+html body .p6-solicitacoes-conteudo .p6-catalogo-exames>label{gap:8px}
+html body .p6-solicitacoes-conteudo :is(.p6-exame-manual,.p6-exames-selecionados){gap:8px}
+html body .p6-solicitacoes-conteudo .p6-exames-selecionados>div{padding:8px;border-radius:6px}
+html body .p6-medical-dialog:has(.p6-solicitacoes-conteudo)>.p6-medical-dialog-footer{zoom:.65}
 html body .p6-prontuario-evolucao{height:156vh!important}
 @media(max-width:767px){
  html body .p6-evolucao-acoes-documentos>button:first-child{order:1}
