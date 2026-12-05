@@ -3,6 +3,7 @@ import {plantaoAtual} from '@/lib/plantao-atual'
 import {useState,useEffect} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {textosComparativosP6,modoInicialComparativoP6,dataRegistroComparativoP6,datasEvolucoesComparativasP6,evolucoesComparativasDaDataP6,dataEvolucaoColadaP6} from '@/lib/texto-comparativo-p6'
+import {historicoEvolucoesP6,historicoEvolucoesDaDataP6} from '@/lib/historico-evolucoes-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 
 function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoEm?:string;turno?:string}){
@@ -11,6 +12,17 @@ function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoE
  const turno=e.turno||(e.salvoEm&&!Number.isNaN(Date.parse(e.salvoEm))?plantaoAtual(new Date(e.salvoEm)).turno:'')
  return `${e.profissional||e.titulo} · ${data} ${hora}${turno?' · '+turno:''}`
 }
+export function HistoricoEvolucoesP6({s,onEscolher,onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onFechar:()=>void}){
+ const registros=historicoEvolucoesP6(s)
+ const [data,setData]=useState(()=>registros[0]?dataRegistroComparativoP6(registros[0]):plantaoAtual().data)
+ const evolucoes=historicoEvolucoesDaDataP6(s,data)
+ return <div className="p6-escolher-evolucao">
+  <header className="p6-comparativo-modal-cabecalho"><span/><h3>Histórico de evoluções</h3><button type="button" aria-label="Fechar histórico de evoluções" onClick={onFechar}>×</button></header>
+  <label className="block text-sm font-semibold">Data das evoluções<input aria-label="Data do histórico de evoluções" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 block min-h-10 max-w-full rounded border bg-background px-2"/></label>
+  <div className="p6-comparativo-opcoes">{evolucoes.length?evolucoes.map((e,i)=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)} · Registro {evolucoes.length-i}</button>):<p>Nenhuma evolução salva para este paciente nesta data.</p>}</div>
+ </div>
+}
+
 export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeitura=false,onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onAdicionar?:(texto:string,data:string,autor?:string)=>Promise<boolean>;somenteLeitura?:boolean;onFechar?:()=>void}){
  const datas=datasEvolucoesComparativasP6(s),[data,setData]=useState('')
  const dataAtiva=data||datas[0]||''
