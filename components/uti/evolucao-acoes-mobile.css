@@ -10,6 +10,7 @@ html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-voltar{di
 html body .p6-evolucao-completa-resumo .p6-evolucao-acoes :is(button,select):disabled{opacity:.5;cursor:default}
 html body .p6-evolucao-completa-resumo .p6-evolucao-acoes :is(button,select):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 @media(max-width:767px){
+ html body .p6-evolucao-completa-resumo{--p6-footer-acoes-altura:var(--p6-footer-altura-mobile,54px);--p6-footer-leitos-altura:var(--p6-footer-altura-mobile,54px)}
  html body .p6-evolucao-completa-resumo .p6-evolucao-acoes .p6-evolucao-voltar{display:flex;height:var(--p6-footer-acoes-altura,40px)!important;min-height:var(--p6-footer-acoes-altura,40px)!important}
  html body .p6-evolucao-completa-resumo > .p6-evolucao-acoes[data-p6-oculto-teclado="true"]{display:none!important}
 }
