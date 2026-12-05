@@ -2,6 +2,12 @@
    so older topic-specific rules cannot change equivalent controls. The app
    header, bed header and bottom navigation are deliberately outside it. */
 @layer p6-interface {
+ /* Cards e editores usam letras retas, inclusive controles com classes antigas. */
+ :is(.p6-bed-responsive,.p6-editor-card-painel,.p6-editor-card-resumo)
+ :is(summary,button,input,textarea,select,label,span,p,output,h2,h3,h4,strong,b) {
+  font-style: normal !important;
+ }
+
  .p6-clinical-ui {
   --p6-ui-ink: #172554;
   --p6-ui-muted: #475569;

@@ -23,6 +23,7 @@ import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,categoriaCadastroP6,canonicoCadastroP6,catalogoCadastroP6,permiteNomeNovoP6,sugerirTermoCadastroP6,chaveCadastroP6,substituirTermoCadastroP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import './evolucao-acoes-mobile.css'
+import {AcoesEvolucaoP6} from './acoes-evolucao-p6'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {nomeTopicoTextoEvolucaoP6,blocosTextoEvolucaoP6,alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6,pontoVinculoEvolucaoP6,tituloVinculavelP6} from '@/lib/leitor-topicos-evolucao'
@@ -545,7 +546,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     if(somenteLeitura||!resposta.trim()){resolve(false);return}
     window.dispatchEvent(new CustomEvent('uti:salvar-discussao-evolucao',{detail:{numero,setor,identidade,texto:resposta,concluir:resolve}}))
  })
- const btn='p6-evolucao-botao flex min-h-11 min-w-0 w-full items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold leading-tight disabled:opacity-50'
+
  const dadosIA={...s,evolucaoRascunhoP6:texto}
  return <section data-p6-contexto-fonte={contextoFonte} data-p6-excel={permitirExcel?'true':'false'} data-p6-area={premium?'premium':'normal'} className="p6-evolucao-completa-resumo flex h-full min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-card p-2" aria-label="Evolução do leito">
   <header className="p6-evolucao-cabecalho-texto p6-painel-cabecalho">
@@ -585,22 +586,17 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
 
-  <footer className="p6-evolucao-acoes" data-p6-oculto-teclado={tecladoAberto?"true":undefined} aria-label="Ações da evolução">
-   <div className="p6-evolucao-acoes-documentos" data-excel={permitirExcel} role="group" aria-label="Gerar e consultar evolução">
-    <button type="button" disabled={somenteLeitura} className={btn+' bg-primary text-primary-foreground'} onClick={gerarEvolucao}>Gerar nova evolução</button>
-    <button type="button" data-p6-sair-evolucao className={btn+' p6-evolucao-retornar bg-background'} onClick={voltar}>← Voltar ao resumo</button>
-    {permitirExcel&&<button type="button" className={btn+' p6-evolucao-excel bg-background'} onClick={()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}>Exportar para Excel</button>}
-    <button type="button" className={btn+' p6-evolucao-pdf bg-background'} onClick={abrirPdf}>Gerar PDF</button>
-    <button type="button" aria-pressed={comparandoAdmissao||Boolean(comparativoLocal)} title="Buscar uma evolução salva por data ou adicionar outra para comparação" className={btn+' p6-evolucao-anterior bg-background'} onClick={()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}}>↻ Usar evolução anterior</button>
-   </div>
-   <div className="p6-evolucao-acoes-final" data-premium={premium} role="group" aria-label="Discussão clínica e salvamento">
-    {premium&&<>
-     <button type="button" aria-pressed={ia==='gemini'} className={btn+' border-violet-500/60 '+(ia==='gemini'?'bg-violet-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}}><span className="p6-acao-curta">Gemini</span><span className="p6-acao-longa">Discutir com Gemini</span></button>
-     <button type="button" aria-pressed={ia==='chatgpt'} className={btn+' border-sky-500/60 '+(ia==='chatgpt'?'bg-sky-700 text-white':'bg-background')} onClick={()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}}><span className="p6-acao-curta">GPT</span><span className="p6-acao-longa">Discutir com ChatGPT</span></button>
-    </>}
-    <button type="button" disabled={somenteLeitura||salvando||!dataSalvar} aria-label="Salvar evolução do dia" className={btn+' bg-primary text-primary-foreground'} onClick={salvarRegistro}>{salvando?'Salvando…':'Salvar'}</button>
-   </div>
-  </footer>
+  <AcoesEvolucaoP6 key={identidade} salvando={salvando} salvarDesabilitado={somenteLeitura||salvando||!dataSalvar} tecladoAberto={tecladoAberto} onSalvar={salvarRegistro} onVoltar={voltar} acoes={[
+   {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
+   {id:'anterior',nome:'Usar evolução anterior',executar:()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}},
+   {id:'pdf',nome:'Gerar PDF',desktop:true,executar:abrirPdf},
+   ...(permitirExcel?[{id:'excel',nome:'Exportar para Excel',desktop:true,executar:()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}]:[]),
+   ...(premium?[
+    {id:'gemini',nome:ia==='gemini'?'Fechar discussão com Gemini':'Discutir com Gemini',grupo:'Discussão clínica',executar:()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}},
+    {id:'chatgpt',nome:ia==='chatgpt'?'Fechar discussão com ChatGPT':'Discutir com ChatGPT',grupo:'Discussão clínica',executar:()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}},
+   ]:[]),
+  ]}/>
+
 {premium&&<>
   {ia==='gemini'&&<div className="shrink-0"><ExportacaoIaClinica s={dadosIA} abertoInicial/></div>}
   {ia==='chatgpt'&&<div className="shrink-0"><DiscussaoChatgpt s={dadosIA} abertoInicial onSalvar={salvarDiscussao} historico={registro.discussoesIAP6||[]}/></div>}
