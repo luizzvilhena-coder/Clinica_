@@ -1,4 +1,4 @@
-@layer p6-interface, p6-central-padrao;
+@layer p6-caixa-alta, p6-interface, p6-central-padrao;
 @import './clinical-ui.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -3144,3 +3144,15 @@ html body .p6-suportes-intensivos .p6-suportes-lista{display:flex;flex-direction
 html body .p6-suportes-intensivos .p6-suporte-item{width:100%;min-width:0;border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
 html body .p6-suportes-intensivos :is(.p6-suporte-rotulo,.p6-suporte-dados){display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 html body .p6-suportes-intensivos .p6-suporte-dados{margin:2px 0 0}
+
+/* Apenas apresentação: mantém os valores digitados e salvos intactos. */
+@layer p6-caixa-alta {
+ html,
+ html *,
+ html *::before,
+ html *::after,
+ html *::placeholder,
+ html *::file-selector-button {
+  text-transform: uppercase !important;
+ }
+}
