@@ -1,4 +1,5 @@
 'use client'
+import {chaveAutorEvolucaoP6} from '@/lib/evolucao-por-autor-p6'
 import './topicos-clinicos-layout.css'
 import {preservarRegistrosMedicosP6} from '@/lib/preservar-registros-medicos-p6'
 import {plantaoAtual} from '@/lib/plantao-atual'
@@ -993,7 +994,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       d.recebido?.()
-      const chaveAutor=(d.profissional||'Profissional não informado').trim().toLocaleLowerCase('pt-BR')
+      const chaveAutor=chaveAutorEvolucaoP6(d.profissional||'')
       const recente=/^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?\s*$/im.test(d.textoCompleto||'')&&d.textoCompleto?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado'}:null
       const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)

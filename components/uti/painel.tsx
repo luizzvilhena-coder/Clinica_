@@ -16,7 +16,7 @@ import {ControleZoom} from './controle-zoom'
 import {useZoomSessao} from './use-zoom-sessao'
 import {ZOOM_APLICATIVO_PADRAO,ZOOM_RESUMO_PADRAO,limparZoomSessao} from '@/lib/zoom-sessao'
 import {PreferenciaSetores,carregarPreferenciaSetores,type PreferenciaSetoresP6} from './preferencia-setores'
-import {profissionalDaSessao} from '@/lib/profissional-cliente'
+import {profissionalDaSessao,rotuloProfissionalDaSessaoP6} from '@/lib/profissional-cliente'
 import { usePadraoSubcards } from './padrao-subcards'
 import { ITENS_BUNDLE, resumoGlicemia, usaBundleUti } from '@/lib/bundle-uti'
 import { AvisoGlicemicoLeito } from './protocolo-glicemico'
@@ -354,7 +354,7 @@ export function Painel({ setor }: { setor: string }) {
   const [relogioLocal,setRelogioLocal]=useState('')
   const [hospital,setHospital] = useState('')
   const [profissional,setProfissional] = useState('')
-  useEffect(()=>{const sincronizar=()=>{const identidade=profissionalDaSessao();if(identidade){setProfissional(identidade.perfil?.nomeProfissional||identidade.profissional||'');setSomenteLeitura(identidade.modo==='visualizacao')}};sincronizar();window.addEventListener('clinica:profissional',sincronizar);return()=>window.removeEventListener('clinica:profissional',sincronizar)},[])
+  useEffect(()=>{const sincronizar=()=>{const identidade=profissionalDaSessao();if(identidade){setProfissional(rotuloProfissionalDaSessaoP6());setSomenteLeitura(identidade.modo==='visualizacao')}};sincronizar();window.addEventListener('clinica:profissional',sincronizar);return()=>window.removeEventListener('clinica:profissional',sincronizar)},[])
 
   const [somenteLeitura,setSomenteLeitura] = useState(false)
   const [paleta,setPaleta] = useState<'turquesa'|'azul'|'rosa'>('azul')
@@ -872,7 +872,7 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('focus',atualizarLocal)
     window.addEventListener('pageshow',atualizarLocal)
     window.addEventListener('storage',atualizarLocal)
-    setProfissional(profissionalDaSessao()?.perfil?.nomeProfissional||profissionalDaSessao()?.profissional||localStorage.getItem('uti-painel:profissional')||'')
+    setProfissional(rotuloProfissionalDaSessaoP6(localStorage.getItem('uti-painel:profissional')||''))
     setSomenteLeitura(profissionalDaSessao()?profissionalDaSessao()!.modo==='visualizacao':localStorage.getItem('uti-painel:modo')==='visualizacao')
     // A escolha manual vale durante a sessão; cada abertura começa em azul.
     const paletaSalva=localStorage.getItem('uti-painel:paleta')
@@ -1501,7 +1501,7 @@ export function Painel({ setor }: { setor: string }) {
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
       <AvisosAberturaP6 key={setor} setor={setor}/><FotosResumoPersistentes setor={setor} leito={leitoSelecionado??leitoAtivo}/>
       <EvolucaoDiariaPainel leitoAtual={navegador?leitoSelecionado:leitoAtivo} onSelecionarLeito={irParaLeito} hospital={hospital} profissional={profissional} setor={setor} estados={estadosLeitos} hoje={hoje} premium={premium} somenteLeitura={somenteLeitura} onAltura={setAlturaDiaria}/>
-      <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={setProfissional} onSair={()=>void sair()}/>
+      <ConfirmacaoPlantaoP6 profissional={profissional} somenteLeitura={somenteLeitura} onConfirmar={nome=>setProfissional(rotuloProfissionalDaSessaoP6(nome))} onSair={()=>void sair()}/>
       <style>{`
 
           .p6-grupos-mobile details[data-posicao-topico]{order:var(--posicao-topico)}

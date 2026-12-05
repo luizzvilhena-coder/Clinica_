@@ -1,5 +1,8 @@
 import type {LeitoState} from './uti'
-export const chaveAutorEvolucaoP6=(nome:string)=>(nome||'Profissional não informado').trim().toLocaleLowerCase('pt-BR')
+export function chaveAutorEvolucaoP6(nome:string){
+ const crm=/\bCRM\s+([A-Z]{2})\s+(\d+)\s*$/i.exec(nome||'')
+ return crm?'crm:'+crm[1].toUpperCase()+':'+crm[2].replace(/^0+(?=\d)/,''):(nome||'Profissional não informado').trim().toLocaleLowerCase('pt-BR')
+}
 /** A narrativa de outro profissional permanece no histórico, sem preencher o editor atual. */
 export function rascunhoDoAutorP6(s:LeitoState,profissional:string,data:string){
  const chave=chaveAutorEvolucaoP6(profissional),recente=s.evolucoesRecentesP6?.[chave]

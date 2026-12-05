@@ -71,8 +71,6 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  const dispositivosRef=useFecharEdicaoAoRecolherP6(()=>{
    setExpandido('');setGrupo('');setNome('')
  })
- const [textoImportado,setTextoImportado]=useState('')
- const [revisaoImportada,setRevisaoImportada]=useState<Registro[]>([])
  const registros=x.dispositivos||[]
  const ativos=registros.filter(r=>!r.retirado)
  const atualizar=(id:string,p:Partial<Registro>)=>patch({dispositivos:registros.map(r=>r.id===id?{...r,...p}:r)})
@@ -84,26 +82,6 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div ref={dispositivosRef} data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
   {dispositivosLegadosBundle(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{dispositivosLegadosBundle(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=dispositivosLegadosBundle(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
-  <details className="p6-importar-dispositivos mt-2 rounded border p-1">
-   <summary data-p6-import className="cursor-pointer font-semibold">Importar dispositivos</summary>
-   <textarea className={inp} aria-label="Texto dos dispositivos" value={textoImportado} onChange={e=>setTextoImportado(e.target.value)} placeholder="AVP em MSD 15/11; SNG 14/11" />
-   <button data-p6-import type="button" className="rounded border px-2 py-1" onClick={()=>setRevisaoImportada(lerDispositivos(textoImportado,hoje))}>Separar para revisão</button>
-   {revisaoImportada.map(item=><div key={item.id} className="mt-2 grid gap-1 sm:grid-cols-4">
-    <Campo nome="Dispositivo" valor={item.nome} onChange={nome=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,nome}:r))}/>
-    <Campo nome="Data" type="date" valor={item.data} onChange={data=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,data}:r))}/>
-    <Campo nome="Local / detalhe" valor={item.local} onChange={local=>setRevisaoImportada(lista=>lista.map(r=>r.id===item.id?{...r,local}:r))}/>
-    <button type="button" onClick={()=>setRevisaoImportada(lista=>lista.filter(r=>r.id!==item.id))}>Retirar</button>
-   </div>)}
-   {!!revisaoImportada.length&&<button type="button" className="mt-2 rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>{
-     const novos=[...registros]
-     for(const item of revisaoImportada) {
-       if(item.nome.trim()&&!novos.some(r=>!r.retirado&&normalizarDispositivo(r.nome.trim())===normalizarDispositivo(item.nome.trim())&&r.data===item.data&&normalizarDispositivo(r.local.trim())===normalizarDispositivo(item.local.trim()))) novos.push(item)
-     }
-     patch({dispositivos:novos})
-     setTextoImportado('')
-     setRevisaoImportada([])
-   }}>Confirmar dispositivos revisados</button>}
-  </details>
   <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome('')}}/>
   <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupo==='Outros suportes'?[...grupos[grupo],...novosDispositivos]:grupos[grupo]||[]} onChange={setNome}/>
