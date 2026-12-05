@@ -72,12 +72,12 @@ export function usePadraoSubcards(){
   let aplicando=false
   let pendente=false
   const seletor=INTERFACE_CLINICA
-  const campoEvolucao=()=>document.activeElement?.matches('textarea[data-p6-digitacao-evolucao="true"]')===true
+  const campoDigitacaoFluida=()=>document.activeElement?.matches('textarea[data-p6-digitacao-evolucao="true"],input[data-p6-digitacao-prescricao="true"],textarea[data-p6-digitacao-prescricao="true"]')===true
   const encoberto=(root:Element)=>!!root.closest('[data-p6-painel-encoberto="true"]')
   const config:MutationObserverInit={childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open','class','aria-pressed','data-expandido']}
   const aplicar=()=>{
    frame=0
-   if(campoEvolucao()){pendente=true;return}
+   if(campoDigitacaoFluida()){pendente=true;return}
    if(aplicando)return
    aplicando=true
    pendente=false
@@ -93,15 +93,15 @@ export function usePadraoSubcards(){
    }
   }
   const agendar=()=>{
-   if(campoEvolucao()){pendente=true;return}
+   if(campoDigitacaoFluida()){pendente=true;return}
    if(!frame)frame=requestAnimationFrame(aplicar)
   }
   const observer=new MutationObserver(mudancas=>{
-   if(campoEvolucao()){pendente=true;return}
+   if(campoDigitacaoFluida()){pendente=true;return}
    if(mudancas.some(m=>m.target instanceof Element&&!encoberto(m.target)&&(m.target.closest(seletor)||Array.from(m.addedNodes).some(n=>n instanceof Element&&(n.matches(seletor)||n.querySelector(seletor))))))agendar()
   })
   const foco=()=>{
-   if(campoEvolucao()){
+   if(campoDigitacaoFluida()){
     if(frame){cancelAnimationFrame(frame);frame=0;pendente=true}
    }else if(pendente)agendar()
   }

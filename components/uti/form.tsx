@@ -1,5 +1,6 @@
 'use client'
 import { useCampoTextoFluido } from './campo-texto-fluido'
+import {buscarSugestoesP6,sugestaoExataP6} from '@/lib/busca-autocomplete-p6'
 
 import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
@@ -327,16 +328,16 @@ export function Alert({
   )
 }
 
-export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false }: { value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean }) {
-  const campo=useCampoTextoFluido(value,onChange)
+export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false, confirmarAoPausar=true }: { confirmarAoPausar?:boolean; value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean }) {
+  const campo=useCampoTextoFluido(value,onChange,confirmarAoPausar)
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
   const [activeIndex,setActiveIndex]=useState(0)
   const listId=useId()
   const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
   const q=normalize(campo.texto.trim())
-  const exact=options.some(x=>normalize(x)===q)
-  const filtered=focused && q && (inlineSuggestions||!exact) && campo.texto!==selected ? options.filter(x=>normalize(x).includes(q)).slice(0,8) : []
+  const exact=sugestaoExataP6(options,campo.texto)
+  const filtered=focused && q && (inlineSuggestions||!exact) && campo.texto!==selected ? buscarSugestoesP6(options,campo.texto) : []
   const choose=(option:string)=>{
     campo.digitar(option)
     campo.confirmar()
@@ -345,7 +346,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
     setActiveIndex(0)
   }
   return <div className="relative min-w-0">
-    <input className={cn(controlBase,'h-10')} value={campo.texto} autoFocus={autoFocus} aria-label={ariaLabel} placeholder={placeholder}
+    <input className={cn(controlBase,'h-10')} data-p6-digitacao-prescricao={!confirmarAoPausar||undefined} value={campo.texto} autoFocus={autoFocus} aria-label={ariaLabel} placeholder={placeholder}
       role="combobox" aria-autocomplete="list" aria-expanded={filtered.length>0}
       aria-controls={filtered.length>0?listId:undefined}
       aria-activedescendant={filtered.length>0?listId+'-option-'+activeIndex:undefined}
@@ -363,9 +364,10 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
           e.stopPropagation()
           const query=normalize(e.currentTarget.value.trim())
           if(!query)return
-          const sugestoes=options.filter(option=>normalize(option).includes(query)).slice(0,8)
-          const match=sugestoes[activeIndex]||sugestoes[0]||options.find(option=>normalize(option)===query)||options.find(option=>normalize(option).startsWith(query))||options.find(option=>normalize(option).includes(query))
+          const sugestoes=buscarSugestoesP6(options,e.currentTarget.value)
+          const match=sugestoes[activeIndex]||sugestoes[0]
           if(match)choose(match)
+          else if(!confirmarAoPausar)campo.confirmar()
           return
         }
         if(!filtered.length){if(e.key==='ArrowDown'){setFocused(true);setActiveIndex(0)}return}

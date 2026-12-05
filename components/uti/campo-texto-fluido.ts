@@ -18,7 +18,7 @@ if (typeof document !== 'undefined') {
   window.addEventListener('uti:salvar-tudo', sincronizarCamposTexto, true)
 }
 
-export function useCampoTextoFluido(valor: string, alterar: (valor: string) => void) {
+export function useCampoTextoFluido(valor: string, alterar: (valor: string) => void, confirmarAoPausar = true) {
   const [texto, setTexto] = useState(valor)
   const callback = useRef(alterar)
   callback.current = alterar
@@ -46,7 +46,7 @@ export function useCampoTextoFluido(valor: string, alterar: (valor: string) => v
     pendente.current = proximo
     pendentes.add(confirmar.current)
     if (timer.current !== null) clearTimeout(timer.current)
-    timer.current = setTimeout(confirmar.current, 700)
+    timer.current = confirmarAoPausar ? setTimeout(confirmar.current, 700) : null
   }
   return { texto, digitar, confirmar: confirmar.current }
 }
