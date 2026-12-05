@@ -34,14 +34,14 @@ export function RevisaoVentilatoria({s,update,hoje,turno,profissional='',confirm
  <h3 className="font-bold">REVISÃO DE VENTILAÇÃO MECÂNICA</h3>
  {!emVentilacaoMecanica(s)?<p>Sem ventilação invasiva ativa registrada em Suportes intensivos.</p>:<>
  <div className="rounded border bg-muted/20 p-2"><b>Modo atual: {atual.modo||'não informado'}</b><p>{textoSincroniaVm(atual.sincronia)}</p></div>
- <fieldset className="space-y-2 rounded border p-2"><legend className="px-1 font-bold">1 · Sincronia e impedimentos</legend>
+ <details className="p6-bundle-etapa"><summary className="font-bold">1 · Sincronia e impedimentos</summary><div className="space-y-2 p-2">
  <label>Sincronia em avaliação<select aria-label="Sincronia em avaliação" className={inp} value={inicial.estado} onChange={e=>inicio({estado:e.target.value as SincroniaVmP6['estado'],tipo:'',associadas:[]})}><option value="nao-informado">Não avaliada</option><option value="sincronico">Sincrônico</option><option value="assincronico">Assincrônico</option></select></label>
  {inicial.estado==='assincronico'&&<SeletorAssincronia tipo={inicial.tipo} associadas={inicial.associadas} onTipo={tipo=>inicio({tipo,associadas:[]})} onAssociadas={associadas=>inicio({associadas})} rotulo="Assincronia em avaliação"/>}
  <div className="grid gap-2 sm:grid-cols-2">{escolha('BNM em uso','bnm',['Não','Sim'])}{escolha('Paciente neurocrítico','neurocritico',['Não','Sim'])}</div>
  {g.bnm==='Sim'&&<p role="status">BNM pode mascarar esforço. Registrar avaliação impossibilitada; conferir analgesia e sedação. Ausência de movimento não confirma sincronia.</p>}
  {g.neurocritico==='Sim'&&<label>Restrição à redução da sedação / metas neurológicas<textarea className={inp} rows={2} value={g.restricaoSedacao} onChange={e=>conduta({restricaoSedacao:e.target.value})} placeholder="PIC/PPC, crises, meta PaCO₂/EtCO₂, motivo de manter sedação"/></label>}
- </fieldset>
- <fieldset className="space-y-2 rounded border p-2"><legend className="px-1 font-bold">2 · Consultar e decidir ajustes</legend>
+ </div></details>
+ <details className="p6-bundle-etapa"><summary className="font-bold">2 · Consultar e decidir ajustes</summary><div className="space-y-2 p-2">
  <ConsultarAjustesVm atual={{...atual,sincronia:inicial}}/>
  {tipo==='reverso'&&g.neurocritico==='Sim'&&<p>Se a sedação profunda tiver indicação, não forçar redução. Rever ciclo e frequência com a equipe, acompanhando metas cerebrais e troca gasosa. BNM é decisão individualizada de resgate.</p>}
  <details><summary className="cursor-pointer font-semibold">Valor atual → proposta de ajuste</summary><div className="space-y-2 pt-2">
@@ -56,12 +56,12 @@ export function RevisaoVentilatoria({s,update,hoje,turno,profissional='',confirm
  {escolha('Situação dos ajustes','status',['realizado|Realizados','nao-realizado|Não realizados','impossibilitado|Impossibilitado no momento'])}
  {g.status&&g.status!=='realizado'&&<label>Motivo / impedimento<textarea aria-label="Motivo de não realizar ajustes" className={inp} rows={2} value={g.motivo} onChange={e=>conduta({motivo:e.target.value})}/></label>}
  <label>{g.status==='realizado'?'Ajustes realizados':'Alternativa / plano possível'}<textarea className={inp} rows={2} value={g.plano} onChange={e=>conduta({plano:e.target.value})}/></label>
- </fieldset>
- <fieldset className="space-y-2 rounded border p-2"><legend className="px-1 font-bold">3 · Resultado da reavaliação</legend>
+ </div></details>
+ <details className="p6-bundle-etapa"><summary className="font-bold">3 · Resultado da reavaliação</summary><div className="space-y-2 p-2">
  <label>Resultado observado<select aria-label="Sincronia após reavaliação" className={inp} value={r.resultado} onChange={e=>patch({resultado:e.target.value as RascunhoRevisaoVmP6['resultado']})}><option value="">Selecionar</option><option value="mantem">Mantém sincronia/assincronia inicial</option><option value="sincronico">Ficou sincrônico</option><option value="outra">Outra assincronia</option><option value="nao-reavaliado">Não reavaliado / avaliação impossibilitada</option></select></label>
  {r.resultado==='outra'&&<SeletorAssincronia tipo={r.tipo} associadas={r.associadas} onTipo={tipo=>patch({tipo,associadas:[]})} onAssociadas={associadas=>patch({associadas})} rotulo="Assincronia após revisão"/>}
  <label>Quando / como reavaliar<input className={inp} value={g.reavaliar} onChange={e=>conduta({reavaliar:e.target.value})}/></label>
- </fieldset>
+ </div></details>
  <details><summary className="cursor-pointer font-semibold">4 · Registrar parâmetros após ajuste (opcional)</summary><div className="space-y-2 pt-2">
  <label className="flex items-start gap-2"><input type="checkbox" disabled={g.status!=='realizado'} checked={g.registrarParametros} onChange={e=>conduta({registrarParametros:e.target.checked,parametrosConferidos:false})}/><span>Atualizar os valores efetivamente conferidos no ventilador.</span></label>
  {g.registrarParametros&&<><label>Modo após ajuste<select className={inp} aria-label="Modo após ajuste" value={r.modo} onChange={e=>patch({modo:e.target.value})}>{!(MODOS_VM_P6 as readonly string[]).includes(r.modo)&&<option value={r.modo}>{r.modo||'Selecionar'}</option>}{MODOS_VM_P6.map(m=><option key={m}>{m}</option>)}</select></label>
@@ -78,3 +78,4 @@ export function RevisaoVentilatoria({s,update,hoje,turno,profissional='',confirm
  {!!revisao.historico?.length&&<details><summary className="cursor-pointer font-semibold">Revisões salvas ({revisao.historico.length})</summary><div className="space-y-2 pt-2">{[...revisao.historico].reverse().map(h=><details key={h.id} className="rounded border p-2"><summary>{h.data.split('-').reverse().join('/')} {h.hora} · {h.guiada?.status||'Revisão'} · {h.resultado==='nao-reavaliado'?'Não reavaliado':textoSincroniaVm(h.depois.sincronia)}</summary>{h.guiada&&<div className="pt-2"><p>{h.guiada.plano}</p><p>{h.guiada.motivo}</p><p>{h.guiada.reavaliar}</p></div>}<div className="grid gap-2 pt-2 sm:grid-cols-2"><div><b>Antes</b><ValoresVm valor={h.antes}/></div><div><b>Após revisão</b><ValoresVm valor={h.depois}/></div></div></details>)}</div></details>}
  </section>
 }
+

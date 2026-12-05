@@ -15,11 +15,10 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  const escolha=(label:string,k:string,options:string[])=><Field label={label}><SelectInput placeholder="Selecionar" value={dados[k]||''} onChange={v=>dado(k,v)} options={options}/></Field>
  const idade=parseFloat(s.idade)
  if(Number.isFinite(idade)&&idade<18)return <p>Revisão de profilaxias por estas diretrizes disponível para adultos. Na pediatria, utilizar protocolo específico.</p>
- return <details><summary>Revisão de profilaxias</summary><div className="space-y-2 p-2">
+ return <section aria-label="Tópicos da revisão de profilaxias" className="space-y-3">
  <p>Adultos · avaliação de {hoje.split('-').reverse().join('/')} · critérios e conclusões guardados nesta data.</p>
- <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-2">
- <section className="min-w-0 space-y-2 rounded border p-2" aria-label="Revisão LAMG">
- <h3 className="font-bold">LAMG — proteção da mucosa gástrica</h3>
+ <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-1">
+ <details className="p6-bundle-etapa" aria-label="Revisão LAMG"><summary>Revisão LAMG — proteção da mucosa gástrica</summary><div className="space-y-2 p-2">
  <Field label="Modelo de critérios LAMG"><SelectInput value={modeloLamg} onChange={v=>dado('lamgModelo',v)} options={[{value:'spci2019',label:'SPCI 2019 — 1 maior ou 2 menores'},{value:'sccm2024',label:'SCCM/ASHP 2024 — fatores de risco'}]}/></Field>
  {modeloLamg==='spci2019'?<>
  <div className="space-y-1"><b>Critérios maiores (1 já indica)</b>{criteriosLamgMaiores.map(([k,label])=><div key={k}><Checkbox checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox></div>)}</div>
@@ -33,9 +32,8 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <p>Na SCCM/ASHP 2024, VM isolada não confirma indicação; choque, coagulopatia e hepatopatia crônica são fatores independentes. Nutrição enteral não exclui profilaxia se houver risco.</p>
  <Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox>
  <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div><CondutaProfilaxiaBundle tipo="lamg" dados={dados} dado={dado}/>
- </section>
- <section className="min-w-0 space-y-2 rounded border p-2" aria-label="Revisão TEV">
- <h3 className="font-bold">TEV — risco e indicação</h3>
+ </div></details>
+ <details className="p6-bundle-etapa" aria-label="Revisão TEV"><summary>Revisão TEV — risco e indicação</summary><div className="space-y-2 p-2">
  <Field label="Modelo de risco"><SelectInput value={modelo} onChange={v=>dado('tevModelo',v)} options={[{value:'padua',label:'Pádua — clínicos'},{value:'caprini',label:'Caprini 2005 — cirúrgicos'}]}/></Field>
  <Field label="Contexto assistencial"><SelectInput placeholder="Selecionar" value={dados.tevContexto||''} onChange={v=>dado('tevContexto',v)} options={[{value:'clinico',label:'Paciente clínico fora da UTI'},{value:'uti',label:'Paciente clínico crítico / UTI / sepse'},{value:'cirurgico',label:'Cirurgia geral / abdominopélvica'},{value:'especial',label:'Ortopedia, neurocirurgia, trauma, AVC ou outra cirurgia'}]}/></Field>
  <details><summary>Marcar critérios — {modelo==='caprini'?'Caprini':'Pádua'}: {tev.pontos} pontos</summary><div className="mt-2 space-y-1">{lista.map(c=><Checkbox key={c.id} checked={ids.includes(c.id)} onChange={v=>dado(campoCriterios,selecionarCriterioTev(modelo,ids,c.id,v).join('|'))}>{c.label} (+{c.pontos})</Checkbox>)}</div></details>
@@ -47,11 +45,11 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <Checkbox checked={dados.tevRevisado==='sim'} onChange={v=>dado('tevRevisado',v?'sim':'')}>Revisei riscos e contraindicações para paciente adulto nesta data</Checkbox>
  <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{tev.titulo}</b><p>{tev.texto}</p></div><CondutaProfilaxiaBundle tipo="tev" dados={dados} dado={dado}/>
  <p>Idade, tipo de cirurgia e graus de imobilidade não são somados entre si dentro da mesma categoria. Conferir função renal, plaquetas, peso e procedimentos antes de definir fármaco, dose e horário.</p>
- </section>
+ </div></details>
  </div>
- <button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)}>Registrar conclusões da revisão</button>
+ <details className="p6-bundle-etapa"><summary>Conclusões / plano de profilaxias</summary><div className="space-y-2 p-2"><button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)}>Registrar conclusões da revisão</button>
  {dados.conclusaoRevisar==='sim'&&<p role="status">Critérios alterados após a conclusão registrada: revise e registre uma nova conclusão.</p>}
- <Field label="Conclusões / plano de profilaxias"><TextArea value={dados.conclusao||''} onChange={v=>dado('conclusao',v)}/></Field>
+ <Field label="Conclusões / plano de profilaxias"><TextArea value={dados.conclusao||''} onChange={v=>dado('conclusao',v)}/></Field></div></details>
  <details><summary>Referências e escopo</summary><p>Conferidas em 26/11/2026. Pádua original; Caprini 2005 (tabela CHEST 2012), com cortes de conduta para cirurgia geral/abdominopélvica. Modelos não intercambiáveis.</p>
  <ul className="list-disc pl-5">
  <li><a className="underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6443317/" target="_blank" rel="noreferrer">SPCI 2019 — 1 maior ou 2 menores</a></li>
@@ -61,7 +59,8 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <li><a className="underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3278061/" target="_blank" rel="noreferrer">CHEST/ACCP 2012 — Caprini e cirurgia não ortopédica</a></li>
  <li><a className="underline" href="https://sccm.org/clinical-resources/guidelines/guidelines/surviving-sepsis-campaign-international-guidelines-for-management-of-sepsis-and-septic-shock-2026" target="_blank" rel="noreferrer">SSC 2026 — sepse e profilaxia de TEV</a></li>
  </ul></details>
- </div></details>
+ </section>
 }
+
 
 

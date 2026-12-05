@@ -171,6 +171,21 @@ html body .p6-documentos-conteudo{zoom:.65}
  html body .p6-vm-datas .p6-data-com-limpar>button{flex:none;margin:0!important;padding-inline:7px!important}
  @media(max-width:767px){html body .p6-patient-actions{--p6-ui-control:56px;--p6-ui-body:13px}html body .p6-patient-actions>button{min-height:56px!important;font-size:13px!important}}
 }
+/* Cabeçalhos compactos exclusivamente no celular. */
+@media(max-width:767px){
+ html body .p6-resumo-popup .p6-resumo-coluna-cabecalho{display:none!important}
+ html body .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:3px 7px!important;align-items:center}
+ html body .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>b{grid-column:1;grid-row:1;max-width:none!important;width:100%;white-space:normal!important}
+ html body .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-editar-id{grid-column:2;grid-row:1;margin:0!important;min-height:28px!important;padding:3px 7px!important}
+ html body .p6-cabecalho-resumo-unico[data-area="resumo"] .p6-cabecalho-identidade>span{grid-column:1/-1;grid-row:2}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"]{min-height:0!important;padding:5px 7px!important;gap:5px!important;align-items:start}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-bundle-copiar{display:none!important}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-cabecalho-identidade{gap:2px!important}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-cabecalho-identidade>b{max-width:none!important;font-size:12px!important;line-height:1.25!important;white-space:normal!important}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-cabecalho-identidade>span{font-size:10px!important;line-height:1.2!important}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-cabecalho-acoes{gap:3px!important}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] :is(.p6-cabecalho-fechar,input){height:28px!important;min-height:28px!important}
+}
 html body .p6-resumo-popup .p6-resumo-workspace[data-p6-comparando="true"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
 html body .p6-comparativo-escolha{width:min(440px,calc(100vw - 24px));height:auto!important;min-height:0!important;padding:18px!important}
 html body .p6-comparativo-escolha-acoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
