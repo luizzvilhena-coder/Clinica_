@@ -1,7 +1,7 @@
 import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import {
-  Activity, Brain, ChevronDown, ClipboardCheck, ClipboardPen, ClockAlert, Droplets, FileText, Flag,
+  Activity, BookOpen, Brain, ChevronDown, ClipboardCheck, ClipboardPen, ClockAlert, Droplets, FileText, Flag,
   FlaskConical, GitFork, HeartPulse, ListChecks, Pill, ScanLine, ShieldCheck, ShieldPlus,
   Stethoscope, Target, UserRound, type LucideIcon,
 } from 'lucide-react'
@@ -19,6 +19,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
   const culturas = topico('culturas', 'Culturas', FlaskConical)
   return [
     topico('1', 'Identificação', UserRound),
+    topico('hda', 'História da doença atual e admissões', BookOpen),
     topico('18', 'Evolução médica', ClipboardPen),
     {
       ...topico('exames', 'Exames complementares', FlaskConical),

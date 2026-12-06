@@ -39,3 +39,6 @@ html body .p6-hda-admissoes > details[open] > summary > .p6-subtopico-seta { tra
 html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > details[id$="-topico-1"] { order:10!important; }
 html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > details[id$="-topico-hda"] { order:20!important; }
 html body .p6-topics-grid > details[id$="-topico-hda"][open] > summary > .p6-subtopico-seta { transform:rotate(180deg); }
+
+/* This disclosure owns its subtopics; it is not a collapsible p6-grupo-card. */
+html body .p6-topics-grid > details[id$="-topico-hda"] > .p6-hda-admissoes.p6-grupo-subtopicos { display:grid; gap:.75rem; }

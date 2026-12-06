@@ -83,7 +83,8 @@ const BUSCA_TOPICOS_P6 = [
   { id: 'saps3', label: 'SAPS 3 · Escores clínicos', aliases: 'saps score gravidade' },
   { id: 'escores', label: 'Escores clínicos', aliases: 'score escalas calculadoras' },
   { id: 'criterios', label: 'Critérios diagnósticos', aliases: 'classificação critérios diagnósticos' },
-  { id: '18', label: 'Evolução médica', aliases: 'hda história doença atual admissão exame físico evolução prontuário' },
+  { id: 'hda', label: 'História da doença atual e admissões', aliases: 'hda história doença atual admissão admissões exame físico' },
+  { id: '18', label: 'Evolução médica', aliases: 'evolução prontuário' },
   { id: '2', label: 'Suporte de O₂ e VM', aliases: 'oxigênio o2 o₂ ventilação vm iot tqt' },
   { id: '3', label: 'Sedação e neurologia', aliases: 'sedação sedoanalgesia analgesia rass bps glasgow neurologia' },
   { id: '4', label: 'Drogas vasoativas', aliases: 'dva noradrenalina vasopressina choque vasoativa' },
@@ -1746,7 +1747,7 @@ export function Painel({ setor }: { setor: string }) {
           </div>
         ))}
         </section>
-        {mostrarPaineisLeito&&resumoClinicoAberto&&<div className="p6-resumo-clinico-esquerda"><div className="p6-painel-cabecalho"><strong>Resumo clínico</strong><button type="button" aria-label="Recolher resumo clínico" onClick={()=>setResumoClinicoAberto(false)}>×</button></div><AtalhoErrorBoundary key={leitoAtivo} nome="Resumo clínico" onClose={()=>setMobileLeitoView('topicos')}><ResumoClinicoLateral setor={setor} numero={leitoAtivo} dados={evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo])} dataSalvamento={datasSalvamentoLeitos[leitoAtivo]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={true} onAbrirEvolucao={()=>abrirTopicoLateral('18','evolucao')} onAbrirHda={()=>abrirTopicoLateral('18','hda')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/></AtalhoErrorBoundary></div>}
+        {mostrarPaineisLeito&&resumoClinicoAberto&&<div className="p6-resumo-clinico-esquerda"><div className="p6-painel-cabecalho"><strong>Resumo clínico</strong><button type="button" aria-label="Recolher resumo clínico" onClick={()=>setResumoClinicoAberto(false)}>×</button></div><AtalhoErrorBoundary key={leitoAtivo} nome="Resumo clínico" onClose={()=>setMobileLeitoView('topicos')}><ResumoClinicoLateral setor={setor} numero={leitoAtivo} dados={evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo])} dataSalvamento={datasSalvamentoLeitos[leitoAtivo]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={true} onAbrirEvolucao={()=>abrirTopicoLateral('18','evolucao')} onAbrirHda={()=>abrirTopicoLateral('hda')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/></AtalhoErrorBoundary></div>}
         {mostrarPaineisLeito&&<aside ref={setDestinoOpcoes} hidden={!opcoesLeitoAbertas} className="p6-opcoes-medicas-lateral" aria-label="Opções médicas"/>}
         </div>
         </div>
