@@ -8,7 +8,7 @@ export function zoomResumoPorDispositivo(largura:number,agente='',plataforma='',
  const ipad=/iPad/i.test(agente)||(plataforma==='MacIntel'&&toques>1)
  const android=/Android/i.test(agente)
  const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(android&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
- return celular?55:ipad||android?60:largura>=640?65:55
+ return celular?50:ipad||android?60:largura>=640?65:55
 }
 
 // Tablet: resumo e bundle em 60%; aplicativo mantém 75%.
@@ -17,6 +17,7 @@ export function zoomPadraoPorDispositivo(area:keyof typeof CHAVES_ZOOM_SESSAO,pa
  const android=/Android/i.test(agente)
  const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(android&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
  const tablet=ipad||(android&&!celular)||(!celular&&largura>=640&&ponteiroGrosso)
+ if(celular)return area==='aplicativo'?60:area==='resumo'?50:55
  if(tablet)return area==='aplicativo'?75:60
  return area==='aplicativo'?padrao:zoomResumoPorDispositivo(largura,agente,plataforma,toques)
 }
@@ -24,4 +25,10 @@ export function zoomPadraoPorDispositivo(area:keyof typeof CHAVES_ZOOM_SESSAO,pa
 
 export function fonteEvolucaoPadraoPorDispositivo(largura:number,agente='',plataforma='',toques=0,ponteiroGrosso=false){
  return 70
+}
+
+// Preserve as chaves antigas de tablet sem tratar o novo padrão móvel de 60% como tablet.
+export function chaveZoomSessao(area:keyof typeof CHAVES_ZOOM_SESSAO,inicial:number,agente='',plataforma='',toques=0){
+ const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(/Android/i.test(agente)&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
+ return CHAVES_ZOOM_SESSAO[area]+(!celular&&inicial===60?':tablet-v2':'')
 }

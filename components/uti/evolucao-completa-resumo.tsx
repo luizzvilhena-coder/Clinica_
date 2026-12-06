@@ -434,8 +434,14 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   finally{if(montado.current)setSalvandoConfig(false)}
  }
  const fecharMetas=()=>{requisicaoMetas.current?.abort();setMetasPrompt(null);setMetasSugeridas([]);setMetasOcupado(false);setErroMetas('');setOrigemMetas('');setBilheteMetas('')}
+ const abrirMetas=()=>{
+   if(!premium||somenteLeitura)return
+   flush();fecharMetas()
+   const atual=dadosRecentes()
+   setMetasPrompt({texto:textoMetasSemIdentificacaoP6(textoAtual.current,[atual.nomeCompleto||'',atual.iniciais||'',atual.prontuario||'',atual.dataNascimento||'',profissional]),identidade})
+ }
  const consultarMetas=async(complementar=false)=>{
-   if(!metasPrompt||metasPrompt.identidade!==metaIdentidade.current||metasOcupado)return
+   if(!premium||!metasPrompt||metasPrompt.identidade!==metaIdentidade.current||metasOcupado)return
    requisicaoMetas.current?.abort();const controller=new AbortController();requisicaoMetas.current=controller
    setMetasOcupado(true);setErroMetas('')
    try{
@@ -450,8 +456,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    finally{if(requisicaoMetas.current===controller&&!controller.signal.aborted)setMetasOcupado(false)}
  }
  const aplicarMetasSugeridas=async()=>{
-   if(!metasPrompt||metasPrompt.identidade!==metaIdentidade.current||metasOcupado||somenteLeitura)return
-   const escolhidas=metasSugeridas.filter(m=>m.selecionada)
+   if(!premium||!metasPrompt||metasPrompt.identidade!==metaIdentidade.current||metasOcupado||somenteLeitura)return
+   const escolhidas=metasSugeridas.filter(m=>m.selecionada&&m.texto.trim())
    if(!escolhidas.length)return
    setMetasOcupado(true);setErroMetas('')
    let atendido=false
@@ -586,7 +592,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    <div className="flex items-center justify-between gap-2"><b>Gerar metas do dia?</b><button type="button" className="rounded border px-2 py-1" aria-label="Fechar metas" onClick={fecharMetas}>×</button></div>
    {!origemMetas&&!metasOcupado&&<><p className="my-1 text-muted-foreground">A IA lê somente o texto clínico da evolução para sugerir metas, sem discutir diagnósticos. Identificadores conhecidos são retirados; confira dados sensíveis no texto.</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fecharMetas}>Não</button><button type="button" className="rounded bg-primary px-3 py-1 font-semibold text-primary-foreground" onClick={()=>void consultarMetas()}>Sim, gerar metas</button></div></>}
    {metasOcupado&&<p role="status">Processando metas…</p>}
-   {origemMetas&&<><p className="my-1 font-medium">{origemMetas==='aprendidas'?'Metas aprendidas · sem consulta à IA':'Metas sugeridas pela IA · revise antes de salvar'}</p><div className="max-h-40 overflow-y-auto">{metasSugeridas.map((m,i)=><label key={i} className="flex items-start gap-2 py-1"><input type="checkbox" checked={m.selecionada} disabled={metasOcupado} onChange={e=>setMetasSugeridas(v=>v.map((x,j)=>i===j?{...x,selecionada:e.target.checked}:x))}/><span>{m.texto}</span></label>)}</div><div className="flex flex-wrap gap-2">{origemMetas==='aprendidas'&&<button type="button" className="rounded border px-2 py-1" disabled={metasOcupado} onClick={()=>void consultarMetas(true)}>Complementar com IA</button>}<button type="button" disabled={metasOcupado||!metasSugeridas.some(m=>m.selecionada)} className="rounded bg-primary px-3 py-1 text-primary-foreground disabled:opacity-50" onClick={()=>void aplicarMetasSugeridas()}>Confirmar metas selecionadas</button></div></>}
+   {origemMetas&&<><p className="my-1 font-medium">{origemMetas==='aprendidas'?'Metas aprendidas · sem consulta à IA':'Metas sugeridas pela IA · revise antes de salvar'}</p><div className="max-h-40 overflow-y-auto">{metasSugeridas.map((m,i)=><label key={i} className="flex items-start gap-2 py-1"><input type="checkbox" checked={m.selecionada} disabled={metasOcupado} onChange={e=>setMetasSugeridas(v=>v.map((x,j)=>i===j?{...x,selecionada:e.target.checked}:x))}/><textarea aria-label={"Revisar meta "+(i+1)} className="min-w-0 flex-1 rounded border bg-background p-1" value={m.texto} disabled={metasOcupado} onChange={e=>setMetasSugeridas(v=>v.map((x,j)=>i===j?{...x,texto:e.target.value,id:undefined}:x))}/></label>)}</div><div className="flex flex-wrap gap-2">{origemMetas==='aprendidas'&&<button type="button" className="rounded border px-2 py-1" disabled={metasOcupado} onClick={()=>void consultarMetas(true)}>Complementar com IA</button>}<button type="button" disabled={metasOcupado||!metasSugeridas.some(m=>m.selecionada)} className="rounded bg-primary px-3 py-1 text-primary-foreground disabled:opacity-50" onClick={()=>void aplicarMetasSugeridas()}>Confirmar metas selecionadas</button></div></>}
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
 
@@ -598,6 +604,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {id:'pdf',nome:'Gerar PDF',desktop:true,executar:abrirPdf},
    ...(permitirExcel?[{id:'excel',nome:'Exportar para Excel',desktop:true,executar:()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}]:[]),
    ...(premium?[
+    {id:'gerar-meta',nome:'Gerar meta',desabilitada:somenteLeitura||metasOcupado,executar:abrirMetas},
     {id:'gemini',nome:ia==='gemini'?'Fechar discussão com Gemini':'Discutir com Gemini',grupo:'Discussão clínica',executar:()=>{flush();setIa(v=>v==='gemini'?null:'gemini')}},
     {id:'chatgpt',nome:ia==='chatgpt'?'Fechar discussão com ChatGPT':'Discutir com ChatGPT',grupo:'Discussão clínica',executar:()=>{flush();setIa(v=>v==='chatgpt'?null:'chatgpt')}},
    ]:[]),

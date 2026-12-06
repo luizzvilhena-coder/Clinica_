@@ -1,6 +1,8 @@
 import '../prescricao-layout.css'
 import {AdicionarCuidadosPrescricaoP6,LinhaCuidadoPrescricaoP6} from '../cuidados-prescricao-p6'
 import {itemPrescricaoCuidadoP6} from '@/lib/cuidados-prescricao-p6'
+import {identificarHemocomponenteP6} from '@/lib/hemocomponentes-prescricao-p6'
+import {AdicionarHemocomponentePrescricaoP6,LinhaHemocomponentePrescricaoP6} from '../hemocomponentes-prescricao-p6'
 import {flushSync} from 'react-dom'
 import {sincronizarCamposTexto} from '../campo-texto-fluido'
 import {EntradaPrescricaoFluida,AreaPrescricaoFluida} from '../entrada-prescricao-fluida'
@@ -783,6 +785,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
               </li>
   }
   const renderManual=(value:string,i:number,numero:number,categoria?:CategoriaPrescricaoP6,primeiro?:boolean)=>{
+              if(identificarHemocomponenteP6(value))return <LinhaHemocomponentePrescricaoP6 key={"hemo-"+i} s={s} update={update} index={i} numero={numero} onRemover={()=>removerPrescManual(i)}/>
               if(itemPrescricaoCuidadoP6({texto:value}))return <LinhaCuidadoPrescricaoP6 key={'cuidado-'+i} s={s} update={update} index={i} numero={numero} onRemover={()=>removerPrescManual(i)}/>
               const detalhes=detalhesPrescricaoP6(value,s.prescManualDetalhes?.[String(i)]||{},contextoViaPrescricaoP6(s,value))
               const detalheKey=`manual-${i}`
@@ -822,7 +825,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       {padraoAberto&&<PrescricaoPadrao s={s} onClose={()=>setPadraoAberto(false)} onAdicionar={itens=>{const idade=Number(String(s.idade||'').match(/^\s*(\d+)/)?.[1]);if(Number.isFinite(idade)&&idade<18)throw Error('MODELO DE ADULTOS. UTILIZE PRESCRIÇÃO PEDIÁTRICA INDIVIDUALIZADA.');update(old=>adicionarPrescricaoPadrao(old,itens));setPadraoAberto(false);}}/>}
 
         {todos.length===0&&<p className="mt-1.5 text-sm text-muted-foreground">Adicione uma medicação ou utilize a prescrição padrão.</p>}
-        <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero,categoria,primeiro})=>!item&&categoria?<LinhaBasePrescricaoP6 key={categoria} categoria={categoria} numero={numero} s={s} set={set} update={update} hoje={hoje} onEscolheu={()=>setCategoriaAberta(categoria)}/>:item?.sourceText?renderAutomatico(item,numero-1,categoria,primeiro):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero,categoria,primeiro))}<AdicionarCuidadosPrescricaoP6 update={update}/></ol>
+        <ol className="mt-1 flex flex-col gap-0.5 text-[10px] leading-tight">{linhasVisuais.map(({item,numero,categoria,primeiro})=>!item&&categoria?<LinhaBasePrescricaoP6 key={categoria} categoria={categoria} numero={numero} s={s} set={set} update={update} hoje={hoje} onEscolheu={()=>setCategoriaAberta(categoria)}/>:item?.sourceText?renderAutomatico(item,numero-1,categoria,primeiro):renderManual(item?.index===undefined?'':s.prescManual[item.index],item?.index??(indiceNovo>=0?indiceNovo:s.prescManual.length),numero,categoria,primeiro))}<AdicionarCuidadosPrescricaoP6 update={update}/><AdicionarHemocomponentePrescricaoP6 update={update}/></ol>
 
         <div className="p6-prescricao-acoes mt-2 grid grid-cols-2 items-stretch gap-2 border-t border-primary/30 pt-2 sm:grid-cols-3">
           <button type="button" className="p6-prescricao-acao rounded-md border border-primary/40 bg-card px-3 text-xs font-semibold" onClick={()=>abrirAcrescimosDoDia()}>Adicionar acréscimos</button>
