@@ -1,4 +1,5 @@
 'use client'
+import {ExamesDocumentosP6} from './exames-documentos-p6'
 import {useState,useRef,useEffect} from 'react'
 import {HEMOPA_W,HEMOPA_H,HEMOPA_LOGO,HEMOPA_TEXTOS,HEMOPA_RETANGULOS,HEMOPA_CAMPOS,HEMOPA_MARCAS,alterarMarcaHemopa,dataCampoHemopa,formatarDataHemopa} from '@/lib/hemopa-rev3'
 import {dadosAutomaticosHemopa,chaveHemopa,gerarHemopaPdf,hospitalHemopa} from '@/lib/hemopa-rev3-pdf'
@@ -37,6 +38,7 @@ export function HemopaRev3Documento({s,numero,hoje,profissional,hospital,update,
  return <section className="mt-3 min-w-0 space-y-3 rounded border p-3">
  <h3 className="font-bold">HEMOPA — Solicitação de Procedimentos e Produtos Hemoterápicos · rev. 3</h3>
  <p className="text-sm text-muted-foreground">Modelo A4 retrato, duas páginas. Identificação e últimos exames vêm do leito. Confira todos os dados; não há marcações clínicas nem consentimento automáticos. Assinaturas e campos exclusivos da Fundação HEMOPA ficam reservados aos responsáveis.</p>
+ <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>
  <details open className="p6-documento-modo"><summary>Preencher por campos</summary>
  {grupos.map((grupo,i)=><details key={grupo} open={i===0} className="w-full rounded border p-2"><summary className="cursor-pointer font-semibold">{grupo}</summary><div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
  {HEMOPA_CAMPOS.filter(f=>f.grupo===grupo).map(f=><label key={f.key} className={'min-w-0 text-sm font-semibold '+(['nome','mae','diagnostico','justificativa','hospital','medico','medicoTermo'].includes(f.key)?'sm:col-span-2':'')}>{f.label}{f.key==='hospital'?<select className={input} value={manual.hospitalCnes||''} onChange={e=>alterar('hospitalCnes',e.target.value)}><option value="">Selecionar hospital</option>{HOSPITAIS_DOCUMENTOS.map(h=><option key={h.cnes} value={h.cnes}>{h.rotulo}</option>)}</select>:<input className={input} value={campos[f.key]||''} onChange={e=>alterar(f.key,e.target.value)}/>}</label>)}

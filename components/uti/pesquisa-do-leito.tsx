@@ -1,11 +1,12 @@
 'use client'
+import {OPCOES_LEITO_P6,abrirOpcaoLeitoP6,type OpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
 
 import { useEffect, useRef, useState } from 'react'
 import {ClipboardList,Search,Settings2} from 'lucide-react'
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,opcoesAberto }: { numero: number; bodyId: string;onResumo?:()=>void;onOpcoes?:()=>void;resumoAberto?:boolean;opcoesAberto?:boolean }) {
+export function PesquisaDoLeito({ numero, setor='', bodyId,onResumo,onOpcoes,resumoAberto,opcoesAberto }: { numero: number; setor?:string; bodyId: string;onResumo?:()=>void;onOpcoes?:()=>void;resumoAberto?:boolean;opcoesAberto?:boolean }) {
   const [expandida, setExpandida] = useState(false)
   const [busca, setBusca] = useState('')
   const [indice, setIndice] = useState(0)
@@ -16,7 +17,8 @@ export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,
   const botao = useRef<HTMLButtonElement>(null)
 
   const termos = normalizar(busca.trim()).split(/\s+/).filter(Boolean)
-  const topicos = termos.length
+  type Resultado={card?:HTMLDetailsElement;titulo:string;opcao?:OpcaoLeitoP6}
+  const cards:Resultado[] = termos.length
     ? Array.from(document.getElementById(bodyId)?.querySelectorAll<HTMLDetailsElement>('details[id^="leito-' + numero + '-topico-"]') ?? []).flatMap(card => {
         if (card.dataset.mobileOnly === 'true') return []
         const titulo = card.querySelector(':scope > summary')?.textContent?.trim()
@@ -28,8 +30,10 @@ export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,
         return termos.every(termo => palavras.includes(termo)) ? [{ card, titulo }] : []
       })
     : []
+  const topicos:Resultado[]=[...OPCOES_LEITO_P6.filter(o=>termos.length&&termos.every(t=>normalizar(o.titulo).includes(t))).map(o=>({titulo:o.titulo,opcao:o.id})),...cards]
+  const chave=(item:Resultado)=>item.card?.id||item.opcao||''
   const ativo = topicos[Math.min(indice, Math.max(0, topicos.length - 1))]
-  const idAtivo = ativo ? listaId + '-' + ativo.card.id : undefined
+  const idAtivo = ativo ? listaId + '-' + chave(ativo) : undefined
   useEffect(()=>{
     const painel=lista.current
     const opcao=idAtivo ? document.getElementById(idAtivo) : null
@@ -40,7 +44,9 @@ export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,
     }
   },[idAtivo,expandida])
 
-  const abrirTopico = (card: HTMLDetailsElement) => {
+  const abrirTopico = (item:Resultado) => {
+    if(item.opcao){abrirOpcaoLeitoP6(numero,setor,item.opcao);setExpandida(false);return}
+    const card=item.card;if(!card)return
     const resumo = card.querySelector<HTMLElement>(':scope > summary')
     const pai = card.parentElement?.closest<HTMLDetailsElement>('details[data-topico-leito]')
     if (pai) pai.open = true
@@ -62,7 +68,7 @@ export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,
       className="w-full rounded-lg border border-primary/35 bg-primary/5 px-3 py-2 text-left font-semibold"
       onClick={() => {
         setExpandida(!expandida)
-        if (!expandida) requestAnimationFrame(() => input.current?.focus())
+        if (!expandida) requestAnimationFrame(() => input.current?.focus({preventScroll:true}))
       }}><Search aria-hidden="true"/><span>Pesquisar neste leito</span></button>{onOpcoes&&<button type="button" aria-expanded={opcoesAberto} onClick={onOpcoes}><Settings2 aria-hidden="true"/><span>Opções</span></button>}</div>
     {expandida && <div className="mt-2 space-y-2 rounded-lg border bg-background p-2">
       <input ref={input} aria-label="Buscar tópico ou informação do leito"
@@ -78,15 +84,15 @@ export function PesquisaDoLeito({ numero, bodyId,onResumo,onOpcoes,resumoAberto,
             setIndice(i=>(i+passo+topicos.length)%topicos.length)
           } else if (event.key === 'Enter') {
             event.preventDefault()
-            abrirTopico(ativo.card)
+            abrirTopico(ativo)
           }
         }}
         className="w-full rounded border bg-background p-2" />
       {termos.length > 0 && (topicos.length
-        ? <ul ref={lista} id={listaId} role="listbox" aria-label="Sugestões de tópicos" className="relative max-h-60 overflow-y-auto">{topicos.map(({ card, titulo },i) => <li key={card.id} role="presentation">
-            <button type="button" id={listaId+'-'+card.id} role="option" aria-selected={card===ativo?.card}
-              tabIndex={-1} onMouseEnter={()=>setIndice(i)} onClick={() => abrirTopico(card)}
-              className={`w-full rounded px-2 py-1 text-left hover:bg-muted ${card===ativo?.card?'bg-primary/15 ring-1 ring-inset ring-primary/50':''}`}>{titulo}</button>
+        ? <ul ref={lista} id={listaId} role="listbox" aria-label="Sugestões de tópicos" className="relative max-h-60 overflow-y-auto">{topicos.map((item,i) => <li key={chave(item)} role="presentation">
+            <button type="button" id={listaId+'-'+chave(item)} role="option" aria-selected={item===ativo}
+              tabIndex={-1} onMouseEnter={()=>setIndice(i)} onClick={() => abrirTopico(item)}
+              className={`w-full rounded px-2 py-1 text-left hover:bg-muted ${item===ativo?'bg-primary/15 ring-1 ring-inset ring-primary/50':''}`}>{item.titulo}</button>
           </li>)}</ul>
         : <p role="status" className="text-sm text-muted-foreground">Nenhum tópico encontrado.</p>)}
     </div>}

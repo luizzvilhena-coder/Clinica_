@@ -3,11 +3,11 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib'
 import {HEMOPA_W,HEMOPA_H,HEMOPA_LOGO,HEMOPA_TEXTOS,HEMOPA_RETANGULOS,HEMOPA_CAMPOS,HEMOPA_MARCAS,dataCampoHemopa,formatarDataHemopa} from './hemopa-rev3'
 import {dadosAutomaticosPhm,chavePacientePhm} from './phm-pdf'
 import {HOSPITAIS_DOCUMENTOS} from './hospitais-documentos-p6'
-import {currentLab} from './lab-history'
+import {ultimosExamesDocumentoP6} from './exames-documentos-p6'
 import type {LeitoState} from './uti'
 export const chaveHemopa=chavePacientePhm
 export function dadosAutomaticosHemopa(s:LeitoState,numero:number,hoje:string,profissional:string){
- const base=dadosAutomaticosPhm(s,numero,hoje,profissional),ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0],lab=ultimo?.values||currentLab(s)
+ const base=dadosAutomaticosPhm(s,numero,hoje,profissional),lab=ultimosExamesDocumentoP6(s).valores
  return {nome:base.nome||'',mae:base.mae||'',nascimento:base.nascimento||'',sexo:s.sexo||'',peso:base.peso||'',raca:'',hospital:'',prontuario:base.pep||'',setor:'',leito:String(numero),cns:base.cns||'',ht:lab.ht||'',hb:lab.hb||'',plaquetas:lab.plaquetas||'',tp:lab.tp||'',ttpa:lab.ttpa||'',diagnostico:s.diag||'',medico:profissional,dataPedido:base.data||''} as Record<string,string>
 }
 export function hospitalHemopa(cnes:string){return HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)?.nome||''}

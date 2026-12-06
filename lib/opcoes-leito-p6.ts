@@ -1,0 +1,10 @@
+export type OpcaoLeitoP6='evolucao'|'prescricao'|'solicitacoes'|'documentos'|'ferramentas'
+export const OPCOES_LEITO_P6=[{id:'evolucao',titulo:'Evolução médica'},{id:'prescricao',titulo:'Prescrição médica'},{id:'solicitacoes',titulo:'Solicitações médicas'},{id:'documentos',titulo:'Documentos médicos'},{id:'ferramentas',titulo:'Ferramentas médicas'}] as const
+export function opcaoDoTopicoP6(id:string):OpcaoLeitoP6|null{
+ if(OPCOES_LEITO_P6.some(o=>o.id===id))return id as OpcaoLeitoP6
+ if(id==='18')return 'evolucao'
+ if(id==='10')return 'prescricao'
+ if(id==='ferramentas'||['saps3','escores','escalas','pps'].includes(id)||id==='condutas-especificas'||id.startsWith('escore-'))return 'ferramentas'
+ return null
+}
+export function abrirOpcaoLeitoP6(numero:number,setor:string,id:string){const opcao=opcaoDoTopicoP6(id);if(!opcao)return false;window.dispatchEvent(new CustomEvent('uti:abrir-opcao-medica',{detail:{numero,setor,opcao}}));return true}

@@ -1,4 +1,5 @@
 'use client'
+import {ExamesDocumentosP6} from './exames-documentos-p6'
 import {useEffect,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {CAMPOS_PHM,MARCAS_PHM} from '@/lib/phm-campos'
@@ -51,6 +52,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
  return <div className="mt-3 rounded-lg border border-primary/30 p-3">
   <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div>
   <p className="mt-1 text-sm text-muted-foreground">{dadosBase?'Confira a identificação e a prescrição na área de conferência. Os demais dados e marcações dependem de preenchimento e revisão manual.':'Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.'}</p>
+  <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>
   <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
    <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="min-w-0">
     <details open className="rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Dados do pedido</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">

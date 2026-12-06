@@ -601,7 +601,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
    {id:'replicar-ultima',nome:'Replicar última evolução',desabilitada:!historicoEvolucoesP6(s).length,executar:()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(false);setOrigemEscolha('ultima');setEscolhaAnterior(historicoEvolucoesP6(s)[0]?.id||'')}},
    {id:'historico',nome:'Histórico de evoluções',grupo:'Prontuário',executar:()=>{flush();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhaAnterior('');setOrigemEscolha('historico');setEscolhendoComparativo(true)}},
-   {id:'pdf',nome:'Gerar PDF',desktop:true,executar:abrirPdf},
+   {id:'pdf',nome:'Imprimir PDF',desktop:true,executar:abrirPdf},
    ...(permitirExcel?[{id:'excel',nome:'Exportar para Excel',desktop:true,executar:()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}]:[]),
    ...(premium?[
     {id:'gerar-meta',nome:'Gerar meta',desabilitada:somenteLeitura||metasOcupado,executar:abrirMetas},
@@ -641,7 +641,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3"><p className="mb-2 text-xs text-muted-foreground">Revise o texto antes de abrir o PDF no navegador. A fonte será ajustada para até duas folhas.</p><textarea aria-label="Texto para o PDF" rows={18} className="min-h-[50vh] w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed" value={pdfDraft} onChange={e=>setPdfDraft(e.target.value)}/></div>
-      <footer className="p6-clinical-dialog-actions flex shrink-0 justify-end gap-2 border-t p-3"><button type="button" className="rounded border px-3 py-2" onClick={()=>setPdfAberto(false)}>Cancelar</button><button type="button" disabled={pdfCarregando||!pdfDraft.trim()} className="rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void baixarPdf()}>{pdfCarregando?'Gerando…':'Gerar PDF'}</button></footer>
+      <footer className="p6-clinical-dialog-actions flex shrink-0 justify-end gap-2 border-t p-3"><button type="button" className="rounded border px-3 py-2" onClick={()=>setPdfAberto(false)}>Cancelar</button><button type="button" disabled={pdfCarregando||!pdfDraft.trim()} className="rounded bg-primary px-3 py-2 font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void baixarPdf()}>{pdfCarregando?'Gerando…':'Imprimir PDF'}</button></footer>
     </div>
   </div>}
  </section>

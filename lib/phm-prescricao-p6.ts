@@ -1,4 +1,5 @@
 import type {LeitoState} from './uti'
+import {ultimosExamesDocumentoP6} from './exames-documentos-p6'
 import {numeroFisicoLeito} from './setores-p6'
 import {chavePacientePhm} from './phm-pdf'
 import {volumeHemocomponenteP6} from './hemocomponentes-prescricao-p6'
@@ -37,7 +38,8 @@ export function prepararPhmPrescricaoP6(s:LeitoState,linhas:string[],numero:numb
   return {linha:r.linha,produto:r.produto.nome,campo:r.campo,quantidade:r.valor||'',unidade:r.unidade,aviso}
  })
  const br=(v:string)=>(v||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
- // Sem exames, diagnóstico, peso, urgência, termos, consentimento ou assinatura automáticos.
- const base={nome:s.nomeCompleto||s.iniciais||'',mae:s.nomeMae||'',cns:s.cartaoSus||'',nascimento:br(s.dataNascimento||''),idade:s.idade||'',sexo:s.sexo==='Masculino'?'M':s.sexo==='Feminino'?'F':'',pep:s.prontuario||'',dih:br(s.admissaoHospital||''),setor,leito:numero===undefined?'':String(numeroFisicoLeito(setor,numero)),data:br(data)}
+ // Exames são dados já registrados, sem regra de obrigatoriedade/indicação; não calcular dose.
+ const lab=ultimosExamesDocumentoP6(s).valores
+ const base={ht:lab.ht||'',hb:lab.hb||'',plaquetas:lab.plaquetas||'',tpttpa:[lab.tp&&'TP '+lab.tp,lab.ttpa&&'TTPA '+lab.ttpa].filter(Boolean).join(' / '),nome:s.nomeCompleto||s.iniciais||'',mae:s.nomeMae||'',cns:s.cartaoSus||'',nascimento:br(s.dataNascimento||''),idade:s.idade||'',sexo:s.sexo==='Masculino'?'M':s.sexo==='Feminino'?'F':'',pep:s.prontuario||'',dih:br(s.admissaoHospital||''),setor,leito:numero===undefined?'':String(numeroFisicoLeito(setor,numero)),data:br(data)}
  return {identidade,campos,base,conferencia}
 }

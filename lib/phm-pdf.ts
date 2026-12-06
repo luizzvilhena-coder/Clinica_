@@ -2,11 +2,11 @@ import {PDFDocument,rgb} from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import {CAMPOS_PHM,MARCAS_PHM} from './phm-campos'
 import type {LeitoState} from './uti'
-import {currentLab} from './lab-history'
+import {ultimosExamesDocumentoP6} from './exames-documentos-p6'
 export const chavePacientePhm=(s:LeitoState)=>[s.prontuario,s.nomeCompleto,s.admissaoHospital||''].join('|')
 const br=(v?:string)=>(v||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1')
 export function dadosAutomaticosPhm(s:LeitoState,numero:number,hoje:string,profissional:string,agora=new Date()){
- const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0],lab=ultimo?.values||currentLab(s)
+ const lab=ultimosExamesDocumentoP6(s).valores
  return {nome:s.nomeCompleto||s.iniciais,mae:s.nomeMae||'',cns:s.cartaoSus||'',nascimento:br(s.dataNascimento),idade:s.idade,sexo:s.sexo==='Masculino'?'M':s.sexo==='Feminino'?'F':'',peso:s.peso?s.peso+' KG':'',pep:s.prontuario,dih:br(s.admissaoHospital),hd:s.diag,setor:'UTI',leito:'UTI '+numero,data:br(hoje),hora:[agora.getHours(),agora.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':'),medico:profissional,ht:lab.ht||'',hb:lab.hb||'',plaquetas:lab.plaquetas||'',tpttpa:[lab.tp&&'TP '+lab.tp,lab.ttpa&&'TTPA '+lab.ttpa].filter(Boolean).join(' / ')} as Record<string,string>
 }
 export async function gerarPdfPhm(base:Uint8Array,campos:Record<string,string>,fontes:Record<string,Uint8Array>){

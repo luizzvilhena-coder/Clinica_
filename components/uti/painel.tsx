@@ -1,4 +1,5 @@
 'use client'
+import {abrirOpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
 import {FotosResumoPersistentes} from './foto-sinais-vitais-resumo'
 import {TextoComparativoP6} from './texto-comparativo-p6'
 import {previaGlicemiaAtualP6,controleRecenteParaPreviaP6} from '@/lib/revisao-glicemia-p6'
@@ -1192,7 +1193,7 @@ export function Painel({ setor }: { setor: string }) {
     if(modoLeitos!=='horizontal'){
       const coluna=document.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
       const cartao=coluna?.querySelector<HTMLElement>('article[id^="leito-"]')
-      if(cartao)posicionarNoLeito(cartao,false)
+      // Selecionar um leito preserva a rolagem vertical e os controles visíveis.
       return
     }
     const coluna = faixa?.querySelector<HTMLElement>(`[data-leito-coluna="${n}"]`)
@@ -1203,7 +1204,6 @@ export function Painel({ setor }: { setor: string }) {
     const centro = colunaRect.left + colunaRect.width / 2 - (faixaRect.left + faixaRect.width / 2)
     const destino = faixa.scrollLeft + centro
     faixa.scrollTo({ left: Math.max(0, destino), behavior: 'instant' })
-    topoDaFaixa()
   }
   const aoDeslizar = () => {
     if (!window.matchMedia('(max-width: 639px)').matches) return
@@ -1223,7 +1223,6 @@ export function Painel({ setor }: { setor: string }) {
         // A navegação horizontal não deve apagar o leito em foco nem sua
         // identificação fixa; ele permanece disponível enquanto o usuário
         // percorre o conteúdo do plantão.
-        topoDaFaixa()
       }
     }, 180)
   }
@@ -1341,6 +1340,7 @@ export function Painel({ setor }: { setor: string }) {
     if(id.startsWith('bundle-')&&!bundleDisponivel)return
     setMobileLeitoView('topicos')
     const numero=leitoAlvo??leitoAtivo??leitoSelecionado??1
+    if(abrirOpcaoLeitoP6(numero,setor,id))return
     if(id==='20'||id==='solicitacoes-medicas'){
       window.dispatchEvent(new Event('uti:flush-evolucao-completa'))
       setLeitoAtivo(numero);setLeitoSelecionado(numero);setNavegador(false);setEvolucaoMobile(false)
@@ -1716,6 +1716,7 @@ export function Painel({ setor }: { setor: string }) {
               previas={id=>previasNavegacaoP6(estadosLeitos[leitoAtivo],id,setor,hoje+':'+plantao.turno)}
               abrir={id=>abrirTopicoLateral(id,undefined,true)}
               alternarGrupo={id=>{
+                if(abrirOpcaoLeitoP6(leitoAtivo,setor,id))return
                 const titulo=document.querySelector<HTMLButtonElement>(`#leito-${leitoAtivo} [data-grupo-card="${id}"] > .p6-grupo-cabecalho`)
                 if(!titulo)return
                 titulo.click()

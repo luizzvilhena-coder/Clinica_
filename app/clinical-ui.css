@@ -341,7 +341,16 @@
 
 @layer p6-interface {
  html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:.5rem!important;}
- html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button {display:flex!important;align-items:center!important;justify-content:center!important;gap:.4rem;min-width:0!important;min-height:3rem!important;height:auto!important;padding:.6rem .4rem!important;white-space:normal!important;line-height:1.25!important;border:1px solid var(--border);border-radius:.5rem;}
+ html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button {display:flex!important;align-items:center!important;justify-content:center!important;gap:.4rem;min-width:0!important;min-height:4.5rem!important;height:auto!important;padding:.9rem .4rem!important;white-space:normal!important;line-height:1.25!important;border:1px solid var(--border);border-radius:.5rem;}
  html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button > svg {width:1.1rem;height:1.1rem;flex-shrink:0;}
  html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button > span {min-width:0;overflow-wrap:anywhere;}
+}
+
+@layer p6-interface {
+ html body .p6-barra-ferramentas-leito{position:sticky!important;top:var(--p6-aside-top,100px);z-index:60;background:var(--card);isolation:isolate;}
+ html body .p6-medical-overlay[hidden],html body .p6-opcoes-painel-persistente[hidden]{display:none!important;}
+ html body .p6-medical-dialog{width:calc(100vw - 36px);height:calc(100dvh - 36px);max-width:none;}
+ html body .p6-medical-dialog>.p6-medical-dialog-body{flex:1;}
+ html body .p6-opcoes-editor .p6-grupo-subtopicos{display:block!important;}
+ @media(max-width:640px){html body .p6-medical-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);}}
 }
