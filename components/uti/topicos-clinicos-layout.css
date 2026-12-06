@@ -29,3 +29,13 @@
  }
 }
 
+
+/* A posição dos cards usa a mesma ordem no celular, tablet e computador. */
+html body .p6-topics-grid > [data-posicao-topico],
+html body .p6-topics-grid > .p6-grupo-card { order:var(--posicao-topico,0)!important; }
+html body .p6-hda-admissoes > details > summary { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+html body .p6-hda-admissoes > details[open] > summary > .p6-subtopico-seta { transform:rotate(180deg); }
+
+html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > details[id$="-topico-1"] { order:10!important; }
+html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > details[id$="-topico-hda"] { order:20!important; }
+html body .p6-topics-grid > details[id$="-topico-hda"][open] > summary > .p6-subtopico-seta { transform:rotate(180deg); }
