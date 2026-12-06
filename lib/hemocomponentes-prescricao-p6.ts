@@ -20,32 +20,26 @@ export function volumeHemocomponenteP6(texto:string):string|null{
  const n=Number(valor.replace(',','.'))
  return Number.isFinite(n)&&n>0?normalizarDecimalManualP6(valor):null
 }
-// Somente um volume manual explicitamente confirmado pode entrar no estado persistido e no PDF.
-export function confirmarHemocomponenteP6(s:LeitoState,id:string,volume:string,index?:number):LeitoState{
+export type UnidadeHemocomponenteP6='mL'|'unidade(s)'
+export function lerQuantidadeHemocomponenteP6(dose:string):{valor:string;unidade:UnidadeHemocomponenteP6}|null{
+ const m=dose.trim().match(/^(\d+(?:[.,]\d+)?)\s*(mL|unidade\(s\)|unidades?|U)$/i)
+ return m?{valor:m[1],unidade:/^ml$/i.test(m[2])?'mL':'unidade(s)'}:null
+}
+// Mantém o contrato legado: dose é texto com quantidade/unidade explícitas; sem migração ou conversão.
+export function confirmarHemocomponenteP6(s:LeitoState,id:string,volume:string,index?:number,unidade:UnidadeHemocomponenteP6='mL'):LeitoState{
  const produto=HEMOCOMPONENTES_P6.find(h=>h.id===id),ml=volumeHemocomponenteP6(volume)
- if(!produto||ml===null)return s
+ if(!produto||ml===null||!['mL','unidade(s)'].includes(unidade)||(produto.id==='plasma'&&unidade!=='mL'))return s
  const lista=[...s.prescManual]
  if(index!==undefined&&(index<0||index>=lista.length||!identificarHemocomponenteP6(lista[index])))return s
  const vazio=lista.findIndex(v=>!v.trim()),i=index??(vazio<0?lista.length:vazio)
  lista[i]=produto.nome.toLocaleUpperCase('pt-BR')
  if(!lista.some(v=>!v.trim()))lista.push('')
- return {...s,prescManual:lista,prescManualDetalhes:{...s.prescManualDetalhes,[i]:{dose:ml+' mL',via:'EV',camposAdministracaoSeparados:true}},prescManualMarcadores:{...s.prescManualMarcadores,[i]:{sos:false,acm:false}}}
+ return {...s,prescManual:lista,prescManualDetalhes:{...s.prescManualDetalhes,[i]:{...s.prescManualDetalhes?.[i],dose:ml+' '+unidade,via:s.prescManualDetalhes?.[i]?.via||'EV',camposAdministracaoSeparados:true}},prescManualMarcadores:{...s.prescManualMarcadores,[i]:index===undefined?{sos:false,acm:false}:{...s.prescManualMarcadores?.[i]}}}
 }
 
-// Aritmética decimal exata, sem escolher dose, copiar dados clínicos ou arredondar.
+// Normalização decimal do valor digitado, sem escolher quantidade ou arredondar.
 function normalizarDecimalManualP6(texto:string){
  const [inteiro,fracao='']=texto.replace(',','.').split('.')
  const i=inteiro.replace(/^0+(?=\d)/,''),f=fracao.replace(/0+$/,'')
  return i+(f?'.'+f:'')
-}
-export function multiplicarVolumeManualPfcP6(pesoDigitado:string,doseDigitada:string){
- const peso=volumeHemocomponenteP6(pesoDigitado),dose=volumeHemocomponenteP6(doseDigitada)
- if(peso===null||dose===null)return null
- const partes=(s:string)=>{const [i,f='']=s.split('.');return {n:BigInt(i+f),casas:f.length}}
- const a=partes(peso),b=partes(dose),casas=a.casas+b.casas
- const produto=(a.n*b.n).toString().padStart(casas+1,'0')
- const decimal=casas?produto.slice(0,-casas)+'.'+produto.slice(-casas):produto
- const volume=volumeHemocomponenteP6(decimal)
- if(volume===null)return null
- return {peso,dose,volume,conta:peso+' kg × '+dose+' mL/kg = '+volume+' mL'}
 }

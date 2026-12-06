@@ -6,35 +6,37 @@ import {carregarPdfPhm,chavePacientePhm,dadosAutomaticosPhm} from '@/lib/phm-pdf
 import {ControleZoom} from './controle-zoom'
 import './phm-documento.css'
 
-type Props={s:LeitoState;numero:number;hoje:string;profissional:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;onClose:()=>void}
+type Props={s:LeitoState;numero:number;hoje:string;profissional:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;onClose:()=>void;dadosBase?:Record<string,string>;camposIniciais?:Record<string,string>;exigirRevisao?:boolean}
 const familias:Record<string,string>={montserrat:'PhmMontserrat',lexend:'PhmLexend','roboto-mono':'PhmRobotoMono'}
 const fonteCampo=(nome:string)=>familias[nome.replace(/-(regular|bold)$/,'')]
 
-export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
+export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBase,camposIniciais,exigirRevisao=false}:Props){
  const chave=chavePacientePhm(s)
- const [manual,setManual]=useState<Record<string,string>>(()=>s.phmP6?.pacienteChave===chave?s.phmP6.campos:{})
+ const [manual,setManual]=useState<Record<string,string>>(()=>camposIniciais|| (s.phmP6?.pacienteChave===chave?s.phmP6.campos:{}))
+ const [revisado,setRevisado]=useState(false)
  const [aviso,setAviso]=useState(''),[gerando,setGerando]=useState(false)
  const [pagina,setPagina]=useState(0),[zoom,setZoom]=useState(100),[agora,setAgora]=useState(()=>new Date())
  const [fontesProntas,setFontesProntas]=useState(false)
  useEffect(()=>{const id=window.setInterval(()=>setAgora(new Date()),30_000);return()=>window.clearInterval(id)},[])
  useEffect(()=>{let ativo=true;document.fonts.ready.then(()=>{if(ativo)setFontesProntas(true)});return()=>{ativo=false}},[])
- const campos={...dadosAutomaticosPhm(s,numero,hoje,profissional,agora),...manual}
+ const campos={...(dadosBase||dadosAutomaticosPhm(s,numero,hoje,profissional,agora)),...manual}
  if(!campos.caraterResumo)campos.caraterResumo=[['naoUrgente','NÃO URG'],['urgente','URG'],['extrema','EXT URG'],['programadaUrgente','PROG URG'],['programadaEletiva','PROG ELET']].filter(([k])=>campos[k]==='sim').map(([,v])=>v).join(' / ')
  const lista=[...new Map(CAMPOS_PHM.map(f=>[f.key,f])).values()],escala=zoom/100
  const salvar=(rascunho=manual)=>{update(prev=>chavePacientePhm(prev)===chave?{...prev,phmP6:{pacienteChave:chave,campos:{...rascunho}}}:prev);setAviso('Rascunho atualizado no prontuário.')}
- const alterar=(k:string,v:string)=>{setManual(p=>({...p,[k]:v}));setAviso('')}
+ const alterar=(k:string,v:string)=>{setRevisado(false);setManual(p=>({...p,[k]:v}));setAviso('')}
  const gerar=async()=>{
+  if(exigirRevisao&&!revisado){setAviso('Confira os campos e confirme a revisão da requisição antes de gerar.');return}
   const visualizacao=window.open('','_blank')
   if(!visualizacao){setAviso('Permita abrir uma nova aba para visualizar o documento.');return}
   visualizacao.opener=null
   setGerando(true);setAviso('')
   try{
-   const pedido={...dadosAutomaticosPhm(s,numero,hoje,profissional),...manual}
+   const pedido={...(dadosBase||dadosAutomaticosPhm(s,numero,hoje,profissional)),...manual}
    const bytes=await carregarPdfPhm(pedido)
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}))
    visualizacao.location.href=url
    window.setTimeout(()=>URL.revokeObjectURL(url),60_000)
-   const rascunho={...manual,hora:pedido.hora};setManual(rascunho);salvar(rascunho)
+   const rascunho={...manual,...(pedido.hora?{hora:pedido.hora}:{})};setManual(rascunho);salvar(rascunho)
    setAviso('Documento aberto em nova aba. Imprima ou salve somente se precisar.')
   }catch(e){visualizacao.close();setAviso(e instanceof Error?e.message:'Não foi possível gerar o PDF.')}
   finally{setGerando(false)}
@@ -48,7 +50,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
  }
  return <div className="mt-3 rounded-lg border border-primary/30 p-3">
   <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div>
-  <p className="mt-1 text-sm text-muted-foreground">Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.</p>
+  <p className="mt-1 text-sm text-muted-foreground">{dadosBase?'Confira a identificação e a prescrição na área de conferência. Os demais dados e marcações dependem de preenchimento e revisão manual.':'Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.'}</p>
   <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
    <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="min-w-0">
     <details open className="rounded-md border bg-background p-2"><summary className="cursor-pointer text-sm font-semibold">Dados do pedido</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -72,7 +74,8 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose}:Props){
     <p className="text-xs text-muted-foreground">O PDF mantém as duas páginas do modelo original e continua editável.</p>
    </section></details>
   </div>
-  <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>salvar()} className="rounded-md border px-4 py-2 text-sm font-bold">Salvar rascunho</button><button type="button" disabled={gerando} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void gerar()}>{gerando?'Gerando…':'Gerar PDF editável'}</button></div>
+  {exigirRevisao&&<label className="mt-3 flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={revisado} onChange={e=>setRevisado(e.target.checked)}/>Conferi quantidades, unidades, identificação e campos da requisição PHM e confirmo a emissão do PDF.</label>}
+  <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>salvar()} className="rounded-md border px-4 py-2 text-sm font-bold">Salvar rascunho</button><button type="button" disabled={gerando||(exigirRevisao&&!revisado)} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void gerar()}>{gerando?'Gerando…':'Gerar PDF editável'}</button></div>
   {aviso&&<p role="status" className="mt-2 text-xs">{aviso}</p>}
  </div>
 }

@@ -1,3 +1,6 @@
+import {prepararPhmPrescricaoP6,type PedidoPhmPrescricaoP6} from '@/lib/phm-prescricao-p6'
+import {chavePacientePhm} from '@/lib/phm-pdf'
+import {PhmPrescricaoP6} from '../phm-prescricao-p6'
 import '../prescricao-layout.css'
 import {AdicionarCuidadosPrescricaoP6,LinhaCuidadoPrescricaoP6} from '../cuidados-prescricao-p6'
 import {itemPrescricaoCuidadoP6} from '@/lib/cuidados-prescricao-p6'
@@ -525,7 +528,7 @@ export function PrescricaoResumo({ s, set, update, confirmarSalvamento, hoje, se
   </div>
 }
 
-export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital, profissional, setor='', premium:premiumProp }: SectionProps) {
+export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital, profissional, numero, setor='', premium:premiumProp }: SectionProps) {
   const acessoPremium=usePremium(),premium=premiumProp===true||acessoPremium
   const nomesIndicacoes=useNomesIndicacoesP6(premium&&!(Number(s.idade)>0&&Number(s.idade)<18),setor)
   const [evolucaoAberta,setEvolucaoAberta]=useState(false)
@@ -550,6 +553,9 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const [salvandoPrescricao,setSalvandoPrescricao]=useState(false)
   const [avisoPrescricao,setAvisoPrescricao]=useState('')
   const [padraoAberto,setPadraoAberto]=useState(false)
+  const [phmPrescricao,setPhmPrescricao]=useState<{pedido:PedidoPhmPrescricaoP6;contexto:string;data:string}|null>(null)
+  const contextoPhm=chavePacientePhm(s)+'|'+String(numero)+'|'+setor
+  useEffect(()=>setPhmPrescricao(null),[contextoPhm])
   const [antibioticoRenal,setAntibioticoRenal]=useState<string|null>(null)
   const [manuaisEditando,setManuaisEditando]=useState<Record<number,boolean>>({})
   const [edicaoItem,setEdicaoItem]=useState<{source:string;value:string;sos:boolean;acm:boolean}|null>(null)
@@ -651,6 +657,8 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const registrarPdfAtual=async(registro:NonNullable<LeitoState['prescricaoHistorico']>[number])=>{
     if(salvandoPrescricao)return
     if(!gerarModeloPrescricao(registro.itens,registro.data))return
+    const pedido=prepararPhmPrescricaoP6(s,registro.itens,numero,setor,registro.data)
+    if(pedido)setPhmPrescricao({pedido,contexto:contextoPhm,data:registro.data})
     setPdfPendente(null);setPdfEditorAberto(false);setSalvandoPrescricao(true)
     try{
       update(old=>({...old,prescricaoDataAtualP6:registro.data,prescricaoHistorico:[...(old.prescricaoHistorico||[]),registro]}))
@@ -841,6 +849,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
       </div>
       {!evolucaoAberta&&historicoPorData()}
       {evolucaoAberta&&<section id={evolucaoId} className="space-y-2 rounded border border-primary p-3" aria-label="Últimas prescrições salvas"><div className="flex justify-end"><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setEvolucaoAberta(false)}>Fechar prescrições</button></div>{historicoPorData(true)}</section>}
+      {phmPrescricao&&phmPrescricao.contexto===contextoPhm&&<PhmPrescricaoP6 key={contextoPhm} s={s} numero={numero} hoje={phmPrescricao.data} profissional={profissional} pedido={phmPrescricao.pedido} update={update} onClose={()=>setPhmPrescricao(null)}/>}
       {pdfPendente&&<div className="p6-clinical-dialog fixed inset-0 z-[14000] flex items-center justify-center bg-black/40 p-3" role="alertdialog" aria-modal="true" aria-labelledby="p6-substituir-prescricao" onKeyDown={e=>{if(e.key==='Escape'&&!salvandoPrescricao)setPdfPendente(null)}}><div className="w-full max-w-sm space-y-3 rounded-lg border bg-background p-4 shadow-xl"><strong id="p6-substituir-prescricao" className="block text-sm">Substituir a prescrição anterior?</strong><p className="text-sm">Já existe uma prescrição de {pdfPendente.data.split('-').reverse().join('/')}. Deseja gerar este PDF e registrá-lo como a prescrição atual desta data?</p><div className="flex justify-end gap-2"><button type="button" disabled={salvandoPrescricao} className="rounded border px-4 py-2 text-sm" onClick={()=>setPdfPendente(null)}>Não</button><button type="button" disabled={salvandoPrescricao} className="rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" onClick={()=>void registrarPdfAtual(pdfPendente)}>Sim</button></div></div></div>}
       {pdfEditorAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-labelledby="p6-prescricao-pdf-titulo" onClick={()=>setPdfEditorAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfEditorAberto(false)}}}><div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[92vh] w-full max-w-3xl flex-col rounded-lg bg-background p-4 shadow-xl"><div className="p6-clinical-dialog-title mb-3 flex items-center justify-between gap-2"><h3 id="p6-prescricao-pdf-titulo" className="text-base font-bold">REVISAR PRESCRIÇÃO — PDF</h3><button type="button" aria-label="Fechar editor" className="rounded border px-3 py-1" onClick={()=>setPdfEditorAberto(false)}>×</button></div><p className="mb-2 text-xs text-muted-foreground">Edite o conteúdo antes de gerar o PDF. A ordem do PDF é: medicações de horário, SOS e cuidados.</p><textarea aria-label="Conteúdo editável do PDF da prescrição" rows={Math.min(18,Math.max(8,itensPdfDraft.length+2))} value={itensPdfDraft.join('\n')} onChange={e=>setItensPdfDraft(e.target.value.split(/\r?\n/))} className="min-h-52 w-full flex-1 resize-y rounded-md border bg-background p-3 text-sm"/><div className="p6-clinical-dialog-actions mt-3 flex flex-wrap justify-end gap-2"><button type="button" className="rounded-md border px-4 py-2 text-sm" onClick={()=>setPdfEditorAberto(false)}>Cancelar</button><button type="button" className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" disabled={salvandoPrescricao} onClick={solicitarPdfAtual}>Gerar PDF</button></div></div></div>}
       {verificacaoAberta&&<section aria-label="Verificação de alergias e interações" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-50/70 p-2 text-xs text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
