@@ -1,6 +1,7 @@
 import {PDFDocument,StandardFonts,rgb,type PDFFont} from 'pdf-lib'
 
 export type DadosLaudoMedicoP6={
+ titulo?:string
  paciente:string
  data:string
  texto:string
@@ -31,17 +32,17 @@ function quebrar(texto:string,font:PDFFont,size:number,maxWidth:number){
  }
  return linhas
 }
-/** Laudo médico em A4 vertical, uma única via por página. */
+/** Base de documentos simples em A4 vertical; mantém laudo médico como padrão. */
 export async function gerarPdfLaudoMedico(d:DadosLaudoMedicoP6){
  if(!d.paciente.trim())throw Error('Informe o nome do paciente.')
- if(!/^\d{4}-\d{2}-\d{2}$/.test(d.data)||!Number.isFinite(Date.parse(d.data+'T12:00:00Z'))||new Date(d.data+'T12:00:00Z').toISOString().slice(0,10)!==d.data)throw Error('Confira a data do laudo.')
- if(!d.texto.trim()||d.texto.length>12000)throw Error('Preencha o laudo médico (até 12.000 caracteres).')
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(d.data)||!Number.isFinite(Date.parse(d.data+'T12:00:00Z'))||new Date(d.data+'T12:00:00Z').toISOString().slice(0,10)!==d.data)throw Error(d.titulo?'Confira a data do documento.':'Confira a data do laudo.')
+ if(!d.texto.trim()||d.texto.length>12000)throw Error(d.titulo?'Preencha o documento (até 12.000 caracteres).':'Preencha o laudo médico (até 12.000 caracteres).')
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold)
  const largura=595.28,altura=841.89,margem=51,limite=largura-2*margem
  const tamanho=11,alturaLinha=17.5,linhas=quebrar(d.texto,font,tamanho,limite)
  const capacidade=27,total=Math.max(1,Math.ceil(linhas.length/capacidade))
  const ink=rgb(.06,.08,.12),cinza=rgb(.35,.4,.47)
- pdf.setTitle('Laudo médico - A4')
+ pdf.setTitle((d.titulo||'Laudo médico')+' - A4')
  if(d.medico)pdf.setAuthor(seguro(d.medico))
  const data=d.data.split('-').reverse().join('/')
  for(let i=0;i<total;i++){
@@ -51,8 +52,9 @@ export async function gerarPdfLaudoMedico(d:DadosLaudoMedicoP6){
    const size=Math.min(12,12*limite/Math.max(1,bold.widthOfTextAtSize(tituloHospital,12)))
    page.drawText(tituloHospital,{x:(largura-bold.widthOfTextAtSize(tituloHospital,size))/2,y:787,font:bold,size,color:ink})
   }
-  const titulo='LAUDO MÉDICO'
-  page.drawText(titulo,{x:(largura-bold.widthOfTextAtSize(titulo,16))/2,y:746,font:bold,size:16,color:ink})
+  const titulo=seguro(d.titulo||'LAUDO MÉDICO').toLocaleUpperCase('pt-BR')
+  const tamanhoTitulo=Math.min(16,limite/Math.max(1,bold.widthOfTextAtSize(titulo,1)))
+  page.drawText(titulo,{x:(largura-bold.widthOfTextAtSize(titulo,tamanhoTitulo))/2,y:746,font:bold,size:tamanhoTitulo,color:ink})
   page.drawLine({start:{x:margem,y:731},end:{x:largura-margem,y:731},thickness:.8,color:cinza})
   const linhasNome=quebrar('PACIENTE: '+d.paciente,bold,10.4,limite)
   linhasNome.slice(0,2).forEach((line,index)=>page.drawText(line,{x:margem,y:703-index*15,size:10.4,font:bold,color:ink}))

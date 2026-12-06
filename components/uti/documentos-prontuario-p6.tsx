@@ -1,6 +1,8 @@
 'use client'
 import {ReceituarioDuasVias} from './receituario-duas-vias'
 import {LaudoMedicoP6} from './laudo-medico-p6'
+import {ReferenciaContrarreferenciaP6} from './referencia-contrarreferencia-p6'
+import {SolicitacaoLfLamP6} from './solicitacao-lf-lam-p6'
 import {ControleZoom} from './controle-zoom'
 import {profissionalDaSessao} from '@/lib/profissional-cliente'
 
@@ -17,7 +19,7 @@ import modelosHospitalares from '@/lib/modelos-hospitalares-imagem-p6.json'
 import type {ModeloSinanP6} from '@/lib/sinan-p6'
 import {FICHAS_SINAN_P6,normalizarBuscaDocumentoP6} from '@/lib/catalogo-sinan-p6'
 const SinanDocumentoP6=dynamic(()=>import('./sinan-documento-p6').then(m=>m.SinanDocumentoP6),{ssr:false})
-const MODELOS_DOCUMENTOS_P6=[['phm','PHM — solicitação hemoterápica (modelo anterior)'],['hemopaRev3','HEMOPA — solicitação hemoterápica (rev. 3)'],['receituario','Receituário — duas vias'],['laudo','Laudo médico'],['FEC','FEC — formulário de encaminhamento'],['TAN','TAN — termo de autorização'],['antimicrobiano','Antimicrobiano'],['controlados','Controlados'],['sumarioAlta','Sumário de alta'],['AIH','AIH'],['APAC','APAC'],...FICHAS_SINAN_P6.map(f=>[f.id,f.id==='sivep-malaria'?f.nome:'SINAN — '+f.nome])]
+const MODELOS_DOCUMENTOS_P6=[['phm','PHM — solicitação hemoterápica (modelo anterior)'],['hemopaRev3','HEMOPA — solicitação hemoterápica (rev. 3)'],['receituario','Receituário — duas vias'],['laudo','Laudo médico'],['referenciaContrarreferencia','Ficha de referência e contrarreferência'],['lfLam','Solicitação de teste rápido LF-LAM (tuberculose)'],['FEC','FEC — formulário de encaminhamento'],['TAN','TAN — termo de autorização'],['antimicrobiano','Antimicrobiano'],['controlados','Controlados'],['sumarioAlta','Sumário de alta'],['AIH','AIH'],['APAC','APAC'],...FICHAS_SINAN_P6.map(f=>[f.id,f.id==='sivep-malaria'?f.nome:'SINAN — '+f.nome])]
 const HemopaRev3Documento=dynamic(()=>import('./hemopa-rev3-documento').then(m=>m.HemopaRev3Documento),{ssr:false})
 const PhmDocumento=dynamic(()=>import('./phm-documento').then(m=>m.PhmDocumento),{ssr:false})
 const FormularioHospitalarP6 = dynamic(() => import('./formularios-hospitalares-p6').then(modulo=>modulo.FormularioHospitalarP6), {ssr:false})
@@ -1073,7 +1075,7 @@ function FormularioAnexoEditavelP6({tipo,numero,nomePaciente,idadePaciente,dataN
 
 export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero, hoje, hospital='', profissional='',leitosDocumentos }: Props) {
   const [buscaDocumento,setBuscaDocumento]=useState(''),[buscaDocumentoAberta,setBuscaDocumentoAberta]=useState(false)
-  const [selecao,setSelecao]=useState<ModeloHospitalar|ModeloAnexoP6|'phm'|'hemopaRev3'|'receituario'|'laudo'|`sinan-${string}`|'sivep-malaria'|''>('')
+  const [selecao,setSelecao]=useState<ModeloHospitalar|ModeloAnexoP6|'phm'|'hemopaRev3'|'receituario'|'laudo'|'referenciaContrarreferencia'|'lfLam'|`sinan-${string}`|'sivep-malaria'|''>('')
   const [edicaoAberta,setEdicaoAberta]=useState(false)
   const [phmAberto,setPhmAberto]=useState(false)
   const [type,setType]=useState<'AIH'|'APAC'|ModeloHospitalar>('antimicrobiano')
@@ -1210,7 +1212,7 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     if(modelo==='AIH'||modelo==='APAC'||modelo==='antimicrobiano'||modelo==='controlados'||modelo==='sumarioAlta')setType(modelo)
     setAvisoFormulario('');setEdicaoAberta(true)
   }
-  const documentosFiltrados=MODELOS_DOCUMENTOS_P6.filter(([id,nome])=>{const f=FICHAS_SINAN_P6.find(f=>f.id===id),texto=normalizarBuscaDocumentoP6(nome+' '+(f?.aliases||''));return normalizarBuscaDocumentoP6(buscaDocumento).split(/\s+/).filter(Boolean).every(t=>texto.includes(t))})
+  const documentosFiltrados=MODELOS_DOCUMENTOS_P6.filter(([id,nome])=>{const f=FICHAS_SINAN_P6.find(f=>f.id===id),texto=normalizarBuscaDocumentoP6(nome+' '+(f?.aliases||'')+(id==='lfLam'?' LF LAN LF LAM LFLAM':''));return normalizarBuscaDocumentoP6(buscaDocumento).split(/\s+/).filter(Boolean).every(t=>texto.includes(t))})
   return <section className="min-w-0"><div className="relative flex flex-wrap items-end gap-2">
     <label className="min-w-0 flex-1 text-sm font-semibold">Pesquisar documento ou doença
       <input role="combobox" aria-label="Pesquisar documento ou doença" aria-expanded={buscaDocumentoAberta} aria-controls="p6-documentos-resultados" autoComplete="off" className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={buscaDocumento} placeholder="Digite o documento, doença ou agravo. Ex.: SINAN, dengue, meningite" onFocus={()=>setBuscaDocumentoAberta(true)} onChange={e=>{setBuscaDocumento(e.target.value);setBuscaDocumentoAberta(true)}} onKeyDown={e=>{if(e.key==='Escape')setBuscaDocumentoAberta(false);if(e.key==='Enter'&&documentosFiltrados.length){e.preventDefault();confirmarModelo(documentosFiltrados[0][0] as typeof selecao)}}}/>
@@ -1222,6 +1224,8 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     {edicaoAberta&&<button type="button" onClick={()=>{setEdicaoAberta(false);setBuscaDocumentoAberta(false)}} className="rounded border px-3 py-2 text-sm">Fechar edição</button>}
   </div>
     {edicaoAberta&&((selecao==='sivep-malaria'||selecao.startsWith('sinan-'))?<SinanDocumentoP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} hoje={hoje} hospital={hospital} update={update} confirmarSalvamento={confirmarSalvamento}/>:selecao==='hemopaRev3'?<HemopaRev3Documento key={'hemopa:'+pacienteChave} s={s} numero={numero} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>:phmAberto?<PhmDocumento key={pacienteChave} s={s} numero={numero} hoje={hoje} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} onClose={()=>{setPhmAberto(false);setEdicaoAberta(false)}}/>
+    :selecao==='lfLam'?<SolicitacaoLfLamP6 key={'lfLam:'+pacienteChave+':'+s.dataNascimento+':'+s.admissaoHospital} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional}/>
+    :selecao==='referenciaContrarreferencia'?<ReferenciaContrarreferenciaP6 key={'referencia:'+pacienteChave+':'+s.dataNascimento+':'+s.admissaoHospital} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional}/>
     :documentoSimples==='receituario'?<ReceituarioDuasVias key={'receituario:'+pacienteChave} s={s} update={update} hoje={hoje} hospital={hospital} profissional={profissional}/>
     :documentoSimples==='laudo'?<LaudoMedicoP6 key={'laudo:'+pacienteChave} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional}/>
     :anexoSelecionado ? <FormularioAnexoEditavelP6 tipo={anexoSelecionado} numero={numero} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataNascimento={formatDateBR(value(s,'dataNascimento'))} sexo={value(s,'sexo')} nomeMae={s.nomeMae} cartaoSus={s.cartaoSus} diagnostico={value(s,'diag')} prontuario={value(s,'prontuario')} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} hospital={hospital} profissional={medico} crm={crm} dataObito={s.desfecho?.tipo==='Óbito'?formatDateBR(s.desfecho.data):''} horaObito={s.desfecho?.tipo==='Óbito'?s.desfecho.hora:''} hoje={formatDateBR(hoje)} hda={value(s,'hdaP6')||value(s,'hda')} valores={rascunhosAnexo[anexoSelecionado]||{}} onChange={(key,v)=>setRascunhosAnexo(old=>({...old,[anexoSelecionado]:{...old[anexoSelecionado],[key]:v}}))} onSave={valores=>void salvarAnexo(anexoSelecionado,valores)} onClose={()=>{setAnexoSelecionado(null);setEdicaoAberta(false)}} salvando={salvandoFormulario} aviso={avisoFormulario}/> : ehModeloHospitalar(type) ? <FormularioHospitalarP6 key={type+':'+pacienteChave} modelo={type} pacientesDocumentos={pacientesDocumentos} leitoOrigem={numero} nomePaciente={value(s,'nomeCompleto')} idadePaciente={idadeNoDia(s,hoje)} dataHoje={formatDateBR(hoje)} dataAdmissao={formatDateBR(value(s,'admissaoHospital'))} setor={`UTI — LEITO ${String(numero).padStart(2,'0')}`} sugestoes={type==='antimicrobiano'?nomesAtuais(s,ANTIBIOTICOS):type==='controlados'?nomesAtuais(s,CONTROLADOS_IMPRESSOS):[]} catalogo={type==='antimicrobiano'?ANTIBIOTICOS:type==='controlados'?CONTROLADOS_IMPRESSOS:[]} dadosAutomaticos={dadosHospitalares[type]} valores={rascunhos[type]||{}} onChange={(nome,valorNovo)=>alterarFormulario(type,nome,valorNovo)} onSave={campos=>void salvarFormulario(campos)} salvando={salvandoFormulario} avisoSalvamento={avisoFormulario}/> : <>
