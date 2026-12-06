@@ -1,7 +1,7 @@
 import type {LeitoState} from './uti'
 import {hospitalDocumento} from './hospitais-documentos-p6'
 export type CelulaSinanP6={x:number;y:number;w:number;h:number}
-export type CampoSinanP6={id:string;key:string;label:string;page:number;x:number;y:number;w:number;h:number;comb?:number;cells?:CelulaSinanP6[];numeric?:boolean}
+export type CampoSinanP6={id:string;key:string;label:string;page:number;x:number;y:number;w:number;h:number;comb?:number;cells?:CelulaSinanP6[];numeric?:boolean;square?:boolean;mark?:boolean;maxLength?:number}
 export type ModeloSinanP6={titulo?:string;pdf:string;sha256:string;pages:{w:number;h:number;imagem:string}[];fields:CampoSinanP6[]}
 export type RascunhoSinanP6={pacienteChave:string;valores:Record<string,string>;extras:CampoSinanP6[]}
 export const chavePacienteSinanP6=(s:LeitoState)=>JSON.stringify([s.nomeCompleto.trim().toUpperCase(),s.dataNascimento,s.prontuario])
@@ -13,6 +13,8 @@ export function dadosSinanP6(s:LeitoState,hoje:string,hospital:string){
 }
 export function valorCampoSinanP6(f:CampoSinanP6,v:string){
  const valor=String(v||'').toLocaleUpperCase('pt-BR')
+ if(f.mark)return /^(X|1)$/.test(valor)?'X':''
+ if(f.square)return valor.replace(/_/g,'')
  return f.numeric===true||((f.comb||0)>1&&f.numeric!==false)?valor.replace(/[^\d_]/g,''):valor
 }
 export function celulasCampoSinanP6(f:CampoSinanP6):CelulaSinanP6[]{
@@ -26,3 +28,4 @@ export function editarCelulaSinanP6(f:CampoSinanP6,atual:string,indice:number,en
  else for(let i=0;i<novo.length&&indice+i<n;i++)antes[indice+i]=novo[i]
  return antes.slice(0,n).join('').replace(/_+$/,'')
 }
+

@@ -9,6 +9,13 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   if(f.page<0||f.page>=doc.getPageCount())continue
   const page=doc.getPage(f.page),texto=seguro(valorCampoSinanP6(f,valores[f.key]||''))
   if(f.x<0||f.y<0||f.w<=0||f.h<=0||f.x+f.w>page.getWidth()||f.y+f.h>page.getHeight())throw Error('Campo fora da página: '+f.label)
+  if(f.mark){
+   const campo=form.createCheckBox('p6_'+f.id)
+   campo.addToPage(page,{x:f.x,y:page.getHeight()-f.y-f.h,width:f.w,height:f.h,borderWidth:0,backgroundColor:undefined,borderColor:undefined,textColor:rgb(0,0,0)})
+   if(texto==='X')campo.check()
+   campo.defaultUpdateAppearances()
+   continue
+  }
   const celulas=celulasCampoSinanP6(f)
   if(celulas.length){
    if(texto.length>celulas.length)throw Error('Confira '+f.label+': o campo tem '+celulas.length+' quadrinhos.')
@@ -22,6 +29,8 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
   }
   const campo=form.createTextField('p6_'+f.id)
   campo.setText(texto)
+  if(f.square)campo.setAlignment(TextAlignment.Center)
+  if(f.maxLength)campo.setMaxLength(f.maxLength)
   if(f.comb&&f.comb>1){campo.setMaxLength(f.comb);campo.enableCombing()}
   else if(f.h>=24)campo.enableMultiline()
   const w=font.widthOfTextAtSize(texto.replace(/\n/g,' '),1)
@@ -32,3 +41,4 @@ export async function preencherSinanPdfP6(bytes:Uint8Array,modelo:ModeloSinanP6,
  doc.setTitle(modelo.titulo||'Ficha de notificação / investigação — SINAN')
  return doc.save()
 }
+
