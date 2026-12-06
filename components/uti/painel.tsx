@@ -1646,7 +1646,7 @@ export function Painel({ setor }: { setor: string }) {
               <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
             </div>
   <div className="ml-auto min-w-0 flex-1 sm:hidden">
-  <div className="grid w-full grid-cols-7 gap-0.5">
+  <div className="p6-cabecalho-mobile-acoes grid w-full grid-cols-7 gap-0.5">
     <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white">{opcoesAbertas?"Fechar":"Opções"}</button>
     <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem("uti-painel:theme", next?"dark":"light"); document.documentElement.classList.toggle("dark",next); document.documentElement.classList.toggle("light",!next) }} className="h-7 min-w-0 rounded-md border border-white/25 bg-white/10 px-0.5 text-[10px] font-bold text-white" aria-label={darkMode?"Ativar modo claro":"Ativar modo noturno"} title={darkMode?"Modo claro":"Modo noturno"}>{darkMode?"☀":"☾"}</button>
     <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul"|"rosa")} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option><option className="text-slate-900" value="rosa">Rosa pastel</option></select>

@@ -41,8 +41,8 @@ export function InterpretacaoGasometria({ atual }: { atual?: MedidasGasometria }
           }} />
       </label>)}
     </div>
-    <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={!preenchidos} className="rounded bg-primary disabled:opacity-50 px-3 py-2 font-semibold text-primary-foreground"
-      onClick={() => {if(preenchidos)setResultado(analisarAcidoBase(entrada))}}>Ver interpretação</button><button type="button" aria-expanded={opcionais} className="rounded border px-3 py-2 font-semibold" onClick={()=>setOpcionais(v=>!v)}>{opcionais?'Ocultar opcionais':'Adicionar opcionais'}</button></div>
+    <div className="flex flex-wrap justify-end gap-2"><button type="button" aria-expanded={opcionais} className="rounded border px-3 py-2 font-semibold" onClick={()=>setOpcionais(v=>!v)}>{opcionais?'Ocultar opcionais':'Adicionar opcionais'}</button><button type="button" disabled={!preenchidos} className="rounded bg-primary disabled:opacity-50 px-3 py-2 font-semibold text-primary-foreground"
+      onClick={() => {if(preenchidos)setResultado(analisarAcidoBase(entrada))}}>Ver interpretação</button></div>
     {resultado && <div role="status" className="space-y-2 rounded border bg-muted/30 p-2 text-sm">
       {'erro' in resultado ? <p>{resultado.erro}</p> : <>
         <strong>{resultado.estado} · {resultado.padrao}</strong>

@@ -41,6 +41,17 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
 /** One content-only presentation contract. Navigation and disclosure triggers
  * retain their own geometry; text actions share a size and a semantic variant. */
 export function aplicarInterfaceClinica(root: HTMLElement) {
+ // Touch geometry also applies to summaries without changing clinical typography.
+ for(const b of root.querySelectorAll<HTMLButtonElement>('button')){
+  const texto=(b.textContent||'').trim(),rotulo=b.getAttribute('aria-label')||''
+  if(b.closest('nav,[role="radiogroup"],[role="tablist"]')||b.matches('[aria-pressed]'))continue
+  const icone=/^[×✕xX]$/.test(texto)
+  if(icone||/^(?:editar|excluir|remover|salvar|fechar|cancelar|confirmar)\b/i.test(texto)||/^(?:editar|excluir|remover|salvar|fechar)/i.test(rotulo)){
+   b.dataset.p6TouchAction='true';b.dataset.p6TouchIcon=icone?'true':'false'
+   if(/^salvar\b/i.test(texto))b.dataset.p6TouchSave='true'
+  }
+ }
+
  // The split summary has its own zoom-aware metrics. Only its evolution
  // text receives the requested desktop increase; never resize its controls.
  if(!root.closest('[data-p6-editor-embutido="true"]')&&(root.closest('.p6-resumo-popup,.p6-editor-card-resumo,.p6-editor-card-painel,.p6-evolucao-mobile,.p6-exportar-excel-modal')||root.querySelector(':scope > .p6-resumo-popup'))){

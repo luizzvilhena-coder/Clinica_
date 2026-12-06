@@ -275,3 +275,51 @@
 /* Only binary selectors move right. Existing centered action groups retain their layout. */
 .p6-simnao{width:100%}
 .p6-simnao>.p6-simnao-opcoes{margin-inline-start:auto;align-self:flex-end}
+
+/* Action targets are independent of the typography/zoom of clinical text. */
+@layer p6-interface {
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-resumo-popup) :is([data-p6-ui-action],.p6-save-prescricao,.p6-resumo-editar) {
+  box-sizing:border-box; min-height:2.75rem!important; max-height:none!important;
+  border-radius:.375rem!important; padding:.5rem .75rem!important;
+  line-height:1.3!important; white-space:normal!important; overflow-wrap:anywhere;
+ }
+ html body .p6-clinical-ui [data-p6-ui-icon="true"] {
+  min-width:2.75rem!important; min-height:2.75rem!important; margin-inline:.2rem!important;
+ }
+ html body .p6-cabecalho-resumo-unico { align-items:center!important; gap:.5rem!important; }
+ html body .p6-cabecalho-resumo-unico .p6-cabecalho-identidade {
+  display:grid!important; grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:center!important; gap:.25rem .5rem!important; min-width:0!important;
+ }
+ html body .p6-cabecalho-identidade > :is(b,span) {min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+ html body .p6-cabecalho-identidade > b {grid-column:1;grid-row:1;}
+ html body .p6-cabecalho-identidade > span {grid-column:1;grid-row:2;}
+ html body .p6-cabecalho-identidade > .p6-cabecalho-editar-id {
+  grid-column:2;grid-row:1 / span 2; box-sizing:border-box;
+  width:auto!important; min-width:max-content!important; max-width:none!important;
+  min-height:2.75rem!important; padding:.5rem .65rem!important; white-space:nowrap!important;
+ }
+ html body .p6-cabecalho-resumo-unico .p6-cabecalho-fechar {min-width:2.75rem!important;min-height:2.75rem!important;align-self:center!important;}
+ @media(max-width:767px) {
+  html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-resumo-popup) :is([data-p6-ui-action],.p6-save-prescricao,.p6-resumo-editar) {min-height:3.5rem!important;}
+  html body .p6-clinical-ui [data-p6-ui-icon="true"] {min-width:3.5rem!important;min-height:3.5rem!important;}
+  html body .p6-resumo-popup .p6-resumo-card {min-height:4rem;}
+  html body .p6-resumo-popup .p6-resumo-editar {min-width:3.5rem!important;}
+  html body .p6-resumo-popup .p6-fechar-resumo-topo {display:none!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,4fr)!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > .p6-resumos-fechar-mobile {grid-column:1!important;grid-row:1!important; width:100%!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > button:not(.p6-resumos-fechar-mobile) {grid-column:2!important;grid-row:1!important;width:100%!important;}
+  html body .p6-header .p6-cabecalho-mobile-acoes {grid-template-columns:1.6fr .7fr 1fr 1fr 1.6fr 1fr .7fr!important;align-items:stretch;}
+  html body .p6-header .p6-cabecalho-mobile-acoes > :is(button,select) {height:auto!important;min-height:2.75rem!important;padding:.25rem .1rem!important;line-height:1.2!important;white-space:normal!important;overflow-wrap:normal;}
+ }
+}
+
+@layer p6-interface {
+ html body [data-p6-touch-action="true"] {box-sizing:border-box;min-height:2.75rem!important;max-height:none!important;border-radius:.375rem!important;padding:.5rem .75rem!important;line-height:1.3!important;}
+ html body [data-p6-touch-icon="true"] {min-width:2.75rem!important;margin-inline:.2rem!important;}
+ html body [data-p6-touch-save="true"] {display:flex;width:auto!important;max-width:100%;margin-inline-start:auto!important;}
+ @media(max-width:767px){
+  html body [data-p6-touch-action="true"]{min-height:3.5rem!important;}
+  html body [data-p6-touch-icon="true"]{min-width:3.5rem!important;}
+ }
+}
