@@ -1,4 +1,5 @@
-const n=(s:string)=>s.trim()!==''&&/^\d+(?:[.,]\d+)?$/.test(s.trim())?Number(s.replace(',','.')):NaN
+import {numeroClinicoP6} from './numero-clinico-p6'
+const n=(s:string)=>numeroClinicoP6(s)
 
 
 // Estimativa operacional de perdas não medidas, não uma dose de reposição.
@@ -119,8 +120,7 @@ export function diureseDoProntuario(s:LeitoState){
 /** O BH aceita sinal, ao contrário de entradas, diurese e perdas. */
 export function numeroBalancoFluidos(raw?:string){
  const v=(raw??'').trim().replace(/^[−–]/,'-').replace(/\s*mL\s*$/i,'').replace(/^([+-])\s+/,'$1').trim()
- if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(v))return null
- const x=Number(v.replace(',','.'))
+ const x=numeroClinicoP6(v)
  return Number.isFinite(x)?x:null
 }
 export function balancoDoProntuario(s:LeitoState){
@@ -247,5 +247,6 @@ export function pendenciasCalculoFluidos(d:Record<string,string>,peso:string){
  if(!Number.isFinite(n(d.fluidosReposicao||'')))manutencao.push('reposição adicional em mL, inclusive zero')
  return {diurese,balanco,manutencao}
 }
+
 
 

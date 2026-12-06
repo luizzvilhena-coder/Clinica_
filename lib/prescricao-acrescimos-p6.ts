@@ -44,11 +44,12 @@ export function acrescimosDoDiaP6(s: LeitoState, data: string): ItemAcrescimoDoD
     if (!itens.has(chave)) itens.set(chave, { id: data + ':' + chave, texto, detalhe: detalhe ? { ...detalhe } : undefined, marcadores: marcadores ? { ...marcadores } : undefined })
   }
   const incluirRegistro = (r: AcrescimoPrescricaoP6) => r.itens.forEach((texto, i) => incluir(texto, r.detalhes?.[String(i)], r.marcadores?.[String(i)]))
-  for (const r of s.prescricaoAcrescimosHistorico || []) {
-    if (r.data !== data) continue
-    if (r.snapshot) incluirRegistro(r.snapshot)
-    else r.itens.forEach(texto => incluir(texto))
-  }
+  const atual=s.prescricaoAcrescimos?.find(r=>r.data===data)
+  const historico=(s.prescricaoAcrescimosHistorico||[]).filter(r=>r.data===data)
+  const ultimo=historico.at(-1)
+  if(atual)incluirRegistro(atual)
+  else if(ultimo?.snapshot)incluirRegistro(ultimo.snapshot)
+  else ultimo?.itens.forEach(texto=>incluir(texto))
   return [...itens.values()]
 }
 
@@ -67,4 +68,5 @@ export function adicionarAcrescimosNaPrescricaoP6(s: LeitoState, itens: readonly
   if (!prescManual.some(item => !item.trim())) prescManual.push('')
   return { ...s, prescManual, prescManualDetalhes: detalhes, prescManualMarcadores: marcadores }
 }
+
 

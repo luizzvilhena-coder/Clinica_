@@ -1,3 +1,4 @@
+import {numeroClinicoP6} from './numero-clinico-p6'
 import {linhasDietaHidratacao} from './dieta-hidratacao'
 import type {ParametrosVentilacaoP6,SincroniaVmP6} from './revisao-ventilatoria'
 import type { BundleUtiP6 } from './bundle-uti'
@@ -634,7 +635,7 @@ export function createLeito(): LeitoState {
 }
 
 const num = (v: string) => {
-  const n = parseFloat(v.replace(',', '.'))
+  const n = numeroClinicoP6(v)
   return Number.isFinite(n) ? n : 0
 }
 
@@ -742,16 +743,19 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
   return itens
 }
 
-export function calcTfg(s: LeitoState): number | null {
-  const peso = num(s.peso)
-  const idade = num(s.idade)
-  const labsSalvos = [...(s.labHistory || [])].sort((a,b)=>b.date.localeCompare(a.date))
-  const creat = num(currentLab(s).creat || labsSalvos[0]?.values?.creat || s.creat)
-  if (peso > 0 && idade > 0 && creat > 0) {
-    const tfg = ((140 - idade) * peso) / (72 * creat)
-    return s.sexo === 'Feminino' ? tfg * 0.85 : tfg
-  }
-  return null
+export function calcTfg(s:LeitoState):number|null {
+ const peso=num(s.peso),idade=num(s.idade)
+ const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem'}).format(new Date())
+ const lab=[...(s.labHistory||[])].filter(x=>x.date&&x.date<=hoje&&String(x.values?.creat||'').trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]
+ // Missing date or a result from another day requires confirmation instead of silent reuse.
+ if(!lab||lab.date!==hoje)return null
+ const raw=String(lab.values.creat).trim()
+ const match=/^([\d.,]+)\s*(mg\s*\/\s*d[lL]|[µμu]mol\s*\/\s*[lL])?$/i.exec(raw)
+ if(!match)return null
+ const creat=numeroClinicoP6(match[1])/(match[2]&&/mol/i.test(match[2])?88.4:1)
+ if(!(peso>0&&idade>0&&idade<140&&creat>0))return null
+ const tfg=((140-idade)*peso)/(72*creat)
+ return s.sexo==='Feminino'?tfg*.85:tfg
 }
 
 export function hidroMlKg(s: LeitoState): number | null {
@@ -924,7 +928,13 @@ export function prescricaoItemOculto(item:string, ocultos:string[]|undefined):bo
 }
 /** Updates manual rows without modifying an automatic row of the same medicine. */
 export function atualizarPrescricaoManual(s:LeitoState, linhas:string[]):LeitoState {
- return {...s,prescManual:linhas||[]}
+ const detalhes={...s.prescManualDetalhes},marcadores={...s.prescManualMarcadores}
+ for(let i=0;i<Math.max(s.prescManual.length,linhas.length);i++)if(chaveMedicamentoPrescricao(s.prescManual[i]||'')!==chaveMedicamentoPrescricao(linhas[i]||'')){delete detalhes[String(i)];delete marcadores[String(i)]}
+ return {...s,prescManual:linhas||[],prescManualDetalhes:detalhes,prescManualMarcadores:marcadores}
+}
+export function atualizarPrescricaoAutomaticaP6(s:LeitoState,fonte:string,texto:string):LeitoState{
+ const mudou=chaveMedicamentoPrescricao(s.prescEditados?.[fonte]||fonte)!==chaveMedicamentoPrescricao(texto)
+ return {...s,prescEditados:{...s.prescEditados,[fonte]:texto},...(mudou?{prescEditadosDetalhes:{...s.prescEditadosDetalhes,[fonte]:{}},prescEditadosMarcadores:{...s.prescEditadosMarcadores,[fonte]:{}}}:{})}
 }
 const NOMES_PROFILAXIA_P6={tev:['Enoxaparina','Heparina não fracionada'],lamg:['Omeprazol','Pantoprazol','Famotidina']} as const
 export function nomeProfilaxiaAtual(valor:string,tipo:'tev'|'lamg'){
@@ -1231,6 +1241,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 

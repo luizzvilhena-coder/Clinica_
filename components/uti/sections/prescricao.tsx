@@ -34,7 +34,7 @@ import { RotateCcw, FileText, Save } from 'lucide-react'
 import { doseAutocompleteOptions, MEDICATION_DOSES } from '@/lib/medication-options'
 import { APRESENTACOES_INJETAVEIS, apresentacoesParaMedicamento, opcoesApresentacoes } from '@/lib/medication-presentations'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
-import { MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, nomeProfilaxiaAtual, prescricaoItemOculto, prescricaoVisualAtual, removerItemPrescricao, ordenarItensPrescricaoPdf, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, atualizarPrescricaoManual } from '@/lib/uti'
+import { chaveMedicamentoPrescricao,atualizarPrescricaoAutomaticaP6, MEDICAMENTOS, itemPontualOuCondicional, resumirPrescricao, prescricaoAuto, nomeProfilaxiaAtual, prescricaoItemOculto, prescricaoVisualAtual, removerItemPrescricao, ordenarItensPrescricaoPdf, setGrowingList, prescricaoSemDuplicatas, juntarPrescricao, atualizarPrescricaoManual } from '@/lib/uti'
 import { AutoCompleteInput, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import type { LeitoState } from '@/lib/uti'
@@ -471,12 +471,13 @@ export function PrescricaoResumo({ s, set, update, confirmarSalvamento, hoje, se
     if(escolhida){const chave=item.sourceText||('manual-'+item.index);setEditando(v=>({...v,[chave]:false}));setAbertos(v=>({...v,[chave]:true}))}
     update(old=>{
       const detalhes=escolhida?{...atualizarCampoPrescricaoP6(escolhida.medicamento,{},'apresentacao',escolhida.apresentacao,contextoViaPrescricaoP6(s,escolhida.medicamento))}:null
-      if(item.sourceText)return {...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText]:nome},...(detalhes?{prescEditadosDetalhes:{...(old.prescEditadosDetalhes||{}),[item.sourceText]:{...(old.prescEditadosDetalhes?.[item.sourceText]||{}),...detalhes}}}:{})}
-      if(item.index!==undefined)return {...sincronizarMedicamento(old,nome),prescManual:old.prescManual.map((texto,index)=>index===item.index?nome:texto),...(detalhes?{prescManualDetalhes:{...(old.prescManualDetalhes||{}),[String(item.index)]:{...(old.prescManualDetalhes?.[String(item.index)]||{}),...detalhes}}}:{})}
+      if(item.sourceText)return {...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText]:nome},prescEditadosDetalhes:{...old.prescEditadosDetalhes,[item.sourceText]:nome.trim().toUpperCase()===(old.prescEditados?.[item.sourceText]||item.sourceText).trim().toUpperCase()?old.prescEditadosDetalhes?.[item.sourceText]||{}:{}},...(detalhes?{prescEditadosDetalhes:{...(old.prescEditadosDetalhes||{}),[item.sourceText]:{...(nome.trim().toUpperCase()===(old.prescEditados?.[item.sourceText]||item.sourceText).trim().toUpperCase()?old.prescEditadosDetalhes?.[item.sourceText]:{}),...detalhes}}}:{})}
+      if(item.index!==undefined)return {...sincronizarMedicamento(atualizarPrescricaoManual(old,old.prescManual.map((texto,index)=>index===item.index?nome:texto)),nome),...(detalhes?{prescManualDetalhes:{...(old.prescManualDetalhes||{}),[String(item.index)]:{...detalhes}}}:{})}
       return old
     })
   }
   const alterarDetalhe=(item: {sourceText?:string; index?:number}, i:number, campo:ResumoCampo, valor:string)=>update(old=>{
+    if(!item.sourceText&&old.prescManual[item.index??i]!==s.prescManual[item.index??i]){window.alert('A lista da prescrição mudou em outro dispositivo. Confira a linha e repita a edição.');return old}
     const chave=item.sourceText ? item.sourceText : String(item.index ?? i)
     const origem=item.sourceText ? 'prescEditadosDetalhes' : 'prescManualDetalhes'
     const todos={...(old[origem]||{})} as Record<string,ResumoDetalhe>
@@ -627,12 +628,12 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     const filename='prescricao-leito-'+String(s.nomeCompleto||'paciente').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-')+'.pdf'
     const hospitalDoGuia=typeof window!=='undefined'?(window.localStorage.getItem('uti-painel:hospital')||hospital||'').trim():(hospital||'').trim()
     try{
-      downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,setor:'UTI',data,hospital:hospitalDoGuia,profissional},lista)
+      downloadPrescricaoModeloPdf(filename,{nomeCompleto:s.nomeCompleto,idade:s.idade,prontuario:s.prontuario,setor,data,hospital:hospitalDoGuia,profissional},lista)
       return true
     }catch(error){
       console.error('Falha no modelo gráfico da prescrição; gerando versão simplificada.',error)
       try{
-        downloadTextPdf(filename,'PRESCRIÇÃO MÉDICA',[{heading:'IDENTIFICAÇÃO',lines:[hospitalDoGuia,s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',[s.idade?String(s.idade)+' ANOS':'',s.prontuario?'PRONTUÁRIO '+s.prontuario:'','UTI',data].filter(Boolean).join(' | ')]},{heading:'MEDICAÇÕES / PRESCRIÇÃO',lines:lista.length?lista:['Nenhum item informado.']}])
+        downloadTextPdf(filename,'PRESCRIÇÃO MÉDICA',[{heading:'IDENTIFICAÇÃO',lines:[hospitalDoGuia,s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO',[s.idade?String(s.idade)+' ANOS':'',s.prontuario?'PRONTUÁRIO '+s.prontuario:'',setor,data].filter(Boolean).join(' | ')]},{heading:'MEDICAÇÕES / PRESCRIÇÃO',lines:lista.length?lista:['Nenhum item informado.']}])
         window.alert('O modelo gráfico não pôde ser criado neste aparelho. Baixei a versão simplificada da prescrição.')
         return true
       }catch(fallbackError){
@@ -670,6 +671,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     return {...old,prescManualMarcadores:marcadores}
   })
   const atualizarDetalheManual=(index:number,campo:'via'|'aprazamento'|'dose'|'diluicao'|'modoAdministracao'|'apresentacao'|'quantidade'|'unidade',valor:string)=>update(old=>{
+    if(old.prescManual[index]!==s.prescManual[index]){window.alert('A lista da prescrição mudou em outro dispositivo. Confira a linha e repita a edição.');return old}
     const chave=String(index),detalhes={...(old.prescManualDetalhes||{})},texto=old.prescManual[index]||'',atual=atualizarCampoPrescricaoP6(texto,detalhes[chave]||{},campo,valor,contextoViaPrescricaoP6(old,texto))
     if(!atual.via&&!atual.aprazamento&&!atual.dose?.trim()&&!atual.diluicao?.trim()&&!atual.modoAdministracao?.trim()&&!atual.apresentacao&&!atual.quantidade&&!atual.unidade&&!atual.textoOriginal)delete detalhes[chave]
     else detalhes[chave]=atual
@@ -715,10 +717,11 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
   const editarAcrescimo=(editar:(registro:AcrescimoPrescricaoP6)=>AcrescimoPrescricaoP6)=>update(old=>editarAcrescimoP6(old,dataAcrescimo,editar))
   const [versaoItensAcrescimo,setVersaoItensAcrescimo]=useState(0)
   const atualizarItensAcrescimo=(linhas:string[])=>editarAcrescimo(registro=>({...registro,itens:linhas}))
-  const textoAcrescimo=(index:number,texto:string,apresentacao?:string)=>editarAcrescimo(registro=>({
-    ...registro,itens:setGrowingList(registro.itens,index,texto),
-    ...(apresentacao?{detalhes:{...registro.detalhes,[String(index)]:{...atualizarCampoPrescricaoP6(texto,registro.detalhes?.[String(index)]||{},'apresentacao',apresentacao)}}}:{})
-  }))
+  const textoAcrescimo=(index:number,texto:string,apresentacao?:string)=>editarAcrescimo(registro=>{
+   const mudou=chaveMedicamentoPrescricao(registro.itens[index]||'')!==chaveMedicamentoPrescricao(texto)
+   const anterior=mudou?{}:registro.detalhes?.[String(index)]||{}
+   return {...registro,itens:setGrowingList(registro.itens,index,texto),detalhes:{...registro.detalhes,[String(index)]:apresentacao?atualizarCampoPrescricaoP6(texto,anterior,'apresentacao',apresentacao):anterior},...(mudou?{marcadores:{...registro.marcadores,[String(index)]:{}}}:{})}
+  })
   const detalheAcrescimo=(index:number,patch:ResumoDetalhe)=>editarAcrescimo(registro=>{const texto=registro.itens[index]||'',atual={...separarAdministracao(registro.detalhes?.[String(index)]||{}),...patch,camposAdministracaoSeparados:true};const detalhe=patch.apresentacao!==undefined?atualizarCampoPrescricaoP6(texto,atual,'apresentacao',patch.apresentacao):atual;return {...registro,detalhes:{...registro.detalhes,[String(index)]:detalhe}}})
   const marcadorAcrescimo=(index:number,tipo:'sos'|'acm',valor:boolean)=>editarAcrescimo(registro=>({...registro,marcadores:{...registro.marcadores,[String(index)]:{...registro.marcadores?.[String(index)],[tipo]:valor}}}))
 
@@ -759,19 +762,19 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
                 <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{i + 1}.</span>
                 {item.origem==='tópico'&&item.sourceText&&edicaoItem?.source===item.sourceText ?
                   <div className="min-w-[130px] flex-[1_1_180px]">
-                    <AutoCompleteInput confirmarAoPausar={false} autoFocus value={edicaoItem.value} onChange={value=>{const escolhida=sugestaoApresentacao(value);if(escolhida){update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:escolhida.medicamento.toLocaleUpperCase('pt-BR')},prescEditadosDetalhes:{...(old.prescEditadosDetalhes||{}),[item.sourceText!]:{...(old.prescEditadosDetalhes?.[item.sourceText!]||{}),...atualizarCampoPrescricaoP6(escolhida.medicamento,{},'apresentacao',escolhida.apresentacao,contextoViaPrescricaoP6(s,escolhida.medicamento))}}}));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}else setEdicaoItem(v=>v?{...v,value}:v)}} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione a medicação" ariaLabel={`Escolher medicação e apresentação do item automático ${i+1}`}/>
+                    <AutoCompleteInput confirmarAoPausar={false} autoFocus value={edicaoItem.value} onChange={value=>{const escolhida=sugestaoApresentacao(value);if(escolhida){update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:escolhida.medicamento.toLocaleUpperCase('pt-BR')},prescEditadosDetalhes:{...(old.prescEditadosDetalhes||{}),[item.sourceText!]:{...atualizarCampoPrescricaoP6(escolhida.medicamento,{},'apresentacao',escolhida.apresentacao,contextoViaPrescricaoP6(s,escolhida.medicamento))}}}));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}else setEdicaoItem(v=>v?{...v,value}:v)}} options={OPCOES_MEDICAMENTOS_COM_APRESENTACOES} inlineSuggestions placeholder="Selecione a medicação" ariaLabel={`Escolher medicação e apresentação do item automático ${i+1}`}/>
 
                   </div>
                 : item.origem==='tópico'&&item.sourceText?
                   <button type="button" title="Escolher apresentação e completar livremente" aria-label={`Editar apresentação e texto de ${textoPrincipal}`} className="min-w-0 flex-1 whitespace-pre-wrap break-words text-left text-[10px] font-medium" onClick={()=>{setDetalhesAbertos(v=>({...v,[detalheKey]:true}));setEdicaoItem({source:item.sourceText!,value:textoPrincipal,sos:!!s.prescEditadosMarcadores?.[item.sourceText!]?.sos,acm:!!s.prescEditadosMarcadores?.[item.sourceText!]?.acm})}}>{formatarLinhaCardPrescricao(textoPrincipal,detalhes)}<DataAntibioticoPrescricaoP6 s={s} texto={item.sourceText||textoPrincipal} hoje={hoje}/>{itemPrescricaoSOS(item,s)&&<b className="ml-1 font-bold text-blue-950 dark:text-blue-100">SOS</b>}</button>
                 :<span className="min-w-0 flex-1 whitespace-pre-wrap break-words" title={textoPrincipal}>{textoPrincipal}</span>}
-                {item.sourceText&&!aberto&&<button type="button" aria-label={edicaoItem?.source===item.sourceText?'Confirmar edição':'Editar item'} className="rounded border border-sky-500 px-2 py-0.5 text-xs text-primary" onClick={()=>{if(edicaoItem?.source===item.sourceText){update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:(edicaoItem?.value??textoPrincipal)}}));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}else{setEdicaoItem({source:item.sourceText!,value:textoPrincipal,sos:false,acm:false});setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}}}>{edicaoItem?.source===item.sourceText?'✓':'✎'}</button>}
+                {item.sourceText&&!aberto&&<button type="button" aria-label={edicaoItem?.source===item.sourceText?'Confirmar edição':'Editar item'} className="rounded border border-sky-500 px-2 py-0.5 text-xs text-primary" onClick={()=>{if(edicaoItem?.source===item.sourceText){update(old=>atualizarPrescricaoAutomaticaP6(old,item.sourceText!,edicaoItem?.value??textoPrincipal));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}else{setEdicaoItem({source:item.sourceText!,value:textoPrincipal,sos:false,acm:false});setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}}}>{edicaoItem?.source===item.sourceText?'✓':'✎'}</button>}
 
                 <button type="button" aria-label={`Remover ${item.texto} somente da prescrição`} title="Remover somente da prescrição; mantém o tópico clínico" className="rounded border border-destructive/40 px-2 py-0.5 text-xs font-bold text-destructive" onClick={()=>removerItemDaPrescricao(item)}>×</button>
                 <AlertasMedicacaoPrescricaoP6 s={s} texto={textoPrincipal} detalhe={detalhes} setor={setor}/>{aberto&&identificarAtbRenal(textoPrincipal)&&<button type="button" className="rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" onClick={()=>setAntibioticoRenal(textoPrincipal)}>⚠ Avaliar ajuste renal</button>}
 
                 {aberto&&primeiro&&<SelecaoMedPrescricaoP6 categoria={categoria} s={s} set={set} update={update} hoje={hoje} onEscolheu={()=>setCategoriaAberta(categoria)}/>}
-                {item.sourceText&&aberto&&<CompactoDetalhesPrescricao premium={premium&&!(Number(s.idade)>0&&Number(s.idade)<18)} setor={setor} onAplicarReferencia={ref=>update(old=>aplicarReferenciaDoseP6(old,item.sourceText,undefined,ref))} medicamento={textoPrincipal} detalhe={detalhes} onConfirm={()=>{setCategoriaAberta(undefined);if(edicaoItem?.source===item.sourceText)update(old=>({...old,prescEditados:{...(old.prescEditados||{}),[item.sourceText!]:(edicaoItem?.value||textoPrincipal).toLocaleUpperCase('pt-BR')}}));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}} flags={s.prescEditadosMarcadores?.[item.sourceText]} onFlags={(tipo,valor)=>atualizarMarcadorAuto(item.sourceText!,tipo,valor)} onChange={(campo,valor)=>atualizarDetalheAuto(item.sourceText!,campo,valor)}/>}
+                {item.sourceText&&aberto&&<CompactoDetalhesPrescricao premium={premium&&!(Number(s.idade)>0&&Number(s.idade)<18)} setor={setor} onAplicarReferencia={ref=>update(old=>aplicarReferenciaDoseP6(old,item.sourceText,undefined,ref))} medicamento={textoPrincipal} detalhe={detalhes} onConfirm={()=>{setCategoriaAberta(undefined);if(edicaoItem?.source===item.sourceText)update(old=>atualizarPrescricaoAutomaticaP6(old,item.sourceText!,(edicaoItem?.value||textoPrincipal).toLocaleUpperCase('pt-BR')));setEdicaoItem(null);setDetalhesAbertos(v=>({...v,[detalheKey]:false}))}} flags={s.prescEditadosMarcadores?.[item.sourceText]} onFlags={(tipo,valor)=>atualizarMarcadorAuto(item.sourceText!,tipo,valor)} onChange={(campo,valor)=>atualizarDetalheAuto(item.sourceText!,campo,valor)}/>}
                 {aberto&&premium&&item.sourceText&&!(Number(s.idade)>0&&Number(s.idade)<18)&&<DoseEspecificaPrescricao medicamento={textoPrincipal} setor={setor} apresentacao={detalhes.apresentacao||''} nomes={nomesIndicacoes} onAplicar={ref=>{update(old=>aplicarReferenciaDoseP6(old,item.sourceText,undefined,ref));setDetalhesAbertos(v=>({...v,[detalheKey]:true}))}}/>}
 
               </li>
@@ -847,6 +850,7 @@ export function Prescricao({ s, set, update, confirmarSalvamento, hoje, hospital
     </Section>
   )
 }
+
 
 
 

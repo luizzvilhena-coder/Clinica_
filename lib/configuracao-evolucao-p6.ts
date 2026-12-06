@@ -25,7 +25,7 @@ export function preencherAusenciasEvolucaoP6(secoes:SecaoEvolucaoP6[],setor:stri
  return secoes.map(sec=>{
   if(sec.lines.some(l=>l.replace(/^[-•*\s]+/,'').trim()))return sec
   const chave=chaveTopicoEvolucaoP6(sec.heading)
-  if(chave==='ALERGIAS')return {...sec,lines:[setor==='Enfermaria'?'- SEM':'- NEGA']}
+  if(chave==='ALERGIAS')return {...sec,lines:['- NÃO INFORMADAS']}
   return vazios.has(chave)?{...sec,lines:['- SEM']}:sec
  })
 }
@@ -82,5 +82,6 @@ export function configurarEvolucaoDosLeitosP6(setor:string,numero:number|null,id
   else conferir()
  })
 }
+
 
 

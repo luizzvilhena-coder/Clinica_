@@ -1,9 +1,10 @@
+import {numeroClinicoP6} from './numero-clinico-p6'
 import type {LeitoState} from './uti'
 
 export const SOLUCOES_EV=['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 25%','SG 50%','Aporte glicêmico','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']
 export const SOLUCOES_ORAIS=['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']
 export const aporteGlicemico=(v:string)=>/^aporte\s+(?:glic[eê]mico|cal[oó]rico)$/i.test(v.trim())
-const numero=(v?:string)=>v?.trim()?Number(v.replace(',','.')):NaN
+const numero=(v?:string)=>numeroClinicoP6(v)
 export const decimalAporte=(v:number)=>Number(v.toFixed(2)).toLocaleString('pt-BR',{maximumFractionDigits:2})
 export function calcularAporte({peso,meta,unidade,vazao,concentracao}:{peso?:string;meta?:string;unidade?:string;vazao?:string;concentracao:number}){
  const p=numero(peso),m=numero(meta),q=numero(vazao)
@@ -76,3 +77,4 @@ export function atualizarDietaHidratacao(s:LeitoState,v:Partial<LeitoState>):Lei
 export function textoDietaCompacto(texto:string){
  return texto.replace(/\s*[—–]\s*/g,' ').replace(/^(Dieta\s*:?\s*)(?:via\s+)?oral\b/i,'$1Via oral').replace(/[ \t]+/g,' ').trim()
 }
+

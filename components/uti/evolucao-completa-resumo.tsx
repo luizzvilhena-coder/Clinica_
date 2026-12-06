@@ -51,7 +51,6 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
  const configuracao=opcoes.topicosExcluidos??configuracaoEvolucaoDoLeitoP6(s,setor)
  const originais=montarEvolucaoP6(s,data,setor,narrativa,{todosLabs:true,...opcoes,topicosExcluidos:configuracao})
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
- for(const sec of secoes)if(sec.heading==='EXAME FÍSICO:'&&!sec.lines.length&&!s.revisoesTextoEvolucaoP6?.['EXAME FISICO'])sec.lines=textoExameFisicoP6(modeloExameFisicoP6(s)).split('\n').map(l=>'- '+l.toLocaleUpperCase('pt-BR'))
  const selecionadas=filtrarSecoesEvolucaoP6(preencherAusenciasEvolucaoP6(secoes,setor),configuracao).filter(sec=>!['NOME COMPLETO:','IDADE:'].includes(sec.heading)&&!(setor==='Enfermaria'&&sec.heading==='ADMISSÕES:'))
  const ordenadas=setor==='Pediatria'?selecionadas:inserirTitulosGruposEvolucaoP6(ordenarSecoesEvolucaoP6(selecionadas))
  return ordenadas.map(sec=>['# '+(sec.heading==='LABORATÓRIO:'?'LABORATÓRIOS:':sec.heading==='GASOMETRIA:'?'GASOMETRIAS:':sec.heading==='AVALIAÇÃO:'?'AVALIAÇÃO DE ESPECIALISTAS:':sec.heading==='SEDAÇÃO:'?'SEDAÇÃO E ANALGESIA:':sec.heading==='HIPÓTESE DIAGNÓSTICA:'?'HIPÓTESE DIAGNÓSTICA':sec.heading).replace(/:\s*$/,''),...(sec.heading==='EVOLUÇÃO:'?narrativa?[narrativa]:[]:sec.lines)].join('\n')).map((bloco,i)=>ordenadas[i].heading==='HIPÓTESE DIAGNÓSTICA:'?bloco:bloco.replace(/\s*\|\s*/g,'; ')).join('\n\n')
@@ -536,7 +535,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(!recebido)resolve(false)
  })
  const voltar=()=>{flush();onVoltar?.()}
- const abrirPdf=()=>{flush();const plantao=plantaoAtual(),atual=dadosRecentes() as Dados;const narrativa=atual.evolucaoRascunhoP6??origemNarrativa;const conteudo=gerarTextoAtual(atual,plantao.data,setor,narrativa,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)});setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,atual,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
+ const abrirPdf=()=>{flush();const plantao=plantaoAtual(),atual=dadosRecentes() as Dados;const narrativa=textoAtual.current;const conteudo=gerarTextoAtual(atual,plantao.data,setor,narrativa,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)});setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,atual,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
    if(pdfCarregando)return
    setPdfCarregando(true)
@@ -640,6 +639,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   </div>}
  </section>
 }
+
 
 
 

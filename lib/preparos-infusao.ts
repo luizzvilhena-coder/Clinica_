@@ -1,3 +1,4 @@
+import {numeroClinicoP6} from './numero-clinico-p6'
 export type PreparoInfusao={apresentacao:string;medicamentoMl:string;diluenteMl:string;unidade:'mg/mL'|'mcg/mL'|'UI/mL';diluente:string;embalagem?:string;volumeFinalMl?:string}
 export const PREPAROS:Record<string,PreparoInfusao>={
  noradrenalina:{apresentacao:'1000',medicamentoMl:'16',diluenteMl:'234',unidade:'mcg/mL',diluente:'SG 5%',embalagem:'Ampola 4 mg/4 mL (1 mg/mL de base; 2 mg/mL de hemitartarato)'},
@@ -14,7 +15,7 @@ export const PREPAROS:Record<string,PreparoInfusao>={
  ketamina:{apresentacao:'50',medicamentoMl:'10',diluenteMl:'90',unidade:'mg/mL',diluente:'Ketamin/Cristália · escetamina · diluente conforme protocolo'},
  propofol:{apresentacao:'10',medicamentoMl:'50',diluenteMl:'0',unidade:'mg/mL',diluente:'Propofol 1% puro; volume do frasco ajustável'},
 }
-export const numeroInfusao=(v:string)=>{const t=v.trim().replace(',','.');return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t)?Number(t):NaN}
+export const numeroInfusao=(v:string)=>numeroClinicoP6(v)
 /** Conversão explícita para as unidades usadas internamente pelo cálculo da dose.
  * Um valor incompleto nunca deve alterar a concentração armazenada. */
 export function concentracaoDigitadaArmazenada(k:string,entrada:string,unidade:PreparoInfusao['unidade']):string|null{
@@ -69,4 +70,5 @@ export function referenciaDva(k:string,_id?:string):ReferenciaInfusao|undefined{
  const faixa=AMIB_VASOATIVOS[k]
  return faixa?{id:'amib-ms-2021',nome:'MS / participação AMIB 2021 · COVID-19 adulto',min:faixa[0],max:faixa[1],url:AMIB_DVA}:undefined
 }
+
 

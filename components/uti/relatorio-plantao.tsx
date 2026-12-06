@@ -3,7 +3,7 @@ import {doseSedo,CALCULOS_SEDO} from '@/lib/preparos-infusao'
 import { nomeSetorP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
+import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoVisualAtual, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
 import { loadLeito, type Plantao } from '@/lib/leito-storage'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 import {mapaPerfisP6,rotuloPassagemPerfilP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
@@ -59,24 +59,13 @@ const linhasImagem=(s:LeitoState):string[]=>{
   linhas.push([item.tipo?.trim()||'Exame de imagem',item.data?dataCurta(item.data):'',item.laudo.trim()].filter(Boolean).join(' — '))
  }
  // Registros das versões antigas, ainda utilizados por alguns pacientes.
- for(const item of s.tcOutros||[])if(item.texto?.trim())linhas.push([item.texto.trim(),item.data?dataCurta(item.data):''].filter(Boolean).join(' — '))
- if(s.tcLaudo?.trim())linhas.push('TC — '+s.tcLaudo.trim())
- if(s.rxAchados?.trim())linhas.push(['RX',s.rxData?dataCurta(s.rxData):'',s.rxAchados.trim()].filter(Boolean).join(' — '))
+ for(const item of s.examesImagem!==undefined?[]:s.tcOutros||[])if(item.texto?.trim())linhas.push([item.texto.trim(),item.data?dataCurta(item.data):''].filter(Boolean).join(' — '))
+ if(s.examesImagem===undefined&&s.tcLaudo?.trim())linhas.push('TC — '+s.tcLaudo.trim())
+ if(s.examesImagem===undefined&&s.rxAchados?.trim())linhas.push(['RX',s.rxData?dataCurta(s.rxData):'',s.rxAchados.trim()].filter(Boolean).join(' — '))
  return [...new Set(linhas)]
 }
 const resumoPrescricao=(s:LeitoState)=>{
- const auto=prescricaoAuto(s)
- const manuais=(s.prescManual||[]).filter(Boolean).map(x=>x.trim())
- const escolhas=s.prescEscolhas||{}
- const pares=auto.flatMap((a,i)=>manuais.map((m,j)=>({a,m,i,j})).filter(p=>p.a.toLowerCase().split(':').pop()?.trim().split(' ')[0]===p.m.toLowerCase().trim().split(' ')[0]&&p.a!==p.m))
- const omitAuto=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='prescricao').map(p=>p.a))
- const omitManual=new Set(pares.filter(p=>escolhas[p.i+'-'+p.j]==='topico').map(p=>p.m))
- const itens=[...auto.filter(x=>!omitAuto.has(x)),...manuais.filter(x=>!omitManual.has(x))]
- // Na prescrição da passagem, ATB vem dos campos estruturados, sem datas nem diluentes.
- const atbsPrescricao=s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[a.nome,a.conc,a.vazao||'EV',a.aprazamento].filter(Boolean).join(' — ')):[]
- const nomesAtb=s.atbs.filter(a=>a.nome).map(a=>a.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase())
- const ehAtb=(v:string)=>{const n=v.replace(/^Antibiótico:\s*/i,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();return nomesAtb.some(nome=>n.startsWith(nome)&&(!n[nome.length]||/[^A-Z]/.test(n[nome.length])))}
- const itensPassagem=[...itens.filter(v=>!ehAtb(v)),...atbsPrescricao]
+ const itensPassagem=prescricaoVisualAtual(s).map(item=>item.texto)
 
  const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
  const limpar=(v:string)=>{
@@ -238,5 +227,6 @@ export function RelatorioPlantaoButton({plantao,hoje,hospital,setor,premium=fals
  }
  return <button type="button" onClick={gerar} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><FileDown className="size-4"/>Passagem de Plantão — PDF</button>
 }
+
 
 

@@ -181,7 +181,7 @@ function resultadosDoLaudo(texto:string){
    if(!n)continue
    const depois=linha.slice(n[0].length)
    if(/^\s*(?:a\s+\d|[-–]\s*\d|\/\s*\d|:\s*\d)/i.test(depois))continue
-   if(!values[m.key])values[m.key]=n[1].replace(/\*/g,'').trim()
+   if(!values[m.key])values[m.key]=n[1].replace(/\*/g,'').trim()+(m.key==='creat'&&/^\s*[µμu]mol\s*\/\s*l\b/i.test(depois)?' µmol/L':'')
    break
   }
  }
@@ -315,7 +315,7 @@ export function parseLabText(text:string):LabValues {
       if(!match)continue
       const after=token.slice(match.index+match[0].length)
       const number=/^\s*(?:(?:\d\s*)?[+−-]+\s*)?(?:[:=]\s*)?([+-]?\d+(?:[.,]\d+)?(?:\.\d{3})?)/.exec(after)
-      if(number)result[key]=number[1]
+      if(number)result[key]=number[1]+(key==='creat'&&/^\s*[µμu]mol\s*\/\s*l\b/i.test(after.slice(number[0].length))?' µmol/L':'')
     }
   }
   const fanTiter=/\b(?:fan|ana|fator\s+antinuclear|anticorpos\s+antinucleares)\s*[:=]?\s*(\d+\s*:\s*\d+)/i.exec(brutoNumerico)
@@ -379,5 +379,6 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
+
 
 

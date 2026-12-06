@@ -1,10 +1,11 @@
+import {numeroClinicoP6} from './numero-clinico-p6'
 import type {LeitoState} from './uti'
 import {PREPAROS,concentracaoPreparo,concentracaoArmazenada,numeroInfusao,diluentePadraoInfusao,type PreparoInfusao} from './preparos-infusao'
 import {apresentacoesParaMedicamento} from './medication-presentations'
 
 type Detalhe=NonNullable<LeitoState['prescManualDetalhes']>[string]
 const normal=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
-const numero=(s:string)=>Number(s.replace(',','.'))
+const numero=(s:string)=>numeroClinicoP6(s)
 const fmt=(n:number)=>String(Number(n.toFixed(6))).replace('.',',')
 export const NOMES_INFUSAO_P6:Record<string,string>={noradrenalina:'Noradrenalina',adrenalina:'Adrenalina',dobutamina:'Dobutamina',dopamina:'Dopamina',vasopressina:'Vasopressina',nipride:'Nitroprussiato de sódio',nitroglicerina:'Nitroglicerina',fentanil:'Fentanil',midazolam:'Midazolam',propofol:'Propofol',precedex:'Dexmedetomidina',morfina:'Morfina',ketamina:'Cetamina'}
 
@@ -93,3 +94,4 @@ export function detalhesInfusaoPrescricaoP6(s:LeitoState,texto:string,sourceText
  const avisos=[r.chave==='nipride'?'Proteger da luz':'',embalagem&&!compativel?'Embalagem e concentração de estoque divergentes: conferir':''].filter(Boolean)
  return {...base,dose,quantidade,unidade,apresentacao:compativel?embalagem:'',diluicao,modoAdministracao:[modo,'volume final '+fmt(v+d)+' mL','concentração final '+fmt(concentracaoPreparo(p)!)+' '+p.unidade,...avisos].join('; ')}
 }
+

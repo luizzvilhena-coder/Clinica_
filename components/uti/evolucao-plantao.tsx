@@ -51,7 +51,7 @@ function tendency(value?: string) {
 }
 
 export function respiratoryText(s: LeitoState) {
-  if (!s.o2Sim) return s.o2Interface === 'tqt' ? 'EM TRAQUEOSTOMIA, EM AR AMBIENTE' : 'EUPNEICO(A) EM AR AMBIENTE'
+  if (!s.o2Sim) return s.o2Interface === 'tqt' ? 'EM TRAQUEOSTOMIA, EM AR AMBIENTE' : s.confirmacoes?.o2?'EM AR AMBIENTE':'SUPORTE RESPIRATÓRIO NÃO INFORMADO'
 
   const interfaceName = String(s.o2Interface || '').toLowerCase()
   if (interfaceName !== 'iot' && interfaceName !== 'tqt') {
@@ -119,8 +119,8 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   sections.push(sedationText(s))
   if (s.dvaSim) {
     const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!infusaoAtiva(x))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':d.k==='nitroglicerina'?' MCG/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
-    sections.push('HEMODINAMICAMENTE ESTÁVEL, EM USO DE '+(drogas.length?drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DROGAS VASOATIVAS'))
-  } else sections.push('HEMODINAMICAMENTE ESTÁVEL, SEM USO DE DROGAS VASOATIVAS')
+    sections.push('EM USO DE '+(drogas.length?drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DROGAS VASOATIVAS'))
+  } else sections.push(s.confirmacoes?.dva?'SEM USO DE DROGAS VASOATIVAS':'USO DE DROGAS VASOATIVAS NÃO INFORMADO')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)].filter(Boolean)
   const temperatura=String(s.temp||'').trim().replace('.',',')
@@ -294,5 +294,6 @@ export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }:
     </div>
   )
 }
+
 
 
