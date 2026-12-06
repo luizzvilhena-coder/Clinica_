@@ -41,7 +41,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
     ...(setor === 'Pediatria' ? [topico('pediatria', 'Avaliação pediátrica', Activity)] : []),
     topico('7', 'Controles e Sinais vitais', Activity),
     ...(temPrescricao&&bundleAtivo?[topico('10','Prescrição',Pill)]:[]),
-    ...(!bundleAtivo?[
+    ...(!bundleAtivo&&setor!=='Enfermaria'?[
       topico('6','Dieta e Hidratação',Droplets),
       topico('9','Profilaxias',ShieldPlus),
       topico('21','Antibióticos',ShieldCheck),
@@ -106,6 +106,7 @@ export function NavegacaoTopicos({ itens, numero, ativo, previas, abrir, alterna
     {itens.map((item, i) => renderizar(item, i % 2 === 0 ? 'azul' : 'branco'))}
   </nav>
 }
+
 
 
 

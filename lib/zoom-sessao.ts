@@ -1,8 +1,8 @@
-export const ZOOM_APLICATIVO_PADRAO=65
+export const ZOOM_APLICATIVO_PADRAO=85
 export const ZOOM_RESUMO_PADRAO=55
 export const CHAVES_ZOOM_SESSAO={aplicativo:'p6:zoom-sessao:aplicativo',resumo:'p6:zoom-sessao:resumo',bundle:'p6:zoom-sessao:bundle'} as const
 export function limitarZoom(valor:number){return Math.round(Math.max(1,Math.min(150,valor)))}
-export function limparZoomSessao(storage:Pick<Storage,'removeItem'>){for(const chave of Object.values(CHAVES_ZOOM_SESSAO)){storage.removeItem(chave);storage.removeItem(chave+':tablet-v2')}}
+export function limparZoomSessao(storage:Pick<Storage,'removeItem'>){for(const chave of Object.values(CHAVES_ZOOM_SESSAO)){storage.removeItem(chave);storage.removeItem(chave+':tablet-v2');storage.removeItem(chave+':pc-85')}}
 
 export function zoomResumoPorDispositivo(largura:number,agente='',plataforma='',toques=0){
  const ipad=/iPad/i.test(agente)||(plataforma==='MacIntel'&&toques>1)
@@ -30,5 +30,7 @@ export function fonteEvolucaoPadraoPorDispositivo(largura:number,agente='',plata
 // Preserve as chaves antigas de tablet sem tratar o novo padrão móvel de 60% como tablet.
 export function chaveZoomSessao(area:keyof typeof CHAVES_ZOOM_SESSAO,inicial:number,agente='',plataforma='',toques=0){
  const celular=/iPhone|iPod|Windows Phone/i.test(agente)||(/Android/i.test(agente)&&/Mobile/i.test(agente)&&!/Tablet/i.test(agente))
+ if(area==='aplicativo'&&inicial===85&&!celular)return CHAVES_ZOOM_SESSAO[area]+':pc-85'
  return CHAVES_ZOOM_SESSAO[area]+(!celular&&inicial===60?':tablet-v2':'')
 }
+

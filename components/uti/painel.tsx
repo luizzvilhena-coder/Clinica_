@@ -132,7 +132,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
   const gasometriaPesquisa = previaGasometria(estadosLeitos[leitoAtivo ?? leitoSelecionado ?? 1])
   const resultadosPesquisaTopico = (() => {
     const termo = normalizarBuscaP6(pesquisaTopico.trim())
-    const permitido=(id:string)=>setor==='Pediatria'?id!=='saps3':id!=='pediatria'
+    const permitido=(id:string)=>(setor!=='Enfermaria'||!['6','9','21'].includes(id))&&(setor==='Pediatria'?id!=='saps3':id!=='pediatria')
     const prioritarios=BUSCA_PRIORITARIOS_P6.map(id=>BUSCA_TOPICOS_P6.find(item=>item.id===id&&!item.label.startsWith('Bundle de UTI')))
       .filter((item):item is (typeof BUSCA_TOPICOS_P6)[number]=>Boolean(item))
     const gasometria=gasometriaPesquisa?BUSCA_TOPICOS_P6.find(item=>item.id==='gasometria'):undefined
@@ -1807,6 +1807,7 @@ export function Painel({ setor }: { setor: string }) {
     </div>
   )
 }
+
 
 
 
