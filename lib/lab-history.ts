@@ -34,16 +34,23 @@ export const LAB_FIELDS = [
   ['inr','INR',/\binr\b/i],
   ['tp','TP',/\b(?:tp|tap|tempo de protrombina)\b/i],
   ['ttpa','TTPA',/\b(?:ttpa|ttp|ptt|aptt|tempo de tromboplastina parcial(?: ativada)?)\b/i],
-  ['tgo','TGO',/\b(?:tgo|ast)\b/i],
-  ['tgp','TGP',/\b(?:tgp|alt)\b/i],
+  ['tgo','TGO',/\b(?:aspartato\s+amino\s*transferase|tgo|ast)\b/i],
+  ['tgp','TGP',/\b(?:alanina\s+amino\s*transferase|tgp|alt)\b/i],
   ['pas','PAS',/\bpas\b/i],
   ['hemacias','HEM',/\b(?:hem[aá]cias|eritr[oó]citos|rbc|hem)\b/i],
-  ['neutrofilos','NEUT',/\b(?:neutr[oó]filos|neut)\b/i],
+  ['blastos','BLASTOS',/\bblastos?\b/i],
+  ['promielocitos','PROMIELO',/\bpromiel[oó]citos?\b/i],
+  ['mielocitos','MIELO',/\bmiel[oó]citos?\b/i],
+  ['metamielocitos','METAMIELO',/\bmetamiel[oó]citos?\b/i],
+  ['linfocitosAtipicos','LINF ATÍPICOS',/\blinf[oó]citos\s+at[ií]picos\b/i],
+  ['tpAtividade','ATIVIDADE TP',/\batividade\b/i],
+  ['ttpaRatio','RÁTIO TTPA',/\br[aá]tio\b/i],
+  ['neutrofilos','NEUT',/\b(?:neutr[oó]filos|segmentados|neut)\b/i],
   ['linfocitos','LINF',/\b(?:linf[oó]citos|linf)\b/i],
   ['monocitos','MON',/\b(?:mon[oó]citos|mono|mon)\b/i],
   ['eosinofilos','EOS',/\b(?:eosin[oó]filos|eos)\b/i],
   ['basofilos','BASO',/\b(?:bas[oó]filos|baso)\b/i],
-  ['bastonetes','BAST',/\b(?:bastonetes|bast)\b/i],
+  ['bastonetes','BAST',/\b(?:bastonetes|bast[oõ]es|bast)\b/i],
   ['reticulocitos','RETIC',/\b(?:reticul[oó]citos|retic)\b/i],
   ['haptoglobina','HAPTO',/\b(?:haptoglobina|aptoglobina|hapto|hpt)\b/i],
   ['c3','C3',/\b(?:c3|complemento\s*c3)\b/i],
@@ -102,15 +109,20 @@ function normalizarLaudo(texto:string){
   .replace(/([^\n[(])(?=(?:\[?DATA\s+(?:DA\s+|DE\s+)?COLETA\s*:|MATERIAL\s*[:\-]|M[ÉE]TODO\s*:|RESULTADO\b|(?:VALOR(?:ES)?\s+DE|INTERVALO\s+DE)\s+REFER[ÊE]NCIA\b))/gi,'$1\n')
 }
 const marcaReferenciaLab=/(?:\b(?:valor(?:es)?|intervalo(?:s)?|faixa(?:s)?)(?:\s+de)?\s+refer[êe]ncia\b|\brefer[êe]ncia\b|\bV\.?\s*R\.?(?=\s*[:=]|\s+\d))/i
-const demografiaReferenciaLab=/^(?:adultos?|homens|mulheres|gestantes|gr[aá]vidas|crian[cç]as|lactentes|neonatos?|rec[eé]m[- ]nascidos?|masculino|feminino|ambos\s+os\s+sexos|idosos?|faixa\s+et[aá]ria|de\s+\d+\s+a\s+\d+\s+anos)(?:\b|\s*[:=])/i
+const demografiaReferenciaLab=/^(?:adultos?|homem|homens|mulher|mulheres|gestantes|gr[aá]vidas|crian[cç]as|lactentes|neonatos?|rec[eé]m[- ]nascidos?|masculino|feminino|ambos\s+os\s+sexos|idosos?|faixa\s+et[aá]ria|de\s+\d+\s+a\s+\d+\s+anos)(?:\b|\s*[:=])/i
 const faixaReferenciaLab=/^[\s:=(|]*[<>≤≥]?\s*[+-]?\d+(?:[.,]\d+)*\s*(?:a\s+|[-–—]\s*)\d/i
 /** Remove referências antes de todos os caminhos de leitura, inclusive exames livres. */
 function semReferenciasLaboratorio(texto:string){
  const linhas=texto.split('\n'),saida:string[]=[]
- let emReferencia=false,referenciaGlobal=false,resultadoPendente=false,viuResultado=false
+ let emReferencia=false,referenciaGlobal=false,resultadoPendente=false,viuResultado=false,tabelaResultados=false
  for(let i=0;i<linhas.length;i++){
   let linha=linhas[i],l=linha.trim()
   if(!l){saida.push(linha);continue}
+  if(/^(?:resultados?\s+anteriores?|hist[oó]rico|uso de anticoagulante|de\s+\d+\s+(?:a\s+\d+\s+)?(?:dias?|meses?|anos?)|at[eé]\s+\d+\s+(?:dias?|meses?|anos?))\b/i.test(l))continue
+  if(/^(?:HEMOGRAMA|ERITROGRAMA|LEUCOGRAMA|PLAQUETOGRAMA)\b/i.test(l))tabelaResultados=true
+  else if(LAB_FIELDS.some(([, ,re])=>{const m=re.exec(l);return m?.index===0&&!/\d/.test(l.slice(m[0].length))&&!/[.:=]/.test(l)}))tabelaResultados=false
+  const analito=l.replace(/^[.•*]+/,'').trim()
+  if((!referenciaGlobal||tabelaResultados)&&LAB_FIELDS.some(([, ,re])=>{const m=re.exec(analito);return m?.index===0&&/^[\s.:=]*[<>≤≥+-]?\s*\d/.test(analito.slice(m[0].length))})){emReferencia=false;referenciaGlobal=false;viuResultado=true;linha=analito;l=analito}
   const marca=marcaReferenciaLab.exec(l)
   if(marca){
    const antes=l.slice(0,marca.index).replace(/[\s|([:]+$/,'').trim()
@@ -252,6 +264,21 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
       anterior.values={...anterior.values,...values}
     }else blocos.push({id:crypto.randomUUID(),date,text:text.trim(),values})
   }
+  const coletas=[...raw.matchAll(/\b(?:data\s+d[ae]\s+)?coleta\s*[.:_-]*\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})/gi)].flatMap(m=>{
+    const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])))
+    if(d.getUTCDate()!==Number(m[1])||d.getUTCMonth()!==Number(m[2])-1)return []
+    const linha=raw.lastIndexOf('\n',m.index!)+1
+    const antes=raw.slice(0,linha).trimEnd(),inicioTitulo=antes.lastIndexOf('\n')+1,titulo=antes.slice(inicioTitulo)
+    const inicio=titulo.length<160&&!/\d|[:=]/.test(titulo)&&!/^material|m[eé]todo/i.test(titulo)?inicioTitulo:linha
+    return [{inicio,date:d.toISOString().slice(0,10)}]
+  })
+  if(coletas.length){
+    for(const [i,c]of coletas.entries()){
+      const trecho=raw.slice(i===0?0:c.inicio,coletas[i+1]?.inicio??raw.length)
+      adicionar(c.date,trecho,parseLabText(trecho))
+    }
+    return blocos
+  }
   if(!datas.length){
     adicionar('',raw,parseLabText(raw))
     return blocos
@@ -328,7 +355,7 @@ export function parseLabText(text:string):LabValues {
   const semAcentos=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim()
   for(const tokenOriginal of tokens){
     const token=tokenOriginal.trim().replace(/^[-•*\s]+/,'')
-    if(!token||demografiaReferenciaLab.test(token)||marcaReferenciaLab.test(token)||/^(?:[\[(]?data\b|resultado\b|adultos?\b|homens\b|mulheres\b|\d[\d.,]*\s+a\s+\d)/i.test(token))continue
+    if(!token||/^(?:mm[23³²]|[uµμ]l)(?:\s|$)/i.test(token)||demografiaReferenciaLab.test(token)||marcaReferenciaLab.test(token)||/^(?:[\[(]?data\b|resultado\b|adultos?\b|homens\b|mulheres\b|\d[\d.,]*\s+a\s+\d)/i.test(token))continue
     let nome='',valor=''
     const delimitado=/^(.{2,70}?)\s*[:=]\s*(.{1,120})$/.exec(token)
     if(delimitado){
@@ -379,6 +406,7 @@ export function labTrend(current:string,previous?:string):'up'|'down'|'same'|nul
 export function previousLab(history:LabSnapshot[],date:string,key:LabField):string|undefined {
   return [...history].filter(x=>x.date<date&&x.values[key]).sort((a,b)=>b.date.localeCompare(a.date))[0]?.values[key]
 }
+
 
 
 

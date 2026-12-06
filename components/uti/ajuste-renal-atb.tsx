@@ -2,7 +2,7 @@
 
 import {createPortal} from 'react-dom'
 import {useEffect,useState} from 'react'
-import {calcTfg,type LeitoState} from '@/lib/uti'
+import {calcTfg,creatininaClcrP6,type LeitoState} from '@/lib/uti'
 
 const REFERENCIA_UCSF='https://idmp.ucsf.edu/adult-antimicrobial-dosing-non-dialysis'
 const REFERENCIA_HD='https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
@@ -127,6 +127,7 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
  const crianca=Boolean(pediatria||(Number.isFinite(idade)&&idade>0&&idade<18))
  const dialise=Boolean(dados.hdSim)
  const sexoConhecido=dados.sexo==='Masculino'||dados.sexo==='Feminino'
+ const origemCreatinina=creatininaClcrP6(dados)
  const clearance=!crianca&&!dialise&&sexoConhecido?calcTfg(dados):null
  const calculado=clearance!==null&&Number.isFinite(clearance)&&clearance>0
  const guia=referencia?.regimes[indice]||null
@@ -147,8 +148,8 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
    </header>
    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs">
     <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
-     <p className="font-bold">ClCr Cockcroft–Gault: {calculado?clearance!.toFixed(1)+' mL/min':'não disponível para enquadramento'}</p>
-     <p className="mt-1 text-[11px] text-muted-foreground">{crianca?'Pediatria: não aplicar tabelas adultas nem Cockcroft–Gault.':dialise?'Diálise/Terapia renal substitutiva registrada: usar protocolo específico do método.':!sexoConhecido?'Sexo não informado para Cockcroft–Gault; confira identificação.':!calculado?'Confirme idade, peso e creatinina coletada hoje. Resultados sem data ou de outro dia não são reutilizados; µmol/L é convertido para mg/dL. A tabela completa permanece disponível.':'Creatinina da coleta de hoje. Valores sem unidade são considerados mg/dL; confira a unidade original. Estimativa para referência, não substitui avaliação clínica nem verificação de estabilidade renal.'}</p>
+     <p className="text-xs text-amber-800 dark:text-amber-200">{origemCreatinina.aviso}{origemCreatinina.texto?' Valor utilizado: '+origemCreatinina.texto+(origemCreatinina.unidadeAssumida?' mg/dL (unidade assumida)':''):''}</p><p className="font-bold">ClCr Cockcroft–Gault: {calculado?clearance!.toFixed(1)+' mL/min':'não disponível para enquadramento'}</p>
+     <p className="mt-1 text-[11px] text-muted-foreground">{crianca?'Pediatria: não aplicar tabelas adultas nem Cockcroft–Gault.':dialise?'Diálise/Terapia renal substitutiva registrada: usar protocolo específico do método.':!sexoConhecido?'Sexo não informado para Cockcroft–Gault; confira identificação.':!calculado?'Informe idade, peso, sexo e uma creatinina válida; a tabela completa permanece disponível.':'Valores sem unidade são considerados mg/dL. Estimativa para referência: confira a data, a unidade e a estabilidade renal.'}</p>
     </div>
     {codigo==='VANCOMICINA'&&<p className="rounded border border-amber-600/40 bg-amber-500/10 p-2 font-semibold">Vancomicina: não é seguro definir dose e intervalo somente pelo clearance. Para infecções graves por MRSA, priorizar monitorização AUC/MIC (alvo usual 400–600 quando MIC=1), função renal e níveis séricos. Revisar dose de ataque/manutenção, especialmente em choque e diálise.</p>}
     {(codigo==='AMICACINA'||codigo==='GENTAMICINA')&&<p className="rounded border border-amber-600/40 bg-amber-500/10 p-2 font-semibold">Aminoglicosídeo: requer peso de dosagem, indicação, estratégia de intervalo e concentração sérica terapêutica. Não calcular automaticamente doses/intervalos neste painel; conferir farmacocinética e protocolo local.</p>}
@@ -182,4 +183,5 @@ export function AjusteRenalAtbPopup({medicamento,dados,pediatria,onClose,fixo=fa
  </div>
  return fixo&&typeof document!=='undefined'?createPortal(popup,document.body):popup
 }
+
 

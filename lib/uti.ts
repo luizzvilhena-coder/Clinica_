@@ -6,7 +6,7 @@ import {lerProfilaxiaPrescrita} from './profilaxias-prescricao'
 import {padraoInfusao,type PreparoInfusao} from './preparos-infusao'
 import {escalaNeurologica} from './escala-neurologica'
 import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
-import { currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
+import { parseLabText, currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
 import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
 export type Infusao = { refPerfil?:string;refMin?:string;refMax?:string;preparo?:PreparoInfusao; conc: string; vazao: string; on?: boolean; textoImportado?: string }
@@ -743,17 +743,19 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
   return itens
 }
 
-export function calcTfg(s:LeitoState):number|null {
- const peso=num(s.peso),idade=num(s.idade)
+export function creatininaClcrP6(s:LeitoState){
  const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem'}).format(new Date())
+ const digitada=parseLabText(s.outrosLaboratorios||'').creat
  const lab=[...(s.labHistory||[])].filter(x=>x.date&&x.date<=hoje&&String(x.values?.creat||'').trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]
- // Missing date or a result from another day requires confirmation instead of silent reuse.
- if(!lab||lab.date!==hoje)return null
- const raw=String(lab.values.creat).trim()
- const match=/^([\d.,]+)\s*(mg\s*\/\s*d[lL]|[µμu]mol\s*\/\s*[lL])?$/i.exec(raw)
- if(!match)return null
- const creat=numeroClinicoP6(match[1])/(match[2]&&/mol/i.test(match[2])?88.4:1)
- if(!(peso>0&&idade>0&&idade<140&&creat>0))return null
+ const texto=String(digitada||lab?.values.creat||s.creat||'').trim(),data=digitada?'':lab?.date||''
+ const match=/^([\d.,]+)\s*(mg\s*\/\s*d[lL]|[µμu]mol\s*\/\s*[lL])?$/i.exec(texto)
+ const valor=match?numeroClinicoP6(match[1])/(match[2]&&/mol/i.test(match[2])?88.4:1):NaN
+ const aviso=!texto?'Creatinina não informada.':!Number.isFinite(valor)||valor<=0?'Confira o valor e a unidade da creatinina.':data?'Creatinina de '+data.split('-').reverse().join('/')+(data!==hoje?'; confirme se ainda representa a função renal atual.':'.'):'Creatinina do campo atual, sem data de coleta; confirme sua atualidade.'
+ return {valor:Number.isFinite(valor)&&valor>0?valor:null,texto,data,aviso,unidadeAssumida:!!match&&!match[2]}
+}
+export function calcTfg(s:LeitoState):number|null {
+ const peso=num(s.peso),idade=num(s.idade),creat=creatininaClcrP6(s).valor
+ if(!(peso>0&&idade>0&&idade<140&&creat!==null&&creat>0)||!['Feminino','Masculino'].includes(s.sexo))return null
  const tfg=((140-idade)*peso)/(72*creat)
  return s.sexo==='Feminino'?tfg*.85:tfg
 }
@@ -1241,6 +1243,7 @@ export function extrairInfusoesPrescricao(itens:string[]):{dva:Record<string,Inf
  }
  return {dva,sedo}
 }
+
 
 
 
