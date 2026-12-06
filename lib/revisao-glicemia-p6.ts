@@ -126,10 +126,15 @@ export function corrigirAfericoesGlicemiaP6(s:LeitoState,novas:AfericaoGlicemiaP
  return {...base,glicemiaMin:r.min===null?'':String(r.min),glicemiaMax:r.max===null?'':String(r.max),glicemiaValor:r.ultima?String(r.ultima.valor):''}
 }
 
-/** Presentation follows the dated control; undated legacy fields are not current readings. */
+/** Show explicitly confirmed classifications without requiring a measurement.
+ * Numeric previews still use dated readings; expired profiles stay out of the preview. */
 export function previaGlicemiaAtualP6(s:LeitoState,agora=Date.now()){
  const r=resumoIntegradoGlicemiaP6(s,agora),rev=s.glicemiaRevisaoP6,idade=agora-Date.parse(rev?.perfilEm||'')
- const perfil=idade>=0&&idade<=86400000?rev?.perfil:''
+ const classificacao=norm(s.glicemia||'')
+ const perfilConfirmado=s.confirmacoes?.glicemia?(classificacao==='EUGLICEMICO'||classificacao==='EUGLICEMICA'?'eu':classificacao==='HIPERGLICEMICO'||classificacao==='HIPERGLICEMICA'?'hiper':classificacao==='HIPOGLICEMICO'||classificacao==='HIPOGLICEMICA'?'hipo':''):''
+ const dia=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(agora))
+ const semAlteracoes=s.controlesSemAlteracoesDataP6===dia&&perfilConfirmado==='eu'
+ const perfil=semAlteracoes?'eu':idade>=0&&idade<=86400000?rev?.perfil:!rev?.perfilEm?perfilConfirmado:''
  const feminino=s.sexo==='Feminino'
  const status=perfil==='hiper'?(feminino?'Hiperglicêmica':'Hiperglicêmico'):perfil==='hipo'?(feminino?'Hipoglicêmica':'Hipoglicêmico'):perfil==='eu'?(feminino?'Euglicêmica':'Euglicêmico'):''
  const leituras=r.leituras.filter(a=>!a.id.startsWith('extremo-'))
