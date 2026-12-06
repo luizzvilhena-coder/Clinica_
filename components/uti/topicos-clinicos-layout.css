@@ -41,4 +41,4 @@ html body .p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile > details[id$="-top
 html body .p6-topics-grid > details[id$="-topico-hda"][open] > summary > .p6-subtopico-seta { transform:rotate(180deg); }
 
 /* This disclosure owns its subtopics; it is not a collapsible p6-grupo-card. */
-html body .p6-topics-grid > details[id$="-topico-hda"] > .p6-hda-admissoes.p6-grupo-subtopicos { display:grid; gap:.75rem; }
+html body .p6-topics-grid > details[id$="-topico-hda"] > .p6-hda-admissoes.p6-grupo-subtopicos { display:grid; gap:.5rem; padding:.8rem .5rem .5rem; }
