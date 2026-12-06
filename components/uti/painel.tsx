@@ -429,7 +429,7 @@ export function Painel({ setor }: { setor: string }) {
   const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
   const iniciarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
     gestoAbasRef.current=null
-    if(leitoAtivo===null||modoLeitos!=='navegacao'||!window.matchMedia('(max-width: 1279px)').matches)return
+    if(leitoAtivo===null||modoLeitos!=='navegacao'||!window.matchMedia('(min-width: 768px) and (max-width: 1279px)').matches)return
     const alvo=e.target as HTMLElement
     // Ignorar campos, botões e tabelas/áreas que precisam de rolagem horizontal.
     if(alvo.closest('button,input,select,textarea,a,[contenteditable="true"],[role="slider"],.overflow-x-auto,.overflow-x-scroll,[data-guia-scroll-horizontal],[data-p6-no-swipe]'))return
@@ -439,7 +439,7 @@ export function Painel({ setor }: { setor: string }) {
   const finalizarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
     const inicio=gestoAbasRef.current
     gestoAbasRef.current=null
-    if(!inicio||modoLeitos!=='navegacao'||!window.matchMedia('(max-width: 1279px)').matches)return
+    if(!inicio||modoLeitos!=='navegacao'||!window.matchMedia('(min-width: 768px) and (max-width: 1279px)').matches)return
     const toque=e.changedTouches[0]
     if(!toque)return
     const dx=toque.clientX-inicio.x,dy=toque.clientY-inicio.y

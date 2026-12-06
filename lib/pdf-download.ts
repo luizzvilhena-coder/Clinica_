@@ -305,7 +305,7 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
    const visible=continuation?['CONTINUAÇÃO DO ITEM '+String(index+1).padStart(2,'0'),...chunk]:chunk
    const rowH=Math.max(29,visible.length*lineHeight+6)
    const itemSOS=/\b(?:SOS|SN|S\s*\/\s*N|SE NECESS[ÁA]RIO)\b/i.test(item)
-   ctx.fillStyle=itemSOS?'#e3eae8':index%2?'#e6f0ed':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
+   ctx.fillStyle=itemSOS||/\bCUIDADO(?:S)?\s*:/i.test(item)?'#e3eae8':'#fff';ctx.fillRect(margin,y,W-margin*2,rowH)
    ctx.strokeStyle=itemSOS?'#a8b9b5':'#b8cbc8';ctx.lineWidth=1;ctx.strokeRect(margin,y,W-margin*2,rowH)
    cols.slice(1,-1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+rowH);ctx.stroke()})
    ctx.fillStyle='#17312e';ctx.font=font(false,13);ctx.fillText(String(index+1).padStart(2,'0'),cols[0]+12,y+19)

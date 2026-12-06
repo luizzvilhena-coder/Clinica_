@@ -1,6 +1,7 @@
+import {CUIDADOS_PRESCRICAO_P6,itemPrescricaoCuidadoP6} from './cuidados-prescricao-p6'
 import type {LeitoState} from './uti'
 import {aplicarProfilaxiasPrescritas} from './profilaxias-prescricao'
-export type ItemPadrao={id:string;nome:string;dose:string;quantidade:string;unidade:string;via:string;horario:string;modo:string;apresentacao:string;concentracao:string;volumeAmpola:string;incluir:boolean;sos?:boolean;grupo?:'dieta'|'profilaxia';diluicao?:string}
+export type ItemPadrao={id:string;nome:string;dose:string;quantidade:string;unidade:string;via:string;horario:string;modo:string;apresentacao:string;concentracao:string;volumeAmpola:string;incluir:boolean;sos?:boolean;grupo?:'dieta'|'profilaxia'|'cuidado';diluicao?:string}
 export function itensPrescricaoPadrao(s?:LeitoState):ItemPadrao[]{
  const base={dose:'',quantidade:'1',unidade:'Ampola',via:'EV',horario:'',modo:'',apresentacao:'',concentracao:'',volumeAmpola:'',incluir:true,sos:true,diluicao:''}
  return [
@@ -11,7 +12,8 @@ export function itensPrescricaoPadrao(s?:LeitoState):ItemPadrao[]{
  {...base,id:'glicose',nome:'GLICOSE 50%',dose:'50%',quantidade:'4',modo:'SE GC <70'},
  {...base,id:'insulina',nome:'INSULINA REGULAR',quantidade:'DISPENSAR 1',via:'SC',modo:'4 UI SE GC 181–220 / 6 UI SE GC 221–260 / 8 UI SE GC 261–300 / 10 UI SE GC 301–350 / 12 UI SE GC >350'},
  {...base,id:'tramadol',nome:'TRAMADOL',quantidade:'1',unidade:'Ampola',via:'SC',horario:'8/8h',modo:'SE DOR INTENSA'},
- {...base,id:'morfina',nome:'MORFINA',quantidade:'1',unidade:'Ampola',horario:'6/6h',diluicao:'+10 ML SF',modo:'SE DOR REFRATÁRIA'}
+ {...base,id:'morfina',nome:'MORFINA',quantidade:'1',unidade:'Ampola',horario:'6/6h',diluicao:'+10 ML SF',modo:'SE DOR REFRATÁRIA'},
+ ...CUIDADOS_PRESCRICAO_P6.filter(c=>c.padrao).map((c,i)=>({...base,id:'cuidado-'+i,nome:'CUIDADO: '+c.nome,horario:c.frequencia,modo:c.observacao||'',quantidade:'',unidade:'',via:'',sos:false,grupo:'cuidado' as const}))
  ]
 }
 export function adicionarPrescricaoPadrao(s:LeitoState,itens:ItemPadrao[]):LeitoState{
@@ -33,10 +35,12 @@ export function adicionarPrescricaoPadrao(s:LeitoState,itens:ItemPadrao[]):Leito
  return {...estado,prescManual:lista,prescManualDetalhes:detalhes,prescManualMarcadores:flags}
 }
 export function itemPrescricaoSOS(item:{sourceText?:string;index?:number;texto:string},s:LeitoState){
+ if(itemPrescricaoCuidadoP6(item))return false
  const flag=item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:s.prescManualMarcadores?.[String(item.index)]
  return !!flag?.sos||/\bSOS\b|\bS\/N\b|SE NECESS[ÁA]RIO/i.test(item.texto)
 }
 export function prioridadePrescricao(item:{sourceText?:string;index?:number;texto:string},s:LeitoState){
+ if(itemPrescricaoCuidadoP6(item))return 100
  if(itemPrescricaoSOS(item,s))return 99
  const n=(item.sourceText||item.texto).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/^\s*\d+[.)]\s*/,'').trim()
  if(/^DIETA\b/.test(n))return 0

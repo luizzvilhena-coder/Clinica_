@@ -903,7 +903,8 @@ export function itemPontualOuCondicional(v:string):boolean {
 }
 export function ordenarItensPrescricaoPdf(itens:string[]):string[] {
  const sos=(valor:string)=>/\bSOS\b|\bSN\b|S\s*\/\s*N\b|SE NECESSARIO|A CRITERIO MEDICO/.test(valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase())
- return [...itens.filter(item=>!sos(item)),...itens.filter(sos)]
+ const cuidado=(v:string)=>/^\s*(?:\d+[.)]\s*)?CUIDADOS?\s*:/i.test(v)
+ return [...itens.filter(item=>!cuidado(item)&&!sos(item)),...itens.filter(item=>!cuidado(item)&&sos(item)),...itens.filter(cuidado)]
 }
 export function itemDeHorario(v:string):boolean {
  if(itemPontualOuCondicional(v))return false

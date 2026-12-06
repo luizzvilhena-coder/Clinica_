@@ -19,6 +19,7 @@ async function liberarCadastro(email:string,sessao:import('@supabase/supabase-js
 }
 export async function GET(req:NextRequest){
  try{
+  if(req.nextUrl.searchParams.has('documentoProfissional')){const propriaSessao=await sessaoProfissional(req);if(!propriaSessao?.perfil)return resposta({error:'Sessão profissional necessária.'},401);return resposta({cpf:propriaSessao.perfil.cpf||''})}
   if(req.nextUrl.searchParams.has('config'))return resposta({individualObrigatorio:loginIndividualObrigatorio()})
   const s=await contextoSessao(req)
   if(s){const r=resposta({ok:true,modo:s.contexto.modo,administrador:s.contexto.administrador===true,perfil:s.contexto.autor,profissional:s.contexto.autor?.nomeProfissional||s.contexto.nomeLegado||''});if(s.sessao)gravarSessao(r,s.sessao);return r}

@@ -1,6 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
-import {createPortal} from 'react-dom'
+import {FotoSinaisVitaisResumo} from './foto-sinais-vitais-resumo'
 import {Camera,Clock,Image as ImageIcon,X} from 'lucide-react'
 import type {LeitoState} from '@/lib/uti'
 import {rotaSetor} from '@/lib/setores-p6'
@@ -118,6 +118,6 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
     </div>):<p className="p-2 text-[11px] text-muted-foreground">Nenhuma foto salva para este paciente.</p>}
    </div>
   </details>}
-  {fotoAberta&&numero&&typeof document!=='undefined'&&createPortal(<div role="dialog" aria-modal="true" aria-label={'Foto de '+titulo+' · '+dataBR(fotoAberta.data)} className="fixed inset-0 z-[16000] flex flex-col items-center justify-center bg-black/90 p-3" onClick={()=>setSelecionada(null)}><div className="mb-2 flex w-full max-w-4xl items-center justify-between gap-2 text-white"><strong className="text-sm">{titulo.toUpperCase()} · {dataBR(fotoAberta.data)}</strong><div className="flex items-center gap-1.5"><button type="button" disabled={Boolean(excluindoId)} aria-label="Excluir foto aberta" onClick={()=>void excluir(fotoAberta)} className="rounded border border-red-300/70 px-3 py-2 text-xs font-bold text-red-100 disabled:opacity-50">{excluindoId===fotoAberta.id?'Excluindo...':'Excluir foto'}</button><button type="button" aria-label="Fechar foto" onClick={()=>setSelecionada(null)} className="inline-flex items-center gap-1 rounded border border-white/50 px-3 py-2 text-xs font-bold"><X size={16}/>Fechar</button></div></div><img src={`${endpoint}&numero=${numero}&id=${encodeURIComponent(fotoAberta.id)}`} alt={'Foto de '+titulo+' em '+dataBR(fotoAberta.data)} className="max-h-[85dvh] max-w-full object-contain" onClick={e=>e.stopPropagation()}/></div>,document.body)}
+  {fotoAberta&&numero&&<FotoSinaisVitaisResumo s={s} numero={numero} setor={setor} fotosAnexadas={fotos} titulo={titulo} tipoFoto={tipo==='glicemia'?'glicemia':undefined} enfermariaLegada={enfermariaLegada} persistente autoAbrir={fotoAberta.id} onFechar={()=>setSelecionada(null)}/>}
  </section>
 }

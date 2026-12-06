@@ -7,14 +7,14 @@ import {FICHAS_SINAN_P6} from '@/lib/catalogo-sinan-p6'
 import {chavePacienteSinanP6,dadosSinanP6,type CampoSinanP6,type ModeloSinanP6,type RascunhoSinanP6} from '@/lib/sinan-p6'
 import {preencherSinanPdfP6} from '@/lib/sinan-pdf-p6'
 import type {LeitoState} from '@/lib/uti'
-type Props={fichaPersonalizada?:{nome:string;fonte:string;nota?:string};modeloPersonalizado?:ModeloSinanP6;dadosAutomaticos?:Record<string,string>;id:string;s:LeitoState;hoje:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
-export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,fichaPersonalizada,modeloPersonalizado,dadosAutomaticos}:Props){
+type Props={camposFixos?:Record<string,string>;onPesquisarCampo?:(key:string)=>void;fichaPersonalizada?:{nome:string;fonte:string;nota?:string};modeloPersonalizado?:ModeloSinanP6;dadosAutomaticos?:Record<string,string>;id:string;s:LeitoState;hoje:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
+export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,fichaPersonalizada,modeloPersonalizado,dadosAutomaticos,camposFixos,onPesquisarCampo}:Props){
  const ficha=fichaPersonalizada?{id,modelo:id,...fichaPersonalizada}:FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=modeloPersonalizado||(ficha.modelo==='sivep-malaria'?modeloSivepMalaria:(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo]),chave=chavePacienteSinanP6(s)
  const automaticos:Record<string,string>={...dadosSinanP6(s,hoje,hospital),agravo:ficha.id.startsWith('sinan-extra-')?ficha.nome:'',...dadosAutomaticos}
  const inicial=s.sinanP6?.[id]?.pacienteChave===chave?s.sinanP6[id]:{pacienteChave:chave,valores:{},extras:[]}
  const [rascunho,setRascunho]=useState<RascunhoSinanP6>(inicial),[pagina,setPagina]=useState(0),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false),[adicionando,setAdicionando]=useState(false),[selecionado,setSelecionado]=useState('')
  const atual=useRef(rascunho),pendente=useRef(false),timer=useRef<ReturnType<typeof setTimeout>|null>(null)
- const persistir=()=>{if(!pendente.current)return;pendente.current=false;const registro={...atual.current,valores:{...automaticos,...atual.current.valores}};atual.current=registro;update(prev=>chavePacienteSinanP6(prev)===chave?{...prev,sinanP6:{...prev.sinanP6,[id]:registro}}:prev)}
+ const persistir=()=>{if(!pendente.current)return;pendente.current=false;const registro={...atual.current,valores:{...automaticos,...atual.current.valores,...camposFixos}};atual.current=registro;update(prev=>chavePacienteSinanP6(prev)===chave?{...prev,sinanP6:{...prev.sinanP6,[id]:registro}}:prev)}
  const persistirRef=useRef(persistir);persistirRef.current=persistir
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);persistirRef.current()},[])
  const mudar=(next:RascunhoSinanP6)=>{atual.current=next;pendente.current=true;setRascunho(next);setAviso('');if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>persistirRef.current(),1800)}
@@ -28,7 +28,7 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,
  // Mudanças no CID/procedimento selecionado também atualizam o editor do formulário.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[JSON.stringify(automaticos)])
- const valores:Record<string,string>={...automaticos,...rascunho.valores}
+ const valores:Record<string,string>={...automaticos,...rascunho.valores,...camposFixos}
  const campos=[...modelo.fields,...rascunho.extras],pag=modelo.pages[pagina],campoSelecionado=rascunho.extras.find(f=>f.id===selecionado)
  const revisarCampo=(patch:Partial<CampoSinanP6>)=>mudar({...atual.current,extras:atual.current.extras.map(f=>f.id===selecionado?{...f,...patch,cells:undefined}:f)})
  const gerar=async()=>{
@@ -44,7 +44,7 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,
   <p className="text-sm text-muted-foreground">Dados disponíveis no prontuário já vêm preenchidos. Confira identificação, unidade e datas. Campos clínicos sem registro ficam em branco. {!fichaPersonalizada&&'Gerar a ficha não envia a notificação ao sistema de vigilância.'}</p>
   <label className="flex items-center gap-2 text-sm font-semibold">Página do documento<select aria-label="Página dos campos" className="rounded border bg-background p-2" value={pagina} onChange={e=>{setPagina(Number(e.target.value));setSelecionado('')}}>{modelo.pages.map((_,i)=><option key={i} value={i}>{i+1} de {modelo.pages.length}</option>)}</select></label>
   <details open className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher os campos</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-   {Array.from(new Map(campos.filter(f=>f.page===pagina).map(f=>[f.key,f])).values()).map(f=><div className={'min-w-0 text-sm font-semibold '+(['nome','mae','unidade','endereco'].includes(f.key)?'sm:col-span-2':'')} key={f.key}><span className="mb-1 block">{f.label}</span><CampoSinanP6Editor campo={f} valor={valores[f.key]||''} onChange={v=>alterar(f.key,v)} onBlur={()=>persistirRef.current()}/></div>)}
+   {Array.from(new Map(campos.filter(f=>f.page===pagina).map(f=>[f.key,f])).values()).map(f=><div className={'min-w-0 text-sm font-semibold '+(['nome','mae','unidade','endereco'].includes(f.key)?'sm:col-span-2':'')} key={f.key}><span className="mb-1 flex items-center justify-between gap-2">{f.label}{onPesquisarCampo&&['cidPrincipal','cidSecundario','cidAssociado','procedimento','codigoProcedimento'].includes(f.key)&&<button type="button" className="rounded border px-2 py-1 text-xs text-primary" aria-label={'Pesquisar '+f.label} onClick={()=>onPesquisarCampo(f.key)}>Pesquisar</button>}</span><CampoSinanP6Editor campo={f} valor={valores[f.key]||''} onChange={v=>alterar(f.key,v)} onBlur={()=>persistirRef.current()}/></div>)}
   </div></details>
   <details className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Preencher diretamente na ficha</summary>
    <div className="my-2 flex flex-wrap items-center justify-between gap-2"><label className="text-sm">Página <select className="rounded border bg-background p-2" value={pagina} onChange={e=>{setPagina(Number(e.target.value));setAdicionando(false)}}>{modelo.pages.map((_,i)=><option key={i} value={i}>{i+1} de {modelo.pages.length}</option>)}</select></label><button type="button" className="rounded-md border px-3 py-2 text-sm font-semibold" aria-pressed={adicionando} onClick={()=>setAdicionando(v=>!v)}>{adicionando?'Cancelar inclusão':'Adicionar campo na imagem'}</button></div>
