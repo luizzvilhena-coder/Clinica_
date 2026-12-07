@@ -375,9 +375,9 @@ function categoriaItemPrescricaoP6(s:LeitoState,item:ItemBaseP6):CategoriaPrescr
 function categoriaResolvidaPrescricaoP6(s:LeitoState,c:CategoriaPrescricaoP6){
  if(c==='dieta')return !!s.dietaVia
  if(c==='hidratacao')return !!s.hidroVia||!!s.confirmacoes?.hidro
- if(c==='tev')return s.tevSim?!!s.tevTxt:!!s.confirmacoes?.tev
- if(c==='lamg')return s.lamgSim?!!s.lamgTxt:!!s.confirmacoes?.lamg
- return s.atbsPrev.some(a=>!!a.nome.trim())||(s.atbSim?s.atbs.some(a=>!!a.nome.trim()):!!s.confirmacoes?.atb)
+ if(c==='tev')return s.tevSim||!!s.confirmacoes?.tev
+ if(c==='lamg')return s.lamgSim||!!s.confirmacoes?.lamg
+ return s.atbSim||!!s.confirmacoes?.atb||s.atbsPrev.some(a=>!!a.nome.trim())
 }
 function organizarLinhasPrescricaoP6<T extends ItemBaseP6>(s:LeitoState,itens:T[]){
  const rows:{item:T|null;categoria?:CategoriaPrescricaoP6;primeiro?:boolean;numero:number}[]=[]
