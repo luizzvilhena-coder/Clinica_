@@ -25,16 +25,14 @@ export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
  for(const b of blocos){
   if(!datasLabGasoValidasP6(b)||!temResultadosLabGasoP6(b))continue
   if(Object.keys(b.values).length){
-   const anterior=(st.labHistory||[]).find(x=>x.date===b.date)
-   const extras=[...(anterior?.values.outrosExames||[]),...(b.values.outrosExames||[])]
-   const outrosExames=[...new Map(extras.map(e=>[e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(),e])).values()]
-   st={...st,labHistory:[...(st.labHistory||[]).filter(x=>x.date!==b.date),{date:b.date,text:[anterior?.text,b.text].filter(Boolean).join('\n'),values:{...anterior?.values,...b.values,...(outrosExames.length?{outrosExames}:{})}}].sort((a,b)=>a.date.localeCompare(b.date))}
+   // Each confirmed collection has its own ID, including collections on the same day.
+   st={...st,labHistory:[{id:b.id,date:b.date,text:b.text,values:b.values},...(st.labHistory||[]).filter(x=>x.id!==b.id)].sort((a,b)=>a.date.localeCompare(b.date))}
   }
-  st=atualizarGasometrias(st,(b.gasometrias||[]).map(g=>({...g,data:b.date})))
+  st=atualizarGasometrias(st,(b.gasometrias||[]).map((g,i)=>({...g,id:g.id||b.id+':gaso:'+i,data:b.date})))
  }
  return st
 }
 export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
- const lab=s.labHistory?.find(x=>x.date===b.date)
- return (!Object.keys(b.values).length||!!lab&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every(g=>s.gasometriasP6?.some(x=>x.data===b.date&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
+ const lab=s.labHistory?.find(x=>x.id===b.id)
+ return (!Object.keys(b.values).length||!!lab&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }

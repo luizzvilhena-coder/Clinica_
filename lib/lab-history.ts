@@ -84,7 +84,7 @@ export const LAB_FIELDS = [
 export type LabField = typeof LAB_FIELDS[number][0]
 export type LabExtraValue = { nome:string; valor:string }
 export type LabValues = Partial<Record<LabField,string>> & { outrosExames?:LabExtraValue[] }
-export type LabSnapshot = { date:string; values:LabValues; text:string }
+export type LabSnapshot = { id?:string; date:string; values:LabValues; text:string }
 
 export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }
 
@@ -258,7 +258,7 @@ export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYea
   })
   const adicionar=(date:string,text:string,values:LabValues)=>{
     if(!text.trim()||(soColetas&&!Object.keys(values).some(k=>incluirExtras||k!=='outrosExames')))return
-    const anterior=soColetas&&date?blocos.find(b=>b.date===date):undefined
+    const anterior=soColetas&&date?blocos.find(b=>b.date===date&&!Object.keys(values).some(k=>k in b.values)):undefined
     if(anterior){
       anterior.text+='\n\n'+text.trim()
       anterior.values={...anterior.values,...values}

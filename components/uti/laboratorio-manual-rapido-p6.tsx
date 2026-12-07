@@ -12,19 +12,21 @@ export function LaboratorioManualRapidoP6({s,numero,setor='UTI',hoje,update,conf
 function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportacao}:Pick<SectionProps,'s'|'hoje'|'update'|'confirmarSalvamento'>&{identidade:string;acoesImportacao?:ReactNode}){
  const [aberto,setAberto]=useState(false),[data,setData]=useState(hoje),[indice,setIndice]=useState(-1),[valores,setValores]=useState<LabValues>({}),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
  const campoRef=useRef<HTMLInputElement>(null),dataRef=useRef<HTMLInputElement>(null),montado=useRef(true)
+ const coletaId=useRef('')
  const chave='p6-lab-manual-rapido:'+identidade
  const acao='min-h-10 rounded border px-3 py-2 text-sm font-semibold disabled:opacity-50'
  useEffect(()=>{montado.current=true;return()=>{montado.current=false}},[])
  useEffect(()=>{if(aberto&&indice>=0&&indice<exames.length){campoRef.current?.focus();campoRef.current?.select()}},[indice,aberto])
- useEffect(()=>{if(aberto)try{localStorage.setItem(chave,JSON.stringify({data,indice,valores}))}catch{}},[aberto,chave,data,indice,valores])
+ useEffect(()=>{if(aberto)try{localStorage.setItem(chave,JSON.stringify({id:coletaId.current,data,indice,valores}))}catch{}},[aberto,chave,data,indice,valores])
  const abrir=()=>{
+  coletaId.current=crypto.randomUUID()
   setAviso('');setIndice(-1);setValores({});setData(hoje)
-  try{const r=JSON.parse(localStorage.getItem(chave)||'null');if(r&&typeof r.data==='string'&&r.valores&&typeof r.valores==='object'){setData(r.data);setValores(blocoLaboratorioManualP6(r.data,r.valores).values);setIndice(-1);setAviso('Rascunho recuperado. Confira a data e continue.')}}catch{}
+  try{const r=JSON.parse(localStorage.getItem(chave)||'null');if(r&&typeof r.data==='string'&&r.valores&&typeof r.valores==='object'){coletaId.current=typeof r.id==='string'?r.id:coletaId.current;setData(r.data);setValores(blocoLaboratorioManualP6(r.data,r.valores).values);setIndice(-1);setAviso('Rascunho recuperado. Confira a data e continue.')}}catch{}
   setAberto(true);setTimeout(()=>dataRef.current?.focus(),0)
  }
  const avancar=()=>{
   if(ocupado)return
-  if(!datasLabGasoValidasP6(blocoLaboratorioManualP6(data,valores))){setAviso('Informe uma data válida para esta coleta.');dataRef.current?.focus();return}
+  if(!datasLabGasoValidasP6(blocoLaboratorioManualP6(data,valores,coletaId.current))){setAviso('Informe uma data válida para esta coleta.');dataRef.current?.focus();return}
   setAviso('');setIndice(i=>Math.min(exames.length,i+1))
  }
  const fechar=()=>{
@@ -34,7 +36,7 @@ function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportac
  }
  const salvar=async()=>{
   if(ocupado)return
-  const bloco=blocoLaboratorioManualP6(data,valores)
+  const bloco=blocoLaboratorioManualP6(data,valores,coletaId.current)
   if(!datasLabGasoValidasP6(bloco)){setAviso('Informe uma data válida.');return}
   if(!Object.keys(bloco.values).length){setAviso('Nenhum valor preenchido. Volte e informe pelo menos um exame.');return}
   setOcupado(true);setAviso('Salvando no banco...')
@@ -63,8 +65,8 @@ function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportac
    </>:<>
     <strong>Revisar · {data.split('-').reverse().join('/')}</strong>
     <div className="grid grid-cols-2 gap-2">{exames.filter(c=>String(valores[c.key]||'').trim()).map(c=><button key={c.key} type="button" disabled={ocupado} className="rounded border px-2 py-2 text-left text-sm" onClick={()=>setIndice(exames.indexOf(c))}><b>{c.label}</b>: {String(valores[c.key])}</button>)}</div>
-    {!Object.keys(blocoLaboratorioManualP6(data,valores).values).length&&<p className="text-sm">Nenhum resultado preenchido.</p>}
-    <p className="text-xs text-muted-foreground">Exames pulados não apagam valores já registrados nessa data.</p>
+    {!Object.keys(blocoLaboratorioManualP6(data,valores,coletaId.current).values).length&&<p className="text-sm">Nenhum resultado preenchido.</p>}
+    <p className="text-xs text-muted-foreground">Esta é uma nova coleta. Outros resultados da mesma data serão preservados.</p>
     <div className="flex justify-end gap-2"><button type="button" disabled={ocupado} className={acao} onClick={()=>setIndice(exames.length-1)}>Voltar</button><button type="button" disabled={ocupado} className={acao+' bg-primary text-primary-foreground'} onClick={()=>void salvar()}>{ocupado?'Salvando...':'Confirmar e salvar laboratório'}</button></div>
    </>}
   </div>}

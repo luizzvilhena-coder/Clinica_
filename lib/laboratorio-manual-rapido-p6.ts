@@ -6,9 +6,9 @@ export const EXAMES_MANUAIS_RAPIDOS_P6:ReadonlyArray<{key:LabField;label:string}
  {key:'ureia',label:'Ureia'},{key:'creat',label:'Creatinina'},{key:'calcio',label:'Cálcio'},
  {key:'magnesio',label:'Magnésio'},{key:'lactato',label:'Lactato'},{key:'sodio',label:'Sódio'},{key:'potassio',label:'Potássio'}
 ]
-export function blocoLaboratorioManualP6(date:string,rascunho:LabValues):BlocoLabGasoP6{
+export function blocoLaboratorioManualP6(date:string,rascunho:LabValues,id=crypto.randomUUID()):BlocoLabGasoP6{
  const values:LabValues={}
  const texto:string[]=[]
  for(const campo of EXAMES_MANUAIS_RAPIDOS_P6){const valor=String(rascunho[campo.key]||'').trim();if(!valor)continue;values[campo.key]=valor;texto.push(campo.label.replace('Coagulograma · ','')+' '+valor)}
- return {id:'manual-'+date,date,values,text:texto.join('; ')}
+ return {id,date,values,text:texto.join('; ')}
 }

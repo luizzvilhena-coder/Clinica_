@@ -1,5 +1,17 @@
 /** Common adult formulations / selectable dose strengths. Not a prescribing protocol. */
+// TB: https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/svsa/tuberculose/tratamento-da-tuberculose-em-adolescentes-e-adultos.pdf
+// HIV: MS, Nota Informativa 5/2024 (TDF/3TC/EFV, TDF/3TC) e Nota Técnica 91/2025 (DTG/3TC).
+// São concentrações por comprimido, sem quantidade, frequência ou duração predefinidas.
 export const MEDICATION_DOSES: Record<string, readonly string[]> = {
+'RHZE':['150/75/400/275 mg por comprimido VO'],
+'Rifampicina/Isoniazida (RH manutenção)':['150/75 mg por comprimido VO','300/150 mg por comprimido VO'],
+'Tenofovir/Lamivudina (2 em 1)':['300/300 mg por comprimido VO'],
+'Dolutegravir/Lamivudina (2 em 1)':['50/300 mg por comprimido VO'],
+'Tenofovir/Lamivudina/Efavirenz (3 em 1)':['300/300/600 mg por comprimido VO'],
+'Dolutegravir':['50 mg por comprimido VO'],
+'Tenofovir':['300 mg por comprimido VO'],
+'Lamivudina':['150 mg por comprimido VO'],
+'Efavirenz':['600 mg por comprimido VO'],
 'Anlodipino':["5 mg VO","10 mg VO"],
 'Nimodipino':["30 mg VO","60 mg VO"],
 'Desmopressina':["0,1 mg VO","0,2 mg VO","10 mcg intranasal","4 mcg/mL EV"],

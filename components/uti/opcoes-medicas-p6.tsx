@@ -10,15 +10,16 @@ import {lerPadroesExamesP6,aplicarPadraoExamesP6,type PadraoExamesP6} from '@/li
 import {nomeExameExibicaoP6,criarSolicitacaoMedicaP6,chaveSolicitacaoMedicaP6,normalizarBuscaExameP6,unirCatalogoExamesP6,type ExameCatalogoP6,type SolicitacaoMedicaP6} from '@/lib/solicitacoes-medicas-p6'
 import {abrirPdfSolicitacaoP6} from '@/lib/pdf-solicitacoes-p6'
 type Props={s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;somenteLeitura?:boolean;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;onClose:()=>void;documentos:ReactNode;evolucao?:ReactNode;prescricao?:ReactNode;ferramentas?:ReactNode;destino?:HTMLElement|null;painelVisivel?:boolean;ativa?:boolean}
-function Janela({titulo,onClose,children,aberta=true}:{titulo:string;onClose:()=>void;children:ReactNode;aberta?:boolean}){
+function Janela({titulo,paciente,onClose,children,aberta=true}:{titulo:string;paciente:string;onClose:()=>void;children:ReactNode;aberta?:boolean}){
  const ref=useRef<HTMLDivElement>(null),fechar=useRef(onClose);fechar.current=onClose
  useEffect(()=>{if(!aberta)return;const antes=document.activeElement;ref.current?.focus({preventScroll:true});return()=>{if(antes instanceof HTMLElement&&antes.isConnected)antes.focus({preventScroll:true})}},[aberta])
  return createPortal(<div hidden={!aberta} className="p6-medical-overlay" onClick={e=>{if(e.target===e.currentTarget)fechar.current()}}><div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo} className="p6-medical-dialog p6-clinical-ui" data-documentos={titulo==='Documentos médicos'} data-opcao-medica={titulo} onKeyDown={e=>{
   if(e.key==='Escape'){e.stopPropagation();fechar.current()}
   if(e.key==='Tab'){const itens=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href]')).filter(el=>el.getClientRects().length),primeiro=itens[0],ultimo=itens.at(-1);if(!primeiro){e.preventDefault();return}if(e.shiftKey&&(document.activeElement===primeiro||document.activeElement===ref.current)){e.preventDefault();ultimo?.focus()}else if(!e.shiftKey&&(document.activeElement===ultimo||document.activeElement===ref.current)){e.preventDefault();primeiro.focus()}}
- }}><header className="p6-painel-cabecalho"><strong>{titulo}</strong><button type="button" aria-label={'Fechar '+titulo} onClick={()=>fechar.current()}>×</button></header>{children}</div></div>,document.body)
+ }}><header className="p6-painel-cabecalho"><strong className="min-w-0 flex-1 whitespace-normal break-words">{titulo}<span className="ml-2 font-normal">· {paciente}</span></strong><button type="button" aria-label={'Fechar '+titulo} onClick={()=>fechar.current()}>×</button></header>{children}</div></div>,document.body)
 }
 export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somenteLeitura=false,update,confirmarSalvamento,onClose,documentos,evolucao,prescricao,ferramentas,destino,painelVisivel=true,ativa=true}:Props){
+ const paciente=(s.nomeCompleto||s.iniciais||'Paciente não identificado')+' · '+setor+' · Leito '+rotuloLeitoP6(setor,numero)
  const [janela,setJanela]=useState<OpcaoLeitoP6|null>(null),[busca,setBusca]=useState(''),[catalogo,setCatalogo]=useState(CATALOGO_SOLICITACOES_P6),[fonte,setFonte]=useState('Catálogo local'),[selecionados,setSelecionados]=useState<Record<string,ExameCatalogoP6&{complemento?:string}>>({})
  const [visitadas,setVisitadas]=useState<Partial<Record<OpcaoLeitoP6,boolean>>>({})
  const abrir=(opcao:OpcaoLeitoP6)=>{setVisitadas(v=>({...v,[opcao]:true}));setJanela(opcao)}
@@ -72,9 +73,9 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
  const lista=<div hidden={!painelVisivel} className="p6-opcoes-painel-persistente"><header className="p6-painel-cabecalho"><strong>Opções</strong><button type="button" aria-label="Recolher opções médicas" onClick={()=>{setJanela(null);onClose()}}>×</button></header><div className="p6-opcoes-medicas-lista">{OPCOES_LEITO_P6.map((o,i)=><button key={o.id} type="button" onClick={()=>abrir(o.id)}><span>{i+1}</span><div><strong>{o.titulo}</strong></div></button>)}</div></div>
  return <>
   {destino?createPortal(lista,destino):painelVisivel?lista:null}
-  {(['evolucao','prescricao','ferramentas'] as const).map(id=>visitadas[id]&&<Janela key={id} titulo={OPCOES_LEITO_P6.find(o=>o.id===id)!.titulo} aberta={ativa&&janela===id} onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-opcoes-editor"><fieldset disabled={somenteLeitura} className="min-w-0">{id==='evolucao'?evolucao:id==='prescricao'?prescricao:ferramentas}</fieldset></div></div></Janela>)}
-  {visitadas.documentos&&<Janela aberta={ativa&&janela==='documentos'} titulo="Documentos médicos" onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-documentos-conteudo">{documentos}</div></div></Janela>}
-  {visitadas.solicitacoes&&<Janela aberta={ativa&&janela==='solicitacoes'} titulo="Solicitações médicas" onClose={fechar}>
+  {(['evolucao','prescricao','ferramentas'] as const).map(id=>visitadas[id]&&<Janela paciente={paciente} key={id} titulo={OPCOES_LEITO_P6.find(o=>o.id===id)!.titulo} aberta={ativa&&janela===id} onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-opcoes-editor"><fieldset disabled={somenteLeitura} className="min-w-0">{id==='evolucao'?evolucao:id==='prescricao'?prescricao:ferramentas}</fieldset></div></div></Janela>)}
+  {visitadas.documentos&&<Janela paciente={paciente} aberta={ativa&&janela==='documentos'} titulo="Documentos médicos" onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-documentos-conteudo">{documentos}</div></div></Janela>}
+  {visitadas.solicitacoes&&<Janela paciente={paciente} aberta={ativa&&janela==='solicitacoes'} titulo="Solicitações médicas" onClose={fechar}>
    <div className="p6-medical-dialog-body"><div className="p6-solicitacoes-conteudo">
     <p className="p6-medical-paciente"><strong>{s.nomeCompleto||s.iniciais||'Paciente não identificado'}</strong><span>{setor} · Leito {rotuloLeitoP6(setor,numero)} · Prontuário {s.prontuario||'não informado'}</span></p>
     <section className="p6-padroes-exames" aria-label="Padrões de exames">

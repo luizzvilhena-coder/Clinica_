@@ -10,7 +10,7 @@ const TIPOS: Array<[TipoGasometria,string]> = [['','Tipo não informado'],['arte
 export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSalvo }: Pick<SectionProps,'update'|'confirmarSalvamento'> & {
   coletas: GasometriaImportada[]; onSalvo: () => void
 }) {
-  const [itens,setItens]=useState(coletas)
+  const [itens,setItens]=useState(()=>coletas.map(c=>({...c,id:c.id||crypto.randomUUID()})))
   const [aviso,setAviso]=useState('')
   const [salvando,setSalvando]=useState(false)
   const patch=(i:number,alteracao:Partial<GasometriaImportada>)=>setItens(prev=>prev.map((item,j)=>j===i?{...item,...alteracao}:item))
@@ -29,7 +29,7 @@ export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSal
     try{
       update(s=>atualizarGasometrias(s,itens))
       const confirmou=await confirmarSalvamento?.(s=>itens.every(item=>
-        s.gasometriasP6?.some(registro=>registro.data===item.data&&registro.tipo===item.tipo
+        s.gasometriasP6?.some(registro=>registro.id===item.id&&registro.data===item.data&&registro.tipo===item.tipo
           &&CAMPOS_GASOMETRIA.every(([k])=>registro.valores[k]===item.valores[k]))
       ))
       if(confirmou)onSalvo()

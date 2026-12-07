@@ -9,8 +9,9 @@ export function mesclarAlteracoesLocais<T>(base:T,local:T,remoto:T,preferirRemot
  if(Array.isArray(base)&&Array.isArray(local)&&Array.isArray(remoto)){
   const todos=[...base,...local,...remoto]
   const key=todos.every(x=>objeto(x)&&typeof x.id==='string')?'id':todos.every(x=>objeto(x)&&typeof x.date==='string')?'date':todos.every(x=>objeto(x)&&typeof x.data==='string')?'data':null
-  if(key&&[base,local,remoto].every(a=>new Set(a.map(x=>x[key])).size===a.length)){
-   const map=(a:any[])=>new Map(a.map(x=>[x[key],x])),b=map(base),l=map(local),r=map(remoto),out:any[]=[]
+  const identidade=(x:any)=>typeof x.id==='string'?'id:'+x.id:key?key+':'+x[key]:null
+  if(key&&[base,local,remoto].every(a=>new Set(a.map(identidade)).size===a.length)){
+   const map=(a:any[])=>new Map(a.map(x=>[identidade(x),x])),b=map(base),l=map(local),r=map(remoto),out:any[]=[]
    for(const k of new Set([...r.keys(),...l.keys()])){
     if(b.has(k)&&(!l.has(k)||!r.has(k)))continue
     out.push(!l.has(k)?r.get(k):!r.has(k)?l.get(k):mesclarAlteracoesLocais(b.get(k)||{},l.get(k),r.get(k),preferirRemoto))

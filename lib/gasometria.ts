@@ -2,7 +2,7 @@ import type { LeitoState } from './uti'
 
 export type TipoGasometria = '' | 'arterial' | 'venosa' | 'capilar'
 export type MedidasGasometria = { ph: string; pco2: string; po2: string; hco3: string; be: string }
-export type GasometriaImportada = { tipo: TipoGasometria; data: string; valores: MedidasGasometria; texto: string; complementares?: {tco2?:string;satO2?:string} }
+export type GasometriaImportada = { id?:string; tipo: TipoGasometria; data: string; valores: MedidasGasometria; texto: string; complementares?: {tco2?:string;satO2?:string} }
 export const CAMPOS_GASOMETRIA = [
   ['ph','pH',/\bp\s*h\b/i],
   ['pco2','PCO₂ (mmHg)',/\b(?:p\s*[av]?\s*co\s*2|press[aã]o\s+(?:parcial\s+)?(?:de\s+)?co\s*2)\b/i],
@@ -80,9 +80,10 @@ export function atualizarGasometrias(s: LeitoState, coletas: GasometriaImportada
   let valores=s.gaso
   for(const coleta of coletas){
     if(!Object.values(coleta.valores).some(Boolean))continue
-    const id=JSON.stringify([coleta.data,coleta.tipo,coleta.valores,...(coleta.complementares?[coleta.complementares]:[])])
-    if(registros.some(x=>x.id===id))continue
-    registros.push({...coleta,id})
+    const id=coleta.id||JSON.stringify([coleta.data,coleta.tipo,coleta.valores,...(coleta.complementares?[coleta.complementares]:[])])
+    const existente=registros.findIndex(x=>x.id===id)
+    if(existente>=0)registros[existente]={...coleta,id}
+    else registros.push({...coleta,id})
     if(!atual || coleta.data>=atual.data){
       atual={data:coleta.data,tipo:coleta.tipo}
       valores=coleta.valores
