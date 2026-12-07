@@ -371,38 +371,8 @@
  }
 }
 
-/* Tipografia maior apenas nas Opções do PC; zoom, cards e PDF não mudam. */
-@layer p6-interface {
- @media screen and (min-width:1024px) and (hover:hover) and (pointer:fine){
-  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente){--p6-fator-fonte:1.5;font-size:18px;}
-  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente) :is(button,label,summary){font-size:18px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente) .p6-painel-cabecalho{font-size:21px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente) .p6-painel-cabecalho strong{font-size:22.5px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-opcoes-painel-persistente .p6-opcoes-medicas-lista strong{font-size:21px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.text-xs,.text-\[12px\]){font-size:18px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.text-\[10px\],.p6-autosave-status){font-size:15px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] .text-\[11px\]{font-size:16.5px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.text-sm:not(input):not(textarea):not(select):not(button)){font-size:21px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] .p6-evolucao-completa-resumo>textarea{font-size:19.5px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.p6-catalogo-fonte,.p6-catalogo-grupos>details>summary>span){font-size:16.5px!important;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] .p6-medical-dialog-footer>span{font-size:18px!important;}
- }
-}
-
-/* O conteúdo tem escala própria: cobre também os textos pequenos da prescrição.
-   O plugin de fontes aplica o fator a todas as regras absolutas, inclusive text-*.
-   Cabeçalhos conservam o fator anterior e não recebem o aumento interno. */
-@layer p6-interface {
- @media screen and (min-width:768px) and (hover:hover) and (pointer:fine){
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica]>.p6-medical-dialog-body{
-   --p6-fator-fonte:2.25;
-   font-size:calc(18px * var(--p6-fator-fonte,1));
-  }
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica]>.p6-medical-dialog-footer{--p6-fator-fonte:2.25;}
-  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica]>.p6-medical-dialog-body .p6-painel-cabecalho{--p6-fator-fonte:1.5;}
- }
-}
-
+/* Opções usam a tipografia normal do dispositivo, sem multiplicadores próprios.
+   As preferências de zoom e de fonte da evolução continuam independentes. */
 /* Só o conteúdo dos três últimos cards do Resumo dos leitos. */
 @layer p6-interface {
  [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final]{font-size:calc(14px * var(--p6-fator-fonte,1))!important;line-height:1.35!important;}
@@ -465,10 +435,12 @@
  html body .p6-comparativo-overlay :is(button,label,p,select,input,.p6-comparativo-modal-cabecalho>h3){font-family:inherit;font-size:calc(var(--p6-ui-body,.75rem) * var(--p6-fator-fonte,1))!important;line-height:1.35!important;}
  html body .p6-comparativo-overlay button{box-sizing:border-box;min-height:40px;max-width:100%;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:6px;padding:8px 12px;background:var(--background);color:var(--foreground);}
  html body .p6-comparativo-overlay .p6-comparativo-opcoes{display:flex;flex-direction:column;gap:8px;}
- html body .p6-comparativo-overlay[data-p6-comparacao-leitura]{padding:0!important;align-items:stretch!important;background:var(--background);}
- html body .p6-comparativo-overlay[data-p6-comparacao-leitura]>.p6-comparativo-modal{box-sizing:border-box;width:calc(100vw / var(--p6-comparacao-zoom,1))!important;height:calc(100dvh / var(--p6-comparacao-zoom,1))!important;max-height:none!important;max-width:none!important;zoom:var(--p6-comparacao-zoom,1);border:0!important;border-radius:0!important;padding:8px;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
- html body .p6-comparativo-overlay[data-p6-comparacao-leitura] .p6-comparativo-pareado{flex:1;min-height:0;display:flex;flex-direction:column;}
- html body .p6-comparativo-overlay[data-p6-comparacao-leitura] .p6-texto-comparativo{flex:1;min-height:0;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"]{padding:0!important;align-items:stretch!important;background:var(--background);}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"]>.p6-comparativo-modal{box-sizing:border-box;width:calc(100vw / var(--p6-comparacao-zoom,1))!important;height:calc(100dvh / var(--p6-comparacao-zoom,1))!important;max-height:none!important;max-width:none!important;zoom:var(--p6-comparacao-zoom,1);border:0!important;border-radius:0!important;padding:8px;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"] .p6-comparativo-pareado{flex:1;min-height:0;display:flex;flex-direction:column;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"] .p6-texto-comparativo{flex:1;min-height:0;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura]:not([data-p6-comparacao-mobile="true"])>.p6-comparativo-modal{width:min(1200px,calc(100vw / var(--p6-comparacao-zoom,1) - 24px));height:calc(80dvh / var(--p6-comparacao-zoom,1));overflow:hidden;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura]:not([data-p6-comparacao-mobile="true"]) .p6-comparativo-pareado{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-height:0;}
  html body .p6-retornos-padronizados{display:flex;align-items:stretch;justify-content:flex-end;gap:8px;min-width:0;}
  html body .p6-retornos-padronizados>button{white-space:normal;min-width:0;}
  html body .p6-retornos-padronizados>button:first-child:not([data-p6-sair-evolucao]){display:flex!important;}
@@ -494,4 +466,9 @@
  html body .p6-clinical-ui .p6-prescricao-detalhes button[aria-label="Confirmar e fechar edição da medicação"]{
   color:#172554!important;background:#dbeafe!important;border:1px solid #2563eb!important;opacity:1!important;
  }
+}
+
+@layer p6-interface {
+ html body .p6-comparacao-coluna-atalhos{flex:none;display:flex;justify-content:flex-end;padding-top:8px;}
+ html body .p6-comparacao-coluna-atalhos>button{box-sizing:border-box;min-height:40px;border:1px solid var(--border);border-radius:6px;padding:8px 12px;background:var(--background);color:var(--foreground);font:inherit;}
 }

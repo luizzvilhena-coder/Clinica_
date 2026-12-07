@@ -64,7 +64,7 @@ export function EscolherTextoComparativoP6({s,onEscolher,onAdicionar,somenteLeit
   {erro&&<p role="alert">{erro}</p>}
  </div>
 }
-export function TextoComparativoP6({s,id,onSelecionar,onFechar}:{s:LeitoState;id:string;onSelecionar:(id:string)=>void;onFechar:()=>void}){
+export function TextoComparativoP6({s,id,onSelecionar,onFechar,atalhoResumo=true}:{atalhoResumo?:boolean;s:LeitoState;id:string;onSelecionar:(id:string)=>void;onFechar:()=>void}){
  const [original,setOriginal]=useState(()=>textosComparativosP6(s).find(x=>x.id===id))
  useEffect(()=>{setOriginal(textosComparativosP6(s).find(x=>x.id===id))},[id])
  const datas=datasEvolucoesComparativasP6(s),dataAtiva=original?dataRegistroComparativoP6(original):datas[0]||''
@@ -85,6 +85,7 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar}:{s:LeitoState;id
    </div>
   </div>
   {original?<textarea aria-label="Texto comparativo salvo, somente leitura" readOnly value={original.texto} data-p6-fonte-comparativa="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed" spellCheck={false}/>:<p className="text-xs text-muted-foreground">Este texto não está mais disponível neste leito.</p>}
+  {atalhoResumo&&<footer className="p6-comparacao-coluna-atalhos"><button type="button" onClick={()=>window.dispatchEvent(new Event('uti:consultar-resumo-retorno'))}>Resumo dos leitos</button></footer>}
  </section>
 }
 
