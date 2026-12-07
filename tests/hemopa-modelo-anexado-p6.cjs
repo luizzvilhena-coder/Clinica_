@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')(),{PDFDocument}=require('pdf-lib');
-const {dadosAutomaticosHemopa,camposHemopaP6,gerarHemopaPdf,avisosCamposHemopaP6,carregarMedidorHemopaP6}=load('lib/hemopa-rev3-pdf.ts'),{createLeito}=load('lib/uti.ts');
+const {dadosAutomaticosHemopa,camposHemopaP6,gerarHemopaPdf,identificacaoPendenteHemopaP6,avisosCamposHemopaP6,carregarMedidorHemopaP6}=load('lib/hemopa-rev3-pdf.ts'),{createLeito}=load('lib/uti.ts');
 ;(async()=>{
  const s={...createLeito(),nomeCompleto:'PACIENTE FICTÍCIO MARIA APARECIDA DE ALBUQUERQUE E VASCONCELOS DA CONCEIÇÃO DE SOUZA',nomeMae:'MÃE FICTÍCIA',dataNascimento:'1980-05-12',prontuario:'FICTICIO-1',cartaoSus:'000000000000000',diag:'DIAGNÓSTICO FICTÍCIO PARA TESTE',labHistory:[{date:'2026-12-07',text:'',values:{hb:'7,5',ht:'22',plaquetas:'150000',tp:'12',ttpa:'30'}},{date:'2026-12-01',text:'',values:{hb:'8,0'}}]};
  const auto=dadosAutomaticosHemopa(s,2,'2026-12-07','PROFISSIONAL FICTÍCIO','HOSPITAL FICTÍCIO','Enfermaria');
@@ -10,6 +10,16 @@ const {dadosAutomaticosHemopa,camposHemopaP6,gerarHemopaPdf,avisosCamposHemopaP6
  const outro=dadosAutomaticosHemopa({...createLeito(),nomeCompleto:'PACIENTE FICTÍCIO B',prontuario:'FICTICIO-2'},8,'2026-12-07','','','UTI');assert.equal(outro.nome,'PACIENTE FICTÍCIO B');assert.equal(outro.hb,'');assert.equal(outro.leito,'8');
  const medir=await carregarMedidorHemopaP6(),base=fs.readFileSync(path.join(__dirname,'../public/modelos/hemopa-rev3-at10.pdf'));
  assert.equal(avisosCamposHemopaP6(auto,medir).length,0);
+ const incompleto={...createLeito(),iniciais:'AB',prontuario:'FICTICIO-3'};
+ const camposIncompletos=camposHemopaP6(incompleto,3,'2026-12-07','','','UTI',{});
+ assert.equal(camposIncompletos.nome,'');assert.equal(camposIncompletos.sexo,'');
+ assert.deepEqual(identificacaoPendenteHemopaP6(camposIncompletos),['Nome completo','Sexo']);
+ const pdfIncompleto=await PDFDocument.load(await gerarHemopaPdf(camposIncompletos,base));
+ assert.equal(pdfIncompleto.getPageCount(),2);assert.equal(pdfIncompleto.getForm().getTextField('nome').getText(),undefined);assert.equal(pdfIncompleto.getForm().getTextField('sexo').getText(),undefined);
+ const corrigido=camposHemopaP6(incompleto,3,'2026-12-07','','','UTI',{nome:'NOME COMPLETO FICTÍCIO',sexo:'Masculino'});
+ assert.deepEqual(identificacaoPendenteHemopaP6(corrigido),[]);
+ const pdfCorrigido=await PDFDocument.load(await gerarHemopaPdf(corrigido,base));
+ assert.equal(pdfCorrigido.getForm().getTextField('nome').getText(),'NOME COMPLETO FICTÍCIO');assert.equal(pdfCorrigido.getForm().getTextField('sexo').getText(),'Masculino');
  await assert.rejects(()=>gerarHemopaPdf({...auto,nome:'NOME EXCESSIVAMENTE LONGO '.repeat(100)},base),/Nome completo.*não cabe/);
  const dados={...auto,medicoTermo:'MÉDICO MANUAL',dataTermo:'07/12/2026',medicoIncompativel:'MÉDICO MANUAL',dataIncompativel:'07/12/2026',tecnico:'TÉCNICO MANUAL',dataColeta:'07/12/2026',horaColeta:'12:34',urgente:'sim'};
  const bytes=await gerarHemopaPdf(dados,base),pdf=await PDFDocument.load(bytes),form=pdf.getForm();

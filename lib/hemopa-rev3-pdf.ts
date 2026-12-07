@@ -8,7 +8,8 @@ import type {LeitoState} from './uti'
 export const chaveHemopa=chavePacientePhm
 export function dadosAutomaticosHemopa(s:LeitoState,numero:number,hoje:string,profissional:string,hospital='',setor=''){
  const base=dadosAutomaticosPhm(s,numero,hoje,profissional),lab=ultimosExamesDocumentoP6(s).valores
- return {nome:base.nome||'',mae:base.mae||'',nascimento:base.nascimento||'',sexo:s.sexo||'',peso:base.peso||'',raca:'',religiao:'',hospital,prontuario:base.pep||'',setor,leito:String(numero),cns:base.cns||'',ht:lab.ht||'',hb:lab.hb||'',plaquetas:lab.plaquetas||'',tp:lab.tp||'',ttpa:lab.ttpa||'',diagnostico:s.diag||'',medico:profissional,dataPedido:base.data||''} as Record<string,string>
+ // O prontuário não distingue sexo confirmado do valor inicial. Na HEMOPA, só vale a edição explícita da ficha.
+ return {nome:s.nomeCompleto?.trim()||'',mae:base.mae||'',nascimento:base.nascimento||'',sexo:'',peso:base.peso||'',raca:'',religiao:'',hospital,prontuario:base.pep||'',setor,leito:String(numero),cns:base.cns||'',ht:lab.ht||'',hb:lab.hb||'',plaquetas:lab.plaquetas||'',tp:lab.tp||'',ttpa:lab.ttpa||'',diagnostico:s.diag||'',medico:profissional,dataPedido:base.data||''} as Record<string,string>
 }
 export function hospitalHemopa(cnes:string){return HOSPITAIS_DOCUMENTOS.find(h=>h.cnes===cnes)?.nome||''}
 export function camposHemopaP6(s:LeitoState,numero:number,hoje:string,profissional:string,hospital:string,setor:string,manual:Record<string,string>){
@@ -16,6 +17,9 @@ export function camposHemopaP6(s:LeitoState,numero:number,hoje:string,profission
  if(manual.hospital===undefined&&manual.hospitalCnes)campos.hospital=hospitalHemopa(manual.hospitalCnes)||hospital
  for(const f of HEMOPA_CAMPOS)if(dataCampoHemopa(f.key))campos[f.key]=formatarDataHemopa(campos[f.key]||'')
  return campos
+}
+export function identificacaoPendenteHemopaP6(campos:Record<string,string>){
+ return [!campos.nome?.trim()?'Nome completo':'',!campos.sexo?.trim()?'Sexo':''].filter(Boolean)
 }
 export function avisosCamposHemopaP6(campos:Record<string,string>,medir:(t:string)=>number){
  const avisos:string[]=[]
