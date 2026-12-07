@@ -1,21 +1,16 @@
-const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')(),{PDFDocument,StandardFonts}=require('pdf-lib')
-const {HEMOPA_CAMPOS,HEMOPA_TEXTOS}=load('lib/hemopa-rev3.ts')
-const linhas={nome:[0,96,0],mae:[0,113.4,0],hospital:[0,147.9,0],prontuario:[0,165.1,0],setor:[0,165.1,0],leito:[0,165.1,0],cns:[0,182.3,0],planoNumero:[0,182.3,1],transfusaoPeriodo:[0,199.6,0],transfusaoLocal:[0,199.6,1],ht:[0,216.9,0],hb:[0,216.9,1],plaquetas:[0,216.9,2],tp:[0,216.9,3],ttpa:[0,216.9,4],diagnostico:[0,234.1,0],justificativa:[0,251.3,0],medico:[0,634.1,0],medicoTermo:[0,761.4,0],tecnico:[1,414.2,0],horaColeta:[1,414.2,0],horaProgramada:[0,553.6,0]}
-;(async()=>{
- const pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold)
- for(const [key,[pagina,y,indice]] of Object.entries(linhas)){
-  const campo=HEMOPA_CAMPOS.find(f=>f.key===key)
-  const texto=HEMOPA_TEXTOS[pagina].find(t=>t.y===y&&t.x<campo.x&&t.text.includes('_')&&(pagina!==0||y!==165.1||Math.abs(t.x-campo.x)<100)&&(pagina!==1||y!==414.2||key==='tecnico'||t.x>400))
-  assert.ok(texto,key)
-  const font=texto.bold?bold:regular,size=Math.min(texto.size,texto.width/font.widthOfTextAtSize(texto.text,1))
-  const trecho=[...texto.text.matchAll(/_+/g)][indice]
-  const inicio=texto.x+font.widthOfTextAtSize(texto.text.slice(0,trecho.index),size)
-  const fim=inicio+font.widthOfTextAtSize(trecho[0],size)
-  assert.ok(campo.x>=inicio+.7,key+' invade o rótulo anterior')
-  assert.ok(campo.x+campo.w<=fim-.7,key+' invade o próximo rótulo')
- }
- for(const f of HEMOPA_CAMPOS){
-  assert.ok(f.x>=0&&f.x+f.w<=594.96&&f.y>=0&&f.y+f.h<=842.04)
- }
- console.log('OK: campos HEMOPA dentro das linhas de preenchimento, sem invadir os rótulos impressos.')
-})().catch(e=>{console.error(e);process.exitCode=1})
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')()
+const {HEMOPA_CAMPOS,HEMOPA_MARCAS,HEMOPA_W,HEMOPA_H,subcamposHemopaP6}=load('lib/hemopa-rev3.ts')
+// Espaços sublinhados medidos no PDF anexado, sem usar as coordenadas do editor.
+const limites={nome:[134.04,564.75,120.35],mae:[90.03,565.77,140.6],hospital:[65.93,566.69,181.2],prontuario:[90.02,205.19,203.5],setor:[256.68,376.85,203.5],leito:[403.86,564.1,203.5],cns:[73.01,238.24,225.75],transfusaoPeriodo:[241,311.13,248],transfusaoLocal:[340.12,565.48,248],ht:[91.52,131.55,270.25],hb:[204.59,239.66,270.25],plaquetas:[340.19,395.27,270.25],tp:[409.29,434.31,270.25],ttpa:[459.77,564.93,270.25],diagnostico:[129.07,564.75,292.5],justificativa:[184.06,564.65,314.75],medico:[138.92,419.36,607.7],medicoTermo:[125.62,411.06,708.6],medicoIncompativel:[133.36,444.65,782.75]}
+for(const [key,[x,fim,base]] of Object.entries(limites)){
+ const f=HEMOPA_CAMPOS.find(f=>f.key===key);assert.ok(f,key);assert.ok(f.x>x+.7,key+' invade o rótulo');assert.ok(f.x+f.w<fim-.7,key+' invade o próximo campo');assert.ok(f.y+f.h<base-.5,key+' sobrepõe o sublinhado')
+}
+const keys=new Set()
+for(const f of HEMOPA_CAMPOS)for(const s of subcamposHemopaP6(f,'')){
+ assert.ok(!keys.has(s.key));keys.add(s.key);assert.ok(s.x>=0&&s.y>=0&&s.x+s.w<=HEMOPA_W&&s.y+s.h<=HEMOPA_H,s.key)
+}
+const nascimento=HEMOPA_CAMPOS.find(f=>f.key==='nascimento'),partes=subcamposHemopaP6(nascimento,'1980-05-12')
+assert.deepEqual(partes.map(p=>p.valor),['12','05','1980'])
+assert.ok(partes[0].x+partes[0].w<144.58);assert.ok(partes[1].x>147.07);assert.ok(partes[1].x+partes[1].w<177.13);assert.ok(partes[2].x>179.63)
+assert.equal(HEMOPA_MARCAS.filter(m=>m.key==='consente').length,1)
+console.log('OK: limites do impresso, datas separadas das barras e campos únicos nas duas páginas.')
