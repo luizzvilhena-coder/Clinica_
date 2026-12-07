@@ -1,14 +1,20 @@
 'use client'
-import {useState} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {filtrarEvolucoesP6,evolucoesProntuarioP6} from '@/lib/prontuario-evolucoes-p6'
 import {dataRegistroComparativoP6} from '@/lib/texto-comparativo-p6'
 export function ProntuarioMedicoP6({s,comparar=false,onComparar,onFechar}:{s:LeitoState;comparar?:boolean;onComparar?:(id:string)=>void;onFechar?:()=>void}){
  const [inicio,setInicio]=useState(''),[fim,setFim]=useState(''),[selecionado,setSelecionado]=useState(''),[leitura,setLeitura]=useState('')
+ const leitor=useRef<HTMLElement>(null)
+ useLayoutEffect(()=>{
+  const el=leitor.current,body=el?.closest<HTMLElement>('.p6-medical-dialog-body');if(!el||!body)return
+  const ajustar=()=>{const estilo=getComputedStyle(body),editor=el.closest<HTMLElement>('.p6-opcoes-editor'),zoom=editor?parseFloat(getComputedStyle(editor).zoom)||1:1;const altura=body.clientHeight-parseFloat(estilo.paddingTop)-parseFloat(estilo.paddingBottom);el.style.setProperty('--p6-prontuario-altura',Math.max(0,altura)/zoom+'px')}
+  ajustar();const observer=new ResizeObserver(ajustar);observer.observe(body);window.addEventListener('resize',ajustar);return()=>{observer.disconnect();window.removeEventListener('resize',ajustar)}
+ },[leitura])
  const erro=!!inicio&&!!fim&&inicio>fim,registros=filtrarEvolucoesP6(s,inicio,fim)
  const original=evolucoesProntuarioP6(s).find(r=>r.id===leitura)
  const rotulo=(r:typeof registros[number])=>r.titulo+' · '+(r.profissional||'Profissional não informado')+' · '+dataRegistroComparativoP6(r).split('-').reverse().join('/')
- if(original)return <section className="p6-prontuario-leitura"><header><strong>{rotulo(original)}</strong><button type="button" onClick={()=>setLeitura('')}>Voltar ao histórico</button></header><textarea readOnly aria-label="Evolução salva completa" value={original.texto}/></section>
+ if(original)return <section ref={leitor} className="p6-prontuario-leitura"><header><strong>{rotulo(original)}</strong><button type="button" onClick={()=>setLeitura('')}>Voltar ao histórico</button></header><textarea readOnly aria-label="Evolução salva completa" value={original.texto}/></section>
  return <section className="p6-prontuario-historico">
   <header><strong>{comparar?'Comparar evoluções':'Histórico de evoluções'}</strong>{onFechar&&<button type="button" aria-label="Fechar histórico de evoluções" onClick={onFechar}>×</button>}</header>
   <div className="p6-prontuario-periodo"><label>De<input type="date" aria-label="Data inicial do histórico" value={inicio} onChange={e=>{setInicio(e.target.value);setSelecionado('')}}/></label><label>Até<input type="date" aria-label="Data final do histórico" value={fim} onChange={e=>{setFim(e.target.value);setSelecionado('')}}/></label><button type="button" onClick={()=>{setInicio('');setFim('');setSelecionado('')}}>Todas as datas</button></div>

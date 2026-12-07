@@ -510,3 +510,12 @@
  html body .p6-hemo-confirmacao{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;}
  html body .p6-hemo-confirmacao>button{width:100%;min-width:0;white-space:normal;line-height:1.25;}
 }
+
+@layer p6-interface {
+ html body .p6-medical-overlay:has(.p6-prontuario-leitura){padding:8px!important;}
+ html body .p6-medical-dialog[data-opcao-medica="Prontuário médico"]:has(.p6-prontuario-leitura){width:calc(100vw - 16px)!important;height:calc(100dvh - 16px)!important;max-width:none!important;max-height:calc(100dvh - 16px)!important;}
+ html body .p6-prontuario-leitura{box-sizing:border-box;width:100%;height:var(--p6-prontuario-altura,75vh);min-height:0!important;overflow:hidden;}
+ html body .p6-prontuario-leitura>header{flex:none;}
+ html body .p6-prontuario-leitura>textarea{box-sizing:border-box;width:100%!important;max-width:100%;min-height:0!important;flex:1!important;resize:none;}
+}
+
