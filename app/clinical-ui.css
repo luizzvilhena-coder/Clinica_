@@ -519,3 +519,13 @@
  html body .p6-prontuario-leitura>textarea{box-sizing:border-box;width:100%!important;max-width:100%;min-height:0!important;flex:1!important;resize:none;}
 }
 
+
+/* Opções: +15% apenas na tipografia da interface de PC/tablet.
+   Captura a escala herdada antes de ampliá-la; campos mantêm a escala anterior. */
+@layer p6-interface {
+ @media(min-width:768px) {
+  html body .p6-medical-overlay {--p6-fonte-base-opcoes:var(--p6-fator-fonte,1);}
+  html body .p6-medical-dialog[data-opcao-medica] {--p6-fator-fonte:calc(var(--p6-fonte-base-opcoes,1) * 1.15);}
+  html body .p6-medical-dialog[data-opcao-medica] :is(input,textarea,select,[contenteditable]) {--p6-fator-fonte:var(--p6-fonte-base-opcoes,1);}
+ }
+}
