@@ -408,3 +408,31 @@
  [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final]{font-size:calc(14px * var(--p6-fator-fonte,1))!important;line-height:1.35!important;}
  [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final] :is(div,p,label,span,b,strong,ol,li,button){font-size:inherit!important;line-height:inherit!important;}
 }
+
+/* Leitura primeiro; formulários e ações secundárias só ao abrir Editar. */
+@layer p6-interface {
+ html body :is(.p6-atb-item-compacto,.p6-atb-adicionar){min-width:0;margin-block:6px;border:1px solid var(--border);border-radius:8px;background:var(--background);}
+ html body :is(.p6-atb-item-compacto,.p6-atb-adicionar)>summary{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;min-height:44px!important;padding:10px!important;list-style:none;cursor:pointer;}
+ html body :is(.p6-atb-item-compacto,.p6-atb-adicionar)>summary::-webkit-details-marker{display:none;}
+ html body .p6-atb-identidade{display:flex;flex:1;min-width:0;flex-wrap:wrap;align-items:baseline;gap:3px 10px;}
+ html body .p6-atb-identidade>strong{font-size:14px!important;line-height:1.3!important;overflow-wrap:anywhere;}
+ html body .p6-atb-identidade>span{font-size:12px!important;line-height:1.3!important;color:var(--muted-foreground);white-space:nowrap;}
+ html body .p6-atb-editar-rotulo{flex:none;font-size:12px!important;font-weight:600;color:var(--primary);}
+ html body .p6-atb-formulario{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px;border-top:1px solid var(--border);}
+ html body .p6-atb-formulario>:is(input,select,div,label){min-width:0;max-width:100%;}
+ html body .p6-atb-acoes{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+ html body .p6-atb-acoes>button{width:100%;min-width:0;min-height:40px!important;font-size:13px!important;line-height:1.2!important;padding:8px!important;white-space:normal!important;}
+ html body .p6-atb-aviso{font-size:12px!important;line-height:1.4!important;margin-block:8px;}
+ @media(max-width:767px){
+  html body .p6-medical-dialog>.p6-painel-cabecalho{gap:8px!important;padding:10px!important;align-items:start!important;}
+  html body .p6-medical-dialog>.p6-painel-cabecalho>strong{font-size:16px!important;line-height:1.3!important;}
+  html body .p6-medical-dialog>.p6-painel-cabecalho>strong>span{display:block;margin:3px 0 0;font-size:12px!important;line-height:1.3!important;color:var(--muted-foreground);}
+  html body .p6-medical-dialog>.p6-medical-dialog-body{padding:10px!important;}
+  html body .p6-medical-dialog :is(.p6-prescricao-acoes,.p6-clinical-dialog-actions,.p6-comparativo-escolha-acoes){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+  html body .p6-medical-dialog :is(.p6-prescricao-acoes,.p6-clinical-dialog-actions)>button{width:100%;min-width:0;min-height:42px!important;height:auto!important;font-size:13px!important;line-height:1.25!important;white-space:normal!important;padding:8px!important;}
+  html body .p6-medical-dialog .p6-prescricao-item{padding:8px!important;column-gap:6px!important;row-gap:8px!important;align-items:center!important;}
+  html body .p6-medical-dialog .p6-prescricao-item>span:first-child{width:20px;flex:none;}
+  html body .p6-medical-dialog .p6-evolucao-selecao{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(90px,.6fr)!important;gap:8px!important;}
+  html body .p6-medical-dialog .p6-evolucao-selecao>button{white-space:normal!important;min-width:0;line-height:1.25!important;}
+ }
+}
