@@ -354,3 +354,19 @@
  html body .p6-opcoes-editor .p6-grupo-subtopicos{display:block!important;}
  @media(max-width:640px){html body .p6-medical-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);}}
 }
+
+/* Os cinco editores compartilham o mesmo zoom de conteúdo. */
+@layer p6-interface {
+ html body .p6-opcoes-editor{zoom:.65;min-width:0;}
+ html body .p6-ferramentas-opcoes{display:flex!important;flex-direction:column!important;gap:8px!important;}
+ html body .p6-ferramentas-opcoes>details{display:block!important;width:100%!important;grid-column:1/-1!important;}
+ html body .p6-ferramentas-opcoes>details>summary{display:flex!important;align-items:center!important;width:100%!important;}
+ html body .p6-evolucao-opcoes-completa{min-height:calc((100dvh - 130px)/.65);display:flex;flex-direction:column;}
+ html body .p6-evolucao-opcoes-completa>.p6-evolucao-completa-resumo{flex:1;min-height:0;}
+}
+@layer p6-interface {
+ @media(min-width:1024px) and (hover:hover) and (pointer:fine){
+  html body :is(.p6-opcoes-editor,.p6-documentos-conteudo,.p6-solicitacoes-conteudo){zoom:.715;}
+  html body .p6-medical-dialog:has(.p6-solicitacoes-conteudo)>.p6-medical-dialog-footer{zoom:.715;}
+ }
+}
