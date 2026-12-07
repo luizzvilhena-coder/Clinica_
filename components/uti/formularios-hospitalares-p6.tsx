@@ -179,6 +179,14 @@ function distribuirSecao(secao: SecaoSumario, texto: string, campos: PDFTextFiel
   return Object.fromEntries(secao.campos.map((nome,i)=>[nome,linhas[i]||''])) as Record<string,string>
 }
 
+/** Preserva todo o valor revisado, inclusive datas importadas com espaços/horário. */
+export function preencherCampoSumarioP6(campo:PDFTextField,valor:string){
+ const limite=campo.getMaxLength()
+ if(/^fill_3[234]$/.test(campo.getName())){campo.disableCombing();for(const widget of campo.acroField.getWidgets())widget.getOrCreateAppearanceCharacteristics().setBackgroundColor([1,1,1])}
+ if(limite!==undefined)campo.setMaxLength(Math.max(limite,valor.length,/^fill_3[234]$/.test(campo.getName())?10:0))
+ campo.setText(valor)
+}
+
 export function planejarSumarioP6(pdf:PDFDocument,fonte:PDFFont,valor:(secao:SecaoSumario)=>string){
  const linhas:Record<string,string>={},continuacoes:{secao:SecaoSumario;texto:string}[]=[]
  for(const secao of SECOES_SUMARIO){
@@ -342,13 +350,13 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
       const planoSumario=modelo==='sumarioAlta'?planejarSumarioP6(pdf,fonte,valorSecao):{linhas:{},continuacoes:[]}
       const distribuido=planoSumario.linhas
       const valorPdf = (nome:string)=>Object.prototype.hasOwnProperty.call(distribuido,nome)?distribuido[nome]:valorCampo(nome)
-      for (const nome of config.nomes) form.getTextField(nome).setText(valorCampo(nome))
+      for (const nome of config.nomes){const campo=form.getTextField(nome);if(modelo==='sumarioAlta')preencherCampoSumarioP6(campo,valorCampo(nome));else campo.setText(valorCampo(nome))}
       for (const campo of camposEditaveis(pdf, modelo)) {
         const valor = valorPdf(campo.nome)
         if (campo.tipo === 'texto') {
           const texto = form.getTextField(campo.nome)
-          if (modelo === 'sumarioAlta' && /^fill_3[234]$/.test(campo.nome)) texto.setMaxLength(10)
-          texto.setText(valor)
+          if(modelo==='sumarioAlta')preencherCampoSumarioP6(texto,valor)
+          else texto.setText(valor)
         }
         else {const check=form.getCheckBox(campo.nome);if(valor==='sim')check.check();else check.uncheck()}
       }
