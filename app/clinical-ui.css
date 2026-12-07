@@ -370,3 +370,21 @@
   html body .p6-medical-dialog:has(.p6-solicitacoes-conteudo)>.p6-medical-dialog-footer{zoom:.715;}
  }
 }
+
+/* Tipografia maior apenas nas Opções do PC; zoom, cards e PDF não mudam. */
+@layer p6-interface {
+ @media screen and (min-width:1024px) and (hover:hover) and (pointer:fine){
+  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente){--p6-fator-fonte:1.5;font-size:18px;}
+  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente) :is(button,label,summary){font-size:18px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente) .p6-painel-cabecalho{font-size:21px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body :is(.p6-medical-dialog[data-opcao-medica],.p6-opcoes-painel-persistente) .p6-painel-cabecalho strong{font-size:22.5px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-opcoes-painel-persistente .p6-opcoes-medicas-lista strong{font-size:21px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.text-xs,.text-\[12px\]){font-size:18px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.text-\[10px\],.p6-autosave-status){font-size:15px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] .text-\[11px\]{font-size:16.5px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.text-sm:not(input):not(textarea):not(select):not(button)){font-size:21px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] .p6-evolucao-completa-resumo>textarea{font-size:19.5px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] :is(.p6-catalogo-fonte,.p6-catalogo-grupos>details>summary>span){font-size:16.5px!important;}
+  html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica] .p6-medical-dialog-footer>span{font-size:18px!important;}
+ }
+}
