@@ -478,3 +478,19 @@
  html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"] .p6-comparativo-pareado{display:flex!important;flex-direction:column!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;min-width:0;}
  html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"] .p6-comparativo-pareado>.p6-texto-comparativo{box-sizing:border-box;width:100%!important;max-width:100%!important;grid-column:1/-1;flex:1;min-width:0;}
 }
+
+@layer p6-interface {
+ html body .p6-comparativo-overlay[data-p6-comparacao-opcoes="true"][data-p6-comparacao-leitura]{padding:0!important;align-items:stretch!important;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-opcoes="true"][data-p6-comparacao-leitura]>.p6-comparativo-modal{width:calc(100vw / var(--p6-comparacao-zoom,1))!important;height:calc(100dvh / var(--p6-comparacao-zoom,1))!important;max-width:none!important;max-height:none!important;border-radius:0!important;}
+ html body .p6-prontuario-historico,html body .p6-prontuario-leitura{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;font-size:calc(var(--p6-ui-body,.75rem) * var(--p6-fator-fonte,1));}
+ html body :is(.p6-prontuario-historico,.p6-prontuario-leitura)>header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+ html body .p6-prontuario-periodo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:end;}
+ html body .p6-prontuario-periodo>label{min-width:0;display:flex;flex-direction:column;gap:5px;}
+ html body .p6-prontuario-registros{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;}
+ html body .p6-prontuario-registros>article{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--border);border-radius:8px;}
+ html body .p6-prontuario-registros>article>label{display:flex;flex-direction:row;align-items:center;gap:8px;}
+ html body .p6-prontuario-leitura{min-height:65vh;}
+ html body .p6-prontuario-leitura>textarea{flex:1;width:100%;min-height:55vh;resize:vertical;}
+ html body .p6-prontuario-historico>footer{display:flex;justify-content:flex-end;}
+ @media(max-width:767px){html body .p6-prontuario-periodo{grid-template-columns:repeat(2,minmax(0,1fr));}html body .p6-prontuario-periodo>button{grid-column:1/-1;}html body .p6-prontuario-registros>article{align-items:start;flex-direction:column;}}
+}

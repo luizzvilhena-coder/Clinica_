@@ -1,4 +1,6 @@
 'use client'
+import {guardarContextoLeitoP6} from '@/lib/contexto-leito-p6'
+import {ProntuarioMedicoP6} from './prontuario-medico-p6'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {OPCOES_LEITO_P6,type OpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
@@ -22,7 +24,7 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
  const paciente=(s.nomeCompleto||s.iniciais||'Paciente não identificado')+' · '+setor+' · Leito '+rotuloLeitoP6(setor,numero)
  const [janela,setJanela]=useState<OpcaoLeitoP6|null>(null),[busca,setBusca]=useState(''),[catalogo,setCatalogo]=useState(CATALOGO_SOLICITACOES_P6),[fonte,setFonte]=useState('Catálogo local'),[selecionados,setSelecionados]=useState<Record<string,ExameCatalogoP6&{complemento?:string}>>({})
  const [visitadas,setVisitadas]=useState<Partial<Record<OpcaoLeitoP6,boolean>>>({})
- const abrir=(opcao:OpcaoLeitoP6)=>{setVisitadas(v=>({...v,[opcao]:true}));setJanela(opcao)}
+ const abrir=(opcao:OpcaoLeitoP6)=>{if(opcao==='evolucao')guardarContextoLeitoP6(identidadeCondutas(numero,setor,s),{evolucao:true,origemEvolucao:'opcoes'});setVisitadas(v=>({...v,[opcao]:true}));setJanela(opcao)}
  useEffect(()=>{if(!ativa)setJanela(null);else if(opcaoInicial)abrir(opcaoInicial)},[ativa,opcaoInicial])
  useEffect(()=>{const escutar=(e:Event)=>{const d=(e as CustomEvent).detail;if(ativa&&d?.numero===numero&&d?.setor===setor&&OPCOES_LEITO_P6.some(o=>o.id===d.opcao))abrir(d.opcao)};window.addEventListener('uti:abrir-opcao-medica',escutar);return()=>window.removeEventListener('uti:abrir-opcao-medica',escutar)},[ativa,numero,setor])
  const [data,setData]=useState(hoje),[local,setLocal]=useState(setor),[indicacao,setIndicacao]=useState(''),[manual,setManual]=useState(''),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
@@ -73,6 +75,7 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
  const lista=<div hidden={!painelVisivel} className="p6-opcoes-painel-persistente"><header className="p6-painel-cabecalho"><strong>Opções</strong><button type="button" aria-label="Recolher opções médicas" onClick={()=>{setJanela(null);onClose()}}>×</button></header><div className="p6-opcoes-medicas-lista">{OPCOES_LEITO_P6.map((o,i)=><button key={o.id} type="button" onClick={()=>abrir(o.id)}><span>{i+1}</span><div><strong>{o.titulo}</strong></div></button>)}</div></div>
  return <>
   {destino?createPortal(lista,destino):painelVisivel?lista:null}
+  {visitadas.prontuario&&<Janela paciente={paciente} aberta={ativa&&janela==='prontuario'} titulo="Prontuário médico" onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-opcoes-editor"><ProntuarioMedicoP6 key={identidade} s={s}/></div></div></Janela>}
   {(['evolucao','prescricao','ferramentas'] as const).map(id=>visitadas[id]&&<Janela paciente={paciente} key={id} titulo={OPCOES_LEITO_P6.find(o=>o.id===id)!.titulo} aberta={ativa&&janela===id} onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-opcoes-editor"><fieldset disabled={somenteLeitura} className="min-w-0">{id==='evolucao'?evolucao:id==='prescricao'?prescricao:ferramentas}</fieldset></div></div></Janela>)}
   {visitadas.documentos&&<Janela paciente={paciente} aberta={ativa&&janela==='documentos'} titulo="Documentos médicos" onClose={fechar}><div className="p6-medical-dialog-body"><div className="p6-documentos-conteudo">{documentos}</div></div></Janela>}
   {visitadas.solicitacoes&&<Janela paciente={paciente} aberta={ativa&&janela==='solicitacoes'} titulo="Solicitações médicas" onClose={fechar}>

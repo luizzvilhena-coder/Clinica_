@@ -1,4 +1,6 @@
 'use client'
+import {textosComparativosP6} from '@/lib/texto-comparativo-p6'
+import {lerContextoLeitoP6,type ContextoLeitoP6} from '@/lib/contexto-leito-p6'
 import {ResumoLeitosEquilibradoP6} from './resumo-leitos-equilibrado-p6'
 import {abrirOpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
 import {FotosResumoPersistentes} from './foto-sinais-vitais-resumo'
@@ -1149,6 +1151,28 @@ export function Painel({ setor }: { setor: string }) {
     setPesquisaTopicoAberta(false);setPendenciasAberto(false);setEvolucaoMobile(false);setNavegador(false)
     setResumoBundleLeito(atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]??1)
   }
+  const [contextoRetomada,setContextoRetomada]=useState<ContextoLeitoP6>({})
+  useEffect(()=>{
+   const n=(navegador?leitoSelecionado:leitoAtivo)??leitoSelecionado
+   const dados=n==null?null:dadosLeito(n),identidade=identidadeCondutas(n??0,setor,dados)
+   const ler=()=>{const salvo=lerContextoLeitoP6(identidade);if(salvo.comparacaoId&&(!dados||!textosComparativosP6(dados).some(r=>r.id===salvo.comparacaoId)))delete salvo.comparacaoId;setContextoRetomada(salvo)}
+   ler();const atualizar=(ev:Event)=>{if((ev as CustomEvent).detail?.identidade===identidade)ler()};window.addEventListener('uti:contexto-evolucao',atualizar);return()=>window.removeEventListener('uti:contexto-evolucao',atualizar)
+  },[setor,leitoAtivo,leitoSelecionado,navegador,estadosLeitos])
+  const retomarTrabalhoLeito=(comparar:boolean)=>{
+   const n=(navegador?leitoSelecionado:leitoAtivo)??leitoSelecionado;if(n==null)return
+   const dados=dadosLeito(n);if(!dados)return
+   const identidade=identidadeCondutas(n,setor,dados),salvo=lerContextoLeitoP6(identidade)
+   if(comparar&&(!salvo.comparacaoId||!textosComparativosP6(dados).some(r=>r.id===salvo.comparacaoId)))return
+   if(!checkpointAntesDeSair(setor,n))return
+   if((comparar?salvo.origem:salvo.origemEvolucao)==='opcoes'){
+    irParaLeito(n)
+    requestAnimationFrame(()=>{window.dispatchEvent(new CustomEvent('uti:abrir-opcao-medica',{detail:{numero:n,setor,opcao:'evolucao'}}));if(comparar)requestAnimationFrame(()=>requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('uti:retomar-comparacao-opcoes',{detail:{identidade,id:salvo.comparacaoId}}))))})
+   }else{
+    selecionarResumo(n);setNavegador(true);setDividirEvolucao(true)
+    if(resumoTelaMobile){setEvolucaoMobile(true);if(comparar)requestAnimationFrame(()=>requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('uti:restaurar-comparacao-mobile',{detail:{identidade,id:salvo.comparacaoId,visivel:true}}))))}
+    else if(comparar)requestAnimationFrame(()=>setComparacaoAdmissao({identidade,id:salvo.comparacaoId!}))
+   }
+  }
   const leitoPendencias=(navegador?leitoSelecionado??leitoAtivo:leitoAtivo??leitoSelecionado)??1
   // A consulta ao resumo suspende as janelas, preservando seus estados React.
   const [consultaResumoAtiva,setConsultaResumoAtiva]=useState(false)
@@ -1559,6 +1583,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
                 </div>
 ]}/>
             </div> : <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Selecione um leito pelos números abaixo.</div>):null,[navegador,resumo,leitoSelecionado,setor,escalaResumo,somenteLeitura,hoje,problemasAutomaticosResumo])
+  const atalhosRetomada=[...(contextoRetomada.comparacaoId?[{nome:'Retornar à comparação',acao:()=>retomarTrabalhoLeito(true)}]:[]),...(contextoRetomada.evolucao?[{nome:'Retornar à evolução',acao:()=>retomarTrabalhoLeito(false)}]:[])]
   const estiloShell={paddingTop:alturaDiaria/(escala/100),zoom:`${escala}%`,'--p6-interface-escala':escala/100,'--p6-aside-bottom':`${reservaRodape}px`,'--p6-effective-height':`${10000/escala}dvh`,'--p6-aside-top':`${alturaCabecalho+alturaBarraLeitos+8}px`} as CSSProperties
   return (
     <div className={`p6-nextpep-shell min-h-dvh bg-background ${setor==='Enfermaria'?'p6-enfermaria-view':''} ${setor==='Pediatria'?'p6-pediatria-view':''} ${paleta==='azul'?'p6-classic-blue':''}`} style={estiloShell} data-p6-resumo-aberto={navegador&&popupMounted?'true':undefined} data-p6-diaria-aberta={alturaDiaria>0}>
@@ -1815,7 +1840,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
         </div>
         {false && leitoAtivo && modoLeitos!=='navegacao' && <button type="button" aria-label={'Abrir navegação do leito '+leitoAtivo} onClick={()=>{abrirNavegador()}} className="p6-active-leito fixed left-1/2 top-[70px] z-[90] -translate-x-1/2 rounded-full border-2 border-primary/50 bg-card/95 px-6 py-3 text-base font-bold text-primary shadow-lg backdrop-blur">LEITO {rotuloLeitoP6(setor,leitoAtivo)}{iniciaisAtivas ? ' — '+iniciaisAtivas : ''}</button>}
 
-        {!navegador&&<NavegacaoResumos area="app" leitos={atalhosMoveis} leito={leitoAtivo} setor={setor} onLeito={irParaLeito} onResumo={()=>abrirNavegador()} onBundle={bundleDisponivel?abrirResumoBundle:undefined} onPesquisar={()=>{origemPesquisa.current=document.activeElement as HTMLElement;pesquisaPeloTeclado.current=false;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}}/>}
+        {!navegador&&<NavegacaoResumos atalhosContexto={atalhosRetomada} area="app" leitos={atalhosMoveis} leito={leitoAtivo} setor={setor} onLeito={irParaLeito} onResumo={()=>abrirNavegador()} onBundle={bundleDisponivel?abrirResumoBundle:undefined} onPesquisar={()=>{origemPesquisa.current=document.activeElement as HTMLElement;pesquisaPeloTeclado.current=false;setPendenciasAberto(false);setPesquisaTopicoAberta(aberta=>!aberta)}}/>}
         {bundleDisponivel&&popupMounted&&resumoBundleLeito!==null&&resumoTelaMobile&&createPortal(<AtalhoErrorBoundary nome="Revisão do bundle" onClose={fecharResumoBundle}><ResumoBundle escalaReferencia={escala} somenteLeitura={somenteLeitura} onEditar={(topico,alvo)=>{const n=resumoBundleLeito;if(n===null||somenteLeitura||!alvo)return;const dados=dadosLeito(n);const identidade=identidadeCondutas(n,setor,dados);selecionarResumo(n);requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:n,setor,topico,alvo,escala:escalaBundle,identidade}})))}} escalaAtalhos={escala} s={dadosLeito(resumoBundleLeito)} leito={resumoBundleLeito} leitos={LEITOS} setor={setor} chave={hoje+':'+plantao.turno} onLeito={setResumoBundleLeito} onClose={fecharResumoBundle} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>{const n=resumoBundleLeito;origemBundle.current=null;setResumoBundleLeito(null);if(n)irParaLeito(n)}} onResumo={()=>{const n=resumoBundleLeito;origemBundle.current=null;setResumoBundleLeito(null);if(n){setLeitoSelecionado(n);setLeitoAtivo(n);setResumo(dadosLeito(n));setNavegador(true)}}}/></AtalhoErrorBoundary>,document.body)}
         {perfilLeito!==null&&<PerfilPacienteModal key={setor+'-'+perfilLeito} leito={perfilLeito} setor={setor} estados={estadosLeitos} somenteLeitura={somenteLeitura} onClose={()=>setPerfilLeito(null)}/>}
         <GuiaPacientes setor={setor} aberta={guiaAberta} onFechar={()=>setGuiaAberta(false)} estados={estadosLeitos}/>

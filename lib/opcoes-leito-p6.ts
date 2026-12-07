@@ -1,5 +1,5 @@
-export type OpcaoLeitoP6='evolucao'|'prescricao'|'solicitacoes'|'documentos'|'ferramentas'
-export const OPCOES_LEITO_P6=[{id:'evolucao',titulo:'Evolução médica'},{id:'prescricao',titulo:'Prescrição médica'},{id:'solicitacoes',titulo:'Solicitações médicas'},{id:'documentos',titulo:'Documentos médicos'},{id:'ferramentas',titulo:'Ferramentas médicas'}] as const
+export type OpcaoLeitoP6='prontuario'|'evolucao'|'prescricao'|'solicitacoes'|'documentos'|'ferramentas'
+export const OPCOES_LEITO_P6=[{id:'prontuario',titulo:'Prontuário médico'},{id:'evolucao',titulo:'Evolução médica'},{id:'prescricao',titulo:'Prescrição médica'},{id:'solicitacoes',titulo:'Solicitações médicas'},{id:'documentos',titulo:'Documentos médicos'},{id:'ferramentas',titulo:'Ferramentas médicas'}] as const
 export function opcaoDoTopicoP6(id:string):OpcaoLeitoP6|null{
  if(OPCOES_LEITO_P6.some(o=>o.id===id))return id as OpcaoLeitoP6
  if(id==='18')return 'evolucao'

@@ -307,7 +307,7 @@ function CompactoDetalhesPrescricao({detalhe,onChange,medicamento='',flags,onFla
 
 
 export function LinhasPrescricaoResumoLeitosP6({s,hoje,onRenal}:{s:LeitoState;hoje:string;onRenal:(texto:string)=>void}){
- const itens=ordenarPrescricaoSOS(prescricaoVisualAtual(s).filter(i=>i.texto.trim()),s)
+ const itens=ordenarPrescricaoSOS(prescricaoVisualAtual(s).filter(i=>i.texto.trim()&&!itemPrescricaoSOS(i,s)&&!itemPrescricaoCuidadoP6(i)),s)
  if(!itens.length)return <p>Sem medicações na prescrição</p>
  return <ol className="flex flex-col gap-0.5" aria-label="Itens da prescrição no resumo">{itens.map((item,i)=>{
   const nome=item.sourceText?(s.prescEditados?.[item.sourceText]||item.texto):(s.prescManual[item.index??i]||item.texto)

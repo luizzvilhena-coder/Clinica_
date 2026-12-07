@@ -10,7 +10,7 @@ function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoE
  const data=dataRegistroComparativoP6(e).split('-').reverse().join('/')
  const hora=new Date(e.salvoEm||(e.data.length===10?e.data+'T12:00:00':e.data)).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'})
  const turno=e.turno||(e.salvoEm&&!Number.isNaN(Date.parse(e.salvoEm))?plantaoAtual(new Date(e.salvoEm)).turno:'')
- return `${e.profissional||e.titulo} · ${data} ${hora}${turno?' · '+turno:''}`
+ return `${e.profissional||e.titulo.replace(/Admissão salva/gi,'Evolução inicial — importação')} · ${data} ${hora}${turno?' · '+turno:''}`
 }
 export function HistoricoEvolucoesP6({s,onEscolher,onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onFechar:()=>void}){
  const registros=historicoEvolucoesP6(s)
@@ -72,9 +72,9 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar,atalhoResumo=true
  const opcoes=!textos.some(x=>x.id===original?.id)&&original?[original,...textos]:textos
  return <section aria-label="Texto salvo para comparação" className="p6-texto-comparativo p6-evolucao-completa-resumo flex h-full min-h-0 min-w-0 flex-col rounded-lg border bg-card p-2">
   <header className="p6-evolucao-cabecalho-texto p6-painel-cabecalho">
-   <div className="p6-painel-titulo"><strong>{original?.tipo==='admissao'?'Admissão anterior':'Evolução médica anterior'}</strong></div>
+   <div className="p6-painel-titulo"><strong>Evolução médica anterior</strong></div>
    <div className="p6-evolucao-meta">
-    {original?.tipo==='evolucao'&&datas.length>0?<select aria-label="Data da evolução para comparação" value={dataAtiva} onChange={e=>{const primeira=evolucoesComparativasDaDataP6(s,e.target.value)[0];if(primeira)onSelecionar(primeira.id)}}>{datas.map(d=><option key={d} value={d}>{d.split('-').reverse().join('/')}</option>)}</select>:<input type="date" aria-label="Data da admissão para comparação" value={dataAtiva} readOnly/>}
+    {original?.tipo==='evolucao'&&datas.length>0?<select aria-label="Data da evolução para comparação" value={dataAtiva} onChange={e=>{const primeira=evolucoesComparativasDaDataP6(s,e.target.value)[0];if(primeira)onSelecionar(primeira.id)}}>{datas.map(d=><option key={d} value={d}>{d.split('-').reverse().join('/')}</option>)}</select>:<input type="date" aria-label="Data da evolução para comparação" value={dataAtiva} readOnly/>}
    </div>
   </header>
   <div className="p6-evolucao-toolbar">

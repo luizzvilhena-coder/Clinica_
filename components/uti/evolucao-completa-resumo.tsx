@@ -1,4 +1,7 @@
 'use client'
+import {guardarContextoLeitoP6} from '@/lib/contexto-leito-p6'
+import {ProntuarioMedicoP6} from './prontuario-medico-p6'
+import {ultimaEvolucaoProntuarioP6} from '@/lib/prontuario-evolucoes-p6'
 import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import {historicoEvolucoesP6,historicoAdmissoesP6} from '@/lib/historico-evolucoes-p6'
 import {textosComparativosP6,pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
@@ -66,8 +69,6 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const requisicaoMetas=useRef<AbortController|null>(null),metaIdentidade=useRef('')
  const permitirExcel=permitirExportar
  const [escolhendoComparativo,setEscolhendoComparativo]=useState(false)
- const [tipoHistorico,setTipoHistorico]=useState<'evolucao'|'admissao'>('evolucao')
- const [origemEscolha,setOrigemEscolha]=useState<'ultima'|'historico'>('ultima')
  const [comparativoLocal,setComparativoLocal]=useState('')
  const [comparativoEmFrente,setComparativoEmFrente]=useState(true)
  const [comparacaoMobile,setComparacaoMobile]=useState(false)
@@ -79,17 +80,16 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   return()=>{media.removeEventListener('change',atualizar);observer.disconnect()}
  },[])
  const retornarTextoComparacao=()=>{if(comparacaoMobile){setComparativoEmFrente(false);requestAnimationFrame(()=>ref.current?.focus({preventScroll:true}))}else setComparativoLocal('')}
+ const [comparacaoNasOpcoes,setComparacaoNasOpcoes]=useState(false)
  const [estiloComparacao,setEstiloComparacao]=useState<Record<string,string>>({})
- const [escolhaAnterior,setEscolhaAnterior]=useState('')
- const [acaoComparativaPendente,setAcaoComparativaPendente]=useState<'comparar'|'substituir'|null>(null)
  const [fonteComparativa,setFonteComparativa]=useState('9.6px')
  const modalComparativo=useRef<HTMLDivElement>(null)
  useEffect(()=>{
-  if(!escolhendoComparativo&&!escolhaAnterior&&(!comparativoLocal||!comparativoEmFrente))return
+  if(!escolhendoComparativo&&(!comparativoLocal||!comparativoEmFrente))return
   const anterior=document.activeElement
   modalComparativo.current?.focus({preventScroll:true})
   return()=>{if(anterior instanceof HTMLElement&&anterior.isConnected)anterior.focus({preventScroll:true})}
- },[escolhendoComparativo,comparativoLocal,escolhaAnterior,comparativoEmFrente])
+ },[escolhendoComparativo,comparativoLocal,comparativoEmFrente])
  const [dataSalvar,setDataSalvar]=useState(plantaoAtual().data)
  const registro=s as Dados
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
@@ -136,8 +136,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const aguardandoEspelho=useRef<string|null>(null)
  const origemAtual=useRef(origemNarrativa);origemAtual.current=origemNarrativa
  const identidade=identidadeCondutas(numero,setor,s)
+ useEffect(()=>{const retomar=(ev:Event)=>{const d=(ev as CustomEvent<{identidade:string;id:string}>).detail;if(d?.identidade!==identidade||!ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')||!textosComparativosP6(s).some(r=>r.id===d.id))return;capturarEstiloComparacao();setComparativoLocal(d.id);setComparativoEmFrente(true)};window.addEventListener('uti:retomar-comparacao-opcoes',retomar);return()=>window.removeEventListener('uti:retomar-comparacao-opcoes',retomar)},[identidade,s])
+ useEffect(()=>{const raf=requestAnimationFrame(()=>{if(ref.current?.getClientRects().length)guardarContextoLeitoP6(identidade,{evolucao:true,origemEvolucao:ref.current.closest('.p6-medical-dialog[data-opcao-medica]')?'opcoes':'resumo'})});return()=>cancelAnimationFrame(raf)},[identidade])
  metaIdentidade.current=identidade
- useEffect(()=>{setEscolhendoComparativo(false);setEscolhaAnterior('');setAcaoComparativaPendente(null);setComparativoLocal('')},[identidade])
+ useEffect(()=>{setEscolhendoComparativo(false);setComparativoLocal('')},[identidade])
  useEffect(()=>{const restaurar=(ev:Event)=>{const d=(ev as CustomEvent<{identidade:string;id:string;visivel:boolean}>).detail;if(d?.identidade!==identidade||!ref.current?.closest('.p6-evolucao-mobile')||!textosComparativosP6(s).some(e=>e.id===d.id))return;capturarEstiloComparacao();setComparativoLocal(d.id);setComparativoEmFrente(d.visivel)};window.addEventListener('uti:restaurar-comparacao-mobile',restaurar);return()=>window.removeEventListener('uti:restaurar-comparacao-mobile',restaurar)},[identidade,s])
  useEffect(()=>{setMetasPrompt(null);setMetasSugeridas([]);setErroMetas('');setMetasOcupado(false);return()=>requisicaoMetas.current?.abort()},[identidade])
  const aplicarTexto=(valor:string,atualizarBase=true)=>{
@@ -537,30 +539,20 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    ref.current?.focus()
  }
  const capturarEstiloComparacao=()=>{
+  setComparacaoNasOpcoes(!!ref.current?.closest('.p6-medical-dialog[data-opcao-medica]'))
   const raiz=ref.current?.closest<HTMLElement>('.p6-evolucao-completa-resumo')
   if(raiz){let zoom=1;for(let el:HTMLElement|null=raiz;el;el=el.parentElement)zoom*=Number.parseFloat(getComputedStyle(el).zoom)||1
    const estilo=getComputedStyle(raiz),botao=raiz.querySelector<HTMLElement>('.p6-evolucao-voltar'),bs=botao?getComputedStyle(botao):null
    setEstiloComparacao({'--p6-comparacao-zoom':String(zoom),'--p6-fator-fonte':estilo.getPropertyValue('--p6-fator-fonte')||'1','--p6-comparacao-altura-botao':bs?.height||'44px','--p6-fator-fonte-botao-comparacao':bs?.fontSize||'12px','--p6-comparativo-fonte-texto':getComputedStyle(ref.current!).fontSize})
   }
  }
- const compararAnterior=(id:string)=>{capturarEstiloComparacao();setComparativoEmFrente(true);if(!comparacaoMobile&&onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
- const escolherComparativo=(id:string)=>{setAcaoComparativaPendente(null);setEscolhendoComparativo(false);setEscolhaAnterior(id)}
- const substituirAnterior=()=>{
-  const anterior=textosComparativosP6(s).find(r=>r.id===escolhaAnterior)
+ const compararAnterior=(id:string)=>{guardarContextoLeitoP6(identidade,{evolucao:true,comparacaoId:id,origem:ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')?'opcoes':'resumo'});capturarEstiloComparacao();setComparativoEmFrente(true);if(!comparacaoMobile&&onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
+ const substituirAnterior=(id:string)=>{
+  const anterior=textosComparativosP6(s).find(r=>r.id===id)
   if(!anterior||somenteLeitura)return
   const plantao=plantaoAtual(),valor=atualizarCabecalhoEvolucaoMedicaP6(anterior.texto,s,plantao.data,setor,numero,plantao.turno,hospital)
-  aplicarTexto(valor,false);editarTexto(valor);setEscolhaAnterior('');setAviso((anterior.tipo==='admissao'?'Admissão':'Evolução')+' anterior aplicada à versão atual. Revise o conteúdo.')
+  aplicarTexto(valor,false);editarTexto(valor);setAviso('Evolução anterior aplicada à versão atual. Revise o conteúdo.')
  }
- const adicionarComparativo=(conteudo:string,data:string,autor=''):Promise<boolean>=>new Promise(resolve=>{
-   const paciente=identidade
-   let recebido=false
-   window.dispatchEvent(new CustomEvent('uti:adicionar-evolucao-comparativa',{detail:{numero,setor,identidade:paciente,texto:conteudo,data,profissional:autor,recebido:()=>{recebido=true},concluir:(ok:boolean,id:string)=>{
-     if(metaIdentidade.current!==paciente){resolve(false);return}
-     if(ok)escolherComparativo(id)
-     resolve(ok)
-   }}}))
-   if(!recebido)resolve(false)
- })
  const voltar=()=>{flush();onVoltar?.()}
  const abrirPdf=()=>{flush();const plantao=plantaoAtual(),atual=dadosRecentes() as Dados;const narrativa=textoAtual.current;const conteudo=gerarTextoAtual(atual,plantao.data,setor,narrativa,premium,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)});setPdfDraft(atualizarCabecalhoEvolucaoMedicaP6(conteudo,atual,plantao.data,setor,numero,plantao.turno,hospital));setPdfAberto(true)}
  const baixarPdf=async()=>{
@@ -594,7 +586,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   {!somenteLeitura&&previaLinha&&leituraLinha&&!leituraLinha.ok&&categoriaCadastroP6(previaLinha.topico)&&!cadastroTermo&&<button type="button" className="shrink-0 self-end rounded border border-primary px-2 py-1 text-xs font-semibold text-primary" onPointerDown={e=>e.preventDefault()} data-p6-confirmacao-catalogo onClick={abrirCadastroTermo}>+ Adicionar a {previaLinha.topico.toLocaleLowerCase('pt-BR')} / banco de dados</button>}
   {cadastroTermo&&<div data-p6-confirmacao-catalogo className="shrink-0 space-y-1 rounded border border-primary/40 bg-background p-2 text-xs"><b>Adicionar a {cadastroTermo.topico}</b><label className="block">Termo digitado<input className="w-full rounded border bg-background p-1" value={cadastroTermo.termo} disabled={cadastroTermo.ocupado} onChange={e=>setCadastroTermo({...cadastroTermo,termo:e.target.value,erro:''})}/></label><label className="block">Nome no catálogo<input list="p6-cadastro-termos" className="w-full rounded border bg-background p-1" value={cadastroTermo.canonico} disabled={cadastroTermo.ocupado} placeholder={cadastroTermo.topico==='DIETA'?'Ex.: Via Oral TM2':'Nome ou associação correta'} onChange={e=>setCadastroTermo({...cadastroTermo,canonico:e.target.value,erro:''})}/><datalist id="p6-cadastro-termos">{catalogoCadastroP6(cadastroTermo.topico).map(v=><option key={v} value={v}/>)}</datalist></label><p className="text-muted-foreground">Somente nome clínico reutilizável. Sem informações do paciente. As datas e valores continuam no card.</p>{cadastroTermo.erro&&<p role="alert">{cadastroTermo.erro}</p>}<div className="flex gap-1"><button type="button" disabled={cadastroTermo.ocupado} className="flex-1 rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={()=>void salvarCadastroTermo()}>{cadastroTermo.ocupado?'Salvando…':'Confirmar cadastro e aplicar'}</button><button type="button" disabled={cadastroTermo.ocupado} className="rounded border px-2 py-1" onClick={()=>{setCadastroTermo(null);ref.current?.focus()}}>Cancelar</button></div></div>}
   {previaLinha&&<div className="p6-evolucao-vinculo shrink-0 rounded border border-primary/30 bg-background p-2"><div className="flex items-center justify-between gap-1"><span className="block text-xs font-semibold text-primary">Destino: {previaLinha.topico}</span><button type="button" aria-label="Cancelar vínculo" onPointerDown={e=>e.preventDefault()} onClick={()=>{const campo=ref.current;if(campo){cancelado.current={pos:campo.selectionStart,texto:campo.value};cursorDigitado.current=campo.selectionStart}fecharVinculo();campo?.focus()}}>×</button></div><output aria-label="Prévia do texto no card" className="mt-1 block min-h-7 w-full whitespace-pre-wrap rounded border bg-muted/30 px-2 py-1 text-xs" onPointerDown={e=>{e.preventDefault();ref.current?.focus({preventScroll:true})}}>{previaLinha.linha.replace(/^\s*[-•*]\s*/,'')||'Digite na evolução abaixo.'}</output><p className="text-[10px] text-muted-foreground">Continue na evolução · Salvamento automático e abre outro item · Enter vazio ou X encerra.</p></div>}
-  <textarea ref={ref} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite a evolução. Use # para inserir tópicos. Salvamento automático." onPaste={e=>{
+  <textarea ref={ref} onFocus={()=>guardarContextoLeitoP6(identidade,{evolucao:true,origemEvolucao:ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')?'opcoes':'resumo'})} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite a evolução. Use # para inserir tópicos. Salvamento automático." onPaste={e=>{
     if(somenteLeitura)return
     const bloco=intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}
     const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
@@ -620,9 +612,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   <AcoesEvolucaoP6 onComparacao={comparacaoMobile&&comparativoLocal?()=>setComparativoEmFrente(true):undefined} key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} mostrarVoltar={contextoFonte!=='card'} acoes={[
    {id:'salvar',nome:'Salvar evolução',grupo:'Prontuário',desabilitada:somenteLeitura||salvando||!dataSalvar,executar:salvarRegistro},
    {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
-   {id:'replicar-ultima',nome:historicoEvolucoesP6(s).length?'Replicar última evolução':'Replicar admissão',desabilitada:!historicoEvolucoesP6(s).length&&!historicoAdmissoesP6(s).length,executar:()=>{flush();capturarEstiloComparacao();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(false);setOrigemEscolha('ultima');setAcaoComparativaPendente(null);setEscolhaAnterior((historicoEvolucoesP6(s)[0]||historicoAdmissoesP6(s)[0])?.id||'')}},
-   {id:'historico-admissao',nome:'Histórico de admissão',grupo:'Prontuário',executar:()=>{flush();capturarEstiloComparacao();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhaAnterior('');setOrigemEscolha('historico');setTipoHistorico('admissao');setEscolhendoComparativo(true)}},
-   {id:'historico',nome:'Histórico de evoluções',grupo:'Prontuário',executar:()=>{setTipoHistorico('evolucao');flush();capturarEstiloComparacao();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhaAnterior('');setOrigemEscolha('historico');setEscolhendoComparativo(true)}},
+   {id:'replicar-ultima',nome:'Replicar evolução anterior',desabilitada:somenteLeitura||!ultimaEvolucaoProntuarioP6(s),executar:()=>{flush();const anterior=ultimaEvolucaoProntuarioP6(s);if(anterior)substituirAnterior(anterior.id)}},
+   {id:'comparar-evolucoes',nome:'Comparar evoluções',grupo:'Prontuário',executar:()=>{flush();capturarEstiloComparacao();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}},
    {id:'pdf',nome:'Imprimir PDF',desktop:true,executar:abrirPdf},
    ...(permitirExcel?[{id:'excel',nome:'Exportar para Excel',desktop:true,executar:()=>{flush();if(ref.current)setFonteExcel(getComputedStyle(ref.current).fontSize);setExcel('')}}]:[]),
    ...(premium?[
@@ -654,9 +645,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     </section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
-  {(escolhendoComparativo||comparativoLocal||escolhaAnterior)&&createPortal(<div hidden={!!comparativoLocal&&!comparativoEmFrente} data-p6-comparativo-id={comparativoLocal||undefined} data-p6-comparacao-leitura={comparativoLocal?true:undefined} data-p6-comparacao-mobile={comparacaoMobile?true:undefined} data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={escolhaAnterior?'Comparar ou substituir evolução':tipoHistorico==='admissao'?'Histórico de admissão':'Histórico de evoluções'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);if(comparativoLocal)retornarTextoComparacao();setEscolhaAnterior('')}}}>
-   <div className={'p6-comparativo-modal p6-evolucao-completa-resumo p6-clinical-ui'+(escolhaAnterior?' p6-comparativo-escolha':comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa,...estiloComparacao} as import('react').CSSProperties}>
-    {escolhaAnterior?<div><header className="flex items-center justify-between gap-3"><strong>{textosComparativosP6(s).find(r=>r.id===escolhaAnterior)?.tipo==='admissao'?'ADMISSÃO DO HISTÓRICO':origemEscolha==='ultima'?'REPLICAR ÚLTIMA EVOLUÇÃO':'EVOLUÇÃO DO HISTÓRICO'}</strong><button type="button" aria-label="Fechar escolha da evolução" onClick={()=>setEscolhaAnterior('')}>×</button></header><p className="my-2 text-sm">{(()=>{const e=textosComparativosP6(s).find(r=>r.id===escolhaAnterior);return e?[e.data.slice(0,10).split('-').reverse().join('/'),e.profissional].filter(Boolean).join(' · '):'Registro indisponível'})()}</p>{origemEscolha==='historico'&&<button type="button" onClick={()=>{setEscolhaAnterior('');setEscolhendoComparativo(true)}}>← Voltar ao histórico</button>}<div className="p6-comparativo-escolha-acoes">{acaoComparativaPendente?<><p>{acaoComparativaPendente==='substituir'?'Substituir o texto atual pelo registro escolhido?':'Abrir o registro escolhido para comparação?'}</p><button type="button" disabled={acaoComparativaPendente==='substituir'&&somenteLeitura} onClick={()=>{const acao=acaoComparativaPendente;setAcaoComparativaPendente(null);if(acao==='substituir')substituirAnterior();else{const id=escolhaAnterior;setEscolhaAnterior('');compararAnterior(id)}}}>{acaoComparativaPendente==='substituir'?'Confirmar substituir':'Confirmar comparar'}</button><button type="button" onClick={()=>setAcaoComparativaPendente(null)}>Cancelar</button></>:<><button type="button" onClick={()=>setAcaoComparativaPendente('comparar')}>Comparar</button><button type="button" disabled={somenteLeitura} onClick={()=>setAcaoComparativaPendente('substituir')}>Substituir</button></>}</div></div>:comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={!comparacaoMobile} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={retornarTextoComparacao}/>{!comparacaoMobile&&<section className="p6-comparativo-atual"><strong>EVOLUÇÃO ATUAL</strong><textarea aria-label="Evolução atual para comparação" readOnly value={texto} style={{fontSize:fonteComparativa}}/></section>}</div>:tipoHistorico==='admissao'?<HistoricoAdmissoesP6 s={s} onEscolher={escolherComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>:<HistoricoEvolucoesP6 s={s} onEscolher={escolherComparativo} onFechar={()=>setEscolhendoComparativo(false)}/>}
+  {(escolhendoComparativo||comparativoLocal)&&createPortal(<div hidden={!!comparativoLocal&&!comparativoEmFrente} data-p6-comparativo-id={comparativoLocal||undefined} data-p6-comparacao-opcoes={comparacaoNasOpcoes?true:undefined} data-p6-comparacao-leitura={comparativoLocal?true:undefined} data-p6-comparacao-mobile={comparacaoMobile?true:undefined} data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={comparativoLocal?'Comparação de evoluções':'Comparar evoluções'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);if(comparativoLocal)retornarTextoComparacao();setEscolhaAnterior('')}}}>
+   <div className={'p6-comparativo-modal p6-evolucao-completa-resumo p6-clinical-ui'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa,...estiloComparacao} as import('react').CSSProperties}>
+    {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={!comparacaoMobile} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={retornarTextoComparacao}/>{!comparacaoMobile&&<section className="p6-comparativo-atual"><strong>EVOLUÇÃO ATUAL</strong><textarea aria-label="Evolução atual para comparação" readOnly value={texto} style={{fontSize:fonteComparativa}}/></section>}</div>:<ProntuarioMedicoP6 s={s} comparar onFechar={()=>setEscolhendoComparativo(false)} onComparar={id=>{setEscolhendoComparativo(false);compararAnterior(id)}}/>}
+
     {comparacaoMobile&&<footer className="p6-evolucao-acoes p6-comparacao-rodape"><div className="p6-evolucao-acoes-titulo"><RetornosEvolucaoP6 onTexto={comparativoLocal?retornarTextoComparacao:()=>{setEscolhendoComparativo(false);setEscolhaAnterior('')}} onResumo={()=>window.dispatchEvent(new Event('uti:consultar-resumo-retorno'))}/></div></footer>}
    </div>
   </div>,document.body)}
