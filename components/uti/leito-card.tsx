@@ -15,6 +15,7 @@ import {rolarCardSuave} from '@/lib/rolagem-cards'
 import {createPortal} from 'react-dom'
 import dynamic from 'next/dynamic'
 import { sincronizarCamposTexto } from './campo-texto-fluido'
+import type {PedidoDadosGeracaoP6} from '@/lib/dados-geracao-evolucao-p6'
 import {marcarAlteracoesResumoP6} from '@/lib/carimbos-resumo-p6'
 import { useHistoricoCards } from './historico-cards'
 import { PreviasCompactas } from './cartoes-resumo-clinico'
@@ -1085,6 +1086,21 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const d=(event as CustomEvent<{numero:number;setor:string;receber:(dados:LeitoState)=>void}>).detail
       if(d?.numero===numero&&d.setor===setor)d.receber?.(stateRef.current)
     }
+    let ativo=true
+    const prepararGeracao=async(event:Event)=>{
+      const d=(event as CustomEvent<PedidoDadosGeracaoP6>).detail
+      if(d?.numero!==numero||d.setor!==setor)return
+      d.recebido()
+      const mesmoPaciente=()=>ativo&&identidadeCondutas(numero,setor,stateRef.current)===d.identidade
+      if(!mesmoPaciente()){d.concluir(undefined,'O paciente deste leito mudou. Reabra a evolução antes de gerar.');return}
+      try{
+        window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:d.identidade}}))
+        sincronizarCamposTexto()
+        const ok=await confirmarSalvamento(banco=>mesmoPaciente()&&!dirtyRef.current&&!sendingRef.current&&identidadeCondutas(numero,setor,banco)===d.identidade&&mesmoConteudoClinico(normalizarLeito(banco),stateRef.current))
+        if(!ok||!mesmoPaciente()||dirtyRef.current||sendingRef.current){d.concluir(undefined,'Não foi possível confirmar o salvamento deste paciente. A evolução foi mantida; confira a conexão e tente novamente.');return}
+        d.concluir(stateRef.current)
+      }catch{d.concluir(undefined,'Falha ao salvar os dados do leito. A evolução foi mantida; tente novamente.')}
+    }
     const salvar=(event:Event)=>{
       const d=(event as CustomEvent<EdicaoEvolucaoDiaria>).detail
       if(d?.numero!==numero||d.setor!==setor)return
@@ -1095,8 +1111,9 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       else d.concluir?.(true)
     }
     window.addEventListener('uti:ler-leito-evolucao-diaria',ler)
+    window.addEventListener('uti:preparar-geracao-evolucao',prepararGeracao)
     window.addEventListener('uti:salvar-evolucao-diaria',salvar)
-    return()=>{window.removeEventListener('uti:ler-leito-evolucao-diaria',ler);window.removeEventListener('uti:salvar-evolucao-diaria',salvar)}
+    return()=>{ativo=false;window.removeEventListener('uti:preparar-geracao-evolucao',prepararGeracao);window.removeEventListener('uti:ler-leito-evolucao-diaria',ler);window.removeEventListener('uti:salvar-evolucao-diaria',salvar)}
   },[numero,setor,update,confirmarSalvamento,somenteLeitura])
 
   useEffect(() => {

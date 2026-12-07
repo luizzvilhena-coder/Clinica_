@@ -1,4 +1,5 @@
 'use client'
+import {dadosConfirmadosGeracaoP6} from '@/lib/dados-geracao-evolucao-p6'
 import {guardarContextoLeitoP6} from '@/lib/contexto-leito-p6'
 import {ProntuarioMedicoP6} from './prontuario-medico-p6'
 import {ultimaEvolucaoProntuarioP6} from '@/lib/prontuario-evolucoes-p6'
@@ -195,7 +196,9 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(document.documentElement.dataset.p6ResumoPausado!=='true')setTexto(valor)
    enviarRascunho(valor)
  }
+ const edicoesTexto=useRef(0)
  const editarTexto=(valor:string)=>{
+   edicoesTexto.current++
    valor=atualizarBlocoBundleEvolucaoP6(valor,bundleAtual.current)
    if(ref.current&&ref.current.value!==valor){const pos=ref.current.selectionStart;ref.current.value=valor;ref.current.setSelectionRange(Math.min(pos,valor.length),Math.min(pos,valor.length))}
    // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
@@ -511,18 +514,29 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    fecharVinculo()
    try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{}
  }
- const gerarEvolucao=()=>{
-   if(somenteLeitura||!confirmarSubstituicao())return
+ const geracaoEmCurso=useRef(false)
+ const gerarEvolucao=async()=>{
+   if(somenteLeitura||geracaoEmCurso.current)return
+   geracaoEmCurso.current=true
+   const paciente=identidade,textoInicial=textoAtual.current,edicaoInicial=edicoesTexto.current
+   setAviso('Confirmando o salvamento dos dados do leito antes de gerar…')
+   try{
+   const atual=await dadosConfirmadosGeracaoP6(numero,setor,paciente)
+   if(!montado.current||metaIdentidade.current!==paciente)return
+   if(edicoesTexto.current!==edicaoInicial){setAviso('O texto foi editado durante a confirmação. Ele foi mantido; clique em Gerar evolução novamente.');return}
+   if(!confirmarSubstituicao())return
    prepararSubstituicao()
-   const plantao=plantaoAtual(),atual=dadosRecentes()
-   const narrativaNova=premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data):''
+   const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(textoInicial)
+   const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data):''
    const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
    aplicarTexto(gerado)
-   // A nova evolução lê os cards e inicia o corpo narrativo em branco.
+   // Atualiza os tópicos estruturados sem apagar a narrativa já escrita.
    aguardandoEspelho.current=narrativaEvolucaoP6(gerado)
    enviar(gerado,false,substituirNarrativaEvolucaoP6(gerado,origemAtual.current))
    setAviso('Nova evolução gerada com os dados dos cards. Revise e atualize o exame físico do modelo antes de salvar.')
    ref.current?.focus()
+   }catch(erro){if(montado.current&&metaIdentidade.current===paciente)setAviso(erro instanceof Error?erro.message:'Falha ao confirmar os dados. A evolução foi mantida.')}
+   finally{geracaoEmCurso.current=false}
  }
  const abrirEvolucaoDoDia=()=>{
    if(somenteLeitura)return
