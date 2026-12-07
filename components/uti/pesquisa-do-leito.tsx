@@ -1,6 +1,7 @@
 'use client'
-import {OPCOES_LEITO_P6,abrirOpcaoLeitoP6,type OpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
+import {abrirOpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
 
+import {PESQUISA_MEDICA_P6,correspondePesquisaMedicaP6} from '@/lib/pesquisa-medica-p6'
 import { useEffect, useRef, useState } from 'react'
 import {ClipboardList,Search,Settings2} from 'lucide-react'
 
@@ -17,7 +18,7 @@ export function PesquisaDoLeito({ numero, setor='', bodyId,onResumo,onOpcoes,res
   const botao = useRef<HTMLButtonElement>(null)
 
   const termos = normalizar(busca.trim()).split(/\s+/).filter(Boolean)
-  type Resultado={card?:HTMLDetailsElement;titulo:string;opcao?:OpcaoLeitoP6}
+  type Resultado={card?:HTMLDetailsElement;titulo:string;opcao?:string}
   const cards:Resultado[] = termos.length
     ? Array.from(document.getElementById(bodyId)?.querySelectorAll<HTMLDetailsElement>('details[id^="leito-' + numero + '-topico-"]') ?? []).flatMap(card => {
         if (card.dataset.mobileOnly === 'true') return []
@@ -30,7 +31,7 @@ export function PesquisaDoLeito({ numero, setor='', bodyId,onResumo,onOpcoes,res
         return termos.every(termo => palavras.includes(termo)) ? [{ card, titulo }] : []
       })
     : []
-  const topicos:Resultado[]=[...OPCOES_LEITO_P6.filter(o=>termos.length&&termos.every(t=>normalizar(o.titulo).includes(t))).map(o=>({titulo:o.titulo,opcao:o.id})),...cards]
+  const topicos:Resultado[]=[...PESQUISA_MEDICA_P6.filter(o=>termos.length&&correspondePesquisaMedicaP6(o,busca)).map(o=>({titulo:o.label,opcao:o.id})),...cards]
   const chave=(item:Resultado)=>item.card?.id||item.opcao||''
   const ativo = topicos[Math.min(indice, Math.max(0, topicos.length - 1))]
   const idAtivo = ativo ? listaId + '-' + chave(ativo) : undefined

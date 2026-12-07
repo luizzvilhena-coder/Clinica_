@@ -8,7 +8,7 @@ import {SolicitacaoLfLamP6} from './solicitacao-lf-lam-p6'
 import {ControleZoom} from './controle-zoom'
 import {profissionalDaSessao} from '@/lib/profissional-cliente'
 
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type PointerEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { ANTIBIOTICOS, type LeitoState } from '@/lib/uti'
 import { CONTROLADOS_IMPRESSOS, ordensImpressos, chaveImpresso } from '@/lib/impressos-prescricao-p6'
@@ -21,7 +21,8 @@ import modelosHospitalares from '@/lib/modelos-hospitalares-imagem-p6.json'
 import type {ModeloSinanP6} from '@/lib/sinan-p6'
 import {FICHAS_SINAN_P6,normalizarBuscaDocumentoP6} from '@/lib/catalogo-sinan-p6'
 const SinanDocumentoP6=dynamic(()=>import('./sinan-documento-p6').then(m=>m.SinanDocumentoP6),{ssr:false})
-const MODELOS_DOCUMENTOS_P6=[['parenteral','Nutrição parenteral — solicitação à farmácia'],['pep','Solicitação de medicamentos — PEP (profilaxia pós-exposição)'],['phm','PHM — solicitação hemoterápica (modelo anterior)'],['hemopaRev3','HEMOPA — solicitação hemoterápica (rev. 3)'],['receituario','Receituário — duas vias'],['laudo','Laudo médico'],['referenciaContrarreferencia','Ficha de referência e contrarreferência'],['lfLam','Solicitação de teste rápido LF-LAM (tuberculose)'],['FEC','FEC — formulário de encaminhamento'],['TAN','TAN — termo de autorização'],['antimicrobiano','Antimicrobiano'],['controlados','Controlados'],['sumarioAlta','Sumário de alta'],['AIH','AIH'],['APAC','APAC'],...FICHAS_SINAN_P6.map(f=>[f.id,f.id==='sivep-malaria'?f.nome:'SINAN — '+f.nome])]
+import {MODELOS_DOCUMENTOS_P6} from '@/lib/catalogo-documentos-p6'
+import {DestinoDocumentoPesquisaP6} from './destino-documento-pesquisa-p6'
 const HemopaRev3Documento=dynamic(()=>import('./hemopa-rev3-documento').then(m=>m.HemopaRev3Documento),{ssr:false})
 const PhmDocumento=dynamic(()=>import('./phm-documento').then(m=>m.PhmDocumento),{ssr:false})
 const FormularioHospitalarP6 = dynamic(() => import('./formularios-hospitalares-p6').then(modulo=>modulo.FormularioHospitalarP6), {ssr:false})
@@ -1076,6 +1077,7 @@ function FormularioAnexoEditavelP6({tipo,numero,nomePaciente,idadePaciente,dataN
 
 
 export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero, hoje, hospital='', profissional='',setor='UTI',leitosDocumentos }: Props) {
+  const destinoPesquisa=useContext(DestinoDocumentoPesquisaP6)
   const [buscaDocumento,setBuscaDocumento]=useState(''),[buscaDocumentoAberta,setBuscaDocumentoAberta]=useState(false)
   const [selecao,setSelecao]=useState<'parenteral'|'pep'|ModeloHospitalar|ModeloAnexoP6|'phm'|'hemopaRev3'|'receituario'|'laudo'|'referenciaContrarreferencia'|'lfLam'|`sinan-${string}`|'sivep-malaria'|''>('')
   const [edicaoAberta,setEdicaoAberta]=useState(false)
@@ -1214,6 +1216,7 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     if(modelo==='AIH'||modelo==='APAC'||modelo==='antimicrobiano'||modelo==='controlados'||modelo==='sumarioAlta')setType(modelo)
     setAvisoFormulario('');setEdicaoAberta(true)
   }
+  useEffect(()=>{if(!destinoPesquisa)return;const modelo=MODELOS_DOCUMENTOS_P6.find(([id])=>id===destinoPesquisa.id);if(modelo){setBuscaDocumento(modelo[1]);confirmarModelo(modelo[0] as typeof selecao)}},[destinoPesquisa])
   const documentosFiltrados=MODELOS_DOCUMENTOS_P6.filter(([id,nome])=>{const f=FICHAS_SINAN_P6.find(f=>f.id===id),texto=normalizarBuscaDocumentoP6(nome+' '+(f?.aliases||'')+(id==='lfLam'?' LF LAN LF LAM LFLAM':''));return normalizarBuscaDocumentoP6(buscaDocumento).split(/\s+/).filter(Boolean).every(t=>texto.includes(t))})
   return <section className="min-w-0"><div className="relative flex flex-wrap items-end gap-2">
     <label className="min-w-0 flex-1 text-sm font-semibold">Pesquisar documento ou doença

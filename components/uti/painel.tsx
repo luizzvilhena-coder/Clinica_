@@ -2,7 +2,8 @@
 import {textosComparativosP6} from '@/lib/texto-comparativo-p6'
 import {guardarContextoLeitoP6,lerContextoLeitoP6,type ContextoLeitoP6} from '@/lib/contexto-leito-p6'
 import {ResumoLeitosEquilibradoP6} from './resumo-leitos-equilibrado-p6'
-import {abrirOpcaoLeitoP6} from '@/lib/opcoes-leito-p6'
+import {PESQUISA_MEDICA_P6,correspondePesquisaMedicaP6} from '@/lib/pesquisa-medica-p6'
+import {abrirOpcaoLeitoP6,opcaoDoTopicoP6} from '@/lib/opcoes-leito-p6'
 import {FotosResumoPersistentes} from './foto-sinais-vitais-resumo'
 import {TextoComparativoP6} from './texto-comparativo-p6'
 import {previaGlicemiaAtualP6,controleRecenteParaPreviaP6} from '@/lib/revisao-glicemia-p6'
@@ -81,6 +82,7 @@ function navegarLeito(leitos: readonly number[], atual: number, direcao: -1 | 1)
 const TOPICOS_COM_PREVIA=['2','3','4','5','6','7','8','9','11','12','13','17','21'] as const
 
 const BUSCA_TOPICOS_P6 = [
+  ...PESQUISA_MEDICA_P6.filter(item=>!['evolucao','prescricao','documentos','solicitacoes'].includes(item.id)),
   ...ITENS_BUNDLE.filter(([id])=>id!=='6'&&id!=='9').map(([id,label])=>({id,label:'Bundle de UTI — '+label,aliases:'bundle uti '+label})),
   {id:'1',label:'Identificação',aliases:'identificação paciente nome nascimento diagnóstico'},
   { id: 'pediatria', label: 'Avaliação pediátrica', aliases: 'pediatria pat criança vacina apgar peso cálculo medicamento' },
@@ -143,7 +145,7 @@ function PesquisaTopicosPainel({leitoAtivo,leitoSelecionado,estadosLeitos,setor,
     const primeiros=gasometria?[gasometria,...prioritarios]:prioritarios
     const candidatos=[...primeiros,...BUSCA_TOPICOS_P6.filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&&!primeiros.some(primeiro=>primeiro.id===item.id))]
       .filter(item=>(!item.label.startsWith('Bundle de UTI')||premium&&usaBundleUti(setor))&&permitido(item.id) && (item.id!=='10'||setorTemPrescricaoP6(setor)))
-    return candidatos.filter(item=>!termo||normalizarBuscaP6(`${item.label} ${item.aliases}`).includes(termo)).slice(0,8)
+    return candidatos.filter(item=>!termo||correspondePesquisaMedicaP6(item,termo)).slice(0,8)
   })()
   const listaPesquisaRef=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -1421,15 +1423,16 @@ export function Painel({ setor }: { setor: string }) {
     const botao=nav?.querySelector<HTMLElement>('[aria-pressed="true"]')
     if(nav&&botao)nav.scrollTo({left:Math.max(0,botao.offsetLeft-nav.offsetLeft-nav.clientWidth/2+botao.clientWidth/2),behavior:'smooth'})
   },[pesquisaTopicoAberta,leitoAtivo,leitoSelecionado])
+  const [opcaoPesquisaPendente,setOpcaoPesquisaPendente]=useState<{numero:number;setor:string;id:string}|null>(null)
+  useEffect(()=>{if(!opcaoPesquisaPendente||leitoAtivo!==opcaoPesquisaPendente.numero)return;if(setor===opcaoPesquisaPendente.setor)abrirOpcaoLeitoP6(opcaoPesquisaPendente.numero,setor,opcaoPesquisaPendente.id);setOpcaoPesquisaPendente(null)},[opcaoPesquisaPendente,leitoAtivo,setor])
   const abrirTopicoLateral=(id:string,subtopico?:'hda'|'exame'|'evolucao',focarTitulo=false,leitoAlvo?:number)=>{
     if(id.startsWith('bundle-')&&!bundleDisponivel)return
     setMobileLeitoView('topicos')
     const numero=leitoAlvo??leitoAtivo??leitoSelecionado??1
-    if(abrirOpcaoLeitoP6(numero,setor,id))return
-    if(id==='20'||id==='solicitacoes-medicas'){
+    if(opcaoDoTopicoP6(id)){
       window.dispatchEvent(new Event('uti:flush-evolucao-completa'))
       setLeitoAtivo(numero);setLeitoSelecionado(numero);setNavegador(false);setEvolucaoMobile(false)
-      requestAnimationFrame(()=>setOpcoesLeitoAbertas(true))
+      setOpcaoPesquisaPendente({numero,setor,id})
       return
     }
     if(bundleDisponivel&&id.startsWith('bundle-')){

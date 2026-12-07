@@ -6,6 +6,7 @@ import {DVAS,SEDATIVOS,doseDva,infusaoAtiva,glasgowTotal} from '@/lib/uti'
 import {doseSedo,referenciaSedo,unidadeDoseDva} from '@/lib/preparos-infusao'
 import {textoStopInfusao} from '@/lib/stop-infusao'
 import {previasDvaComDose,previasSedoComDose,previaSuporteVentilatorio} from './cartoes-resumo-clinico'
+import {OxigenioEnfermariaP6,NeurologiaEnfermariaP6} from './suportes-enfermaria-p6'
 import {Terapias} from './sections/terapias'
 import {CamIcu} from './sections/cam-icu'
 import type {SectionProps} from './types'
@@ -52,8 +53,8 @@ function CardSuporte({id,numero,titulo,icone,previa,rapido,onAbrir,children}:{
   </details>
 }
 
-export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pediatria=false,onAbrir,...resto}:Props){
-  const props={s,update,numero,hoje,bundleAtivo,...resto}
+export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pediatria=false,onAbrir,setor='UTI',...resto}:Props){
+  const props={s,update,numero,hoje,bundleAtivo,setor,...resto}
   const dvas=DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k]))
   const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on)
   const glasgow=glasgowTotal(s)
@@ -77,9 +78,9 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
         rapido={s.o2Sim&&['Cateter Nasal','MNR','tqt'].includes(s.o2Interface)&&
           <VazaoRapida nome="Fluxo de O₂" unidade="L/min" valor={s.o2Litros||''}
             confirmar={o2Litros=>update(atual=>({...atual,o2Litros}))}/>}>
-        <Terapias {...props} part="oxigenio" pediatria={pediatria}/>
+        {setor==='Enfermaria'?<OxigenioEnfermariaP6 {...props}/>:<Terapias {...props} part="oxigenio" pediatria={pediatria}/>}
       </CardSuporte>
-      <CardSuporte id={4} numero={numero} onAbrir={onAbrir} titulo="Drogas vasoativas" icone={<HeartPulse size={18}/>} 
+      {setor!=='Enfermaria'&&<CardSuporte id={4} numero={numero} onAbrir={onAbrir} titulo="Drogas vasoativas" icone={<HeartPulse size={18}/>} 
         previa={dvas.length?previasDvaComDose(s).join(' · '):s.dvaStop?textoStopInfusao(s,'dva'):s.confirmacoes?.dva&&!s.dvaSim?'Sem DVA':'Nenhuma DVA registrada'}
         rapido={dvas.map(d=>{
           const registro=s.dva[d.k]
@@ -90,7 +91,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
           </div>
         })}>
         <Terapias {...props} part="dva" pediatria={pediatria}/>
-      </CardSuporte>
+      </CardSuporte>}
       <CardSuporte id={3} numero={numero} onAbrir={onAbrir} titulo="Sedação e avaliação neurológica" icone={<Brain size={18}/>} 
         previa={previaNeurologica}
         rapido={sedativos.map(d=>{
@@ -101,8 +102,8 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
               confirmar={vazao=>update(atual=>({...atual,sedo:{...atual.sedo,[d.k]:{...atual.sedo[d.k],vazao}}}))}/>
           </div>
         })}>
-        <Terapias {...props} part="sedacao" pediatria={pediatria}/>
-        {!bundleAtivo&&<CamIcu {...props}/>}
+        {setor==='Enfermaria'?<NeurologiaEnfermariaP6 {...props}/>:<><Terapias {...props} part="sedacao" pediatria={pediatria}/>
+        {!bundleAtivo&&<CamIcu {...props}/>}</>}
       </CardSuporte>
       <CardSuporte id={5} numero={numero} onAbrir={onAbrir} titulo="Cateteres e dispositivos" icone={<GitFork size={18}/>} 
         previa={dispositivos.join(' · ')||'Nenhum dispositivo registrado'}>
