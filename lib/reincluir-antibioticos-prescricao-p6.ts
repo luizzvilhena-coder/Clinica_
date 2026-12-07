@@ -1,4 +1,4 @@
-import {prescricaoVisualAtual,type LeitoState} from './uti'
+import {prescricaoVisualAtual,removerItemPrescricao,emptyAtb,type LeitoState} from './uti'
 import {antibioticoNoInicioP6,nomeAntibioticoCardP6} from './antibioticos-alias-p6'
 const nomeDaOrdem=(texto:string)=>{
  const limpa=texto.replace(/^\s*ANTIBI[ÓO]TICOS?\s*:\s*/i,'')
@@ -20,4 +20,16 @@ export function reincluirAntibioticosPrescricaoP6(s:LeitoState,nomes:readonly st
  const prescEditados={...s.prescEditados}
  for(const [fonte,valor] of Object.entries(prescEditados))if(!valor.trim()&&selecionados.has(nomeDaOrdem(fonte)))delete prescEditados[fonte]
  return {...s,prescOcultos:(s.prescOcultos||[]).filter(x=>!selecionados.has(nomeDaOrdem(x))),prescEditados}
+}
+
+/** Exclusão explícita do ATB atual e suas ordens; preserva prévios e históricos. */
+export function removerAntibioticoAtualP6(s:LeitoState,index:number):LeitoState{
+ const alvo=s.atbs[index];if(!alvo?.nome.trim())return s
+ const nome=nomeAntibioticoCardP6(alvo.nome),restantes=s.atbs.filter((_,i)=>i!==index)
+ let next=s
+ if(!restantes.some(a=>nomeAntibioticoCardP6(a.nome)===nome)){
+  const itens=prescricaoVisualAtual(s).filter(i=>nomeDaOrdem(i.texto)===nome||!!i.sourceText&&nomeDaOrdem(i.sourceText)===nome).sort((a,b)=>(b.index??-1)-(a.index??-1))
+  for(const item of itens)next=removerItemPrescricao(next,item)
+ }
+ return {...next,atbs:restantes.length?restantes:[emptyAtb()],atbSim:restantes.some(a=>!!a.nome.trim()),confirmacoes:{...next.confirmacoes,atb:true}}
 }

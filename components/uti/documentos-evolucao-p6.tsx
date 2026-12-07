@@ -54,7 +54,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
 
  const atbAtuais=(s.atbSim?s.atbs:[]).filter(a=>a.nome.trim())
  const linhasAtb=[...new Set(atbAtuais.map(atb=>[nomeAntibioticoCardP6(atb.nome),atb.data?'(D1: '+fmtDate(atb.data)+')':''].filter(Boolean).join(' ')))]
- const linhasPrev=[...new Set((s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[nomeAntibioticoCardP6(a.nome),a.data?'(INÍCIO: '+fmtDate(a.data)+')':'',a.fim?'(FIM: '+fmtDate(a.fim)+')':''].filter(Boolean).join(' ')))]
+ const linhasPrev=[...new Set((s.atbPrevSim?s.atbsPrev:[]).filter(a=>a.nome.trim()).map(a=>[nomeAntibioticoCardP6(a.nome),a.fim?'(FIM: '+fmtDate(a.fim)+')':'',a.data?'(INÍCIO: '+fmtDate(a.data)+')':''].filter(Boolean).join(' ')))]
  add('ANTIBIÓTICOS ATUAIS:',...(opcoes.incluirAtbs===false?[]:linhasAtb.length?linhasAtb:s.atbSim===false?['SEM']:[]))
  add('ANTIBIÓTICOS PRÉVIOS:',...(opcoes.incluirAtbs===false?[]:linhasPrev.length?linhasPrev:s.atbPrevSim===false?['SEM']:[]))
 

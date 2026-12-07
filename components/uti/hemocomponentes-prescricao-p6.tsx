@@ -4,7 +4,7 @@ import type {LeitoState} from '@/lib/uti'
 import {HEMOCOMPONENTES_P6,FONTE_PLAQUETAS_2025_P6,FONTE_HC_UFMG_2026_P6,MANUAL_DISPENSACAO_HEMOPA_P6,FONTE_HEMOCOMPONENTES_P6,FONTE_AABB_P6,identificarHemocomponenteP6,lerQuantidadeHemocomponenteP6,volumeHemocomponenteP6,confirmarHemocomponenteP6,type HemocomponenteP6} from '@/lib/hemocomponentes-prescricao-p6'
 
 type Update=(fn:(s:LeitoState)=>LeitoState)=>void
-function InformacoesHemocomponente({produto}:{produto:HemocomponenteP6}){
+export function InformacoesHemocomponente({produto}:{produto:HemocomponenteP6}){
  const [aberto,setAberto]=useState(false)
  return <><button type="button" className="rounded border border-amber-600/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 underline underline-offset-2 dark:text-amber-200" aria-expanded={aberto} onClick={()=>setAberto(v=>!v)}>⚠ Indicações do hemocomponente</button>
  {aberto&&<section aria-label={'Indicações de '+produto.nome} className="w-full space-y-2 rounded border border-amber-500/50 bg-card p-3 text-xs normal-case">
@@ -60,14 +60,14 @@ export function AdicionarHemocomponentePrescricaoP6({update}:{update:Update}){
  </li>
 }
 export function LinhaHemocomponentePrescricaoP6({s,update,index,numero,onRemover}:{s:LeitoState;update:Update;index:number;numero:number;onRemover:()=>void}){
- const [editando,setEditando]=useState(false),[erro,setErro]=useState('')
  const nome=s.prescManual[index],produto=identificarHemocomponenteP6(nome),dose=s.prescManualDetalhes?.[index]?.dose||''
+ const [editando,setEditando]=useState(()=>!lerQuantidadeHemocomponenteP6(dose)),[erro,setErro]=useState('')
  if(!produto)return null
  return <li className="p6-prescricao-item flex min-w-0 flex-wrap items-center gap-2 rounded border border-sky-300 bg-card p-2 text-xs">
   <span>{numero}.</span><span className="min-w-0 flex-1 break-words uppercase">{nome} · {dose} · EV</span>
   <button type="button" aria-label={'Editar quantidade de '+nome} className="rounded border px-2" onClick={()=>{setErro('');setEditando(v=>!v)}}>✎</button><button type="button" aria-label={'Remover '+nome} className="rounded border px-2 text-destructive" onClick={onRemover}>×</button>
   <InformacoesHemocomponente produto={produto}/>
-  {editando&&<QuantidadeManual key={dose} produto={produto} valorInicial={dose} onCancelar={()=>setEditando(false)} onConfirmar={(valor,unidade)=>{update(st=>{if(st.prescManual[index]!==nome||st.prescManualDetalhes?.[index]?.dose!==dose){setErro('A prescrição mudou. Confira a linha e repita a edição.');return st}return confirmarHemocomponenteP6(st,produto.id,valor,index,unidade)});setEditando(false)}}/>}
+  {editando&&<QuantidadeManual key={dose} produto={produto} valorInicial={dose} onCancelar={()=>{if(!lerQuantidadeHemocomponenteP6(dose))onRemover();else setEditando(false)}} onConfirmar={(valor,unidade)=>{update(st=>{if(st.prescManual[index]!==nome||(st.prescManualDetalhes?.[index]?.dose||'')!==dose){setErro('A prescrição mudou. Confira a linha e repita a edição.');return st}return confirmarHemocomponenteP6(st,produto.id,valor,index,unidade)});setEditando(false)}}/>}
   {erro&&<p role="alert" className="w-full text-destructive">{erro}</p>}
  </li>
 }

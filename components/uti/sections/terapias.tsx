@@ -1,3 +1,4 @@
+import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {diaAntibioticoP6,doseAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
@@ -170,7 +171,7 @@ function AtbList({
             <div className={'grid gap-2 [&>*]:min-w-0 '+(comFim?'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,.55fr)_minmax(7rem,.55fr)]':'grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)]')}>
               <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome: apresentacaoAtual ? nome + " — " + apresentacaoAtual : nome })} options={catalogoAtb} placeholder="Ex: Meropenem" /></Field>
               <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setAtb({data:''})}>Salvar sem data de início</button></Field>
-              {comFim&&<Field label="Data de finalização"><TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
+              {comFim&&<Field label="Data de finalização"><TextInput aria-label={'Data de finalização do antibiótico prévio '+(j+1)} type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
             </div>
 
           </div>
@@ -362,7 +363,16 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   )
 }
 
-export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtivo = false, prescricao=false }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'|'atb';bundleAtivo?:boolean;prescricao?:boolean}) {
+export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part = 'tudo', bundleAtivo = false, prescricao=false }: SectionProps & {part?: 'tudo'|'profilaxias'|'atb-atual'|'atb-previo'|'atb';bundleAtivo?:boolean;prescricao?:boolean}) {
+  const [salvandoPrevios,setSalvandoPrevios]=useState(false),[avisoPrevios,setAvisoPrevios]=useState('')
+  const salvarPrevios=async()=>{
+   if(salvandoPrevios)return
+   const esperado=JSON.stringify(s.atbsPrev),identidade=identidadeCondutas(0,'',s),sim=s.atbPrevSim
+   setSalvandoPrevios(true);setAvisoPrevios('Salvando ajustes...')
+   try{const ok=await confirmarSalvamento?.(dados=>identidadeCondutas(0,'',dados)===identidade&&dados.atbPrevSim===sim&&JSON.stringify(dados.atbsPrev)===esperado);setAvisoPrevios(ok?'Ajustes dos antibióticos prévios salvos no banco.':'O banco ainda não confirmou. Mantenha os ajustes e tente novamente.')}
+   catch{setAvisoPrevios('Falha ao confirmar o salvamento. Os ajustes foram mantidos.')}
+   finally{setSalvandoPrevios(false)}
+  }
   const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
   const [selecionandoAtb, setSelecionandoAtb] = useState(false)
@@ -409,6 +419,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, part = 'tudo', bundleAtiv
           <div className="mt-2"><YesNo label="Antibióticos prévios" semResposta={!s.atbPrevSim&&!s.confirmacoes?.atbPrev} onClear={()=>set({atbPrevSim:false,confirmacoes:{...s.confirmacoes,atbPrev:false}})} pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             </YesNo>
             {s.atbPrevSim && <AtbList s={s} titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(index, patch)=>update(prev=>({...prev, atbsPrev:prev.atbsPrev.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
+            <button type="button" className="mt-2 rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando...':'Salvar ajustes dos ATBs prévios'}</button>{avisoPrevios&&<p role="status" className="mt-2 text-xs">{avisoPrevios}</p>}
           </div>
         </details>}
       </div>}

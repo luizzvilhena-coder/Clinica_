@@ -6,10 +6,11 @@ import {EntradaPrescricaoFluida} from './entrada-prescricao-fluida'
 import {flushSync} from 'react-dom'
 import {sincronizarCamposTexto} from './campo-texto-fluido'
 
-export function AdicionarCuidadosPrescricaoP6({update}:{update:(fn:(s:LeitoState)=>LeitoState)=>void}){
+export function AdicionarCuidadosPrescricaoP6({update,acima=false}:{acima?:boolean;update:(fn:(s:LeitoState)=>LeitoState)=>void}){
  const [aberto,setAberto]=useState(false),[nome,setNome]=useState(''),[frequencia,setFrequencia]=useState(''),[observacao,setObservacao]=useState('')
+ const Caixa=acima?'div':'li'
  const atual=useRef({nome,frequencia,observacao});atual.current={nome,frequencia,observacao}
- return <li className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-card p-2">
+ return <Caixa className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-card p-2">
   <button type="button" aria-expanded={aberto} className="min-w-0 flex-1 text-left text-xs font-semibold uppercase text-primary" onClick={()=>setAberto(v=>!v)}>Adicionar cuidados</button>
   <button type="button" aria-label="Abrir seleção de cuidados" className="rounded border px-2" onClick={()=>setAberto(v=>!v)}>{aberto?'−':'+'}</button>
   {aberto&&<div className="grid w-full gap-2 border-t pt-2 text-xs">
@@ -19,7 +20,7 @@ export function AdicionarCuidadosPrescricaoP6({update}:{update:(fn:(s:LeitoState
    <label>Observações<EntradaPrescricaoFluida aria-label="Observações do cuidado" value={observacao} onValueChange={v=>setObservacao(v)} className="w-full rounded border bg-background p-2"/></label>
    <button type="button" className="rounded border bg-primary p-2 font-bold text-primary-foreground" onClick={()=>{flushSync(sincronizarCamposTexto);const v=atual.current;if(!v.nome.trim())return;update(s=>adicionarCuidadoPrescricaoP6(s,v.nome,v.frequencia,v.observacao));setNome('');setFrequencia('');setObservacao('');setAberto(false)}}>Adicionar cuidado</button>
   </div>}
- </li>
+ </Caixa>
 }
 
 export function LinhaCuidadoPrescricaoP6({s,update,index,numero,onRemover}:{s:LeitoState;update:(fn:(s:LeitoState)=>LeitoState)=>void;index:number;numero:number;onRemover:()=>void}){
