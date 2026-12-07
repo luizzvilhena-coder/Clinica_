@@ -1,3 +1,4 @@
+import {classeCardPrescricao} from '@/lib/prescricao-card-p6'
 import {RegistrosAntibioticosP6} from '../antibioticos-registros-p6'
 import {prepararPhmPrescricaoP6,type PedidoPhmPrescricaoP6} from '@/lib/phm-prescricao-p6'
 import {chavePacientePhm} from '@/lib/phm-pdf'
@@ -184,7 +185,7 @@ function sugestaoApresentacao(texto:string){
  const opcoes=apresentacoesParaMedicamento(texto)?.opcoes||[]
  return {medicamento,apresentacao:opcoes.length===1?opcoes[0]:'',texto:medicamento}
 }
-const classeCardPrescricao=(n:number,sos=false)=>'p6-prescricao-item min-w-0 max-w-full uppercase flex flex-wrap items-center gap-1 rounded border px-1 py-0.5 '+(sos?'border-blue-400 bg-blue-200/90 dark:border-blue-600 dark:bg-blue-900/65':n%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35')
+
 const nomeNaPrevia=(texto:string)=>(sugestaoApresentacao(texto)?.medicamento||limparCondicionais(texto)).toLocaleUpperCase('pt-BR')
 function prefixoComApresentacao(valor:string,apresentacao:string){
  return FORMATOS_MEDICAMENTOS.find(item=>item.apresentacao===apresentacao&&

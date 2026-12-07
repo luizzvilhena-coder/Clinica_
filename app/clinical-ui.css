@@ -494,3 +494,19 @@
  html body .p6-prontuario-historico>footer{display:flex;justify-content:flex-end;}
  @media(max-width:767px){html body .p6-prontuario-periodo{grid-template-columns:repeat(2,minmax(0,1fr));}html body .p6-prontuario-periodo>button{grid-column:1/-1;}html body .p6-prontuario-registros>article{align-items:start;flex-direction:column;}}
 }
+
+/* As ações de salvar acompanham o mesmo tamanho das ações vizinhas. */
+@layer p6-interface {
+ html body .p6-clinical-ui .p6-prescricao-acoes>.p6-prescricao-acao,
+ html body .p6-clinical-ui .p6-save-prescricao{min-height:44px!important;font-size:calc(12px * var(--p6-fator-fonte,1))!important;line-height:1.25!important;padding:8px!important;}
+ html body .p6-clinical-ui .p6-save-prescricao{background:#056579!important;color:#fff!important;border-color:#056579!important;}
+ html body .p6-hemo-confirmacao{justify-content:flex-end!important;}
+ @media(max-width:767px){html body .p6-clinical-ui .p6-prescricao-acoes>.p6-prescricao-acao,html body .p6-clinical-ui .p6-save-prescricao{font-size:calc(13px * var(--p6-fator-fonte,1))!important;}}
+}
+@layer p6-interface {
+ html body .p6-hemo-confirmacao>button:last-child{background:#056579!important;color:#fff!important;border-color:#056579!important;}
+}
+@layer p6-interface {
+ html body .p6-hemo-confirmacao{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;}
+ html body .p6-hemo-confirmacao>button{width:100%;min-width:0;white-space:normal;line-height:1.25;}
+}
