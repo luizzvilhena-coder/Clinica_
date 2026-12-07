@@ -586,7 +586,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const frameMedidaRef=useRef<number|null>(null)
   const coordenadasAlcaRef=useRef<{x:number;y:number}|null>(null)
   const destinoRef=useRef<HTMLDivElement|null>(null)
-  const importadorRef=useRef<HTMLDivElement|null>(null)
+  const importadorRef=useRef<HTMLDetailsElement|null>(null)
   const restaurarRolagemRef=useRef<null|(()=>void)>(null)
   function preservarRolagem(){if(!restaurarRolagemRef.current)restaurarRolagemRef.current=guardarPosicaoRolagem(importadorRef.current)}
   useLayoutEffect(()=>{const restaurar=restaurarRolagemRef.current;restaurarRolagemRef.current=null;restaurar?.()})
@@ -1137,15 +1137,15 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       <span className="mr-1 opacity-75">{numero}</span>{titulo}
     </button>
   }
-  return <div ref={importadorRef} data-p6-importar-admissao data-p6-sem-rolagem-automatica style={{overflowAnchor:'none'}} className="p6-import-clinical min-w-0 w-full rounded border p-2">
-    <p className="text-xs font-semibold">{modoPrescricao?'Importar prescrição — somente medicamentos':'Importar admissão completa — texto corrido'}</p>
+  return <details open={modoPrescricao||undefined} ref={importadorRef} data-p6-importar-admissao data-p6-sem-rolagem-automatica style={{overflowAnchor:'none'}} className="p6-import-clinical min-w-0 w-full rounded border p-2">
+    <summary className="cursor-pointer text-xs font-semibold">{modoPrescricao?'Importar prescrição — somente medicamentos':'Importar admissão completa — texto corrido'}</summary>
     {modoPrescricao&&<p className="text-xs text-muted-foreground">A identificação do leito permanece intacta. Revise apenas os itens prescritos e seus destinos.</p>}
     {modoPrescricao&&identidadeMultipla&&<p role="alert" className="text-xs text-red-700">Mais de uma identificação no documento. Volte à colagem e separe uma prescrição por paciente.</p>}
-    {!modoPrescricao&&<fieldset disabled={aplicando||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
-      <legend className="font-semibold">Como atualizar este leito?</legend>
+    {!modoPrescricao&&<details className="mt-2 rounded border p-2 text-xs"><summary className="cursor-pointer font-semibold">Como atualizar este leito?</summary><fieldset disabled={aplicando||aplicadas>0} className="mt-2 space-y-2 rounded border p-2 text-xs">
+      <legend className="sr-only">Modo de atualização do leito</legend>
       <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='campos'} onChange={()=>setModoAtualizacao('campos')}/><span><b>Substituir apenas os campos presentes</b><span className="block">Atualiza os campos selecionados e mantém as informações que não vieram no novo texto. Históricos com data são preservados.</span></span></label>
       <label className="flex items-start gap-2"><input type="radio" name={'modo-importacao-'+importacaoAtualRef.current} checked={modoAtualizacao==='tudo'} onChange={()=>setModoAtualizacao('tudo')}/><span><b>Zerar leito e importar novo conteúdo</b><span className="block">Remove os dados atuais e preenche apenas os campos selecionados, em uma única aplicação.</span></span></label>
-    </fieldset>}
+    </fieldset></details>}
     {modoAtualizacao==='campos'&&divergenciasIdentidade.length>0&&<section aria-label="Conferir identificação antes de substituir" className="my-2 space-y-2 rounded border border-primary p-2 text-xs">
       <p className="font-semibold">{modoPrescricao?'Confira a identificação do documento. Os dados do paciente não serão substituídos.':'A identificação tem diferenças. Você pode confirmar a substituição sem zerar o restante do leito.'}</p>
       <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr><th>Campo</th><th>Atual no leito</th><th>Novo texto</th></tr></thead><tbody>{divergenciasIdentidade.map(d=><tr key={d.chave}><th className="pr-2">{labels[d.campo]}</th><td className="px-2">{d.atual}</td><td className="px-2">{d.importado}</td></tr>)}</tbody></table></div>
@@ -1284,7 +1284,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         </details>
       </section>}
     </div>
-  </div>
+  </details>
 }
 
 

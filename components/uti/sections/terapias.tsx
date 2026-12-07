@@ -169,7 +169,7 @@ function AtbList({
             {!comFim&&dose.dose&&<p aria-label={'Dose de '+nomeBase} className="text-xs font-semibold">{dose.dose}{dose.aprazamento?' · '+dose.aprazamento:''}</p>}
             <div className={'grid gap-2 [&>*]:min-w-0 '+(comFim?'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,.55fr)_minmax(7rem,.55fr)]':'grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)]')}>
               <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome: apresentacaoAtual ? nome + " — " + apresentacaoAtual : nome })} options={catalogoAtb} placeholder="Ex: Meropenem" /></Field>
-              <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /></Field>
+              <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setAtb({data:''})}>Salvar sem data de início</button></Field>
               {comFim&&<Field label="Data de finalização"><TextInput type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
             </div>
 
