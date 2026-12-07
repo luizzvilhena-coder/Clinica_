@@ -5,3 +5,9 @@ export function lerInicioAntibioticoP6(texto:string,anoAtual=new Date().getFullY
  const mes=Number(m[2]),dia=Number(m[1]),d=new Date(Date.UTC(ano,mes-1,dia))
  return {data:d.getUTCFullYear()===ano&&d.getUTCMonth()===mes-1&&d.getUTCDate()===dia?d.toISOString().slice(0,10):'',trecho:m[0]}
 }
+
+export function lerFimAntibioticoP6(texto:string,anoAtual=new Date().getFullYear()){
+ const m=/\b(?:FIM|FINALIZA[ÇC][AÃ]O|T[ÉE]RMINO|FINALIZADO(?:\s+EM)?)\s*[:：=-]?\s*\(?\s*(\d{1,2}\s*(?:[/.-]|do|de)\s*\d{1,2}(?:\s*(?:[/.-]|do|de)\s*(?:\d{4}|\d{2}))?)(?!\d)/i.exec(texto)
+ if(!m)return {data:'',trecho:''}
+ return {data:lerInicioAntibioticoP6('INÍCIO '+m[1],anoAtual).data,trecho:m[0]}
+}

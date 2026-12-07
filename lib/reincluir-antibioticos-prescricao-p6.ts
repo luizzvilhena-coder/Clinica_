@@ -40,3 +40,15 @@ export function removerAntibioticoAtualP6(s:LeitoState,index:number):LeitoState{
  }
  return {...next,atbs:restantes.length?restantes:[emptyAtb()],atbSim:restantes.some(a=>!!a.nome.trim()),confirmacoes:{...next.confirmacoes,atb:true}}
 }
+
+/** Edita o registro atual, inclusive importado, sem criar um segundo ATB. */
+export function editarNomeAntibioticoAtualP6(s:LeitoState,index:number,nome:string):LeitoState{
+ const atual=s.atbs[index],novo=nome.trim();if(!atual||!novo||novo===atual.nome)return s
+ const antes=nomeDaOrdem(atual.nome),mesmoFarmaco=antes===nomeDaOrdem(novo)
+ if(s.atbs.some((a,i)=>i!==index&&nomeDaOrdem(a.nome)===nomeDaOrdem(novo)))return s
+ const fonte='Antibiótico: '+novo+(atual.data?' (Início: '+atual.data.split('-').reverse().join('/')+')':'')
+ const mover=<T,>(reg:Record<string,T>|undefined,manter:boolean)=>{const out={...reg};for(const k of Object.keys(out))if(nomeDaOrdem(k)===antes){const v=out[k];delete out[k];if(manter)out[fonte]=v}return out}
+ const detalhes={...s.prescManualDetalhes},marcadores={...s.prescManualMarcadores}
+ const prescManual=s.prescManual.map((v,i)=>{if(nomeDaOrdem(v)!==antes)return v;if(mesmoFarmaco){const prefixo=/^\s*ANTIBI[ÓO]TICOS?\s*:\s*/i.exec(v)?.[0]||'',corpo=v.slice(prefixo.length),hit=antibioticoNoInicioP6(corpo);return hit?prefixo+novo.toLocaleUpperCase('pt-BR')+corpo.slice(hit.fim):v}delete detalhes[String(i)];delete marcadores[String(i)];return novo.toLocaleUpperCase('pt-BR')})
+ return {...s,atbs:s.atbs.map((a,i)=>i===index?{...a,nome:novo}:a),prescManual,prescManualDetalhes:detalhes,prescManualMarcadores:marcadores,prescEditados:mover(s.prescEditados,mesmoFarmaco),prescEditadosDetalhes:mover(s.prescEditadosDetalhes,mesmoFarmaco),prescEditadosMarcadores:mover(s.prescEditadosMarcadores,mesmoFarmaco),prescOcultos:(s.prescOcultos||[]).map(x=>nomeDaOrdem(x)===antes?fonte:x),prescEscolhas:s.prescEscolhas}
+}

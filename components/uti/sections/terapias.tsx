@@ -419,7 +419,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
           <div className="mt-2"><YesNo label="Antibióticos prévios" semResposta={!s.atbPrevSim&&!s.confirmacoes?.atbPrev} onClear={()=>set({atbPrevSim:false,confirmacoes:{...s.confirmacoes,atbPrev:false}})} pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             </YesNo>
             {s.atbPrevSim && <AtbList s={s} titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(index, patch)=>update(prev=>({...prev, atbsPrev:prev.atbsPrev.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
-            <button type="button" className="mt-2 rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando...':'Salvar ajustes dos ATBs prévios'}</button>{avisoPrevios&&<p role="status" className="mt-2 text-xs">{avisoPrevios}</p>}
+            <div className="mt-2 flex justify-end"><button type="button" className="rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando...':'Salvar ajustes dos ATBs prévios'}</button></div>{avisoPrevios&&<p role="status" className="mt-2 text-xs">{avisoPrevios}</p>}
           </div>
         </details>}
       </div>}

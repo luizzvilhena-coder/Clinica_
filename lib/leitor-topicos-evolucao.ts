@@ -165,10 +165,10 @@ export function reconhecerLinhaEvolucaoP6(s:LeitoState,topico:string,linha:strin
   const novoNome=nomesCadastradosP6(t,aliases).sort((a,b)=>b.length-a.length).find(a=>norm(v).startsWith(norm(a))&&!/[A-Z0-9]/.test(norm(v)[a.length]||''))
   const hit=antibioticoNoInicioP6(v)||(novoNome&&!hits.length?{nome:novoNome,fim:novoNome.length,abreviaturaAmbigua:false}:null);if(!hit||hit.abreviaturaAmbigua)return no('Antibiótico não reconhecido. Informe o nome completo.')
   const dataAvulsa=/^\s*(?:[·—–;:]\s*)?\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)(?![\d/.-])\s*\)?(?=\s|$|[;·—–])/.exec(v.slice(hit.fim))
-  const ini=/\b(?:D[01]|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\bFIM\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
+  const ini=/\b(?:D[01]|IN[IÍ]CIO)\s*:?\s*\(?\s*(?:de\s+)?(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v),fim=/\b(?:FIM|FINALIZA[ÇC][AÃ]O|T[ÉE]RMINO|FINALIZADO(?:\s+EM)?)\s*:?\s*\(?\s*(\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?)/i.exec(v)
   const d=ini?dataISO(ini[1],hoje):dataAvulsa?dataISO(dataAvulsa[1],hoje):'',ate=fim?dataISO(fim[1],hoje):''
-  if((/\b(?:D[01]|IN[IÍ]CIO)\b/i.test(v)&&!ini)||(/\bFIM\b/i.test(v)&&!fim)||((ini||dataAvulsa)&&!d)||(fim&&!ate)||(d&&ate&&ate<d))return no('Confira as datas de início e término.')
-  const resto=v.slice(hit.fim+(dataAvulsa&&!ini?dataAvulsa[0].length:0)).replace(/\s*[|—–;(,-]?\s*(?:D[01]|IN[IÍ]CIO|FIM)\s*:?\s*\(?\s*(?:de\s+)?\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
+  if((/\b(?:D[01]|IN[IÍ]CIO)\b/i.test(v)&&!ini)||(/\b(?:FIM|FINALIZA[ÇC][AÃ]O|T[ÉE]RMINO)\b/i.test(v)&&!fim)||((ini||dataAvulsa)&&!d)||(fim&&!ate)||(d&&ate&&ate<d))return no('Confira as datas de início e término.')
+  const resto=v.slice(hit.fim+(dataAvulsa&&!ini?dataAvulsa[0].length:0)).replace(/\s*[|—–;(,-]?\s*(?:D[01]|IN[IÍ]CIO|FIM|FINALIZA[ÇC][AÃ]O|T[ÉE]RMINO|FINALIZADO(?:\s+EM)?)\s*:?\s*\(?\s*(?:de\s+)?\d{1,2}\s*[/.-]\s*\d{1,2}(?:\s*[/.-]\s*(?:\d{4}|\d{2}))?\s*\)?/gi,'').replace(/^[\s|—–:;(),-]+|[\s|;(),]+$/g,'').trim()
   if(resto&&!/\d+(?:[.,]\d+)?\s*(?:mg|g|mcg|ui)\b/i.test(resto))return no('Use nome (D1 18/11) ou início e fim, com dose explícita se necessário.')
   const lista=((atual?s.atbs:s.atbsPrev)||[]).filter(a=>a.nome.trim()),matches=lista.filter(a=>mesma(a.nome.split(' — ')[0],hit.nome)&&(atual||!d||a.data===d))
   if(matches.length>1)return no('Mais de um esquema correspondente. Edite no card.')

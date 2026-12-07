@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nomeProfilaxiaAtual, reconcileProblems, type Atb, type DesfechoTipo, type LeitoState } from '@/lib/uti'
 import {encontrarAntibioticosP6,antibioticoNoInicioP6} from '@/lib/antibioticos-alias-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
-import {lerInicioAntibioticoP6} from '@/lib/data-antibiotico-p6'
+import {lerInicioAntibioticoP6,lerFimAntibioticoP6} from '@/lib/data-antibiotico-p6'
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
@@ -272,9 +272,11 @@ function formatAtb(raw:string, data?:string):Atb {
   const intervalo=dose.match(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/i)?.[0]?.toUpperCase()||''
   const marcado=lerInicioAntibioticoP6(text)
   if(marcado.trecho&&!marcado.data)throw Error('Data de início inválida: '+marcado.trecho)
-  const inicio=marcado.data||data||textDate(text)
-  const sufixo=dose.replace(marcado.trecho,'').replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
-  return {nome:sufixo?nomeBase+' — '+sufixo:nomeBase,data:inicio,conc:'',vazao:'',aprazamento:intervalo}
+  const encerramento=lerFimAntibioticoP6(text)
+  if(encerramento.trecho&&!encerramento.data)throw Error('Data de finalização inválida: '+encerramento.trecho)
+  const inicio=marcado.data||(encerramento.trecho?'':data||textDate(text))
+  const sufixo=dose.replace(marcado.trecho,'').replace(encerramento.trecho,'').replace(/\s*\(?\s*(?:in[ií]cio\s*:?\s*)?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*\)?/ig,'').replace(/\b(4\/4|6\/6|8\/8|12\/12|18\/18|24\/24|36\/36|48\/48|72\/72)\s*h\b/ig,'').trim()
+  return {nome:sufixo.replace(/[()\s;]+/g,'')?nomeBase+' — '+sufixo:nomeBase,data:inicio,fim:encerramento.data,conc:'',vazao:'',aprazamento:intervalo}
 }
 function appendText(current:string, value:string, modo:string) {
   if(modo==='acrescentar'&&(current.trim()===value.trim()||current.trim().endsWith('\n\n'+value.trim())))return current.trim()
