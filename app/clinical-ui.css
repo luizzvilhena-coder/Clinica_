@@ -474,3 +474,22 @@
   html body .p6-evolucao-acoes-titulo:has(.p6-evolucao-retornos[data-comparacao="true"])>span{flex-basis:100%;}
  }
 }
+
+/* Um único acesso a prévios, com a mesma escala de Adicionar antibiótico. */
+@layer p6-interface {
+ html body .p6-atb-previos{margin-block:8px;border:1px solid var(--border);border-radius:8px;}
+ html body .p6-atb-previos>summary{display:flex;align-items:center;min-height:44px;padding:10px;cursor:pointer;}
+ html body .p6-clinical-ui .p6-atb-seletor>div:first-child>span,
+ html body .p6-clinical-ui .p6-atb-seletor .p6-atb-previos>summary,
+ html body .p6-medical-dialog[data-opcao-medica] [data-selecao-prescricao="atb"]>summary,
+ html body .p6-clinical-ui .p6-atb-previos-conteudo>button{font-size:calc(var(--p6-ui-body,.75rem) * var(--p6-fator-fonte,1))!important;line-height:1.35!important;}
+ html body .p6-atb-previos-conteudo{padding:8px;}
+}
+
+/* A seleção e o visto mantêm contraste mesmo com o fundo uniforme do editor. */
+@layer p6-interface {
+ html body .p6-clinical-ui .p6-atb-seletor button[aria-pressed="true"],
+ html body .p6-clinical-ui .p6-prescricao-detalhes button[aria-label="Confirmar e fechar edição da medicação"]{
+  color:#172554!important;background:#dbeafe!important;border:1px solid #2563eb!important;opacity:1!important;
+ }
+}
