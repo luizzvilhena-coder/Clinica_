@@ -80,7 +80,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
  })}))
  const pages:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero?:number;rotulo:string};cols:{title:string;lines:L[]}[];top:number;height:number;lineScale:number}[][]=[]
  const headerH=24,blockHeader=43,bottom=18
- const alturaLinha=(linha:L)=>linha.lab?LAB_LINE_HEIGHT:REGULAR_LINE_HEIGHT
+ const alturaLinha=(l:L)=>l.lab?LAB_LINE_HEIGHT:REGULAR_LINE_HEIGHT
  // Laboratório agora tem sua própria altura de linha; caso contrário,
  // as letras e setas de 13,5 px se sobreporiam nas duas passagens.
  const alturaConteudo=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.reduce((s,l)=>s+alturaLinha(l),0)))
@@ -92,12 +92,22 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   if(current.length && (current.length>=2 || used+fullHeight>H-bottom)){
    pages.push(current);current=[];used=headerH
   }
-  const available=H-bottom-used-blockHeader-6
-  const lineScale=Math.min(1,available/conteudo)
-  const height=blockHeader+conteudo*lineScale+6
-  current.push({title:bed.title,perfil:bed.perfil,cols:bed.cols,top:used,height,lineScale})
-  used+=height+6
-  if(lineScale<1){pages.push(current);current=[];used=headerH}
+  // Mantém fonte e entrelinha legíveis. Um leito longo continua em outra folha.
+  let restantes=bed.cols.map(col=>col.lines.slice()),parte=0
+  do{
+   const available=H-bottom-used-blockHeader-6
+   const cols=bed.cols.map((col,i)=>{
+    let altura=0,total=0
+    while(total<restantes[i].length&&altura+alturaLinha(restantes[i][total])<=available){altura+=alturaLinha(restantes[i][total]);total++}
+    const lines=restantes[i].slice(0,total);restantes[i]=restantes[i].slice(total)
+    return {title:col.title,lines}
+   })
+   const altura=Math.max(1,...cols.map(col=>col.lines.reduce((n,l)=>n+alturaLinha(l),0)))
+   const height=blockHeader+altura+6
+   current.push({title:bed.title+(parte?' - CONTINUACAO '+(parte+1):''),perfil:bed.perfil,cols,top:used,height,lineScale:1})
+   used+=height+6;parte++
+   if(restantes.some(lines=>lines.length)){pages.push(current);current=[];used=headerH}
+  }while(restantes.some(lines=>lines.length))
  }
  if(current.length)pages.push(current)
  const enc=new TextEncoder(),chunks:Uint8Array[]=[];let len=0
