@@ -456,3 +456,21 @@
  html body .p6-atb-sem-data{display:flex;align-items:center;gap:8px;}
  html body .p6-prescricao-item>.p6-atb-ajuste-renal{flex:0 0 100%!important;width:100%!important;max-width:100%;margin-top:4px;white-space:normal!important;text-align:left;}
 }
+
+/* No telefone, ler a comparação cobre o texto atual sem desmontá-lo. */
+@layer p6-interface {
+ html body .p6-comparativo-overlay[hidden]{display:none!important;}
+ @media(max-width:767px){
+  html body .p6-comparativo-overlay[data-p6-comparacao-leitura]{padding:0!important;align-items:stretch!important;background:var(--background);}
+  html body .p6-comparativo-overlay[data-p6-comparacao-leitura]>.p6-comparativo-modal{box-sizing:border-box;width:100vw!important;height:100dvh!important;max-height:100dvh!important;max-width:100vw!important;border:0!important;border-radius:0!important;padding:8px;display:flex;flex-direction:column;gap:8px;overflow:hidden;}
+  html body .p6-comparativo-overlay[data-p6-comparacao-leitura] .p6-comparativo-pareado{flex:1;min-height:0;display:flex;flex-direction:column;}
+  html body .p6-comparativo-overlay[data-p6-comparacao-leitura] .p6-comparativo-atual{display:none!important;}
+  html body .p6-comparativo-overlay[data-p6-comparacao-leitura] .p6-texto-comparativo{flex:1;min-height:0;}
+  html body .p6-comparativo-retornar-texto{flex:none;min-height:40px;padding:8px;border:1px solid var(--border);border-radius:6px;text-align:center;}
+  html body .p6-evolucao-retornos{display:flex;align-items:stretch;gap:8px;}
+  html body .p6-evolucao-retornos[data-comparacao="true"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;min-width:0;}
+  html body .p6-evolucao-retornos[data-comparacao="true"]>button{width:100%;white-space:normal;}
+  html body .p6-evolucao-acoes-titulo:has(.p6-evolucao-retornos[data-comparacao="true"]){flex-wrap:wrap;}
+  html body .p6-evolucao-acoes-titulo:has(.p6-evolucao-retornos[data-comparacao="true"])>span{flex-basis:100%;}
+ }
+}

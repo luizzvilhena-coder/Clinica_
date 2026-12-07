@@ -81,7 +81,7 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar}:{s:LeitoState;id
    {opcoes.length>1?<select className="p6-comparativo-autor" aria-label="Selecionar texto comparativo" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{!original&&<option value="">Selecionar evolução</option>}{opcoes.map(e=><option key={e.id} value={e.id}>{rotuloRegistro(e)}</option>)}</select>:<span className="p6-autosave-status" title={original?rotuloRegistro(original):'Texto comparativo'}>{original?rotuloRegistro(original):'Texto comparativo'}</span>}
    <div className="p6-evolucao-controles">
     <AjusteFonteEvolucao chave="texto-comparativo" seletor="[data-p6-fonte-comparativa]" rotulo="Fonte do texto comparativo" compacto/>
-    <button type="button" aria-label="Fechar comparação e voltar ao resumo" onClick={onFechar}>×</button>
+    <button type="button" aria-label="Fechar comparação" onClick={onFechar}>×</button>
    </div>
   </div>
   {original?<textarea aria-label="Texto comparativo salvo, somente leitura" readOnly value={original.texto} data-p6-fonte-comparativa="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed" spellCheck={false}/>:<p className="text-xs text-muted-foreground">Este texto não está mais disponível neste leito.</p>}
