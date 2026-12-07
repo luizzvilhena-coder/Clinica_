@@ -568,7 +568,7 @@ export function Painel({ setor }: { setor: string }) {
     if(document.querySelector('[data-p6-resumo-bundle],[data-p6-foto-sinais-vitais-aberta],.p6-editor-card-resumo,.p6-evolucao-mobile,.p6-exportar-excel-modal,.p6-comparativo-overlay'))return;
     if(document.querySelector('[aria-label="Consulta de ajuste renal do antibiótico"]'))return;
     if(pendenciasAberto){e.preventDefault();e.stopImmediatePropagation();setPendenciasAberto(false);return}
-    if(comparandoAdmissao){e.preventDefault();e.stopImmediatePropagation();setComparacaoAdmissao(null);return}
+    if(comparandoAdmissao){e.preventDefault();e.stopImmediatePropagation();abrirNavegador(true);return}
     if(navegador){e.preventDefault();e.stopImmediatePropagation();fecharNavegador();return}
     if(pesquisaTopicoAberta){e.preventDefault();e.stopImmediatePropagation();fecharPesquisa()}
    };window.addEventListener('keydown',esc,true);return()=>window.removeEventListener('keydown',esc,true)},[navegador,pesquisaTopicoAberta,pendenciasAberto,comparandoAdmissao])
@@ -1151,13 +1151,27 @@ export function Painel({ setor }: { setor: string }) {
   }
   const leitoPendencias=(navegador?leitoSelecionado??leitoAtivo:leitoAtivo??leitoSelecionado)??1
   // A consulta ao resumo suspende as janelas, preservando seus estados React.
-  const origemResumoAnterior=useRef<{setor:string;leito:number|null;ativo:number|null;identidade:string;navegador:boolean;evolucao:boolean;comparacao:typeof comparacaoAdmissao;bundle:number|null;scroll:number;foco:HTMLElement|null;janelas:{el:HTMLElement;display:string;prioridade:string;inert:boolean}[]}|null>(null)
+  const [consultaResumoAtiva,setConsultaResumoAtiva]=useState(false)
+  const origemResumoAnterior=useRef<{comparativoLocal?:string;abrirComparacao?:boolean;consulta:boolean;setor:string;leito:number|null;ativo:number|null;identidade:string;navegador:boolean;evolucao:boolean;comparacao:typeof comparacaoAdmissao;bundle:number|null;scroll:number;foco:HTMLElement|null;janelas:{el:HTMLElement;display:string;prioridade:string;inert:boolean}[]}|null>(null)
   const pilhaOrigemResumo=useRef<NonNullable<typeof origemResumoAnterior.current>[]>([])
   const liberarJanelasResumo=(origem=origemResumoAnterior.current)=>{
     if(!origem)return
     for(const j of origem.janelas)if(j.el.isConnected){j.el.style.setProperty('display',j.display,j.prioridade);j.el.inert=j.inert}
   }
   useEffect(()=>()=>{liberarJanelasResumo();for(const origem of pilhaOrigemResumo.current)liberarJanelasResumo(origem);pilhaOrigemResumo.current=[];origemResumoAnterior.current=null},[setor])
+  const rotuloRetornoResumo=()=>{
+    const origem=origemResumoAnterior.current
+    if(origem?.comparacao||origem?.comparativoLocal||origem?.janelas.some(j=>j.el.matches('.p6-comparativo-overlay')))return 'Retornar à comparação'
+    if(origem?.evolucao)return 'Retornar à evolução'
+    return 'Retornar à anterior'
+  }
+  const retornarAppDaComparacao=()=>{
+    if(!checkpointAntesDeSair(setor,leitoSelecionado??leitoAtivo))return
+    liberarJanelasResumo();for(const origem of pilhaOrigemResumo.current)liberarJanelasResumo(origem)
+    origemResumoAnterior.current=null;pilhaOrigemResumo.current=[]
+    setComparacaoAdmissao(null);setConsultaResumoAtiva(false)
+    if(leitoSelecionado)irParaLeito(leitoSelecionado);else setNavegador(false)
+  }
   const retornarAnteriorResumo=()=>{
     const origem=origemResumoAnterior.current
     if(!origem){fecharNavegador();return}
@@ -1168,18 +1182,21 @@ export function Painel({ setor }: { setor: string }) {
     liberarJanelasResumo();origemResumoAnterior.current=pilhaOrigemResumo.current.pop()||null
     if(!mesmaOrigem){for(const anterior of pilhaOrigemResumo.current)liberarJanelasResumo(anterior);liberarJanelasResumo();pilhaOrigemResumo.current=[];origemResumoAnterior.current=null;fecharNavegador();return}
     setLeitoSelecionado(origem.leito);setLeitoAtivo(origem.ativo);setResumo(dados)
-    setResumoBundleLeito(origem.bundle);setEvolucaoMobile(origem.evolucao);setNavegador(origem.navegador)
-    requestAnimationFrame(()=>{setComparacaoAdmissao(origem.comparacao);window.scrollTo({top:origem.scroll});if(origem.foco?.isConnected)origem.foco.focus({preventScroll:true})})
+    setResumoBundleLeito(origem.bundle);setEvolucaoMobile(origem.evolucao);setNavegador(origem.navegador);setConsultaResumoAtiva(origem.consulta)
+    requestAnimationFrame(()=>{setComparacaoAdmissao(origem.comparacao);window.scrollTo({top:origem.scroll});if(origem.foco?.isConnected)origem.foco.focus({preventScroll:true});if(origem.evolucao&&origem.comparativoLocal)requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('uti:restaurar-comparacao-mobile',{detail:{identidade:origem.identidade,id:origem.comparativoLocal,visivel:origem.abrirComparacao!==false}})))})
   }
   useEffect(()=>{const abrir=()=>abrirNavegador(true);window.addEventListener('uti:consultar-resumo-retorno',abrir);return()=>window.removeEventListener('uti:consultar-resumo-retorno',abrir)})
   const abrirNavegador = (consultar=false) => {
     if(origemResumoAnterior.current&&!consultar){retornarAnteriorResumo();return}
+    if(resumoTelaMobile&&evolucaoMobile&&!checkpointAntesDeSair(setor,leitoSelecionado??leitoAtivo))return
+    window.dispatchEvent(new Event('uti:flush-evolucao-completa'))
     if(origemResumoAnterior.current)pilhaOrigemResumo.current.push(origemResumoAnterior.current)
+    const comparativoLocal=Array.from(document.querySelectorAll<HTMLElement>('.p6-comparativo-overlay[data-p6-comparativo-id]')).find(el=>el.getClientRects().length>0)?.dataset.p6ComparativoId
     const numero=leitoSelecionado??leitoAtivo
     const janelas=Array.from(document.querySelectorAll<HTMLElement>('.p6-medical-overlay,.p6-comparativo-overlay,.p6-evolucao-mobile')).filter(el=>el.getClientRects().length>0).map(el=>({el,display:el.style.getPropertyValue('display'),prioridade:el.style.getPropertyPriority('display'),inert:el.inert}))
-    origemResumoAnterior.current={setor,leito:leitoSelecionado,ativo:leitoAtivo,identidade:identidadeCondutas(numero??0,setor,numero==null?null:dadosLeito(numero)),navegador,evolucao:evolucaoMobile,comparacao:comparacaoAdmissao,bundle:resumoBundleLeito,scroll:window.scrollY,foco:document.activeElement instanceof HTMLElement?document.activeElement:null,janelas}
+    origemResumoAnterior.current={comparativoLocal,abrirComparacao:true,consulta:consultaResumoAtiva,setor,leito:leitoSelecionado,ativo:leitoAtivo,identidade:identidadeCondutas(numero??0,setor,numero==null?null:dadosLeito(numero)),navegador,evolucao:evolucaoMobile,comparacao:comparacaoAdmissao,bundle:resumoBundleLeito,scroll:window.scrollY,foco:document.activeElement instanceof HTMLElement?document.activeElement:null,janelas}
     for(const j of janelas){j.el.style.setProperty('display','none','important');j.el.inert=true}
-    setComparacaoAdmissao(null)
+    setConsultaResumoAtiva(true);setComparacaoAdmissao(null);if(resumoTelaMobile)setEvolucaoMobile(false)
     if(navegador){setResumoBundleLeito(null);return}
     const atual = leitoAtivo ?? leitoSelecionado
     const destino = atual!=null&&leitosNavegacao.includes(atual)?atual:leitosNavegacao[0]
@@ -1189,6 +1206,7 @@ export function Painel({ setor }: { setor: string }) {
     setNavegador(true)
   }
   const fecharNavegador = () => {
+    if(comparandoAdmissao){abrirNavegador(true);return}
     if(origemResumoAnterior.current){retornarAnteriorResumo();return}
     if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
     setResumoBundleLeito(null)
@@ -1814,16 +1832,16 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={resumoBundleLeito!==null&&!resumoTelaMobile?escalaBundle:escalaResumo} onZoom={resumoBundleLeito!==null&&!resumoTelaMobile?setEscalaBundle:setEscalaResumo} padrao={resumoBundleLeito!==null&&!resumoTelaMobile?padraoBundle:padraoResumo} onEditarIdentificacao={!somenteLeitura&&leitoSelecionado&&resumo?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} acoes={bundleDisponivel&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={fecharNavegador} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
             <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+((dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile?'p6-resumo-com-evolucao':'')} data-p6-comparando={comparandoAdmissao} style={comparandoAdmissao?{gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}:undefined}>
             <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
-            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<TextoComparativoP6 s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={()=>setComparacaoAdmissao(null)}/>:<>
+            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<TextoComparativoP6 atalhoResumo={false} s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={()=>abrirNavegador(true)}/>:<>
             {bundleDisponivel&&resumoBundleLeito!==null&&!resumoTelaMobile&&leitoSelecionado!==null?<ResumoBundle escalaReferencia={escala} embutido ocultarNavegacao somenteLeitura={somenteLeitura} s={resumo} leito={leitoSelecionado} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} escalaAtalhos={escala} onLeito={selecionarResumo} onClose={fecharResumoBundle} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>irParaLeito(leitoSelecionado)} onResumo={fecharResumoBundle} onEditar={(topico,alvo)=>{if(somenteLeitura||!resumo||!alvo)return;window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico,alvo,escala:escalaBundle,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/>:<>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {conteudoResumoEstavel}
             </div>
 
-          {!evolucaoMobile&&resumoTelaMobile&&<NavegacaoResumos onRetornar={retornarAnteriorResumo} area="resumo" onResumo={()=>abrirNavegador()} onFecharResumo={resumoTelaMobile?fecharNavegador:undefined} onEvolucaoLarguraTotal={resumoTelaMobile&&leitoSelecionado&&resumo?()=>setEvolucaoMobile(true):undefined} escala={escala} leitos={resumoTelaMobile?LEITOS:leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={bundleDisponivel?abrirResumoBundle:undefined}/>}</>
+          {(!evolucaoMobile||consultaResumoAtiva)&&resumoTelaMobile&&<NavegacaoResumos rotuloRetorno={rotuloRetornoResumo()} onRetornar={retornarAnteriorResumo} area="resumo" onResumo={()=>abrirNavegador()} onFecharResumo={resumoTelaMobile?fecharNavegador:undefined} onEvolucaoLarguraTotal={resumoTelaMobile&&leitoSelecionado&&resumo?()=>{if(consultaResumoAtiva&&origemResumoAnterior.current?.evolucao){origemResumoAnterior.current.abrirComparacao=false;retornarAnteriorResumo()}else setEvolucaoMobile(true)}:undefined} escala={escala} leitos={resumoTelaMobile?LEITOS:leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={bundleDisponivel?abrirResumoBundle:undefined}/>}</>
             }
             </>}
-            {!resumoTelaMobile&&!evolucaoMobile&&<NavegacaoResumos ocultarAcoes={comparandoAdmissao} onRetornar={retornarAnteriorResumo} pareada area={resumoBundleLeito!==null?'bundle':'resumo'} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={()=>{if(leitoSelecionado)irParaLeito(leitoSelecionado);else fecharNavegador()}} onBundle={bundleDisponivel?()=>{setComparacaoAdmissao(null);abrirResumoBundle()}:undefined} onResumo={()=>{setComparacaoAdmissao(null);if(resumoBundleLeito!==null)fecharResumoBundle()}}/>}
+            {!resumoTelaMobile&&!evolucaoMobile&&<NavegacaoResumos comparando={comparandoAdmissao} rotuloRetorno={rotuloRetornoResumo()} onRetornar={retornarAnteriorResumo} pareada area={resumoBundleLeito!==null?'bundle':'resumo'} leitos={leitosNavegacao} leito={leitoSelecionado} setor={setor} onLeito={selecionarResumo} onApp={retornarAppDaComparacao} onBundle={bundleDisponivel?()=>{setComparacaoAdmissao(null);abrirResumoBundle()}:undefined} onResumo={()=>{if(comparandoAdmissao)abrirNavegador(true);else if(resumoBundleLeito!==null)fecharResumoBundle()}}/>}
             </div>
             {evolucaoMobile&&leitoSelecionado&&resumo&&createPortal(<div role="dialog" aria-modal="true" aria-label="Evolução no celular" style={{'--p6-footer-escala-mobile':escala/100,'--p6-footer-altura-mobile':`${54*escala/100}px`,'--p6-evolucao-mobile-fonte':`${Math.max(8,Math.round(14*escala/100))}px`,'--p6-evolucao-mobile-texto-fonte':`${Math.max(6,Math.round(14*escala/100)-2)}px`} as CSSProperties} className="p6-evolucao-mobile fixed inset-0 z-[12060] flex min-h-0 flex-col bg-card text-foreground" onTouchStartCapture={iniciarGestoEvolucao} onTouchEndCapture={finalizarGestoEvolucao} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();window.dispatchEvent(new Event('uti:flush-evolucao-completa'));setEvolucaoMobile(false)}}}>
              <div className="min-h-0 flex-1 overflow-hidden"><EvolucaoCompletaResumo chaveBundle={hoje+':'+plantao.turno} key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} permitirExportar={false} onEditarIdentificacao={!somenteLeitura?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} onVoltar={()=>setEvolucaoMobile(false)}/></div>
@@ -1831,7 +1849,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
              
 
             </div>,document.body)}
-            {(dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo chaveBundle={hoje+':'+plantao.turno} cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} comparandoAdmissao={comparandoAdmissao} onCompararAdmissao={id=>setComparacaoAdmissao({identidade:identidadeAdmissao,id})} onVoltar={()=>{setComparacaoAdmissao(null);setDividirEvolucao(false)}}/></div>}
+            {(dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile&&leitoSelecionado&&resumo&&<div className="p6-resumo-evolucao-coluna min-h-0 overflow-hidden"><EvolucaoCompletaResumo chaveBundle={hoje+':'+plantao.turno} cabecalhoCompartilhado key={identidadeCondutas(leitoSelecionado,setor,resumo)} s={resumo} numero={leitoSelecionado} setor={setor} profissional={profissional} hospital={hospital} somenteLeitura={somenteLeitura} comparandoAdmissao={comparandoAdmissao} onCompararAdmissao={id=>setComparacaoAdmissao({identidade:identidadeAdmissao,id})} onVoltar={()=>{if(comparandoAdmissao)abrirNavegador(true);else setDividirEvolucao(false)}}/></div>}
             </div>
 
 

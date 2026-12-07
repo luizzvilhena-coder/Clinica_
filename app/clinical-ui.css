@@ -472,3 +472,9 @@
  html body .p6-comparacao-coluna-atalhos{flex:none;display:flex;justify-content:flex-end;padding-top:8px;}
  html body .p6-comparacao-coluna-atalhos>button{box-sizing:border-box;min-height:40px;border:1px solid var(--border);border-radius:6px;padding:8px 12px;background:var(--background);color:var(--foreground);font:inherit;}
 }
+
+/* No celular a coluna de leitura também ocupa toda a largura, não só a janela. */
+@layer p6-interface {
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"] .p6-comparativo-pareado{display:flex!important;flex-direction:column!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;min-width:0;}
+ html body .p6-comparativo-overlay[data-p6-comparacao-leitura][data-p6-comparacao-mobile="true"] .p6-comparativo-pareado>.p6-texto-comparativo{box-sizing:border-box;width:100%!important;max-width:100%!important;grid-column:1/-1;flex:1;min-width:0;}
+}
