@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
+const {createLeito,prescricaoVisualAtual,atualizarPrescricaoAutomaticaP6}=load('lib/uti');
+const {salvarAntibioticoAtualP6,removerAntibioticoAtualP6}=load('lib/reincluir-antibioticos-prescricao-p6');
+const fonte='Antibiótico: Tazocin (Início: 01/12/2026)',detalhe={dose:'DOSE FICTICIA',via:'EV',aprazamento:'INTERVALO FICTICIO'};
+const s={...createLeito(),atbSim:true,atbs:[{nome:'Tazocin',data:'2026-12-01'}],atbPrevSim:true,atbsPrev:[{nome:'Azitromicina',data:'',fim:'2026-12-04'}],prescEditados:{[fonte]:'TAZOCIN DOSE FICTICIA'},prescEditadosDetalhes:{[fonte]:detalhe},prescManual:['PARACETAMOL',''],prescricaoHistorico:[{id:'historico-intacto'}]};
+const n=salvarAntibioticoAtualP6(s,0,{nome:'Tazocin',data:'2026-12-02'}),nova='Antibiótico: Tazocin (Início: 02/12/2026)';
+assert.equal(n.atbs.length,1);assert.equal(n.atbs[0].data,'2026-12-02');assert.deepEqual(n.prescEditadosDetalhes[nova],detalhe);assert.equal(n.prescEditados[nova],'TAZOCIN DOSE FICTICIA');assert(!Object.hasOwn(n.prescEditados,fonte));assert.deepEqual(n.atbsPrev,s.atbsPrev);assert.deepEqual(n.prescricaoHistorico,s.prescricaoHistorico);
+const semData=salvarAntibioticoAtualP6(n,0,{nome:'Tazocin',data:''});assert.equal(semData.atbs[0].data,'');assert.deepEqual(semData.prescEditadosDetalhes['Antibiótico: Tazocin'],detalhe);
+const editado=atualizarPrescricaoAutomaticaP6(n,nova,'TAZOCIN OUTRA DOSE FICTICIA');assert.equal(editado.atbs.length,1);assert.equal(prescricaoVisualAtual(editado).filter(i=>/TAZOCIN|PIPERACILINA/i.test(i.texto)).length,1);
+for(const [nome,ordem] of [['Tazocin','PIPERACILINA/TAZOBACTAM DOSE FICTICIA'],['Piperacilina/Tazobactam','TAZOCIN DOSE FICTICIA']]){const a={...createLeito(),atbSim:true,atbs:[{nome,data:''}],prescManual:[ordem,'']};const linhas=prescricaoVisualAtual(a).filter(i=>/TAZOCIN|PIPERACILINA/i.test(i.texto));assert.equal(linhas.length,1);assert.equal(linhas[0].texto,ordem)}
+const renomeado=salvarAntibioticoAtualP6(n,0,{nome:'Meropenem',data:'2026-12-03'});assert.equal(renomeado.atbs[0].nome,'Meropenem');assert.equal(renomeado.atbs[0].data,'2026-12-03');assert.equal(prescricaoVisualAtual(renomeado).filter(i=>/MEROPENEM/.test(i.texto)).length,1);
+const duplicado={...n,atbs:[...n.atbs,{nome:'Meropenem',data:''}]};assert.equal(salvarAntibioticoAtualP6(duplicado,0,{nome:'Meropenem',data:''}),duplicado);
+const removido=removerAntibioticoAtualP6(n,0);assert(!prescricaoVisualAtual(removido).some(i=>/TAZOCIN|PIPERACILINA/i.test(i.texto)));assert.deepEqual(removido.atbsPrev,s.atbsPrev);assert.deepEqual(s.atbs[0],{nome:'Tazocin',data:'2026-12-01'});
+console.log('OK: registro único, alias com dose manual sem item automático duplicado, edição de data preserva prescrição, sem data, renomear, excluir e históricos intactos.');

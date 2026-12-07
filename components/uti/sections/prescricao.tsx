@@ -1,3 +1,4 @@
+import {RegistrosAntibioticosP6} from '../antibioticos-registros-p6'
 import {prepararPhmPrescricaoP6,type PedidoPhmPrescricaoP6} from '@/lib/phm-prescricao-p6'
 import {chavePacientePhm} from '@/lib/phm-pdf'
 import {PhmPrescricaoP6} from '../phm-prescricao-p6'
@@ -13,7 +14,7 @@ import {HistoricoPrescricaoPorDataP6} from '../historico-prescricao-por-data-p6'
 import {ultimaDataAcrescimosP6} from '@/lib/historico-prescricao-p6'
 import {AdicionarAcrescimosDoDiaP6} from '../adicionar-acrescimos-do-dia-p6'
 import {editarAcrescimoP6,removerAcrescimoP6,adicionarAcrescimosNaPrescricaoP6,type AcrescimoPrescricaoP6} from '@/lib/prescricao-acrescimos-p6'
-import {antibioticosAusentesDaPrescricaoP6,reincluirAntibioticosPrescricaoP6,removerAntibioticoAtualP6,editarNomeAntibioticoAtualP6} from '@/lib/reincluir-antibioticos-prescricao-p6'
+import {antibioticosAusentesDaPrescricaoP6,reincluirAntibioticosPrescricaoP6} from '@/lib/reincluir-antibioticos-prescricao-p6'
 import {diaAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomeCadastradoP6,nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
@@ -412,18 +413,6 @@ function DataAntibioticoPrescricaoP6({s,texto,hoje}:{s:LeitoState;texto:string;h
  return <span aria-label={'Início e dia do antibiótico '+reconhecido.nome} className="ml-1 text-[10px] font-semibold text-primary">({dias!==null&&dias>=0?'D'+dias+' · ':''}{atb.data.split('-').reverse().join('/')})</span>
 }
 type PropsBaseP6=Pick<SectionProps,'s'|'set'|'update'|'hoje'|'confirmarSalvamento'>
-// Changing the start date changes the generated prescription source key.
-function alterarDataAtbPrescricaoP6(st:LeitoState,i:number,data:string):LeitoState{
- const a=st.atbs[i];if(!a||a.data===data)return st
- const nome=a.nome.split(' — ')[0].trim()
- const fonte=(d:string)=>'Antibiótico: '+nome+(d?' (Início: '+d.split('-').reverse().join('/')+')':'')
- const antes=fonte(a.data),depois=fonte(data)
- const mover=<T,>(reg:Record<string,T>|undefined)=>{const n={...reg};if(Object.prototype.hasOwnProperty.call(n,antes)){n[depois]=n[antes];delete n[antes]}return n}
- const atbs=st.atbs.map((x,j)=>i===j?{...x,data}:x)
- const indice=st.atbs.slice(0,i).filter(x=>x.nome.trim()).length,rev={...st.p6Integracoes?.atbRevisoes},orig=a.nome+'-'+a.data+'-'+indice,dest=a.nome+'-'+data+'-'+indice
- if(rev[orig]){rev[dest]=rev[orig];delete rev[orig]}
- return {...st,atbs,prescEditados:mover(st.prescEditados),prescEditadosDetalhes:mover(st.prescEditadosDetalhes),prescEditadosMarcadores:mover(st.prescEditadosMarcadores),prescOcultos:(st.prescOcultos||[]).map(v=>v===antes?depois:v),p6Integracoes:{...st.p6Integracoes,atbRevisoes:rev}}
-}
 function SeletorBasePrescricaoP6({s,set,update,hoje,confirmarSalvamento,categoria,onEscolheu}:{categoria:CategoriaPrescricaoP6;onEscolheu?:()=>void}&PropsBaseP6){
  const [novo,setNovo]=useState('')
  const [dataNovo,setDataNovo]=useState(hoje)
@@ -452,7 +441,7 @@ function SeletorBasePrescricaoP6({s,set,update,hoje,confirmarSalvamento,categori
   {sim&&(categoria==='tev'||categoria==='lamg')&&<select aria-label={rotulosBaseP6[categoria]} className="w-full rounded border bg-background px-1 py-1" value={nomeProfilaxiaAtual(categoria==='tev'?s.tevTxt:s.lamgTxt,categoria)} onChange={e=>escolherProfilaxia(e.target.value)}><option value="">SELECIONAR MEDICAÇÃO</option>{(categoria==='tev'?['Enoxaparina','Heparina não fracionada']:['Omeprazol','Pantoprazol','Famotidina']).map(n=><option key={n}>{n}</option>)}</select>}
   {categoria==='atb'&&ausentes.length>0&&<p className="p6-atb-aviso text-muted-foreground">Há antibióticos fora da prescrição. Abra Editar para incluí-los.</p>}
   {categoria==='atb'&&sim&&<><details className="p6-atb-adicionar"><summary>+ Adicionar antibiótico</summary><div className="p6-atb-formulario"><div className="min-w-0 flex-1"><AutoCompleteInput confirmarAoPausar={false} value={novo} onChange={setNovo} options={catalogoAtb} placeholder="Selecionar antimicrobiano" ariaLabel="Selecionar antimicrobiano"/></div><label className="flex min-w-0 flex-col text-[10px]">Data de início / D1<input aria-label="Data de início do novo antibiótico" type="date" disabled={semDataNovo} value={semDataNovo?'':dataNovo} onChange={e=>setDataNovo(e.target.value)} className="min-w-0 rounded border bg-background px-1 py-1"/></label><label className="flex items-center gap-1"><input type="checkbox" checked={semDataNovo} onChange={e=>setSemDataNovo(e.target.checked)}/>Salvar sem data de início</label><button type="button" aria-label="Adicionar antibiótico selecionado" disabled={!nomeNovo} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>{if(!nomeNovo)return;update(st=>reincluirAntibioticosPrescricaoP6({...st,atbSim:true,confirmacoes:{...st.confirmacoes,atb:true},atbs:st.atbs.some(a=>nomeAntibioticoCardP6(a.nome)===nomeNovo)?st.atbs:[...st.atbs.filter(a=>a.nome.trim()),{...emptyAtb(),nome:nomeNovo,data:semDataNovo?'':dataNovo}]},[nomeNovo]));setNovo('');setDataNovo(hoje);setSemDataNovo(false)}}>Adicionar</button></div></details>
-   <div aria-label="Datas e dias dos antibióticos atuais">{s.atbs.map((a,i)=>a.nome&&<details key={i} className="p6-atb-item-compacto"><summary aria-label={'Editar antibiótico '+a.nome}><span className="p6-atb-identidade"><strong>{a.nome}</strong><span>{a.data?'Início '+a.data.split('-').reverse().join('/'):'Sem data de início'}</span></span><span className="p6-atb-editar-rotulo">Editar</span></summary><div className="p6-atb-formulario"><input key={a.nome} aria-label={'Nome do antibiótico atual '+(i+1)} className="min-w-0 flex-1 rounded border bg-background px-2 py-1" defaultValue={a.nome} onBlur={e=>{const nome=e.target.value;update(st=>st.atbs[i]?.nome===a.nome?editarNomeAntibioticoAtualP6(st,i,nome):st)}}/>{a.data&&diaAntibioticoP6(a.data,hoje)!==null&&<b>D{diaAntibioticoP6(a.data,hoje)}</b>}<input aria-label={'Data de início de '+a.nome} type="date" className="min-w-0 rounded border bg-background" value={a.data} onChange={e=>{const data=e.target.value;update(st=>alterarDataAtbPrescricaoP6(st,i,data))}}/><div className="p6-atb-acoes"><button type="button" aria-label={'Incluir antibiótico '+a.nome+' na prescrição'} disabled={!ausentes.some(x=>x.nome===nomeAntibioticoCardP6(a.nome))} className="rounded border px-2 py-1 disabled:opacity-40" onClick={()=>update(st=>reincluirAntibioticosPrescricaoP6(st,[a.nome]))}>{ausentes.some(x=>x.nome===nomeAntibioticoCardP6(a.nome))?'Incluir na prescrição':'Na prescrição'}</button><button type="button" aria-label={'Excluir antibiótico '+a.nome} className="rounded border px-2 py-1 text-destructive" onClick={()=>{if(!window.confirm('Excluir '+a.nome+' dos antibióticos atuais e da prescrição atual?'))return;update(st=>st.atbs[i]?.nome===a.nome&&st.atbs[i]?.data===a.data?removerAntibioticoAtualP6(st,i):st)}}>Excluir</button></div></div></details>)}</div></>}{categoria==='atb'&&<details><summary className="cursor-pointer">Antibióticos prévios</summary><ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} part="atb-previo" prescricao/></details>}
+   <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} mostrarVazios={false}/></>}{categoria==='atb'&&<details><summary className="cursor-pointer">Antibióticos prévios</summary><ProfilaxiasAtb s={s} set={set} update={update} hoje={hoje} confirmarSalvamento={confirmarSalvamento} part="atb-previo" prescricao/></details>}
   {!sim&&confirmado&&<p className="normal-case text-muted-foreground">A seleção clínica não exclui ordens manuais já existentes; confira a lista.</p>}
  </div>
 }

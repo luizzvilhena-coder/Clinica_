@@ -990,11 +990,8 @@ export function prescricaoAuto(s: LeitoState): string[] {
     for (const atb of s.atbs) {
       if (atb.nome) {
         const nomeAtb=atb.nome.split(' — ')[0].trim()
-        const normalizeAtb=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR')
-        const prescrito=(s.prescManual||[]).some(ordem=>{
-          const limpa=normalizeAtb(ordem).trim().replace(/^(?:(?:\d+[.)-]|[-•])\s*)+/,'')
-          return limpa.startsWith(normalizeAtb(nomeAtb))&&(!limpa[normalizeAtb(nomeAtb).length]||/[^A-Z]/.test(limpa[normalizeAtb(nomeAtb).length]))
-        })
+        const chaveAtb=chaveMedicamentoPrescricao(nomeAtb)
+        const prescrito=Boolean(chaveAtb)&&(s.prescManual||[]).some(ordem=>chaveMedicamentoPrescricao(ordem)===chaveAtb)
         if(prescrito)continue
         const data = atb.data ? ` (Início: ${atb.data.split('-').reverse().join('/')})` : ''
         // O tópico de ATB guarda nome e datas. Dose, via e intervalo são

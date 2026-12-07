@@ -1,7 +1,5 @@
+import {RegistrosAntibioticosP6} from '../antibioticos-registros-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
-import {diaAntibioticoP6,doseAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
-import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
-import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {DietaHidratacao} from '../dieta-hidratacao'
 import {ConsultarAjustesVm} from '../revisao-ventilatoria'
@@ -20,7 +18,6 @@ import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState } from 'react'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X } from 'lucide-react'
-import { MEDICATION_DOSES } from '@/lib/medication-options'
 import {
   ANTIBIOTICOS,
   PROFILAXIAS,
@@ -30,7 +27,6 @@ import {
   SEDATIVOS,
   atbsFinalizando,
   diffDays,
-  calcTfg,
   nomeProfilaxiaAtual,
   atualizarLamgPrescricao,
   prescricaoVisualAtual,
@@ -124,56 +120,6 @@ const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
  'Tigeciclina':{tipo:'sem',hd:'Em geral não requer ajuste em HD.'},
 }
 const RENAL_FONTE = 'https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
-
-function AtbList({
-  s,
-  titulo,
-  atbs,
-  peso,
-  hoje,
-  clearance,
-  comFim,
-  onChange,
-}: {
-  s: LeitoState
-  titulo: string
-  atbs: Atb[]
-  peso: string
-  hoje: string
-  clearance: number | null
-  comFim?: boolean
-  onChange: (index: number, patch: Partial<Atb>) => void
-}) {
-  const {aliases}=useDicionarioClinicoP6()
-  const catalogoAtb=[...new Set([...ANTIBIOTICOS,...nomesCadastradosP6('ANTIBIOTICOS',aliases)])]
-  return (
-    <>
-      {atbs.map((atb, j) => {
-        const setAtb = (patch: Partial<Atb>) => onChange(j, patch)
-        const dias = !comFim && atb.data ? diaAntibioticoP6(atb.data, hoje) : null
-        const dose = !comFim ? doseAntibioticoP6(s,atb) : {dose:'',aprazamento:''}
-        const nomeBase=nomeAntibioticoCardP6(atb.nome)
-        const apresentacaoAtual=atb.nome.split(' — ').slice(1).join(' — ')
-        const opcoes=MEDICATION_DOSES[ANTIBIOTICOS.find(x=>x.toLocaleUpperCase('pt-BR')===nomeBase.toLocaleUpperCase('pt-BR'))||'']||[]
-        const nomeNormalizado = nomeBase.toLocaleLowerCase('pt-BR')
-        const renal = Object.entries(RENAL_ATB).find(([nome])=>nome.toLocaleLowerCase('pt-BR')===nomeNormalizado)?.[1]
-        return (
-          <details key={j} className="p6-atb-item-compacto">
-            <summary className="p6-atb-resumo" aria-label={'Editar antibiótico '+nomeBase}><span className="p6-atb-identidade"><strong>{nomeBase||'Novo antibiótico'}</strong><span>{comFim&&atb.fim?'Finalização '+atb.fim.split('-').reverse().join('/'):atb.data?'Início '+atb.data.split('-').reverse().join('/'):'Sem data'}</span></span><span className="p6-atb-editar-rotulo">Editar</span></summary><div className="p6-atb-formulario">
-            {!comFim&&dose.dose&&<p aria-label={'Dose de '+nomeBase} className="text-xs font-semibold">{dose.dose}{dose.aprazamento?' · '+dose.aprazamento:''}</p>}
-            <div className={'grid gap-2 [&>*]:min-w-0 '+(comFim?'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,.55fr)_minmax(7rem,.55fr)]':'grid-cols-[minmax(0,1fr)_minmax(8rem,.55fr)]')}>
-              <Field label="Nome"><AutoCompleteInput ariaLabel={`Nome do antibiótico ${j + 1}`} value={nomeBase} onChange={(nome) => setAtb({ nome: apresentacaoAtual ? nome + " — " + apresentacaoAtual : nome })} options={catalogoAtb} placeholder="Ex: Meropenem" /></Field>
-              <Field label="Data de início"><TextInput type="date" value={atb.data} onChange={(data) => setAtb({ data })} /><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>setAtb({data:''})}>Salvar sem data de início</button></Field>
-              {comFim&&<Field label="Data de finalização"><TextInput aria-label={'Data de finalização do antibiótico prévio '+(j+1)} type="date" value={atb.fim ?? ''} onChange={(fim) => setAtb({ fim })} /></Field>}
-            </div>
-
-            </div>
-          </details>
-        )
-      })}
-    </>
-  )
-}
 
 export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false, pediatria = false, bundleAtivo = false, etapaDieta }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean;pediatria?:boolean;bundleAtivo?:boolean;etapaDieta?:'dieta'|'hidratacao'}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
@@ -367,7 +313,6 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
    catch{setAvisoPrevios('Falha ao confirmar o salvamento. Os ajustes foram mantidos.')}
    finally{setSalvandoPrevios(false)}
   }
-  const clearance = calcTfg(s)
   const finalizando = atbsFinalizando(s, hoje)
   const [selecionandoAtb, setSelecionandoAtb] = useState(false)
   const [atbsSelecionados, setAtbsSelecionados] = useState<number[]>([])
@@ -391,7 +336,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
       </>}
       {(part!=='profilaxias')&&<div className="space-y-1">
         {(part==='tudo'||part==='atb-atual'||part==='atb')&&<details open={prescricao||undefined} onToggle={e=>{const atual=e.currentTarget;if(!prescricao&&atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border border-sky-200 bg-sky-50 p-2 dark:border-sky-900 dark:bg-sky-950/25">
-          <summary onClick={e=>{if(prescricao)return;const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200"><Bug aria-hidden="true" className="p6-subtopico-icone"/>Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome).map(a=>[nomeAntibioticoCardP6(a.nome),a.data?new Date(a.data+'T12:00:00').toLocaleDateString('pt-BR'):''].filter(Boolean).join(' · ')).join(' · ')||'sem registro':'não'}</summary>
+          <summary onClick={e=>{if(prescricao)return;const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-emerald-900 dark:text-emerald-200"><Bug aria-hidden="true" className="p6-subtopico-icone"/>Antibióticos atuais · {s.atbSim?s.atbs.filter(a=>a.nome.trim()).length:'não'}</summary>
           <div className="mt-2">{selecionandoAtb&&<div className="mb-2 space-y-2 rounded border border-border p-2">
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">Marque apenas os antibióticos que deseja encerrar. Os outros permanecerão atuais.</p>
@@ -404,15 +349,15 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
           </div>}<YesNo label="Antibióticos atuais" semResposta={!s.atbSim&&!s.confirmacoes?.atb} onClear={()=>set({atbSim:false,confirmacoes:{...s.confirmacoes,atb:false}})} pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)} actions={<>{s.atbSim&&<QuantidadeAtb titulo="antibióticos atuais" atbs={s.atbs} onChange={atbs=>set({atbs})}/>}<button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="flex h-9 items-center gap-1 rounded border border-primary px-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}><RefreshCcw size={14} aria-hidden="true"/> Exportar para prévios</button></>}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>nomeAntibioticoCardP6(a.nome)).join(', ')}</Alert>}
             </YesNo>
-            {s.atbSim && <AtbList s={s} titulo="Antibióticos atuais" atbs={s.atbs} clearance={clearance} peso={s.peso} hoje={hoje} onChange={(index, patch)=>update(prev=>({...prev, atbs:prev.atbs.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
+            {s.atbSim && <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento}/>}
           </div>
         </details>}
         {!prescricao&&!bundleAtivo&&(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary><Clock aria-hidden="true" className="p6-subtopico-icone"/>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="atb" /></details>}
         {(part==='tudo'||part==='atb-previo'||part==='atb')&&<details onToggle={e=>{const atual=e.currentTarget;if(atual.open)atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="rounded-lg border border-sky-200 bg-sky-50 p-2 dark:border-sky-900 dark:bg-sky-950/25">
-          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200"><span className="p6-subtopico-icone" aria-hidden="true"><Skull size={14}/><X size={8} className="absolute -bottom-0.5 -right-0.5 rounded bg-background"/></span>Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome).map(a=>nomeAntibioticoCardP6(a.nome)).join(' · ')||'sem registro':'não'}</summary>
+          <summary onClick={e=>{const atual=e.currentTarget.parentElement as HTMLDetailsElement;atual.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]').forEach(outro=>{if(outro!==atual)outro.open=false})}} className="cursor-pointer text-base leading-7 font-extrabold text-amber-900 dark:text-amber-200"><span className="p6-subtopico-icone" aria-hidden="true"><Skull size={14}/><X size={8} className="absolute -bottom-0.5 -right-0.5 rounded bg-background"/></span>Antibióticos prévios · {s.atbPrevSim?s.atbsPrev.filter(a=>a.nome.trim()).length:'não'}</summary>
           <div className="mt-2"><YesNo label="Antibióticos prévios" semResposta={!s.atbPrevSim&&!s.confirmacoes?.atbPrev} onClear={()=>set({atbPrevSim:false,confirmacoes:{...s.confirmacoes,atbPrev:false}})} pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             </YesNo>
-            {s.atbPrevSim && <AtbList s={s} titulo="Antibióticos prévios" atbs={s.atbsPrev} clearance={clearance} peso={s.peso} hoje={hoje} comFim onChange={(index, patch)=>update(prev=>({...prev, atbsPrev:prev.atbsPrev.map((item,i)=>i===index?{...item,...patch}:item)}))}/>}
+            {s.atbPrevSim && <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} previos/>}
             <div className="mt-2 flex justify-end"><button type="button" className="rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando...':'Salvar ajustes dos ATBs prévios'}</button></div>{avisoPrevios&&<p role="status" className="mt-2 text-xs">{avisoPrevios}</p>}
           </div>
         </details>}

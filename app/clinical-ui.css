@@ -436,3 +436,20 @@
   html body .p6-medical-dialog .p6-evolucao-selecao>button{white-space:normal!important;min-width:0;line-height:1.25!important;}
  }
 }
+
+/* Cards de ATBs com área de leitura e toque maior em todos os editores. */
+@layer p6-interface {
+ html body :is(.p6-atb-item-compacto,.p6-atb-adicionar){margin-block:14px!important;border-width:1px!important;border-radius:10px!important;}
+ html body :is(.p6-atb-item-compacto,.p6-atb-adicionar)>summary{min-height:64px!important;padding:16px!important;gap:14px!important;}
+ html body .p6-clinical-ui :is(.p6-atb-item-compacto,.p6-atb-adicionar)>summary{font-size:18px!important;}
+ html body .p6-atb-identidade{gap:6px 14px!important;}
+ html body .p6-clinical-ui .p6-atb-item-compacto>summary>.p6-atb-identidade>strong{font-size:18px!important;line-height:1.4!important;}
+ html body .p6-clinical-ui .p6-atb-item-compacto>summary>.p6-atb-identidade>span,html body .p6-clinical-ui .p6-atb-item-compacto>summary>.p6-atb-editar-rotulo{font-size:15px!important;line-height:1.4!important;}
+ html body .p6-atb-formulario{gap:14px!important;padding:16px!important;font-size:16px!important;}
+ html body .p6-clinical-ui .p6-atb-formulario>label:not(.p6-atb-sem-data){display:flex;flex-direction:column;gap:6px;font-size:16px!important;}
+ html body .p6-clinical-ui .p6-atb-formulario input:not([type="checkbox"]){box-sizing:border-box;width:100%;min-width:0;min-height:44px!important;padding:10px!important;border:1px solid var(--border);border-radius:6px;background:var(--background);font-size:16px!important;}
+ html body .p6-clinical-ui .p6-atb-formulario>.p6-atb-sem-data{font-size:16px!important;display:flex;align-items:center;gap:8px;}
+ html body .p6-atb-formulario button{min-height:44px!important;}
+ html body .p6-clinical-ui .p6-atb-formulario .p6-atb-acoes>button{font-size:16px!important;padding:10px!important;}
+ html body .p6-atb-aviso{font-size:14px!important;line-height:1.4!important;}
+}

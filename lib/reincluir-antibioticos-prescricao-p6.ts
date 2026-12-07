@@ -52,3 +52,23 @@ export function editarNomeAntibioticoAtualP6(s:LeitoState,index:number,nome:stri
  const prescManual=s.prescManual.map((v,i)=>{if(nomeDaOrdem(v)!==antes)return v;if(mesmoFarmaco){const prefixo=/^\s*ANTIBI[ÓO]TICOS?\s*:\s*/i.exec(v)?.[0]||'',corpo=v.slice(prefixo.length),hit=antibioticoNoInicioP6(corpo);return hit?prefixo+novo.toLocaleUpperCase('pt-BR')+corpo.slice(hit.fim):v}delete detalhes[String(i)];delete marcadores[String(i)];return novo.toLocaleUpperCase('pt-BR')})
  return {...s,atbs:s.atbs.map((a,i)=>i===index?{...a,nome:novo}:a),prescManual,prescManualDetalhes:detalhes,prescManualMarcadores:marcadores,prescEditados:mover(s.prescEditados,mesmoFarmaco),prescEditadosDetalhes:mover(s.prescEditadosDetalhes,mesmoFarmaco),prescEditadosMarcadores:mover(s.prescEditadosMarcadores,mesmoFarmaco),prescOcultos:(s.prescOcultos||[]).map(x=>nomeDaOrdem(x)===antes?fonte:x),prescEscolhas:s.prescEscolhas}
 }
+
+// Changing the start date changes the generated prescription source key.
+export function alterarDataAtbPrescricaoP6(st:LeitoState,i:number,data:string):LeitoState{
+ const a=st.atbs[i];if(!a||a.data===data)return st
+ const nome=a.nome.split(' — ')[0].trim()
+ const fonte=(d:string)=>'Antibiótico: '+nome+(d?' (Início: '+d.split('-').reverse().join('/')+')':'')
+ const antes=fonte(a.data),depois=fonte(data)
+ const mover=<T,>(reg:Record<string,T>|undefined)=>{const n={...reg};if(Object.prototype.hasOwnProperty.call(n,antes)){n[depois]=n[antes];delete n[antes]}return n}
+ const atbs=st.atbs.map((x,j)=>i===j?{...x,data}:x)
+ const indice=st.atbs.slice(0,i).filter(x=>x.nome.trim()).length,rev={...st.p6Integracoes?.atbRevisoes},orig=a.nome+'-'+a.data+'-'+indice,dest=a.nome+'-'+data+'-'+indice
+ if(rev[orig]){rev[dest]=rev[orig];delete rev[orig]}
+ return {...st,atbs,prescEditados:mover(st.prescEditados),prescEditadosDetalhes:mover(st.prescEditadosDetalhes),prescEditadosMarcadores:mover(st.prescEditadosMarcadores),prescOcultos:(st.prescOcultos||[]).map(v=>v===antes?depois:v),p6Integracoes:{...st.p6Integracoes,atbRevisoes:rev}}
+}
+
+export function salvarAntibioticoAtualP6(s:LeitoState,index:number,patch:{nome:string;data:string}):LeitoState{
+ const atual=s.atbs[index];if(!atual||!patch.nome.trim())return s
+ const next=editarNomeAntibioticoAtualP6(s,index,patch.nome)
+ if(next.atbs[index]?.nome!==patch.nome.trim())return s
+ return alterarDataAtbPrescricaoP6(next,index,patch.data)
+}
