@@ -241,7 +241,6 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
   const fonteRef=useRef<PDFFont|null>(null)
   const modeloRef=useRef<PDFDocument|null>(null)
   const [campoAtivo,setCampoAtivo]=useState('')
-  const [rascunhoLinhas,setRascunhoLinhas]=useState<Record<string,string>>({})
   const [campos, setCampos] = useState<Campo[]>([])
   const [mensagem, setMensagem] = useState('')
   const [gerando, setGerando] = useState(false)
@@ -314,16 +313,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     if(modelo==='sumarioAlta'&&pdf&&fonte)try{plano=planejarSumarioP6(pdf,fonte,valorSecao)}catch(erro){erros.push(erro instanceof Error?erro.message:'Revise o texto do sumário.')}
     return {...plano,erros}
   },[modelo,campos,valoresAssinatura])
-  const valorNoDocumento=(nome:string)=>rascunhoLinhas[nome]??distribuicao.linhas[nome]??valorCampo(nome)
-  const alterarNoDocumento=(nome:string,valor:string)=>{
-    const secao=modelo==='sumarioAlta'?SECOES_SUMARIO.find(s=>s.campos.includes(nome)):undefined
-    if(secao){
-      const linhas=secao.campos.map(chave=>valorNoDocumento(chave))
-      linhas[secao.campos.indexOf(nome)]=valor
-      setRascunhoLinhas(antes=>({...antes,...Object.fromEntries(secao.campos.map((chave,i)=>[chave,linhas[i]]))}))
-      onChange('secao:'+secao.chave,linhas.join('\n'))
-    }else alterarCampo(nome,valor)
-  }
+  const valorNoDocumento=(nome:string)=>valorCampo(nome)
   const medirTexto=(texto:string)=>{try{return fonteRef.current?.widthOfTextAtSize(texto.replace(/\n/g,' '),1)||0}catch{return texto.length*0.55}}
   const escalaDocumento=larguraDisponivel*zoom/100/layout.largura
   const faltantes:string[]=[]
@@ -425,7 +415,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     <p className="mt-1 text-sm text-muted-foreground">Nome, datas e demais dados disponíveis do leito aparecem automaticamente. Você pode editar os campos antes de gerar o PDF. Preencha nos campos acima ou diretamente no documento. As duas áreas ficam sincronizadas; use o zoom para ampliar. O modelo de controlados mantém as seis vias.</p>
     <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
     <details open className="p6-documento-modo"><summary>Preencher por campos</summary><div className="flex min-w-0 flex-col gap-2">
-    {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={indice === 0} className="min-w-0 w-full rounded-md border bg-background p-2">
+    {Object.entries(grupos).map(([grupo, itens], indice) => <details key={grupo} open={modelo==='sumarioAlta'||indice===0} className="min-w-0 w-full rounded-md border bg-background p-2">
       <summary className="cursor-pointer text-sm font-semibold">{grupo} · {itens.length} campos</summary>
       {((modelo==='controlados'&&grupo.startsWith('Via '))||(modelo==='sumarioAlta'&&grupo==='Identificação e datas'))&&<label className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Selecionar paciente do leito<select className="min-w-0 rounded border bg-background px-2 py-1" value={leitoSelecionado(modelo==='controlados'?Number(grupo.slice(4)):1)||''} onChange={e=>selecionarPaciente(modelo==='controlados'?Number(grupo.slice(4)):1,Number(e.target.value))}><option value="" disabled>Selecione o leito</option>{pacientesDocumentos.map(pac=><option key={pac.leito} value={pac.leito}>Leito {pac.leito} — {pac.nome}</option>)}</select></label>}
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -433,7 +423,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
           const secao = modelo === 'sumarioAlta' ? SECOES_SUMARIO.find(item=>item.campos.includes(campo.nome)) : undefined
           if (secao && campo.nome !== secao.campos[0]) return null
           if (secao) return <label key={secao.chave} className="text-sm font-semibold sm:col-span-2">{secao.titulo}
-            <textarea className="mt-1 w-full resize-y rounded-md border bg-background px-2 py-2 text-base" rows={Math.min(7,Math.max(3,secao.campos.length))} value={valorSecao(secao)} onChange={e=>{setRascunhoLinhas({});onChange('secao:'+secao.chave,e.target.value)}} placeholder="Escreva livremente; o PDF distribui o texto nas linhas desta seção." />
+            <textarea className="mt-1 w-full resize-y rounded-md border bg-background px-2 py-2 text-base" rows={Math.min(7,Math.max(3,secao.campos.length))} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} placeholder="Escreva livremente; o PDF distribui o texto nas linhas desta seção." />
           </label>
           if (campo.tipo === 'marcacao') return <label key={campo.nome} className="flex items-center gap-2 rounded border px-2 py-2 text-sm">
             <input type="checkbox" checked={valorCampo(campo.nome) === 'sim'} onChange={e => alterarCampo(campo.nome, e.target.checked ? 'sim' : '')} />{tituloCampo(campo.nome, modelo)}
@@ -463,13 +453,21 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     <details className="p6-documento-modo"><summary>Preencher na imagem</summary><section className="min-w-0 space-y-2" aria-label="Documento original editável">
       <div className="flex flex-wrap items-center gap-2"><b className="text-sm">Documento original — clique nos campos para editar</b><div className="ml-auto"><ControleZoom valor={zoom} onChange={setZoom} padrao={100} rotulo="Zoom do documento"/></div></div>
       {(layout.paginas||1)>1&&<div className="flex gap-2" aria-label="Páginas do formulário">{Array.from({length:layout.paginas||1},(_,i)=><button key={i} type="button" className={'rounded-md border px-3 py-1.5 text-sm '+(pagina===i?'bg-primary text-primary-foreground':'')} onClick={()=>setPagina(i)}>Página {i+1}</button>)}</div>}
-      {distribuicao.continuacoes.map(({secao})=><p key={secao.chave} role="status" className="text-sm">{secao.titulo}: o texto integral seguirá em continuação no PDF. Edite em Preencher por campos.</p>)}
+      {distribuicao.continuacoes.map(({secao})=><p key={secao.chave} role="status" className="text-sm">{secao.titulo}: o texto integral seguirá em continuação no PDF. Você pode continuar editando normalmente.</p>)}
       {distribuicao.erros.map(erro=><p key={erro} role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-xs text-amber-900">{erro} O texto completo permanece nos campos ao lado.</p>)}
       <div ref={previewRef} className="max-h-[80vh] overflow-auto rounded border bg-muted p-2">
         <div className="p6-formulario-documento relative shrink-0 bg-white text-black shadow" style={{width:layout.largura*escalaDocumento,height:layout.altura*escalaDocumento}}>
           <img src={'/formularios/'+modelo+'-original'+(pagina?'-'+(pagina+1):'')+'.png'} alt={config.titulo+' — modelo original'} draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none"/>
           {!oficial&&hospitalEscolhido?.cnes==='2337339'&&cabecalhos.map((c,i)=><div key={'hospital-overlay-'+i} aria-hidden="true" className="pointer-events-none absolute flex items-center overflow-hidden bg-white text-black" style={{left:c.x*escalaDocumento,top:c.y*escalaDocumento,width:c.w*escalaDocumento,height:c.h*escalaDocumento,fontFamily:modelo==='controlados'?'Times New Roman':'Arial',fontWeight:modelo==='controlados'?400:700,fontSize:Math.min(c.size,(c.w-2)/Math.max(1,nomeCabecalho.length*.56))*escalaDocumento,lineHeight:1,justifyContent:modelo==='controlados'?'center':'flex-start',whiteSpace:'nowrap'}}>{nomeCabecalho}</div>)}
           {campos.length>0&&layout.campos.filter(campo=>(campo.pagina||0)===pagina).map((campo,i)=>{
+            const secao=modelo==='sumarioAlta'?SECOES_SUMARIO.find(s=>s.campos.includes(campo.nome)):undefined
+            if(secao){
+              if(campo.nome!==secao.campos[0])return null
+              const caixas=layout.campos.filter(c=>secao.campos.includes(c.nome)),x=Math.min(...caixas.map(c=>c.x)),y=Math.min(...caixas.map(c=>c.y)),w=Math.max(...caixas.map(c=>c.x+c.w))-x,h=Math.max(...caixas.map(c=>c.y+c.h))-y
+              const entrelinha=caixas.length>1?caixas[1].y-caixas[0].y:17.64
+              const inicio=y+(campo.x>x+1?entrelinha:0),altura=h-(inicio-y)
+              return <textarea key={secao.chave} aria-label={secao.titulo+' — texto contínuo'} value={valorSecao(secao)} onChange={e=>onChange('secao:'+secao.chave,e.target.value)} className="rounded-none border border-sky-300/50 bg-transparent text-black focus:bg-sky-100/20 focus:outline-sky-600" style={{position:'absolute',left:x*escalaDocumento,top:inicio*escalaDocumento,width:w*escalaDocumento,height:altura*escalaDocumento,resize:'none',boxSizing:'border-box',overflow:'auto'}} ref={el=>{if(el){el.style.setProperty('font-size',12.5*escalaDocumento+'px','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('line-height',entrelinha*escalaDocumento+'px','important');el.style.setProperty('padding','0 2px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('height',altura*escalaDocumento+'px','important')}}}/>
+            }
             const base=modelo==='sumarioAlta'?12.5:modelo==='controlados'?11.5:11
             const texto=valorNoDocumento(campo.nome)
             const larguraTexto=medirTexto(texto)
@@ -479,7 +477,7 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
             const estilo={position:'absolute' as const,left:campo.x*escalaDocumento,top:campo.y*escalaDocumento,width:campo.w*escalaDocumento,height:campo.h*escalaDocumento,boxSizing:'border-box' as const}
             const rotulo=tituloCampo(campo.nome,modelo)+' — campo '+(i+1)
             const ControleTexto = campo.multilinha ? 'textarea' : 'input'
-            return campo.tipo==='marcacao'?<input key={i} type="checkbox" aria-label={rotulo} title={rotulo} style={estilo} className="m-0 cursor-pointer accent-sky-600" checked={texto==='sim'} onChange={e=>alterarCampo(campo.nome,e.target.checked?'sim':'')} ref={el=>{if(el){el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('padding','0','important')}}}/>:<ControleTexto key={i} aria-label={rotulo} title={rotulo} list={campoMedicamento(campo.nome)?'p6-medicamentos-'+modelo:undefined} maxLength={campo.comb} style={{...estilo,resize:'none',...(campo.comb?{letterSpacing:(campo.w/campo.comb-tamanho/escalaDocumento*0.556)*escalaDocumento}:{} )}} className={'m-0 rounded-none border font-sans text-black outline-none focus:z-10 focus:bg-sky-100 '+(campoAtivo===campo.nome?'border-sky-700 bg-sky-100/80':'border-sky-300/50 bg-sky-100/20')} readOnly={distribuicao.continuacoes.some(({secao})=>secao.campos.includes(campo.nome))} value={texto} onBlur={()=>setRascunhoLinhas({})} onFocus={()=>setCampoAtivo(campo.nome)} onBlur={()=>setCampoAtivo('')} onChange={e=>alterarNoDocumento(campo.nome,e.target.value)} ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el){/* Preserva a geometria do PDF diante dos estilos globais do prontuário. */el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('max-height','none','important');el.style.setProperty('border-radius','0','important');el.style.setProperty('background',campoAtivo===campo.nome?'rgba(224,242,254,.8)':'rgba(224,242,254,.2)','important');el.style.setProperty('border','1px solid '+(campoAtivo===campo.nome?'rgb(3,105,161)':'rgba(125,211,252,.5)'),'important');el.style.setProperty('color','#000','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('font-size',tamanho+'px','important');el.style.setProperty('line-height',campo.multilinha?'1.2':'1','important');el.style.setProperty('padding','0 '+(campo.comb?Math.max(0,(campo.w/campo.comb-tamanho/escalaDocumento*0.556)/2):2)*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important')}}}/>
+            return campo.tipo==='marcacao'?<input key={i} type="checkbox" aria-label={rotulo} title={rotulo} style={estilo} className="m-0 cursor-pointer accent-sky-600" checked={texto==='sim'} onChange={e=>alterarCampo(campo.nome,e.target.checked?'sim':'')} ref={el=>{if(el){el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important');el.style.setProperty('padding','0','important')}}}/>:<ControleTexto key={i} aria-label={rotulo} title={rotulo} list={campoMedicamento(campo.nome)?'p6-medicamentos-'+modelo:undefined} maxLength={campo.comb} style={{...estilo,resize:'none',...(campo.comb?{letterSpacing:(campo.w/campo.comb-tamanho/escalaDocumento*0.556)*escalaDocumento}:{} )}} className={'m-0 rounded-none border font-sans text-black outline-none focus:z-10 focus:bg-sky-100 '+(campoAtivo===campo.nome?'border-sky-700 bg-sky-100/80':'border-sky-300/50 bg-sky-100/20')} value={texto} onFocus={()=>setCampoAtivo(campo.nome)} onBlur={()=>setCampoAtivo('')} onChange={e=>alterarCampo(campo.nome,e.target.value)} ref={(el:HTMLInputElement|HTMLTextAreaElement|null)=>{if(el){/* Preserva a geometria do PDF diante dos estilos globais do prontuário. */el.style.setProperty('height',campo.h*escalaDocumento+'px','important');el.style.setProperty('max-height','none','important');el.style.setProperty('border-radius','0','important');el.style.setProperty('background',campoAtivo===campo.nome?'rgba(224,242,254,.8)':'rgba(224,242,254,.2)','important');el.style.setProperty('border','1px solid '+(campoAtivo===campo.nome?'rgb(3,105,161)':'rgba(125,211,252,.5)'),'important');el.style.setProperty('color','#000','important');el.style.setProperty('font-family','Arial, sans-serif','important');el.style.setProperty('font-size',tamanho+'px','important');el.style.setProperty('line-height',campo.multilinha?'1.2':'1','important');el.style.setProperty('padding','0 '+(campo.comb?Math.max(0,(campo.w/campo.comb-tamanho/escalaDocumento*0.556)/2):2)*escalaDocumento+'px','important');el.style.setProperty('min-height','0','important')}}}/>
           })}
         </div>
       </div>
