@@ -27,7 +27,7 @@ import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,categoriaCadastroP6,canonicoCadastroP6,catalogoCadastroP6,permiteNomeNovoP6,sugerirTermoCadastroP6,chaveCadastroP6,substituirTermoCadastroP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 import './evolucao-acoes-mobile.css'
-import {AcoesEvolucaoP6,RetornosEvolucaoP6} from './acoes-evolucao-p6'
+import {AcoesEvolucaoP6} from './acoes-evolucao-p6'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
 import {nomeTopicoTextoEvolucaoP6,blocosTextoEvolucaoP6,alteracoesTextoEvolucaoP6,aplicarRevisoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIRETOS_P6,pontoVinculoEvolucaoP6,tituloVinculavelP6} from '@/lib/leitor-topicos-evolucao'
@@ -79,7 +79,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   const observer=new MutationObserver(atualizar);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-p6-dispositivo']})
   return()=>{media.removeEventListener('change',atualizar);observer.disconnect()}
  },[])
- const retornarTextoComparacao=()=>{if(comparacaoMobile){setComparativoEmFrente(false);requestAnimationFrame(()=>ref.current?.focus({preventScroll:true}))}else setComparativoLocal('')}
+ const sairComparacaoParaApp=()=>window.dispatchEvent(new Event('uti:retornar-app'))
+ useEffect(()=>{const fechar=()=>{setEscolhendoComparativo(false);setComparativoEmFrente(false)};window.addEventListener('uti:fechar-janelas-trabalho',fechar);return()=>window.removeEventListener('uti:fechar-janelas-trabalho',fechar)},[])
  const [comparacaoNasOpcoes,setComparacaoNasOpcoes]=useState(false)
  const [estiloComparacao,setEstiloComparacao]=useState<Record<string,string>>({})
  const [fonteComparativa,setFonteComparativa]=useState('9.6px')
@@ -543,7 +544,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   const raiz=ref.current?.closest<HTMLElement>('.p6-evolucao-completa-resumo')
   if(raiz){let zoom=1;for(let el:HTMLElement|null=raiz;el;el=el.parentElement)zoom*=Number.parseFloat(getComputedStyle(el).zoom)||1
    const estilo=getComputedStyle(raiz),botao=raiz.querySelector<HTMLElement>('.p6-evolucao-voltar'),bs=botao?getComputedStyle(botao):null
-   setEstiloComparacao({'--p6-comparacao-zoom':String(zoom),'--p6-fator-fonte':estilo.getPropertyValue('--p6-fator-fonte')||'1','--p6-comparacao-altura-botao':bs?.height||'44px','--p6-fator-fonte-botao-comparacao':bs?.fontSize||'12px','--p6-comparativo-fonte-texto':getComputedStyle(ref.current!).fontSize})
+   const atalho=Array.from(document.querySelectorAll<HTMLElement>('.p6-resumos-acoes button')).find(e=>e.getClientRects().length>0),alturaAtalho=atalho?.getBoundingClientRect().height||40
+   setEstiloComparacao({'--p6-atalho-altura':alturaAtalho+'px','--p6-atalho-fonte':(atalho?parseFloat(getComputedStyle(atalho).fontSize)*alturaAtalho/(atalho.offsetHeight||alturaAtalho):12)+'px','--p6-comparacao-zoom':String(zoom),'--p6-fator-fonte':estilo.getPropertyValue('--p6-fator-fonte')||'1','--p6-comparacao-altura-botao':bs?.height||'44px','--p6-fator-fonte-botao-comparacao':bs?.fontSize||'12px','--p6-comparativo-fonte-texto':getComputedStyle(ref.current!).fontSize})
   }
  }
  const compararAnterior=(id:string)=>{guardarContextoLeitoP6(identidade,{evolucao:true,comparacaoId:id,origem:ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')?'opcoes':'resumo'});capturarEstiloComparacao();setComparativoEmFrente(true);if(!comparacaoMobile&&onCompararAdmissao)onCompararAdmissao(id);else setComparativoLocal(id)}
@@ -645,13 +647,13 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
     </section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
-  {(escolhendoComparativo||comparativoLocal)&&createPortal(<div hidden={!!comparativoLocal&&!comparativoEmFrente} data-p6-comparativo-id={comparativoLocal||undefined} data-p6-comparacao-opcoes={comparacaoNasOpcoes?true:undefined} data-p6-comparacao-leitura={comparativoLocal?true:undefined} data-p6-comparacao-mobile={comparacaoMobile?true:undefined} data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={comparativoLocal?'Comparação de evoluções':'Comparar evoluções'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);if(comparativoLocal)retornarTextoComparacao();setEscolhaAnterior('')}}}>
+  {(escolhendoComparativo||comparativoLocal)&&createPortal(<div hidden={!!comparativoLocal&&!comparativoEmFrente} data-p6-comparativo-id={comparativoLocal||undefined} data-p6-comparacao-opcoes={comparacaoNasOpcoes?true:undefined} data-p6-comparacao-leitura={comparativoLocal?true:undefined} data-p6-comparacao-mobile={comparacaoMobile?true:undefined} data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={comparativoLocal?'Comparação de evoluções':'Comparar evoluções'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyZ'||e.key.toLowerCase()==='z')){e.preventDefault();e.stopPropagation();sairComparacaoParaApp();return}if(e.key==='Escape'){e.stopPropagation();setEscolhendoComparativo(false);if(comparativoLocal)sairComparacaoParaApp();setEscolhaAnterior('')}}}>
    <div className={'p6-comparativo-modal p6-evolucao-completa-resumo p6-clinical-ui'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa,...estiloComparacao} as import('react').CSSProperties}>
-    {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={!comparacaoMobile} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={retornarTextoComparacao}/>{!comparacaoMobile&&<section className="p6-comparativo-atual"><strong>EVOLUÇÃO ATUAL</strong><textarea aria-label="Evolução atual para comparação" readOnly value={texto} style={{fontSize:fonteComparativa}}/></section>}</div>:<ProntuarioMedicoP6 s={s} comparar onFechar={()=>setEscolhendoComparativo(false)} onComparar={id=>{setEscolhendoComparativo(false);compararAnterior(id)}}/>}
+    {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={false} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={sairComparacaoParaApp}/>{!comparacaoMobile&&<section className="p6-comparativo-atual"><strong>EVOLUÇÃO ATUAL</strong><textarea aria-label="Evolução atual para comparação" readOnly value={texto} style={{fontSize:fonteComparativa}}/></section>}</div>:<ProntuarioMedicoP6 s={s} comparar onFechar={()=>setEscolhendoComparativo(false)} onComparar={id=>{setEscolhendoComparativo(false);compararAnterior(id)}}/>}
 
-    {comparacaoMobile&&<footer className="p6-evolucao-acoes p6-comparacao-rodape"><div className="p6-evolucao-acoes-titulo"><RetornosEvolucaoP6 onTexto={comparativoLocal?retornarTextoComparacao:()=>{setEscolhendoComparativo(false);setEscolhaAnterior('')}} onResumo={()=>window.dispatchEvent(new Event('uti:consultar-resumo-retorno'))}/></div></footer>}
+
    </div>
-  </div>,document.body)}
+  {comparativoLocal&&<footer className="p6-comparacao-atalhos-fixos p6-navegacao-resumos" style={{'--p6-atalho-altura':estiloComparacao['--p6-atalho-altura'],'--p6-atalho-fonte':estiloComparacao['--p6-atalho-fonte']} as import('react').CSSProperties}><nav aria-label="Atalhos da comparação" className="p6-resumos-acoes"><button type="button" data-p6-sair-evolucao onClick={sairComparacaoParaApp}>Retornar ao app</button><button type="button" onClick={()=>window.dispatchEvent(new Event('uti:consultar-resumo-retorno'))}>Resumo dos leitos</button></nav></footer>}</div>,document.body)}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>

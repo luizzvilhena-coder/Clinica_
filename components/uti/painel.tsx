@@ -1200,9 +1200,11 @@ export function Painel({ setor }: { setor: string }) {
     if(!checkpointAntesDeSair(setor,leitoSelecionado??leitoAtivo))return
     liberarJanelasResumo();for(const origem of pilhaOrigemResumo.current)liberarJanelasResumo(origem)
     origemResumoAnterior.current=null;pilhaOrigemResumo.current=[]
-    setComparacaoAdmissao(null);setConsultaResumoAtiva(false)
+    setComparacaoAdmissao(null);setConsultaResumoAtiva(false);setEvolucaoMobile(false);setOpcoesLeitoAbertas(false)
+    window.dispatchEvent(new Event('uti:fechar-janelas-trabalho'))
     if(leitoSelecionado)irParaLeito(leitoSelecionado);else setNavegador(false)
   }
+  useEffect(()=>{const sair=()=>retornarAppDaComparacao();window.addEventListener('uti:retornar-app',sair);return()=>window.removeEventListener('uti:retornar-app',sair)})
   const retornarAnteriorResumo=()=>{
     const origem=origemResumoAnterior.current
     if(!origem){fecharNavegador();return}
@@ -1864,7 +1866,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
             <CabecalhoResumo identidade={'LEITO '+(leitoSelecionado?rotuloLeitoP6(setor,leitoSelecionado):'—')+((resumo?.nomeCompleto||resumo?.iniciais)?' — '+(resumo.nomeCompleto||resumo.iniciais):'')} diagnostico={resumo?.diag} zoom={resumoBundleLeito!==null&&!resumoTelaMobile?escalaBundle:escalaResumo} onZoom={resumoBundleLeito!==null&&!resumoTelaMobile?setEscalaBundle:setEscalaResumo} padrao={resumoBundleLeito!==null&&!resumoTelaMobile?padraoBundle:padraoResumo} onEditarIdentificacao={!somenteLeitura&&leitoSelecionado&&resumo?()=>{window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new CustomEvent('uti:editar-identificacao-resumo',{detail:{numero:leitoSelecionado,setor,escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}:undefined} acoes={bundleDisponivel&&leitoSelecionado&&resumo?<AvisoGlicemicoLeito s={resumo} numero={leitoSelecionado} onAbrir={()=>{const n=leitoSelecionado;fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}}/>:undefined} area="resumo" onClose={retornarAppDaComparacao} alerta={resumo?Object.keys(alertasTopicosP6(resumo)).length>0:false}/>
             <div className={'p6-resumo-workspace p6-resumo-sem-condutas min-h-0 flex-1 '+((dividirEvolucao||resumoBundleLeito!==null)&&!resumoTelaMobile?'p6-resumo-com-evolucao':'')} data-p6-comparando={comparandoAdmissao} style={comparandoAdmissao?{gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)'}:undefined}>
             <div className="p6-resumo-coluna-com-atalhos flex min-h-0 min-w-0 flex-col overflow-hidden">
-            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<TextoComparativoP6 atalhoResumo={false} s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={()=>abrirNavegador(true)}/>:<>
+            {comparandoAdmissao&&resumo&&comparacaoAdmissao?<TextoComparativoP6 atalhoResumo={false} s={resumo} id={comparacaoAdmissao.id} onSelecionar={id=>setComparacaoAdmissao(a=>a?{...a,id}:null)} onFechar={retornarAppDaComparacao}/>:<>
             {bundleDisponivel&&resumoBundleLeito!==null&&!resumoTelaMobile&&leitoSelecionado!==null?<ResumoBundle escalaReferencia={escala} embutido ocultarNavegacao somenteLeitura={somenteLeitura} s={resumo} leito={leitoSelecionado} leitos={leitosNavegacao} setor={setor} chave={hoje+':'+plantao.turno} escalaAtalhos={escala} onLeito={selecionarResumo} onClose={fecharResumoBundle} zoom={escalaBundle} onZoom={setEscalaBundle} padrao={padraoBundle} onApp={()=>irParaLeito(leitoSelecionado)} onResumo={fecharResumoBundle} onEditar={(topico,alvo)=>{if(somenteLeitura||!resumo||!alvo)return;window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico,alvo,escala:escalaBundle,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}/>:<>
             <div className="p6-resumo-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-3">
             {conteudoResumoEstavel}
