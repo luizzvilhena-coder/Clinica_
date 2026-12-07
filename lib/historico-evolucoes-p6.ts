@@ -8,3 +8,8 @@ export function historicoEvolucoesP6(s:LeitoState){
 export function historicoEvolucoesDaDataP6(s:LeitoState,data:string){
  return historicoEvolucoesP6(s).filter(e=>dataRegistroComparativoP6(e)===data)
 }
+
+/** Somente os originais clínicos da admissão, sem misturar prescrições ou cadastro. */
+export function historicoAdmissoesP6(s:LeitoState){
+ return textosComparativosP6(s).filter(e=>e.tipo==='admissao').sort((a,b)=>b.data.localeCompare(a.data))
+}

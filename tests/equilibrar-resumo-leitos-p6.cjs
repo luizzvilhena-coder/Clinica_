@@ -1,0 +1,4 @@
+const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')(),{equilibrarResumoLeitosP6:f}=load('lib/equilibrar-resumo-leitos-p6');
+assert.deepEqual(f([900],[100],[800],8),[1]);assert.deepEqual(f([100],[900],[800],8),[0]);assert.deepEqual(f([100],[100],[],8),[]);
+for(const gap of [0,8])for(const fixo of [50,500]){const a=[fixo,60,80],b=[70,90,100],m=[30,400,130],lado=f(a,b,m,gap),h=xs=>xs.reduce((s,x)=>s+x,0)+Math.max(0,xs.length-1)*gap,delta=Math.abs(h([...a,...m.filter((_,i)=>!lado[i])])-h([...m.filter((_,i)=>lado[i]),...b]));for(let mask=0;mask<8;mask++)assert(delta<=Math.abs(h([...a,...m.filter((_,i)=>!(mask&(1<<i)))])-h([...m.filter((_,i)=>mask&(1<<i)),...b])));}
+console.log('OK: distribuição mínima entre colunas respeitando grupos fixos e diferentes alturas.');

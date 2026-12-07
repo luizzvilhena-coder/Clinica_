@@ -3,7 +3,7 @@ import {plantaoAtual} from '@/lib/plantao-atual'
 import {useState,useEffect} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {textosComparativosP6,modoInicialComparativoP6,dataRegistroComparativoP6,datasEvolucoesComparativasP6,evolucoesComparativasDaDataP6,dataEvolucaoColadaP6} from '@/lib/texto-comparativo-p6'
-import {historicoEvolucoesP6,historicoEvolucoesDaDataP6} from '@/lib/historico-evolucoes-p6'
+import {historicoEvolucoesP6,historicoEvolucoesDaDataP6,historicoAdmissoesP6} from '@/lib/historico-evolucoes-p6'
 import {AjusteFonteEvolucao} from './ajuste-fonte-evolucao'
 
 function rotuloRegistro(e:{profissional?:string;titulo:string;data:string;salvoEm?:string;turno?:string}){
@@ -20,6 +20,15 @@ export function HistoricoEvolucoesP6({s,onEscolher,onFechar}:{s:LeitoState;onEsc
   <header className="p6-comparativo-modal-cabecalho"><span/><h3>Histórico de evoluções</h3><button type="button" aria-label="Fechar histórico de evoluções" onClick={onFechar}>×</button></header>
   <label className="block text-sm font-semibold">Data das evoluções<input aria-label="Data do histórico de evoluções" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 block min-h-10 max-w-full rounded border bg-background px-2"/></label>
   <div className="p6-comparativo-opcoes">{evolucoes.length?evolucoes.map((e,i)=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)} · Registro {evolucoes.length-i}</button>):<p>Nenhuma evolução salva para este paciente nesta data.</p>}</div>
+ </div>
+}
+
+export function HistoricoAdmissoesP6({s,onEscolher,onFechar}:{s:LeitoState;onEscolher:(id:string)=>void;onFechar:()=>void}){
+ const registros=historicoAdmissoesP6(s)
+ return <div className="p6-escolher-evolucao">
+  <header className="p6-comparativo-modal-cabecalho"><span/><h3>Histórico de admissão</h3><button type="button" aria-label="Fechar histórico de admissão" onClick={onFechar}>×</button></header>
+  <p className="text-sm">Admissões salvas pela importação deste prontuário. Escolha para comparar ou substituir a evolução atual.</p>
+  <div className="p6-comparativo-opcoes">{registros.length?registros.map(e=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)}</button>):<p>Nenhuma admissão importada salva para este paciente.</p>}</div>
  </div>
 }
 

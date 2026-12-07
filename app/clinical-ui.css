@@ -402,3 +402,9 @@
   html:not([data-p6-dispositivo="tablet"]) body .p6-medical-dialog[data-opcao-medica]>.p6-medical-dialog-body .p6-painel-cabecalho{--p6-fator-fonte:1.5;}
  }
 }
+
+/* Só o conteúdo dos três últimos cards do Resumo dos leitos. */
+@layer p6-interface {
+ [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final]{font-size:calc(14px * var(--p6-fator-fonte,1))!important;line-height:1.35!important;}
+ [data-p6-resumo-equilibrado] [data-p6-resumo-texto-final] :is(div,p,label,span,b,strong,ol,li,button){font-size:inherit!important;line-height:inherit!important;}
+}
