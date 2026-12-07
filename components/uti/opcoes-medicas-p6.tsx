@@ -9,7 +9,7 @@ import {CATALOGO_SOLICITACOES_P6} from '@/lib/catalogo-solicitacoes-p6'
 import {lerPadroesExamesP6,aplicarPadraoExamesP6,type PadraoExamesP6} from '@/lib/padroes-exames-p6'
 import {nomeExameExibicaoP6,criarSolicitacaoMedicaP6,chaveSolicitacaoMedicaP6,normalizarBuscaExameP6,unirCatalogoExamesP6,type ExameCatalogoP6,type SolicitacaoMedicaP6} from '@/lib/solicitacoes-medicas-p6'
 import {abrirPdfSolicitacaoP6} from '@/lib/pdf-solicitacoes-p6'
-type Props={s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;somenteLeitura?:boolean;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;onClose:()=>void;documentos:ReactNode;evolucao?:ReactNode;prescricao?:ReactNode;ferramentas?:ReactNode;destino?:HTMLElement|null;painelVisivel?:boolean;ativa?:boolean}
+type Props={opcaoInicial?:OpcaoLeitoP6;onFecharJanela?:()=>void;s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;somenteLeitura?:boolean;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;onClose:()=>void;documentos:ReactNode;evolucao?:ReactNode;prescricao?:ReactNode;ferramentas?:ReactNode;destino?:HTMLElement|null;painelVisivel?:boolean;ativa?:boolean}
 function Janela({titulo,paciente,onClose,children,aberta=true}:{titulo:string;paciente:string;onClose:()=>void;children:ReactNode;aberta?:boolean}){
  const ref=useRef<HTMLDivElement>(null),fechar=useRef(onClose);fechar.current=onClose
  useEffect(()=>{if(!aberta)return;const antes=document.activeElement;ref.current?.focus({preventScroll:true});return()=>{if(antes instanceof HTMLElement&&antes.isConnected)antes.focus({preventScroll:true})}},[aberta])
@@ -18,12 +18,12 @@ function Janela({titulo,paciente,onClose,children,aberta=true}:{titulo:string;pa
   if(e.key==='Tab'){const itens=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href]')).filter(el=>el.getClientRects().length),primeiro=itens[0],ultimo=itens.at(-1);if(!primeiro){e.preventDefault();return}if(e.shiftKey&&(document.activeElement===primeiro||document.activeElement===ref.current)){e.preventDefault();ultimo?.focus()}else if(!e.shiftKey&&(document.activeElement===ultimo||document.activeElement===ref.current)){e.preventDefault();primeiro.focus()}}
  }}><header className="p6-painel-cabecalho"><strong className="min-w-0 flex-1 whitespace-normal break-words">{titulo}<span className="ml-2 font-normal">· {paciente}</span></strong><button type="button" aria-label={'Fechar '+titulo} onClick={()=>fechar.current()}>×</button></header>{children}</div></div>,document.body)
 }
-export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somenteLeitura=false,update,confirmarSalvamento,onClose,documentos,evolucao,prescricao,ferramentas,destino,painelVisivel=true,ativa=true}:Props){
+export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje,hospital,profissional,somenteLeitura=false,update,confirmarSalvamento,onClose,documentos,evolucao,prescricao,ferramentas,destino,painelVisivel=true,ativa=true}:Props){
  const paciente=(s.nomeCompleto||s.iniciais||'Paciente não identificado')+' · '+setor+' · Leito '+rotuloLeitoP6(setor,numero)
  const [janela,setJanela]=useState<OpcaoLeitoP6|null>(null),[busca,setBusca]=useState(''),[catalogo,setCatalogo]=useState(CATALOGO_SOLICITACOES_P6),[fonte,setFonte]=useState('Catálogo local'),[selecionados,setSelecionados]=useState<Record<string,ExameCatalogoP6&{complemento?:string}>>({})
  const [visitadas,setVisitadas]=useState<Partial<Record<OpcaoLeitoP6,boolean>>>({})
  const abrir=(opcao:OpcaoLeitoP6)=>{setVisitadas(v=>({...v,[opcao]:true}));setJanela(opcao)}
- useEffect(()=>{if(!ativa)setJanela(null)},[ativa])
+ useEffect(()=>{if(!ativa)setJanela(null);else if(opcaoInicial)abrir(opcaoInicial)},[ativa,opcaoInicial])
  useEffect(()=>{const escutar=(e:Event)=>{const d=(e as CustomEvent).detail;if(ativa&&d?.numero===numero&&d?.setor===setor&&OPCOES_LEITO_P6.some(o=>o.id===d.opcao))abrir(d.opcao)};window.addEventListener('uti:abrir-opcao-medica',escutar);return()=>window.removeEventListener('uti:abrir-opcao-medica',escutar)},[ativa,numero,setor])
  const [data,setData]=useState(hoje),[local,setLocal]=useState(setor),[indicacao,setIndicacao]=useState(''),[manual,setManual]=useState(''),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
  const [padroes,setPadroes]=useState<PadraoExamesP6[]>([]),[padraoEscolhido,setPadraoEscolhido]=useState(''),[salvarPadraoAberto,setSalvarPadraoAberto]=useState(false),[nomePadrao,setNomePadrao]=useState(''),[salvandoPadrao,setSalvandoPadrao]=useState(false),[avisoPadrao,setAvisoPadrao]=useState('')
@@ -69,7 +69,7 @@ export function OpcoesMedicasP6({s,numero,setor,hoje,hospital,profissional,somen
   }catch(e){aba?.close();if(montado.current)setAviso(e instanceof Error?e.message:'Não foi possível salvar a solicitação.')}
   finally{if(montado.current)setOcupado(false)}
  }
- const fechar=()=>{if(!ocupado&&!salvandoPadrao)setJanela(null)}
+ const fechar=()=>{if(!ocupado&&!salvandoPadrao){setJanela(null);onFecharJanela?.()}}
  const lista=<div hidden={!painelVisivel} className="p6-opcoes-painel-persistente"><header className="p6-painel-cabecalho"><strong>Opções</strong><button type="button" aria-label="Recolher opções médicas" onClick={()=>{setJanela(null);onClose()}}>×</button></header><div className="p6-opcoes-medicas-lista">{OPCOES_LEITO_P6.map((o,i)=><button key={o.id} type="button" onClick={()=>abrir(o.id)}><span>{i+1}</span><div><strong>{o.titulo}</strong></div></button>)}</div></div>
  return <>
   {destino?createPortal(lista,destino):painelVisivel?lista:null}

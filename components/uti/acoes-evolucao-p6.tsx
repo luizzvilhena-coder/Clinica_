@@ -17,7 +17,7 @@ export function AcoesEvolucaoP6({acoes,onVoltar,mostrarVoltar=true,salvando,tecl
     <option value="">Selecione uma ação…</option>
     {[...new Set(disponiveis.map(a=>a.grupo||'Gerar e consultar'))].map(grupo=><optgroup key={grupo} label={grupo}>{disponiveis.filter(a=>(a.grupo||'Gerar e consultar')===grupo).map(a=><option key={a.id} value={a.id} disabled={a.desabilitada}>{a.nome}</option>)}</optgroup>)}
    </select></label>
-   <button type="button" className="p6-evolucao-confirmar" disabled={!escolhida||escolhida.desabilitada||salvando} onClick={confirmar}>{salvando?'Salvando…':'Confirmar'}</button>
+   <button type="button" className="p6-evolucao-confirmar" disabled={!escolhida||escolhida.desabilitada||salvando} onClick={confirmar}>{salvando?'Salvando…':escolhida?'Confirmar '+escolhida.nome.toLocaleLowerCase('pt-BR'):'Confirmar'}</button>
   </div>
 
  </footer>
