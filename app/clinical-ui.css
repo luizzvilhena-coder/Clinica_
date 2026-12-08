@@ -637,3 +637,25 @@
   html body .p6-fotos-controles .p6-adicionar-foto {min-height:64px!important;min-width:14rem!important;padding:10px 16px!important;}
  }
 }
+
+/* Prescrição: grupos claros, seleção azul e confirmação com contraste. */
+@layer p6-interface {
+ @media(max-width:767px) {
+  html body .p6-prontuario-registros>article>button {align-self:flex-end;margin-inline-start:auto;}
+ }
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-prescricao-selecoes>[data-selecao-prescricao],
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-prescricao-selecoes>[data-selecao-prescricao]>summary {
+  background:#fff!important;color:#000!important;
+ }
+ html body :is(.p6-clinical-ui,.p6-prescricao-item,.p6-prescricao-selecoes) .p6-atb-seletor button[aria-pressed="false"] {background:#fff!important;color:#000!important;border-color:var(--primary,#0b5cab)!important;}
+ html body :is(.p6-clinical-ui,.p6-prescricao-item,.p6-prescricao-selecoes) .p6-atb-seletor button[aria-pressed="true"],
+ html body .p6-clinical-ui .p6-prescricao-detalhes button[aria-label="Confirmar e fechar edição da medicação"],
+ html body .p6-prescricao-confirmar[type="button"],
+ html body .p6-prescricao-item button:is([aria-label="Editar item"],[aria-label="Confirmar edição"]),
+ html body .p6-prescricao-item button[aria-label^="Editar quantidade de"],
+ html body .p6-hemo-confirmacao>button:last-child,
+ html body :is(.p6-prescricao-selecoes,.p6-prescricao-item) .p6-atb-item-compacto>summary>.p6-atb-editar-rotulo,
+ html body [data-inclusao-prescricao]>button[aria-label] {
+  background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
+ }
+}

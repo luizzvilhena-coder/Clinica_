@@ -460,7 +460,7 @@ export function GestaoAntibioticosPrescricaoP6(props:PropsBaseP6){return <Seleto
 function SelecoesAcimaPrescricaoP6({pendentes=[],...props}:PropsBaseP6&{pendentes?:CategoriaPrescricaoP6[]}){
  const resolvidas=categoriasPrescricaoP6.filter(c=>!pendentes.includes(c)&&categoriaResolvidaPrescricaoP6(props.s,c))
  if(!resolvidas.length)return null
- return <div aria-label="Seleções da prescrição" className="mb-2 space-y-1">{resolvidas.map(c=><details key={c} data-selecao-prescricao={c} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{rotulosBaseP6[c]} · {tituloBasePrescricaoP6(props.s,c)}</summary><SeletorBasePrescricaoP6 {...props} categoria={c}/></details>)}</div>
+ return <div aria-label="Seleções da prescrição" className="p6-prescricao-selecoes mb-2 space-y-1">{resolvidas.map(c=><details key={c} data-selecao-prescricao={c} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{rotulosBaseP6[c]} · {tituloBasePrescricaoP6(props.s,c)}</summary><SeletorBasePrescricaoP6 {...props} categoria={c}/></details>)}</div>
 }
 function LinhaBasePrescricaoP6({categoria,numero,s,update,hoje,confirmarSalvamento,onIniciar,onFinalizar}:{categoria:CategoriaPrescricaoP6;numero:number;onEscolheu:()=>void;onIniciar:()=>void;onFinalizar:()=>void}&PropsBaseP6){
  const [aberto,setAberto]=useState(false),[rascunho,setRascunho]=useState(s),[ocupado,setOcupado]=useState(false),[erro,setErro]=useState('')
@@ -512,7 +512,7 @@ function LinhaBasePrescricaoP6({categoria,numero,s,update,hoje,confirmarSalvamen
     return <div key={chave} className="mt-1"><strong className="text-[10px]">{texto}</strong><AlertasMedicacaoPrescricaoP6 s={rascunho} texto={texto} detalhe={detalhes}/><CompactoDetalhesPrescricao medicamento={texto} detalhe={detalhes} onChange={(nome,valor)=>mudar(st=>({...st,[campo]:{...st[campo],[chave]:atualizarCampoInfusaoP6(st,texto,fonte,st[campo]?.[chave]||{},nome,valor)}}))} flags={rascunho[flags]?.[chave]} onFlags={(nome,valor)=>mudar(st=>({...st,[flags]:{...st[flags],[chave]:{...st[flags]?.[chave],[nome]:valor}}}))}/></div>
    })}
    {erro&&<p role="alert" className="mt-1 text-destructive">{erro}</p>}
-   <div className="mt-2 flex gap-2"><button type="button" className="rounded border border-primary bg-primary px-3 py-1 font-bold text-primary-foreground" onClick={()=>void confirmar()}>{ocupado?'Confirmando…':'Confirmar'}</button><button type="button" className="rounded border px-3 py-1" onClick={fechar}>Cancelar</button></div>
+   <div className="mt-2 flex gap-2"><button type="button" className="p6-acao-azul rounded border border-primary bg-primary px-3 py-1 font-bold text-primary-foreground" onClick={()=>void confirmar()}>{ocupado?'Confirmando…':'Confirmar'}</button><button type="button" className="rounded border px-3 py-1" onClick={fechar}>Cancelar</button></div>
   </fieldset>}
  </li>
 }
