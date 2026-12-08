@@ -306,9 +306,9 @@
   html body .p6-resumo-popup .p6-resumo-card {min-height:4rem;}
   html body .p6-resumo-popup .p6-resumo-editar {min-width:3.5rem!important;}
   html body .p6-resumo-popup .p6-fechar-resumo-topo {display:none!important;}
-  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,4fr)!important;}
-  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > .p6-resumos-fechar-mobile {grid-column:1!important;grid-row:1!important; width:100%!important;}
-  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > button:not(.p6-resumos-fechar-mobile) {grid-column:2!important;grid-row:1!important;width:100%!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > .p6-resumos-fechar-mobile {grid-column:2!important;grid-row:1!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > button:not(.p6-resumos-fechar-mobile) {grid-column:1!important;grid-row:1!important;width:100%!important;}
   html body .p6-header .p6-cabecalho-mobile-acoes {grid-template-columns:1.6fr .7fr 1fr 1fr 1.6fr 1fr .7fr!important;align-items:stretch;}
   html body .p6-header .p6-cabecalho-mobile-acoes > :is(button,select) {height:auto!important;min-height:2.75rem!important;padding:.25rem .1rem!important;line-height:1.2!important;white-space:normal!important;overflow-wrap:normal;}
  }
@@ -367,7 +367,6 @@
 @layer p6-interface {
  @media(min-width:1024px) and (hover:hover) and (pointer:fine){
   html body :is(.p6-opcoes-editor,.p6-documentos-conteudo,.p6-solicitacoes-conteudo){zoom:.715;}
-  html body .p6-medical-dialog:has(.p6-solicitacoes-conteudo)>.p6-medical-dialog-footer{zoom:.715;}
  }
 }
 
@@ -688,7 +687,6 @@
  html body .p6-bundle .p6-bundle-conteudo .p6-bundle-data-avaliacao {width:fit-content!important;max-width:100%;margin-inline-start:auto!important;}
  html body .p6-bundle .p6-bundle-data-avaliacao>summary {text-align:right!important;}
  html body .p6-bundle .p6-bundle-data-avaliacao label {margin-inline-start:auto;}
- html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-cabecalho-fechar,
  html body [data-p6-editor-bundle="true"] button[aria-label="Fechar janela"],
  html body .p6-bundle-fechar-local>.p6-bundle-fechar-editor {
   background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
@@ -746,20 +744,6 @@
  }
 }
 
-/* Fechar os editores: mesma altura, alvo mais largo e símbolo com mais contraste. */
-@layer p6-interface {
- html body [data-p6-janela-clinica] .p6-janela-acoes>button[aria-label="Fechar janela"],
- html body button.p6-bundle-fechar-editor[aria-label="Fechar editor do bundle"] {
-  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
-  width:calc(80px / var(--p6-janela-escala,1))!important;
-  min-width:calc(80px / var(--p6-janela-escala,1))!important;
-  padding-block:0!important;font-size:calc(32px / var(--p6-janela-escala,1))!important;
-  line-height:1!important;font-weight:600!important;color:#000!important;
-  border-radius:.375rem!important;
- }
-}
-
-
 @layer p6-interface {
  html body .p6-resumo-popup .p6-registros-resumo-ampliar {
   background:#fff!important;color:#000!important;border-color:#000!important;
@@ -770,13 +754,15 @@
 /* Ações de cada item alinhadas e com área de clique mais larga. */
 @layer p6-interface {
  html body .p6-prescricao-inclusao-acoes {display:flex!important;justify-content:flex-end!important;}
- html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-prescricao-item>button:is([aria-label^="Editar "],[aria-label^="Remover "],[aria-label^="Confirmar "]) {
-  width:3.5rem!important;min-width:3.5rem!important;flex:0 0 3.5rem!important;
- }
- @media(max-width:767px) {
-  html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-prescricao-item>button:is([aria-label^="Editar "],[aria-label^="Remover "],[aria-label^="Confirmar "]) {
-   width:4rem!important;min-width:4rem!important;flex-basis:4rem!important;
-  }
+ html body .p6-prescricao-item button.p6-prescricao-acao-item {
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 2.5rem!important;
+  width:2.5rem!important;
+  min-width:2.5rem!important;
+  min-height:2rem!important;
  }
 }
 
@@ -791,9 +777,46 @@
 .p6-confirmacao-prescricao .p6-confirmacao-prescricao-confirmar{background:#0b5cab;border-color:#0b5cab;color:#fff}
 .p6-confirmacao-prescricao button:disabled{opacity:.5;cursor:default}
 
+/* Mantém o alvo de Fechar à direita e com o mesmo formato nas janelas clínicas. */
 @layer p6-interface {
- html body [data-p6-editor-bundle="true"] .p6-janela-acoes>button[aria-label="Fechar janela"],
- html body button.p6-bundle-fechar-editor[aria-label="Fechar editor do bundle"] {
-  color:#fff!important;
+ html body :is(.p6-cabecalho-resumo-unico,.p6-navegacao-resumos,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico {
+  --p6-fechar-tamanho: 2.75rem;
+  --p6-fechar-lado: calc(var(--p6-fechar-tamanho) / var(--p6-fechar-zoom,1));
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 var(--p6-fechar-lado)!important;
+  width: var(--p6-fechar-lado)!important;
+  min-width: var(--p6-fechar-lado)!important;
+  max-width: none!important;
+  height: var(--p6-fechar-lado)!important;
+  min-height: var(--p6-fechar-lado)!important;
+  max-height: none!important;
+  padding: 0!important;
+  border: 1px solid #b91c1c!important;
+  border-radius: .375rem!important;
+  background: #fff!important;
+  color: #b91c1c!important;
+  font-size: calc(1.5rem / var(--p6-fechar-zoom,1))!important;
+  line-height: 1!important;
+ }
+ html body [data-p6-janela-clinica] .p6-janela-acoes>button.p6-fechar-clinico {--p6-fechar-zoom:var(--p6-janela-escala,1);}
+ html body .p6-comparativo-overlay .p6-comparativo-modal {--p6-fechar-zoom:var(--p6-comparacao-zoom,1);}
+ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho>.p6-bundle-fechar-local {flex:0 0 auto;align-items:center;}
+ html body .p6-medical-dialog :is(.p6-opcoes-editor,.p6-documentos-conteudo) {--p6-fechar-zoom:.65;}
+ html body .p6-medical-dialog>.p6-medical-dialog-footer {zoom:1;}
+ html body .p6-medical-dialog>.p6-medical-dialog-footer>button {
+  min-height:2.75rem!important;
+  padding-inline:.75rem!important;
+ }
+ @media(min-width:1024px) and (hover:hover) and (pointer:fine){
+  html body .p6-medical-dialog :is(.p6-opcoes-editor,.p6-documentos-conteudo) {--p6-fechar-zoom:.715;}
+  html body .p6-medical-dialog:has(.p6-solicitacoes-conteudo)>.p6-medical-dialog-footer {zoom:1;}
+ }
+ @media(max-width:767px){
+  html body :is(.p6-cabecalho-resumo-unico,.p6-navegacao-resumos,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico {--p6-fechar-tamanho:3.5rem;}
+  html body .p6-medical-dialog>.p6-medical-dialog-footer>button {min-height:3.5rem!important;}
  }
 }

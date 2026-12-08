@@ -370,6 +370,8 @@ export type LeitoState = {
   febreSim: boolean
   hipotermiaSim: boolean
   temp: string
+  tempStatus?: string
+  temperaturaConfirmada?: boolean
   glicemia: string
   glicemiaValor: string
   glicemiaMin?: string

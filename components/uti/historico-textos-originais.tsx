@@ -21,7 +21,7 @@ export function HistoricoTextosOriginais({s,update,registros,onDelete,onUse}:Pro
  }
  const [enviado,setEnviado]=useState<string|null>(null)
  function enviar(registro:ImportacaoOriginalP6){
-  if(!registro.texto.trim())return
+  if(!s||!update||!registro.texto.trim())return
   const dados=s as typeof s & {evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string}[];evolucoesClinicasP6?:{texto:string}[]}
   const existente=dados.evolucaoRascunhoP6 ?? (dados.evolucoesEstruturadasP6?.at(-1)?.evolucao || dados.evolucoesClinicasP6?.at(-1)?.texto || '')
   if(existente.trim() && existente!==registro.texto && !window.confirm('Substituir a evolução médica atual deste leito pelo texto integral desta importação?'))return

@@ -4,7 +4,7 @@ import { ResumoGasometria, ResumoSuportes } from './cartoes-resumo-clinico'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 
 import type { LeitoState } from '@/lib/uti'
-import { currentLab, LAB_FIELDS, labTrend, parseLabText } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, labTrend, parseLabText, type LabSnapshot } from '@/lib/lab-history'
 import { lerCulturaImportada, resultadoCulturaDisponivel } from '@/lib/culturas-importacao'
 
 type RegistroEvolucao={data?:string;evolucao?:string;hda?:string;profissional?:string;turno?:string;salvoEm?:string}
@@ -97,8 +97,14 @@ function CartaoResumo({titulo,conteudo,complemento,mobile=false,onAbrir,onAbrirH
 }
 function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
  const historico=(s.labHistory||[]).filter(x=>x?.date).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,2)
- const registros=historico.length?historico.map(item=>({...item,values:{...parseLabText(textoSeguro(item.text)),...Object.fromEntries(Object.entries(item.values||{}).filter(([,v])=>typeof v==='string'||typeof v==='number').map(([k,v])=>[k,textoSeguro(v)]))}})):[{date:'',values:currentLab(s),text:''}]
- const ordem=['hb','ht','leuco','plaquetas','creat','clcr','ureia','sodio','potassio','magnesio','inr','tp','ttpa','tgo','tgp']
+ const registros:LabSnapshot[]=historico.length?historico.map(item=>{
+  const lidos=parseLabText(textoSeguro(item.text))
+  const salvos=Object.fromEntries(Object.entries(item.values||{})
+   .filter(([,v])=>typeof v==='string'||typeof v==='number')
+   .map(([k,v])=>[k,textoSeguro(v)]))
+  return {...item,values:{...lidos,...salvos,outrosExames:item.values?.outrosExames??lidos.outrosExames}}
+ }):[{date:'',values:currentLab(s),text:''}]
+ const ordem=['hb','ht','leuco','plaquetas','creat','clcr','ureia','sodio','potassio','magnesio','inr','tp','ttpa','tgo','tgp'] as const
  const numero=(entrada?:unknown)=>{
   const valor=textoSeguro(entrada)
   if(!valor)return null
@@ -112,9 +118,9 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   const resultado=((140-idade)*peso)/(72*cr)*(s.sexo==='Feminino'?0.85:1)
   return resultado.toLocaleString('pt-BR',{maximumFractionDigits:1})
  }
- const tem=(key:string)=>key==='clcr'?registros.some(item=>!!clcr((item.values as Record<string,string|undefined>).creat)):registros.some(item=>!!(item.values as Record<string,string|undefined>)[key])
- const campos=ordem.filter(tem)
- const temExtras=registros.some(item=>Boolean((item.values as {outrosExames?:{nome:string;valor:string}[]}).outrosExames?.length))
+ const valor=(item:LabSnapshot,key:typeof ordem[number])=>key==='clcr'?clcr(item.values.creat):item.values[key]||''
+ const campos=ordem.filter(key=>registros.some(item=>!!valor(item,key)))
+ const temExtras=registros.some(item=>Boolean(item.values.outrosExames?.length))
  const rotulo=(key:string)=>key==='clcr'?'ClCr':LAB_FIELDS.find(([campo])=>campo===key)?.[1]||key.toUpperCase()
  const compacto=(key:string,entrada:unknown)=>{
   const valor=textoSeguro(entrada)
@@ -125,7 +131,6 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
   }
   return valor
  }
- const valor=(item:{values:Record<string,string|undefined>},key:string)=>key==='clcr'?clcr(item.values.creat):(item.values[key]||'')
  return <section className={"p6-lab-summary flex min-h-0 "+(mobile?'flex-none':'flex-1')+" flex-col rounded-md border bg-background p-2"}>
   <div className="mb-0.5 flex shrink-0 items-center justify-between gap-1"><h3 className="text-[17.28px] font-extrabold">Laboratório · últimos 2 salvos</h3><span className="text-[14.4px] text-muted-foreground">Demais exames →</span></div>
   {(campos.length||temExtras)?<div className="min-w-0 overflow-x-auto overflow-y-hidden pb-0.5" role="region" aria-label="Dois últimos laboratórios salvos, agrupados por data" tabIndex={0}>
@@ -134,12 +139,12 @@ function CartaoLaboratorio({s,mobile=false}:{s:LeitoState;mobile?:boolean}){
       <div className="w-[5.5rem] shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-1 font-bold text-primary">Exame<br/><span className="text-[12px]">{dataBr(item.date)||'Atual'}</span></div>
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1">
        {campos.map(key=>{
-        const atual=valor(item as {values:Record<string,string|undefined>},key)
-        const proximo=registros.slice(indice+1).find(registro=>!!valor(registro as {values:Record<string,string|undefined>},key))
-        const anterior=proximo?valor(proximo as {values:Record<string,string|undefined>},key):''
+        const atual=valor(item,key)
+        const proximo=registros.slice(indice+1).find(registro=>!!valor(registro,key))
+        const anterior=proximo?valor(proximo,key):''
         const tendencia=atual&&anterior?labTrend(atual,anterior):null
         return <div key={key} className="flex shrink-0 flex-col whitespace-nowrap leading-tight"><span className="font-bold text-foreground/75">{rotulo(key)}</span><span className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{compacto(key,atual)}{tendencia&&<span className="ml-0.5" aria-label={tendencia==='up'?'Aumentou':tendencia==='down'?'Diminuiu':'Sem alteração'}>{tendencia==='up'?'↑':tendencia==='down'?'↓':'→'}</span>}</span></div>
-       })}{((item.values as {outrosExames?:{nome:string;valor:string}[]}).outrosExames||[]).map((extra,i)=><div key={'extra-'+i} className="flex shrink-0 flex-col whitespace-nowrap leading-tight"><span className="font-bold text-foreground/75">{extra.nome}</span><span className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{extra.valor}</span></div>)}
+       })}{(item.values.outrosExames||[]).map((extra,i)=><div key={'extra-'+i} className="flex shrink-0 flex-col whitespace-nowrap leading-tight"><span className="font-bold text-foreground/75">{extra.nome}</span><span className={indice===0?'font-extrabold':'font-semibold text-muted-foreground'}>{extra.valor}</span></div>)}
       </div>
      </div>)}
    </div>

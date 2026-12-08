@@ -17,7 +17,7 @@ export function HistoricoEvolucoesP6({s,onEscolher,onFechar}:{s:LeitoState;onEsc
  const [data,setData]=useState(()=>registros[0]?dataRegistroComparativoP6(registros[0]):plantaoAtual().data)
  const evolucoes=historicoEvolucoesDaDataP6(s,data)
  return <div className="p6-escolher-evolucao">
-  <header className="p6-comparativo-modal-cabecalho"><span/><h3>Histórico de evoluções</h3><button type="button" aria-label="Fechar histórico de evoluções" onClick={onFechar}>×</button></header>
+  <header className="p6-comparativo-modal-cabecalho"><span/><h3>Histórico de evoluções</h3><button type="button" aria-label="Fechar histórico de evoluções" className="p6-fechar-clinico" onClick={onFechar}>×</button></header>
   <label className="block text-sm font-semibold">Data das evoluções<input aria-label="Data do histórico de evoluções" type="date" value={data} onChange={e=>setData(e.target.value)} className="mt-1 block min-h-10 max-w-full rounded border bg-background px-2"/></label>
   <div className="p6-comparativo-opcoes">{evolucoes.length?evolucoes.map((e,i)=><button type="button" key={e.id} onClick={()=>onEscolher(e.id)}>{rotuloRegistro(e)} · Registro {evolucoes.length-i}</button>):<p>Nenhuma evolução salva para este paciente nesta data.</p>}</div>
  </div>
@@ -81,7 +81,7 @@ export function TextoComparativoP6({s,id,onSelecionar,onFechar,atalhoResumo=true
    {opcoes.length>1?<select className="p6-comparativo-autor" aria-label="Selecionar texto comparativo" value={original?.id||''} onChange={e=>onSelecionar(e.target.value)}>{!original&&<option value="">Selecionar evolução</option>}{opcoes.map(e=><option key={e.id} value={e.id}>{rotuloRegistro(e)}</option>)}</select>:<span className="p6-autosave-status" title={original?rotuloRegistro(original):'Texto comparativo'}>{original?rotuloRegistro(original):'Texto comparativo'}</span>}
    <div className="p6-evolucao-controles">
     <AjusteFonteEvolucao chave="texto-comparativo" seletor="[data-p6-fonte-comparativa]" rotulo="Fonte do texto comparativo" compacto/>
-    <button type="button" aria-label="Fechar comparação" onClick={onFechar}>×</button>
+    <button type="button" aria-label="Fechar comparação" className="p6-fechar-clinico" onClick={onFechar}>×</button>
    </div>
   </div>
   {original?<textarea aria-label="Texto comparativo salvo, somente leitura" readOnly value={original.texto} data-p6-fonte-comparativa="true" className="min-h-0 w-full flex-1 resize-none select-text rounded border bg-background p-2 text-[9.6px] leading-relaxed" spellCheck={false}/>:<p className="text-xs text-muted-foreground">Este texto não está mais disponível neste leito.</p>}

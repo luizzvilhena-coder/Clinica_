@@ -8,7 +8,7 @@ module.exports=function criarCarregador(root=path.resolve(__dirname,'../..')){
   if(cache.has(resolved))return cache.get(resolved).exports;
   const m={exports:{}};cache.set(resolved,m);
   const req=p=>p.startsWith('.')||p.startsWith('@/')?load(p.startsWith('@/')?p.slice(2):path.resolve(path.dirname(resolved),p)):require(require.resolve(p,{paths:[root]}));
-  new Function('module','exports','require',ts.transpileModule(fs.readFileSync(resolved,'utf8'),{fileName:resolved,compilerOptions:{module:1,target:99,jsx:4}}).outputText)(m,m.exports,req);
+  new Function('module','exports','require',ts.transpileModule(fs.readFileSync(resolved,'utf8'),{fileName:resolved,compilerOptions:{module:1,target:99,jsx:4,esModuleInterop:true}}).outputText)(m,m.exports,req);
   return m.exports;
  }
  return load;

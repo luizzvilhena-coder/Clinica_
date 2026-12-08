@@ -50,7 +50,7 @@ export function PhmDocumento({s,numero,hoje,profissional,update,onClose,dadosBas
   return Math.max(3,Math.min(f.size,(f.w-2)*100/Math.max(1,contexto.measureText(texto.toLocaleUpperCase('pt-BR')).width)))
  }
  return <div className="mt-3 rounded-lg border border-primary/30 p-3">
-  <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="rounded border px-2">×</button></div>
+  <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">PHM — solicitação de procedimentos e produtos hemoterápicos</h3><button type="button" onClick={onClose} aria-label="Fechar PHM" className="p6-fechar-clinico">×</button></div>
   <p className="mt-1 text-sm text-muted-foreground">{dadosBase?'Confira a identificação e a prescrição na área de conferência. Os demais dados e marcações dependem de preenchimento e revisão manual.':'Dados do paciente, data e hora aparecem automaticamente. Edite nos campos acima ou diretamente no documento. As duas páginas ficam sincronizadas.'}</p>
   <ExamesDocumentosP6 s={s} campos={['hb','ht','plaquetas','tp','ttpa']}/>
   <div className="mt-3 grid min-w-0 gap-3 grid-cols-1">
