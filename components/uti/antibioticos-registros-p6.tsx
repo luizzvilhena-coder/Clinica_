@@ -25,16 +25,23 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
  const [fim,setFim]=useState(atb.fim||'')
  const nomeBase=nomeAntibioticoCardP6(atb.nome)
  const rotulo=previos?'prévio':'atual'
- return <details className="p6-atb-item-compacto" open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}}>
-  <summary aria-label={'Editar antibiótico '+nomeBase}><span className="p6-atb-identidade"><strong>{nomeBase||'Novo antibiótico'}</strong><span>{previos&&atb.fim?'Finalização '+dataLegivel(atb.fim):atb.data?'Início '+dataLegivel(atb.data):'Sem data de início'}</span></span><span className="p6-atb-editar-rotulo">{aberto?'Fechar':'Editar'}</span></summary>
+ const resumoData=previos&&atb.fim?'Finalização '+dataLegivel(atb.fim):atb.data?'Início '+dataLegivel(atb.data):previos?'':'Sem data de início'
+ const excluir=<button type="button" disabled={ocupado} className="text-destructive" onClick={()=>void onExcluir()}>Excluir</button>
+ const salvar=<button type="button" disabled={ocupado||!nome.trim()} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data:previos?data:semData?'':data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':'Salvar'}</button>
+ return <details data-p6-atb-previo={previos||undefined} className="p6-atb-item-compacto" open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}}>
+  <summary aria-label={'Editar antibiótico '+nomeBase}><span className="p6-atb-identidade"><strong>{nomeBase||'Novo antibiótico'}</strong>{resumoData&&<span>{resumoData}</span>}</span><span className="p6-atb-editar-rotulo">{aberto?'Fechar':'Editar'}</span></summary>
   <div className="p6-atb-formulario">
    <label>Nome<AutoCompleteInput confirmarAoPausar={false} value={nome} onChange={setNome} options={opcoes} ariaLabel={'Nome do antibiótico '+rotulo+' '+(index+1)} placeholder="Nome do antibiótico"/></label>
-   <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={semData?'':data} disabled={ocupado||semData} onChange={e=>setData(e.target.value)}/></label>
-   <label className="p6-atb-sem-data"><input type="checkbox" checked={semData} disabled={ocupado} onChange={e=>setSemData(e.target.checked)}/>Sem data de início</label>
-   {previos&&<label>Data de finalização<input aria-label={'Data de finalização do antibiótico prévio '+(index+1)} type="date" value={fim} disabled={ocupado} onChange={e=>setFim(e.target.value)}/></label>}
+   {previos?<div className="p6-atb-previo-datas">
+    <label>Data de início<input aria-label={'Data de início do antibiótico prévio '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
+    <label>Data de finalização<input aria-label={'Data de finalização do antibiótico prévio '+(index+1)} type="date" value={fim} disabled={ocupado} onChange={e=>setFim(e.target.value)}/></label>
+   </div>:<>
+    <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={semData?'':data} disabled={ocupado||semData} onChange={e=>setData(e.target.value)}/></label>
+    <label className="p6-atb-sem-data"><input type="checkbox" checked={semData} disabled={ocupado} onChange={e=>setSemData(e.target.checked)}/>Sem data de início</label>
+   </>}
    {!previos&&<p className="p6-atb-aviso">Dose, via e intervalo são ajustados na linha da prescrição.</p>}
    {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
-   <div className="p6-atb-acoes"><button type="button" disabled={ocupado||!nome.trim()} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data:semData?'':data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':'Salvar'}</button><button type="button" disabled={ocupado} className="text-destructive" onClick={()=>void onExcluir()}>Excluir</button></div>
+   <div className="p6-atb-acoes">{previos?<>{excluir}{salvar}</>:<>{salvar}{excluir}</>}</div>
   </div>
  </details>
 }

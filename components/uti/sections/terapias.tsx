@@ -318,8 +318,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
   const [atbsSelecionados, setAtbsSelecionados] = useState<number[]>([])
   if(prescricao&&part==='atb-previo')return <div className="p6-atb-previos-conteudo">
     {s.atbPrevSim&&<RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} previos/>}
-    <button type="button" className="p6-atb-previo-adicionar rounded border px-3 py-2" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:[...atual.atbsPrev.filter(a=>a.nome.trim()),emptyAtb()]}))}>+ Adicionar antibiótico prévio</button>
-    <div className="mt-2 flex justify-end"><button type="button" className="rounded border px-3 py-2" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando…':'Salvar ajustes dos ATBs prévios'}</button></div>
+    <div className="p6-atb-previos-rodape"><button type="button" className="p6-atb-previo-adicionar rounded border px-3 py-2" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:[...atual.atbsPrev.filter(a=>a.nome.trim()),emptyAtb()]}))}>+ Adicionar antibiótico prévio</button><button type="button" className="rounded border px-3 py-2" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando…':'Salvar'}</button></div>
     {avisoPrevios&&<p role="status" className="p6-atb-aviso">{avisoPrevios}</p>}
   </div>
   return (
@@ -364,7 +363,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
           <div className="mt-2"><YesNo label="Antibióticos prévios" semResposta={!s.atbPrevSim&&!s.confirmacoes?.atbPrev} onClear={()=>set({atbPrevSim:false,confirmacoes:{...s.confirmacoes,atbPrev:false}})} pending={!s.confirmacoes?.atbPrev} value={s.atbPrevSim} onChange={(atbPrevSim)=>set({atbPrevSim,confirmacoes:{...s.confirmacoes,atbPrev:true}} as any)} actions={s.atbPrevSim&&<QuantidadeAtb titulo="antibióticos prévios" atbs={s.atbsPrev} onChange={atbsPrev=>set({atbsPrev})}/>}>
             </YesNo>
             {s.atbPrevSim && <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} previos/>}
-            <div className="mt-2 flex justify-end"><button type="button" className="rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando...':'Salvar ajustes dos ATBs prévios'}</button></div>{avisoPrevios&&<p role="status" className="mt-2 text-xs">{avisoPrevios}</p>}
+            <div className="mt-2 flex justify-end"><button type="button" className="rounded border bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando...':'Salvar'}</button></div>{avisoPrevios&&<p role="status" className="mt-2 text-xs">{avisoPrevios}</p>}
           </div>
         </details>}
       </div>}
