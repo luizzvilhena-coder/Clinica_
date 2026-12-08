@@ -601,7 +601,7 @@ export function Painel({ setor }: { setor: string }) {
       // Não varrer toda a interface para teclas comuns de edição.
       const alvoDigitacao=e.target
       if(alvoDigitacao instanceof HTMLTextAreaElement && !e.altKey && !e.ctrlKey && !e.metaKey && !['Escape','Tab'].includes(e.key))return
-      if(document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal')||(e.target instanceof Element&&e.target.closest('[data-p6-janela-clinica]')))return
+      if(document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal,[data-p6-confirmacao-prescricao]')||(e.target instanceof Element&&e.target.closest('[data-p6-janela-clinica]')))return
       if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],[data-p6-resumo-bundle]'))return
       const alvo = e.target as HTMLElement | null
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
@@ -1260,6 +1260,7 @@ export function Painel({ setor }: { setor: string }) {
   }
   const selecionarResumo = (n: number) => {
     if(!checkpointAntesDeSair(setor,resumoBundleLeito??leitoSelecionado??leitoAtivo))return
+    if(n!==leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:trocar-leito-resumo',{detail:{setor,numero:n}}))
     setResumoBundleLeito(v=>v===null?null:n)
     window.dispatchEvent(new Event('uti:flush-evolucao-completa'));window.dispatchEvent(new Event('uti:flush-condutas-resumo'))
     setAntibioticoRenalSelecionado(null)

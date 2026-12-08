@@ -169,10 +169,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    verificar()
    return()=>{viewport?.removeEventListener('resize',verificar);viewport?.removeEventListener('scroll',verificar);window.removeEventListener('resize',verificar);document.removeEventListener('focusin',verificar);document.removeEventListener('focusout',verificar)}
  },[])
- const enviar=(valor:string,salvar=false,base=baseEdicao.current,confirmarLivre=false,aoSalvar?:(ok:boolean)=>void)=>{
+ const enviar=(valor:string,salvar=false,base=baseEdicao.current,confirmarLivre=false,aoSalvar?:(ok:boolean)=>void,forcar=false)=>{
    // Todo o texto editado entra no autosave, inclusive títulos/termos desconhecidos.
    const alteracoes=alteracoesTextoEvolucaoP6(base,valor)
-   if(!salvar&&!Object.keys(alteracoes).length){naoConfirmados.current.clear();setHaPendentes(false);return true}
+   if(!salvar&&!forcar&&!Object.keys(alteracoes).length){naoConfirmados.current.clear();setHaPendentes(false);return true}
    let recebido=false
    window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(ok&&textoAtual.current===valor){try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{};setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')}else if(!ok){try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor,valor)}catch{};setAviso('Salvamento não confirmado. O rascunho foi preservado.')}aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
    if(recebido){naoConfirmados.current.clear();setHaPendentes(false)}
@@ -533,7 +533,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    aplicarTexto(gerado)
    // Atualiza os tópicos estruturados sem apagar a narrativa já escrita.
    aguardandoEspelho.current=narrativaEvolucaoP6(gerado)
-   enviar(gerado,false,substituirNarrativaEvolucaoP6(gerado,origemAtual.current))
+   enviar(gerado,false,substituirNarrativaEvolucaoP6(gerado,origemAtual.current),false,undefined,true)
    setAviso('Nova evolução gerada com os dados dos cards. Revise e atualize o exame físico do modelo antes de salvar.')
    ref.current?.focus()
    }catch(erro){if(montado.current&&metaIdentidade.current===paciente)setAviso(erro instanceof Error?erro.message:'Falha ao confirmar os dados. A evolução foi mantida.')}

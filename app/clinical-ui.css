@@ -507,8 +507,8 @@
  html body .p6-hemo-confirmacao>button:last-child{background:#056579!important;color:#fff!important;border-color:#056579!important;}
 }
 @layer p6-interface {
- html body .p6-hemo-confirmacao{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;}
- html body .p6-hemo-confirmacao>button{width:100%;min-width:0;white-space:normal;line-height:1.25;}
+ html body .p6-hemo-confirmacao{display:flex!important;justify-content:flex-end!important;justify-self:end;width:max-content!important;max-width:100%;flex-wrap:nowrap!important;gap:8px;}
+ html body .p6-hemo-confirmacao>button{width:auto!important;min-width:0!important;flex:0 1 auto;min-height:38px!important;padding:4px 8px!important;white-space:normal;line-height:1.25;}
 }
 
 @layer p6-interface {
@@ -612,7 +612,6 @@
 @layer p6-interface {
  html body .p6-acao-azul[type="button"],
  html body .p6-resumo-popup .p6-resumo-editar,
- html body .p6-resumo-popup .p6-registros-resumo-ampliar,
  html body .p6-evolucao-acoes .p6-evolucao-confirmar,
  html body .p6-prontuario-periodo>button[type="button"],
  html body .p6-prontuario-registros>article>button[type="button"],
@@ -755,6 +754,46 @@
   width:calc(80px / var(--p6-janela-escala,1))!important;
   min-width:calc(80px / var(--p6-janela-escala,1))!important;
   padding-block:0!important;font-size:calc(32px / var(--p6-janela-escala,1))!important;
-  line-height:1!important;font-weight:800!important;color:#000!important;
+  line-height:1!important;font-weight:600!important;color:#000!important;
+  border-radius:.375rem!important;
+ }
+}
+
+
+@layer p6-interface {
+ html body .p6-resumo-popup .p6-registros-resumo-ampliar {
+  background:#fff!important;color:#000!important;border-color:#000!important;
+ }
+}
+
+
+/* Ações de cada item alinhadas e com área de clique mais larga. */
+@layer p6-interface {
+ html body .p6-prescricao-inclusao-acoes {display:flex!important;justify-content:flex-end!important;}
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-prescricao-item>button:is([aria-label^="Editar "],[aria-label^="Remover "],[aria-label^="Confirmar "]) {
+  width:3.5rem!important;min-width:3.5rem!important;flex:0 0 3.5rem!important;
+ }
+ @media(max-width:767px) {
+  html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-prescricao-item>button:is([aria-label^="Editar "],[aria-label^="Remover "],[aria-label^="Confirmar "]) {
+   width:4rem!important;min-width:4rem!important;flex-basis:4rem!important;
+  }
+ }
+}
+
+/* Confirmações pequenas, centralizadas e independentes do zoom da prescrição. */
+.p6-confirmacao-prescricao{position:fixed;inset:0;z-index:18000;display:flex;align-items:center;justify-content:center;padding:16px;background:#0006;color:#111827}
+.p6-confirmacao-prescricao>section{box-sizing:border-box;width:min(360px,100%);max-height:calc(100dvh - 32px);overflow:auto;border:1px solid #bfdbfe;border-radius:10px;background:#fff;padding:16px;box-shadow:0 12px 40px #0003;font-size:14px;line-height:1.4}
+.p6-confirmacao-prescricao strong{display:block;font-size:inherit;overflow-wrap:anywhere}
+.p6-confirmacao-prescricao p[role="alert"]{margin:10px 0;color:#b91c1c}
+.p6-confirmacao-prescricao footer{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.p6-confirmacao-prescricao button{min-height:38px;border:1px solid #93c5fd;border-radius:6px;background:#fff;padding:6px 14px;font:inherit;cursor:pointer}
+.p6-confirmacao-prescricao button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.p6-confirmacao-prescricao .p6-confirmacao-prescricao-confirmar{background:#0b5cab;border-color:#0b5cab;color:#fff}
+.p6-confirmacao-prescricao button:disabled{opacity:.5;cursor:default}
+
+@layer p6-interface {
+ html body [data-p6-editor-bundle="true"] .p6-janela-acoes>button[aria-label="Fechar janela"],
+ html body button.p6-bundle-fechar-editor[aria-label="Fechar editor do bundle"] {
+  color:#fff!important;
  }
 }

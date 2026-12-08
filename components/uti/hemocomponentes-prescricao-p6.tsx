@@ -44,11 +44,11 @@ function QuantidadeManual({produto,valorInicial='',onConfirmar,onCancelar}:{prod
  const anterior=lerQuantidadeHemocomponenteP6(valorInicial),[valor,setValor]=useState(produto.id==='plasma'&&anterior?.unidade==='unidade(s)'?valorInicial:anterior?.valor||valorInicial),[unidade,setUnidade]=useState<'mL'|'unidade(s)'>(produto.id==='plasma'?'mL':anterior?.unidade||'mL'),[erro,setErro]=useState('')
  return <div className="grid w-full gap-2 border-t pt-2 text-xs normal-case">
   <p>Registre a quantidade definida pelo profissional. mL somente com volume confirmado pela agência/rotulagem; não há conversão entre unidades e mL.</p>
-  {produto.id!=='plasma'&&<label>Unidade de registro<select aria-label="Unidade manual do hemocomponente" value={unidade} onChange={e=>{setUnidade(e.target.value as 'mL'|'unidade(s)');setValor('');setErro('')}} className="block w-full rounded border bg-background p-2"><option value="mL">mL</option><option value="unidade(s)">unidade(s)</option></select></label>}
-  <label>Quantidade manual ({unidade})<input aria-label="Quantidade manual do hemocomponente" inputMode="decimal" autoComplete="off" value={valor} onChange={e=>{setValor(e.target.value);setErro('')}} className="block w-full rounded border bg-background p-2"/></label>
+  <div className="p6-hemo-quantidade grid min-w-0 grid-cols-2 items-end gap-2"><label className="min-w-0">Unidade de registro<select aria-label="Unidade manual do hemocomponente" disabled={produto.id==='plasma'} value={unidade} onChange={e=>{setUnidade(e.target.value as 'mL'|'unidade(s)');setValor('');setErro('')}} className="block w-full rounded border bg-background p-2"><option value="mL">mL</option>{produto.id!=='plasma'&&<option value="unidade(s)">unidade(s)</option>}</select></label>
+  <label className="min-w-0">Quantidade manual ({unidade})<input aria-label="Quantidade manual do hemocomponente" inputMode="decimal" autoComplete="off" value={valor} onChange={e=>{setValor(e.target.value);setErro('')}} className="block w-full rounded border bg-background p-2"/></label></div>
   <InformacoesHemocomponente produto={produto}/>
   {erro&&<p role="alert" className="text-destructive">{erro}</p>}
-  <div className="p6-hemo-confirmacao flex w-full flex-wrap justify-end gap-2"><button type="button" className="rounded border p-2" onClick={onCancelar}>Cancelar</button><button type="button" className="rounded border bg-primary p-2 font-bold text-primary-foreground" onClick={()=>{const numero=volumeHemocomponenteP6(valor);if(numero===null){setErro('Informe uma quantidade numérica maior que zero na unidade selecionada.');return}onConfirmar(numero,unidade)}}>Confirmar quantidade e incluir na prescrição</button></div>
+  <div className="p6-hemo-confirmacao flex w-full flex-wrap justify-end gap-2"><button type="button" className="rounded border p-2" onClick={onCancelar}>Cancelar</button><button type="button" className="rounded border bg-primary p-2 font-bold text-primary-foreground" onClick={()=>{const numero=volumeHemocomponenteP6(valor);if(numero===null){setErro('Informe uma quantidade numérica maior que zero na unidade selecionada.');return}onConfirmar(numero,unidade)}}>Confirmar e incluir na prescrição</button></div>
  </div>
 }
 export function AdicionarHemocomponentePrescricaoP6({update}:{update:Update}){
@@ -60,15 +60,14 @@ export function AdicionarHemocomponentePrescricaoP6({update}:{update:Update}){
   {aberto&&<div className="grid w-full gap-2 border-t pt-2 text-xs"><label>Hemocomponente<select aria-label="Selecionar hemocomponente" className="block w-full rounded border bg-background p-2" value={id} onChange={e=>setId(e.target.value)}><option value="">Selecione</option>{HEMOCOMPONENTES_P6.map(h=><option key={h.id} value={h.id}>{h.nome}</option>)}</select></label>{produto&&<QuantidadeManual key={id} produto={produto} onCancelar={fechar} onConfirmar={(valor,unidade)=>{update(s=>confirmarHemocomponenteP6(s,produto.id,valor,undefined,unidade));fechar()}}/>}</div>}
  </li>
 }
-export function LinhaHemocomponentePrescricaoP6({s,update,index,numero,onRemover}:{s:LeitoState;update:Update;index:number;numero:number;onRemover:()=>void}){
+export function LinhaHemocomponentePrescricaoP6({s,update,index,numero,onRemover,onCancelarNovo=onRemover}:{s:LeitoState;update:Update;index:number;numero:number;onRemover:()=>void;onCancelarNovo?:()=>void}){
  const nome=s.prescManual[index],produto=identificarHemocomponenteP6(nome),dose=s.prescManualDetalhes?.[index]?.dose||''
  const [editando,setEditando]=useState(()=>!lerQuantidadeHemocomponenteP6(dose)),[erro,setErro]=useState('')
  if(!produto)return null
- return <li className={classeCardPrescricao(numero-1)}>
-  <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero}.</span><span className="min-w-0 flex-1 break-words text-[10px] font-medium uppercase">{nome} · {dose} · EV</span>
+ return <li className={classeCardPrescricao(numero-1)+' p6-prescricao-manual-item p6-prescricao-hemo-item'} data-p6-prescricao-manual-index={index}>
+  <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero}.</span><div className="min-w-0 flex-1"><button type="button" className="w-full min-w-0 whitespace-pre-wrap break-words text-left text-[10px] font-medium uppercase" onClick={()=>{setErro('');setEditando(true)}}>{nome} · {dose} · {s.prescManualDetalhes?.[index]?.via||'EV'}</button></div>
   <button type="button" aria-label={'Editar quantidade de '+nome} className="rounded border px-2" onClick={()=>{setErro('');setEditando(v=>!v)}}>✎</button><button type="button" aria-label={'Remover '+nome} className="rounded border px-2 text-destructive" onClick={onRemover}>×</button>
-  <div className="w-full"><InformacoesHemocomponente produto={produto}/></div>
-  {editando&&<QuantidadeManual key={dose} produto={produto} valorInicial={dose} onCancelar={()=>{if(!lerQuantidadeHemocomponenteP6(dose))onRemover();else setEditando(false)}} onConfirmar={(valor,unidade)=>{update(st=>{if(st.prescManual[index]!==nome||(st.prescManualDetalhes?.[index]?.dose||'')!==dose){setErro('A prescrição mudou. Confira a linha e repita a edição.');return st}return confirmarHemocomponenteP6(st,produto.id,valor,index,unidade)});setEditando(false)}}/>}
+  {editando&&<QuantidadeManual key={dose} produto={produto} valorInicial={dose} onCancelar={()=>{if(!lerQuantidadeHemocomponenteP6(dose))onCancelarNovo();else setEditando(false)}} onConfirmar={(valor,unidade)=>{update(st=>{if(st.prescManual[index]!==nome||(st.prescManualDetalhes?.[index]?.dose||'')!==dose){setErro('A prescrição mudou. Confira a linha e repita a edição.');return st}return confirmarHemocomponenteP6(st,produto.id,valor,index,unidade)});setEditando(false)}}/>}
   {erro&&<p role="alert" className="w-full text-destructive">{erro}</p>}
  </li>
 }
