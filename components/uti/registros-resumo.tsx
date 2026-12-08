@@ -25,6 +25,6 @@ export function RegistrosResumo({s,tipo,titulo,onEditar,somenteLeitura,setor='UT
   <div className={'mt-1 text-[10px] leading-snug lg:text-sm '+(aberto?'':'p6-registros-resumo-preview')}>
    {itens.length?itens.map((item,i)=><p key={i}><strong>{item.titulo}</strong>{item.texto&&<>{tipo==='culturas'?': ':' · '}{item.texto}</>}</p>):<p>Sem registros</p>}
   </div>
-  {itens.length>0&&<button type="button" className="p6-registros-resumo-ampliar mt-1 rounded border px-1" aria-expanded={aberto} onClick={()=>setAberto(v=>!v)}>{aberto?'Recolher':'Ampliar'}</button>}
+  {itens.length>0&&<div className="p6-registros-resumo-acoes mt-1 clear-both flex justify-end"><button type="button" className="p6-registros-resumo-ampliar rounded border px-1" aria-expanded={aberto} onClick={()=>setAberto(v=>!v)}>{aberto?'Recolher':'Ampliar'}</button></div>}
  </section>
 }

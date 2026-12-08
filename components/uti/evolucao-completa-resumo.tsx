@@ -105,7 +105,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const [gruposConfigAbertos,setGruposConfigAbertos]=useState<string[]>([])
  const alternarGrupoConfig=(id:string)=>setGruposConfigAbertos(ant=>ant.includes(id)?ant.filter(x=>x!==id):[...ant,id])
  useEffect(()=>{setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor));const atualizar=(ev:Event)=>{const d=(ev as CustomEvent<{setor:string;excluidos:string[]}>).detail;if(d?.setor===setor)setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor))};window.addEventListener('uti:configuracao-evolucao',atualizar);return()=>window.removeEventListener('uti:configuracao-evolucao',atualizar)},[setor,s.configuracaoEvolucaoP6])
- const origem=useMemo(()=>{const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,excluidos,chaveBundle,premium])
+ const origem=useMemo(()=>{if(cabecalhoCompartilhado&&!origemBruta.trim())return '';const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,origemBruta,excluidos,chaveBundle,premium,cabecalhoCompartilhado])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
@@ -429,9 +429,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    return()=>campo.removeEventListener('beforeinput',before)
  },[])
  useEffect(()=>{
+   if(cabecalhoCompartilhado&&!textoAtual.current.trim())return
    const atualizado=atualizarBlocoBundleEvolucaoP6(textoAtual.current,bundleAutomatico)
    if(atualizado!==textoAtual.current){aplicarTexto(atualizado,false);if(pendente.current!==null)pendente.current=atualizado}
- },[bundleAutomatico])
+ },[bundleAutomatico,cabecalhoCompartilhado])
  useEffect(()=>{
    if(aguardandoEspelho.current===origemNarrativa)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
@@ -625,7 +626,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
 
-  <AcoesEvolucaoP6 onComparacao={comparacaoMobile&&comparativoLocal?()=>setComparativoEmFrente(true):undefined} key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} mostrarVoltar={contextoFonte!=='card'} acoes={[
+  <AcoesEvolucaoP6 onComparacao={comparacaoMobile&&comparativoLocal?()=>setComparativoEmFrente(true):undefined} key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} mostrarVoltar={contextoFonte!=='card'&&!cabecalhoCompartilhado} acoes={[
    {id:'salvar',nome:'Salvar evolução',grupo:'Prontuário',desabilitada:somenteLeitura||salvando||!dataSalvar,executar:salvarRegistro},
    {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
    {id:'replicar-ultima',nome:'Replicar evolução anterior',desabilitada:somenteLeitura||!ultimaEvolucaoProntuarioP6(s),executar:()=>{flush();const anterior=ultimaEvolucaoProntuarioP6(s);if(anterior)substituirAnterior(anterior.id)}},
