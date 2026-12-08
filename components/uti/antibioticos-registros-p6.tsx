@@ -18,7 +18,7 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
  atb:Atb;index:number;previos:boolean;ocupado:boolean;opcoes:string[];
  onSalvar:(patch:Patch)=>Promise<boolean>;onExcluir:()=>Promise<boolean>;onIncluir?:()=>Promise<boolean>
 }){
- const [aberto,setAberto]=useState(false)
+ const [aberto,setAberto]=useState(previos&&!atb.nome.trim())
  const [nome,setNome]=useState(()=>nomeAntibioticoCardP6(atb.nome))
  const [data,setData]=useState(atb.data)
  const [semData,setSemData]=useState(!atb.data)

@@ -318,8 +318,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
   const [atbsSelecionados, setAtbsSelecionados] = useState<number[]>([])
   if(prescricao&&part==='atb-previo')return <div className="p6-atb-previos-conteudo">
     {s.atbPrevSim&&<RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} previos/>}
-    <div className="p6-atb-previos-rodape"><button type="button" className="p6-atb-previo-adicionar rounded border px-3 py-2" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:[...atual.atbsPrev.filter(a=>a.nome.trim()),emptyAtb()]}))}>+ Adicionar antibiótico prévio</button><button type="button" className="rounded border px-3 py-2" disabled={salvandoPrevios} onClick={()=>void salvarPrevios()}>{salvandoPrevios?'Salvando…':'Salvar'}</button></div>
-    {avisoPrevios&&<p role="status" className="p6-atb-aviso">{avisoPrevios}</p>}
+    <div className="p6-atb-previos-rodape"><button type="button" className="p6-atb-previo-adicionar col-span-full rounded border px-3 py-2" onClick={()=>update(atual=>({...atual,atbPrevSim:true,confirmacoes:{...atual.confirmacoes,atbPrev:true},atbsPrev:[...atual.atbsPrev.filter(a=>a.nome.trim()),emptyAtb()]}))}>+ Adicionar antibiótico prévio</button></div>
   </div>
   return (
     <Section index={4} title={part==='profilaxias'?'Profilaxias':part==='atb'?'Antibióticos':part==='atb-atual'?'Antibióticos atuais':'Profilaxias e Antibióticos'}>
