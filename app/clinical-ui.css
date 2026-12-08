@@ -673,3 +673,25 @@
   background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
  }
 }
+
+/* Ações alinhadas à direita somente no bundle. */
+@layer p6-interface {
+ html body .p6-bundle .p6-bundle-conteudo button:where(:not([aria-pressed],[aria-expanded],[data-p6-ui-keep],[role="option"],[aria-label^="Zerar data"],[aria-label^="Limpar "])) {
+  display:flex!important;align-items:center;justify-content:center;width:fit-content!important;max-width:100%;margin-inline-start:auto!important;justify-self:end;
+ }
+ html body .p6-bundle .p6-bundle-conteudo :is(.flex,.inline-flex):not(.justify-between):not(:has(>:is(label,input,select,textarea))):has(>button:where(:not([aria-pressed],[aria-expanded],[data-p6-ui-keep],[role="option"],[aria-label^="Zerar data"],[aria-label^="Limpar "]))) {justify-content:flex-end!important;}
+ html body .p6-bundle .p6-bundle-conteudo :is(.flex,.inline-flex)>button:where(:not([aria-pressed],[aria-expanded],[data-p6-ui-keep],[role="option"],[aria-label^="Zerar data"],[aria-label^="Limpar "])) {margin-inline-start:0!important;}
+ html body .p6-bundle .p6-bundle-conteudo .grid>button:where(:not([aria-pressed],[aria-expanded],[data-p6-ui-keep],[role="option"],[aria-label^="Zerar data"],[aria-label^="Limpar "])) {grid-column:1/-1;}
+ html body .p6-bundle .p6-bundle-conteudo .p6-atb-previos-rodape {display:flex!important;justify-content:flex-end!important;}
+ html body .p6-bundle .p6-bundle-conteudo .p6-atb-previos-rodape>button {width:fit-content!important;}
+ html body .p6-bundle .p6-bundle-conteudo .p6-atb-acoes {width:min(100%,18rem);margin-inline-start:auto!important;}
+ html body .p6-bundle .p6-bundle-conteudo .p6-atb-acoes>button {width:100%!important;margin-inline-start:0!important;}
+ html body .p6-bundle .p6-bundle-conteudo .p6-bundle-data-avaliacao {width:fit-content!important;max-width:100%;margin-inline-start:auto!important;}
+ html body .p6-bundle .p6-bundle-data-avaliacao>summary {text-align:right!important;}
+ html body .p6-bundle .p6-bundle-data-avaliacao label {margin-inline-start:auto;}
+ html body .p6-cabecalho-resumo-unico[data-area="bundle"] .p6-cabecalho-fechar,
+ html body [data-p6-editor-bundle="true"] button[aria-label="Fechar janela"],
+ html body .p6-bundle-fechar-local>.p6-bundle-fechar-editor {
+  background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
+ }
+}
