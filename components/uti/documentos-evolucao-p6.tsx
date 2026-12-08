@@ -9,7 +9,7 @@ import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
 import {itensLinhaUnicaP6} from '@/lib/itens-linha-unica-p6'
 import {registrosCulturasCompactosP6} from '@/lib/culturas-importacao'
-import {respiratoryText} from './evolucao-plantao'
+import {respiratoryText,estadoGeralTexto} from './evolucao-plantao'
 import {nomesStopInfusao} from '@/lib/stop-infusao'
 import {pendenciasVisiveisP6} from './pendencias-alertas-p6'
 import {montarSecoesEvolucaoPediatrica} from '@/lib/evolucao-pediatrica'
@@ -116,7 +116,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  })
  if(_setor!=='Enfermaria'||dvas.length)add('DROGAS VASOATIVAS:',...dvas,...(!s.dvaSim&&s.confirmacoes?.dva?['SEM DROGAS VASOATIVAS']:linhaStop('dva')))
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(nomeProfilaxiaAtual(s.tevTxt,'tev')||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(nomeProfilaxiaAtual(s.lamgTxt,'lamg')||'SIM'):'LAMG: NÃO')
- add('PARÂMETROS VENTILATÓRIOS:',respiratoryText(s))
+ add('PARÂMETROS VENTILATÓRIOS:',(_setor==='Enfermaria'&&estadoGeralTexto(s)?'PACIENTE EM '+estadoGeralTexto(s)+', ':'')+respiratoryText(s,_setor))
  add('AVALIAÇÃO NEUROLÓGICA:',line('RASS',s.rass),line('BPS',s.bps),line('GLASGOW',[s.glasgowOcular?'O'+s.glasgowOcular:'',s.glasgowVerbal?'V'+s.glasgowVerbal:'',s.glasgowMotora?'M'+s.glasgowMotora:''].filter(Boolean).join(' ')),line('PUPILAS',s.pupilas),line('DESCRIÇÃO',s.neuroDescricao))
  add('HEMODIÁLISE:',s.hdSim?(s.hdTxt||'EM USO'):'')
  const vitais=s as LeitoState&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;tempStatus?:string;spo2Status?:string}

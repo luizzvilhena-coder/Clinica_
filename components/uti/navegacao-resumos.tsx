@@ -1,5 +1,5 @@
 'use client'
-const atalhos:Record<string,string>={'Pesquisar':'Alt+X','Bundle':'Alt+C','Resumo dos leitos':'Alt+Shift'}
+const atalhos:Record<string,string>={'Pesquisar':'Alt+X','Bundle':'Alt+C','Resumo dos leitos':'Alt+Shift','Retornar à comparação':'Alt+Shift'}
 import type {CSSProperties} from 'react'
 import {rotuloLeitoP6} from '@/lib/setores-p6'
 type Props={atalhosContexto?:{nome:string;acao:()=>void}[];comparando?:boolean;rotuloRetorno?:string;ocultarAcoes?:boolean;onRetornar?:()=>void;pareada?:boolean;area:'app'|'resumo'|'bundle'|'evolucao';leitos:number[];leito:number|null;setor:string;onLeito:(n:number)=>void;onApp?:()=>void;onResumo?:()=>void;onBundle?:()=>void;onPesquisar?:()=>void;onEvolucao?:()=>void;onEvolucaoLarguraTotal?:()=>void;onFecharResumo?:()=>void;escala?:number}

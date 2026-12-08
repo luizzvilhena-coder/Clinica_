@@ -537,7 +537,7 @@
  html body .p6-comparacao-atalhos-fixos button{width:100%!important;min-width:0!important;justify-self:stretch!important;height:var(--p6-atalho-altura,40px)!important;min-height:var(--p6-atalho-altura,40px)!important;font-size:var(--p6-atalho-fonte,12px)!important;}
  html body .p6-comparativo-modal-leitura{padding-bottom:70px!important;}
  @media(min-width:768px){
-  html body .p6-comparacao-atalhos-fixos,html body .p6-navegacao-resumos[data-p6-pareada][data-area="resumo"]{width:calc(50vw - 8px)!important;max-width:100%;}
+  html body .p6-comparacao-atalhos-fixos{width:calc(50vw - 8px)!important;max-width:100%;}
  }
 }
 
@@ -693,5 +693,31 @@
  html body [data-p6-editor-bundle="true"] button[aria-label="Fechar janela"],
  html body .p6-bundle-fechar-local>.p6-bundle-fechar-editor {
   background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
+ }
+}
+
+
+
+/* A barra acompanha sua coluna: inteira na consulta ao resumo, proporcional na comparação. */
+@layer p6-interface {
+ html body .p6-resumo-popup .p6-resumo-coluna-com-atalhos>.p6-navegacao-resumos {
+  width:100%!important;max-width:100%;
+ }
+
+ /* Superfícies brancas somente nas áreas solicitadas; ações mantêm suas cores. */
+ html body :is(.p6-resumo-popup,.p6-evolucao-completa-resumo,
+ .p6-medical-dialog:is([data-opcao-medica="Prontuário médico"],[data-opcao-medica="Evolução médica"],[data-opcao-medica="Ferramentas médicas"])) {
+  --background:#fff;--card:#fff;--foreground:#111827;--muted-foreground:#475569;
+  --p6-ui-surface:#fff;--p6-ui-preview:#fff;
+  --p6-sub-fundo:#fff;--p6-card-fundo:#fff;
+  background:#fff!important;
+ }
+ html body :is(.p6-resumo-popup,.p6-evolucao-completa-resumo,
+ .p6-medical-dialog:is([data-opcao-medica="Prontuário médico"],[data-opcao-medica="Evolução médica"],[data-opcao-medica="Ferramentas médicas"]))
+ :is(.p6-resumo-card,.p6-painel-cabecalho,.p6-medical-dialog-body,.p6-opcoes-editor,
+ .p6-prontuario-historico,.p6-prontuario-leitura,.p6-prontuario-registros>article,
+ section,article,details,summary,fieldset,textarea,input:not([type="checkbox"]):not([type="radio"]),select,
+ div[class*="bg-blue-"],p[class*="bg-blue-"]) {
+  background:#fff!important;
  }
 }

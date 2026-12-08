@@ -51,12 +51,22 @@ function tendency(value?: string) {
   return (map[text] || text || '').toUpperCase()
 }
 
-export function respiratoryText(s: LeitoState) {
+export function estadoGeralTexto(s:LeitoState){
+ const estados:Record<string,string>={bom:'BOM ESTADO GERAL',regular:'REGULAR ESTADO GERAL',mau:'MAU ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
+ return estados[s.estadoGeralP6||'']||''
+}
+
+export function respiratoryText(s: LeitoState, setor='UTI') {
+  const padrao=setor==='Enfermaria'&&s.padraoRespiratorioEnfermariaP6?({eupneico:'EUPNEICO',taquipneico:'TAQUIPNEICO',bradipneico:'BRADIPNEICO',dispneico:'DISPNEICO',apneico:'APNEICO'}[s.padraoRespiratorioEnfermariaP6]):''
+  const prefixo=padrao?padrao+' ':''
+  return prefixo+respiratoryTextBase(s,setor)
+}
+function respiratoryTextBase(s: LeitoState, setor:string) {
   if (!s.o2Sim) return s.o2Interface === 'tqt' ? 'EM TRAQUEOSTOMIA, EM AR AMBIENTE' : s.confirmacoes?.o2?'EM AR AMBIENTE':'SUPORTE RESPIRATÓRIO NÃO INFORMADO'
 
   const interfaceName = String(s.o2Interface || '').toLowerCase()
   if (interfaceName !== 'iot' && interfaceName !== 'tqt') {
-    return 'EM SUPORTE DE O2 POR ' + informed(s.o2Interface).toUpperCase()+(s.o2Litros?.trim()?' A '+s.o2Litros.trim()+' L/MIN':'')
+    return (setor==='Enfermaria'?'EM ':'EM SUPORTE DE O2 POR ') + (setor==='Enfermaria'&&s.o2Interface==='MNR'?'MÁSCARA NÃO REINALANTE':informed(s.o2Interface).toUpperCase())+(s.o2Litros?.trim()?' A '+s.o2Litros.trim()+' L/MIN':'')
   }
 
   const parts: string[] = []
@@ -114,9 +124,8 @@ function gasometryText(s: LeitoState) {
 export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   const sections: string[] = []
 
-  const estados:Record<string,string>={bom:'BOM ESTADO GERAL',regular:'REGULAR ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
-  const estado=estados[s.estadoGeralP6||'']
-  sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s))
+  const estado=estadoGeralTexto(s)
+  sections.push((estado?'PACIENTE EM '+estado+', ':'PACIENTE ')+respiratoryText(s,setor))
   sections.push(sedationText(s))
   if (s.dvaSim) {
     const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!infusaoAtiva(x))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':d.k==='nitroglicerina'?' MCG/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
