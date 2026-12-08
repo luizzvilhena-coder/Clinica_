@@ -520,7 +520,6 @@ function TopicoInstrumentos({ numero, tipo, contexto, pediatria, hrefSaps, posic
         })}
       </div>}
     </div>}
-    {aberto && <button type="button" className="p6-card-retrair mt-2 rounded border px-3 py-2 text-xs" onClick={evento => { const card = evento.currentTarget.closest<HTMLDetailsElement>("details"); if(card) card.open=false }}>↑ Retrair tópico</button>}
   </details>
 }
 

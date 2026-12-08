@@ -1,4 +1,5 @@
 'use client'
+import {itemPrescricaoCuidadoP6,textoCuidadoPdfP6} from './cuidados-prescricao-p6'
 import {nomeAssinaturaDocumento} from './profissional-cliente'
 import {downloadEvolucaoEditavelPdf} from './pdf-evolucao-editavel'
 
@@ -304,7 +305,7 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
  const rows=items.map(item=>item.trim()).filter(Boolean)
  if(!rows.length)rows.push('Nenhum item informado.')
  rows.forEach((item,index)=>{
-  const lines=wrap(item,cols[2]-cols[1]-20,bodySize)
+  const lines=wrap(itemPrescricaoCuidadoP6({texto:item})?textoCuidadoPdfP6(item):item,cols[2]-cols[1]-20,bodySize)
   let offset=0
   while(offset<lines.length){
    if(rowsOnPage>=maxItems||contentBottom-y<29){finishPage();startPage()}

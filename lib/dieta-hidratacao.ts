@@ -48,6 +48,7 @@ export function linhasDietaHidratacao(s:LeitoState):string[]{
   oral(s.hidroOralSol||'',s.hidroOralDoseMl,s.hidroOralIntervaloH)
  }else if(s.hidroVia==='venosa')ev(s.hidroSol,s.hidroVenosaDoseUnicaMl,s.hidroVenosaIntervaloUnicoMin,s.hidroMlH)
  else if(s.hidroVia==='oral_gavagem')oral(s.hidroSol,s.hidroDoseMl,s.hidroIntervaloH)
+ if(s.restricaoHidrica)itens.push('Hidratação: Restrição hídrica'+(s.limiteHidrico24h?' '+s.limiteHidrico24h+' mL/24h':''))
  return itens
 }
 
@@ -68,7 +69,7 @@ export function atualizarDietaHidratacao(s:LeitoState,v:Partial<LeitoState>):Lei
  }
  // Once an actual structured field is edited, replace the prior free-text
  // override for that same category; keep unrelated imported orders intact.
- const dieta=Object.keys(v).some(k=>k.startsWith('dieta')),hidro=Object.keys(v).some(k=>/^(?:hidro|aporte|peso)/.test(k))
+ const dieta=Object.keys(v).some(k=>k.startsWith('dieta')),hidro=Object.keys(v).some(k=>/^(?:hidro|aporte|peso|restricaoHidrica|limiteHidrico24h)/.test(k))
  n.prescEditados=Object.fromEntries(Object.entries(n.prescEditados||{}).filter(([k])=>!(dieta&&/^Dieta\b/i.test(k))&&!(hidro&&/^Hidrata[çc][aã]o\b/i.test(k))))
  return n
 }

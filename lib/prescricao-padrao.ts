@@ -1,4 +1,4 @@
-import {CUIDADOS_PRESCRICAO_P6,itemPrescricaoCuidadoP6} from './cuidados-prescricao-p6'
+import {CUIDADOS_PRESCRICAO_P6,itemPrescricaoCuidadoP6,cuidadoCabeceiraP6,nomeCuidadoCabeceiraP6,sugestaoCabeceiraPrescricaoP6} from './cuidados-prescricao-p6'
 import type {LeitoState} from './uti'
 import {aplicarProfilaxiasPrescritas} from './profilaxias-prescricao'
 export type ItemPadrao={id:string;nome:string;dose:string;quantidade:string;unidade:string;via:string;horario:string;modo:string;apresentacao:string;concentracao:string;volumeAmpola:string;incluir:boolean;sos?:boolean;grupo?:'dieta'|'profilaxia'|'cuidado';diluicao?:string}
@@ -13,7 +13,7 @@ export function itensPrescricaoPadrao(s?:LeitoState):ItemPadrao[]{
  {...base,id:'insulina',nome:'INSULINA REGULAR',quantidade:'DISPENSAR 1',via:'SC',modo:'4 UI SE GC 181–220 / 6 UI SE GC 221–260 / 8 UI SE GC 261–300 / 10 UI SE GC 301–350 / 12 UI SE GC >350'},
  {...base,id:'tramadol',nome:'TRAMADOL',quantidade:'1',unidade:'Ampola',via:'SC',horario:'8/8h',modo:'SE DOR INTENSA'},
  {...base,id:'morfina',nome:'MORFINA',quantidade:'1',unidade:'Ampola',horario:'6/6h',diluicao:'+10 ML SF',modo:'SE DOR REFRATÁRIA'},
- ...CUIDADOS_PRESCRICAO_P6.filter(c=>c.padrao).map((c,i)=>({...base,id:'cuidado-'+i,nome:'CUIDADO: '+c.nome,horario:c.frequencia,modo:c.observacao||'',quantidade:'',unidade:'',via:'',sos:false,grupo:'cuidado' as const}))
+ ...CUIDADOS_PRESCRICAO_P6.filter(c=>c.padrao).map((c,i)=>({...base,id:'cuidado-'+i,nome:'CUIDADO: '+(cuidadoCabeceiraP6(c.nome)?nomeCuidadoCabeceiraP6(sugestaoCabeceiraPrescricaoP6(s)):c.nome),horario:c.frequencia,modo:c.observacao||'',quantidade:'',unidade:'',via:'',sos:false,grupo:'cuidado' as const}))
  ]
 }
 export function adicionarPrescricaoPadrao(s:LeitoState,itens:ItemPadrao[]):LeitoState{
@@ -23,6 +23,7 @@ export function adicionarPrescricaoPadrao(s:LeitoState,itens:ItemPadrao[]):Leito
  for(const i of escolhidos){
   if(i.grupo==='dieta'){estado={...estado,dietaVia:'Zero',dietaTipo:''};continue}
   if(i.grupo==='profilaxia'){if(estado.tevSim&&estado.tevTxt?.trim())continue;estado=aplicarProfilaxiasPrescritas(estado,[i.nome])}
+  if(i.grupo==='cuidado'&&cuidadoCabeceiraP6(i.nome)&&lista.some(cuidadoCabeceiraP6))continue
   if(lista.some(n=>n.trim().toUpperCase()===i.nome||n.trim().toUpperCase().startsWith(i.nome+' ')))continue
   const index=lista.length;lista.push(i.nome)
   // Copy the clinician-authored template without inventing missing doses,

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')()
-const rows=[]
-const ctx=new Proxy({fillStyle:'',measureText:t=>({width:String(t).length*5}),fillRect(x,y,w,h){if(y>=117&&w===1107)rows.push(this.fillStyle)}},{get(o,k){return k in o?o[k]:()=>{}}})
+const rows=[],textos=[]
+const ctx=new Proxy({fillStyle:'',measureText:t=>({width:String(t).length*5}),fillText(t){textos.push(t)},fillRect(x,y,w,h){if(y>=117&&w===1107)rows.push(this.fillStyle)}},{get(o,k){return k in o?o[k]:()=>{}}})
 global.document={createElement:tipo=>tipo==='canvas'?{width:0,height:0,getContext:()=>ctx,toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='}:{click(){},remove(){}},body:{appendChild(){}}}
 global.URL={createObjectURL:()=> 'blob:teste',revokeObjectURL(){}}
 const timer=global.setTimeout;global.setTimeout=()=>0
-try{load('lib/pdf-download.ts').downloadPrescricaoModeloPdf('teste.pdf',{nomeCompleto:'PACIENTE SINTÉTICO'},['MEDICAMENTO A 8/8H','MEDICAMENTO B 12/12H','MEDICAMENTO C SOS','CUIDADO: SINAIS VITAIS 2/2H']);assert.deepEqual(rows,['#fff','#fff','#e3eae8','#e3eae8']);console.log('OK: PDF real desenha todos os itens de horário em branco e SOS/cuidados com o tom escuro existente.')}finally{global.setTimeout=timer}
+try{load('lib/pdf-download.ts').downloadPrescricaoModeloPdf('teste.pdf',{nomeCompleto:'PACIENTE SINTÉTICO'},['MEDICAMENTO A 8/8H — INFUNDIR EM 30 MIN','MEDICAMENTO B 12/12H','MEDICAMENTO C SOS','CUIDADO: CABECEIRA ELEVADA A 30° · Contínuo · Salvo contraindicação','CUIDADO: MUDANÇA DE DECÚBITO · 2/2H · Conforme tolerância']);assert.deepEqual(rows,['#fff','#fff','#e3eae8','#e3eae8','#e3eae8']);const impresso=textos.join(' ');assert.ok(impresso.includes('CABECEIRA 30°'));assert.ok(impresso.includes('2/2H'));assert.ok(impresso.includes('INFUNDIR EM 30 MIN'));assert.doesNotMatch(impresso,/CUIDADOS?\s*:|CONFORME TOLERÂNCIA|SALVO CONTRAINDICAÇÃO/i);console.log('OK: PDF real mantém branco/escuro, omite prefixos e observações de cuidados e preserva instruções de medicação.')}finally{global.setTimeout=timer}

@@ -607,3 +607,21 @@
  html body .p6-atb-item-compacto[data-p6-atb-previo] .p6-atb-acoes>.text-destructive {color:#dc2626!important;border-color:#dc2626!important;}
  html body .p6-atb-previos-conteudo>.p6-atb-previos-rodape {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;margin-top:8px;}
 }
+
+/* Ações indicadas pelo usuário no mesmo azul dos botões de retorno. */
+@layer p6-interface {
+ html body .p6-acao-azul[type="button"],
+ html body .p6-resumo-popup .p6-resumo-editar,
+ html body .p6-resumo-popup .p6-registros-resumo-ampliar,
+ html body .p6-evolucao-acoes .p6-evolucao-confirmar,
+ html body .p6-prontuario-periodo>button[type="button"],
+ html body .p6-prontuario-registros>article>button[type="button"],
+ html body .p6-prontuario-historico>footer>button[type="button"],
+ html body .p6-medical-dialog[data-opcao-medica="Solicitações médicas"] .p6-acao-primaria,
+ html body .p6-catalogo-todos[type="button"] {
+  background:var(--primary,#0b5cab)!important;
+  border-color:var(--primary,#0b5cab)!important;
+  color:#fff!important;
+ }
+ html body .p6-acao-excluir[type="button"] {background:transparent!important;border-color:#dc2626!important;color:#dc2626!important;}
+}

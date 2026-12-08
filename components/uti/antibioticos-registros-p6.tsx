@@ -21,13 +21,12 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
  const [aberto,setAberto]=useState(previos&&!atb.nome.trim())
  const [nome,setNome]=useState(()=>nomeAntibioticoCardP6(atb.nome))
  const [data,setData]=useState(atb.data)
- const [semData,setSemData]=useState(!atb.data)
  const [fim,setFim]=useState(atb.fim||'')
  const nomeBase=nomeAntibioticoCardP6(atb.nome)
  const rotulo=previos?'prévio':'atual'
- const resumoData=previos&&atb.fim?'Finalização '+dataLegivel(atb.fim):atb.data?'Início '+dataLegivel(atb.data):previos?'':'Sem data de início'
+ const resumoData=previos&&atb.fim?'Finalização '+dataLegivel(atb.fim):atb.data?'Início '+dataLegivel(atb.data):''
  const excluir=<button type="button" disabled={ocupado} className="text-destructive" onClick={()=>void onExcluir()}>Excluir</button>
- const salvar=<button type="button" disabled={ocupado||!nome.trim()} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data:previos?data:semData?'':data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':'Salvar'}</button>
+ const salvar=<button type="button" disabled={ocupado||!nome.trim()} onClick={()=>void onSalvar({nome:nome===nomeBase?atb.nome:nomeAntibioticoCardP6(nome),data,...(previos?{fim}:{})}).then(ok=>{if(ok)setAberto(false)})}>{ocupado?'Salvando…':'Salvar'}</button>
  return <details data-p6-atb-previo={previos||undefined} className="p6-atb-item-compacto" open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}}>
   <summary aria-label={'Editar antibiótico '+nomeBase}><span className="p6-atb-identidade"><strong>{nomeBase||'Novo antibiótico'}</strong>{resumoData&&<span>{resumoData}</span>}</span><span className="p6-atb-editar-rotulo">{aberto?'Fechar':'Editar'}</span></summary>
   <div className="p6-atb-formulario">
@@ -36,8 +35,7 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
     <label>Data de início<input aria-label={'Data de início do antibiótico prévio '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
     <label>Data de finalização<input aria-label={'Data de finalização do antibiótico prévio '+(index+1)} type="date" value={fim} disabled={ocupado} onChange={e=>setFim(e.target.value)}/></label>
    </div>:<>
-    <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={semData?'':data} disabled={ocupado||semData} onChange={e=>setData(e.target.value)}/></label>
-    <label className="p6-atb-sem-data"><input type="checkbox" checked={semData} disabled={ocupado} onChange={e=>setSemData(e.target.checked)}/>Sem data de início</label>
+    <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
    </>}
    {!previos&&<p className="p6-atb-aviso">Dose, via e intervalo são ajustados na linha da prescrição.</p>}
    {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
