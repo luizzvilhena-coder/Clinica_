@@ -1,4 +1,5 @@
 'use client'
+import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
 import {DVAS,SEDATIVOS,infusaoAtiva,doseDva,nomeProfilaxiaAtual,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
@@ -113,12 +114,13 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   const dose=doseDva(d.k,v.conc,v.vazao,s.peso)
   return [[d.n,dose!==null&&Number.isFinite(dose)?Number(dose.toPrecision(4)).toLocaleString('pt-BR',{maximumFractionDigits:8})+' '+unidadeDoseDva(d.k):v.vazao?v.vazao+' ML/H':''].filter(Boolean).join(' — ')]
  })
- add('DROGAS VASOATIVAS:',...dvas,...(!s.dvaSim&&s.confirmacoes?.dva?['SEM DROGAS VASOATIVAS']:linhaStop('dva')))
+ if(_setor!=='Enfermaria'||dvas.length)add('DROGAS VASOATIVAS:',...dvas,...(!s.dvaSim&&s.confirmacoes?.dva?['SEM DROGAS VASOATIVAS']:linhaStop('dva')))
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(nomeProfilaxiaAtual(s.tevTxt,'tev')||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(nomeProfilaxiaAtual(s.lamgTxt,'lamg')||'SIM'):'LAMG: NÃO')
  add('PARÂMETROS VENTILATÓRIOS:',respiratoryText(s))
  add('AVALIAÇÃO NEUROLÓGICA:',line('RASS',s.rass),line('BPS',s.bps),line('GLASGOW',[s.glasgowOcular?'O'+s.glasgowOcular:'',s.glasgowVerbal?'V'+s.glasgowVerbal:'',s.glasgowMotora?'M'+s.glasgowMotora:''].filter(Boolean).join(' ')),line('PUPILAS',s.pupilas),line('DESCRIÇÃO',s.neuroDescricao))
  add('HEMODIÁLISE:',s.hdSim?(s.hdTxt||'EM USO'):'')
  const vitais=s as LeitoState&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;tempStatus?:string;spo2Status?:string}
+ const classeVital=(v:string)=>_setor==='Enfermaria'&&/^(?:HEMODINAMICAMENTE )?(?:ESTÁVEL|INSTÁVEL)$/.test(v.trim().toLocaleUpperCase('pt-BR'))?'':v
  const controle=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.data+' '+b.hora).localeCompare(a.data+' '+a.hora))[0]
  const faixa=(a?:string,b?:string)=>[a,b].filter((x,i,arr)=>x&&arr.indexOf(x)===i).join(' — ')
  const leituras=(v?:{valor:number}[])=>v?.map(a=>a.valor).join(' — ')||''
@@ -137,9 +139,9 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const hidroOral=s.hidroVia==='oral_gavagem'||s.hidroVia==='ambas'||hidratacao.some(t=>/\b(?:ORAL|GAVAGEM)\b/.test(tipoOrdem(t)))
  add('HIDRATAÇÃO:',...(hidroOral?['VIA ORAL/GAVAGEM']:[]),...hidroEv)
  add('PRESCRIÇÃO:',...ordens.filter(t=>t.origem==='adicionada'&&!/^(?:DIETA|HIDRATACAO|ANTIBIOTICO)\b/.test(tipoOrdem(t))).map(t=>t.texto))
- add('SINAIS VITAIS:',line('FC',faixa(vitais.fcMin,vitais.fcMax)||s.fc||(s.fcAfericoes||[]).join(' — ')||leituras(controle?.fcAfericoes)),line('PA',faixa(s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:'')||s.pa||(s.paAfericoes||[]).map(a=>a.pas+'/'+a.pad).join(' — ')||controle?.paAfericoes?.map(a=>a.pas+'/'+a.pad).join(' — ')),line('FR',s.fr||leituras(controle?.frAfericoes)),line('SPO2',faixa(s.spo2Min,s.spo2Max)||s.spo2||leituras(controle?.spo2Afericoes)||vitais.spo2Status),line('TEMPERATURA',[vitais.tempStatus,s.temp||leituras(controle?.tempAfericoes)].filter(Boolean).join(' — ')),line('GLICEMIA',[s.glicemia,faixa(vitais.glicemiaMin,vitais.glicemiaMax)||s.glicemiaValor||leituras(controle?.glicemiaAfericoes)].filter(Boolean).join(' — ')))
- add('DIURESE E BALANÇO HÍDRICO:',line('DIURESE',[s.p6Integracoes?.diureseMl?s.p6Integracoes.diureseMl+' ML':s.svdDebito?s.svdDebito+' ML':leituras(controle?.diureseAfericoes),s.p6Integracoes?.diureseHoras?s.p6Integracoes.diureseHoras+' H':'',s.p6Integracoes?.viaUrinaria,s.diureseSemSvd].filter(Boolean).join(' — ')),line('BALANÇO HÍDRICO',s.balanco))
- add('EVACUAÇÃO:',[s.evac==='sim'?'EVACUAÇÕES PRESENTES':s.evac==='nao'?'SEM EVACUAÇÕES NO PERÍODO':'EVACUAÇÕES NÃO REGISTRADAS',s.evac&&s.evacUltima?fmtDate(s.evacUltima):'',s.evac==='sim'?s.evacAspecto:''].filter(Boolean).join(' — '))
+ add('SINAIS VITAIS:',line('FC',faixa(vitais.fcMin,vitais.fcMax)||classeVital(s.fc)||(s.fcAfericoes||[]).join(' — ')||leituras(controle?.fcAfericoes)),line('PA',faixa(s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:'')||classeVital(s.pa)||(s.paAfericoes||[]).map(a=>a.pas+'/'+a.pad).join(' — ')||controle?.paAfericoes?.map(a=>a.pas+'/'+a.pad).join(' — ')),line('FR',s.fr||leituras(controle?.frAfericoes)),line('SPO2',[faixa(s.spo2Min,s.spo2Max)||s.spo2||leituras(controle?.spo2Afericoes),vitais.spo2Status].filter(Boolean).join(' — ')),line('TEMPERATURA',[vitais.tempStatus,s.temp||leituras(controle?.tempAfericoes)].filter(Boolean).join(' — ')),line('GLICEMIA',[s.glicemia,faixa(vitais.glicemiaMin,vitais.glicemiaMax)||s.glicemiaValor||leituras(controle?.glicemiaAfericoes)].filter(Boolean).join(' — ')),...(_setor==='Enfermaria'?[...linhasEliminacoesP6(s),line('BALANÇO HÍDRICO',s.balanco)]:[]))
+ if(_setor!=='Enfermaria')add('DIURESE E BALANÇO HÍDRICO:',line('DIURESE',[s.p6Integracoes?.diureseMl?s.p6Integracoes.diureseMl+' ML':s.svdDebito?s.svdDebito+' ML':leituras(controle?.diureseAfericoes),s.p6Integracoes?.diureseHoras?s.p6Integracoes.diureseHoras+' H':'',s.p6Integracoes?.viaUrinaria,s.diureseSemSvd].filter(Boolean).join(' — ')),line('BALANÇO HÍDRICO',s.balanco))
+ if(_setor!=='Enfermaria')add('EVACUAÇÃO:',[s.evac==='sim'?'EVACUAÇÕES PRESENTES':s.evac==='nao'?'SEM EVACUAÇÕES NO PERÍODO':'EVACUAÇÕES NÃO REGISTRADAS',s.evac&&s.evacUltima?fmtDate(s.evacUltima):'',s.evac==='sim'?s.evacAspecto:''].filter(Boolean).join(' — '))
 
  const hda=x.hdaP6??ultima?.hda??''
  add('HDA:',hda)

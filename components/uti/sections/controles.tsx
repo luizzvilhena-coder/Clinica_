@@ -1,4 +1,6 @@
 'use client'
+import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
+import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
 import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
@@ -105,7 +107,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
 
         <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="azul" resumo={[(s as typeof s & {tempStatus?:string}).tempStatus?.replace(/^Normotermia$/, "Afebril"),s.temp && s.temp+' °C'].filter(Boolean).join(' · ')}><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={(s as typeof s & {tempStatus?:string}).tempStatus==='Subfebril'?'Subfebril':s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Afebril':''} onChange={v=>set({tempStatus:v,febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Afebril','Subfebril','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></ControleCard>
 
-        <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':'')}>
+        <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':s.spo2Status||'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).spo2Status||''} onChange={spo2Status=>set({spo2Status} as any)} placeholder="Selecione..." options={['Adequada','Hipoxemia leve','Hipoxemia moderada','Hipoxemia grave']} />
@@ -135,10 +137,10 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>
+        {setor==='Enfermaria'?<><ControleCard titulo="Funções de eliminações" icone={<Droplets size={18}/>} tom="azul" resumo={linhasEliminacoesP6(s).join(' · ')}><FuncoesEliminacoesP6 s={s} onChange={v=>update(st=>alterarEliminacoesP6(st,v))} onDetalhe={set}/></ControleCard><ControleCard titulo="Balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={s.balanco?s.balanco+' mL':''}><Field label="Balanço hídrico (mL)"><TextInput value={s.balanco} onChange={balanco=>set({balanco})}/></Field></ControleCard></>:<ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>}
 
         <ControleCard titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="azul" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" semResposta={!s.hdSim&&!s.confirmacoes?.hd} onClear={()=>set({hdSim:false,confirmacoes:{...s.confirmacoes,hd:false}})} pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>set({p6Integracoes:{...s.p6Integracoes,hdData}})} /></Field></div>{s.p6Integracoes?.hdData===hoje&&<Field label="Situação da hemodiálise hoje"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>set({p6Integracoes:{...s.p6Integracoes,hdStatus}})} /></Field>}</YesNo></div></ControleCard>
-        <ControleCard titulo="Evacuações" icone={<Activity size={18}/>} tom="azul" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
+        {setor!=='Enfermaria'&&(<ControleCard titulo="Evacuações" icone={<Activity size={18}/>} tom="azul" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
         <Segmented
           label="Evacuações"
           pending={!s.confirmacoes?.evac}
@@ -171,7 +173,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
             </Field>
           </SubBox>
         )}
-        </ControleCard>
+        </ControleCard>)}
        </div></div>
     </Section>
   )

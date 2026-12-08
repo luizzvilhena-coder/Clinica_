@@ -199,11 +199,13 @@ export type LeitoState = {
  p6ControlesHistorico?: ControleSnapshotP6[]
   avaliacaoBeiraLeitoP6?: {data:string;hora:string}
   saturacaoAcima94P6?: 'sim'|'nao'|''
+  spo2Status?: string
+  diureseEnfermariaP6?: 'presente'|'ausente'|'nao_registrada'
   controlesSemAlteracoesDataP6?: string
   controlesSemAlteracoesAnteriorP6?: {
     fc:string;fcManual?:boolean;pa:string;paManual?:boolean
     tempStatus?:string;temperaturaConfirmada?:boolean;febreSim:boolean;hipotermiaSim:boolean
-    glicemia:string;glicemiaConfirmada?:boolean
+    glicemia:string;glicemiaConfirmada?:boolean;spo2Status?:string
   }
  /** Fotos armazenadas no Supabase Storage privado, sem uso de IA. */
  fotosGlicemiaP6?: LeitoState['fotosSinaisVitais']

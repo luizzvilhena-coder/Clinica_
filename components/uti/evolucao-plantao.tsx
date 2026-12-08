@@ -1,4 +1,5 @@
 'use client'
+import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { LAB_FIELDS, separarLaboratoriosPorData } from '@/lib/lab-history'
@@ -110,7 +111,7 @@ function gasometryText(s: LeitoState) {
   return values.length ? 'GASOMETRIA: ' + values.join(', ') : ''
 }
 
-export function evolutionText(s: LeitoState, dataPlantao: string) {
+export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   const sections: string[] = []
 
   const estados:Record<string,string>={bom:'BOM ESTADO GERAL',regular:'REGULAR ESTADO GERAL',grave:'GRAVE ESTADO GERAL',gravissimo:'GRAVÍSSIMO ESTADO GERAL'}
@@ -120,9 +121,9 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if (s.dvaSim) {
     const drogas=DVAS.flatMap(d=>{const x=s.dva[d.k];if(!infusaoAtiva(x))return [];const dose=doseDva(d.k,x.conc,x.vazao,s.peso);return [d.n.toUpperCase()+(dose!==null?' '+Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':d.k==='nitroglicerina'?' MCG/MIN':' MCG/KG/MIN'):x.vazao?' '+x.vazao+' ML/H':'')]})
     sections.push('EM USO DE '+(drogas.length?drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DROGAS VASOATIVAS'))
-  } else sections.push(s.confirmacoes?.dva?'SEM USO DE DROGAS VASOATIVAS':'USO DE DROGAS VASOATIVAS NÃO INFORMADO')
+  } else if(setor!=='Enfermaria')sections.push(s.confirmacoes?.dva?'SEM USO DE DROGAS VASOATIVAS':'USO DE DROGAS VASOATIVAS NÃO INFORMADO')
 
-  const controls: string[] = [tendency(s.fc), tendency(s.pa)].filter(Boolean)
+  const controls: string[] = [tendency(s.fc), tendency(s.pa)].filter(v=>v&&!(setor==='Enfermaria'&&/^(?:HEMODINAMICAMENTE )?(?:ESTÁVEL|INSTÁVEL)$/.test(v)))
   const temperatura=String(s.temp||'').trim().replace('.',',')
   const statusTermico=(s as LeitoState & {tempStatus?:string}).tempStatus
   const numeroTemperatura=Number(temperatura.replace(',','.'))
@@ -141,6 +142,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if(v.pasMax&&v.padMax)controls.push('PA MAIOR '+v.pasMax+'/'+v.padMax+' MMHG'+(pamMaior!==null?' (PAM '+pamMaior+' MMHG)':''))
   if(v.spo2Min||v.spo2Max)controls.push('SPO2 '+[v.spo2Min,v.spo2Max].filter(Boolean).join('–')+'%')
   else if(s.spo2?.trim())controls.push('SPO2 '+s.spo2.trim().replace(/%$/,'')+'%')
+  if(s.spo2Status?.trim())controls.push('SATURAÇÃO DE O2 '+s.spo2Status.toLocaleUpperCase('pt-BR'))
   if(s.fr?.trim())controls.push('FR '+s.fr.trim()+' IRPM')
   if(controls.length)sections.push('AOS CONTROLES: ' + controls.join(', '))
   const alertasHidricos=alertaRestricaoHidrica(s)
@@ -162,7 +164,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   if(s.svdDebito&&via==='SVD'&&periodo)urine+=' EM '+periodo+'H'
   if(s.balanco)urine+=', BH '+s.balanco+' ML'+(periodo&&!s.svdDebito?' EM '+periodo+'H':'')
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
-  sections.push(urine)
+  if(setor==='Enfermaria'){sections.push(...linhasEliminacoesP6(s).map(l=>l.toLocaleUpperCase('pt-BR')));if(s.balanco)sections.push('BH '+s.balanco+' ML')}else sections.push(urine)
   if(s.hdSim){
     const status=s.p6Integracoes?.hdStatus||''
     const hdData=s.p6Integracoes?.hdData||''
@@ -177,9 +179,11 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
   const nutrition: string[] = []
   nutrition.push(s.dietaVia ? 'EM DIETA ' + s.dietaVia.toUpperCase() : 'DIETA NÃO INFORMADA')
   nutrition.push(glucoseText(s))
+  if(setor!=='Enfermaria'){
   if (s.evac === 'sim') nutrition.push('EVACUAÇÕES PRESENTES' + (s.evacAspecto?.trim()&&!/^(NORMAIS?|NORMAL)$/i.test(s.evacAspecto.trim()) ? ' ' + s.evacAspecto.trim().toUpperCase() : ''))
   else if (s.evac === 'nao') nutrition.push('SEM EVACUAÇÕES NO PERÍODO')
   else nutrition.push('EVACUAÇÕES NÃO REGISTRADAS')
+  }
   sections.push(nutrition.filter(Boolean).join(', '))
   if(s.sngSim&&(s.sngDebito?.trim()||s.sngAspecto?.trim())){
     sections.push((s.sngImplante===dataPlantao?'REALIZADA PASSAGEM DE SNG':'SNG')+(s.sngDebito?.trim()?' COM DÉBITO DE '+s.sngDebito.trim()+' ML':'')+(s.sngAspecto?.trim()?' DE CONTEÚDO '+s.sngAspecto.trim().toUpperCase():''))
@@ -262,7 +266,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string) {
 
 export function gerarEvolucaoCompactaLeito(s: LeitoState, plantao: Plantao, numero: number, setor='UTI') {
   downloadTextPdf('evolucao-modelo-corrido-leito-'+rotuloLeitoP6(setor,numero)+'-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÃO MÉDICA — LEITO '+rotuloLeitoP6(setor,numero),[
-    {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data)]},
+    {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(s.iniciais?' - '+s.iniciais:''),lines:[evolutionText(s,plantao.data,setor)]},
   ])
 }
 
@@ -272,7 +276,7 @@ export function EvolucaoPlantaoButton({ plantao, states, premium, setor='UTI' }:
       const numero=index+1
       const data=states[numero]||loadLeito(numero,setor)?.data
       if(!data||!String(data.nomeCompleto||data.iniciais||data.diag||'').trim())return null
-      return {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data)]}
+      return {heading:'LEITO '+rotuloLeitoP6(setor,numero)+(data.iniciais?' - '+data.iniciais:''),lines:[evolutionText(data,plantao.data,setor)]}
     }).filter(Boolean) as {heading:string;lines:string[]}[]
     if(!sections.length)return alert('Nenhum leito preenchido.')
     abrirEvolucoesEditaveis('evolucoes-'+(plantao.data||'plantao')+'.pdf','EVOLUÇÕES '+nomeSetorP6(setor).toUpperCase()+' - '+(plantao.turno||'PLANTÃO'),sections,setor)

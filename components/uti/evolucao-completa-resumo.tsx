@@ -51,7 +51,7 @@ function normalizarEvolucaoColada(valor:string){
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
  opcoes={incluirBundle:premium,...opcoes}
  let narrativa=narrativaEvolucaoP6(texto)
- if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data)
+ if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data,setor)
  const configuracao=opcoes.topicosExcluidos??configuracaoEvolucaoDoLeitoP6(s,setor)
  const originais=montarEvolucaoP6(s,data,setor,narrativa,{todosLabs:true,...opcoes,topicosExcluidos:configuracao})
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
@@ -527,7 +527,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(!confirmarSubstituicao())return
    prepararSubstituicao()
    const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(textoInicial)
-   const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data):''
+   const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data,setor):''
    const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
    aplicarTexto(gerado)
    // Atualiza os tópicos estruturados sem apagar a narrativa já escrita.
@@ -543,7 +543,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(narrativaEvolucaoP6(textoAtual.current).replace(/[-•*\s]/g,'')&&!window.confirm('Substituir o texto do tópico Evolução pela evolução do dia?'))return
    concluirEdicao()
    const data=plantaoAtual().data,atual=dadosRecentes()
-   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoAtual(atual,data,setor,'',true)):evolutionText(atual,data)
+   const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoAtual(atual,data,setor,'',true)):evolutionText(atual,data,setor)
    const anterior=textoAtual.current,gerado=substituirNarrativaEvolucaoP6(anterior,narrativa)
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null

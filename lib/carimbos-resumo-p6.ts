@@ -7,7 +7,7 @@ const camposVitais=[
  'fcMin','fcMax','pasMin','padMin','pasMax','padMax','spo2Min','spo2Max',
  'glicemiaMin','glicemiaMax','tempMin','tempMax','tempStatus','spo2Status',
  'febreSim','hipotermiaSim','p6ControlesHistorico','fotosSinaisVitais',
- 'diureseSemSvd','diureseHoras','evac','evacUltima',
+ 'diureseSemSvd','diureseEnfermariaP6','diureseHoras','evac','evacUltima',
 ] as readonly string[]
 const modificado=(antigo:LeitoState,novo:LeitoState,chaves:readonly string[])=>
  chaves.some(chave=>(antigo as unknown as Record<string,unknown>)[chave]!==
