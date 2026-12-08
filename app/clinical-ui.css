@@ -306,8 +306,11 @@
   html body .p6-resumo-popup .p6-resumo-card {min-height:4rem;}
   html body .p6-resumo-popup .p6-resumo-editar {min-width:3.5rem!important;}
   html body .p6-resumo-popup .p6-fechar-resumo-topo {display:none!important;}
-  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;}
-  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > .p6-resumos-fechar-mobile {grid-column:2!important;grid-row:1!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] {display:grid!important;grid-template-columns:minmax(0,4fr) minmax(0,1fr)!important;}
+  html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > .p6-resumos-fechar-mobile {
+   grid-column:2!important;grid-row:1!important;
+   background:#fff!important;color:#b91c1c!important;border-color:#b91c1c!important;
+  }
   html body .p6-resumos-evolucao-largura-total[data-quantidade="2"] > button:not(.p6-resumos-fechar-mobile) {grid-column:1!important;grid-row:1!important;width:100%!important;}
   html body .p6-header .p6-cabecalho-mobile-acoes {grid-template-columns:1.6fr .7fr 1fr 1fr 1.6fr 1fr .7fr!important;align-items:stretch;}
   html body .p6-header .p6-cabecalho-mobile-acoes > :is(button,select) {height:auto!important;min-height:2.75rem!important;padding:.25rem .1rem!important;line-height:1.2!important;white-space:normal!important;overflow-wrap:normal;}
@@ -779,7 +782,8 @@
 
 /* Mantém o alvo de Fechar à direita e com o mesmo formato nas janelas clínicas. */
 @layer p6-interface {
- html body :is(.p6-cabecalho-resumo-unico,.p6-navegacao-resumos,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico {
+ html body :is(.p6-cabecalho-resumo-unico,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico,
+ html body .p6-medical-dialog[data-opcao-medica="Prescrição médica"]>.p6-painel-cabecalho>button[aria-label="Fechar Prescrição médica"] {
   --p6-fechar-tamanho: 2.75rem;
   --p6-fechar-lado: calc(var(--p6-fechar-tamanho) / var(--p6-fechar-zoom,1));
   box-sizing: border-box;
@@ -816,7 +820,8 @@
   html body .p6-medical-dialog:has(.p6-solicitacoes-conteudo)>.p6-medical-dialog-footer {zoom:1;}
  }
  @media(max-width:767px){
-  html body :is(.p6-cabecalho-resumo-unico,.p6-navegacao-resumos,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico {--p6-fechar-tamanho:3.5rem;}
+  html body :is(.p6-cabecalho-resumo-unico,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico,
+  html body .p6-medical-dialog[data-opcao-medica="Prescrição médica"]>.p6-painel-cabecalho>button[aria-label="Fechar Prescrição médica"] {--p6-fechar-tamanho:3.5rem;}
   html body .p6-medical-dialog>.p6-medical-dialog-footer>button {min-height:3.5rem!important;}
  }
 }
