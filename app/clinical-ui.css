@@ -659,3 +659,17 @@
   background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
  }
 }
+
+/* Editar dos antibióticos com a mesma caixa arredondada de Sim/Não. */
+@layer p6-interface {
+ html body .p6-atb-item-compacto>summary>.p6-atb-editar-rotulo {
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:.5rem .75rem!important;border:1px solid var(--primary,#0b5cab);border-radius:.5rem;white-space:nowrap;
+  background:var(--primary,#0b5cab)!important;color:#fff!important;
+ }
+ html body .p6-medical-dialog>.p6-painel-cabecalho>button[aria-label^="Fechar "],
+ html body .p6-prontuario-historico>header>button[type="button"],
+ html body .p6-prontuario-leitura>header>button[type="button"] {
+  background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
+ }
+}
