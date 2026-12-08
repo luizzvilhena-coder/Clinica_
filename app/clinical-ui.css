@@ -580,7 +580,7 @@
    width:32px!important;min-width:32px!important;min-height:32px!important;padding:2px 4px!important;
   }
   html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-editor-card-resumo) [data-selecao-prescricao]>summary {
-   box-sizing:border-box;min-height:44px!important;padding-block:4px!important;line-height:1.25!important;
+   box-sizing:border-box;min-height:35.2px!important;padding-block:3.2px!important;line-height:1.25!important;
   }
  }
 }
