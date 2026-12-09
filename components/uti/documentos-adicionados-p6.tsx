@@ -5,6 +5,7 @@ import {preencherDocumentoAdicionadoP6} from '@/lib/pdf-documentos-adicionados-p
 import {alterarValorDocumentoP6,dadosDocumentoAdicionadoP6,type DocumentoAdicionadoIdP6} from '@/lib/documentos-adicionados-p6'
 import {dadosSinanP6,chavePacienteSinanP6} from '@/lib/sinan-p6'
 import {PADROES_PARENTERAL_P6,PENDENCIAS_PADRAO_PARENTERAL_P6,aplicarPadraoParenteralP6,type PadraoParenteralP6} from '@/lib/padroes-parenteral-p6'
+import {AporteParenteralP6} from './aporte-parenteral-p6'
 import type {LeitoState} from '@/lib/uti'
 type Campo={name:string;label:string;kind:string;options:string[];maxLength:number|null;x:number;y:number;w:number;h:number;page:number}
 type Pagina={w:number;h:number;imagem:string}
@@ -43,6 +44,7 @@ export function DocumentosAdicionadosP6({id,s,numero,setor,hoje,hospital,profiss
    <img src={m.pages[0].imagem} alt={m.nome+' — ficha preenchível'} className="pointer-events-none block h-full w-full" draggable={false}/>
    {m.fields.map(f=>campo(f,m.pages[0]))}
   </div></div>
+  {id==='parenteral'&&<AporteParenteralP6 valores={valores} campos={m.fields} alterar={alterar} persistir={()=>persistirRef.current()}/>}
   {id==='parenteral'&&<aside role="note" aria-label="Referência do modelo anterior" className="space-y-2 rounded-md border-2 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950"><h4 className="font-bold">Referência para conferência — modelo anterior</h4><p className="rounded-md border border-amber-500 bg-amber-100 p-2 font-bold">AS APRESENTAÇÕES NÃO SÃO AS MESMAS. Os valores abaixo servem como referência da tabela antiga e não representam uma dose equivalente no novo formulário.</p><ul className="list-disc space-y-2 pl-5">{PENDENCIAS_PADRAO_PARENTERAL_P6.map(t=><li key={t}>{t}</li>)}</ul><p>Confira o produto disponível, a composição, a concentração e a unidade antes de preencher as linhas do novo modelo.</p><a href="/modelos/medicos/parenteral.pdf" target="_blank" rel="noreferrer" className="inline-block rounded border border-amber-600 px-3 py-2 font-semibold underline">Fonte: abrir tabela do modelo anterior</a></aside>}
   <details className="rounded-md border p-2"><summary className="cursor-pointer font-semibold">Conferir e preencher todos os campos em lista</summary><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{m.fields.filter(f=>f.kind!=='check'&&f.kind!=='radio').map(f=><div key={f.name} className="min-w-0 text-sm font-semibold"><span className="mb-1 block">{f.label}</span>{campo(f)}</div>)}</div></details>
   <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={ocupado} className="rounded border px-3 py-2 font-semibold" onClick={()=>void salvar()}>Salvar documento</button><button type="button" disabled={ocupado} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>void gerar()}>Gerar PDF editável</button></div>{aviso&&<p role="status" className="text-sm">{aviso}</p>}
