@@ -119,6 +119,15 @@ assert.deepEqual(projecao(separarLabGasoP6(misto,2026)),[
  ['', '', {tfg:'38,6'}],
  ['', '', {magnesio:'1,75',pcr:'46,7'}],
 ])
+const mistoComHemograma=[
+ 'HEMOGRAMA','Hemoglobina: 10,3 g/dL','Leucócitos: 13.400 /mm³','CREATININA: 1,86 mg/dL',
+ tfgQuebrada,
+].join('\n')
+assert.deepEqual(projecao(separarLabGasoP6(mistoComHemograma,2026)),[
+ ['', '', {hb:'10,3',leuco:'13.400'}],
+ ['', '', {creat:'1,86'}],
+ ['', '', {tfg:'38,6'}],
+])
 const semNome=separarLabGasoP6('Resultado: 6,9 mg/dL\n'+tfgQuebrada,2026)
 assert.deepEqual(semNome[0].values,{})
 assert.deepEqual(semNome[0].pendencias,['resultado sem exame identificado'])

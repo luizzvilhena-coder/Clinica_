@@ -317,7 +317,11 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    else if(tfgNaCreat)pendencias.add('TFG')
   }
   const pendenciasAvulsas=new Set<string>()
-  const linhasAvulsas=campo==='tfg'?linhas.slice(1):[]
+  const linhasAvulsas=campo==='tfg'?linhas.slice(1):linhas.filter(l=>{
+   const rotuloValor=rotulo.exec(l)||rotuloComNumero.exec(l)
+   const exame=rotuloValor&&campoExato(rotuloValor[1])
+   return exame&&exame[0]!==campo&&!(exame[0] in values)&&!pendencias.has(exame[1])&&valorInicial.test(rotuloValor[2])
+  })
   const avulsos=lerResultadosAvulsos(linhasAvulsas,pendenciasAvulsas)
   if(linhasAvulsas.some(l=>linhaResultado.test(l)))pendenciasAvulsas.add('resultado sem exame identificado')
   if(!Object.keys(values).length&&!pendencias.size){
