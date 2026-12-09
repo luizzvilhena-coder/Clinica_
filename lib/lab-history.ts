@@ -83,7 +83,7 @@ export const LAB_FIELDS = [
 
 export type LabField = typeof LAB_FIELDS[number][0]
 export type LabExtraValue = { nome:string; valor:string }
-export type LabValues = Partial<Record<LabField,string>> & { outrosExames?:LabExtraValue[] }
+export type LabValues = Partial<Record<LabField,string>> & { outrosExames?:LabExtraValue[]; observacaoHemograma?:string }
 export type LabSnapshot = { id?:string; date:string; values:LabValues; text:string }
 
 export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }

@@ -2,10 +2,10 @@ import {LAB_FIELDS,separarLaboratoriosPorData,parseLabText,type LabExtraValue,ty
 import {lerGasometria,separarGasometrias,atualizarGasometrias,type GasometriaImportada} from './gasometria'
 import {CAMPOS_HEMOGRAMA,extrairLaudoPontilhado} from './laudo-laboratorio-pontilhado'
 import type {LeitoState} from './uti'
-export type BlocoLabGasoP6=LabImportBlock&{horaColeta?:string;rotulos?:Partial<Record<LabField,string>>;gasometrias?:GasometriaImportada[]}
-const formatoColeta=/^\s*(\d{2})\/(\d{2})\/(\d{4})\s*\(((?:[01]\d|2[0-3]):[0-5]\d)\)\s*:\s*(.*)$/
-const hemogramaSemData=/^\s*HEMOGRAMA:\s*(?:HM|HB|HT|LEUCO|PLAQ)\s+[<>≤≥+-]?\d/i
-const gruposDoResumo=/(?:^|\s+\/\s+)(HEMOGRAMA|BIOQU[ÍI]MICA|COAGULOGRAMA|GASOMETRIA(?:\s+(?:ARTERIAL|VENOSA|CAPILAR))?|EAS)\s*:\s*/gi
+export type BlocoLabGasoP6=LabImportBlock&{horaColeta?:string;rotulos?:Partial<Record<LabField,string>>;gasometrias?:GasometriaImportada[];pendencias?:string[]}
+const formatoColeta=/^\s*(\d{2})\/(\d{2})\/(\d{4})(?:\s*\(((?:[01]\d|2[0-3]):[0-5]\d)\))?\s*:\s*(.*)$/
+const resumoSemData=/^\s*(?:(?:HEMOGRAMA|BIOQU[ÍI]MICA|COAGULOGRAMA):\s+[^:]+?\s+[<>≤≥+-]?\d|OBSERVAÇÕES DO HEMOGRAMA:\s+\S)/i
+const gruposDoResumo=/(?:^|\s+\/\s+)(HEMOGRAMA|OBSERVAÇÕES DO HEMOGRAMA|BIOQU[ÍI]MICA|COAGULOGRAMA|GASOMETRIA(?:\s+(?:ARTERIAL|VENOSA|CAPILAR))?|EAS)\s*:\s*/gi
 const hemogramaPrincipal=new Set<LabField>(['hb','ht','leuco','plaquetas'])
 const coag=new Set<LabField>(['tp','inr','ttpa','tpAtividade','ttpaRatio'])
 const gasometria=new Set<LabField>(['ph','pco2','po2','baseExcess'])
@@ -13,7 +13,7 @@ const rotulosHemograma:Partial<Record<LabField,string>>={hemacias:'HM',neutrofil
 
 function lerColetaResumida(linha:string,ano:number):BlocoLabGasoP6|undefined{
  const m=formatoColeta.exec(linha)
- if(!m&&!hemogramaSemData.test(linha))return
+ if(!m&&!resumoSemData.test(linha))return
  const [,dia,mes,anoColeta,horaColeta,corpo]=m??['','','','','',linha.trim()]
  const date=m?[anoColeta,mes,dia].join('-'):''
  const b:BlocoLabGasoP6={id:crypto.randomUUID(),date,horaColeta,text:linha.trim(),values:{},rotulos:{}}
@@ -25,6 +25,7 @@ function lerColetaResumida(linha:string,ano:number):BlocoLabGasoP6|undefined{
    const g=lerGasometria(grupo+(date?' '+dia+'/'+mes+'/'+anoColeta:'')+': '+valor,ano)
    if(Object.values(g.valores).some(Boolean))(b.gasometrias??=[]).push(g)
   }else if(grupo==='EAS')b.values.eas='EAS: '+valor
+  else if(grupo==='OBSERVAÇÕES DO HEMOGRAMA')b.values.observacaoHemograma=valor
   else{
    const pares=valor.split(/\s+\/\s+/)
    const resto:string[]=[]
@@ -51,7 +52,7 @@ function lerColetaResumida(linha:string,ano:number):BlocoLabGasoP6|undefined{
 export function textoResumoLabGasoP6(b:Pick<BlocoLabGasoP6,'date'|'horaColeta'|'values'|'rotulos'|'gasometrias'>,incluirDetalhes:boolean){
  const {values}=b
  const hemo:string[]=[],bio:string[]=[],coagu:string[]=[]
- const ordem=['hemacias','hb','ht','vcm','hcm','chcm','rdw','leuco','neutrofilos','eosinofilos','basofilos','linfocitos','monocitos','plaquetas','vpm','tp','inr','ttpa','ttpaRatio']
+ const ordem=['hemacias','hb','ht','vcm','hcm','chcm','rdw','leuco','neutrofilos','eosinofilos','basofilos','linfocitos','monocitos','plaquetas','vpm','creat','tfg','ureia','sodio','magnesio','potassio','tp','inr','ttpa','ttpaRatio']
  const posicoes=new Map(ordem.map((campo,i)=>[campo,i]))
  for(const [k,label] of [...LAB_FIELDS].sort(([a],[b])=>(posicoes.get(a)??ordem.length)-(posicoes.get(b)??ordem.length))){
   const v=values[k]
@@ -71,6 +72,7 @@ export function textoResumoLabGasoP6(b:Pick<BlocoLabGasoP6,'date'|'horaColeta'|'
  })||[]
  const partes=[
   hemo.length?'HEMOGRAMA: '+hemo.join(' / '):'',
+  values.observacaoHemograma?'OBSERVAÇÕES DO HEMOGRAMA: '+values.observacaoHemograma:'',
   bio.length?'BIOQUÍMICA: '+bio.join(' / '):'',
   coagu.length?'COAGULOGRAMA: '+coagu.join(' / '):'',
   ...gases,values.sorologias,values.eas,
@@ -81,15 +83,15 @@ export function textoResumoLabGasoP6(b:Pick<BlocoLabGasoP6,'date'|'horaColeta'|'
 
 export function lerBlocoLabGasoP6(text:string,ano:number){
  const resumida=lerColetaResumida(text,ano)
- if(resumida)return {values:resumida.values,gasometrias:resumida.gasometrias||[],rotulos:resumida.rotulos,horaColeta:resumida.horaColeta}
+ if(resumida)return {values:resumida.values,gasometrias:resumida.gasometrias||[],rotulos:resumida.rotulos,horaColeta:resumida.horaColeta,pendencias:[]}
  const laudo=extrairLaudoPontilhado(text,ano)
- if(laudo?.length===1)return {values:laudo[0].values,gasometrias:laudo[0].gasometrias||[],rotulos:laudo[0].rotulos,horaColeta:laudo[0].horaColeta}
+ if(laudo?.length===1)return {values:laudo[0].values,gasometrias:laudo[0].gasometrias||[],rotulos:laudo[0].rotulos,horaColeta:laudo[0].horaColeta,pendencias:laudo[0].pendencias}
  const g=separarGasometrias(text,ano)
- return {values:parseLabText(g.restante),gasometrias:g.gasometrias}
+ return {values:parseLabText(g.restante),gasometrias:g.gasometrias,pendencias:[]}
 }
 export function separarLabGasoP6(text:string,ano:number):BlocoLabGasoP6[]{
  const linhas=text.split(/\r?\n/).filter(l=>l.trim())
- if(linhas.length&&linhas.every(l=>formatoColeta.test(l)||hemogramaSemData.test(l)))return linhas.flatMap(l=>lerColetaResumida(l,ano)||[])
+ if(linhas.length&&linhas.every(l=>formatoColeta.test(l)||resumoSemData.test(l)))return linhas.flatMap(l=>lerColetaResumida(l,ano)||[])
  const laudo=extrairLaudoPontilhado(text,ano)
  if(laudo)return laudo.map(b=>({...b,id:crypto.randomUUID(),text:textoResumoLabGasoP6(b,true)}))
  const {gasometrias,restante}=separarGasometrias(text,ano)

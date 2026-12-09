@@ -95,11 +95,10 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     const texto=aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases)
     const blocos=separarLabGasoP6(texto,ano)
     const final=blocos.map(b=>textoResumoLabGasoP6(b,detalhesResumo)).filter(Boolean).join('\n')
-    if(final){
-      set({outrosLaboratorios:final})
-      setBlocosImportados(blocos)
-    }
-    setAviso(final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
+    const pendencias=blocos.some(b=>b.pendencias?.length)
+    if(final&&!pendencias)set({outrosLaboratorios:final})
+    setBlocosImportados(blocos)
+    setAviso(pendencias?'Confira os exames sinalizados na prévia. O texto original está na caixa de texto.':final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
   }
   const cadastrarLab=async()=>{
     const c=cadastroLab;if(!c||c.ocupado)return
@@ -196,7 +195,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
-            <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{Object.keys(bloco.values).filter(key=>key!=='outrosExames').length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos</span></div>
+            <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{LAB_FIELDS.filter(([key])=>bloco.values[key]).length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos{bloco.pendencias?.length?' · Conferir '+[...new Set(bloco.pendencias)].join(', '):''}</span></div>
             <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
             <label className="block text-xs font-semibold">Texto deste bloco<TextArea value={bloco.text} onChange={text=>editarBloco(bloco.id,{text})} /></label>
             <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{key==='sorologias'?bloco.values[key]:`${label} ${bloco.values[key]}`}</span>)}{(bloco.values.outrosExames||[]).map((item,i)=><span key={'extra-'+i} className="rounded border border-amber-500/50 bg-amber-50 px-1.5 py-0.5 text-amber-950">{item.nome} {item.valor}</span>)}</div>
