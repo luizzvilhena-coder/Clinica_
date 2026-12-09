@@ -50,7 +50,7 @@ export function lerGasometria(texto: string, ano = new Date().getFullYear()): Ga
   return {tipo,data:dataGasometria(textoNormalizado,ano),valores,texto:texto.trim(),...(Object.keys(complementares).length?{complementares}:{})}
 }
 
-export function separarGasometrias(texto: string, ano = new Date().getFullYear()) {
+export function separarGasometrias(texto: string, ano = new Date().getFullYear(), selecionar?: (coleta:GasometriaImportada)=>boolean) {
   const marcadores=[...texto.matchAll(marcaGasometria)]
   const gasometrias: GasometriaImportada[]=[]
   const partes: string[]=[]
@@ -66,6 +66,7 @@ export function separarGasometrias(texto: string, ano = new Date().getFullYear()
     const cabecalhoAnterior=texto.slice(inicio,m.index).trimEnd().split(/\r?\n/).at(-1)||''
     gas.data=gas.data||dataGasometria(linhaAnterior,ano)
       || (/^(?:\W*lab|\W*coleta|\W*data de coleta)/i.test(cabecalhoAnterior)?dataGasometria(cabecalhoAnterior,ano):'')
+    if(selecionar&&!selecionar(gas))continue
     partes.push(texto.slice(inicio,m.index))
     inicio=m.index+corpo.length
     gasometrias.push(gas)
@@ -96,6 +97,15 @@ type ValoresColeta = {data:string; tipo?:TipoGasometria; valores:Partial<Medidas
 
 export function chaveGasometriaP6(coleta:ValoresColeta) {
   return JSON.stringify([coleta.data,coleta.tipo||'',...CAMPOS_GASOMETRIA.map(([k])=>coleta.valores[k]?.trim().replace(',','.')||'')])
+}
+
+export function textoSemGasometriasExcluidasP6(texto:string,data:string,s:LeitoState) {
+  if(!s.gasometriasExcluidasP6)return texto
+  const {gasometrias,restante}=separarGasometrias(texto,Number(data.slice(0,4))||undefined,coleta=>{
+    const chave=chaveGasometriaP6({...coleta,data:coleta.data||data})
+    return !!s.gasometriasExcluidasP6?.[chave]&&!s.gasometriasP6?.some(registro=>chaveGasometriaP6(registro)===chave)
+  })
+  return gasometrias.length?restante.replace(/[ \t]*[;|/]\s*$/,'').trimEnd():texto
 }
 
 export function gasometriaAtualDoLeito(s:LeitoState):Omit<GasometriaImportada,'texto'> {
