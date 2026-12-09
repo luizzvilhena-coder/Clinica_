@@ -1,7 +1,7 @@
 'use client'
 import {ControleZoom} from './controle-zoom'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { LAYOUTS } from '@/lib/formularios-layout-p6'
 import { associadosImpressos, chaveImpresso, formasImpresso, sugestaoOrdemImpressos, type OrdemImpresso } from '@/lib/impressos-prescricao-p6'
 import { HOSPITAIS_DOCUMENTOS } from '@/lib/hospitais-documentos-p6'
@@ -305,12 +305,12 @@ export function FormularioHospitalarP6({ modelo, nomePaciente, idadePaciente, da
     return () => { ativo = false }
   }, [config.arquivo, modelo])
 
-  const valoresAssinatura=JSON.stringify([valores,automaticos])
+  const valoresAssinatura=useDeferredValue(modelo==='sumarioAlta'?JSON.stringify([valores,automaticos]):'')
   const distribuicao=useMemo(()=>{
     const erros:string[]=[]
     const pdf=modeloRef.current,fonte=fonteRef.current
     let plano:ReturnType<typeof planejarSumarioP6>={linhas:{},continuacoes:[]}
-    if(modelo==='sumarioAlta'&&pdf&&fonte)try{plano=planejarSumarioP6(pdf,fonte,valorSecao)}catch(erro){erros.push(erro instanceof Error?erro.message:'Revise o texto do sumário.')}
+    if(valoresAssinatura&&pdf&&fonte)try{plano=planejarSumarioP6(pdf,fonte,valorSecao)}catch(erro){erros.push(erro instanceof Error?erro.message:'Revise o texto do sumário.')}
     return {...plano,erros}
   },[modelo,campos,valoresAssinatura])
   const valorNoDocumento=(nome:string)=>valorCampo(nome)

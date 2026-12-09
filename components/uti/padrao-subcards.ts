@@ -3,10 +3,13 @@ import {useControlesLimpaveis} from './selecao-limpavel'
 import { useEffect } from 'react'
 
 const INTERFACE_CLINICA='.p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel,.p6-resumo-popup,.p6-evolucao-mobile,[data-p6-resumo-lateral],.p6-navegacao-lateral,.p6-search-shortcut,.p6-exportar-excel-modal,[role="dialog"]:not([data-p6-foto-sinais-vitais-aberta])'
+const CAMPO_EDITAVEL='textarea,input:not([type]),input:is([type="text"],[type="number"],[type="search"],[type="tel"],[type="email"],[type="url"],[type="password"]),[contenteditable="true"],[contenteditable="plaintext-only"],[contenteditable=""]'
+const PAUSA_DIGITACAO_MS=220
 
 /** Derive each level from its parent; wrappers do not reset sibling alternation. */
 export function aplicarPadraoSubcards(root: ParentNode) {
  const indices=new Map<Element,number>()
+ const colunasPorGrade=new Map<Element,number>()
  for(const card of root.querySelectorAll<HTMLElement>('details,button.p6-subtopico-prontuario')) {
   if(card.parentElement?.matches('.p6-topics-grid'))continue
   const pai=card.parentElement?.closest<HTMLElement>('[data-p6-subcard-tone],[data-tom-card]')
@@ -15,12 +18,23 @@ export function aplicarPadraoSubcards(root: ParentNode) {
   const i=indices.get(grupo)||0
   indices.set(grupo,i+1)
   const base=pai?.dataset.p6SubcardTone||pai?.dataset.tomCard||'azul'
-  card.dataset.p6SubcardDepth=String(Number(pai?.dataset.p6SubcardDepth||0)+1)
+  const profundidade=String(Number(pai?.dataset.p6SubcardDepth||0)+1)
   const porLinha=card.classList.contains('p6-vital-card')
-  const grade=porLinha&&card.parentElement?getComputedStyle(card.parentElement).gridTemplateColumns:''
-  const colunas=Number(grade.match(/^repeat\((\d+)/)?.[1])||grade.split(/\s+(?![^(]*\))/).filter(Boolean).length||1
+  let colunas=1
+  if(porLinha&&card.parentElement){
+   const grade=card.parentElement
+   const anterior=colunasPorGrade.get(grade)
+   if(anterior!==undefined)colunas=anterior
+   else{
+    const definicao=getComputedStyle(grade).gridTemplateColumns
+    colunas=Number(definicao.match(/^repeat\((\d+)/)?.[1])||definicao.split(/\s+(?![^(]*\))/).filter(Boolean).length||1
+    colunasPorGrade.set(grade,colunas)
+   }
+  }
   const ordem=porLinha?Math.floor(i/Math.max(1,colunas)):i
-  card.dataset.p6SubcardTone=ordem%2===0?(base==='azul'?'branco':'azul'):base
+  const tom=ordem%2===0?(base==='azul'?'branco':'azul'):base
+  if(card.dataset.p6SubcardDepth!==profundidade)card.dataset.p6SubcardDepth=profundidade
+  if(card.dataset.p6SubcardTone!==tom)card.dataset.p6SubcardTone=tom
  }
 }
 
@@ -33,7 +47,9 @@ export function aplicarQuadrosUniformes(root: ParentNode) {
   const fundo=classes.some(c=>c.startsWith('bg-')||c.startsWith('p6-pastel-'))
   const cabecalho=el.matches('details,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho')
   if(el.dataset.p6Frame==='none')delete el.dataset.p6CardUnificado
-  else if(cabecalho||arredondado&&(borda||fundo))el.dataset.p6CardUnificado='true'
+  else if(cabecalho||arredondado&&(borda||fundo)){
+   if(el.dataset.p6CardUnificado!=='true')el.dataset.p6CardUnificado='true'
+  }
   else if(el.dataset.p6CardUnificado)delete el.dataset.p6CardUnificado
  }
 }
@@ -81,14 +97,13 @@ export function usePadraoSubcards(){
  useEffect(()=>{
   let frame=0
   let aplicando=false
+  let pausa:ReturnType<typeof setTimeout>|undefined
   let pendente=false
   const seletor=INTERFACE_CLINICA
-  const campoDigitacaoFluida=()=>document.activeElement?.matches('textarea[data-p6-digitacao-evolucao="true"],input[data-p6-digitacao-prescricao="true"],textarea[data-p6-digitacao-prescricao="true"]')===true
-  const encoberto=(root:Element)=>!!root.closest('[data-p6-painel-encoberto="true"]')
-  const config:MutationObserverInit={childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open','class','aria-pressed','data-expandido']}
+  const encoberto=(root:Element)=>!!root.closest('[data-p6-painel-encoberto="true"],[hidden]')
+  const config:MutationObserverInit={childList:true,subtree:true,attributes:true,attributeFilter:['data-tom-card','open','class','aria-pressed','data-expandido','hidden']}
   const aplicar=()=>{
    frame=0
-   if(campoDigitacaoFluida()){pendente=true;return}
    if(aplicando)return
    aplicando=true
    pendente=false
@@ -104,30 +119,35 @@ export function usePadraoSubcards(){
    }
   }
   const agendar=()=>{
-   if(campoDigitacaoFluida()){pendente=true;return}
-   if(!frame)frame=requestAnimationFrame(aplicar)
+   pendente=true
+   if(pausa===undefined&&!frame)frame=requestAnimationFrame(aplicar)
   }
   const observer=new MutationObserver(mudancas=>{
-   if(campoDigitacaoFluida()){pendente=true;return}
    if(mudancas.some(m=>m.target instanceof Element&&!encoberto(m.target)&&(m.target.closest(seletor)||Array.from(m.addedNodes).some(n=>n instanceof Element&&(n.matches(seletor)||n.querySelector(seletor))))))agendar()
   })
-  const foco=()=>{
-   if(campoDigitacaoFluida()){
-    if(frame){cancelAnimationFrame(frame);frame=0;pendente=true}
-   }else if(pendente)agendar()
+  const retomar=()=>{
+   clearTimeout(pausa)
+   pausa=undefined
+   if(pendente)agendar()
   }
-  const sair=()=>{if(pendente&&!frame)frame=requestAnimationFrame(aplicar)}
+  const digitou=(event:Event)=>{
+   if(!(event.target instanceof Element)||!event.target.closest(CAMPO_EDITAVEL))return
+   if(frame){cancelAnimationFrame(frame);frame=0}
+   clearTimeout(pausa)
+   pausa=setTimeout(retomar,PAUSA_DIGITACAO_MS)
+  }
   window.addEventListener('resize',agendar)
   window.addEventListener('uti:retomar-painel',agendar)
-  document.addEventListener('focusin',foco)
-  document.addEventListener('focusout',sair)
+  document.addEventListener('input',digitou,true)
+  document.addEventListener('focusout',retomar)
   aplicar()
   return()=>{
    window.removeEventListener('resize',agendar)
    window.removeEventListener('uti:retomar-painel',agendar)
-   document.removeEventListener('focusin',foco)
-   document.removeEventListener('focusout',sair)
+   document.removeEventListener('input',digitou,true)
+   document.removeEventListener('focusout',retomar)
    observer.disconnect()
+   clearTimeout(pausa)
    if(frame)cancelAnimationFrame(frame)
   }
  },[])

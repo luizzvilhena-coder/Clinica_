@@ -839,6 +839,7 @@ export function isProblemaAtivo(s: LeitoState, k: ProbKey, auto = computeAutoPro
 
 /** When an automatic trigger changes, it wins over any previous manual toggle (mirrors the original panel). */
 export function reconcileProblems(prev: LeitoState, next: LeitoState): LeitoState {
+  if(Object.keys(next.probOverride).length===0)return next
   const a = computeAutoProblems(prev)
   const b = computeAutoProblems(next)
   const changed = (Object.keys(b) as ProbKey[]).filter((k) => a[k] !== b[k] && k in next.probOverride)

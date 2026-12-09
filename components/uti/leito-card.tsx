@@ -1270,7 +1270,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     }catch(e){setHistoricoErro(e instanceof Error?e.message:'Falha ao recuperar')}
   }
 
-  const auto = computeAutoProblems(s)
+  const auto = useMemo(()=>computeAutoProblems(s),[s])
   const ativos = PROBLEMAS.filter((p) => isProblemaAtivo(s, p.k, auto) && !s.probResolvido[p.k]).length
   const sangramento = isProblemaAtivo(s, 'sangramento', auto) && !s.probResolvido.sangramento
   const nomeCabecalho=s.nomeCompleto?.trim()||''

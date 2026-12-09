@@ -391,12 +391,30 @@ export function parseLabText(text:string):LabValues {
   if(trechoUrina)result.eas=trechoUrina.slice(0,2000)
   return result
 }
+// O rascunho costuma permanecer igual durante edições em outros cards.
+// Guarde só a leitura do texto: histórico e campos do leito são lidos a cada chamada.
+const leiturasBrutas = new Map<string,LabValues>()
+const LIMITE_LEITURAS_BRUTAS = 24
+
 export function currentLab(s:LeitoState):LabValues {
-  const parsed=parseLabText(s.outrosLaboratorios||'')
+  const bruto=s.outrosLaboratorios||''
+  let leitura=leiturasBrutas.get(bruto)
+  if(!leitura){
+    leitura=bruto?parseLabText(bruto):{}
+    if(leiturasBrutas.size===LIMITE_LEITURAS_BRUTAS){
+      const maisAntiga=leiturasBrutas.keys().next().value
+      if(maisAntiga!==undefined)leiturasBrutas.delete(maisAntiga)
+    }
+    leiturasBrutas.set(bruto,leitura)
+  }
+  const parsed={...leitura}
   // Sem rascunho, a tela continua mostrando somente a última coleta salva;
   // o texto bruto pode ser limpo após a confirmação sem apagar o histórico.
-  const ultimo=(s.labHistory||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))[0]
-  if(!Object.keys(parsed).length&&ultimo)Object.assign(parsed,ultimo.values)
+  if(!Object.keys(parsed).length){
+    const ultimo=(s.labHistory||[]).reduce<LabSnapshot|undefined>((atual,coleta)=>!atual||coleta.date.localeCompare(atual.date)>0?coleta:atual,undefined)
+    if(ultimo)Object.assign(parsed,ultimo.values)
+  }
+  if(parsed.outrosExames)parsed.outrosExames=parsed.outrosExames.map(exame=>({...exame}))
   for(const [key] of LAB_FIELDS){const valor=(s as unknown as Record<string,unknown>)[key];if(!parsed[key]&&typeof valor==='string'&&valor)parsed[key]=valor}
   return parsed
 }

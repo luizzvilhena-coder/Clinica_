@@ -2,7 +2,7 @@
 import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
-import { useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useMemo, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
 import {ControleGlicemiaIntegrada,RevisaoGlicemiaIntegrada} from '../revisao-glicemia-p6'
 import { FotoClinica } from '../foto-clinica'
@@ -24,9 +24,15 @@ function GraficoVital({snapshots,metric}:{snapshots:ControleSnapshotP6[];metric:
 
 function GraficoComparativoP6({snapshots,semAlteracoesAtivo,semAlteracoes}:{snapshots:ControleSnapshotP6[];semAlteracoesAtivo:boolean;semAlteracoes:()=>void}){
  const [aberto,setAberto]=useState(false),[metric,setMetric]=useState<VitalKey>('fc'),[dias,setDias]=useState(3)
- const ordenados=snapshots.slice().sort((a,b)=>(a.criadoEm||0)-(b.criadoEm||0))
- const datas=[...new Set(ordenados.map(s=>s.data).filter(Boolean))].slice(-dias)
- const pontos=ordenados.filter(s=>datas.includes(s.data)).flatMap(s=>leituras(s,metric).map((r:any,i)=>({valor:metric==='pa'?((Number(r.pas)||0)+2*(Number(r.pad)||0))/3:Number(r.valor)||0,label:`${s.data?.slice(5).split('-').reverse().join('/')||'—'} ${r.hora||''}`.trim(),id:`${s.data}-${r.hora||i}`})))
+ const pontos=useMemo(()=>{
+  if(!aberto)return []
+  const ordenados=snapshots.slice().sort((a,b)=>(a.criadoEm||0)-(b.criadoEm||0))
+  const datas=[...new Set(ordenados.map(s=>s.data).filter(Boolean))].slice(-dias)
+  return ordenados.filter(s=>datas.includes(s.data)).flatMap(s=>leituras(s,metric).map((r,i)=>({
+   valor:'pas' in r?((Number(r.pas)||0)+2*(Number(r.pad)||0))/3:Number(r.valor)||0,
+   label:`${s.data?.slice(5).split('-').reverse().join('/')||'—'} ${r.hora||''}`.trim(),id:`${s.data}-${r.hora||i}`,
+  })))
+ },[aberto,snapshots,metric,dias])
  const vals=pontos.map(p=>p.valor),lo=vals.length?Math.min(...vals):0,hi=vals.length?Math.max(...vals):1,span=hi-lo||1
  const W=720,H=210,L=42,R=18,T=18,B=38
  const x=(i:number)=>L+(pontos.length<2?(W-L-R)/2:i*(W-L-R)/(pontos.length-1))

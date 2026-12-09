@@ -433,6 +433,8 @@ export function Painel({ setor }: { setor: string }) {
   const [resumoClinicoAberto,setResumoClinicoAberto]=useState(false)
   const [opcoesLeitoAbertas,setOpcoesLeitoAbertas]=useState(false)
   const [destinoOpcoes,setDestinoOpcoes]=useState<HTMLElement|null>(null)
+  const alternarResumoClinico=useCallback(()=>{setResumoClinicoAberto(v=>!v);setMobileLeitoView('topicos')},[])
+  const alternarOpcoesLeito=useCallback(()=>setOpcoesLeitoAbertas(v=>!v),[])
   useEffect(()=>{setResumoClinicoAberto(false);setOpcoesLeitoAbertas(false);setMobileLeitoView('topicos')},[leitoAtivo,setor])
   const gestoAbasRef=useRef<{x:number;y:number}|null>(null)
   const iniciarGestoAbas=(e:React.TouchEvent<HTMLDivElement>)=>{
@@ -599,14 +601,14 @@ export function Painel({ setor }: { setor: string }) {
   useEffect(() => {
     const atalhos = (e: KeyboardEvent) => {
       // Não varrer toda a interface para teclas comuns de edição.
-      const alvoDigitacao=e.target
-      if(alvoDigitacao instanceof HTMLTextAreaElement && !e.altKey && !e.ctrlKey && !e.metaKey && !['Escape','Tab'].includes(e.key))return
-      if(document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal,[data-p6-confirmacao-prescricao]')||(e.target instanceof Element&&e.target.closest('[data-p6-janela-clinica]')))return
-      if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],[data-p6-resumo-bundle]'))return
-      const alvo = e.target as HTMLElement | null
+      if(e.isComposing||e.repeat&&e.altKey)return
+      const alvo=e.target instanceof Element?e.target:null
+      const campoEditavel=alvo?.closest('input,textarea,select,[contenteditable="true"]')
       const atalhoGlobal = e.altKey && !e.ctrlKey && !e.metaKey
+      if(campoEditavel&&!atalhoGlobal&&e.key!=='Tab')return
+      if(alvo?.closest('[data-p6-janela-clinica]')||document.querySelector('.p6-editor-card-resumo,.p6-exportar-excel-modal,[data-p6-confirmacao-prescricao]'))return
+      if(document.querySelector('[data-p6-foto-sinais-vitais-aberta],[data-p6-resumo-bundle]'))return
       const navegacaoVertical = e.key==='ArrowUp' || e.key==='ArrowDown'
-      if (e.isComposing || e.repeat&&e.altKey) return
       // Mesmo dentro da evolução, Alt+Z usa o retorno ao leito do botão do resumo.
       if(navegador&&atalhoGlobal&&!e.shiftKey&&(e.code==='KeyZ'||e.key.toLocaleLowerCase()==='z')){
         e.preventDefault()
@@ -643,14 +645,9 @@ export function Painel({ setor }: { setor: string }) {
         }
       }
       const teclaNavegacao=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.key)
-      const editando=alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]')
       // Setas dentro de qualquer campo editável movimentam o cursor/seleção,
       // não percorrem tópicos (inclusive no início ou no fim da caixa).
-      if(navegacaoVertical && editando)return
-      // Mesmo na primeira rolagem, não descarte ↑/↓ por demora no layout:
-      // isso fazia a primeira passagem Bundle → Especialistas perder um passo.
-      if (alvo instanceof Element && alvo.closest('input,textarea,select,[contenteditable="true"]') &&
-          !atalhoGlobal && !navegacaoVertical && e.key!=='Tab') return
+      if(navegacaoVertical&&(campoEditavel||alvo?.closest('[role="textbox"]')))return
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.code==='KeyC'||e.key.toLocaleLowerCase()==='c')){
         if(bundleDisponivel){e.preventDefault();e.stopImmediatePropagation();abrirResumoBundle()}
         return
@@ -1844,7 +1841,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
         {!leitosCarregados ? <div className="col-span-full w-full rounded-lg border border-amber-500/50 bg-background p-4 text-sm"><strong>{erroCarregamentoLeitos?'Não foi possível carregar os pacientes do banco.':'Carregando os pacientes salvos do Supabase...'}</strong>{erroCarregamentoLeitos&&<><p className="mt-2 text-xs text-destructive">{erroCarregamentoLeitos}. Os leitos não serão substituídos por registros locais antigos.</p><button type="button" className="mt-2 rounded border px-3 py-2 font-semibold" onClick={()=>setTentativaCarregamento(v=>v+1)}>Tentar novamente</button></>}</div> : LEITOS.map((n) => (
           <div key={n} style={leitoAtivo!==null&&leitoAtivo!==n?{display:'none'}:undefined} data-leito-coluna={n} className={leitoAtivo===null?"w-full min-w-0":modoLeitos==='navegacao'?((leitoAtivo!==null&&leitoAtivo!==n?(mostrarTodosMobile?'hidden sm:block ':'hidden '):'')+'w-full min-w-0'):modoLeitos==='grade'?(leitoAtivo===n?"col-span-3 w-full min-w-0":n===10?"col-start-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='duasColunas'?(leitoAtivo===n?"col-span-2 w-full min-w-0":"col-span-1 w-full min-w-0"):modoLeitos==='vertical'?"w-full min-w-0":`min-w-0 shrink-0 snap-start transition-[width] duration-200 ${leitoAtivo===n ? "w-[calc(100%-0.5rem)]" : "w-[calc(100%-0.5rem)] sm:w-48 lg:w-56"}`}>
           <AtalhoErrorBoundary nome={`Leito ${rotuloLeitoP6(setor,n)}`} onClose={()=>{setLeitoAtivo(null);setMobileLeitoView('topicos')}} key={`${setor}-${geracao}-${n}-${revisoesTransferencia[n] ?? 0}`}>
-            <LeitoCard resumoAberto={n===leitoAtivo&&resumoClinicoAberto} opcoesAberto={n===leitoAtivo&&opcoesLeitoAbertas} destinoOpcoes={n===leitoAtivo?destinoOpcoes:null} onResumo={()=>{setResumoClinicoAberto(v=>!v);setMobileLeitoView('topicos')}} onOpcoes={()=>setOpcoesLeitoAbertas(v=>!v)} onAvisoGlicemia={bundleDisponivel?n=>{fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}:undefined} leitosDocumentos={leitoAtivo===n?estadosLeitos:undefined} perfilResumo={perfisLeitos[n]} onPerfilEditar={x=>setPerfilLeito(x)} mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
+            <LeitoCard resumoAberto={n===leitoAtivo&&resumoClinicoAberto} opcoesAberto={n===leitoAtivo&&opcoesLeitoAbertas} destinoOpcoes={n===leitoAtivo?destinoOpcoes:null} onResumo={alternarResumoClinico} onOpcoes={alternarOpcoesLeito} onAvisoGlicemia={bundleDisponivel?n=>{fecharNavegador();setEvolucaoMobile(false);abrirTopicoLateral('bundle-glicemia',undefined,true,n)}:undefined} leitosDocumentos={leitoAtivo===n?estadosLeitos:undefined} perfilResumo={perfisLeitos[n]} onPerfilEditar={x=>setPerfilLeito(x)} mobileTopicSummaries={previasLeitos[n]} premium={premium} somenteLeitura={somenteLeitura} numero={n} hoje={hoje} hospital={hospital} profissional={profissional} setor={setor} turno={plantao.turno} active={leitoAtivo===n} initialData={estadosLeitos[n]} onToggle={(x)=>{setLeitoSelecionado(x);setLeitoAtivo(v=>{const next=v===x?null:x;if(next&&modoLeitos==='horizontal')requestAnimationFrame(()=>deslizarPara(x));return next})}} onJump={irParaLeito} />
           </AtalhoErrorBoundary>
           </div>
         ))}

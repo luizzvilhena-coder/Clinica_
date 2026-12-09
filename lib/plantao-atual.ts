@@ -1,5 +1,7 @@
+const formatoPlantao = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'})
+
 export function plantaoAtual(agora=new Date()) {
-  const partes=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(agora)
+  const partes=formatoPlantao.formatToParts(agora)
   const valor=(tipo:string)=>partes.find(p=>p.type===tipo)?.value||''
   const data=valor('year')+'-'+valor('month')+'-'+valor('day')
   const hora=Number(valor('hour'))

@@ -1,6 +1,6 @@
 'use client'
 import {ExamesDocumentosP6} from './exames-documentos-p6'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import modelos from '@/lib/sinan-modelos-p6.json'
 import {CampoSinanP6Editor} from './campo-sinan-p6'
 import modeloSivepMalaria from '@/lib/sivep-malaria-modelo-p6.json'
@@ -12,7 +12,11 @@ import type {LeitoState} from '@/lib/uti'
 type Props={camposFixos?:Record<string,string>;onPesquisarCampo?:(key:string)=>void;fichaPersonalizada?:{nome:string;fonte:string;nota?:string};modeloPersonalizado?:ModeloSinanP6;dadosAutomaticos?:Record<string,string>;id:string;s:LeitoState;hoje:string;hospital:string;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>}
 export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,fichaPersonalizada,modeloPersonalizado,dadosAutomaticos,camposFixos,onPesquisarCampo}:Props){
  const ficha=fichaPersonalizada?{id,modelo:id,...fichaPersonalizada}:FICHAS_SINAN_P6.find(f=>f.id===id)!,modelo=modeloPersonalizado||(ficha.modelo==='sivep-malaria'?modeloSivepMalaria:(modelos as unknown as Record<string,ModeloSinanP6>)[ficha.modelo]),chave=chavePacienteSinanP6(s)
- const automaticos:Record<string,string>={...dadosSinanP6(s,hoje,hospital),...examesCamposDocumentoP6(s,modelo.fields),agravo:ficha.id.startsWith('sinan-extra-')?ficha.nome:'',...dadosAutomaticos}
+ const automaticos=useMemo<Record<string,string>>(()=>({
+  ...dadosSinanP6(s,hoje,hospital),...examesCamposDocumentoP6(s,modelo.fields),
+  agravo:ficha.id.startsWith('sinan-extra-')?ficha.nome:'',...dadosAutomaticos,
+ }),[s,hoje,hospital,modelo.fields,ficha.id,ficha.nome,dadosAutomaticos])
+ const assinaturaAutomaticos=useMemo(()=>JSON.stringify(automaticos),[automaticos])
  const inicial=s.sinanP6?.[id]?.pacienteChave===chave?s.sinanP6[id]:{pacienteChave:chave,valores:{},extras:[]}
  const [rascunho,setRascunho]=useState<RascunhoSinanP6>(inicial),[pagina,setPagina]=useState(0),[aviso,setAviso]=useState(''),[busy,setBusy]=useState(false),[adicionando,setAdicionando]=useState(false),[selecionado,setSelecionado]=useState('')
  const atual=useRef(rascunho),pendente=useRef(false),timer=useRef<ReturnType<typeof setTimeout>|null>(null)
@@ -29,7 +33,7 @@ export function SinanDocumentoP6({id,s,hoje,hospital,update,confirmarSalvamento,
   if(alterados.length)mudar({...atual.current,valores:{...atual.current.valores,...Object.fromEntries(alterados.map(k=>[k,automaticos[k]]))}})
  // Mudanças no CID/procedimento selecionado também atualizam o editor do formulário.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[JSON.stringify(automaticos)])
+ },[assinaturaAutomaticos])
  const valores:Record<string,string>={...automaticos,...rascunho.valores,...camposFixos}
  const campos=[...modelo.fields,...rascunho.extras],pag=modelo.pages[pagina],campoSelecionado=rascunho.extras.find(f=>f.id===selecionado)
  const revisarCampo=(patch:Partial<CampoSinanP6>)=>mudar({...atual.current,extras:atual.current.extras.map(f=>f.id===selecionado?{...f,...patch,cells:undefined}:f)})
