@@ -115,8 +115,8 @@ const misto=[
  tfgQuebrada, 'MAGNÉSIO: 1,75 mg/dL', 'PCR: 46,7 mg/L',
 ].join('\n')
 assert.deepEqual(projecao(separarLabGasoP6(misto,2026)),[
- ['', '', {hb:'10,3',leuco:'13400',creat:'1,86'}],
- ['', '', {tfg:'38,6'}],
+ ['', '', {hb:'10,3',leuco:'13400'}],
+ ['', '', {creat:'1,86',tfg:'38,6'}],
  ['', '', {magnesio:'1,75',pcr:'46,7'}],
 ])
 const mistoComHemograma=[
@@ -132,6 +132,38 @@ const semNome=separarLabGasoP6('Resultado: 6,9 mg/dL\n'+tfgQuebrada,2026)
 assert.deepEqual(semNome[0].values,{})
 assert.deepEqual(semNome[0].pendencias,['resultado sem exame identificado'])
 assert.deepEqual(semNome[1].values,{tfg:'38,6'})
+
+const colaPDF=[
+ 'HEMOGRAMA',
+ 'Hemoglobina: 9,3 g/dL',
+ 'Leucócitos: 15.630 /mm³',
+ 'CREATININA    Data da coleta: 18/02/2026 - 13:05',
+ 'Material: Soro',
+ 'Resultado obtido: 1,62 mg/dL',
+ '[MAGNÉSIO]',
+ 'Material: Soro Coleta...: 18/02/2026 - 13:05',
+ 'Resultado… 1,72 mg/dL',
+ 'POTÁSSIO - SORO',
+ 'Página 2 de 4',
+ 'Data de coleta: 18/02/2026 - 13:05',
+ 'Resultado atual: 3,9 mEq/L',
+ 'UREIA Coleta...: 18/02/2026 - 13:05 Material: Soro Resultado: 43 mg/dL',
+ 'PROTEÍNA C REATIVA',
+ 'Amostra: Soro',
+ '28,7 mg/L',
+ 'Valores de referência: menor que 5 mg/L',
+].join('\n')
+const blocosColados=separarLabGasoP6(colaPDF,2026)
+assert.deepEqual(projecao(blocosColados),[
+ ['', '', {hb:'9,3',leuco:'15.630'}],
+ ['2026-02-18','13:05',{creat:'1,62',magnesio:'1,72',potassio:'3,9',ureia:'43'}],
+ ['', '', {pcr:'28,7'}],
+])
+assert.ok(blocosColados.every(b=>!b.pendencias?.length))
+const fonteIncompleta='HEMOGRAMA\nHemoglobina: 9,3 g/dL\nTítulo não associado\nResultado: 7,0 mg/dL'
+const [blocoIncompleto]=separarLabGasoP6(fonteIncompleta,2026)
+assert.deepEqual(blocoIncompleto.values,{hb:'9,3'})
+assert.deepEqual(blocoIncompleto.pendencias,['resultado sem exame identificado'])
 
 const anterior={id:'ja-salvo',date:'2026-03-14',text:'CR 2,5',values:{creat:'2,5'}}
 const salvo=salvarLabGasoP6({labHistory:[anterior]},blocos)
