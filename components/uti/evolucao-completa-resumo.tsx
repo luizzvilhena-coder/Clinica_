@@ -561,21 +561,17 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    try{
    const atual=await dadosConfirmadosGeracaoP6(numero,setor,paciente)
    if(!montado.current||metaIdentidade.current!==paciente)return
-   if(!aParte){
-     if(edicoesTexto.current!==edicaoInicial){setAviso('O texto foi editado durante a confirmação. Ele foi mantido; clique em Gerar evolução novamente.');return}
-     if(!confirmarSubstituicao())return
-     prepararSubstituicao()
-   }
-   const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(aParte?textoAtual.current:textoInicial)
-   const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data,setor):''
-   const excluidos=configuracaoEvolucaoDoLeitoP6(atual,setor)
-   const topicosExcluidos=aParte?excluidos.filter(id=>id!=='HDA'&&id!=='LABORATORIO'):excluidos
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos}),atual,plantao.data,setor,numero,plantao.turno,hospital)
    if(aParte){
-     setEvolucaoAParte({identidade:paciente,texto:gerado})
+     setEvolucaoAParte({identidade:paciente,texto:evolutionText(atual,plantaoAtual().data,setor)})
      setAviso('')
      return
    }
+   if(edicoesTexto.current!==edicaoInicial){setAviso('O texto foi editado durante a confirmação. Ele foi mantido; clique em Gerar evolução novamente.');return}
+   if(!confirmarSubstituicao())return
+   prepararSubstituicao()
+   const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(textoInicial)
+   const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data,setor):''
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
    aplicarTexto(gerado)
    // Atualiza os tópicos estruturados sem apagar a narrativa já escrita.
    aguardandoEspelho.current=narrativaEvolucaoP6(gerado)
