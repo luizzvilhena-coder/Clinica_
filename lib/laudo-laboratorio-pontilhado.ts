@@ -8,7 +8,9 @@ const normalizar=(texto:string)=>texto.normalize('NFD').replace(/[\u0300-\u036f]
 const numero=String.raw`[<>≤≥]?[ \t]*[+-]?\d+(?:[.,]\d+)*`
 const valorIsolado=new RegExp(String.raw`^(${numero})(?:[ \t]*(\(?\s*(?:%|s(?:egundos?)?|mmHg|kPa|U\/?L|[mµμu]?(?:g|mol|Eq)\s*/\s*(?:dL|L|mL)|(?:/\s*)?mm[³3]|[µu]L)\s*\)?))?$`,'i')
 const valorInicial=new RegExp('^('+numero+')')
-const rotulo=/^(.+?)\.{3,}\s*(.*)$/
+const rotulo=/^(.+?)(?:[ \t]*\.{3,}[ \t]*:?|[ \t]*[:=]|[ \t]{2,}(?=[<>≤≥+\d-]))[ \t]*(.*)$/
+const linhaResultado=/^resultado(?:[ \t]*\.{3,}[ \t]*:?|[ \t]*[:=]|[ \t]+(?=[<>≤≥+\d-])|$)[ \t]*(.*)$/i
+const qualitativo=/^(?:n[aã]o\s+(?:reagente|detect[aá]vel)|reagente|positivo|negativo|indeterminado|detect[aá]vel|inconclusivo)\b/i
 const rodape=/^(?:respons[aá]vel t[eé]cnic[oa]\b|unidade\s+|paciente\s*[:.]|dra?\.[ \t]*[A-ZÀ-Ý])/i
 const metadado=/^(?:data e hora\b|liberado eletronicamente\b|material biol[oó]gico\b|m[ée]todo\b|cnes\b|cl[ií]nica\s|\d{1,2}\/\d{1,2}\/\d{4}\b)/i
 const paineis=[
@@ -68,7 +70,9 @@ function campoDoTitulo(titulo:string):LabField|string{
 
 function lerExames(titulo:string,linhas:string[]){
  const values:LabValues={}
- const resultados=linhas.flatMap((l,indice)=>{
+ const inicioReferencias=linhas.findIndex(l=>/^(?:(?:valores?|intervalos?|faixas?)\s+de\s+)?refer[êe]ncias?\b/i.test(l))
+ const cabecalho=inicioReferencias<0?linhas:linhas.slice(0,inicioReferencias)
+ const resultados=cabecalho.flatMap((l,indice)=>{
   if(metadado.test(l))return []
   const partes=rotulo.exec(l)
   return partes?[{nome:partes[1].trim(),valor:partes[2].replace(/^:\s*/,'').trim(),indice}]:[]
@@ -100,12 +104,23 @@ function lerExames(titulo:string,linhas:string[]){
    values[campo]=m[1]+(percentual?'%':'')+(diferencial?' '+diferencial[1]:'')
   }
  }else{
-  const linha=linhas.findIndex(l=>/^resultado\.{3,}/i.test(l))
-  if(linha>=0){
-   const inline=valorInicial.exec((rotulo.exec(linhas[linha])?.[2]||'').replace(/^:\s*/,''))
-   const avulsos=valorDaTabela(linhas,linha+1)
-   const valor=inline?.[1]||(avulsos.length===1?avulsos[0].numero:'')
-   if(valor)guardar(values,campoDoTitulo(titulo),valor)
+  const campo=campoDoTitulo(titulo)
+  const linha=cabecalho.findIndex(l=>linhaResultado.test(l))
+  const declarado=linha>=0?linhaResultado.exec(linhas[linha])![1]:
+   resultados.find(r=>campoDoTitulo(r.nome)===campo)?.valor||''
+  const inline=valorInicial.exec(declarado)
+  const avulsos=linha>=0&&!declarado?valorDaTabela(linhas,linha+1):[]
+  const avulso=avulsos.length===1?avulsos[0]:undefined
+  const valor=inline?.[1]||avulso?.numero
+  const unidade=inline?declarado.slice(inline[0].length):avulso?.unidade||''
+  if(valor){
+   guardar(values,campo,valor+(campo==='creat'&&/^\s*[µμu]mol\s*\/\s*l\b/i.test(unidade)?' µmol/L':''))
+  }else{
+   const resultado=qualitativo.exec(declarado)?.[0]
+   if(resultado){
+    if(campo==='sorologias')values.sorologias=titulo+' '+resultado
+    else guardar(values,campo,resultado)
+   }
   }
  }
  return values
@@ -114,20 +129,22 @@ function lerExames(titulo:string,linhas:string[]){
 /** Reassocia as colunas quando a cópia do PDF deixa os resultados abaixo dos rótulos. */
 export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|undefined{
  const textoLimpo=texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ')
- const marcas=[...textoLimpo.matchAll(/^([^\n]+)\n[ \t]*data e hora de coleta\s*:?\.{3,}[ \t]*(\d{2})\/(\d{2})\/(\d{4})[ \t]+(\d{2}:\d{2})[^\n]*/gim)]
- if(!marcas.length||!/^material biol[oó]gico\b/im.test(textoLimpo))return
+ if(!/^\s*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t:]*\.{3,}/im.test(textoLimpo)
+   ||!/^\s*material biol[oó]gico\b/im.test(textoLimpo))return
+ const marcas=[...textoLimpo.matchAll(/^([^\n]+)\n[ \t]*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t.:]*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ \t]+(?:[àa]s[ \t]+)?((?:[01]?\d|2[0-3]):[0-5]\d))?[^\n]*/gim)]
+ if(!marcas.length)return
  const grupos:ColetaLaudo[]=[]
  for(const [i,m] of marcas.entries()){
-  const [,titulo,dia,mes,anoColeta,horaColeta]=m
-  const date=[anoColeta,mes,dia].join('-')
+  const [,titulo,dia,mes,anoColeta,hora='']=m
+  const date=[anoColeta,mes.padStart(2,'0'),dia.padStart(2,'0')].join('-')
+  const horaColeta=hora?hora.padStart(5,'0'):''
   const data=new Date(date+'T00:00:00Z')
   if(!Number.isFinite(data.getTime())||data.toISOString().slice(0,10)!==date)continue
   const corpo=textoLimpo.slice(m.index+m[0].length,marcas[i+1]?.index??textoLimpo.length).split('\n').map(l=>l.trim()).filter(Boolean)
-  const fim=corpo.findIndex(l=>rodape.test(l))
+  const fim=corpo.findIndex(l=>rodape.test(l)||/^resultados? anteriores?\b/i.test(l))
   const linhas=fim<0?corpo:corpo.slice(0,fim)
   if(/^gasometria\b/i.test(titulo)){
-   const historico=linhas.findIndex(l=>/^resultados? anteriores?\b/i.test(l))
-   const medidas=(historico<0?linhas:linhas.slice(0,historico)).map(l=>l.replace(/^BEb(?=\.)/i,'BE'))
+   const medidas=linhas.map(l=>l.replace(/^BEb(?=\.)/i,'BE'))
    const gas=lerGasometria([titulo+' '+dia+'/'+mes+'/'+anoColeta,...medidas].join('\n'),ano)
    if(!Object.values(gas.valores).some(Boolean))continue
    const grupo=grupos.find(g=>g.date===date&&g.horaColeta===horaColeta)

@@ -20,6 +20,23 @@ assert.deepEqual(blocos.map(b=>[b.date,b.horaColeta]),[['2026-12-06','21:30'],['
 assert.deepEqual(blocos[0].values,{bilirrubinaDireta:'0,25',bilirrubinaIndireta:'0,36',bilirrubinaTotal:'0,61',outrosExames:[{nome:'CT',valor:'165,8'}],tp:'12,2',inr:'1,03',ttpa:'24,50',ttpaRatio:'0,90'})
 assert.equal(blocos[0].gasometrias[0].valores.be,'-2,0')
 assert.match(blocos[1].values.eas,/LEUCO NEG \/ PIÓCITOS 0–2/)
+const simples='Creatinina\n'+coleta+'Resultado: 1,82 mg/dL\nValor de referência: 0,60 a 1,30 mg/dL'
+const [coletaSimples]=separarLabGasoP6(simples,2026)
+assert.deepEqual(coletaSimples.values,{creat:'1,82'})
+assert.match(textoResumoLabGasoP6(coletaSimples,true),/CR 1,82/)
+const misto=[
+ 'Creatinina\n'+coleta+'Resultado........ 1,82 mg/dL',
+ 'Ureia\nData da coleta: 06/12/2026 às 21:30\nMaterial biológico: Soro\nResultado: 52 mg/dL',
+ 'Hemograma\n'+coleta+'Hemoglobina: 8,5 g/dL\nHematócrito  25,0%\nLeucócitos........ 19.100 /mm³',
+ 'Glicose\n'+coleta+'Resultado: Aguardando\nValor de referência\n99 mg/dL',
+ 'Magnésio\nData de coleta: 7/12/2026\nMaterial biológico: Soro\nMagnésio: 2,0 mg/dL',
+].join('\n')
+const [dia6,dia7]=separarLabGasoP6(misto,2026)
+assert.equal(dia6.horaColeta,'21:30')
+assert.deepEqual(dia6.values,{creat:'1,82',ureia:'52',hb:'8,5',ht:'25,0%',leuco:'19.100'})
+assert.match(textoResumoLabGasoP6(dia6,true),/HB 8,5.*CR 1,82.*UR 52/)
+assert.equal(dia7.date,'2026-12-07')
+assert.deepEqual(dia7.values,{magnesio:'2,0'})
 const compacto='06/12/2026 (00:00): HEMOGRAMA: HM 3,2 / HB 8,5 / HT 25,0% / LEUCO 19.100 / SEG 90% (17.190) / PLAQ 231.000 / BIOQUÍMICA: CR 2,10 / CA IÔNICO 1,12 / LACTATO ARTERIAL 3,1 / A/G 1,45 / COAGULOGRAMA: TP 12,2 S / INR 1,03 / TTPA 24,50 S / RELAÇÃO 0,90 / GASOMETRIA ARTERIAL: PH 7,42 / PCO2 35,0 / PO2 89,9 / TCO2 24,3 / HCO3 23,2 / BE -0,2 / SO2 97,2%'
 const linha=separarLabGasoP6(compacto,2026)[0]
 assert.equal(linha.values.neutrofilos,'90% (17.190)')
