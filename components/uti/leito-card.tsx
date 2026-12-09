@@ -998,16 +998,16 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
   useEffect(()=>{
     const editar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;somenteTexto?:boolean;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       d.recebido?.()
       const chaveAutor=chaveAutorEvolucaoP6(d.profissional||'')
-      const recente=/^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?\s*$/im.test(d.textoCompleto||'')&&d.textoCompleto?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado'}:null
+      const recente=(d.somenteTexto||/^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?\s*$/im.test(d.textoCompleto||''))&&typeof d.textoCompleto==='string'?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado'}:null
       const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)
-      const delta=d.alteracoes??{EVOLUCAO:narrativa}
-      if(!d.salvar&&!Object.keys(delta).length){d.concluir(true);return}
+      const delta=d.somenteTexto?{}:d.alteracoes??{EVOLUCAO:narrativa}
+      if(!d.salvar&&!d.somenteTexto&&!Object.keys(delta).length){d.concluir(true);return}
       const soNarrativa=Object.keys(delta).every(k=>k==='EVOLUCAO')
       if(!d.salvar&&soNarrativa&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa){d.concluir(true);return}
       if(!d.salvar&&soNarrativa&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
@@ -1017,7 +1017,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         dirtyRef.current=true;editSeqRef.current++;rascunhoIsoladoRef.current=true
         saveLeito(numero,stateRef.current,agora,setor)
         try{localStorage.setItem((setor==='UTI'?'uti-painel:pending-':'uti-painel:'+setor+':pending-')+numero,'1');localStorage.setItem((setor==='UTI'?'uti-painel:modified-':'uti-painel:'+setor+':modified-')+numero,String(agora))}catch{}
-        void sincronizarLeito().then(()=>confirmarSalvamento(atual=>(atual as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa)).then(d.concluir).catch(()=>d.concluir(false))
+        void sincronizarLeito().then(()=>confirmarSalvamento(atual=>(atual as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa&&(!recente||atual.evolucoesRecentesP6?.[chaveAutor]?.texto===recente.texto))).then(d.concluir).catch(()=>d.concluir(false))
         return
       }
       const id=d.salvar?crypto.randomUUID():'',salvoEm=d.salvar?new Date().toISOString():'',data=d.dataEvolucao&&/^\d{4}-\d{2}-\d{2}$/.test(d.dataEvolucao)?d.dataEvolucao:plantaoAtual().data
@@ -1025,7 +1025,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
-        const atualizado=aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
+        const atualizado=d.somenteTexto?{...atual,evolucaoRascunhoP6:narrativa}:aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
         return {...atualizado,evolucoesRecentesP6:recentes(atualizado),...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
       },soNarrativa)
       const esperado=stateRef.current
@@ -1035,7 +1035,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
         window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
         void sincronizarLeito()
       }
-      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
+      void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string;textoCompleto?:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa&&x.textoCompleto===d.textoCompleto)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)

@@ -7,7 +7,7 @@ import {linhasBundleEvolucaoP6,atualizarBlocoBundleEvolucaoP6,intervaloBundleEvo
 import {historicoEvolucoesP6,historicoAdmissoesP6} from '@/lib/historico-evolucoes-p6'
 import {textosComparativosP6,pacienteCadastradoP6,substituirNarrativaEvolucaoP6} from '@/lib/texto-comparativo-p6'
 import {modeloExameFisicoP6,textoExameFisicoP6} from '@/lib/modelo-exame-fisico-p6'
-import {chaveAutorEvolucaoP6,rascunhoDoAutorP6} from '@/lib/evolucao-por-autor-p6'
+import {chaveAutorEvolucaoP6,evolucaoDoAutorP6} from '@/lib/evolucao-por-autor-p6'
 import {HistoricoEvolucoesP6,HistoricoAdmissoesP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {createPortal} from 'react-dom'
 import {useEffect,useMemo,useRef,useState} from 'react'
@@ -39,13 +39,6 @@ const PAUSA_DIGITACAO_MS=1800
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string;profissional?:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
 type Props={contextoFonte?:'atalho'|'card';chaveBundle?:string;cabecalhoCompartilhado?:boolean;s:LeitoState;numero:number;setor:string;profissional:string;hospital?:string;somenteLeitura?:boolean;permitirExportar?:boolean;onVoltar?:()=>void;onEditarIdentificacao?:()=>void;onCompararAdmissao?:(id:string)=>void;comparandoAdmissao?:boolean}
-
-// Ao colar uma evolução, normaliza CR/LF e transforma qualquer quantidade de
-// quebras vazias em exatamente uma linha em branco entre as linhas do texto.
-function normalizarEvolucaoColada(valor:string){
- const linhas=valor.replace(/\r\n?/g,'\n').split('\n').map(linha=>linha.replace(/[ \t]+$/,'' )).filter(linha=>linha.trim().length>0)
- return linhas.join('\n\n')
-}
 
 // Preserve the template order, the shared chart fields and active manual revisions.
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
@@ -97,7 +90,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const salvas=useMemo(()=>[...(registro.evolucoesEstruturadasP6||[])].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)),[registro.evolucoesEstruturadasP6])
  const ultimaReferencia=[...salvas,...Object.values(s.evolucoesRecentesP6||{})].sort((a,b)=>(a.salvoEm||a.data).localeCompare(b.salvoEm||b.data)).at(-1)
  const chaveAutor=chaveAutorEvolucaoP6(profissional)
- const origemBruta=rascunhoDoAutorP6(s,profissional,plantaoAtual().data)
+ const {texto:origemBruta,completo}=evolucaoDoAutorP6(s,profissional,plantaoAtual().data)
+ const origemDocumento=completo?origemBruta:undefined
  const origemNarrativa=useMemo(()=>narrativaEvolucaoP6(origemBruta),[origemBruta])
  const [excluidos,setExcluidos]=useState<string[]>(()=>exclusoesPadraoEvolucaoP6(setor))
  const [escopoConfig,setEscopoConfig]=useState<'leito'|'todos'>('leito'),[salvandoConfig,setSalvandoConfig]=useState(false),[erroConfig,setErroConfig]=useState('')
@@ -105,7 +99,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const [gruposConfigAbertos,setGruposConfigAbertos]=useState<string[]>([])
  const alternarGrupoConfig=(id:string)=>setGruposConfigAbertos(ant=>ant.includes(id)?ant.filter(x=>x!==id):[...ant,id])
  useEffect(()=>{setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor));const atualizar=(ev:Event)=>{const d=(ev as CustomEvent<{setor:string;excluidos:string[]}>).detail;if(d?.setor===setor)setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor))};window.addEventListener('uti:configuracao-evolucao',atualizar);return()=>window.removeEventListener('uti:configuracao-evolucao',atualizar)},[setor,s.configuracaoEvolucaoP6])
- const origem=useMemo(()=>{if(cabecalhoCompartilhado&&!origemBruta.trim())return '';const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,origemBruta,excluidos,chaveBundle,premium,cabecalhoCompartilhado])
+ const origem=useMemo(()=>{if(origemDocumento!==undefined)return origemDocumento;if(cabecalhoCompartilhado&&!origemBruta.trim())return '';const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,origemBruta,origemDocumento,excluidos,chaveBundle,premium,cabecalhoCompartilhado])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
@@ -135,6 +129,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const valorInicial=useRef(origem)
  const baseEdicao=useRef(origem)
  const normalizarAoSair=useRef(false)
+ const preservarTexto=useRef(completo)
  const aguardandoEspelho=useRef<string|null>(null)
  const origemAtual=useRef(origemNarrativa);origemAtual.current=origemNarrativa
  const identidade=identidadeCondutas(numero,setor,s)
@@ -171,18 +166,22 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  },[])
  const enviar=(valor:string,salvar=false,base=baseEdicao.current,confirmarLivre=false,aoSalvar?:(ok:boolean)=>void,forcar=false)=>{
    // Todo o texto editado entra no autosave, inclusive títulos/termos desconhecidos.
-   const alteracoes=alteracoesTextoEvolucaoP6(base,valor)
-   if(!salvar&&!forcar&&!Object.keys(alteracoes).length){naoConfirmados.current.clear();setHaPendentes(false);return true}
+   const somenteTexto=salvar||preservarTexto.current
+   const alteracoes=somenteTexto?{}:alteracoesTextoEvolucaoP6(base,valor)
+   if(!salvar&&!forcar&&(somenteTexto?valor===base:!Object.keys(alteracoes).length)){naoConfirmados.current.clear();setHaPendentes(false);return true}
+   if(somenteTexto){preservarTexto.current=true;aguardandoEspelho.current=valor}
    let recebido=false
-   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(ok&&textoAtual.current===valor){try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{};setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')}else if(!ok){try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor,valor)}catch{};setAviso('Salvamento não confirmado. O rascunho foi preservado.')}aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
+   window.dispatchEvent(new CustomEvent('uti:editar-evolucao-completa',{detail:{numero,setor,identidade,texto:narrativaEvolucaoP6(valor),textoCompleto:valor,dataEvolucao:dataSalvar,alteracoes,salvar,somenteTexto,profissional,recebido:()=>{recebido=true},concluir:(ok:boolean)=>{if(ok&&textoAtual.current===valor){try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{};setAviso(salvar?'Evolução salva no banco.':'Salvo automaticamente.')}else if(!ok){try{localStorage.setItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor,valor)}catch{};setAviso('Salvamento não confirmado. O rascunho foi preservado.')}aoSalvar?.(ok);if(!montado.current)return;setSalvando(false);if(salvar)setAviso(ok?'Evolução salva no banco.':'Salvamento não confirmado. Mantenha esta janela aberta e tente novamente.')}}}))
    if(recebido){naoConfirmados.current.clear();setHaPendentes(false)}
    return recebido
  }
  // Digitar atualiza somente a caixa local. O prontuário recebe um único
  // snapshot após a pausa, sem bloquear o teclado a cada caractere.
  const enviarRascunho=(valor:string)=>{
-   const narrativa=narrativaEvolucaoP6(valor)
-   aguardandoEspelho.current=narrativa===origemAtual.current?null:narrativa
+   if(!preservarTexto.current){
+     const narrativa=narrativaEvolucaoP6(valor)
+     aguardandoEspelho.current=narrativa===origemAtual.current?null:narrativa
+   }
    if(enviar(valor))baseEdicao.current=valor
    else{pendente.current=valor;setAviso('Alterações ainda não encaminhadas ao leito. Mantenha o editor aberto e tente novamente.')}
  }
@@ -199,7 +198,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const edicoesTexto=useRef(0)
  const editarTexto=(valor:string)=>{
    edicoesTexto.current++
-   valor=atualizarBlocoBundleEvolucaoP6(valor,bundleAtual.current)
+   if(!preservarTexto.current)valor=atualizarBlocoBundleEvolucaoP6(valor,bundleAtual.current)
    if(ref.current&&ref.current.value!==valor){const pos=ref.current.selectionStart;ref.current.value=valor;ref.current.setSelectionRange(Math.min(pos,valor.length),Math.min(pos,valor.length))}
    // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
    textoAtual.current=valor
@@ -212,7 +211,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  // A caixa longa nunca é reescrita enquanto o usuário digita. A convenção
  // de maiúsculas é aplicada somente quando termina a edição do campo.
  const concluirEdicao=()=>{
-   if(normalizarAoSair.current){
+   if(normalizarAoSair.current&&!preservarTexto.current){
      normalizarAoSair.current=false
      const atual=textoAtual.current
      const maiusculo=atual.toLocaleUpperCase('pt-BR')
@@ -278,10 +277,8 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   if(somenteLeitura)return
   try{
    const rascunho=localStorage.getItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)
-   if(!rascunho)return
-   const delta=alteracoesTextoEvolucaoP6(origem,rascunho),keys=Object.keys(delta)
-   if(!keys.length)return
-   for(const k of keys)naoConfirmados.current.add(k)
+   if(rascunho===null||rascunho===origem)return
+   preservarTexto.current=true
    aplicarTexto(rascunho,false);editarTexto(rascunho);setAviso('Rascunho recuperado. Salvando automaticamente…')
   }catch{}
  },[identidade])
@@ -424,20 +421,25 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  enterNativo.current=tratarEnter
  useEffect(()=>{
    const campo=ref.current;if(!campo)return
-   const before=(evento:Event)=>{const e=evento as InputEvent;const bloco=intervaloBundleEvolucaoP6(campo.value);if(bloco&&campo.selectionStart<=bloco.fim&&campo.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return;}if(!e.isComposing&&e.cancelable&&/^(insertLineBreak|insertParagraph)$/.test(e.inputType)&&enterNativo.current(campo))e.preventDefault()}
+   const before=(evento:Event)=>{const e=evento as InputEvent;const bloco=preservarTexto.current?null:intervaloBundleEvolucaoP6(campo.value);if(bloco&&campo.selectionStart<=bloco.fim&&campo.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return;}if(!e.isComposing&&e.cancelable&&/^(insertLineBreak|insertParagraph)$/.test(e.inputType)&&enterNativo.current(campo))e.preventDefault()}
    campo.addEventListener('beforeinput',before)
    return()=>campo.removeEventListener('beforeinput',before)
  },[])
  useEffect(()=>{
-   if(cabecalhoCompartilhado&&!textoAtual.current.trim())return
+   if(preservarTexto.current||(cabecalhoCompartilhado&&!textoAtual.current.trim()))return
    const atualizado=atualizarBlocoBundleEvolucaoP6(textoAtual.current,bundleAutomatico)
    if(atualizado!==textoAtual.current){aplicarTexto(atualizado,false);if(pendente.current!==null)pendente.current=atualizado}
  },[bundleAutomatico,cabecalhoCompartilhado])
  useEffect(()=>{
-   if(aguardandoEspelho.current===origemNarrativa)aguardandoEspelho.current=null
+   const espelho=preservarTexto.current?origemDocumento:origemNarrativa
+   if(aguardandoEspelho.current===espelho)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
-   if(pendente.current===null&&naoConfirmados.current.size===0&&aguardandoEspelho.current===null&&document.activeElement!==ref.current)aplicarTexto(origem)
- },[origem,origemNarrativa])
+   if(pendente.current===null&&naoConfirmados.current.size===0&&aguardandoEspelho.current===null&&document.activeElement!==ref.current){
+     if(preservarTexto.current&&origemDocumento===undefined)return
+     preservarTexto.current=completo
+     aplicarTexto(origem)
+   }
+ },[origem,origemNarrativa,origemDocumento,completo])
  useEffect(()=>{montado.current=true;const ocultar=()=>{if(document.visibilityState==='hidden')flush()};window.addEventListener('uti:flush-evolucao-completa',flush);window.addEventListener('uti:salvar-tudo',concluirEdicao,true);window.addEventListener('pagehide',flush,true);document.addEventListener('visibilitychange',ocultar,true);return()=>{montado.current=false;flush();window.removeEventListener('uti:flush-evolucao-completa',flush);window.removeEventListener('uti:salvar-tudo',concluirEdicao,true);window.removeEventListener('pagehide',flush,true);document.removeEventListener('visibilitychange',ocultar,true)}},[identidade])
  const [opcoesGeracao,setOpcoesGeracao]=useState(false)
  const abrirConfiguracao=()=>{setEscopoConfig('leito');setErroConfig('');const atual=dadosRecentes();setRascunhoConfig([...configuracaoEvolucaoDoLeitoP6(atual,setor)]);setOpcoesGeracao(true)}
@@ -512,6 +514,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null
    naoConfirmados.current.clear();setHaPendentes(false);confirmadas.current.clear();normalizarAoSair.current=false
+   preservarTexto.current=false
    fecharVinculo()
    try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{}
  }
@@ -604,20 +607,11 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   {cadastroTermo&&<div data-p6-confirmacao-catalogo className="shrink-0 space-y-1 rounded border border-primary/40 bg-background p-2 text-xs"><b>Adicionar a {cadastroTermo.topico}</b><label className="block">Termo digitado<input className="w-full rounded border bg-background p-1" value={cadastroTermo.termo} disabled={cadastroTermo.ocupado} onChange={e=>setCadastroTermo({...cadastroTermo,termo:e.target.value,erro:''})}/></label><label className="block">Nome no catálogo<input list="p6-cadastro-termos" className="w-full rounded border bg-background p-1" value={cadastroTermo.canonico} disabled={cadastroTermo.ocupado} placeholder={cadastroTermo.topico==='DIETA'?'Ex.: Via Oral TM2':'Nome ou associação correta'} onChange={e=>setCadastroTermo({...cadastroTermo,canonico:e.target.value,erro:''})}/><datalist id="p6-cadastro-termos">{catalogoCadastroP6(cadastroTermo.topico).map(v=><option key={v} value={v}/>)}</datalist></label><p className="text-muted-foreground">Somente nome clínico reutilizável. Sem informações do paciente. As datas e valores continuam no card.</p>{cadastroTermo.erro&&<p role="alert">{cadastroTermo.erro}</p>}<div className="flex gap-1"><button type="button" disabled={cadastroTermo.ocupado} className="flex-1 rounded bg-primary px-2 py-1 font-semibold text-primary-foreground" onClick={()=>void salvarCadastroTermo()}>{cadastroTermo.ocupado?'Salvando…':'Confirmar cadastro e aplicar'}</button><button type="button" disabled={cadastroTermo.ocupado} className="rounded border px-2 py-1" onClick={()=>{setCadastroTermo(null);ref.current?.focus()}}>Cancelar</button></div></div>}
   {previaLinha&&<div className="p6-evolucao-vinculo shrink-0 rounded border border-primary/30 bg-background p-2"><div className="flex items-center justify-between gap-1"><span className="block text-xs font-semibold text-primary">Destino: {previaLinha.topico}</span><button type="button" aria-label="Cancelar vínculo" onPointerDown={e=>e.preventDefault()} onClick={()=>{const campo=ref.current;if(campo){cancelado.current={pos:campo.selectionStart,texto:campo.value};cursorDigitado.current=campo.selectionStart}fecharVinculo();campo?.focus()}}>×</button></div><output aria-label="Prévia do texto no card" className="mt-1 block min-h-7 w-full whitespace-pre-wrap rounded border bg-muted/30 px-2 py-1 text-xs" onPointerDown={e=>{e.preventDefault();ref.current?.focus({preventScroll:true})}}>{previaLinha.linha.replace(/^\s*[-•*]\s*/,'')||'Digite na evolução abaixo.'}</output><p className="text-[10px] text-muted-foreground">Continue na evolução · Salvamento automático e abre outro item · Enter vazio ou X encerra.</p></div>}
   <textarea ref={ref} onFocus={()=>guardarContextoLeitoP6(identidade,{evolucao:true,origemEvolucao:ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')?'opcoes':'resumo'})} aria-label="Editar evolução completa no resumo" readOnly={somenteLeitura} className="min-h-36 w-full flex-1 resize-none rounded border bg-background p-2 text-sm leading-relaxed" defaultValue={valorInicial.current} data-p6-digitacao-evolucao="true" data-p6-evolucao-leito={numero} data-p6-evolucao-setor={setor} spellCheck={true} autoCorrect="on" autoComplete="off" autoCapitalize="characters" style={{textTransform:"uppercase"}} placeholder="Digite a evolução. Use # para inserir tópicos. Salvamento automático." onPaste={e=>{
-    if(somenteLeitura)return
-    const bloco=intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}
-    const colado=normalizarEvolucaoColada(e.clipboardData.getData('text/plain'))
-    if(!colado)return
-    e.preventDefault()
-    const campo=e.currentTarget
-    const inicio=campo.selectionStart
-    const fim=campo.selectionEnd
-    const proximo=campo.value.slice(0,inicio)+colado+campo.value.slice(fim)
-    setAviso('Texto colado com espaçamento entre as linhas')
-    campo.value=proximo
-    editarTexto(proximo)
-    requestAnimationFrame(()=>{const pos=inicio+colado.length;campo.selectionStart=pos;campo.selectionEnd=pos})
-  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;const bloco=intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio&&['Enter','Backspace','Delete'].includes(e.key)){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}if(e.key==='Escape'&&vinculo.current){e.preventDefault();e.stopPropagation();cancelado.current={pos:e.currentTarget.selectionStart,texto:e.currentTarget.value};fecharVinculo();return}if(sugestoes.length&&['ArrowDown','ArrowUp','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')fecharVinculo();else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='ArrowDown'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd&&(vinculo.current?.novoInicio==null)&&pontoVinculoEvolucaoP6(e.currentTarget.value,e.currentTarget.selectionStart,setor)){if(confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation();return}}if(e.key==='Enter'){enterLivre.current=e.shiftKey;if(e.shiftKey){fecharVinculo();return}if(tratarEnter(e.currentTarget)){e.preventDefault();e.stopPropagation()}}}} onKeyUp={e=>{if(e.key==='Enter')enterLivre.current=false;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length){cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}}} onClick={e=>{cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}} onSelect={e=>{const campo=e.currentTarget;if(campo.value===textoAtual.current&&campo.selectionStart!==cursorDigitado.current&&!sugestoes.length)atualizarLeitor(campo,true)}} onChange={e=>{const entrada=e.nativeEvent as InputEvent;const campo=e.currentTarget;const anterior=textoAtual.current;if(!entrada.isComposing&&!enterLivre.current&&/^(insertLineBreak|insertParagraph)$/.test(entrada.inputType||'')){const pos=campo.selectionStart-1;if(pos>=0&&campo.value===anterior.slice(0,pos)+'\n'+anterior.slice(pos)){const digitado=campo.value;campo.value=anterior;campo.setSelectionRange(pos,pos);if(tratarEnter(campo))return;campo.value=digitado;campo.setSelectionRange(pos+1,pos+1)}}if(!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;cursorDigitado.current=campo.selectionStart;editarTexto(campo.value);atualizarLeitor(campo,false)}} onBlur={flush}/>
+    if(somenteLeitura||!e.clipboardData.getData('text/plain'))return
+    preservarTexto.current=true
+    normalizarAoSair.current=false
+    fecharVinculo()
+  }} onKeyDown={e=>{if(somenteLeitura||e.nativeEvent.isComposing)return;const bloco=preservarTexto.current?null:intervaloBundleEvolucaoP6(e.currentTarget.value);if(bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio&&['Enter','Backspace','Delete'].includes(e.key)){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.');return}if(e.key==='Escape'&&vinculo.current){e.preventDefault();e.stopPropagation();cancelado.current={pos:e.currentTarget.selectionStart,texto:e.currentTarget.value};fecharVinculo();return}if(sugestoes.length&&['ArrowDown','ArrowUp','Escape'].includes(e.key)&&!e.shiftKey){e.preventDefault();e.stopPropagation();if(e.key==='Escape')fecharVinculo();else setIndiceSugestao(i=>(i+(e.key==='ArrowDown'?1:-1)+sugestoes.length)%sugestoes.length);return}if(e.key==='ArrowDown'&&!e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd&&(vinculo.current?.novoInicio==null)&&pontoVinculoEvolucaoP6(e.currentTarget.value,e.currentTarget.selectionStart,setor)){if(confirmarLinha(e.currentTarget)){e.preventDefault();e.stopPropagation();return}}if(e.key==='Enter'){enterLivre.current=e.shiftKey;if(e.shiftKey){fecharVinculo();return}if(tratarEnter(e.currentTarget)){e.preventDefault();e.stopPropagation()}}}} onKeyUp={e=>{if(e.key==='Enter')enterLivre.current=false;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key)&&!sugestoes.length){cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}}} onClick={e=>{cursorDigitado.current=-1;atualizarLeitor(e.currentTarget,true)}} onSelect={e=>{const campo=e.currentTarget;if(campo.value===textoAtual.current&&campo.selectionStart!==cursorDigitado.current&&!sugestoes.length)atualizarLeitor(campo,true)}} onChange={e=>{const entrada=e.nativeEvent as InputEvent;const campo=e.currentTarget;const anterior=textoAtual.current;if(!entrada.isComposing&&!enterLivre.current&&/^(insertLineBreak|insertParagraph)$/.test(entrada.inputType||'')){const pos=campo.selectionStart-1;if(pos>=0&&campo.value===anterior.slice(0,pos)+'\n'+anterior.slice(pos)){const digitado=campo.value;campo.value=anterior;campo.setSelectionRange(pos,pos);if(tratarEnter(campo))return;campo.value=digitado;campo.setSelectionRange(pos+1,pos+1)}}if(!preservarTexto.current&&!entrada.isComposing&&!entrada.inputType?.startsWith('delete')&&(/\s/.test(entrada.data||'')||/insertLineBreak|insertParagraph/.test(entrada.inputType||'')))normalizarAoSair.current=true;cursorDigitado.current=campo.selectionStart;editarTexto(campo.value);atualizarLeitor(campo,false)}} onBlur={flush}/>
   {premium&&metasPrompt&&<section className="shrink-0 rounded border border-primary/30 bg-card p-2 text-xs" aria-label="Gerar metas clínicas">
    <div className="flex items-center justify-between gap-2"><b>Gerar metas do dia?</b><button type="button" className="rounded border px-2 py-1" aria-label="Fechar metas" onClick={fecharMetas}>×</button></div>
    {!origemMetas&&!metasOcupado&&<><p className="my-1 text-muted-foreground">A IA lê somente o texto clínico da evolução para sugerir metas, sem discutir diagnósticos. Identificadores conhecidos são retirados; confira dados sensíveis no texto.</p><div className="flex gap-2"><button type="button" className="rounded border px-3 py-1" onClick={fecharMetas}>Não</button><button type="button" className="rounded bg-primary px-3 py-1 font-semibold text-primary-foreground" onClick={()=>void consultarMetas()}>Sim, gerar metas</button></div></>}
