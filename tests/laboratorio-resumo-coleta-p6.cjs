@@ -58,6 +58,48 @@ assert.equal(coletasPortal[0].horaColeta,'19:22')
 assert.deepEqual(coletasPortal[0].values,{hb:'8,5',leuco:'19.100',magnesio:'1,99',potassio:'4,60',pcr:'103,46',ureia:'117',creat:'1,82',sodio:'135'})
 const resumoPortal=textoResumoLabGasoP6(coletasPortal[0],true)
 assert.doesNotMatch(resumoPortal,/09\/12|06\/12|05\/12|04\/12|ASSINATURA|2,25/)
+const portalSemCabecalho=[
+ 'Hemácias: 3,42 milhões/mm³ 4,00 milhões/mm³ a 5,40 milhões/mm³',
+ 'Hemoglobina: 9,7 g/dL 11,6 g/dL a 15,6 g/dL',
+ 'Hematócrito: 29,4 % 36 % a 48 %',
+ 'LEUCOGRAMA Valores de referência:',
+ 'Leucócitos: 14.600 /mm³ 3.600 /mm³ a 11.000 /mm³',
+ 'Segmentados: 70,0 % 10.220 /mm³ 45,0 % a 70,0 % 1.500 /mm³ a 7.000 /mm³',
+ '.Linfócitos: 21,0 % 3.066 /mm³ 20,0 % a 50,0 % 1.000 /mm³ a 4.500 /mm³',
+ 'Linfócitos atípicos: 0,0 % 0 /mm³ 0,0 % a 0,0 %',
+ 'PLAQUETOGRAMA Valores de referência:',
+ 'Plaquetas: 287.000 /mm³ 150.000 /mm³ a 450.000 /mm³',
+ 'Liberado eletronicamente por EXEMPLO',
+ 'Paciente....: TESTE',
+ 'Idade/Sexo: 10/01/1980 Cadastro: 08/12/2026 - 19:22',
+ 'Emissão.: 09/12/2026 - 08:34 Nº pág.: 1/4',
+ examePortal('CREATININA',[
+  'Resultado: 1,82 mg/dL',
+  'Resultados anteriores: 06/12/2026 - 3,50 | 05/12/2026 - 4,80',
+  'TAXA DE FILTRAÇÃO',
+  'GLOMERULAR',
+  '44,5 ml/min/1,73m2',
+  'Valores de referência: superior a 90 mL/min/1,73m2',
+  'Resultados anteriores: 06/12/2026 - 12,2',
+ ].join('\n')),
+ examePortal('MAGNÉSIO','Resultado: 1,79 mg/dL'),
+ examePortal('POTÁSSIO','Resultado: 4,25 mEq/L'),
+ examePortal('PROTEÍNA C REATIVA','Resultado: 42,10 mg/L'),
+ examePortal('UREIA','Resultado: 65 mg/dL'),
+ examePortal('SÓDIO','Resultado: 138 mEq/L'),
+].join('\n')
+const mistoPortal=separarLabGasoP6(portalSemCabecalho,2026)
+assert.deepEqual(mistoPortal.map(b=>[b.date,b.horaColeta]),[['',''],['2026-12-08','19:22']])
+assert.deepEqual(mistoPortal[0].values,{
+ hemacias:'3,42',hb:'9,7',ht:'29,4%',leuco:'14.600',neutrofilos:'70,0% (10.220)',
+ linfocitos:'21,0% (3.066)',linfocitosAtipicos:'0,0% (0)',plaquetas:'287.000',
+})
+assert.deepEqual(mistoPortal[1].values,{
+ creat:'1,82',tfg:'44,5',magnesio:'1,79',potassio:'4,25',pcr:'42,10',ureia:'65',sodio:'138',
+})
+const resumoMisto=mistoPortal.map(b=>textoResumoLabGasoP6(b,true)).join('\n')
+assert.doesNotMatch(resumoMisto,/09\/12|06\/12|05\/12|04\/12|10\/01|3,50|12,2|90\b/)
+assert.deepEqual(separarLabGasoP6(resumoMisto,2026).map(b=>b.values),mistoPortal.map(b=>b.values))
 const semPortal=separarLabGasoP6('08/12/2026: HB 8,5\nLiberação: 09/12/2026 - 02:05\nResultados anteriores:\n06/12/2026 - HB 9,1\n05/12/2026 - HB 9,4',2026)
 assert.deepEqual(semPortal.map(b=>[b.date,b.values.hb]),[['2026-12-08','8,5']])
 const compacto='06/12/2026 (00:00): HEMOGRAMA: HM 3,2 / HB 8,5 / HT 25,0% / LEUCO 19.100 / SEG 90% (17.190) / PLAQ 231.000 / BIOQUÍMICA: CR 2,10 / CA IÔNICO 1,12 / LACTATO ARTERIAL 3,1 / A/G 1,45 / COAGULOGRAMA: TP 12,2 S / INR 1,03 / TTPA 24,50 S / RELAÇÃO 0,90 / GASOMETRIA ARTERIAL: PH 7,42 / PCO2 35,0 / PO2 89,9 / TCO2 24,3 / HCO3 23,2 / BE -0,2 / SO2 97,2%'

@@ -13,6 +13,8 @@ const linhaResultado=/^resultado(?:[ \t]*\.{3,}[ \t]*:?|[ \t]*[:=]|[ \t]+(?=[<>�
 const qualitativo=/^(?:n[aã]o\s+(?:reagente|detect[aá]vel)|reagente|positivo|negativo|indeterminado|detect[aá]vel|inconclusivo)\b/i
 const rodape=/^(?:respons[aá]vel t[eé]cnic[oa]\b|unidade\s+|paciente\s*[:.]|dra?\.[ \t]*[A-ZÀ-Ý])/i
 const metadado=/^(?:data e hora\b|liberado eletronicamente\b|material biol[oó]gico\b|m[ée]todo\b|cnes\b|cl[ií]nica\s|\d{1,2}\/\d{1,2}\/\d{4}\b)/i
+const tfgNoLaudo=/^taxa de filtra[cç][aã]o\s+glomerular[ \t.:]*(?:\n[ \t]*)?(?:resultado[ \t.:]+)?([<>≤≥]?[ \t]*\d+(?:[.,]\d+)?)[ \t]*ml[ \t]*\/[ \t]*min\b/im
+export const CAMPOS_HEMOGRAMA=new Set<LabField>(['hemacias','hb','ht','vcm','hcm','chcm','rdw','leuco','neutrofilos','eosinofilos','basofilos','linfocitos','monocitos','bastonetes','blastos','promielocitos','mielocitos','metamielocitos','linfocitosAtipicos','plaquetas','vpm','pdw','reticulocitos'])
 const paineis=[
   {titulo:/^bilirrubinas? totais? e frac/,campos:[['direta','bilirrubinaDireta'],['indireta','bilirrubinaIndireta'],['total','bilirrubinaTotal']]},
   {titulo:/^proteinas totais e frac/,campos:[['albumina','albumina'],['globulinas','GLOB'],['proteinas totais','PROT TOTAIS'],['relacao a/g','A/G']]},
@@ -96,12 +98,14 @@ function lerExames(titulo:string,linhas:string[]){
   if(eas)values.eas=eas
  }else if(/^\s*(?:hemograma|eritrograma|leucograma|plaquetograma)\b/i.test(titulo)){
   for(const {nome,valor} of resultados){
-   const campo=LAB_FIELDS.find(([, ,alias])=>alias.exec(nome)?.index===0)?.[0]
+   const rotuloExame=nome.replace(/^\.+\s*/,'')
+   const campo=LAB_FIELDS.find(([key,,alias])=>CAMPOS_HEMOGRAMA.has(key)&&alias.exec(rotuloExame)?.index===0)?.[0]
    const m=valorInicial.exec(valor)
    if(!campo||!m)continue
-   const percentual=/^\s*%/.test(valor.slice(m[0].length))
-   const diferencial=percentual&&/^\s*%\s*(\([\d.,]+\))/.exec(valor.slice(m[0].length))
-   values[campo]=m[1]+(percentual?'%':'')+(diferencial?' '+diferencial[1]:'')
+   const depois=valor.slice(m[0].length)
+   const percentual=/^\s*%/.test(depois)
+   const diferencial=percentual&&/^\s*%\s*(?:\(([\d.,]+)\)|([\d.,]+)\s*\/\s*mm[³3])/i.exec(depois)
+   values[campo]=m[1]+(percentual?'%':'')+(diferencial?' ('+(diferencial[1]||diferencial[2])+')':'')
   }
  }else{
   const campo=campoDoTitulo(titulo)
@@ -147,6 +151,13 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
  if(!marcas.length)return
  marcas.sort((a,b)=>a.inicio-b.inicio)
  const grupos:ColetaLaudo[]=[]
+ const trechoInicial=textoLimpo.slice(0,marcas[0].inicio).split('\n').map(l=>l.trim())
+ const fimInicial=trechoInicial.findIndex(l=>/^(?:liberado eletronicamente|assinatura digital|resultados? anteriores?)\b/i.test(l)||rodape.test(l))
+ const hemograma=lerExames('HEMOGRAMA',fimInicial<0?trechoInicial:trechoInicial.slice(0,fimInicial))
+ // O portal pode começar direto no eritrograma, com apenas a data de cadastro no rodapé.
+ if(hemograma.hb&&(hemograma.ht||hemograma.leuco||hemograma.plaquetas)){
+  grupos.push({date:'',horaColeta:'',values:hemograma})
+ }
  for(const [i,m] of marcas.entries()){
   const {titulo,dia,mes,anoColeta,hora}=m
   const date=[anoColeta,mes.padStart(2,'0'),dia.padStart(2,'0')].join('-')
@@ -166,6 +177,12 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    continue
   }
   const values=lerExames(titulo.trim(),linhas)
+  if(values.creat){
+   // A TFG pode vir depois dos resultados anteriores da creatinina, na mesma seção.
+   const fimSecao=corpo.findIndex(l=>rodape.test(l)||/^liberado eletronicamente\b/i.test(l))
+   const tfg=tfgNoLaudo.exec((fimSecao<0?corpo:corpo.slice(0,fimSecao)).join('\n'))?.[1]
+   if(tfg)values.tfg=tfg.replace(/\s/g,'')
+  }
   if(!Object.keys(values).length)continue
   const rotulos={
    ...(values.calcio&&/^calcio ionico\b/.test(normalizar(titulo))?{calcio:'CA IÔNICO'}:{}),
