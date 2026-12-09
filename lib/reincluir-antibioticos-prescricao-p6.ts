@@ -1,5 +1,6 @@
 import {prescricaoAuto,prescricaoVisualAtual,removerItemPrescricao,emptyAtb,type LeitoState} from './uti'
-import {antibioticoNoInicioP6,nomeAntibioticoCardP6} from './antibioticos-alias-p6'
+import {antibioticoNoInicioP6,encontrarAntibioticosP6,nomeAntibioticoCardP6} from './antibioticos-alias-p6'
+import {mesmoConteudo} from './confirmar-salvamento'
 const nomeDaOrdem=(texto:string)=>{
  const limpa=texto.replace(/^\s*ANTIBI[ÓO]TICOS?\s*:\s*/i,'')
  const atb=antibioticoNoInicioP6(limpa)
@@ -39,6 +40,53 @@ export function removerAntibioticoAtualP6(s:LeitoState,index:number):LeitoState{
   for(const item of itens)next=removerItemPrescricao(next,item)
  }
  return {...next,atbs:restantes.length?restantes:[emptyAtb()],atbSim:restantes.some(a=>!!a.nome.trim()),confirmacoes:{...next.confirmacoes,atb:true}}
+}
+
+export function moverAntibioticoParaPreviosP6(s:LeitoState,index:number):{estado:LeitoState;erro?:string}{
+ const alvo=s.atbs[index]
+ if(!alvo?.nome.trim())return {estado:s}
+ const nome=nomeDaOrdem(alvo.nome)
+ const permanece=s.atbs.some((a,i)=>i!==index&&nomeDaOrdem(a.nome)===nome)
+ if(!permanece){
+  const modificado=prescricaoAuto(s).some(fonte=>nomeDaOrdem(fonte)===nome
+   &&s.prescEditados?.[fonte]?.trim()&&nomeDaOrdem(s.prescEditados[fonte])!==nome)
+  const combinada=[...s.prescManual,...prescricaoVisualAtual(s).map(item=>item.texto)].some(linha=>{
+   const reconhecidos=encontrarAntibioticosP6(linha).filter(a=>!a.abreviaturaAmbigua).map(a=>nomeDaOrdem(a.nome))
+   return reconhecidos.includes(nome)&&(nomeDaOrdem(linha)!==nome||reconhecidos.some(a=>a!==nome))
+  })
+  if(modificado||combinada)return {estado:s,erro:'Revise a ordem combinada ou editada na prescrição antes de mover o antibiótico.'}
+ }
+ let estado=removerAntibioticoAtualP6(s,index)
+ if(!permanece){
+  // Uma linha manual idêntica à automática pode estar oculta por duplicidade.
+  for(let i=estado.prescManual.length-1;i>=0;i--){
+   const texto=estado.prescManual[i]
+   if(nomeDaOrdem(texto)===nome)estado=removerItemPrescricao(estado,{texto,origem:'adicionada',index:i})
+  }
+ }
+ const atbsPrev=[...s.atbsPrev]
+ if(!atbsPrev.some(a=>mesmoConteudo(a,alvo))){
+  const livre=atbsPrev.findIndex(a=>!a.nome.trim())
+  if(livre<0)atbsPrev.push({...alvo})
+  else atbsPrev[livre]={...alvo}
+ }
+ const revisoes=s.p6Integracoes?.atbRevisoes
+ if(revisoes){
+  const ativos=s.atbs.filter(a=>a.nome.trim())
+  const posicao=s.atbs.slice(0,index).filter(a=>a.nome.trim()).length
+  const chaves=ativos.map((a,i)=>a.nome+'-'+a.data+'-'+i)
+  const novas={...revisoes}
+  for(const chave of chaves)delete novas[chave]
+  ativos.forEach((atb,i)=>{
+   const revisao=revisoes[chaves[i]]
+   if(!revisao)return
+   const chave=i===posicao?'encerrado|'+chaves[i]+'|'+(alvo.fim||''):
+    atb.nome+'-'+atb.data+'-'+(i>posicao?i-1:i)
+   novas[chave]=revisao
+  })
+  estado={...estado,p6Integracoes:{...estado.p6Integracoes,atbRevisoes:novas}}
+ }
+ return {estado:{...estado,atbsPrev,atbPrevSim:true,confirmacoes:{...estado.confirmacoes,atbPrev:true}}}
 }
 
 /** Edita o registro atual, inclusive importado, sem criar um segundo ATB. */

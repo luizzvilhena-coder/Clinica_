@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),load=require('./helpers/carregar-ts.cjs')();
 const {createLeito,prescricaoVisualAtual,atualizarPrescricaoAutomaticaP6}=load('lib/uti');
-const {salvarAntibioticoAtualP6,removerAntibioticoAtualP6}=load('lib/reincluir-antibioticos-prescricao-p6');
+const {salvarAntibioticoAtualP6,removerAntibioticoAtualP6,moverAntibioticoParaPreviosP6}=load('lib/reincluir-antibioticos-prescricao-p6');
 const fonte='Antibiótico: Tazocin (Início: 01/12/2026)',detalhe={dose:'DOSE FICTICIA',via:'EV',aprazamento:'INTERVALO FICTICIO'};
 const s={...createLeito(),atbSim:true,atbs:[{nome:'Tazocin',data:'2026-12-01'}],atbPrevSim:true,atbsPrev:[{nome:'Azitromicina',data:'',fim:'2026-12-04'}],prescEditados:{[fonte]:'TAZOCIN DOSE FICTICIA'},prescEditadosDetalhes:{[fonte]:detalhe},prescManual:['PARACETAMOL',''],prescricaoHistorico:[{id:'historico-intacto'}]};
 const n=salvarAntibioticoAtualP6(s,0,{nome:'Tazocin',data:'2026-12-02'}),nova='Antibiótico: Tazocin (Início: 02/12/2026)';
@@ -11,4 +11,28 @@ for(const [nome,ordem] of [['Tazocin','PIPERACILINA/TAZOBACTAM DOSE FICTICIA'],[
 const renomeado=salvarAntibioticoAtualP6(n,0,{nome:'Meropenem',data:'2026-12-03'});assert.equal(renomeado.atbs[0].nome,'Meropenem');assert.equal(renomeado.atbs[0].data,'2026-12-03');assert.equal(prescricaoVisualAtual(renomeado).filter(i=>/MEROPENEM/.test(i.texto)).length,1);
 const duplicado={...n,atbs:[...n.atbs,{nome:'Meropenem',data:''}]};assert.equal(salvarAntibioticoAtualP6(duplicado,0,{nome:'Meropenem',data:''}),duplicado);
 const removido=removerAntibioticoAtualP6(n,0);assert(!prescricaoVisualAtual(removido).some(i=>/TAZOCIN|PIPERACILINA/i.test(i.texto)));assert.deepEqual(removido.atbsPrev,s.atbsPrev);assert.deepEqual(s.atbs[0],{nome:'Tazocin',data:'2026-12-01'});
+const alvo={nome:'Tazocin',data:'2026-12-01',fim:'2026-12-04',conc:'CONCENTRAÇÃO FICTÍCIA',vazao:'VAZÃO FICTÍCIA',aprazamento:'INTERVALO FICTÍCIO'};
+const segundo={nome:'Vancomicina',data:'2026-12-02'};
+const revAlvo={conduta:'Suspender'},revRestante={conduta:'Manter'};
+const movivel={...s,atbs:[alvo,segundo],atbsPrev:[...s.atbsPrev,createLeito().atbsPrev[0]],prescManual:[fonte,'PARACETAMOL',''],prescManualDetalhes:{1:detalhe},
+ p6Integracoes:{atbRevisoes:{'Tazocin-2026-12-01-0':revAlvo,'Vancomicina-2026-12-02-1':revRestante}}};
+const movimento=moverAntibioticoParaPreviosP6(movivel,0),movido=movimento.estado;
+assert.equal(movimento.erro,undefined);
+assert.deepEqual(movido.atbs,[segundo]);
+assert.deepEqual(movido.atbsPrev,[s.atbsPrev[0],alvo]);
+assert.equal(movido.atbPrevSim,true);assert.equal(movido.confirmacoes.atbPrev,true);
+assert.deepEqual(movido.prescManual,['PARACETAMOL','']);assert.deepEqual(movido.prescManualDetalhes['0'],detalhe);
+assert(!prescricaoVisualAtual(movido).some(item=>/TAZOCIN|PIPERACILINA/i.test(item.texto)));
+assert.deepEqual(movido.prescricaoHistorico,s.prescricaoHistorico);
+assert.deepEqual(movido.p6Integracoes.atbRevisoes,{'encerrado|Tazocin-2026-12-01-0|2026-12-04':revAlvo,'Vancomicina-2026-12-02-0':revRestante});
+const ultimo=moverAntibioticoParaPreviosP6(movido,0).estado;
+assert.equal(ultimo.atbSim,false);assert.equal(ultimo.atbPrevSim,true);assert.deepEqual(ultimo.atbsPrev.at(-1),segundo);
+const combinado={...movivel,prescManual:['TAZOCIN + VANCOMICINA','']};
+assert.equal(moverAntibioticoParaPreviosP6(combinado,0).estado,combinado);
+assert.match(moverAntibioticoParaPreviosP6(combinado,0).erro,/ordem combinada/);
+const jaPrevio={...movivel,atbsPrev:[alvo]};
+assert.deepEqual(moverAntibioticoParaPreviosP6(jaPrevio,0).estado.atbsPrev,[alvo]);
+const duplicadoAtivo={...movivel,atbs:[alvo,{...alvo,data:'2026-12-02'}]};
+assert(prescricaoVisualAtual(moverAntibioticoParaPreviosP6(duplicadoAtivo,0).estado).some(item=>/TAZOCIN|PIPERACILINA/i.test(item.texto)));
+console.log('OK: mover conserva o registro em prévios, retira a ordem correspondente e preserva os outros antibióticos.');
 console.log('OK: registro único, alias com dose manual sem item automático duplicado, edição de data preserva prescrição, sem data, renomear, excluir e históricos intactos.');

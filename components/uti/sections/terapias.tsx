@@ -353,7 +353,7 @@ export function ProfilaxiasAtb({ s, set, update, hoje, confirmarSalvamento, part
           </div>}<YesNo label="Antibióticos atuais" semResposta={!s.atbSim&&!s.confirmacoes?.atb} onClear={()=>set({atbSim:false,confirmacoes:{...s.confirmacoes,atb:false}})} pending={!s.confirmacoes?.atb} value={s.atbSim} onChange={(atbSim)=>set({atbSim,confirmacoes:{...s.confirmacoes,atb:true}} as any)} actions={<>{s.atbSim&&<QuantidadeAtb titulo="antibióticos atuais" atbs={s.atbs} onChange={atbs=>set({atbs})}/>}<button type="button" disabled={!s.atbs.some(a=>a.nome.trim())} className="flex h-9 items-center gap-1 rounded border border-primary px-2 text-xs font-semibold disabled:opacity-40" onClick={()=>{setSelecionandoAtb(v=>!v);setAtbsSelecionados([])}}><RefreshCcw size={14} aria-hidden="true"/> Exportar para prévios</button></>}>
             {finalizando.length>0&&<Alert tone="danger">Avaliar antibioticoterapia: {finalizando.map(a=>nomeAntibioticoCardP6(a.nome)).join(', ')}</Alert>}
             </YesNo>
-            {s.atbSim && <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento}/>}
+            <RegistrosAntibioticosP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento}/>
           </div>
         </details>}
         {!prescricao&&!bundleAtivo&&(part==='tudo'||part==='atb-atual'||part==='atb')&&<details><summary><Clock aria-hidden="true" className="p6-subtopico-icone"/>Avaliação de antibióticos</summary><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="atb" /></details>}
