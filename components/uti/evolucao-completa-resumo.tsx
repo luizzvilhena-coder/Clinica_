@@ -10,7 +10,7 @@ import {modeloExameFisicoP6,textoExameFisicoP6} from '@/lib/modelo-exame-fisico-
 import {chaveAutorEvolucaoP6,evolucaoDoAutorP6} from '@/lib/evolucao-por-autor-p6'
 import {HistoricoEvolucoesP6,HistoricoAdmissoesP6,TextoComparativoP6} from './texto-comparativo-p6'
 import {createPortal} from 'react-dom'
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useId,useMemo,useRef,useState} from 'react'
 import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {plantaoAtual} from '@/lib/plantao-atual'
@@ -54,6 +54,39 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
 }
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
+}
+
+function EvolucaoAParte({texto,onFechar}:{texto:string;onFechar:()=>void}){
+ const janela=useRef<HTMLDialogElement>(null)
+ const titulo=useId()
+ const [aviso,setAviso]=useState('')
+ useEffect(()=>{
+  const dialog=janela.current
+  if(dialog&&!dialog.open)dialog.showModal()
+ },[])
+ async function copiar(){
+  try{
+   await navigator.clipboard.writeText(texto)
+   setAviso('Evolução copiada.')
+  }catch{
+   setAviso('Selecione e copie o texto manualmente.')
+  }
+ }
+ return createPortal(
+  <dialog ref={janela} data-p6-janela-clinica="evolucao-a-parte" aria-labelledby={titulo} onClose={onFechar}
+   className="fixed inset-0 m-auto w-[calc(100%-1rem)] max-w-4xl overflow-hidden rounded-xl border bg-background text-foreground shadow-2xl backdrop:bg-black/60">
+   <section className="flex h-[82dvh] min-h-0 flex-col gap-3 p-3">
+    <header className="flex shrink-0 items-center justify-between gap-2">
+     <h2 id={titulo} className="font-bold">Evolução à parte</h2>
+     <button type="button" aria-label="Fechar evolução à parte" className="p6-fechar-clinico" onClick={()=>janela.current?.close()}>×</button>
+    </header>
+    <textarea aria-label="Texto da evolução à parte" readOnly value={texto} className="min-h-0 flex-1 resize-none rounded border bg-background p-3 text-sm leading-relaxed"/>
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+     <span role="status" className="text-xs">{aviso}</span>
+     <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={()=>void copiar()}>Copiar evolução</button>
+    </footer>
+   </section>
+  </dialog>,document.body)
 }
 
 export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,numero,setor,profissional,hospital='',somenteLeitura=false,permitirExportar=true,onVoltar,cabecalhoCompartilhado=false,onEditarIdentificacao,onCompararAdmissao,comparandoAdmissao=false}:Props){
@@ -101,6 +134,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  useEffect(()=>{setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor));const atualizar=(ev:Event)=>{const d=(ev as CustomEvent<{setor:string;excluidos:string[]}>).detail;if(d?.setor===setor)setExcluidos(configuracaoEvolucaoDoLeitoP6(s,setor))};window.addEventListener('uti:configuracao-evolucao',atualizar);return()=>window.removeEventListener('uti:configuracao-evolucao',atualizar)},[setor,s.configuracaoEvolucaoP6])
  const origem=useMemo(()=>{if(origemDocumento!==undefined)return origemDocumento;if(cabecalhoCompartilhado&&!origemBruta.trim())return '';const plantao=plantaoAtual();return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(s,plantao.data,setor,origemNarrativa,false,{chaveBundle,todosLabs:true,topicosExcluidos:excluidos}),s,plantao.data,setor,numero,plantao.turno,hospital)},[s,setor,numero,hospital,origemNarrativa,origemBruta,origemDocumento,excluidos,chaveBundle,premium,cabecalhoCompartilhado])
  const [texto,setTexto]=useState(origem),[excel,setExcel]=useState<string|null>(null),[fonteExcel,setFonteExcel]=useState('10px'),[aviso,setAviso]=useState(''),[salvando,setSalvando]=useState(false)
+ const [evolucaoAParte,setEvolucaoAParte]=useState<{identidade:string;texto:string}|null>(null)
  const [tecladoAberto,setTecladoAberto]=useState(false)
  const [sugestoes,setSugestoes]=useState<string[]>([]),[indiceSugestao,setIndiceSugestao]=useState(0),[leituraLinha,setLeituraLinha]=useState<{ok:boolean;texto:string;aplicado?:boolean}|null>(null)
  const leitorTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
@@ -519,7 +553,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    try{localStorage.removeItem('p6-evolucao-nao-confirmada:'+identidade+':'+chaveAutor)}catch{}
  }
  const geracaoEmCurso=useRef(false)
- const gerarEvolucao=async()=>{
+ const gerarEvolucao=async(aParte=false)=>{
    if(somenteLeitura||geracaoEmCurso.current)return
    geracaoEmCurso.current=true
    const paciente=identidade,textoInicial=textoAtual.current,edicaoInicial=edicoesTexto.current
@@ -527,12 +561,21 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    try{
    const atual=await dadosConfirmadosGeracaoP6(numero,setor,paciente)
    if(!montado.current||metaIdentidade.current!==paciente)return
-   if(edicoesTexto.current!==edicaoInicial){setAviso('O texto foi editado durante a confirmação. Ele foi mantido; clique em Gerar evolução novamente.');return}
-   if(!confirmarSubstituicao())return
-   prepararSubstituicao()
-   const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(textoInicial)
+   if(!aParte){
+     if(edicoesTexto.current!==edicaoInicial){setAviso('O texto foi editado durante a confirmação. Ele foi mantido; clique em Gerar evolução novamente.');return}
+     if(!confirmarSubstituicao())return
+     prepararSubstituicao()
+   }
+   const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(aParte?textoAtual.current:textoInicial)
    const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data,setor):''
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+   const excluidos=configuracaoEvolucaoDoLeitoP6(atual,setor)
+   const topicosExcluidos=aParte?excluidos.filter(id=>id!=='HDA'&&id!=='LABORATORIO'):excluidos
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+   if(aParte){
+     setEvolucaoAParte({identidade:paciente,texto:gerado})
+     setAviso('')
+     return
+   }
    aplicarTexto(gerado)
    // Atualiza os tópicos estruturados sem apagar a narrativa já escrita.
    aguardandoEspelho.current=narrativaEvolucaoP6(gerado)
@@ -623,6 +666,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   <AcoesEvolucaoP6 onComparacao={comparacaoMobile&&comparativoLocal?()=>setComparativoEmFrente(true):undefined} key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} mostrarVoltar={contextoFonte!=='card'&&!cabecalhoCompartilhado} acoes={[
    {id:'salvar',nome:'Salvar evolução',grupo:'Prontuário',desabilitada:somenteLeitura||salvando||!dataSalvar,executar:salvarRegistro},
    {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
+   {id:'gerar-a-parte',nome:'Gerar evolução à parte',desabilitada:somenteLeitura,executar:()=>gerarEvolucao(true)},
    {id:'replicar-ultima',nome:'Replicar evolução anterior',desabilitada:somenteLeitura||!ultimaEvolucaoProntuarioP6(s),executar:()=>{flush();const anterior=ultimaEvolucaoProntuarioP6(s);if(anterior)substituirAnterior(anterior.id)}},
    {id:'comparar-evolucoes',nome:'Comparar evoluções',grupo:'Prontuário',executar:()=>{flush();capturarEstiloComparacao();if(ref.current)setFonteComparativa(getComputedStyle(ref.current).fontSize);setComparativoLocal('');setEscolhendoComparativo(true)}},
    {id:'pdf',nome:'Imprimir PDF',desktop:true,executar:abrirPdf},
@@ -655,6 +699,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
       <footer className="flex shrink-0 justify-end gap-2 border-t pt-2"><button type="button" className="rounded border px-3 py-2" disabled={salvandoConfig} onClick={()=>setOpcoesGeracao(false)}>Cancelar</button><button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground" disabled={salvandoConfig} onClick={()=>void salvarConfig()}>{salvandoConfig?'Salvando no banco...':'Salvar configuração'}</button></footer>
     </section></div>}
   {permitirExcel&&excel!==null&&<ExportarExcelModal inicial={excel} fonte={fonteExcel} onClose={()=>setExcel(null)}/>}
+  {evolucaoAParte?.identidade===identidade&&<EvolucaoAParte texto={evolucaoAParte.texto} onFechar={()=>setEvolucaoAParte(null)}/>}
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
   {(escolhendoComparativo||comparativoLocal)&&createPortal(<div hidden={!!comparativoLocal&&!comparativoEmFrente} data-p6-comparativo-id={comparativoLocal||undefined} data-p6-comparacao-opcoes={comparacaoNasOpcoes?true:undefined} data-p6-comparacao-leitura={comparativoLocal?true:undefined} data-p6-comparacao-mobile={comparacaoMobile?true:undefined} data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={comparativoLocal?'Comparação de evoluções':'Comparar evoluções'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyZ'||e.key.toLowerCase()==='z')){e.preventDefault();e.stopPropagation();sairComparacaoParaApp();return}if(e.key==='Escape'){e.stopPropagation();if(comparativoLocal)sairComparacaoParaApp();else setEscolhendoComparativo(false)}}}>
    <div className={'p6-comparativo-modal p6-evolucao-completa-resumo p6-clinical-ui'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa,...estiloComparacao} as import('react').CSSProperties}>

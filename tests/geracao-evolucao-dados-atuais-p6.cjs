@@ -33,6 +33,23 @@ function cenario(origem,ajustar=()=>{}){
   assert.deepEqual(c.ctx.stateRef.current.evolucoesEstruturadasP6,c.base.evolucoesEstruturadasP6)
   console.log('OK fluxo '+origem+': valor editado e laboratório recebido durante a gravação presentes, sem valor antigo atual; narrativa e histórico preservados.')
  }
+ const aParte=cenario('card',ctx=>{
+  ctx.stateRef.current={...ctx.stateRef.current,hdaP6:'HISTÓRIA FICTÍCIA DO PACIENTE'}
+  ctx.configuracaoEvolucaoDoLeitoP6=()=>['HDA','LABORATORIO']
+  ctx.setEvolucaoAParte=valor=>{ctx.previa=valor}
+  ctx.confirmarSubstituicao=()=>{throw new Error('A prévia não pede substituição')}
+ })
+ const geracaoAParte=aParte.ctx.gerar(true);await tick()
+ assert.equal(aParte.ctx.previa,undefined,'espera a confirmação dos dados')
+ aParte.liberar();await geracaoAParte
+ assert.equal(aParte.ctx.previa.identidade,aParte.ctx.identidade)
+ assert.match(aParte.ctx.previa.texto,/# HDA\n[^#]*HISTÓRIA FICTÍCIA DO PACIENTE/)
+ assert.match(aParte.ctx.previa.texto,/# LABORATÓRIOS\n[^#]*HB 12/)
+ assert.match(aParte.ctx.previa.texto,/TEXTO MANUAL FICTÍCIO/)
+ assert.equal(aParte.textos.length,0)
+ assert.equal(aParte.ctx.enviou,undefined)
+ assert.deepEqual(aParte.ctx.stateRef.current.evolucoesEstruturadasP6,aParte.base.evolucoesEstruturadasP6)
+ console.log('OK: evolução à parte usa HDA e laboratório atualizados e preserva texto e histórico.')
  let c=cenario('card',ctx=>ctx.confirmarSalvamento=async()=>false);await c.ctx.gerar();assert.equal(c.textos.length,0);assert.equal(c.ctx.preparou,undefined);assert.match(c.avisos.at(-1),/salvamento/)
  c=cenario('resumo');c.bus.removeEventListener('uti:preparar-geracao-evolucao',c.ctx.preparar);await c.ctx.gerar();assert.equal(c.textos.length,0);assert.match(c.avisos.at(-1),/indisponível/)
  c=cenario('card');let espera=c.ctx.gerar();await tick();c.ctx.metaIdentidade.current='OUTRO LEITO';c.liberar();await espera;assert.equal(c.textos.length,0)
