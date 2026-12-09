@@ -213,7 +213,14 @@ function limparMetadadosLaboratorio(texto: string) {
 
 /** Divide um laboratório corrido em blocos por data, sem usar IA. */
 export function separarLaboratoriosPorData(text:string,ano=new Date().getFullYear(),soColetas=false,incluirExtras=false):LabImportBlock[] {
-  const raw=normalizarLaudo(separarGasometrias(text,ano).restante)
+  let emDatasAdministrativas=false
+  const raw=normalizarLaudo(separarGasometrias(text,ano).restante).split('\n').flatMap(linha=>{
+    const inicio=/(?:^|[ \t|;])(?:resultados?[ \t]+anteriores?|(?:data[ \t]+(?:e[ \t]+hora[ \t]+)?d[ae][ \t]+)?libera[cç][aã]o|assinatura[ \t]+digital(?:[ \t]+avan[cç]ada)?|liberado[ \t]+eletronicamente)\b/i.exec(linha)
+    if(inicio){emDatasAdministrativas=true;return [linha.slice(0,inicio.index)]}
+    if(emDatasAdministrativas&&/^[ \t|]*\d{1,2}\/\d{1,2}\/\d{4}(?:[ \t]*(?:[-–|]|às)|[ \t]*$)/i.test(linha))return []
+    if(linha.trim())emDatasAdministrativas=false
+    return [linha]
+  }).join('\n')
   if(!raw)return []
   const rotulo=String.raw`(?:LAB(?:ORAT[OÓ]RIOS?|S)?\.?|EXAMES?(?:[ \t]+LABORATORIAIS)?|(?:DATA(?:[ \t]+E[ \t]+HORA)?[ \t]+(?:DA|DE)[ \t]+)?COLETA|COLETAD[OA][ \t]+EM)`
   const data=String.raw`(\d{1,2})[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{1,2})(?:[ \t]*(?:[/.\-]|DO|DE)[ \t]*(\d{4}|\d{2}))?(?!\d|[/.]\d)`

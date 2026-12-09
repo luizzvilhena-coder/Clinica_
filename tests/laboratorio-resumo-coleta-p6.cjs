@@ -37,6 +37,29 @@ assert.deepEqual(dia6.values,{creat:'1,82',ureia:'52',hb:'8,5',ht:'25,0%',leuco:
 assert.match(textoResumoLabGasoP6(dia6,true),/HB 8,5.*CR 1,82.*UR 52/)
 assert.equal(dia7.date,'2026-12-07')
 assert.deepEqual(dia7.values,{magnesio:'2,0'})
+const examePortal=(nome,resultado)=>[
+ nome,'Material: Soro             Coleta...: 08/12/2026 - 19:22',
+ 'Método...: Colorimétrico     Liberação: 09/12/2026 - 02:05',resultado,
+ 'Valores de referência:  1,7 a 2,5',
+ 'Resultados anteriores: 06/12/2026 - 2,25 | 05/12/2026 - 2,25',
+ '04/12/2026 - 2,18','Assinatura digital avançada: ABCDX',
+ 'Liberado eletronicamente por EXEMPLO - CRBM 9999',
+].join('\n')
+const portal=[
+ ['HEMOGRAMA','Hemoglobina...... 8,5 g/dL\nLeucócitos...... 19.100 /mm³'],
+ ['MAGNÉSIO','Resultado:\n1,99 mg/dL'],['POTÁSSIO','Resultado: 4,60 mEq/L'],
+ ['PROTEÍNA C REATIVA','Resultado: 103,46 mg/L'],['UREIA','Resultado: 117 mg/dL'],
+ ['CREATININA','Resultado: 1,82 mg/dL'],['SÓDIO','Resultado: 135 mEq/L'],
+].map(([nome,resultado])=>examePortal(nome,resultado)).join('\n')
+const coletasPortal=separarLabGasoP6(portal,2026)
+assert.equal(coletasPortal.length,1)
+assert.equal(coletasPortal[0].date,'2026-12-08')
+assert.equal(coletasPortal[0].horaColeta,'19:22')
+assert.deepEqual(coletasPortal[0].values,{hb:'8,5',leuco:'19.100',magnesio:'1,99',potassio:'4,60',pcr:'103,46',ureia:'117',creat:'1,82',sodio:'135'})
+const resumoPortal=textoResumoLabGasoP6(coletasPortal[0],true)
+assert.doesNotMatch(resumoPortal,/09\/12|06\/12|05\/12|04\/12|ASSINATURA|2,25/)
+const semPortal=separarLabGasoP6('08/12/2026: HB 8,5\nLiberação: 09/12/2026 - 02:05\nResultados anteriores:\n06/12/2026 - HB 9,1\n05/12/2026 - HB 9,4',2026)
+assert.deepEqual(semPortal.map(b=>[b.date,b.values.hb]),[['2026-12-08','8,5']])
 const compacto='06/12/2026 (00:00): HEMOGRAMA: HM 3,2 / HB 8,5 / HT 25,0% / LEUCO 19.100 / SEG 90% (17.190) / PLAQ 231.000 / BIOQUÍMICA: CR 2,10 / CA IÔNICO 1,12 / LACTATO ARTERIAL 3,1 / A/G 1,45 / COAGULOGRAMA: TP 12,2 S / INR 1,03 / TTPA 24,50 S / RELAÇÃO 0,90 / GASOMETRIA ARTERIAL: PH 7,42 / PCO2 35,0 / PO2 89,9 / TCO2 24,3 / HCO3 23,2 / BE -0,2 / SO2 97,2%'
 const linha=separarLabGasoP6(compacto,2026)[0]
 assert.equal(linha.values.neutrofilos,'90% (17.190)')

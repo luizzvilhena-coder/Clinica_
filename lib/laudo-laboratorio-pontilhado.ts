@@ -129,18 +129,31 @@ function lerExames(titulo:string,linhas:string[]){
 /** Reassocia as colunas quando a cópia do PDF deixa os resultados abaixo dos rótulos. */
 export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|undefined{
  const textoLimpo=texto.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ')
- if(!/^\s*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t:]*\.{3,}/im.test(textoLimpo)
-   ||!/^\s*material biol[oó]gico\b/im.test(textoLimpo))return
- const marcas=[...textoLimpo.matchAll(/^([^\n]+)\n[ \t]*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t.:]*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ \t]+(?:[àa]s[ \t]+)?((?:[01]?\d|2[0-3]):[0-5]\d))?[^\n]*/gim)]
+ const dataEHora=String.raw`(\d{1,2})/(\d{1,2})/(\d{4})(?:[ \t]*(?:[àa]s|[-–])?[ \t]*((?:[01]?\d|2[0-3]):[0-5]\d))?`
+ const padraoColeta=new RegExp(String.raw`\bcoleta[ \t.:]*\s*${dataEHora}`,'i')
+ const pontilhado=/^\s*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t:]*\.{3,}/im.test(textoLimpo)
+   &&/^\s*material biol[oó]gico\b/im.test(textoLimpo)
+ const marcas=pontilhado?[...textoLimpo.matchAll(new RegExp(String.raw`^([^\n]+)\n[ \t]*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t.:]*${dataEHora}[^\n]*`,'gim'))]
+   .map(m=>({inicio:m.index!,fim:m.index!+m[0].length,titulo:m[1],dia:m[2],mes:m[3],anoColeta:m[4],hora:m[5]||''})):[]
+ // No portal, Material e Método podem estar lado a lado com Coleta e Liberação.
+ const cabecalhosPortal=/^[ \t]*([A-ZÀ-Ý][^:\n]{1,99}?)(?:[ \t]*\n[ \t]*|[ \t]+)(material(?:[ \t]+biol[oó]gico)?[ \t.:]+[^\n]*(?:\n[ \t]*(?:(?:m[ée]todo|coleta|libera[cç][aã]o)[ \t.:]|\d{1,2}\/\d{1,2}\/\d{4})[^\n]*)*)/gim
+ for(const m of textoLimpo.matchAll(cabecalhosPortal)){
+  const data=padraoColeta.exec(m[2])
+  if(!data||marcas.some(x=>m.index!>=x.inicio&&m.index!<x.fim))continue
+  const resultadoInline=/\bresultado\s*[:=]/i.exec(m[2])
+  marcas.push({inicio:m.index!,fim:resultadoInline?m.index!+m[0].lastIndexOf(m[2])+resultadoInline.index:m.index!+m[0].length,
+   titulo:m[1],dia:data[1],mes:data[2],anoColeta:data[3],hora:data[4]||''})
+ }
  if(!marcas.length)return
+ marcas.sort((a,b)=>a.inicio-b.inicio)
  const grupos:ColetaLaudo[]=[]
  for(const [i,m] of marcas.entries()){
-  const [,titulo,dia,mes,anoColeta,hora='']=m
+  const {titulo,dia,mes,anoColeta,hora}=m
   const date=[anoColeta,mes.padStart(2,'0'),dia.padStart(2,'0')].join('-')
   const horaColeta=hora?hora.padStart(5,'0'):''
   const data=new Date(date+'T00:00:00Z')
   if(!Number.isFinite(data.getTime())||data.toISOString().slice(0,10)!==date)continue
-  const corpo=textoLimpo.slice(m.index+m[0].length,marcas[i+1]?.index??textoLimpo.length).split('\n').map(l=>l.trim()).filter(Boolean)
+  const corpo=textoLimpo.slice(m.fim,marcas[i+1]?.inicio??textoLimpo.length).split('\n').map(l=>l.trim()).filter(Boolean)
   const fim=corpo.findIndex(l=>rodape.test(l)||/^resultados? anteriores?\b/i.test(l))
   const linhas=fim<0?corpo:corpo.slice(0,fim)
   if(/^gasometria\b/i.test(titulo)){
