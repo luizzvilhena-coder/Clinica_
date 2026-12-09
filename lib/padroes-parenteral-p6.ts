@@ -1,0 +1,25 @@
+/** Transcrição da tabela WEBFORM PARENTERAL fornecida pelo usuário. Não calcula doses. */
+export const PADROES_PARENTERAL_P6=[{id:'padrao21',nome:'Padrão 2:1'},{id:'padrao31',nome:'Padrão 3:1'},{id:'nefro',nome:'Renal / Nefro'},{id:'diabete',nome:'Diabético / Diabete'}] as const
+export type PadraoParenteralP6=typeof PADROES_PARENTERAL_P6[number]['id']
+type Etapas=readonly [string,string]
+const comum:Record<string,Etapas>={fosfato2:['10','10'],nacl10:['10','10'],kcl10:['10','10'],mg10:['10','10'],calcio10:['','10']}
+export const VOLUMES_PARENTERAL_P6:Record<PadraoParenteralP6,Record<string,Etapas>>={
+ padrao21:{...comum,amino10:['500','500'],glicose50:['500','500']},
+ padrao31:{...comum,amino10:['500','500'],glicose50:['350','350'],lip20:['150','150']},
+ nefro:{...comum,amino10:['250','250'],glicose50:['500','500'],glicose10:['150','150'],lip20:['100','100']},
+ diabete:{...comum,amino10:['500','500'],glicose50:['300','300'],glicose5:['100','100'],lip20:['100','100'],insulina:['10','10']},
+}
+export const PENDENCIAS_PADRAO_PARENTERAL_P6=[
+ 'Complexo B: 2 mL na 1ª etapa. O novo formulário traz Frutovitam, que é uma apresentação diferente.',
+ 'Vitamina C: 5 mL na 1ª etapa. O novo formulário não tem uma linha específica.',
+ 'Oligoelementos: 2 mL na 2ª etapa. A tabela antiga não informa a composição; o novo formulário oferece duas apresentações diferentes.',
+]
+export function aplicarPadraoParenteralP6(valores:Record<string,string>,padrao:PadraoParenteralP6|'individual'|'',campos:string[]){
+ const proximo:Record<string,string>={...valores,padraoParenteral:padrao}
+ if(!padrao||padrao==='individual'){proximo.referenciaPadrao=padrao?'Composição individual.':proximo.referenciaPadrao||'';return proximo}
+ const volumes=VOLUMES_PARENTERAL_P6[padrao]
+ for(const campo of campos)if(campo.startsWith('np-')||campo.startsWith('volumeTotal-')||campo==='outrosDescricao')proximo[campo]=''
+ for(const [item,etapas]of Object.entries(volumes))for(const [i,volume]of etapas.entries())proximo['np-'+item+'-'+(i+1)]=volume
+ proximo.referenciaPadrao='Referência: '+PADROES_PARENTERAL_P6.find(p=>p.id===padrao)!.nome+'. Conferir complexo B, vitamina C e oligoelementos.'
+ return proximo
+}
