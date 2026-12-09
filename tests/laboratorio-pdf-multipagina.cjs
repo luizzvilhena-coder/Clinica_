@@ -165,6 +165,51 @@ const [blocoIncompleto]=separarLabGasoP6(fonteIncompleta,2026)
 assert.deepEqual(blocoIncompleto.values,{hb:'9,3'})
 assert.deepEqual(blocoIncompleto.pendencias,['resultado sem exame identificado'])
 
+const colunasVerticais=[
+ 'HEMOGLOBINA GLICOSILADA','Material: Sangue com EDTA','Resultado:','6,21 %','4,9 a 5,6 %',
+ 'Resultados anteriores: 11/05/2026: 6,40 %','\fHEMOGRAMA COMPLETO','Material: Sangue com EDTA',
+ 'Eritrócito:','4,32 milhões/mm³','3,9 a 5,2 milhões/mm³',
+ 'Resultados anteriores: 11/05/2026: 3,91 milhões/mm³',
+ 'Hemoglobina:','13,2 g%','11,6 a 14,9 g%','Resultados anteriores: 11/05/2026: 12,1 g%',
+ 'V.C.M.:','91,3 µ³','RDW CV:','14,2 %','RDW SD:','45,8 fL',
+ '- Segmentados:','64 %','2.944 /mm³','40 a 70 %',
+ '- Basófilos:','0 %','0 /mm³','Contagem de plaquetas:','287.200 mm³',
+].join('\n')
+assert.deepEqual(separarLabGasoP6(colunasVerticais,2026).map(b=>b.values),[
+ {hba1c:'6,21'},
+ {hemacias:'4,32',hb:'13,2',vcm:'91,3',rdw:'14,2%',neutrofilos:'64% (2.944)',basofilos:'0% (0)',plaquetas:'287.200'},
+])
+assert.deepEqual(
+ separarLabGasoP6(colunasVerticais.replace(/[\n\f]+/g,' '),2026).map(b=>b.values),
+ separarLabGasoP6(colunasVerticais,2026).map(b=>b.values),
+)
+
+const linhasTabela=[
+ ['Exame','Resultado','Unidade','Referência'],
+ ['Hemoglobina','10,4','g/dL','11,8 a 15,2'],
+ ['Hematócrito','32,1','%','36 a 47'],
+ ['Exame','Resultado (%)','Resultado (/mm³)','Valores de referência (%)','Valores de referência (/mm³)'],
+ ['Leucócitos','—','8.140','—','4000 a 11000'],
+ ['Segmentados','68,1','5.543,34','45 a 77','2000 a 7000'],
+ ['Basófilos','0','0','0 a 2','0 a 200'],
+ ['Exame','Resultado','Unidade','Referência'],
+ ['MPV','8,42','fL','7 a 11'],
+ ['Creatinina','0,91','mg/dL','0,75 a 1,18'],
+ ['Magnésio','1,95','mg/dL','1,6 a 2,2'],
+ ['Ureia','','mg/dL','14 a 42'],
+]
+for(const separador of [' | ','\t','   ']){
+ const tabela='HEMOGRAMA COMPLETO\n'+linhasTabela.map(celulas=>celulas.join(separador)).join('\n')
+ const blocos=separarLabGasoP6(tabela,2026)
+ assert.deepEqual(blocos[0].values,{hb:'10,4',ht:'32,1%',leuco:'8.140',neutrofilos:'68,1% (5.543,34)',basofilos:'0% (0)',vpm:'8,42'})
+ assert.deepEqual(blocos[1].values,{creat:'0,91',magnesio:'1,95'})
+ assert.deepEqual(blocos.flatMap(b=>b.pendencias||[]),separador==='   '?['UR']:[])
+}
+assert.deepEqual(separarLabGasoP6('Exame | Resultado | Unidade | Referência\nCreatinina |  | mg/dL | 0,68 a 1,14',2026),[])
+const [semLinhas]=separarLabGasoP6('HEMOGRAMA COMPLETO Exame Resultado Unidade Referência Hemoglobina 10,4 g/dL 11,8 a 15,2',2026)
+assert.deepEqual(semLinhas.values,{})
+assert.deepEqual(semLinhas.pendencias,['linhas da tabela perderam a separação na colagem'])
+
 const anterior={id:'ja-salvo',date:'2026-03-14',text:'CR 2,5',values:{creat:'2,5'}}
 const salvo=salvarLabGasoP6({labHistory:[anterior]},blocos)
 assert.equal(salvo.labHistory.length,3)
