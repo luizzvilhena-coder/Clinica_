@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),ts=require('typescript');const root=path.resolve(__dirname,'..');const compile=s=>ts.transpileModule(s,{compilerOptions:{target:99,module:1}}).outputText;const lib=require('./helpers/carregar-ts.cjs')()('lib/bundle-uti.ts');
 const perto=(v,e)=>assert.ok(Math.abs(v-e)<1e-9,`${v} != ${e}`);
 assert.equal(lib.ITENS_BUNDLE.length,12);assert.equal(new Set(lib.ITENS_BUNDLE.map(x=>x[0])).size,12);
-for(const s of ['UTI','UTI 2','UTI 2 - 301'])assert.ok(lib.usaBundleUti(s));for(const s of ['Pediatria','Enfermaria','Sala Vermelha'])assert.ok(!lib.usaBundleUti(s));
+for(const s of ['UTI','UTI 2','UTI 2 - 301','Sala Vermelha'])assert.ok(lib.usaBundleUti(s));for(const s of ['Pediatria','Enfermaria','Sala Amarela'])assert.ok(!lib.usaBundleUti(s));
 perto(lib.calcularInsulina('65','0,05','1').mlHora,3.25);perto(lib.calcularInsulina('65','0.05','2').mlHora,1.625);assert.equal(lib.calcularInsulina('','0.05','1'),null);assert.equal(lib.calcularInsulina('65','abc','1'),null);assert.equal(lib.calcularInsulina('65','0.05','0'),null);assert.equal(lib.calcularInsulina('65','-1','1'),null);
 perto(lib.volumeGlicose('15','10'),150);perto(lib.volumeGlicose('12,5','50'),25);assert.equal(lib.volumeGlicose('15','0'),null);assert.equal(lib.volumeGlicose('15','100'),null);
 const meta={acao:'Curativo',dataReferencia:'2026-11-20',intervaloDias:'2',protocolo:'Protocolo informado'};

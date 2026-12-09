@@ -400,6 +400,7 @@ export type LeitoState = {
   potassio: string
   gaso: MedidasGasometria
   gasometriasP6?: Array<GasometriaImportada & { id: string }>
+  gasometriasExcluidasP6?: Record<string,true>
   gasometriaAtualP6?: { data: string; tipo: TipoGasometria }
   rxSim: boolean
   rxData: string
@@ -1153,7 +1154,7 @@ export function pendenciasAutomaticasP6(s:LeitoState):string[] {
 
 /** Condutas derivadas do setor e de avaliações registradas; não altera dados manuais. */
 export function condutasAutomaticas(s: LeitoState, setor: string): string[] {
-  const suporte = setor === 'UTI' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
+  const suporte = setor === 'UTI' || setor === 'Sala Vermelha' ? 'SUPORTE INTENSIVO' : 'SUPORTE DE ' + (setor || 'UTI').toUpperCase()
   const result = [suporte]
   result.push(...condutasProtocolos(s.protocolosMacedo))
   const especialistas = Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(esp=>s.avaliacaoPreviaEspecialistas[esp] && !!s.avaliacaoPreviaDetalhes?.[esp]?.conduta?.trim())

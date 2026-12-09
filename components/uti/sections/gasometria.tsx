@@ -2,7 +2,8 @@
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import { InterpretacaoGasometria } from './interpretacao-gasometria'
-import { atualizarGasometrias, textoComplementaresGasometriaP6, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, separarGasometrias, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
+import { atualizarGasometrias, chaveGasometriaP6, excluirGasometriaP6, gasometriaAtualDoLeito, textoComplementaresGasometriaP6, CAMPOS_GASOMETRIA, interpretarGasometria, lerGasometria, type GasometriaImportada, type TipoGasometria } from '@/lib/gasometria'
+import { separarLabGasoP6 } from '@/lib/laboratorio-gasometria-p6'
 import type { SectionProps } from '../types'
 
 const TIPOS: Array<[TipoGasometria,string]> = [['','Tipo não informado'],['arterial','Arterial'],['venosa','Venosa'],['capilar','Capilar']]
@@ -71,9 +72,26 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
   const [texto,setTexto]=useState('')
   const [revisao,setRevisao]=useState<GasometriaImportada[]>([])
   const [aviso,setAviso]=useState('')
+  const [excluindo,setExcluindo]=useState(false)
+  const atual=gasometriaAtualDoLeito(s)
   const ano=Number(hoje.slice(0,4))||new Date().getFullYear()
+  async function excluir(registro:ReturnType<typeof gasometriaAtualDoLeito>){
+    if(excluindo||!window.confirm('Excluir esta gasometria?'))return
+    const id=registro.id
+    const chave=chaveGasometriaP6(registro)
+    setExcluindo(true)
+    setAviso('')
+    try{
+      update(dados=>id||chaveGasometriaP6(gasometriaAtualDoLeito(dados))===chave?excluirGasometriaP6(dados,id):dados)
+      const confirmou=await confirmarSalvamento?.(dados=>!!dados.gasometriasExcluidasP6?.[chave]
+        &&(id?!dados.gasometriasP6?.some(item=>item.id===id):chaveGasometriaP6(gasometriaAtualDoLeito(dados))!==chave))
+      setAviso(confirmou?'Gasometria excluída.':'A exclusão ainda não foi confirmada no banco.')
+    }catch{
+      setAviso('A exclusão ainda não foi confirmada no banco.')
+    }finally{setExcluindo(false)}
+  }
   function ler(){
-    const separadas=separarGasometrias(texto,ano).gasometrias
+    const separadas=separarLabGasoP6(texto,ano).flatMap(bloco=>bloco.gasometrias||[])
     const avulsa=lerGasometria(texto,ano)
     const reconhecidas=separadas.length?separadas:Object.values(avulsa.valores).some(Boolean)?[avulsa]:[]
     setRevisao(reconhecidas)
@@ -81,7 +99,9 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
   }
   return <div className="space-y-3 p-3">
     {Object.values(s.gaso).some(Boolean)&&<div className="space-y-1 rounded border bg-muted/30 p-2 text-sm">
-      <b>Gasometria atual</b>
+      <div className="flex items-center justify-between gap-2"><b>Gasometria atual</b>
+        <button type="button" disabled={excluindo} aria-label="Excluir gasometria atual" onClick={()=>void excluir(atual)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50">Excluir</button>
+      </div>
       <p>{[s.gasometriaAtualP6?.tipo,s.gasometriaAtualP6?.data.split('-').reverse().join('/')].filter(Boolean).join(' · ')}</p>
       <p>{CAMPOS_GASOMETRIA.filter(([k])=>s.gaso[k]).map(([k,label])=>label+' '+s.gaso[k]).join(' · ')}</p>
       <p>{interpretarGasometria({tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso})}</p>
@@ -99,7 +119,10 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
     {Boolean(s.gasometriasP6?.length)&&<details className="rounded border p-2 text-sm">
       <summary className="cursor-pointer font-semibold"><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico de gasometrias ({s.gasometriasP6?.length})</summary>
       {s.gasometriasP6?.slice().reverse().map(item=><div key={item.id} className="border-t py-1">
-        <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'} · {item.tipo||'Tipo não informado'}</b>
+        <div className="flex items-center justify-between gap-2">
+          <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'} · {item.tipo||'Tipo não informado'}</b>
+          <button type="button" disabled={excluindo} onClick={()=>void excluir(item)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50">Excluir</button>
+        </div>
         <p>{[CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · '),textoComplementaresGasometriaP6(item)].filter(Boolean).join(' · ')}</p>
       </div>)}
     </details>}

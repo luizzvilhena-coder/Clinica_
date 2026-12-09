@@ -9,7 +9,7 @@ import {nomeProfilaxiaAtual} from '@/lib/uti'
 import {RevisaoVentilatoria} from '../revisao-ventilatoria'
 import { useEffect, useMemo, useState, useCallback, type ReactNode, type CSSProperties } from 'react'
 import { Clock, ArrowRight, Activity, Brain, CheckCheck, ChevronDown, ClipboardCheck, Droplets, HeartPulse, ShieldCheck, Users, Wind, GitFork, Pill, BedDouble } from 'lucide-react'
-import { ITENS_BUNDLE, observarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, dorSedacaoNaoAplicavel, camIcuNaoAvaliavel, previasBundleUti, prazoDispositivo, resumoGlicemia, calcularInsulina, numeroBundle, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
+import { ITENS_BUNDLE, observarAcordeaoBundle, dispositivosLegadosBundle, pendenciasBundle, dorSedacaoNaoAplicavel, camIcuNaoAvaliavel, previasBundleUti, prazoDispositivo, resumoGlicemia, calcularInsulina, numeroBundle, usaBundleUti, type ItemBundle, type StatusBundle, type PlantaoBundle, type ContatoBundle } from '@/lib/bundle-uti'
 import { rotuloLeitoP6 } from '@/lib/setores-p6'
 import { Field, Grid, TextInput, SelectInput, TextArea, Checkbox, Alert, Result } from '../form'
 import type { SectionProps } from '../types'
@@ -78,7 +78,7 @@ function ConteudoBundleUti({s,set,update,hoje,numero=1,hospital,profissional='',
  const glic=resumoGlicemia(s)
  const glicAtual=dados.glicemiaAtual??String(glic.ultima?.valor||''),dataGlic=dados.dataGlicemia??glic.ultima?.data??hoje,horaGlic=dados.horaGlicemia??glic.ultima?.hora??''
  const hiperPersistente=glic.persistente?'Sim':''
- const fluxoGlic=fluxoGlicemiaP6(s,/^UTI(?:\s|$)/.test(setor),Math.max(agora,Date.now()),estabilidadeGlicemiaP6(s,hoje+':'+turno,Math.max(agora,Date.now())))
+ const fluxoGlic=fluxoGlicemiaP6(s,usaBundleUti(setor),Math.max(agora,Date.now()),estabilidadeGlicemiaP6(s,hoje+':'+turno,Math.max(agora,Date.now())))
  const abrirGlicEV=fluxoGlic==='ev'
  const glicNum=numeroBundle(glicAtual),instante=Date.parse(`${dataGlic}T${horaGlic}:00-03:00`),recente=Number.isFinite(instante)&&Math.max(agora,Date.now())-instante>=0&&Math.max(agora,Date.now())-instante<=3600000
  const concInsulina=dados.concInsulina??'1',doseInsulina=dados.doseInsulina??''

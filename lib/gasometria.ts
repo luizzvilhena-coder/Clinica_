@@ -92,6 +92,35 @@ export function atualizarGasometrias(s: LeitoState, coletas: GasometriaImportada
   return {...s,gasometriasP6:registros,gasometriaAtualP6:atual,gaso:valores}
 }
 
+type ValoresColeta = {data:string; tipo?:TipoGasometria; valores:Partial<MedidasGasometria>}
+
+export function chaveGasometriaP6(coleta:ValoresColeta) {
+  return JSON.stringify([coleta.data,coleta.tipo||'',...CAMPOS_GASOMETRIA.map(([k])=>coleta.valores[k]?.trim().replace(',','.')||'')])
+}
+
+export function gasometriaAtualDoLeito(s:LeitoState):Omit<GasometriaImportada,'texto'> {
+  const atual:Omit<GasometriaImportada,'texto'>={data:s.gasometriaAtualP6?.data||'',tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso}
+  const chave=chaveGasometriaP6(atual)
+  return s.gasometriasP6?.findLast(registro=>chaveGasometriaP6(registro)===chave)||atual
+}
+
+export function excluirGasometriaP6(s:LeitoState,id?:string):LeitoState {
+  const atual=gasometriaAtualDoLeito(s)
+  const registro=id?s.gasometriasP6?.find(item=>item.id===id):atual.id?undefined:atual
+  if(!registro||!Object.values(registro.valores).some(Boolean))return s
+  const restantes=(s.gasometriasP6||[]).filter(item=>item.id!==id)
+  const gasometriasExcluidasP6={...s.gasometriasExcluidasP6,[chaveGasometriaP6(registro)]:true as const}
+  if(id&&atual.id!==id)return {...s,gasometriasP6:restantes,gasometriasExcluidasP6}
+  const maisRecente=restantes.reduce<(typeof restantes)[number]|undefined>((recente,item)=>!recente||item.data>=recente.data?item:recente,undefined)
+  return {
+    ...s,
+    gasometriasP6:restantes,
+    gasometriasExcluidasP6,
+    gasometriaAtualP6:maisRecente?{data:maisRecente.data,tipo:maisRecente.tipo}:undefined,
+    gaso:maisRecente?.valores||{ph:'',pco2:'',po2:'',hco3:'',be:''},
+  }
+}
+
 /** Referência arterial: Manual MSD, Primary Changes and Compensations in Simple Acid-Base Disorders. */
 export function interpretarGasometria({tipo,valores}: Pick<GasometriaImportada,'tipo'|'valores'>) {
   if(tipo!=='arterial')return 'Selecione arterial para aplicar a interpretação ácido-base arterial.'

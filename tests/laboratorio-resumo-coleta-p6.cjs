@@ -1,0 +1,51 @@
+const assert=require('node:assert/strict')
+const load=require('./helpers/carregar-ts.cjs')()
+const {separarLabGasoP6,textoResumoLabGasoP6,salvarLabGasoP6,labGasoSalvoP6}=load('lib/laboratorio-gasometria-p6')
+const {excluirGasometriaP6}=load('lib/gasometria')
+const {previaGasometria}=load('lib/previas-clinicas')
+const {createLeito}=load('lib/uti')
+const {usaBundleUti}=load('lib/bundle-uti')
+
+const coleta='Data e hora de coleta...... 06/12/2026 21:30\nMaterial biológico............ Soro\n'
+const rodape='Liberado eletronicamente dia:\n07/12/2026 às 03:33 por: PROFISSIONAL FICTÍCIO\nCNES:\n0000000\nPaciente.............. TESTE\nPedido.............. 12345\n'
+const laudo=[
+ 'Bilirrubinas Totais e Frações\n'+coleta+'DIRETA........\nINDIRETA........\nTOTAL........\nValores de referência\nDireta: Inferior a 0,4\n0,25 mg/dL\n0,36 mg/dL\n0,61 mg/dL',
+ 'Colesterol Total\n'+coleta+'Resultado........\nValor de referência\nAlto: Superior a 240\nRégua Referencial\n165,8 mg/dL',
+ 'Coagulograma\n'+coleta+'Tempo de Protombina........\nI.N.R........\nTempo de Tromboplastina Parcial........\nRelação Paciente/Normal........\n12,2 Segundos\n1,03\n24,50 Segundos\n0,90',
+ 'Gasometria Venosa\n'+coleta+'PH........ 7,34 7,31 a 7,41\nPCO2........ 42,1\nHCO3........ 23,0\nBEb........ -2,0\n%SO2........ 70%\nResultados anteriores\nPH........ 7,25',
+ 'Urina Rotina\n'+coleta.replace('06/12/2026 21:30','07/12/2026 17:20')+'pH........ 5,5 5,0 a 8,0\nLeucócitos........ Negativo Negativo\nPiócitos........ 0-2 <5 por campo',
+].map(p=>p+'\n'+rodape).join('')
+const blocos=separarLabGasoP6(laudo,2026)
+assert.deepEqual(blocos.map(b=>[b.date,b.horaColeta]),[['2026-12-06','21:30'],['2026-12-07','17:20']])
+assert.deepEqual(blocos[0].values,{bilirrubinaDireta:'0,25',bilirrubinaIndireta:'0,36',bilirrubinaTotal:'0,61',outrosExames:[{nome:'CT',valor:'165,8'}],tp:'12,2',inr:'1,03',ttpa:'24,50',ttpaRatio:'0,90'})
+assert.equal(blocos[0].gasometrias[0].valores.be,'-2,0')
+assert.match(blocos[1].values.eas,/LEUCO NEG \/ PIÓCITOS 0–2/)
+const compacto='06/12/2026 (00:00): HEMOGRAMA: HM 3,2 / HB 8,5 / HT 25,0% / LEUCO 19.100 / SEG 90% (17.190) / PLAQ 231.000 / BIOQUÍMICA: CR 2,10 / CA IÔNICO 1,12 / LACTATO ARTERIAL 3,1 / A/G 1,45 / COAGULOGRAMA: TP 12,2 S / INR 1,03 / TTPA 24,50 S / RELAÇÃO 0,90 / GASOMETRIA ARTERIAL: PH 7,42 / PCO2 35,0 / PO2 89,9 / TCO2 24,3 / HCO3 23,2 / BE -0,2 / SO2 97,2%'
+const linha=separarLabGasoP6(compacto,2026)[0]
+assert.equal(linha.values.neutrofilos,'90% (17.190)')
+assert.equal(linha.values.ht,'25,0%')
+assert.equal(linha.values.creat,'2,10')
+assert.equal(linha.values.calcio,'1,12')
+assert.equal(linha.values.lactato,'3,1')
+assert.equal(linha.values.ttpaRatio,'0,90')
+assert.equal(linha.gasometrias[0].data,'2026-12-06')
+assert.equal(textoResumoLabGasoP6(linha,true),compacto)
+assert.equal(salvarLabGasoP6(createLeito(),[linha]).labHistory[0].values.hb,'8,5')
+
+const salvo=salvarLabGasoP6(createLeito(),[blocos[0],linha])
+assert.equal(salvo.gasometriasP6.length,2)
+assert.ok(labGasoSalvoP6(salvo,linha))
+const [primeira,ultima]=salvo.gasometriasP6
+const semAtual=excluirGasometriaP6(salvo,ultima.id)
+assert.equal(semAtual.gaso.ph,'7,34')
+assert.deepEqual(semAtual.gasometriasP6,[primeira])
+assert.equal(semAtual.labHistory,salvo.labHistory)
+assert.doesNotMatch(previaGasometria(semAtual),/7,42/)
+const semGas=excluirGasometriaP6(semAtual,primeira.id)
+assert.equal(semGas.gasometriasP6.length,0)
+assert.equal(previaGasometria(semGas),'')
+const legado={...createLeito(),gaso:{ph:'7,29',pco2:'',po2:'',hco3:'',be:''}}
+assert.equal(excluirGasometriaP6(legado).gaso.ph,'')
+assert.equal(usaBundleUti('Sala Vermelha'),usaBundleUti('UTI'))
+assert.equal(usaBundleUti('Sala Amarela'),false)
+console.log('OK: colunas, texto por coleta, reimportação, exclusão de gasometria e Bundle da Sala Vermelha.')

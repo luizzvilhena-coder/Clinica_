@@ -5,9 +5,9 @@ import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6,sugerirTermoCadastroP6} from '@/lib/dicionario-clinico-p6'
-import {lerBlocoLabGasoP6,separarLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
+import {lerBlocoLabGasoP6,separarLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {CAMPOS_GASOMETRIA,textoComplementaresGasometriaP6} from '@/lib/gasometria'
-import { currentLab, LAB_FIELDS, previousLab, resumirValoresLaboratorio } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, previousLab } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
@@ -51,7 +51,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const [blocosImportados,setBlocosImportados]=useState<BlocoLabGasoP6[]>([])
   const dicionario=useDicionarioClinicoP6(parte!=='culturas')
   const [cadastroLab,setCadastroLab]=useState<{termo:string;nome:string;ocupado:boolean;erro:string}|null>(null)
-  const [detalhesResumo,setDetalhesResumo]=useState(false)
+  const [detalhesResumo,setDetalhesResumo]=useState(true)
   const [culturaSelecionada,setCulturaSelecionada] = useState<string>('')
   const [culturaAberta,setCulturaAberta] = useState(false)
   const [coletaAtiva,setColetaAtiva] = useState<string>('principal')
@@ -92,12 +92,13 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     try{const ok=await confirmar(dados=>blocosImportados.every(b=>labGasoSalvoP6(dados,b)),'COLETAS SALVAS NO BANCO');if(ok){setBlocosImportados([]);set({outrosLaboratorios:''})}}catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada.')}
   }
   const resumirLaboratorio=()=>{
-    const texto=aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases),g=lerBlocoLabGasoP6(texto,ano)
-    if(g.gasometrias?.length){separarImportacao();return}
-    const {text}=resumirValoresLaboratorio(g.values,detalhesResumo)
-    const extras=(g.values.outrosExames||[]).map(x=>x.nome+' '+x.valor)
-    const final=[text,...extras].filter(Boolean).join(' | ')
-    if(final)set({outrosLaboratorios:final})
+    const texto=aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases)
+    const blocos=separarLabGasoP6(texto,ano)
+    const final=blocos.map(b=>textoResumoLabGasoP6(b,detalhesResumo)).filter(Boolean).join('\n')
+    if(final){
+      set({outrosLaboratorios:final})
+      setBlocosImportados(blocos)
+    }
     setAviso(final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
   }
   const cadastrarLab=async()=>{

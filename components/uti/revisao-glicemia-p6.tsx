@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,type ReactNode} from 'react'
-import {volumeGlicose} from '@/lib/bundle-uti'
+import {usaBundleUti,volumeGlicose} from '@/lib/bundle-uti'
 import type {SectionProps} from './types'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {FotoSinaisVitaisResumo} from './foto-sinais-vitais-resumo'
@@ -59,7 +59,7 @@ export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero,foto}:{ho
  </div>
 }
 export function RevisaoGlicemiaIntegrada({s,update,setor='UTI',numero=0,hoje,turno,enfermariaLegada=false}:{hoje:string;turno:string;enfermariaLegada?:boolean}&Props){
- const uti=/^UTI(?:\s|$)/.test(setor),r=avaliarGlicemiaP6(s,uti),ins=insulinasPrescritasP6(s),chave=hoje+':'+turno,reg=s.glicemiaRevisaoP6?.avaliacoes?.[chave]
+ const uti=usaBundleUti(setor),r=avaliarGlicemiaP6(s,uti),ins=insulinasPrescritasP6(s),chave=hoje+':'+turno,reg=s.glicemiaRevisaoP6?.avaliacoes?.[chave]
  const [ajustarEu,setAjustarEu]=useState(false)
  const identidade=identidadeCondutas(numero,setor,s)
 

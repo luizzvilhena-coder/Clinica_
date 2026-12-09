@@ -1,5 +1,5 @@
 import {resumoAntibioticoP6} from './antibiotico-resumo-p6'
-import { separarGasometrias } from './gasometria'
+import { chaveGasometriaP6, separarGasometrias, type TipoGasometria } from './gasometria'
 import { parseLabText } from './lab-history'
 import type { LeitoState } from './uti'
 
@@ -11,7 +11,7 @@ const camposGasometria = [
   ['be', 'BE', 'baseExcess'],
 ] as const
 
-type Coleta = { data: string; tipo?: string; valores: Partial<LeitoState['gaso']> }
+type Coleta = { data: string; tipo?: TipoGasometria; valores: Partial<LeitoState['gaso']> }
 
 function formatarData(data?: string) {
   return data?.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, '$3/$2/$1') || ''
@@ -25,15 +25,21 @@ export function previaGasometria(s?: LeitoState) {
   if (s.gaso) coletas.push({ data: s.gasometriaAtualP6?.data || '', tipo: s.gasometriaAtualP6?.tipo, valores: s.gaso })
   for (const lab of laboratorios) {
     const gasometrias = separarGasometrias(lab.text || '', Number(lab.date.slice(0,4)) || undefined).gasometrias
-    for (const coleta of gasometrias.reverse()) coletas.push({ ...coleta, data: coleta.data || lab.date })
-    if (gasometrias.length) continue
+    if(gasometrias.length){
+      for (const coleta of gasometrias.reverse()){
+        const registro={...coleta,data:coleta.data||lab.date}
+        if(!s.gasometriasExcluidasP6?.[chaveGasometriaP6(registro)])coletas.push(registro)
+      }
+      continue
+    }
     const valoresLab = { ...parseLabText(lab.text || ''), ...lab.values }
     // Bicarbonato isolado também pode pertencer à bioquímica.
     if (!(valoresLab.ph || valoresLab.pco2 || valoresLab.po2 || valoresLab.baseExcess)) continue
-    coletas.push({
+    const registro={
       data: lab.date,
       valores: Object.fromEntries(camposGasometria.map(([campo,,chave]) => [campo,valoresLab[chave]])),
-    })
+    }
+    if(!s.gasometriasExcluidasP6?.[chaveGasometriaP6(registro)])coletas.push(registro)
   }
   const comValores = (coleta: Coleta) => camposGasometria.some(([campo]) => coleta.valores?.[campo]?.trim())
   const candidatas = coletas.filter(comValores)
