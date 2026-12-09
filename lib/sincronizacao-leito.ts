@@ -13,6 +13,17 @@ export function mudouPaciente(base?:Identidade|null, atual?:Identidade|null) {
     base?.prontuario&&atual?.prontuario&&base.prontuario!==atual.prontuario)
 }
 
+export function geracaoInvalidaEdicoesLeitoP6(
+  setor:string, geracaoAnterior:number|null, versaoAnterior:number, base:Identidade|null,
+  geracaoAtual:number, versaoAtual:number, remoto:Identidade,
+) {
+  if(geracaoAnterior===null||geracaoAnterior===geracaoAtual)return false
+  // A geração da UTI é compartilhada. Na Sala Vermelha, o mesmo snapshot
+  // versionado ainda é uma base válida para enviar as edições pendentes.
+  return !(setor==='Sala Vermelha'&&versaoAnterior>0&&versaoAnterior===versaoAtual
+    &&leitoOcupado(base)&&mesmoConteudo(base,remoto))
+}
+
 /** O servidor decide ocupação/geração; só mescla edições do mesmo paciente. */
 export function reconciliarSnapshot<T extends Identidade>(base:T|null, local:T, remoto:T, pendente:boolean, geracaoMudou:boolean, cacheAntigo=false) {
   const substituiu=geracaoMudou || cacheAntigo&&!base || (base ? mudouPaciente(base,remoto) : pendente && leitoOcupado(remoto))

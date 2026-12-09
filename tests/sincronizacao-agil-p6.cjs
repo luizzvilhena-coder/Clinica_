@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript')
 const load=require('./helpers/carregar-ts.cjs')()
 const {mesclarAlteracoesLocais}=load('lib/mesclar-alteracoes-leito')
-const {mudouPaciente}=load('lib/sincronizacao-leito')
+const {mudouPaciente,geracaoInvalidaEdicoesLeitoP6,reconciliarSnapshot}=load('lib/sincronizacao-leito')
 const {mesmoConteudo}=load('lib/confirmar-salvamento')
 const originalFetch=global.fetch,originalDocument=global.document,originalNow=Date.now
 let agora=10000,input,consultas=[],responder
@@ -58,7 +58,7 @@ function cenario(ajustar=()=>{}){
   cacheRestauradoRef:{current:false},readyRef:{current:true},recuperarSubstituindoRef:{current:false},
   stateRef:{current:{...base,peso:'75'}},rascunhoIsoladoRef:{current:false},snapshotIsoladoRef:{current:null},
   retryRef:{current:0},ultimoErroGravacao:{current:''},
-  normalizarLeito:d=>d||{},mudouPaciente,mesclarAlteracoesLocais,mesmoConteudo,
+  normalizarLeito:d=>d||{},mudouPaciente,geracaoInvalidaEdicoesLeitoP6,mesclarAlteracoesLocais,mesmoConteudo,
   document:{visibilityState:'visible',documentElement:{dataset:{}}},
   localStorage:{setItem(){},removeItem(){}},invalidarLeitosEmLoteP6(){},
   setState(d){ctx.renderizado=d},setSavedAt(d){ctx.salvoEm=d},setSyncErro(d){ctx.erro=d},setSyncStatus(d){ctx.status=d},
@@ -90,6 +90,23 @@ async function testarGravacao(){
   ctx=cenario(c=>{c.fetch=async()=>({ok:true,json:async()=>remoto})})
   assert.equal(await ctx.sincronizar(),false);assert.equal(ctx.puts.length,0);assert.equal(ctx.recebido,remoto)
  }
+ const registros={prescricaoHistorico:[{id:'receita'}],evolucoesEstruturadasP6:[{id:'evolucao'}]}
+ ctx=cenario(c=>{
+  c.setor='Sala Vermelha'
+  c.stateRef.current={...c.stateRef.current,...registros}
+  const fetch=c.fetch
+  c.fetch=(url,opt)=>opt?.method==='PUT'?fetch(url,opt):Promise.resolve({ok:true,json:async()=>({dados:c.serverSnapshotRef.current,versao:4,geracao:3})})
+ })
+ const base=ctx.serverSnapshotRef.current
+ const invalidou=geracaoInvalidaEdicoesLeitoP6('Sala Vermelha',2,4,base,3,4,base)
+ const recebido=reconciliarSnapshot(base,ctx.stateRef.current,base,true,invalidou)
+ assert.equal(recebido.pendente,true)
+ assert.deepEqual(recebido.dados.prescricaoHistorico,registros.prescricaoHistorico)
+ assert.equal(await ctx.sincronizar(),true)
+ assert.equal(ctx.puts[0].geracao,3)
+ for(const [campo,valor] of Object.entries(registros))assert.deepEqual(ctx.puts[0].dados[campo],valor)
+ assert.equal(geracaoInvalidaEdicoesLeitoP6('Sala Vermelha',2,4,base,3,5,base),true)
+ assert.equal(geracaoInvalidaEdicoesLeitoP6('Sala Vermelha',2,4,base,3,4,{nomeCompleto:'OUTRO PACIENTE'}),true)
  ctx=cenario(c=>{c.document.documentElement.dataset.p6ResumoPausado='true'})
  await ctx.sincronizar()
  assert.equal(ctx.renderizado,undefined,'Resumo aberto não deve reconstruir o prontuário encoberto')

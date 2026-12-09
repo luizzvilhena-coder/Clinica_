@@ -56,7 +56,7 @@ import {montarEvolucaoP6} from './documentos-evolucao-p6'
 import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
 import {reconhecerLinhaEvolucaoP6} from '@/lib/leitor-topicos-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
-import { leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
+import { geracaoInvalidaEdicoesLeitoP6, leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo,mesmoConteudoClinico } from '@/lib/confirmar-salvamento'
 import { cn } from '@/lib/utils'
 import type { JustificativaSaps3 } from '@/lib/uti'
@@ -377,8 +377,10 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
   const receberSnapshot = useCallback((remote:{dados?:Partial<LeitoState>|null;versao:number;geracao:number;saved_at?:number|null;updated_at?:string|null}, preservarEdicoes=true) => {
     const remoto=normalizarLeito(remote.dados)
-    const resultado=reconciliarSnapshot(serverSnapshotRef.current,stateRef.current,remoto,
-      preservarEdicoes&&dirtyRef.current,generationRef.current!==null&&generationRef.current!==Number(remote.geracao),cacheRestauradoRef.current)
+    const base=serverSnapshotRef.current
+    const geracaoInvalida=geracaoInvalidaEdicoesLeitoP6(setor,generationRef.current,versionRef.current,base,Number(remote.geracao),Number(remote.versao),remoto)
+    const resultado=reconciliarSnapshot(base,stateRef.current,remoto,
+      preservarEdicoes&&dirtyRef.current,geracaoInvalida,cacheRestauradoRef.current)
     const storageKey=(chave:string)=>(setor==='UTI'?'uti-painel:'+chave+'-':'uti-painel:'+setor+':'+chave+'-')+numero
     try{
       if(resultado.resgatar&&leitoOcupado(stateRef.current))localStorage.setItem(storageKey('resgate'),JSON.stringify({dados:stateRef.current,em:Date.now(),motivo:'atualizacao_remota'}))
@@ -484,15 +486,15 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       const remote=await leitura.json()
       if(!Number.isInteger(Number(remote?.geracao))||!Number.isInteger(Number(remote?.versao)))
         throw Error('Resposta incompleta do banco; nenhuma substituição realizada.')
-      if(generationRef.current!==null && generationRef.current!==Number(remote.geracao)){
+      const versao=Number(remote.versao)
+      const remoto=normalizarLeito(remote.dados)
+      const base=serverSnapshotRef.current
+      if(geracaoInvalidaEdicoesLeitoP6(setor,generationRef.current,versionRef.current,base,Number(remote.geracao),versao,remoto)){
         receberSnapshot(remote,false)
         return false
       }
       generationRef.current=Number(remote.geracao)
       if(seq!==editSeqRef.current)return false
-      const versao=Number(remote.versao)
-      const remoto=normalizarLeito(remote.dados)
-      const base=serverSnapshotRef.current
       if((base&&mudouPaciente(base,remote.dados))||(!base&&leitoOcupado(remote.dados))){
         receberSnapshot(remote,false)
         return false
