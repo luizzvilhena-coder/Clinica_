@@ -10,9 +10,9 @@ export const VOLUMES_PARENTERAL_P6:Record<PadraoParenteralP6,Record<string,Etapa
  diabete:{...comum,amino10:['500','500'],glicose50:['300','300'],glicose5:['100','100'],lip20:['100','100'],insulina:['10','10']},
 }
 export const PENDENCIAS_PADRAO_PARENTERAL_P6=[
- 'Complexo B: 2 mL na 1ª etapa. O novo formulário traz Frutovitam, que é uma apresentação diferente.',
+ 'Complexo B / vitaminas B — modelo antigo: ampola de 2 mL; referência de 2 mL na 1ª etapa. Novo modelo: Frutovitam (polivitamínico A, B, C, D e E; ampola de 10 mL). As apresentações são diferentes.',
  'Vitamina C: 5 mL na 1ª etapa. O novo formulário não tem uma linha específica.',
- 'Oligoelementos: 2 mL na 2ª etapa. A tabela antiga não informa a composição; o novo formulário oferece duas apresentações diferentes.',
+ 'Oligoelementos — modelo antigo: ampola de 2 mL; referência de 2 mL na 2ª etapa, sem composição informada. Novo modelo: Zn, Cu, Mn e Cr em mL, ou Zn, Cu, Mn, Cr e Se em ampolas. As apresentações e as unidades não são as mesmas.',
 ]
 export function aplicarPadraoParenteralP6(valores:Record<string,string>,padrao:PadraoParenteralP6|'individual'|'',campos:string[]){
  const proximo:Record<string,string>={...valores,padraoParenteral:padrao}
