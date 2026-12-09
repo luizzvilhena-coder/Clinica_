@@ -20,6 +20,8 @@ const tituloTfg=/^taxa[ \t]+de[ \t]+filtra[cç][aã]o\s+glomerular\b/im
 const tfgComUnidade=new RegExp(String.raw`^(${numero})[ \t]*ml[ \t]*\/[ \t]*min\b`,'i')
 const tfgSemUnidade=new RegExp('^('+numero+')$')
 const hemogramaObservacoes=/^observa[cç](?:[aã]o|[oõ]es)(?:\s+(?:do\s+hemograma|da\s+s[eé]rie\s+vermelha))?$/i
+const rotuloComNumero=/^(\.?[A-ZÀ-Ý][A-ZÀ-Ý0-9 .()+-]*?)[ \t]+(?=[<>≤≥+-]?[ \t]*\d)(.*)$/i
+const metadadosExame=/^(?:(?:material|amostra|m[ée]todo|libera[cç][aã]o)\b|(?:data(?:\s+e\s+hora)?\s+d[ae]\s+)?coleta\b|coletad[oa]\s+em\b)/i
 export const CAMPOS_HEMOGRAMA=new Set<LabField>(['hemacias','hb','ht','vcm','hcm','chcm','rdw','leuco','neutrofilos','eosinofilos','basofilos','linfocitos','monocitos','bastonetes','blastos','promielocitos','mielocitos','metamielocitos','linfocitosAtipicos','plaquetas','vpm','pdw','reticulocitos'])
 const DIFERENCIAL=new Set<LabField>(['neutrofilos','eosinofilos','basofilos','linfocitos','monocitos','bastonetes','blastos','promielocitos','mielocitos','metamielocitos','linfocitosAtipicos'])
 const nomesHemograma=LAB_FIELDS.filter(([key])=>CAMPOS_HEMOGRAMA.has(key)).map(([,,alias])=>alias.source).join('|')
@@ -82,6 +84,24 @@ function campoDoTitulo(titulo:string):LabField|string{
    ?? titulo.toLocaleUpperCase('pt-BR')
 }
 
+function campoExato(titulo:string){
+ const nome=titulo.replace(/^\.+\s*/,'').trim()
+ const chave=normalizar(nome)
+ return LAB_FIELDS.find(([key,label,alias])=>alias.exec(nome)?.[0].length===nome.length||normalizar(label)===chave||
+  (chave==='hm'&&key==='hemacias')||(chave==='seg'&&key==='neutrofilos'))
+}
+
+function linhasComResultados(linhas:string[],aceitarValorNaLinhaSeguinte=false){
+ return linhas.flatMap((linha,indice)=>{
+  if(metadado.test(linha)||metadadosExame.test(linha)||referencia.test(linha))return []
+  const partes=rotulo.exec(linha)||rotuloComNumero.exec(linha)
+  if(!partes)return []
+  const valor=partes[2].replace(/^:\s*/,'').trim()
+  const proxima=linhas[indice+1]||''
+  return [{nome:partes[1].trim(),valor:valor||(aceitarValorNaLinhaSeguinte&&valorIsolado.test(proxima)?proxima:''),indice}]
+ })
+}
+
 function lerHemograma(resultados:LinhaResultado[],pendencias:Set<string>){
  const values:LabValues={}
  for(const {nome,valor} of resultados){
@@ -89,9 +109,8 @@ function lerHemograma(resultados:LinhaResultado[],pendencias:Set<string>){
    if(valor)values.observacaoHemograma=[values.observacaoHemograma,valor].filter(Boolean).join(' | ')
    continue
   }
-  const rotuloExame=nome.replace(/^\.+\s*/,'')
-  const campo=LAB_FIELDS.find(([key,,alias])=>CAMPOS_HEMOGRAMA.has(key)&&alias.exec(rotuloExame)?.[0].length===rotuloExame.length)
-  if(!campo)continue
+  const campo=campoExato(nome)
+  if(!campo||!CAMPOS_HEMOGRAMA.has(campo[0]))continue
   const [key,label]=campo
   if(pendencias.has(label))continue
   const m=valorInicial.exec(valor)
@@ -111,16 +130,38 @@ function lerHemograma(resultados:LinhaResultado[],pendencias:Set<string>){
  return values
 }
 
+function lerResultadosAvulsos(linhas:string[],pendencias:Set<string>){
+ const trechos=linhas.flatMap(l=>l.replace(/^(?:HEMOGRAMA|BIOQU[ÍI]MICA)\s*:\s*/i,'')
+  .split(/\s+\/\s+(?=[.A-ZÀ-Ý]+(?:[ \t]+[A-ZÀ-Ý]+)*[ \t:]+[<>≤≥+-]?\d)/i))
+ const resultados=linhasComResultados(trechos,true)
+ const values=lerHemograma(resultados,pendencias)
+ for(const {nome,valor} of resultados){
+  const campo=campoExato(nome)
+  if(!campo)continue
+  const [key,label]=campo
+  if(CAMPOS_HEMOGRAMA.has(key)||['eas','sorologias','ph','pco2','po2','baseExcess'].includes(key)||pendencias.has(label))continue
+  const declarado=linhaResultado.exec(valor)?.[1]??valor
+  const medida=valorInicial.exec(declarado)
+  const resto=medida?declarado.slice(medida[0].length):''
+  if(!medida||/^\s*(?:\/\s*\d|(?:(?:mg\s*\/\s*dL|mEq\s*\/\s*L|%)\s*)?(?:a\s+\d|[-–—]\s*\d))/i.test(resto)){
+   pendencias.add(label)
+   continue
+  }
+  const valorExame=medida[1]+(key==='creat'&&/^\s*[µμu]mol\s*\/\s*l\b/i.test(resto)?' µmol/L':'')
+  if(values[key]&&values[key]!==valorExame){
+   delete values[key]
+   pendencias.add(label)
+  }else values[key]=valorExame
+ }
+ return values
+}
+
 function lerExames(titulo:string,linhas:string[],pendencias:Set<string>){
  const values:LabValues={}
  const hemo=cabecalhoHemograma.test(titulo)
  const inicioReferencias=hemo?-1:linhas.findIndex(l=>referencia.test(l))
  const cabecalho=inicioReferencias<0?linhas:linhas.slice(0,inicioReferencias)
- const resultados=cabecalho.flatMap((l,indice)=>{
-  if(metadado.test(l))return []
-  const partes=rotulo.exec(l)
-  return partes?[{nome:partes[1].trim(),valor:partes[2].replace(/^:\s*/,'').trim(),indice}]:[]
- })
+ const resultados=linhasComResultados(cabecalho,hemo)
  const painel=paineis.find(p=>p.titulo.test(normalizar(titulo)))
  if(painel){
   const campos=resultados.flatMap(({nome,valor,indice})=>{
@@ -169,14 +210,14 @@ function lerExames(titulo:string,linhas:string[],pendencias:Set<string>){
 
 /** Reassocia as colunas quando a cópia do PDF deixa os resultados abaixo dos rótulos. */
 export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|undefined{
- let textoLimpo=texto.replace(/\r\n?|[\f\u2028\u2029]/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\ufeff]/g,'')
+ let textoLimpo=texto.replace(/\r\n?|[\f\u2028\u2029]/g,'\n').replace(/[\u00a0\u202f]/g,' ').replace(/[\u200b\u2060\ufeff]/g,'').replace(/：/g,':')
  textoLimpo=textoLimpo.replace(/(taxa[ \t]+de[ \t]+filtra[cç][aã]o)[ \t]*\n[ \t]*(glomerular)\b/gi,'$1 $2')
  // O PDF pode juntar rótulos e resultados na mesma linha ao colar.
  if(/\bmaterial[ \t.:]+/i.test(textoLimpo)&&/\b(?:coleta[ \t.:]+|resultado[ \t]*:)/i.test(textoLimpo)){
   textoLimpo=textoLimpo.replace(antesDoExame,'\n').replace(antesDaSecao,'\n').replace(resultadoAposEmissao,'$1\n')
  }
  const dataEHora=String.raw`(\d{1,2})/(\d{1,2})/(\d{4})(?:[ \t]*(?:[àa]s|[-–])?[ \t]*((?:[01]?\d|2[0-3]):[0-5]\d))?`
- const padraoColeta=new RegExp(String.raw`\bcoleta[ \t.:]*[ \t]*(?:\n[ \t]*)?${dataEHora}`,'i')
+ const padraoColeta=new RegExp(String.raw`\b(?:coleta|coletad[oa][ \t]+em)[ \t.:]*[ \t]*(?:\n[ \t]*)?${dataEHora}`,'i')
  const pontilhado=/^\s*data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+coleta[ \t:]*\.{3,}/im.test(textoLimpo)
    &&/^\s*material biol[oó]gico\b/im.test(textoLimpo)
  const padraoCabecalho=String.raw`^([^:\n]+)\n[ \t]*(?:data(?:[ \t]+e[ \t]+hora)?[ \t]+d[ae][ \t]+)?coleta[ \t.:]*[ \t]*(?:\n[ \t]*)?${dataEHora}[^\n]*`
@@ -201,6 +242,17 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
   const data=padraoColeta.exec(m[0])
   marcas.push({inicio:m.index!,fim:m.index!+m[0].length,titulo,dia:data?.[1]||'',mes:data?.[2]||'',anoColeta:data?.[3]||'',hora:data?.[4]||''})
  }
+ // Alguns PDFs usam títulos com dois-pontos e rotulam o material como Amostra.
+ for(const m of textoLimpo.matchAll(/^[ \t]*([A-ZÀ-Ý][^:\n]{1,99}?)[ \t]*:?[ \t]*$/gim)){
+  const inicio=m.index!,titulo=m[1].trim()
+  if(!campoExato(titulo)||marcas.some(x=>inicio>=x.inicio&&inicio<x.fim))continue
+  const fim=inicio+m[0].length
+  const depois=textoLimpo.slice(fim).split('\n').slice(1)
+  const limite=depois.findIndex(l=>l.trim()&&!metadadosExame.test(l.trim())&&!rodape.test(l.trim())&&!metadado.test(l.trim()))
+  if(limite<0||!linhaResultado.test(depois[limite].trim()))continue
+  const data=padraoColeta.exec(depois.slice(0,limite).join('\n'))
+  marcas.push({inicio,fim,titulo,dia:data?.[1]||'',mes:data?.[2]||'',anoColeta:data?.[3]||'',hora:data?.[4]||''})
+ }
  // Um hemograma completo pode começar em outra página sem repetir Coleta.
  for(const m of textoLimpo.matchAll(/^[ \t]*HEMOGRAMA[ \t]*:?[ \t]*$/gim)){
   if(marcas.some(x=>m.index!>=x.inicio&&m.index!<x.fim))continue
@@ -214,17 +266,23 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
  }
  marcas.sort((a,b)=>a.inicio-b.inicio)
  const grupos:ColetaLaudo[]=[]
- const linhasDoBloco=(trecho:string)=>trecho.split('\n').map(l=>l.trim()).filter(l=>l&&(!metadado.test(l)||/^cnes\s*:/i.test(l))&&!rodape.test(l))
- const trechoInicial=linhasDoBloco(textoLimpo.slice(0,marcas[0]?.inicio??textoLimpo.length))
+ const linhasDoBloco=(trecho:string)=>trecho.split('\n').map(l=>l.trim()).filter(l=>l&&(!metadado.test(l)||/^cnes\s*:/i.test(l))&&!rodape.test(l)&&!metadadosExame.test(l))
+ const prefixo=textoLimpo.slice(0,marcas[0]?.inicio??textoLimpo.length)
+ const trechoInicial=linhasDoBloco(prefixo)
  const fimInicial=trechoInicial.findIndex(l=>historico.test(l))
  const pendenciasIniciais=new Set<string>()
- const hemograma=lerExames('HEMOGRAMA',fimInicial<0?trechoInicial:trechoInicial.slice(0,fimInicial),pendenciasIniciais)
- // O portal pode começar direto no eritrograma, com apenas a data de cadastro no rodapé.
- if(hemograma.hb&&(hemograma.ht||hemograma.leuco||hemograma.plaquetas)){
-  const coletaInicial=trechoInicial.length?textoLimpo.slice(0,marcas[0]?.inicio).split('\n').find(l=>/^\s*(?:data (?:e hora )?d[ae] )?coleta[ \t.:]/i.test(l)):undefined
-  const coleta=coletaInicial&&padraoColeta.exec(coletaInicial)
+ const linhasIniciais=fimInicial<0?trechoInicial:trechoInicial.slice(0,fimInicial)
+ // Sem marca de laudo, as linhas abreviadas e os exames livres seguem pelo leitor de texto corrido.
+ if(!marcas.length&&!linhasIniciais.some(l=>/^(?:hem[aá]cias|hemoglobina|hemat[oó]crito|leuc[oó]citos)\s*:/i.test(l)))return
+ const avulsosIniciais=lerResultadosAvulsos(linhasIniciais,pendenciasIniciais)
+ if(linhasIniciais.some(l=>linhaResultado.test(l)))pendenciasIniciais.add('resultado sem exame identificado')
+ if(Object.keys(avulsosIniciais).length||pendenciasIniciais.size){
+  const linhasPrefixo=prefixo.split('\n')
+  const inicioResultados=linhasPrefixo.findIndex(l=>{const m=rotulo.exec(l.trim())||rotuloComNumero.exec(l.trim());return m&&campoExato(m[1])})
+  const coletasIniciais=linhasPrefixo.slice(0,inicioResultados<0?0:inicioResultados).filter(l=>/^\s*(?:data (?:e hora )?d[ae] )?(?:coleta[ \t.:]|coletad[oa] em\b)/i.test(l))
+  const coleta=coletasIniciais.length===1?padraoColeta.exec(coletasIniciais[0]):null
   const [date,horaColeta]=coleta?dataDoBloco(coleta[1],coleta[2],coleta[3],coleta[4]||''):['','']
-  grupos.push({date,horaColeta,values:hemograma,pendencias:[...pendenciasIniciais]})
+  grupos.push({date,horaColeta,values:avulsosIniciais,pendencias:[...pendenciasIniciais]})
  }
  if(!marcas.length&&!grupos.length)return
  for(const [i,m] of marcas.entries()){
@@ -258,7 +316,14 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    if(tfg){values.tfg=tfg.replace(/\s/g,'');pendencias.delete('TFG')}
    else if(tfgNaCreat)pendencias.add('TFG')
   }
-  if(!Object.keys(values).length&&!pendencias.size)continue
+  const pendenciasAvulsas=new Set<string>()
+  const linhasAvulsas=campo==='tfg'?linhas.slice(1):[]
+  const avulsos=lerResultadosAvulsos(linhasAvulsas,pendenciasAvulsas)
+  if(linhasAvulsas.some(l=>linhaResultado.test(l)))pendenciasAvulsas.add('resultado sem exame identificado')
+  if(!Object.keys(values).length&&!pendencias.size){
+   if(Object.keys(avulsos).length||pendenciasAvulsas.size)grupos.push({date:'',horaColeta:'',values:avulsos,pendencias:[...pendenciasAvulsas]})
+   continue
+  }
   const rotulos={
    ...(values.calcio&&/^calcio ionico\b/.test(normalizar(titulo))?{calcio:'CA IÔNICO'}:{}),
    ...(values.lactato&&/\barterial\b/i.test(titulo)?{lactato:'LACTATO ARTERIAL'}:{}),
@@ -271,6 +336,9 @@ export function extrairLaudoPontilhado(texto:string,ano:number):ColetaLaudo[]|un
    grupo.rotulos={...grupo.rotulos,...rotulos}
    grupo.pendencias=[...(grupo.pendencias||[]),...pendencias]
   }else grupos.push({date,horaColeta,values,rotulos,pendencias:[...pendencias]})
+  if(Object.keys(avulsos).length||pendenciasAvulsas.size){
+   grupos.push({date:'',horaColeta:'',values:avulsos,pendencias:[...pendenciasAvulsas]})
+  }
  }
  return grupos
 }

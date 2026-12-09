@@ -89,6 +89,41 @@ const [abreviado]=separarLabGasoP6('HB 8,3 / LEUCO 19810',2026)
 assert.deepEqual(abreviado.values,{hb:'8,3',leuco:'19810'})
 assert.equal(textoResumoLabGasoP6(abreviado,true),'HEMOGRAMA: HB 8,3 / LEUCO 19810')
 
+const tfgQuebrada='TAXA DE FILTRAÇÃO\nGLOMERULAR\n38,6 ml/min/1,73m2'
+const laudoComAmostra=[
+ 'Hemácias 3,49 milhões/mm³ 4,0 a 5,8',
+ 'Hemoglobina 10,3 g/dL 12 a 16',
+ 'Leucócitos 13.400 /mm³ 4.000 a 10.000',
+ 'Segmentados: 74 % 9.916 /mm³ 40% a 70%',
+ 'Creatinina:', 'Amostra: Soro', 'Coletado em: 18/04/2026 10:00', 'Resultado: 1,86 mg/dL',
+ 'Resultados anteriores: 16/04/2026 - 9,2', tfgQuebrada,
+ 'Magnésio:', 'Amostra: Soro', 'Resultado: 1,75 mg/dL',
+ 'Potássio:', 'Amostra: Soro', 'Resultado: 4,14 mEq/L',
+ 'Ureia:', 'Amostra: Soro', 'Resultado: 57 mg/dL',
+ 'Proteína C reativa:', 'Amostra: Soro', 'Resultado: 46,7 mg/L',
+].join('\n')
+assert.deepEqual(projecao(separarLabGasoP6(laudoComAmostra,2026)),[
+ ['', '', {hemacias:'3,49',hb:'10,3',leuco:'13.400',neutrofilos:'74% (9.916)'}],
+ ['2026-04-18','10:00',{creat:'1,86',tfg:'38,6'}],
+ ['', '', {magnesio:'1,75'}],
+ ['', '', {potassio:'4,14'}],
+ ['', '', {ureia:'57'}],
+ ['', '', {pcr:'46,7'}],
+])
+const misto=[
+ 'HB 10,3 / LEUCO 13400', 'CREATININA: Resultado: 1,86 mg/dL',
+ tfgQuebrada, 'MAGNÉSIO: 1,75 mg/dL', 'PCR: 46,7 mg/L',
+].join('\n')
+assert.deepEqual(projecao(separarLabGasoP6(misto,2026)),[
+ ['', '', {hb:'10,3',leuco:'13400',creat:'1,86'}],
+ ['', '', {tfg:'38,6'}],
+ ['', '', {magnesio:'1,75',pcr:'46,7'}],
+])
+const semNome=separarLabGasoP6('Resultado: 6,9 mg/dL\n'+tfgQuebrada,2026)
+assert.deepEqual(semNome[0].values,{})
+assert.deepEqual(semNome[0].pendencias,['resultado sem exame identificado'])
+assert.deepEqual(semNome[1].values,{tfg:'38,6'})
+
 const anterior={id:'ja-salvo',date:'2026-03-14',text:'CR 2,5',values:{creat:'2,5'}}
 const salvo=salvarLabGasoP6({labHistory:[anterior]},blocos)
 assert.equal(salvo.labHistory.length,3)
