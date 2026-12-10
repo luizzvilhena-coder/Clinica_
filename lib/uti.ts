@@ -247,6 +247,7 @@ export type LeitoState = {
   procedencia?: string
 
   dietaVia: string
+  dietaNptP6?: import('./npt-prescricao-p6').NptPrescricaoP6
   dietaTipo?: string
   dietaHorario?: string
   aporteMeta?: string

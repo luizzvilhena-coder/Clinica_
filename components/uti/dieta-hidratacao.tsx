@@ -2,6 +2,8 @@
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {useId} from 'react'
+import {NptPrescricaoP6} from './npt-prescricao-p6'
+import {viaNptPrescricaoP6,limparNptPorMudancaDeViaP6} from '@/lib/npt-prescricao-p6'
 import type {LeitoState} from '@/lib/uti'
 import {SOLUCOES_EV,SOLUCOES_ORAIS,aporteGlicemico,calcularAporte,decimalAporte,dietaComVazao,atualizarDietaHidratacao} from '@/lib/dieta-hidratacao'
 type Props={s:LeitoState;set:(v:Partial<LeitoState>)=>void;parte:'dieta'|'hidratacao';prescricao?:boolean}
@@ -13,8 +15,9 @@ export function DietaHidratacao({s,set,parte,prescricao=false}:Props){
  const tiposNovos=nomesCadastradosP6('DIETA',aliases).map(x=>x.replace(/^(?:VIA ORAL|ENTERAL|PARENTERAL|MISTA)\s*/i,'').trim()).filter(Boolean)
  const alterar=(v:Partial<LeitoState>)=>{const n=atualizarDietaHidratacao(s,v);set(Object.fromEntries(Object.entries(n).filter(([k,valor])=>valor!==s[k as keyof LeitoState])) as Partial<LeitoState>)}
  if(parte==='dieta')return <div className="grid w-full grid-cols-2 gap-2 uppercase">
-  <label className={rotulo}>DIETA<select aria-label="Dieta" className={campo} value={s.dietaVia} onChange={e=>alterar({dietaVia:e.target.value,...(!dietaComVazao(e.target.value)?{dietaVazao:''}:{}),...(!/oral/i.test(e.target.value)?{dietaHorario:''}:{})})}><option value="">SELECIONAR</option>{[...new Set(['Via Oral','Enteral','Enteral artesanal','Mista (oral + enteral)','Parenteral central','Parenteral periférica','Zero',...(s.dietaVia?[s.dietaVia]:[])])].map(x=><option key={x}>{x}</option>)}</select></label>
+  <label className={rotulo}>DIETA<select aria-label="Dieta" className={campo} value={s.dietaVia} onChange={e=>alterar({dietaVia:e.target.value,...(!dietaComVazao(e.target.value)?{dietaVazao:''}:{}),...limparNptPorMudancaDeViaP6(s.dietaVia,e.target.value),...(!/oral/i.test(e.target.value)?{dietaHorario:''}:{})})}><option value="">SELECIONAR</option>{[...new Set(['Via Oral','Enteral','Enteral artesanal','Mista (oral + enteral)','Parenteral central','Parenteral periférica','Zero',...(s.dietaVia?[s.dietaVia]:[])])].map(x=><option key={x}>{x}</option>)}</select></label>
   {s.dietaVia&&!/^(?:zero|jejum|npo)$/i.test(s.dietaVia)&&<><label className={rotulo}>TIPO<input aria-label="Tipo de dieta" list={tipoId} className={campo} value={[s.dietaTipo,s.dietaDrc&&'DRC',s.dietaDiabetico&&'DM2',s.dietaHipertenso&&'HIPOSSÓDICA / HAS'].filter(Boolean).join(' / ')} onChange={e=>alterar({dietaTipo:e.target.value,dietaDrc:false,dietaDiabetico:false,dietaHipertenso:false})} placeholder="HIPOSSÓDICA, DRC, HAS, DM2..."/><datalist id={tipoId}>{[...new Set(['Hipossódica','DRC','HAS','DM2','Hipossódica / DRC / DM2',...tiposNovos])].map(x=><option key={x} value={x}/>)}</datalist></label>{/oral/i.test(s.dietaVia)&&<label className={rotulo}>HORÁRIO<select aria-label="Horário da dieta" className={campo} value={s.dietaHorario||''} onChange={e=>alterar({dietaHorario:e.target.value})}><option value="">SELECIONAR</option>{[...new Set(['1/1h','2/2h','3/3h','4/4h','6/6h','8/8h','12/12h','24/24h',...(s.dietaHorario?[s.dietaHorario]:[])])].map(x=><option key={x}>{x}</option>)}</select></label>}{dietaComVazao(s.dietaVia)&&<label className={rotulo}>VAZÃO (ML/H)<input aria-label="Vazão da dieta" type="number" min="0" step="any" className={campo} value={s.dietaVazao||''} onChange={e=>alterar({dietaVazao:e.target.value})}/></label>}</>}
+  {prescricao&&viaNptPrescricaoP6(s.dietaVia)&&<NptPrescricaoP6 s={s} set={set}/>}
  </div>
  const ambas=s.hidroVia==='ambas',ev=ambas||s.hidroVia==='venosa',oral=ambas||s.hidroVia==='oral_gavagem'
  const sol=ambas?s.hidroVenosaSol||'':s.hidroSol

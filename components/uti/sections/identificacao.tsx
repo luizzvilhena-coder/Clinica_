@@ -38,6 +38,10 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
         <TextInput normalizarAoConfirmar={pediatria?juntarLinhaUnicaP6:undefined} value={s.diag} onChange={(diag) => set({ diag })} placeholder="Diagnóstico principal" />
       </Field>
 
+      <Field label="HDs secundárias">
+        <TextInput normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.diagSecundaria||''} onChange={diagSecundaria=>set({diagSecundaria})} placeholder="Hipóteses diagnósticas secundárias" />
+      </Field>
+
       {isIctus(s.diag) && (
         <div className="rounded-md border border-warning/40 bg-warning/15 p-3">
           <Field label="Data do Ictus (AVCH / AVCI)">
@@ -50,8 +54,7 @@ export function Identificacao({ s, set, update, hoje, espelho = false, pediatria
         <Field label="Admissão no hospital"><TextInput type="date" value={s.admissaoHospital ?? ''} onChange={(admissaoHospital) => set({ admissaoHospital })} /></Field>
         <Field label="Admissão no setor"><TextInput type="date" value={s.admissaoSetor ?? ''} onChange={(admissaoSetor) => set({ admissaoSetor })} /></Field>
       </div>
-      <div className="grid grid-cols-3 gap-1.5 items-stretch [&>*]:min-w-0 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
-        <Field label="HD secundária"><TextArea normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.diagSecundaria||''} onChange={diagSecundaria=>set({diagSecundaria})} placeholder="Segundo diagnóstico"/></Field>
+      <div className="grid w-full grid-cols-2 gap-1.5 items-stretch [&>*]:min-w-0 [&_textarea]:min-h-10 [&_textarea]:h-12 [&_textarea]:resize-y">
         <Field label="Antecedentes pessoais"><TextArea normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.antecedentes} onChange={(antecedentes) => set({ antecedentes })} placeholder="Antecedentes pessoais..." /></Field>
         <Field label="Alergias"><TextArea normalizarAoConfirmar={juntarLinhaUnicaP6} value={s.alergias} onChange={(alergias) => set({ alergias })} placeholder="Alergias..." /></Field>
       </div>

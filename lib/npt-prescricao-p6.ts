@@ -1,0 +1,46 @@
+import {calcularAporteParenteralP6} from './aporte-parenteral-p6'
+import modelos from './documentos-adicionados-p6.json'
+import {aplicarPadraoParenteralP6,PADROES_PARENTERAL_P6,type PadraoParenteralP6} from './padroes-parenteral-p6'
+import {identidadeCondutas} from './identidade-condutas'
+import type {LeitoState} from './uti'
+
+export type TipoNptPrescricaoP6=PadraoParenteralP6|'individual'
+export type NptPrescricaoP6={pacienteChave:string;tipo:TipoNptPrescricaoP6;componentes:Record<string,string>}
+export const CAMPOS_NPT_PRESCRICAO_P6=modelos.parenteral.fields.filter(({name})=>name.startsWith('np-')||name.startsWith('volumeTotal-')||name==='bolsasDia')
+export const TIPOS_NPT_PRESCRICAO_P6=[...PADROES_PARENTERAL_P6,{id:'individual',nome:'Composição individual'}] as const
+export const viaNptPrescricaoP6=(via:string)=>/\b(?:parenteral|npt)\b/i.test(via||'')
+
+export function limparNptPorMudancaDeViaP6(viaAnterior:string,novaVia:string):Partial<LeitoState>{
+ return viaAnterior!==novaVia&&(viaNptPrescricaoP6(viaAnterior)||viaNptPrescricaoP6(novaVia))
+  ?{dietaNptP6:undefined,dietaVazao:''}
+  :{}
+}
+
+export function lerNptPrescricaoP6(s:LeitoState){
+ const npt=s.dietaNptP6
+ return viaNptPrescricaoP6(s.dietaVia)&&npt?.pacienteChave===identidadeCondutas(0,'',s)?npt:undefined
+}
+
+export function selecionarTipoNptPrescricaoP6(s:LeitoState,tipo:TipoNptPrescricaoP6):NptPrescricaoP6{
+ const atual=lerNptPrescricaoP6(s)
+ if(atual?.tipo===tipo)return atual
+ // O padrão é apenas um preenchimento de referência; trocar de padrão não
+ // reaproveita volumes ou densidades personalizadas da composição anterior.
+ const proximo=tipo==='individual'?atual?.componentes||{}:aplicarPadraoParenteralP6({},tipo,CAMPOS_NPT_PRESCRICAO_P6.map(f=>f.name))
+ const componentes=Object.fromEntries(Object.entries(proximo).filter(([campo,valor])=>valor&&(campo.startsWith('np-')||campo.startsWith('volumeTotal-')||campo==='bolsasDia'||campo.startsWith('npt-kcal-'))))
+ return {pacienteChave:identidadeCondutas(0,'',s),tipo,componentes}
+}
+
+export function valoresNptPrescricaoP6(s:LeitoState):Record<string,string>{
+ return {...lerNptPrescricaoP6(s)?.componentes,gotejamento:s.dietaVazao||''}
+}
+
+export function revisarNptPrescricaoP6(s:LeitoState){
+ return calcularAporteParenteralP6(valoresNptPrescricaoP6(s),CAMPOS_NPT_PRESCRICAO_P6)
+}
+
+export function rotuloNptPrescricaoP6(s:LeitoState){
+ const npt=lerNptPrescricaoP6(s)
+ if(!npt||!revisarNptPrescricaoP6(s).total)return ''
+ return TIPOS_NPT_PRESCRICAO_P6.find(t=>t.id===npt.tipo)?.nome||''
+}

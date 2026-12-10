@@ -1,5 +1,6 @@
 import {numeroClinicoP6} from './numero-clinico-p6'
 import type {LeitoState} from './uti'
+import {rotuloNptPrescricaoP6} from './npt-prescricao-p6'
 
 export const SOLUCOES_EV=['Ringer Simples (RS)','Ringer Lactato (RL)','SF 0,9%','SF 0,45%','SF 3%','SG 5%','SG 10%','SG 25%','SG 50%','Aporte glicêmico','Solução Salina','Albumina 5%','Albumina 20%','Albumina 25%','Outra solução']
 export const SOLUCOES_ORAIS=['Água livre','Água filtrada','Solução de reidratação oral','Outra solução oral']
@@ -33,7 +34,7 @@ export function linhasDietaHidratacao(s:LeitoState):string[]{
  const itens:string[]=[]
  if(s.dietaVia){
   const zero=/^(?:zero|jejum|npo)$/i.test(s.dietaVia.trim())
-  const tipos=[s.dietaTipo,s.dietaDrc&&'DRC',s.dietaDiabetico&&'DM2',s.dietaHipertenso&&'Hipossódica / HAS'].filter(Boolean)
+  const tipos=[s.dietaTipo,rotuloNptPrescricaoP6(s),s.dietaDrc&&'DRC',s.dietaDiabetico&&'DM2',s.dietaHipertenso&&'Hipossódica / HAS'].filter(Boolean)
   itens.push(zero?'Dieta zero':`Dieta: ${s.dietaVia}${tipos.length?' — '+tipos.join(' / '):''}${/oral/i.test(s.dietaVia)&&s.dietaHorario?' — '+s.dietaHorario:''}${dietaComVazao(s.dietaVia)&&s.dietaVazao?' — '+s.dietaVazao+' ML/H':''}`)
  }
  const ev=(sol:string,vol?:string,min?:string,q?:string)=>{

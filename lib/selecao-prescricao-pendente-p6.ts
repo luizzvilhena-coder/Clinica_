@@ -7,7 +7,7 @@ const mesmaPessoa=(a:LeitoState,b:LeitoState)=>identidadeCondutas(0,'',a)===iden
 const alterados=(base:LeitoState,next:LeitoState)=>[...new Set([...Object.keys(base),...Object.keys(next)])].filter(k=>!mesmoConteudo((base as any)[k],(next as any)[k]))
 export function aplicarSelecaoPendenteP6(base:LeitoState,rascunho:LeitoState,atual:LeitoState){
  if(!mesmaPessoa(base,atual))throw Error('O paciente mudou. Reabra a seleção antes de confirmar.')
- for(const k of ['atbs','atbsPrev','tevSim','tevTxt','lamgSim','lamgTxt','dietaVia','hidroVia'] as const)if(!mesmoConteudo(base[k],rascunho[k])&&!mesmoConteudo(base[k],atual[k])&&!mesmoConteudo(rascunho[k],atual[k]))throw Error('Esta seleção foi alterada em outra tela. O rascunho foi mantido; confira os itens já confirmados antes de tentar novamente.')
+ for(const k of ['atbs','atbsPrev','tevSim','tevTxt','lamgSim','lamgTxt','dietaVia','dietaNptP6','hidroVia'] as const)if(!mesmoConteudo(base[k],rascunho[k])&&!mesmoConteudo(base[k],atual[k])&&!mesmoConteudo(rascunho[k],atual[k]))throw Error('Esta seleção foi alterada em outra tela. O rascunho foi mantido; confira os itens já confirmados antes de tentar novamente.')
  return mesclarAlteracoesLocais(base,rascunho,atual)
 }
 export function selecaoConfirmadaP6(base:LeitoState,esperado:LeitoState,banco:LeitoState){
