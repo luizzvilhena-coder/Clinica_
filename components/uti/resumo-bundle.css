@@ -327,3 +327,45 @@ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-f
 .p6-resumo-popup .p6-resumo-renal{display:inline;margin:0!important;padding:0!important;border:0;background:transparent}
 .p6-resumo-popup .p6-renal-cabecalho{display:inline!important}
 .p6-resumo-popup .p6-renal-cabecalho>button{font:inherit;line-height:1.2;padding:0 .25em;border-width:1px}
+
+/* Duplas fixas no resumo em telas estreitas, mesmo se um dos valores não existir. */
+@media (max-width: 1023px), (max-width: 1366px) and (pointer: coarse) {
+  .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: .65em;
+    row-gap: 0;
+  }
+  .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo > [data-sinal] {
+    grid-column: var(--p6-sinais-coluna);
+    grid-row: var(--p6-sinais-linha);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .p6-resumo-popup .p6-sinais-resumo > :is([data-sinal="fc"], [data-sinal="pa"]) { --p6-sinais-linha: 1; }
+  .p6-resumo-popup .p6-sinais-resumo > :is([data-sinal="spo2"], [data-sinal="temp"]) { --p6-sinais-linha: 2; }
+  .p6-resumo-popup .p6-sinais-resumo > [data-sinal="gc"] { --p6-sinais-linha: 3; --p6-sinais-coluna: 1 / -1; }
+  .p6-resumo-popup .p6-sinais-resumo > :is([data-sinal="du"], [data-sinal="bh"]) { --p6-sinais-linha: 4; }
+  .p6-resumo-popup .p6-sinais-resumo > :is([data-sinal="hd"], [data-sinal="evac"]) { --p6-sinais-linha: 5; }
+  .p6-resumo-popup .p6-sinais-resumo > :is([data-sinal="fc"], [data-sinal="spo2"], [data-sinal="du"], [data-sinal="evac"]) { --p6-sinais-coluna: 1; }
+  .p6-resumo-popup .p6-sinais-resumo > :is([data-sinal="pa"], [data-sinal="temp"], [data-sinal="bh"], [data-sinal="hd"]) { --p6-sinais-coluna: 2; }
+  .p6-resumo-popup .p6-resumo-sinais-card > .p6-sinais-resumo > .p6-resumo-debitos-dispositivos {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 6;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 .65em;
+  }
+  .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo > :is(dt, dd) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo > .p6-sinal-valor,
+  .p6-resumo-popup .p6-sinais-resumo .p6-sinal-valor > .p6-sinal-extremos {
+    flex-wrap: nowrap;
+  }
+  .p6-resumo-popup .p6-sinais-resumo .p6-sinal-valor > span {
+    flex-shrink: 0;
+  }
+}

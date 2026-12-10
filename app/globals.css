@@ -3214,3 +3214,31 @@ html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clin
 }
 
 @media(max-width:767px){html body .p6-atalho-tecla{display:none!important}}
+
+/* Controles abertos em duplas no celular e no tablet, sem alterar o desktop. */
+@media (max-width: 1023px), (max-width: 1366px) and (pointer: coarse) {
+  .p6-controles-grade-area > .p6-grade-sinais.p6-vitals-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: start;
+  }
+  .p6-controles-grade-area > .p6-grade-sinais.p6-vitals-form > .p6-vital-card:not(.p6-controle-dispositivos) {
+    grid-column: auto;
+    min-width: 0;
+  }
+  .p6-controles-grade-area > .p6-grade-sinais.p6-vitals-form > .p6-controle-dispositivos {
+    grid-column: 1 / -1;
+  }
+  .p6-controles-grade-area > .p6-grade-sinais.p6-vitals-form > .p6-vital-card > summary {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .p6-controles-grade-area > .p6-grade-sinais.p6-vitals-form > .p6-vital-card:not(.p6-controle-dispositivos) > summary > :is(.p6-vital-title, .p6-vital-value) {
+    min-width: 0;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .p6-controles-grade-area > .p6-grade-sinais.p6-vitals-form .p6-vital-content {
+    min-width: 0;
+    overflow-x: auto;
+  }
+}
