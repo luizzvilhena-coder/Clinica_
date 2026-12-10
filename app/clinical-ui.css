@@ -924,20 +924,32 @@
 }
 
 @layer p6-interface {
- @media (min-width:768px) {
-  html body .p6-prescricao-detalhes {container: p6-editor-medicacao / inline-size;}
-  @container p6-editor-medicacao (min-width:30rem) {
-   html body .p6-prescricao-detalhes > .p6-rx-quantidade {flex:0 0 clamp(5.25rem,14cqi,9rem);}
-   html body .p6-prescricao-detalhes .p6-rx-quantidade > input {width:100%!important;}
-   html body .p6-prescricao-detalhes > .p6-rx-unidade {flex: .9 1 6rem;}
-   html body .p6-prescricao-detalhes > .p6-rx-diluicao {flex: 1.75 1 6rem;}
-   html body .p6-prescricao-detalhes > .p6-rx-apresentacao-modo {
-    display:flex;width:100%;min-width:0;align-items:end;gap:.5rem;
-   }
-   html body .p6-rx-apresentacao-modo > .p6-rx-apresentacao {flex:0 0 clamp(15rem,42cqi,21rem);width:auto;min-width:0;}
-   html body .p6-rx-apresentacao-modo > .p6-rx-modo {flex:1;width:auto;}
-   html body .p6-rx-apresentacao-modo .p6-rx-modo textarea {min-height:2.5rem;}
+ html body .p6-prescricao-detalhes {container: p6-editor-medicacao / inline-size;}
+ html body .p6-prescricao-detalhes > :is(.p6-rx-administracao,.p6-rx-apresentacao-modo) {
+  display:grid!important;width:100%;min-width:0;align-items:end;gap:clamp(3px,1.1cqi,8px);
+ }
+ html body .p6-prescricao-detalhes > .p6-rx-administracao {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,1.37fr) minmax(0,1.13fr) minmax(0,.9fr);
+ }
+ html body .p6-prescricao-detalhes > .p6-rx-administracao > label {
+  width:100%!important;min-width:0!important;overflow-wrap:anywhere;
+ }
+ html body .p6-prescricao-detalhes .p6-rx-quantidade > input {width:100%!important;}
+ html body .p6-prescricao-detalhes > .p6-rx-apresentacao-modo {grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+ html body .p6-rx-apresentacao-modo .p6-rx-modo textarea {min-height:2.5rem;}
+ @container p6-editor-medicacao (max-width:30rem) {
+  html body .p6-prescricao-detalhes .p6-rx-modo button.p6-prescricao-confirmar {
+   width:2.25rem!important;min-width:2.25rem!important;padding-inline:.2rem!important;
   }
+  html body .p6-rx-administracao :is(input,select) {padding-inline:.18rem!important;}
+ }
+ @container p6-editor-medicacao (min-width:30rem) {
+  html body .p6-prescricao-detalhes > .p6-rx-administracao {
+   grid-template-columns:clamp(5.25rem,14cqi,9rem) minmax(0,1fr) minmax(0,1.65fr) minmax(0,1.3fr) minmax(4rem,.85fr);
+  }
+  html body .p6-prescricao-detalhes > .p6-rx-apresentacao-modo {grid-template-columns:clamp(15rem,42cqi,21rem) minmax(0,1fr);}
+ }
+ @media (min-width:768px) {
   html body .p6-prescricao-abas > button {height:auto!important;min-height:54px!important;}
   html body .p6-acrescimos-documentos.p6-acrescimos-rodape > button.p6-prescricao-acao,
   html body .p6-prescricao-conteudo :is(.p6-prescricao-acoes,.p6-prescricao-secundarias) > button.p6-prescricao-acao {
