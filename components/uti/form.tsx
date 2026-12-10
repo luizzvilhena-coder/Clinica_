@@ -328,7 +328,7 @@ export function Alert({
   )
 }
 
-export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false, confirmarAoPausar=true }: { confirmarAoPausar?:boolean; value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean }) {
+export function AutoCompleteInput({ value, onChange, options, placeholder, ariaLabel, inlineSuggestions=false, autoFocus=false, confirmarAoPausar=true, sugestoesIniciais=[] }: { confirmarAoPausar?:boolean; value:string; onChange:(v:string)=>void; options:readonly string[]; placeholder?:string; ariaLabel?:string; inlineSuggestions?:boolean; autoFocus?:boolean; sugestoesIniciais?:readonly string[] }) {
   const campo=useCampoTextoFluido(value,onChange,confirmarAoPausar)
   const [focused,setFocused]=useState(false)
   const [selected,setSelected]=useState('')
@@ -337,7 +337,7 @@ export function AutoCompleteInput({ value, onChange, options, placeholder, ariaL
   const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR')
   const q=normalize(campo.texto.trim())
   const exact=sugestaoExataP6(options,campo.texto)
-  const filtered=focused && q && (inlineSuggestions||!exact) && campo.texto!==selected ? buscarSugestoesP6(options,campo.texto) : []
+  const filtered=focused ? (!q?sugestoesIniciais:(inlineSuggestions||!exact)&&campo.texto!==selected?buscarSugestoesP6(options,campo.texto):[]) : []
   const choose=(option:string)=>{
     campo.digitar(option)
     campo.confirmar()

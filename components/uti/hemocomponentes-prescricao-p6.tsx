@@ -67,7 +67,7 @@ export function LinhaHemocomponentePrescricaoP6({s,update,index,numero,onRemover
  if(!produto)return null
  return <li className={classeCardPrescricao(numero-1)+' p6-prescricao-manual-item p6-prescricao-hemo-item'} data-p6-prescricao-manual-index={index}>
   <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero}.</span><div className="min-w-0 flex-1"><button type="button" className="w-full min-w-0 whitespace-pre-wrap break-words text-left text-[10px] font-medium uppercase" aria-expanded={aberto} onClick={editar}>{nome} · {dose} · {s.prescManualDetalhes?.[index]?.via||'EV'}</button></div>
-  <button type="button" aria-label={'Editar quantidade de '+nome} className="p6-prescricao-acao-item rounded border px-2" onClick={aberto?onFechar:editar}>✎</button><button type="button" aria-label={'Remover '+nome} className="p6-prescricao-acao-item rounded border px-2 text-destructive" onClick={onRemover}>×</button>
+  <button type="button" aria-label={'Remover '+nome} className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-destructive" onClick={onRemover}>×</button>
   {aberto&&<QuantidadeManual key={dose} produto={produto} valorInicial={dose} onCancelar={()=>{if(!lerQuantidadeHemocomponenteP6(dose))onCancelarNovo();else onFechar()}} onConfirmar={(valor,unidade)=>{update(st=>{if(st.prescManual[index]!==nome||(st.prescManualDetalhes?.[index]?.dose||'')!==dose){setErro('A prescrição mudou. Confira a linha e repita a edição.');return st}return confirmarHemocomponenteP6(st,produto.id,valor,index,unidade)});onFechar()}}/>}
   {erro&&<p role="alert" className="w-full text-destructive">{erro}</p>}
  </li>
