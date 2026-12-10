@@ -156,7 +156,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
             {pediatria?<div className="grid grid-cols-2 gap-1">
               <TextInput type="number" value={vitaisNumericos.glicemiaMin||''} onChange={glicemiaMin=>set({glicemiaMin} as any)} placeholder="Mín. mg/dL" aria-label="Glicemia mínima" />
               <TextInput type="number" value={vitaisNumericos.glicemiaMax||s.glicemiaValor||''} onChange={glicemiaMax=>set({glicemiaMax,glicemiaValor:glicemiaMax} as any)} placeholder="Máx. mg/dL" aria-label="Glicemia máxima" />
-            </div>:<ControleGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero} hoje={hoje} foto={<FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} tipo="glicemia" enfermariaLegada={enfermariaLegada} compacto/>}/>}
+            </div>:<ControleGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero}/>}
             {!pediatria&&setor==='Enfermaria'&&<details className="rounded border bg-card p-2"><summary className="cursor-pointer font-semibold">Revisão glicêmica</summary><RevisaoGlicemiaIntegrada s={s} update={update} setor={setor} numero={numero} turno="enfermaria" hoje={hoje} enfermariaLegada={enfermariaLegada}/></details>}
           </div>
         </ControleCard>

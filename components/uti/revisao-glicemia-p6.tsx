@@ -1,5 +1,5 @@
 'use client'
-import {useState,useEffect,type ReactNode} from 'react'
+import {useState,useEffect} from 'react'
 import {usaBundleUti,volumeGlicose} from '@/lib/bundle-uti'
 import type {SectionProps} from './types'
 import {Segmented} from './form'
@@ -78,7 +78,7 @@ function Afericoes({s,update,setor='UTI',numero=0,mostrarMomento=false}:Props&{m
   <div className="p6-afericoes-acoes"><button type="button" className={bot+' p6-mais-afericao'} onClick={()=>{const linha=vazia();setLinhas(v=>[...v,linha])}}>+ Aferição</button></div>
  </div>
 }
-export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero,foto}:{hoje:string;foto:ReactNode}&Props){
+export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero}:Props){
  const rev=s.glicemiaRevisaoP6||{},r=resumoIntegradoGlicemiaP6(s),perfil=rev.perfil||'',persistente=rev.persistencia||rev.faixa?.persistente||''
  const alterar=(patch:Partial<SectionProps['s']>,g:Partial<RevisaoGlicemiaP6>)=>update(st=>({...st,...patch,glicemiaRevisaoP6:{...st.glicemiaRevisaoP6,...g}}))
  const selecionar=(v:PerfilGlicemiaP6)=>{
@@ -86,7 +86,7 @@ export function ControleGlicemiaIntegrada({s,update,setor='UTI',numero,foto}:{ho
   alterar({glicemia:rotulo,confirmacoes:{...s.confirmacoes,glicemia:!!v}},{perfil:v,perfilEm:new Date().toISOString(),persistencia:v==='hiper'&&perfil==='hiper'?rev.persistencia:'Não avaliado'})
  }
  return <div className="space-y-2 text-xs">
-  <div className="p6-glicemia-cabecalho"><label className="font-semibold">Perfil glicêmico<select aria-label="Perfil glicêmico" className={inp} value={perfil} onChange={e=>selecionar(e.target.value as PerfilGlicemiaP6)}><option value="">Selecionar</option><option value="hiper">Hiperglicêmico</option><option value="eu">Euglicêmico</option><option value="hipo">Hipoglicêmico</option></select></label><div className="min-w-0">{foto}</div></div>
+  <div className="p6-glicemia-cabecalho"><label className="max-w-xs font-semibold">Perfil glicêmico<select aria-label="Perfil glicêmico" className={inp} value={perfil} onChange={e=>selecionar(e.target.value as PerfilGlicemiaP6)}><option value="">Selecionar</option><option value="hiper">Hiperglicêmico</option><option value="eu">Euglicêmico</option><option value="hipo">Hipoglicêmico</option></select></label></div>
   <Afericoes s={s} update={update} setor={setor} numero={numero}/>
   {perfil==='hiper'&&<div className="p6-glicemia-persistencia border-t pt-2"><Segmented
    label="Duas ou mais glicemias ≥180 mg/dL nas últimas 24h?"
