@@ -70,7 +70,7 @@ function Afericoes({s,update,setor='UTI',numero=0,mostrarMomento=false}:Props&{m
    <label>Hora<input className={inp} type="time" value={l.hora} onChange={e=>editar(l.id,{hora:e.target.value})}/></label>
    {mostrarMomento&&<label className="col-span-3">Momento<select className={inp} value={l.momento} onChange={e=>editar(l.id,{momento:e.target.value})}><option value="">Selecionar</option>{momentos.map(m=><option key={m}>{m}</option>)}</select></label>}
    {l.erro&&<p className="col-span-3 text-red-700 dark:text-red-300" role="alert">{l.erro}</p>}
-   <div className="p6-afericao-decisoes col-span-3 flex items-center justify-between gap-2">
+   <div className="p6-afericao-decisoes col-span-3 flex items-center justify-end gap-2">
     <button type="button" className={bot+' border-red-500 text-red-700 dark:text-red-300'} onClick={()=>cancelar(l.id)}>Cancelar</button>
     <button type="button" className={bot+' border-primary bg-primary text-primary-foreground'} onClick={()=>gravar(l)}>Confirmar</button>
    </div>
