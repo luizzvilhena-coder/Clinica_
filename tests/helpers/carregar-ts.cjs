@@ -5,6 +5,7 @@ module.exports=function criarCarregador(root=path.resolve(__dirname,'../..')){
   const base=path.resolve(root,file),resolved=[base,base+'.ts',base+'.tsx',base+'/index.ts'].find(f=>fs.existsSync(f)&&fs.statSync(f).isFile());
   if(!resolved)throw Error('Módulo não encontrado: '+file);
   if(resolved.endsWith('.css'))return {};
+  if(resolved.endsWith('.json'))return require(resolved);
   if(cache.has(resolved))return cache.get(resolved).exports;
   const m={exports:{}};cache.set(resolved,m);
   const req=p=>p.startsWith('.')||p.startsWith('@/')?load(p.startsWith('@/')?p.slice(2):path.resolve(path.dirname(resolved),p)):require(require.resolve(p,{paths:[root]}));

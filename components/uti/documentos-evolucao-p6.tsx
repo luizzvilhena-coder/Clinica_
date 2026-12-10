@@ -1,4 +1,5 @@
 'use client'
+import {linhasDispositivosControlesP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
@@ -17,7 +18,7 @@ import {filtrarSecoesEvolucaoP6,preencherAusenciasEvolucaoP6} from '@/lib/config
 import {textoSemGasometriasExcluidasP6} from '@/lib/gasometria'
 type Extra=LeitoState&{hdaP6?:string;hdaDataP6?:string;admissoesP6?:{local:string;data:string;texto:string}[];evolucoesEstruturadasP6?:{data:string;hda:string;evolucao:string;exameFisico:string}[];evolucoesClinicasP6?:{data:string;texto:string}[];examesFisicosP6?:{id:string;data:string;geral:string;neurologico:string;cardiovascular:string;respiratorio:string;abdominal:string;geniturinario:string;extremidades:string}[]}
 type Sec={heading:string;lines:string[]}
-export type OpcoesEvolucaoTexto={incluirBundle?:boolean;chaveBundle?:string;todosLabs?:boolean;incluirAtbs?:boolean;topicosExcluidos?:string[]}
+export type OpcoesEvolucaoTexto={incluirBundle?:boolean;chaveBundle?:string;todosLabs?:boolean;incluirAtbs?:boolean;controlesNoTextoCorrido?:boolean;topicosExcluidos?:string[]}
 export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucaoAtual?:string,opcoes:OpcoesEvolucaoTexto={}):Sec[]{
  const x=s as Extra
  const ultima=x.evolucoesEstruturadasP6?.at(-1)
@@ -64,36 +65,12 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
  const normalizarDispositivo=(nome:string)=>norm(normalizarNomeDispositivoP6(nome)).replace(/\bSONDA NASOGASTRICA\b/g,'SNG').replace(/\bSONDA NASOENTERAL\b/g,'SNE').replace(/\bTUBO OROTRAQUEAL\b/g,'TOT').replace(/\bIOT\b/g,'TOT')
  const ladoDispositivo=(valor:string)=>{const v=norm(valor);return ['E','ESQ','ESQUERDO','ESQUERDA'].includes(v)?'ESQUERDO':['D','DIR','DIREITO','DIREITA'].includes(v)?'DIREITO':valor}
- const ativosTopicos=registrosDispositivos.filter(d=>!d.retirado)
- const ativosDispositivos=ativosTopicos.map(d=>{
-  const nome=normalizarDispositivo(d.nome)
-  const eDreno=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)
-  return {chave:nome+' '+(eDreno?ladoDispositivo(d.local||'SEM LADO'):'').toLocaleUpperCase('pt-BR'),texto:[d.nome,eDreno?ladoDispositivo(d.local||''):d.local,d.data?fmtDate(d.data):''].filter(Boolean).join(' — '),dreno:eDreno}
- })
- // Campos legados só são fallback quando o tópico ainda não tem registro.
- // Registro retirado impede que o dispositivo reapareça como ativo.
- const tipoJaRegistrado=(alvo:string)=>registrosDispositivos.some(d=>normalizarDispositivo(d.nome)===normalizarDispositivo(alvo))
- const legadoAtivo:string[]=[]
- if(s.cvcSim&&!tipoJaRegistrado('CVC'))legadoAtivo.push(['CVC',s.cvcTxt,s.cvcImplante?fmtDate(s.cvcImplante):''].filter(Boolean).join(' — '))
- if(s.svdSim&&!tipoJaRegistrado('SVD'))legadoAtivo.push(['SVD',s.svdImplante?fmtDate(s.svdImplante):''].filter(Boolean).join(' — '))
- if(s.sngSim&&!tipoJaRegistrado('SNG'))legadoAtivo.push(['SNG',s.sngImplante?fmtDate(s.sngImplante):''].filter(Boolean).join(' — '))
- if((s.o2Interface==='iot'||s.o2Interface==='tqt')&&!tipoJaRegistrado(s.o2Interface==='iot'?'TOT':'TQT'))legadoAtivo.push([s.o2Interface==='iot'?'TOT':'TQT',s.viaAereaImplante?fmtDate(s.viaAereaImplante):''].filter(Boolean).join(' — '))
- const contagemDrenos=new Map<string,number>()
- for(const item of ativosDispositivos)if(item.dreno)contagemDrenos.set(item.chave,(contagemDrenos.get(item.chave)||0)+1)
- const vistosDrenos=new Map<string,number>()
- const linhasDispositivosAtivos=ativosDispositivos.map(item=>{
-  if(!item.dreno||contagemDrenos.get(item.chave)===1)return item.texto
-  const n=(vistosDrenos.get(item.chave)||0)+1;vistosDrenos.set(item.chave,n)
-  return item.texto+' ('+n+'/'+contagemDrenos.get(item.chave)+')'
- })
- const linhasDispositivosAtivosFinal=[...linhasDispositivosAtivos,...legadoAtivo]
  const dispositivosPrevios=registrosDispositivos.filter(d=>Boolean(d.retirado)).map(d=>{
   const nome=normalizarDispositivo(d.nome)
   const local=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)?ladoDispositivo(d.local||''):d.local
   const status='RETIRADO EM '+fmtDate(d.retirado!)
   return [d.nome,local,status].filter(Boolean).join(' — ')
  })
- add('DISPOSITIVOS:',...linhasDispositivosAtivosFinal,...dispositivosPrevios)
 
  const sedativos=SEDATIVOS.filter(d=>s.sedoSim&&s.sedo?.[d.k]?.on).map(d=>{
   const v=s.sedo[d.k]
@@ -119,7 +96,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PROFILAXIAS:',s.tevSim?'TEV: '+(nomeProfilaxiaAtual(s.tevTxt,'tev')||'SIM'):'TEV: NÃO',s.lamgSim?'LAMG: '+(nomeProfilaxiaAtual(s.lamgTxt,'lamg')||'SIM'):'LAMG: NÃO')
  add('PARÂMETROS VENTILATÓRIOS:',(_setor==='Enfermaria'&&estadoGeralTexto(s)?'PACIENTE EM '+estadoGeralTexto(s)+', ':'')+respiratoryText(s,_setor))
  add('AVALIAÇÃO NEUROLÓGICA:',line('RASS',s.rass),line('BPS',s.bps),line('GLASGOW',[s.glasgowOcular?'O'+s.glasgowOcular:'',s.glasgowVerbal?'V'+s.glasgowVerbal:'',s.glasgowMotora?'M'+s.glasgowMotora:''].filter(Boolean).join(' ')),line('PUPILAS',s.pupilas),line('DESCRIÇÃO',s.neuroDescricao))
- add('HEMODIÁLISE:',s.hdSim?(s.hdTxt||'EM USO'):'')
+ if(!opcoes.controlesNoTextoCorrido)add('HEMODIÁLISE:',textoHemodialiseControlesP6(s,hoje))
  const vitais=s as LeitoState&{fcMin?:string;fcMax?:string;glicemiaMin?:string;glicemiaMax?:string;tempStatus?:string;spo2Status?:string}
  const classeVital=(v:string)=>_setor==='Enfermaria'&&/^(?:HEMODINAMICAMENTE )?(?:ESTÁVEL|INSTÁVEL)$/.test(v.trim().toLocaleUpperCase('pt-BR'))?'':v
  const controle=[...(s.p6ControlesHistorico||[])].sort((a,b)=>(b.data+' '+b.hora).localeCompare(a.data+' '+a.hora))[0]
@@ -142,6 +119,8 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('PRESCRIÇÃO:',...ordens.filter(t=>t.origem==='adicionada'&&!/^(?:DIETA|HIDRATACAO|ANTIBIOTICO)\b/.test(tipoOrdem(t))).map(t=>t.texto))
  add('SINAIS VITAIS:',line('FC',faixa(vitais.fcMin,vitais.fcMax)||classeVital(s.fc)||(s.fcAfericoes||[]).join(' — ')||leituras(controle?.fcAfericoes)),line('PA',faixa(s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:'')||classeVital(s.pa)||(s.paAfericoes||[]).map(a=>a.pas+'/'+a.pad).join(' — ')||controle?.paAfericoes?.map(a=>a.pas+'/'+a.pad).join(' — ')),line('FR',s.fr||leituras(controle?.frAfericoes)),line('SPO2',[faixa(s.spo2Min,s.spo2Max)||s.spo2||leituras(controle?.spo2Afericoes),vitais.spo2Status].filter(Boolean).join(' — ')),line('TEMPERATURA',[vitais.tempStatus,s.temp||leituras(controle?.tempAfericoes)].filter(Boolean).join(' — ')),line('GLICEMIA',[s.glicemia,faixa(vitais.glicemiaMin,vitais.glicemiaMax)||s.glicemiaValor||leituras(controle?.glicemiaAfericoes)].filter(Boolean).join(' — ')),...(_setor==='Enfermaria'?[...linhasEliminacoesP6(s),line('BALANÇO HÍDRICO',s.balanco)]:[]))
  if(_setor!=='Enfermaria')add('DIURESE E BALANÇO HÍDRICO:',line('DIURESE',[s.p6Integracoes?.diureseMl?s.p6Integracoes.diureseMl+' ML':s.svdDebito?s.svdDebito+' ML':leituras(controle?.diureseAfericoes),s.p6Integracoes?.diureseHoras?s.p6Integracoes.diureseHoras+' H':'',s.p6Integracoes?.viaUrinaria,s.diureseSemSvd].filter(Boolean).join(' — ')),line('BALANÇO HÍDRICO',s.balanco))
+ if(!opcoes.controlesNoTextoCorrido||dispositivosPrevios.length)
+  add('DISPOSITIVOS:',...(opcoes.controlesNoTextoCorrido?[]:linhasDispositivosControlesP6(s,true)),...dispositivosPrevios)
  if(_setor!=='Enfermaria')add('EVACUAÇÃO:',[s.evac==='sim'?'EVACUAÇÕES PRESENTES':s.evac==='nao'?'SEM EVACUAÇÕES NO PERÍODO':'EVACUAÇÕES NÃO REGISTRADAS',s.evac&&s.evacUltima?fmtDate(s.evacUltima):'',s.evac==='sim'?s.evacAspecto:''].filter(Boolean).join(' — '))
 
  const hda=x.hdaP6??ultima?.hda??''

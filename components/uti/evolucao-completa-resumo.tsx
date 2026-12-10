@@ -35,6 +35,17 @@ import {contextoLinhaP6,sugestoesTopicosP6,reconhecerLinhaEvolucaoP6,TOPICOS_DIR
 import {filtrarSecoesEvolucaoP6,preencherAusenciasEvolucaoP6,gruposEvolucaoP6,idsFolhasEvolucaoP6,todasFolhasEvolucaoP6,exclusoesPadraoEvolucaoP6,exclusoesFolhasEvolucaoP6,ordenarSecoesEvolucaoP6,inserirTitulosGruposEvolucaoP6,salvarConfiguracaoEvolucaoP6,configuracaoEvolucaoDoLeitoP6,configurarEvolucaoDosLeitosP6} from '@/lib/configuracao-evolucao-p6'
 
 const PAUSA_DIGITACAO_MS=1800
+const narrativasAutomaticasDaSessao = new Map<string,string>()
+const compararNarrativaAutomatica=(texto:string)=>texto.replace(/^[-•*]\s*/,'').trim().toLocaleUpperCase('pt-BR')
+function guardarNarrativaAutomaticaP6(paciente:string,texto:string){
+ narrativasAutomaticasDaSessao.delete(paciente)
+ if(!texto)return
+ if(narrativasAutomaticasDaSessao.size>=32){
+  const primeira=narrativasAutomaticasDaSessao.keys().next().value
+  if(primeira!==undefined)narrativasAutomaticasDaSessao.delete(primeira)
+ }
+ narrativasAutomaticasDaSessao.set(paciente,compararNarrativaAutomatica(texto))
+}
 
 type DiscussaoSalva={id:string;dataHora:string;texto:string;origem:'chatgpt'}
 type Dados=LeitoState&{evolucaoRascunhoP6?:string;evolucoesEstruturadasP6?:{evolucao:string;salvoEm?:string;data:string;profissional?:string}[];evolucoesClinicasP6?:{texto:string;data:string}[];discussoesIAP6?:DiscussaoSalva[]}
@@ -44,7 +55,10 @@ type Props={contextoFonte?:'atalho'|'card';chaveBundle?:string;cabecalhoComparti
 export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,texto:string,premium:boolean,opcoes:OpcoesEvolucaoTexto={}){
  opcoes={incluirBundle:premium,...opcoes}
  let narrativa=narrativaEvolucaoP6(texto)
- if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria')narrativa='- '+evolutionText(s,data,setor)
+ if(!narrativa.replace(/[-•*\s]/g,'')&&premium&&setor!=='Pediatria'){
+  narrativa='- '+evolutionText(s,data,setor)
+  opcoes={...opcoes,controlesNoTextoCorrido:true}
+ }
  const configuracao=opcoes.topicosExcluidos??configuracaoEvolucaoDoLeitoP6(s,setor)
  const originais=montarEvolucaoP6(s,data,setor,narrativa,{todosLabs:true,...opcoes,topicosExcluidos:configuracao})
  const secoes=Object.keys(s.revisoesTextoEvolucaoP6||{}).length?aplicarRevisoesTextoEvolucaoP6(s,originais,montarEvolucaoP6(s,data,setor,narrativa),opcoes):originais
@@ -570,8 +584,11 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    if(!confirmarSubstituicao())return
    prepararSubstituicao()
    const plantao=plantaoAtual(),narrativaManual=narrativaEvolucaoP6(textoInicial)
-   const narrativaNova=narrativaManual.trim()?narrativaManual:premium&&pacienteCadastradoP6(atual)?evolutionText(atual,plantao.data,setor):''
-   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+   const permaneceAutomatica=narrativasAutomaticasDaSessao.get(paciente)===compararNarrativaAutomatica(narrativaManual)
+   const automatica=setor!=='Pediatria'&&(permaneceAutomatica||(!narrativaManual.trim()&&premium&&pacienteCadastradoP6(atual)))
+   const narrativaNova=automatica?evolutionText(atual,plantao.data,setor):narrativaManual
+   const gerado=atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(atual,plantao.data,setor,narrativaNova,false,{chaveBundle,todosLabs:true,controlesNoTextoCorrido:automatica,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(atual,setor)}),atual,plantao.data,setor,numero,plantao.turno,hospital)
+   guardarNarrativaAutomaticaP6(paciente,automatica?narrativaEvolucaoP6(gerado):'')
    aplicarTexto(gerado)
    // Atualiza os tópicos estruturados sem apagar a narrativa já escrita.
    aguardandoEspelho.current=narrativaEvolucaoP6(gerado)
@@ -588,6 +605,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const data=plantaoAtual().data,atual=dadosRecentes()
    const narrativa=setor==='Pediatria'?narrativaEvolucaoP6(gerarTextoAtual(atual,data,setor,'',true)):evolutionText(atual,data,setor)
    const anterior=textoAtual.current,gerado=substituirNarrativaEvolucaoP6(anterior,narrativa)
+   if(setor!=='Pediatria')guardarNarrativaAutomaticaP6(identidade,narrativaEvolucaoP6(gerado))
    if(timer.current!==null)clearTimeout(timer.current)
    timer.current=null;pendente.current=null
    aplicarTexto(gerado,false)

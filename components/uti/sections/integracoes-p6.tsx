@@ -1,5 +1,6 @@
 'use client'
 import { dispositivosLegadosBundle } from '@/lib/bundle-uti'
+import {dispositivoComDebitoP6,type DispositivoP6} from '@/lib/controles-dispositivos-p6'
 import { useState, useRef } from 'react'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
@@ -10,7 +11,7 @@ import {nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {AutoCompleteInput} from '../form'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6,escalonarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
-type Registro = { id:string; nome:string; data:string; local:string; debito:string; aspecto:string; revisao:string; justificativa:string; retirado?:string }
+type Registro = DispositivoP6
 type Extra = { culturasAtb?:string; viaAereaPosTre?:string; dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; aspectoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
 const grupos:Record<string,string[]> = {
  'Cateteres e acessos vasculares':['CVC','PICC','Port-a-Cath','Acesso periférico','Cateter arterial','Cateter de artéria pulmonar','Introdutor vascular','Shilley','Permcath','Cateter de hemodiálise','Cânula ECMO'],
@@ -73,7 +74,7 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  })
  const registros=x.dispositivos||[]
  const ativos=registros.filter(r=>!r.retirado)
- const atualizar=(id:string,p:Partial<Registro>)=>patch({dispositivos:registros.map(r=>r.id===id?{...r,...p}:r)})
+ const atualizar=(id:string,p:Partial<Registro>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:(prev.p6Integracoes?.dispositivos||[]).map(r=>r.id===id?{...r,...p}:r)}}))
  const inserir=()=>{if(!nome)return;const id=Date.now().toString()+Math.random().toString(36).slice(2);patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}]});setExpandido(id);if(nome==='SVD')patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}],viaUrinaria:'SVD'})}
  const svd=s.svdSim||ativos.some(r=>r.nome==='SVD')
  const vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
@@ -92,9 +93,9 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2 [&>*]:min-w-0">
   <label className="col-span-2"><span className={lbl}>Nome do dispositivo / cuidado</span><input className={inp} key={r.id+'-'+r.nome} defaultValue={r.nome} onBlur={e=>{const nome=e.currentTarget.value.trim();if(nome&&nome!==r.nome)atualizar(r.id,{nome});else e.currentTarget.value=r.nome}} /></label>
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
- {/dreno torácico|pigtail pleural/i.test(r.nome)?<Escolha nome="Lado" valor={normalizarLado(r.local)} opcoes={['Esquerdo','Direito']} onChange={v=>atualizar(r.id,{local:v})}/>:<Campo nome="Local / posição" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>}
+ {/dreno|penrose|portovac|jackson|blake|pigtail/i.test(r.nome)?<Escolha nome="Lado" valor={normalizarLado(r.local)} opcoes={[...new Set(['Esquerdo','Direito','Bilateral',...(r.local?[normalizarLado(r.local)]:[])])]} onChange={v=>atualizar(r.id,{local:v})}/>:<Campo nome="Local / posição" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>}
  {!simples&&r.nome==='SVD'&&<><label className="col-span-2"><span className={lbl}>Aspecto da urina</span><select className={inp} value={r.aspecto||''} onChange={e=>atualizar(r.id,{aspecto:e.target.value})}><option value="">Selecione o aspecto</option>{['Clara','Amarelo-clara','Amarelo-escura','Escura','Turva','Com grumos','Sem grumos','Hematúrica','Com sedimentos','Outro'].map(x=><option key={x} value={x}>{x}</option>)}</select></label></>}
-  {!simples&&(/dreno|penrose|portovac|jackson|blake|ostomia|DVE|ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome))&&<>{(!/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)||/press[aã]o negativa/i.test(r.nome))&&<Campo nome="Débito 24h (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/>}<Campo nome={/DVE/i.test(r.nome)?'Aspecto / altura DVE':/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)?'Aspecto / estágio / cobertura':'Aspecto / efluente'} valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
+  {!simples&&(/dreno|penrose|portovac|jackson|blake|ostomia|DVE|ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome))&&<>{(!/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)||/press[aã]o negativa/i.test(r.nome))&&<><Campo nome="Débito (mL)" type="number" valor={r.debito} onChange={v=>atualizar(r.id,{debito:v})}/><Campo nome="Intervalo do débito (h)" type="number" valor={r.debitoHoras||''} onChange={v=>atualizar(r.id,{debitoHoras:v})}/></>}<Campo nome={/DVE/i.test(r.nome)?'Aspecto / altura DVE':/ferida|les[aã]o|queimadura|enxerto|curativo/i.test(r.nome)?'Aspecto / estágio / cobertura':'Aspecto / efluente'} valor={r.aspecto} onChange={v=>atualizar(r.id,{aspecto:v})}/></>}
   {!simples&&<><Escolha nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Revisão do cuidado':'Checklist diário'} valor={r.revisao} opcoes={categoria==='Estomias'||categoria==='Feridas e curativos'?['Manter','Reavaliar','Planejar troca do cuidado']:['Manter','Reavaliar','Planejar retirada']} onChange={v=>atualizar(r.id,{revisao:v})}/>
  <Campo nome="Indicação / justificativa" valor={r.justificativa} onChange={v=>atualizar(r.id,{justificativa:v})}/>
   </>}
