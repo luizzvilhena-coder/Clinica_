@@ -909,3 +909,16 @@
   background:transparent!important;border:0!important;box-shadow:none!important;
  }
 }
+
+@layer p6-interface {
+ html body .p6-atb-selecao-mover button.p6-atb-escolha {
+  width:auto!important;min-height:2rem!important;white-space:normal!important;overflow-wrap:anywhere;
+  border-color:#2563eb!important;background:var(--card)!important;color:var(--foreground)!important;
+ }
+ html body .p6-atb-selecao-mover button.p6-atb-escolha[aria-pressed="true"] {
+  border-color:#1d4ed8!important;background:#1d4ed8!important;color:white!important;
+ }
+ html body .p6-problema-linha > button.p6-problema-excluir {
+  width:auto!important;min-height:1.75rem!important;padding:.15rem .4rem!important;align-self:center!important;
+ }
+}

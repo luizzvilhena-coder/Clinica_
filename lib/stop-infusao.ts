@@ -16,3 +16,17 @@ export function textoStopInfusao(s:LeitoState,tipo:Tipo){
  const dia=data?data.slice(0,10).split('-').reverse().join('/'):'data não registrada'
  return (tipo==='dva'?'DVA suspensas':'Sedação suspensa')+' — '+dia+' às '+(hora||'hora não registrada')
 }
+
+export type SelecaoInfusaoP6=''|'nao'|'sim'|'stop'
+export function tipoSelecaoInfusaoP6(s:LeitoState,tipo:Tipo):SelecaoInfusaoP6{
+ const [stop,sim]=tipo==='dva'?[s.dvaStop,s.dvaSim]:[s.sedoStop,s.sedoSim]
+ return stop?'stop':sim?'sim':s.confirmacoes?.[tipo]?'nao':''
+}
+export function selecionarInfusaoP6(s:LeitoState,tipo:Tipo,valor:SelecaoInfusaoP6,data:string,hora:string):LeitoState{
+ const estavaStop=tipoSelecaoInfusaoP6(s,tipo)==='stop'
+ // Pressing an already selected STOP must not erase the clinical suspension.
+ if(!valor&&estavaStop)return s
+ const atual=valor==='stop'||estavaStop?atualizarStopInfusao(s,tipo,valor==='stop',data,hora):s
+ const confirmacoes={...atual.confirmacoes,[tipo]:!!valor}
+ return tipo==='dva'?{...atual,confirmacoes,dvaSim:valor==='sim'}:{...atual,confirmacoes,sedoSim:valor==='sim'}
+}

@@ -457,7 +457,7 @@ export type LeitoState = {
   confFamData: string
   altaEnfermariaData: string
   checkout: Record<string, boolean>
-  probOverride: Partial<Record<ProbKey, boolean>>
+  probOverride: Partial<Record<ProbKey | `lab:${string}`, boolean>>
   probResolvido: Record<string, boolean>
   outrosSim: boolean
   outrosTxt: string

@@ -85,7 +85,7 @@ import { ITENS_BUNDLE, usaBundleUti } from '@/lib/bundle-uti'
 import { CamIcu } from './sections/cam-icu'
 import { Prescricao } from './sections/prescricao'
 import { EscoresDoLeito } from './protocolos-avancados/EscoresDoLeito'
-import {marcarProblemaManejadoP6} from '@/lib/problemas-ativos-p6'
+import {aplicarAcaoProblemaP6,type AcaoProblemaAtivoP6} from '@/lib/problemas-ativos-p6'
 import { AvaliacaoPreviaEspecialistas, Condutas, Metas, Pendencias, Problemas } from './sections/problemas'
 import { PediatriaDose } from './pediatria-modulos'
 import { PediatriaVisual } from './pediatria-visual'
@@ -1158,7 +1158,15 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
     return()=>window.removeEventListener('uti:guia-atualizar-leito',editarComponenteOriginal);
   },[numero,update])
 
-  useEffect(()=>{const manejar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;setor?:string;identidade?:string;chave:string;valor:boolean;id?:string}>).detail;if(!d||d.numero!==numero||(d.setor&&d.setor!==setor)||somenteLeitura)return;update(st=>d.identidade&&d.identidade!==identidadeCondutas(numero,setor,st)?st:marcarProblemaManejadoP6(st,d,d.valor))};window.addEventListener('uti:problema-manejado',manejar);return()=>window.removeEventListener('uti:problema-manejado',manejar)},[numero,setor,somenteLeitura,update])
+  useEffect(()=>{
+    const agir=(ev:Event)=>{
+      const d=(ev as CustomEvent<{numero:number;setor:string;identidade:string;acao:AcaoProblemaAtivoP6}>).detail
+      if(!d||d.numero!==numero||d.setor!==setor||somenteLeitura||!d.acao||!d.identidade)return
+      update(st=>d.identidade===identidadeCondutas(numero,setor,st)?aplicarAcaoProblemaP6(st,setor,d.acao):st)
+    }
+    window.addEventListener('uti:problema-ativo',agir)
+    return()=>window.removeEventListener('uti:problema-ativo',agir)
+  },[numero,setor,somenteLeitura,update])
   useEffect(()=>{const alternar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;setor:string;identidade:string}>).detail;if(!d||d.numero!==numero||d.setor!==setor||somenteLeitura||d.identidade!==identidadeCondutas(numero,setor,stateRef.current))return;update(st=>alternarControlesSemAlteracoes(st,hoje))};window.addEventListener('uti:controles-sem-alteracoes',alternar);return()=>window.removeEventListener('uti:controles-sem-alteracoes',alternar)},[numero,setor,hoje,somenteLeitura,update])
   useEffect(()=>{const alterar=(ev:Event)=>{const d=(ev as CustomEvent<EventoEliminacoesP6>).detail;if(!d||somenteLeitura||setor!=='Enfermaria'||d.setor!==setor||d.numero!==numero||d.identidade!==identidadeCondutas(numero,setor,stateRef.current))return;update(st=>aplicarEventoEliminacoesP6(st,d,numero,setor))};window.addEventListener('uti:funcoes-eliminacoes',alterar);return()=>window.removeEventListener('uti:funcoes-eliminacoes',alterar)},[numero,setor,somenteLeitura,update])
   useEffect(()=>{const confirmar=(ev:Event)=>{const d=(ev as CustomEvent<{numero:number;nome:string;data:string}>).detail;if(!d||d.numero!==numero||!d.data)return;update(st=>({...st,culturas:{...st.culturas,[d.nome]:{...(st.culturas[d.nome]||{on:true,detalhe:'',data:''}),on:true,data:d.data,coletaConfirmada:true}},p6Pendencias:(st.p6Pendencias||[]).map(p=>p.id==='cultura:'+d.nome?{...p,nome:('AGUARDA RESULTADO DE '+d.nome).toLocaleUpperCase('pt-BR')}:p)}))};window.addEventListener('uti:confirmar-coleta',confirmar);return()=>window.removeEventListener('uti:confirmar-coleta',confirmar)},[numero,update])

@@ -1,4 +1,5 @@
-import {problemasAtivosP6,marcarProblemaManejadoP6,problemaManualAtivoP6} from '@/lib/problemas-ativos-p6'
+import {LinhaProblemaAtivoP6} from '../linha-problema-ativo-p6'
+import {problemasAtivosP6,marcarProblemaManejadoP6,excluirProblemaAtivoP6,chaveProblemaP6} from '@/lib/problemas-ativos-p6'
 import {PendenciaTexto} from '../pendencia-texto'
 import {rotaSetor} from '@/lib/setores-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -15,8 +16,6 @@ import {
   computeAutoPendencias,
   pendenciasAutomaticasP6,
   computeAutoProblems,
-  detalheLaboratorialProblema,
-  alertaRestricaoHidrica,
   formatBR,
   isPendenciaAtiva,
   isProblemaAtivo,
@@ -26,17 +25,11 @@ import {
   type LeitoState,
 } from '@/lib/uti'
 import { cn } from '@/lib/utils'
-import { Alert, AutoCompleteInput, Checkbox, Field, Section, TextArea, TextInput } from '../form'
+import { AutoCompleteInput, Field, Section, TextInput } from '../form'
 import type { SectionProps } from '../types'
 import { NumberedList } from './prescricao'
 import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
 import { CondutasEditor } from '../condutas-editor'
-
-const AutoTag = () => (
-  <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-    auto
-  </span>
-)
 
 export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,numero,setor='UTI'}:SectionProps&{setor?:string}) {
   const [esp,setEsp]=useState<string>('')
@@ -267,116 +260,42 @@ export function Pendencias({ s, set, update, hoje, confirmarSalvamento }: Sectio
 
 
 
-export function Problemas({ s, set, update, hoje, setor='UTI' }: SectionProps&{setor?:string}) {
-  const [catalogoProblemas,setCatalogoProblemas]=useState(false)
-  const [novoProblema,setNovoProblema]=useState('')
-
-  const auto = computeAutoProblems(s)
-  const alertasHidricos=alertaRestricaoHidrica(s)
-  const n = (v: string) => {
-    const x = Number(v.replace(',', '.'))
-    return Number.isFinite(x) ? x : null
-  }
-  const dhelAlteracoes = [
-    s.sodio !== '' && n(s.sodio)! < 135 ? 'Hiponatremia' : s.sodio !== '' && n(s.sodio)! > 145 ? 'Hipernatremia' : '',
-    s.potassio !== '' && n(s.potassio)! < 3.5 ? 'Hipocalemia' : s.potassio !== '' && n(s.potassio)! > 5.1 ? 'Hipercalemia' : '',
-    s.magnesio !== '' && n(s.magnesio)! < 1.7 ? 'Hipomagnesemia' : s.magnesio !== '' && n(s.magnesio)! > 2.4 ? 'Hipermagnesemia' : '',
-  ].filter(Boolean)
-
-  const visiveis=problemasAtivosP6(s,setor)
-  const manuais=s.p6Problemas||[]
-  const editarManual=(p:NonNullable<LeitoState['p6Problemas']>[number],podeExcluir:boolean)=>(
-    <details key={p.id} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{podeExcluir ? p.nome + " · " + p.status : "Detalhes"}</summary><div className="mt-2 space-y-2"><Field label="Detalhes"><TextArea value={p.detalhe} onChange={v=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,detalhe:v}:x)})}/></Field><div className="flex flex-wrap justify-end gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>set({p6Problemas:(s.p6Problemas||[]).map(x=>x.id===p.id?{...x,status:problemaManualAtivoP6(p.status)?'Resolvido':'Ativo'}:x)})}>{problemaManualAtivoP6(p.status)?'Marcar resolvido':'Reativar'}</button>{podeExcluir&&<button type="button" aria-label={`Excluir problema ${p.nome}`} className="ml-auto shrink-0 rounded border border-destructive/40 px-2 py-1 text-destructive" onClick={()=>update(atual=>({...atual,p6Problemas:(atual.p6Problemas||[]).filter(item=>item.id!==p.id)}))}>Excluir</button>}</div></div></details>
-  )
-  return (
-    <Section index={7} title="Problemas Ativos">
-      {alertasHidricos.map(a=><div key={a} role="alert" className="rounded border border-amber-500 p-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{a}</div>)}
-      <div className="rounded border p-2 space-y-2 text-sm">
-        <p className="text-muted-foreground">Problemas ativos · mesma lista do resumo e da evolução. Marque os manejados.</p>
-        <div className="space-y-1">{visiveis.map(item=>{
-          const manual=manuais.find(p=>p.id===item.id)
-          return <div key={item.chave} className="rounded border px-2 py-1"><div className="flex items-start gap-2">
-          <label className="flex min-w-0 flex-1 items-start gap-2"><input type="checkbox" checked={item.manejado} onChange={e=>{const valor=e.target.checked;update(st=>marcarProblemaManejadoP6(st,item,valor))}}/><span className={item.manejado?'min-w-0 break-words line-through opacity-60':'min-w-0 break-words'}>{item.nome}</span></label>
-          {item.id&&<button type="button" aria-label={`Excluir problema ${item.nome}`} className="ml-auto shrink-0 rounded border border-destructive/40 px-2 text-destructive" onClick={()=>update(atual=>({...atual,p6Problemas:(atual.p6Problemas||[]).filter(p=>p.id!==item.id)}))}>Excluir</button>}
-        </div>{manual&&editarManual(manual,false)}</div>})}</div>
-        <div className="p6-problemas-adicionar grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2"><TextInput value={novoProblema} onChange={setNovoProblema} placeholder="Problema confirmado"/><button type="button" disabled={!novoProblema.trim()} className="min-h-14 rounded-md bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>{set({p6Problemas:[...(s.p6Problemas||[]),{id:String(Date.now()),nome:novoProblema.trim(),detalhe:'',status:'Ativo'}]});setNovoProblema('')}}>+ Adicionar</button><button type="button" className="min-h-14 rounded-md border border-primary/40 px-2 py-1" onClick={()=>setCatalogoProblemas(v=>!v)}>{catalogoProblemas?'Ocultar':'Mostrar'} catálogo de problemas</button></div>
-        {manuais.filter(p=>!visiveis.some(item=>item.id===p.id)).map(p=>editarManual(p,true))}
-      </div>
-      <ul className="grid grid-cols-2 gap-1.5 items-start [&>li]:min-w-0 [&_label]:text-sm [&_label]:leading-snug">
-        {PROBLEMAS.map((p) => {
-          const ativo = isProblemaAtivo(s, p.k, auto)
-          const alerta = p.k==='disglicemia'?(s.glicemia.toLowerCase().includes('hipo')?'Hipoglicemia — verificar e corrigir conforme protocolo':'Hiperglicemia — considerar correção ou NPH'):('alerta' in p ? p.alerta : undefined)
-          return (
-            <li key={p.k} className={catalogoProblemas || ativo ? 'flex min-w-0 flex-col gap-0.5 rounded-md border px-1.5 py-1 bg-sky-100/50 dark:bg-sky-950/30' : 'hidden'}>
-              <div className="min-w-0 [&_label]:break-normal">
-                  <Checkbox
-                    checked={ativo}
-                    onChange={(v) =>
-                      update((st) => ({
-                        ...st,
-                        probOverride: { ...st.probOverride, [p.k]: v },
-                        probResolvido: v ? st.probResolvido : { ...st.probResolvido, [p.k]: false },
-                      }))
-                    }
-                  >
-                    {p.k === 'dhel' && dhelAlteracoes.length ? `DHEL — ${dhelAlteracoes.join(', ')}` : p.label}
-                    {auto[p.k] && <AutoTag />}
-                    {ativo && detalheLaboratorialProblema(s,p.k) && <span className="block text-xs font-semibold text-destructive">{detalheLaboratorialProblema(s,p.k)}</span>}
-                  </Checkbox>
-              </div>
-              {ativo && p.k === 'dva' && (
-                <div role="alert" className="rounded-md border border-amber-500 bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-950">CONSIDERAR SUSPENSÃO DA DIETA — avaliar estabilidade hemodinâmica e indicação clínica.</div>
-              )}
-              {ativo && p.k === 'lesao_pressao' && (
-                <div className="grid grid-cols-2 gap-1.5">
-                  <Field label="Local da lesão"><TextInput value={s.lesaoPressaoLocal ?? ''} onChange={(lesaoPressaoLocal) => set({ lesaoPressaoLocal })} placeholder="Ex.: sacral, calcâneo" /></Field>
-                  <Field label="Grau / estágio"><select aria-label="Grau da lesão por pressão" value={s.lesaoPressaoGrau ?? ''} onChange={(e) => set({ lesaoPressaoGrau: e.target.value })} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"><option value="">Selecione...</option>{['1','2','3','4','5','Inclassificável'].map(v => <option key={v} value={v}>{v}</option>)}</select></Field>
-                </div>
-              )}
-              {ativo && p.k === 'pospcr' && <div className="grid grid-cols-3 gap-1.5">
-                <Field label="Data da PCR"><TextInput type="date" value={s.pcrData||''} onChange={pcrData=>set({pcrData})}/></Field>
-                <Field label="Hora"><input aria-label="Hora da PCR" type="time" value={s.pcrHora||''} onChange={e=>set({pcrHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field>
-                <Field label="Ciclos de RCP"><TextInput type="number" value={s.pcrCiclos||''} onChange={pcrCiclos=>set({pcrCiclos})}/></Field>
-              </div>}
-              {ativo && alerta && (
-                <div className="pb-2 pl-8">
-                  <div className="rounded-md border border-amber-500 bg-amber-300 px-2 py-1 text-[11px] font-bold leading-snug text-amber-950 dark:border-amber-400 dark:bg-amber-300 dark:text-amber-950" role="alert">
-                    {alerta}
-                  </div>
-                </div>
-              )}
-            </li>
-          )
-        })}
-        <li className="flex flex-col">
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <Checkbox
-                checked={s.outrosSim}
-                onChange={(outrosSim) =>
-                  update((st) => ({
-                    ...st,
-                    outrosSim,
-                    probResolvido: outrosSim ? st.probResolvido : { ...st.probResolvido, outros: false },
-                  }))
-                }
-              >
-                Outros
-              </Checkbox>
-            </div>
-          </div>
-          {s.outrosSim && (
-            <TextArea
-              aria-label="Outros problemas ativos"
-              value={s.outrosTxt}
-              onChange={(outrosTxt) => set({ outrosTxt })}
-              placeholder="Descreva os outros problemas ativos..."
-            />
-          )}
-        </li>
-      </ul>
-    </Section>
-  )
+export function Problemas({s,set,update,setor='UTI'}:SectionProps){
+ const [catalogo,setCatalogo]=useState(false)
+ const [novo,setNovo]=useState('')
+ const visiveis=problemasAtivosP6(s,setor),auto=computeAutoProblems(s)
+ const adicionar=()=>{
+  const nome=novo.trim()
+  if(!nome)return
+  update(st=>{
+   if(problemasAtivosP6(st,setor).some(p=>chaveProblemaP6(p.nome)===chaveProblemaP6(nome)))return st
+   const antigo=(st.p6Problemas||[]).find(p=>chaveProblemaP6(p.nome)===chaveProblemaP6(nome))
+   return {...st,p6Problemas:antigo?(st.p6Problemas||[]).map(p=>p.id===antigo.id?{...p,status:'Ativo'}:p):[...(st.p6Problemas||[]),{id:crypto.randomUUID(),nome,detalhe:'',status:'Ativo'}]}
+  })
+  setNovo('')
+ }
+ return <Section index={7} title="Problemas ativos">
+   <div className="space-y-1 text-sm">
+    {visiveis.length?visiveis.map(item=><LinhaProblemaAtivoP6 key={item.chave} item={item} onMarcar={v=>update(st=>marcarProblemaManejadoP6(st,item,v))} onExcluir={()=>update(st=>excluirProblemaAtivoP6(st,setor,item.chave))}/>):<p className="text-muted-foreground">Sem problemas ativos</p>}
+   </div>
+   <div className="p6-problemas-adicionar flex flex-wrap items-center gap-2 text-xs">
+    <label className="min-w-0 flex-1"><span className="sr-only">Novo problema ativo</span><TextInput value={novo} onChange={setNovo} placeholder="Problema confirmado"/></label>
+    <button type="button" disabled={!novo.trim()} className="min-h-10 rounded border border-primary bg-primary px-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={adicionar}>+ Adicionar</button>
+    <button type="button" aria-expanded={catalogo} className="ml-auto min-h-10 rounded border border-primary/40 px-2 py-1" onClick={()=>setCatalogo(v=>!v)}>{catalogo?'Fechar catálogo':'Catálogo de problemas'}</button>
+   </div>
+   {catalogo&&<div className="space-y-2 rounded border p-2 text-xs" aria-label="Catálogo de problemas">
+    <div className="space-y-1">{PROBLEMAS.filter(p=>!isProblemaAtivo(s,p.k,auto)).map(p=><div key={p.k} className="flex min-w-0 items-center gap-2"><span className="min-w-0 flex-1 break-words">{p.label}</span><button type="button" className="shrink-0 rounded border px-2 py-1" aria-label={'Adicionar '+p.label} onClick={()=>update(st=>({...st,probOverride:{...st.probOverride,[p.k]:true},probResolvido:{...st.probResolvido,[p.k]:false}}))}>Adicionar</button></div>)}</div>
+    {isProblemaAtivo(s,'lesao_pressao',auto)&&<fieldset className="rounded border p-2"><legend>Registro da lesão por pressão</legend><div className="grid grid-cols-2 gap-1.5">
+      <Field label="Local da lesão"><TextInput value={s.lesaoPressaoLocal??''} onChange={lesaoPressaoLocal=>set({lesaoPressaoLocal})}/></Field>
+      <Field label="Grau / estágio"><select aria-label="Grau da lesão por pressão" value={s.lesaoPressaoGrau??''} onChange={e=>set({lesaoPressaoGrau:e.target.value})} className="h-8 w-full min-w-0 rounded border bg-background"><option value="">Selecione...</option>{['1','2','3','4','5','Inclassificável'].map(v=><option key={v}>{v}</option>)}</select></Field>
+    </div></fieldset>}
+    {isProblemaAtivo(s,'pospcr',auto)&&<fieldset className="rounded border p-2"><legend>Registro da PCR</legend><div className="flex flex-wrap gap-1.5">
+      <Field label="Data da PCR"><TextInput type="date" value={s.pcrData||''} onChange={pcrData=>set({pcrData})}/></Field>
+      <Field label="Hora"><input aria-label="Hora da PCR" type="time" value={s.pcrHora||''} onChange={e=>set({pcrHora:e.target.value})} className="rounded border bg-background px-2 py-1"/></Field>
+      <Field label="Ciclos de RCP"><TextInput type="number" value={s.pcrCiclos||''} onChange={pcrCiclos=>set({pcrCiclos})}/></Field>
+    </div></fieldset>}
+   </div>}
+ </Section>
 }
 
 export function Metas({ s, update }: SectionProps) {

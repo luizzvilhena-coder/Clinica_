@@ -522,13 +522,16 @@ function SeletorBasePrescricaoP6({s,set,update,hoje,confirmarSalvamento,categori
 function AntibioticosPorQuantidadePrescricaoP6({s,update,renderDetalhes}:{s:LeitoState;update:PropsBaseP6['update'];renderDetalhes:(atb:LeitoState['atbs'][number])=>ReactNode}){
  const [painel,setPainel]=useState<'atuais'|'previos'|null>(null)
  const [selecionados,setSelecionados]=useState<Set<number>|null>(null)
+ const [revisando,setRevisando]=useState(false)
+ const [ciente,setCiente]=useState(false)
  const [aviso,setAviso]=useState('')
  const estadoAntesDeMover=useRef<LeitoState['atbs']>([])
  const nomeados=s.atbSim?s.atbs.flatMap((a,indice)=>a.nome.trim()?[{atb:a,indice}]:[]):[]
  const quantidade=s.atbSim?s.atbs.length:0
+ const fecharMovimento=()=>{setSelecionados(null);setRevisando(false);setCiente(false);setAviso('')}
  const alternar=(aberto:'atuais'|'previos')=>{
   const seguinte=painel===aberto?null:aberto
-  setPainel(seguinte);setSelecionados(null);setAviso('')
+  setPainel(seguinte);fecharMovimento()
  }
  const mudarQuantidade=(valor:string)=>{
   const n=Number(valor),plano=ajustarQuantidadeAntibioticosPrescricaoP6(s,n)
@@ -538,15 +541,15 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,renderDetalhes}:{s:Leit
  const iniciarMovimento=()=>{
   if(s.atbs.some(a=>!a.nome.trim())){setAviso('Confirme o nome das linhas novas ou reduza a quantidade antes de mover.');return}
   estadoAntesDeMover.current=s.atbs.map(a=>({...a}))
-  setSelecionados(new Set());setAviso('')
+  fecharMovimento();setSelecionados(new Set())
  }
  const confirmarMovimento=()=>{
-  if(!selecionados?.size)return
+  if(!revisando||!ciente||!selecionados?.size)return
   const alvos=[...selecionados].map(indice=>({indice,original:estadoAntesDeMover.current[indice]}))
   const plano=moverAntibioticosParaPreviosEmLoteP6(s,alvos)
   if(plano.erro){setAviso(plano.erro);return}
   update(atual=>moverAntibioticosParaPreviosEmLoteP6(atual,alvos).estado)
-  setSelecionados(null);setAviso('Movidos no rascunho. Use Confirmar para salvar as alterações na prescrição.')
+  fecharMovimento();setAviso('Movidos no rascunho. Use Confirmar para salvar as alterações na prescrição.')
  }
  const titulo='p6-atb-aba-p6 block w-full rounded border border-primary/40 px-2 py-1 text-left font-semibold'
  return <div className="p6-atb-prescricao-compacto w-full min-w-0 space-y-2 text-xs" data-p6-frame="none">
@@ -558,10 +561,18 @@ function AntibioticosPorQuantidadePrescricaoP6({s,update,renderDetalhes}:{s:Leit
      {Array.from({length:Math.max(8,quantidade)+1},(_,n)=><option key={n} value={n} disabled={n<nomeados.length}>{n}</option>)}
     </select></label>
    </div>
-   {selecionados?<fieldset className="space-y-2 rounded border p-2">
+   {selecionados?<fieldset className="p6-atb-selecao-mover min-w-0 space-y-2 rounded border p-2">
     <legend className="px-1 font-semibold">Selecione os antibióticos que deseja mover</legend>
-    {nomeados.map(({atb,indice})=><label key={indice} className="flex min-w-0 items-center gap-2"><input type="checkbox" checked={selecionados.has(indice)} onChange={e=>{const marcado=e.target.checked;setSelecionados(atual=>{const n=new Set(atual);if(marcado)n.add(indice);else n.delete(indice);return n})}}/>{nomeAntibioticoCardP6(atb.nome)}</label>)}
-    <div className="flex justify-end gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>{setSelecionados(null);setAviso('')}}>Cancelar</button><button type="button" className="rounded border border-primary px-2 py-1 font-semibold" disabled={!selecionados.size} onClick={confirmarMovimento}>Confirmar movimento</button></div>
+    <div role="group" aria-label="Antibióticos para mover" className="flex flex-wrap justify-end gap-1.5">
+     {estadoAntesDeMover.current.map((atb,indice)=><button key={indice} type="button" aria-pressed={selecionados.has(indice)} disabled={revisando} className="p6-atb-escolha max-w-full rounded border px-2 py-1 font-semibold" onClick={()=>setSelecionados(atual=>{const n=new Set(atual);if(n.has(indice))n.delete(indice);else n.add(indice);return n})}>{nomeAntibioticoCardP6(atb.nome)}</button>)}
+    </div>
+    {revisando&&<div className="space-y-1 rounded border border-amber-500 p-2" aria-label="Revisar movimento de antibióticos">
+     <p role="status">Mover para prévios: {estadoAntesDeMover.current.filter((_,i)=>selecionados.has(i)).map(a=>nomeAntibioticoCardP6(a.nome)).join(', ')}. Eles deixarão de constar como atuais após salvar a prescrição.</p>
+     <label className="flex items-start justify-end gap-2"><input type="checkbox" checked={ciente} onChange={e=>setCiente(e.target.checked)}/> Confirmo os antibióticos listados</label>
+    </div>}
+    <div className="flex flex-wrap justify-end gap-2"><button type="button" className="rounded border px-2 py-1" onClick={()=>{if(revisando){setRevisando(false);setCiente(false);setAviso('')}else fecharMovimento()}}>{revisando?'Voltar à seleção':'Cancelar'}</button>
+     {revisando?<button type="button" className="p6-acao-azul rounded border px-2 py-1 font-semibold" disabled={!ciente} onClick={confirmarMovimento}>Mover selecionados</button>:<button type="button" className="rounded border border-primary px-2 py-1 font-semibold" disabled={!selecionados.size} onClick={()=>{setCiente(false);setRevisando(true)}}>Confirmar seleção</button>}
+    </div>
    </fieldset>:<RegistrosAntibioticosP6 s={s} update={update} compacto renderDetalhes={renderDetalhes}/>}
    {nomeados.length>0&&!selecionados&&<div className="flex justify-end"><button type="button" className="p6-atb-mover-lote ml-auto rounded border border-primary px-3 py-1 font-semibold" onClick={iniciarMovimento}>Mover para prévios</button></div>}
    {aviso&&<p role="status">{aviso}</p>}

@@ -16,7 +16,8 @@ import {NavegacaoResumos} from './navegacao-resumos'
 import {ResumoBundle} from './resumo-bundle'
 import './resumo-bundle.css'
 import './workspace-medico-p6.css'
-import {problemasAtivosP6,marcarProblemaManejadoP6} from '@/lib/problemas-ativos-p6'
+import {problemasAtivosP6,aplicarAcaoProblemaP6,type AcaoProblemaAtivoP6} from '@/lib/problemas-ativos-p6'
+import {LinhaProblemaAtivoP6} from './linha-problema-ativo-p6'
 import {LinhasPrescricaoResumoLeitosP6} from './sections/prescricao'
 import {painelPrivado} from '@/lib/painel-privado'
 import {ControleZoom} from './controle-zoom'
@@ -1590,7 +1591,15 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
 <div className="p6-resumo-card rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4"><button type="button" aria-label="Editar problemas ativos no resumo" className="p6-resumo-editar" disabled={somenteLeitura} onClick={()=>{if(leitoSelecionado)window.dispatchEvent(new CustomEvent('uti:editar-card-resumo',{detail:{numero:leitoSelecionado,setor,topico:'12',escala:escalaResumo,identidade:identidadeCondutas(leitoSelecionado,setor,resumo)}}))}}>Editar</button>
                   <b className="text-[10px] lg:text-sm uppercase text-primary">Problemas ativos</b>
                   <div data-p6-resumo-texto-final className="p6-resumo-problems mt-1 space-y-0.5 text-xs lg:text-sm">
-                   {problemasAtivosP6(resumo,setor).map(p=><label key={p.chave} className="flex items-start gap-2"><input type="checkbox" disabled={somenteLeitura} checked={p.manejado} onChange={e=>{if(!leitoSelecionado)return;const valor=e.target.checked;setResumo(marcarProblemaManejadoP6(resumo,p,valor));window.dispatchEvent(new CustomEvent('uti:problema-manejado',{detail:{numero:leitoSelecionado,setor,identidade:identidadeCondutas(leitoSelecionado,setor,resumo),id:p.id,chave:p.chave,valor}}))}}/><span className={p.manejado?'line-through opacity-60':''}>{p.nome}</span></label>)}
+                   {problemasAtivosP6(resumo,setor).map(p=>{
+                    const agir=(acao:AcaoProblemaAtivoP6)=>{
+                     if(!leitoSelecionado||somenteLeitura||leitoSelecionadoRef.current!==leitoSelecionado)return
+                     const identidade=identidadeCondutas(leitoSelecionado,setor,resumo)
+                     setResumo(atual=>atual&&leitoSelecionadoRef.current===leitoSelecionado&&identidadeCondutas(leitoSelecionado,setor,atual)===identidade?aplicarAcaoProblemaP6(atual,setor,acao):atual)
+                     window.dispatchEvent(new CustomEvent('uti:problema-ativo',{detail:{numero:leitoSelecionado,setor,identidade,acao}}))
+                    }
+                    return <LinhaProblemaAtivoP6 key={p.chave} item={p} somenteLeitura={somenteLeitura} onMarcar={valor=>agir({chave:p.chave,tipo:'marcar',valor})} onExcluir={()=>agir({chave:p.chave,tipo:'excluir'})}/>
+                   })}
 
                   </div>
                 </div>

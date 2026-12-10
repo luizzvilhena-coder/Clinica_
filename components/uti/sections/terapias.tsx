@@ -7,7 +7,7 @@ import {estadoAtualVm,emVentilacaoMecanica} from '@/lib/revisao-ventilatoria'
 import {SeletorAssincronia} from '../seletor-assincronia'
 import {FaixaVazao} from '../faixa-vazao'
 import {RevisaoProfilaxias} from '../revisao-profilaxias'
-import {atualizarStopInfusao} from '@/lib/stop-infusao'
+import {selecionarInfusaoP6,tipoSelecaoInfusaoP6,type SelecaoInfusaoP6} from '@/lib/stop-infusao'
 import {PreparoMedicacao} from '../preparo-medicacao'
 import {aplicarPadraoSeguro,referenciaSedo,referenciaDva,unidadeDoseDva,doseSedo} from '@/lib/preparos-infusao'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
@@ -15,7 +15,7 @@ import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X, ChevronDown } from 'lucide-react'
 import {
@@ -121,10 +121,10 @@ const RENAL_ATB: Record<string,{tipo:'ajuste'|'monitorar'|'sem'; hd:string}> = {
 }
 const RENAL_FONTE = 'https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-continuous-hemodialysis'
 
-function LinhaControlesInfusaoP6({resposta,stop,onStop}:{resposta:ReactNode;stop:boolean;onStop:(valor:boolean)=>void}){
- return <div className="p6-dva-controles-principais flex flex-wrap items-end gap-2" data-p6-frame="none">
-  <div className="min-w-0 flex-1">{resposta}</div>
-  <div className="p6-infusao-stop flex items-center px-2 py-1"><Checkbox checked={stop} onChange={onStop}>STOP</Checkbox></div>
+const OPCOES_INFUSAO_P6=[{value:'nao',label:'Não'},{value:'sim',label:'Sim'},{value:'stop',label:'STOP'}] as const
+function LinhaControlesInfusaoP6({label,valor,onChange}:{label:string;valor:SelecaoInfusaoP6;onChange:(valor:SelecaoInfusaoP6)=>void}){
+ return <div className="p6-dva-controles-principais p6-infusao-segmentada" data-p6-frame="none">
+  <Segmented<SelecaoInfusaoP6> label={label} value={valor} pending={!valor} onChange={onChange} options={OPCOES_INFUSAO_P6}/>
  </div>
 }
 
@@ -147,7 +147,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
       {part==="dieta"&&etapaDieta!=="dieta"&&<details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Hidratação</summary><DietaHidratacao s={s} set={set} parte="hidratacao"/>
       <details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details></details>}
       {part==="dva"&&<div ref={editorRef} data-p6-frame="none" className="p6-dva-selecao space-y-2 rounded-md border p6-pastel-red p-2">
-        <LinhaControlesInfusaoP6 resposta={<YesNo label="Drogas Vasoativas (DVA)" semResposta={!s.dvaSim&&!s.confirmacoes?.dva} onClear={()=>set({dvaSim:false,confirmacoes:{...s.confirmacoes,dva:false}})} pending={!s.confirmacoes?.dva} value={s.dvaSim} onChange={(dvaSim)=>set({dvaSim,...(dvaSim?{dvaStop:false,dvaStopData:'',dvaStopHora:'',dvaStopDrogas:[]}:{}),confirmacoes:{...s.confirmacoes,dva:true}} as any)}/>} stop={s.dvaStop??false} onStop={dvaStop=>{update(st=>atualizarStopInfusao(st,'dva',dvaStop,hoje,new Date().toTimeString().slice(0,5)));if(dvaStop)setDvaAberta('')}}/>
+        <LinhaControlesInfusaoP6 label="Drogas Vasoativas (DVA)" valor={tipoSelecaoInfusaoP6(s,'dva')} onChange={valor=>{update(st=>selecionarInfusaoP6(st,'dva',valor,hoje,new Date().toTimeString().slice(0,5)));if(valor==='stop')setDvaAberta('')}}/>
         {s.dvaStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={dvaStopData=>set({dvaStopData})}/></Field><Field label="Hora do STOP DVA"><input aria-label="Hora do STOP DVA" type="time" value={s.dvaStopHora??''} onChange={e=>set({dvaStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
         {s.dvaSim&&<div className="flex min-w-0 flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_145px] text-sm font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="p6-dva-seletor mt-1 h-12 w-full min-w-0 rounded border bg-background px-2 text-sm" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
@@ -188,7 +188,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </label>
         <div className="p6-sedacao-avaliacoes grid grid-cols-1 gap-2">
           <div className="p6-sedo-avaliacao-principal min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
-            <LinhaControlesInfusaoP6 resposta={<YesNo label="Sedação e analgesia" semResposta={!s.sedoSim&&!s.confirmacoes?.sedo} onClear={()=>set({sedoSim:false,confirmacoes:{...s.confirmacoes,sedo:false}})} pending={!s.confirmacoes?.sedo} value={s.sedoSim} onChange={sedoSim=>set({sedoSim,confirmacoes:{...s.confirmacoes,sedo:true},...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:'',sedoStopDrogas:[]}:{})})}/>} stop={s.sedoStop??false} onStop={sedoStop=>{update(st=>atualizarStopInfusao(st,'sedo',sedoStop,hoje,new Date().toTimeString().slice(0,5)));if(sedoStop)setSedAberto('')}}/>
+            <LinhaControlesInfusaoP6 label="Sedação e analgesia" valor={tipoSelecaoInfusaoP6(s,'sedo')} onChange={valor=>{update(st=>selecionarInfusaoP6(st,'sedo',valor,hoje,new Date().toTimeString().slice(0,5)));if(valor==='stop')setSedAberto('')}}/>
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
         {s.sedoSim&&<div data-p6-frame="none" className="p6-sedacao-medicacoes space-y-3 pt-3">
           <strong className="text-xs">Selecionar, preencher e confirmar</strong>
