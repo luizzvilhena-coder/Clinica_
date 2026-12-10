@@ -272,18 +272,13 @@ button.p6-editar-prescricao-lateral,.p6-instrumento-salvar>button{display:flex!i
  .p6-resumo-popup .p6-resumo-sinais-foto{grid-column:1/-1;grid-row:2}
  .p6-resumo-popup .p6-resumo-sinais-foto:empty{display:none}
  .p6-resumo-popup .p6-resumo-sinais-foto>button{margin-top:.25rem}
- .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:.75em;margin-top:.25em}
- .p6-resumo-popup .p6-sinais-resumo>.p6-sinal-resumo{grid-column:1/-1;padding-block:.25em}
- .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="pa"]){grid-row:1}
- .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="spo2"],[data-sinal="temp"],[data-sinal="gc"]){grid-row:2}
- .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="du"],[data-sinal="bh"]){grid-row:3}
- .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="hd"],[data-sinal="evac"]){grid-row:4}
- .p6-resumo-popup .p6-sinais-resumo:has([data-sinal="du"]):has([data-sinal="bh"])>:is([data-sinal="du"],[data-sinal="bh"]),
- .p6-resumo-popup .p6-sinais-resumo:has([data-sinal="hd"]):has([data-sinal="evac"])>:is([data-sinal="hd"],[data-sinal="evac"]),
- .p6-resumo-popup .p6-sinais-resumo:has([data-sinal="fc"]):has([data-sinal="pa"])>:is([data-sinal="fc"],[data-sinal="pa"]){grid-column:span 3;grid-template-columns:2em minmax(0,1fr)}
- .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="spo2"],[data-sinal="temp"],[data-sinal="gc"]){grid-column:span 2;grid-template-columns:auto minmax(0,1fr)}
- .p6-resumo-popup .p6-resumo-debitos-dispositivos{display:flex;gap:.75em;grid-row:5}
- .p6-resumo-popup .p6-resumo-debitos-dispositivos>.p6-sinal-resumo{flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}
+ .p6-resumo-popup .p6-resumo-sinais-card>.p6-sinais-resumo{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:.6em;row-gap:.1em;margin-top:.15em}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="fc"],[data-sinal="pa"],[data-sinal="spo2"]){grid-row:1;grid-column:span 4}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="temp"],[data-sinal="gc"]){grid-row:2;grid-column:span 6}
+ .p6-resumo-popup .p6-sinais-resumo>:is([data-sinal="du"],[data-sinal="bh"],[data-sinal="hd"],[data-sinal="evac"]){grid-row:3;grid-column:span 4}
+ .p6-resumo-popup .p6-sinais-resumo:has([data-sinal="evac"])>:is([data-sinal="du"],[data-sinal="bh"],[data-sinal="hd"],[data-sinal="evac"]){grid-column:span 3}
+ .p6-resumo-popup .p6-resumo-debitos-dispositivos{display:flex;gap:.6em;grid-row:4}
+ .p6-resumo-popup .p6-resumo-debitos-dispositivos>.p6-sinal-resumo{flex:1;min-width:0}
 }
 .p6-resumo-popup .p6-resumo-debitos-dispositivos{grid-column:1/-1}
 @media(max-width:767px){.p6-resumo-sinais-cabecalho{display:contents}}
@@ -322,3 +317,13 @@ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho .p6-bundle-titulo-f
   font-size: inherit !important;
   line-height: inherit !important;
 }
+
+.p6-resumo-popup .p6-sinais-resumo .p6-sinal-resumo{display:block;padding:.2em 0}
+.p6-resumo-popup .p6-sinal-valor{display:flex;flex-wrap:wrap;gap:.15em .5em;align-items:baseline}
+.p6-resumo-popup .p6-sinal-valor>.p6-sinal-extremos{display:inline-flex;flex-wrap:wrap;gap:.4em;margin:0}
+.p6-resumo-popup .p6-sinal-min{color:#b91c1c!important}
+.p6-resumo-popup .p6-sinal-max{color:#15803d!important}
+.p6-resumo-popup .p6-resumo-labs{display:inline!important}
+.p6-resumo-popup .p6-resumo-renal{display:inline;margin:0!important;padding:0!important;border:0;background:transparent}
+.p6-resumo-popup .p6-renal-cabecalho{display:inline!important}
+.p6-resumo-popup .p6-renal-cabecalho>button{font:inherit;line-height:1.2;padding:0 .25em;border-width:1px}

@@ -1,7 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {calcTfg,creatininaClcrP6,type LeitoState} from '@/lib/uti'
-import {currentLab} from '@/lib/lab-history'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 const positivo=(v:string|undefined)=>/^\d+(?:[.,]\d+)?$/.test((v||'').trim())&&Number(v!.replace(',','.'))>0
 export function ClearanceResumoP6({s,numero,setor,somenteLeitura,onLaboratorio}:{s:LeitoState;numero:number;setor:string;somenteLeitura?:boolean;onLaboratorio:()=>void}){
@@ -23,8 +22,8 @@ export function ClearanceResumoP6({s,numero,setor,somenteLeitura,onLaboratorio}:
   const timer=window.setTimeout(()=>concluir(false),24000)
   window.dispatchEvent(new CustomEvent('uti:preencher-clearance',{detail:{numero,setor,identidade:identidadeCondutas(numero,setor,s),campos:{peso:peso.trim(),idade:idade.trim(),sexo},concluir}}))
  }
- return <div ref={area} className="p6-resumo-renal mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[10px] font-semibold lg:text-sm">
-  <div className="p6-renal-cabecalho flex items-baseline gap-x-2"><span className="min-w-0 flex-1"><b>ClCr Cockcroft-Gault:</b> {pediatria?'Não se aplica à pediatria':valor!==null?valor.toFixed(1)+' mL/min (estimativa)':faltam.length?'Falta: '+faltam.join(', '):'Dados insuficientes'}</span>{!pediatria&&!somenteLeitura&&<button type="button" className="rounded border border-emerald-600/60 bg-background px-2 py-0.5 text-xs" aria-expanded={aberto} onClick={()=>aberto?setAberto(false):abrir()} disabled={salvando}>{valor===null?'Preencher':'Editar dados'}</button>}</div>
+ return <div ref={area} className="p6-resumo-renal text-[10px] lg:text-sm">
+  <div className="p6-renal-cabecalho"><span><span aria-hidden="true"> / </span><b>Clearance de creatinina</b> {pediatria?'Não se aplica à pediatria':valor!==null?valor.toFixed(1)+' mL/min':faltam.length?'Falta: '+faltam.join(', '):'Dados insuficientes'}</span>{!pediatria&&!somenteLeitura&&<button type="button" className="rounded border bg-background" aria-expanded={aberto} onClick={()=>aberto?setAberto(false):abrir()} disabled={salvando}>Editar dados</button>}</div>
   {aberto&&<div className="mt-2 max-w-[340px] space-y-2 rounded border bg-card p-2 text-foreground text-xs" aria-label="Dados do clearance" onKeyDown={e=>{if(e.key==='Escape'&&!salvando){e.stopPropagation();setAberto(false)}}}>
    <div className="flex items-center justify-between"><b>Dados do clearance</b><button type="button" disabled={salvando} aria-label="Fechar preenchimento" onClick={()=>setAberto(false)}>✕</button></div>
    <div className="grid grid-cols-3 gap-1">

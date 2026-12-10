@@ -3,7 +3,7 @@ import {linhasDispositivosControlesP6,textoHemodialiseControlesP6} from '@/lib/c
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
-import {DVAS,SEDATIVOS,infusaoAtiva,doseDva,nomeProfilaxiaAtual,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
+import {calcTfg,DVAS,SEDATIVOS,infusaoAtiva,doseDva,nomeProfilaxiaAtual,prescricaoVisualAtual,PROBLEMAS,computeAutoProblems,isProblemaAtivo} from '@/lib/uti'
 import {doseSedo,CALCULOS_SEDO,unidadeDoseDva} from '@/lib/preparos-infusao'
 import {problemasAtivosP6} from '@/lib/problemas-ativos-p6'
 import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
@@ -154,7 +154,16 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
   ].filter((item):item is string=>Boolean(item))
   labs.push(...atual)
  }
- add('LABORATÓRIO:',...labs)
+ const labsComClearance=labs.map(texto=>{
+  if(_setor==='Pediatria'||Number(s.idade)<18||/\bCLCR\b/i.test(texto))return texto
+  return texto.replace(/\b(?:CR|CREAT|CREATININA|CREA|CRA|CRE)\s*[:=]?\s*([\d.,]+)(?:\s*(mg\s*\/\s*dl|[µμu]mol\s*\/\s*l))?/i,(trecho,valor:string,unidade:string|undefined)=>{
+   const clearance=calcTfg({...s,creat:valor+(unidade||''),outrosLaboratorios:'',labHistory:[]})
+   return clearance!==null&&Number.isFinite(clearance)&&clearance>0
+    ? trecho+' / CLCR '+clearance.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})
+    : trecho
+  })
+ })
+ add('LABORATÓRIO:',...labsComClearance)
  const gasometrias=s.gasometriasP6?.length?s.gasometriasP6:Object.values(s.gaso||{}).some(Boolean)?[{data:s.gasometriaAtualP6?.data||'',tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso}]:[]
  add('GASOMETRIA:',...gasometrias.map(g=>[(g.data?'('+fmtDate(g.data)+')':''),g.tipo,Object.entries(g.valores).filter(([,v])=>v).map(([k,v])=>k.toUpperCase()+' '+v).join('; ')].filter(Boolean).join(': ')))
 

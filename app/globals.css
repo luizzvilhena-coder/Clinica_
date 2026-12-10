@@ -3171,6 +3171,30 @@ html body .p6-suportes-intensivos .p6-suporte-item{width:100%;min-width:0;border
 html body .p6-suportes-intensivos :is(.p6-suporte-rotulo,.p6-suporte-dados){display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 html body .p6-suportes-intensivos .p6-suporte-dados{margin:2px 0 0}
 
+/* Navy outlines retain the existing border widths. */
+:root { --p6-azul-marinho: #001b44; }
+:is(.p6-nextpep-shell,.p6-clinical-ui,.p6-resumo-popup,.p6-editor-card-painel,.p6-clinical-dialog,.p6-medical-dialog,.p6-bundle) {
+ --border: var(--p6-azul-marinho);
+ --input: var(--p6-azul-marinho);
+ --p6-ui-line: var(--p6-azul-marinho);
+ --p6-bundle-blue-border: var(--p6-azul-marinho);
+}
+html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clinical-dialog,.p6-medical-dialog,.p6-bundle)
+ :is([class*="border-blue-"],[class*="border-sky-"],[class*="border-primary"],.p6-vital-azul,.p6-pastel-blue) {
+ border-color: var(--p6-azul-marinho) !important;
+}
+@media (min-width: 768px) {
+ html body .p6-resumo-popup .p6-suportes-intensivos .p6-suportes-lista {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3em .6em;
+ }
+ html body .p6-resumo-popup .p6-suportes-intensivos .p6-suporte-item {
+  padding:.2em 0;border-bottom:1px solid var(--border);
+ }
+ html body .p6-resumo-popup .p6-suportes-intensivos .p6-suporte-item:nth-child(odd) {
+  padding-right:.6em;border-right:1px solid var(--border);
+ }
+}
+
 /* Apenas apresentação: mantém os valores digitados e salvos intactos. */
 @layer p6-caixa-alta {
  html,
