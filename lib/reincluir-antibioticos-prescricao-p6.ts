@@ -116,7 +116,39 @@ export function alterarDataAtbPrescricaoP6(st:LeitoState,i:number,data:string):L
 
 export function salvarAntibioticoAtualP6(s:LeitoState,index:number,patch:{nome:string;data:string}):LeitoState{
  const atual=s.atbs[index];if(!atual||!patch.nome.trim())return s
+ // Um cartão em branco nunca deve transformar rascunhos vazios de medicação em ordens.
+ if(!atual.nome.trim()){
+  const nome=patch.nome.trim()
+  if(s.atbs.some((a,i)=>i!==index&&a.nome.trim()&&nomeDaOrdem(a.nome)===nomeDaOrdem(nome)))return s
+  return reincluirAntibioticosPrescricaoP6({...s,atbSim:true,atbs:s.atbs.map((a,i)=>i===index?{...a,nome,data:patch.data}:a)},[nome])
+ }
  const next=editarNomeAntibioticoAtualP6(s,index,patch.nome)
  if(next.atbs[index]?.nome!==patch.nome.trim())return s
  return alterarDataAtbPrescricaoP6(next,index,patch.data)
+}
+
+export function ajustarQuantidadeAntibioticosPrescricaoP6(s:LeitoState,quantidade:number){
+ const preenchidos=s.atbs.filter(a=>a.nome.trim()).length
+ if(!Number.isSafeInteger(quantidade)||quantidade<0||quantidade>Math.max(16,s.atbs.length))return {estado:s,erro:'Quantidade inválida.'}
+ if(!s.atbSim&&quantidade===0)return {estado:{...s,confirmacoes:{...s.confirmacoes,atb:true}}}
+ if(!s.atbSim&&preenchidos)return {estado:s,erro:'Há antibióticos desativados já registrados. Revise os registros atuais antes de iniciar outra seleção.'}
+ if(quantidade<preenchidos)return {estado:s,erro:'Para retirar um antibiótico já registrado, mova-o para prévios ou exclua-o explicitamente.'}
+ let vagas=quantidade-preenchidos
+ const atbs=quantidade?s.atbs.filter(a=>a.nome.trim()||vagas-->0):[]
+ while(atbs.length<quantidade)atbs.push(emptyAtb())
+ return {estado:{...s,atbs:atbs.length?atbs:[emptyAtb()],atbSim:quantidade>0,confirmacoes:{...s.confirmacoes,atb:true}}}
+}
+
+export function moverAntibioticosParaPreviosEmLoteP6(s:LeitoState,selecionados:readonly {indice:number;original:LeitoState['atbs'][number]}[]){
+ const indices=new Set(selecionados.map(x=>x.indice))
+ if(!s.atbSim||!indices.size||indices.size!==selecionados.length||selecionados.some(x=>!x.original?.nome?.trim()||!mesmoConteudo(s.atbs[x.indice],x.original))){
+  return {estado:s,erro:'A lista foi alterada. Confira os antibióticos e selecione novamente.'}
+ }
+ let estado=s
+ for(const indice of [...indices].sort((a,b)=>b-a)){
+  const mov=moverAntibioticoParaPreviosP6(estado,indice)
+  if(mov.estado===estado)return {estado:s,erro:mov.erro||'Não foi possível mover todos os itens selecionados.'}
+  estado=mov.estado
+ }
+ return {estado}
 }
