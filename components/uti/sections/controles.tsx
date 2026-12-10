@@ -30,7 +30,7 @@ function HistoricoControlesP6({snapshots,tipo='fotos'}:{snapshots:ControleSnapsh
 function ControleCard({titulo,icone,tom,resumo,children,className=''}:{titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:ReactNode;children:ReactNode;className?:string}){
  const [aberto,setAberto]=useState(true)
  return <details open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}} className={'p6-vital-card p6-vital-'+tom+' '+className}>
-  <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><span className="p6-vital-title">{titulo}</span><span className="p6-vital-value">{resumo||'Não informado'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
+  <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><span className="p6-vital-title">{titulo}</span><span className="p6-vital-value">{resumo||'—'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
   <div className="p6-vital-content">{children}</div>
  </details>
 }
@@ -189,8 +189,8 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </SubBox>
         )}
         </ControleCard>)}
-        <ControleCard titulo="Dispositivos" icone={<Droplets size={18}/>} tom="azul" className="p6-controle-dispositivos"
-          resumo={dispositivos.length ? `${dispositivos.length} ${dispositivos.length===1?'ativo':'ativos'}` : 'Nenhum dispositivo com débito ativo'}>
+        {dispositivos.length>0&&<ControleCard titulo="Dispositivos" icone={<Droplets size={18}/>} tom="azul" className="p6-controle-dispositivos"
+          resumo={`${dispositivos.length} ${dispositivos.length===1?'ativo':'ativos'}`}>
           <div className="p6-controle-dispositivos-grade">
             {dispositivos.map(d=>{
               const titulo=rotuloDispositivoControleP6(d.nome,d.local)
@@ -203,7 +203,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
               return <article key={d.id} className="min-w-0 space-y-2 rounded-lg border border-border bg-card p-2">
                 <h3 className="text-sm font-semibold text-foreground">{titulo}</h3>
                   <p className="text-xs text-muted-foreground">
-                    {volume ? volume+' mL'+(horas?' em '+horas+' h':'') : 'Débito não informado'}
+                    {volume ? volume+' mL'+(horas?' em '+horas+' h':'') : '—'}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <Field label="Débito (mL)" optional>
@@ -218,7 +218,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
               </article>
             })}
           </div>
-        </ControleCard>
+        </ControleCard>}
        </div></div>
     </Section>
   )

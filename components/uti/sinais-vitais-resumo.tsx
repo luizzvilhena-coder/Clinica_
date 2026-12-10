@@ -24,9 +24,10 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
  const evac=s.evac==='sim'?['Sim',texto(s.evacAspecto)].filter(Boolean).join(', '):s.evac==='nao'?'Não'+(s.evacUltima?' / última '+data(s.evacUltima):''):''
  const dispositivos=(s.p6Integracoes?.dispositivos||[]).filter(d=>!d.retirado&&dispositivoComDebitoP6(d.nome))
  return <dl className="p6-sinais-resumo grid grid-cols-2 gap-x-3" aria-label="Sinais vitais resumidos">
- {linhas.filter(l=>l.valor||l.min||l.max||l.atual||l.id==='gc'&&afericoes.length).map(l=><div className="p6-sinal-resumo col-span-2" key={l.id} data-sinal={l.id}>
+ {linhas.map(l=><div className="p6-sinal-resumo col-span-2" key={l.id} data-sinal={l.id}>
   <dt>{l.nome}</dt>
   <dd className="p6-sinal-valor">
+   {!l.valor&&!l.min&&!l.max&&!l.atual&&!(l.id==='gc'&&afericoes.length>0)&&<span>—</span>}
    {l.valor&&<span>{l.valor}</span>}
    {l.atual&&!l.min&&!l.max&&<span>{l.atual} {l.unidade}</span>}
    {(l.min||l.max)&&<span className="p6-sinal-extremos">
@@ -36,14 +37,14 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
    {l.id==='gc'&&afericoes.length>0&&<span className="p6-glicemias-resumo">{afericoes.map(a=>a.hora+' '+a.valor).join(' / ')} mg/dL</span>}
   </dd>
  </div>)}
- {([['du','Diurese',du],['bh','Balanço hídrico',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','Hemodiálise',hd],['evac','Evacuações',evac]] as const).filter(([id, ,valor])=>valor&&(setor!=='Enfermaria'||id!=='du'&&id!=='evac')).map(([id,nome,valor])=><div className="p6-sinal-resumo col-span-2" key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor}</dd></div>)}
+ {([['du','Diurese',du],['bh','Balanço hídrico',bh?(Number.isFinite(bhNumero)&&bhNumero>0&&!bh.startsWith('+')?'+':'')+bh+' mL':''],['hd','Hemodiálise',hd],['evac','Evacuações',evac]] as const).filter(([id])=>setor!=='Enfermaria'||id!=='du'&&id!=='evac').map(([id,nome,valor])=><div className="p6-sinal-resumo col-span-2" key={id} data-sinal={id}><dt>{nome}</dt><dd>{valor||"—"}</dd></div>)}
  {dispositivos.length>0&&<div className="p6-resumo-debitos-dispositivos col-span-2">
   {dispositivos.map(d=>{
    const volume=medidaControleP6(d.debito)
    const horas=medidaControleP6(d.debitoHoras,Number.MIN_VALUE)
    return <div className="p6-sinal-resumo" key={d.id} data-sinal="dispositivo">
     <dt>{rotuloDispositivoControleP6(d.nome,d.local)}</dt>
-    <dd>{volume?volume+' mL'+(horas?' em '+horas+' h':''):'Débito não informado'+(horas?' · '+horas+' h':'')}</dd>
+    <dd>{volume?volume+' mL'+(horas?' em '+horas+' h':''):'—'}</dd>
    </div>
   })}
  </div>}

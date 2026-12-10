@@ -503,7 +503,16 @@
 @layer p6-interface {
  html body .p6-clinical-ui .p6-prescricao-acoes>.p6-prescricao-acao,
  html body .p6-clinical-ui .p6-save-prescricao{min-height:44px!important;font-size:calc(12px * var(--p6-fator-fonte,1))!important;line-height:1.25!important;padding:8px!important;}
- html body .p6-clinical-ui .p6-save-prescricao{background:#056579!important;color:#fff!important;border-color:#056579!important;}
+ html body button.p6-save-prescricao.p6-prescricao-acao{background:#166534!important;color:#fff!important;border-color:#166534!important;}
+ html body :is(.p6-prescricao-acoes,.p6-acrescimos-documentos)>button.p6-prescricao-acao {
+  box-sizing:border-box;width:100%!important;height:100%!important;min-height:44px!important;
+  min-width:0;margin-inline:0!important;line-height:1.25!important;padding:8px!important;
+  display:flex;align-items:center;justify-content:center;
+ }
+ html body .p6-prescricao-inclusao-acoes>button{min-height:36px;text-align:center;}
+ html body :is([data-selecao-prescricao],[data-inclusao-prescricao])>button.p6-prescricao-selecao-titulo {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+ }
  html body .p6-hemo-confirmacao{justify-content:flex-end!important;}
  @media(max-width:767px){html body .p6-clinical-ui .p6-prescricao-acoes>.p6-prescricao-acao,html body .p6-clinical-ui .p6-save-prescricao{font-size:calc(13px * var(--p6-fator-fonte,1))!important;}}
 }
