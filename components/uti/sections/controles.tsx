@@ -105,7 +105,22 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="azul" resumo={[(s as typeof s & {tempStatus?:string}).tempStatus?.replace(/^Normotermia$/, "Afebril"),s.temp && s.temp+' °C'].filter(Boolean).join(' · ')}><div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-1"><SelectInput value={(s as typeof s & {tempStatus?:string}).tempStatus==='Subfebril'?'Subfebril':s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':(s as any).temperaturaConfirmada?'Afebril':''} onChange={v=>set({tempStatus:v,febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v} as any)} placeholder="Selecione..." options={['Afebril','Subfebril','Febre','Hipotermia']} /><TextInput type="number" step="0.1" aria-label="Temperatura em graus Celsius" value={s.temp} onChange={temp=>set({temp})} placeholder="°C" /></div></ControleCard>
+        <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="azul"
+          resumo={<>{s.tempStatus?.replace(/^Normotermia$/, 'Afebril')} {(s.tempMin||s.tempMax)?faixaVital(s.tempMin,s.tempMax,'°C'):s.temp?s.temp+' °C':''}</>}>
+          <div className="grid min-w-0 grid-cols-3 gap-2">
+            <Field label="Classificação">
+              <SelectInput value={s.tempStatus==='Subfebril'?'Subfebril':s.febreSim?'Febre':s.hipotermiaSim?'Hipotermia':s.temperaturaConfirmada?'Afebril':''}
+                onChange={v=>set({tempStatus:v,febreSim:v==='Febre',hipotermiaSim:v==='Hipotermia',temperaturaConfirmada:!!v})}
+                placeholder="Selecione..." options={['Afebril','Subfebril','Febre','Hipotermia']}/>
+            </Field>
+            <Field label="Mínima">
+              <TextInput type="number" step="0.1" aria-label="Temperatura mínima em graus Celsius" value={s.tempMin||''} onChange={tempMin=>set({tempMin})} placeholder="°C"/>
+            </Field>
+            <Field label="Máxima">
+              <TextInput type="number" step="0.1" aria-label="Temperatura máxima em graus Celsius" value={s.tempMax??s.temp} onChange={tempMax=>set({tempMax,temp:tempMax})} placeholder="°C"/>
+            </Field>
+          </div>
+        </ControleCard>
 
         <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':s.spo2Status||'')}>
           <div className="mt-2 space-y-1">

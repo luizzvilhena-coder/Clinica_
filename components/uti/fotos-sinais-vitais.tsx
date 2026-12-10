@@ -99,12 +99,12 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
   }catch(e){setErro(e instanceof Error?e.message:'Erro ao excluir foto.')}
   finally{setExcluindoId(null)}
  }
- return <section aria-label={"Fotos de "+titulo} className={compacto?"min-w-0 space-y-1":"p6-fotos-controles mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2"}>
-  <div className="flex flex-wrap items-center justify-between gap-2">
+ return <section aria-label={"Fotos de "+titulo} className={compacto?"p6-fotos-compactas min-w-0 space-y-1":"p6-fotos-controles mb-2 rounded-lg border border-primary/25 bg-primary/5 p-2"}>
+  <div className={compacto?"p6-foto-adicionar flex items-end justify-end":"flex flex-wrap items-center justify-between gap-2"}>
    {!compacto&&<div className="min-w-0"><strong className="text-xs font-extrabold uppercase text-primary">Fotos salvas · {titulo}</strong></div>}
-   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className={compacto?"inline-flex w-full min-h-9 items-center justify-center gap-1 rounded-md border border-primary bg-card px-1 py-1 text-xs font-bold text-primary disabled:opacity-50":"p6-adicionar-foto inline-flex min-h-14 min-w-48 items-center justify-center gap-2 rounded-md border border-primary bg-card px-5 py-2 text-sm font-bold text-primary disabled:opacity-50"}><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
+   <button type="button" disabled={!cadastrado||enviando} onClick={()=>arquivoRef.current?.click()} className={compacto?"inline-flex min-h-9 items-center justify-center gap-1 rounded-md border border-primary bg-card px-1 py-1 text-xs font-bold text-primary disabled:opacity-50":"p6-adicionar-foto inline-flex min-h-14 min-w-48 items-center justify-center gap-2 rounded-md border border-primary bg-card px-5 py-2 text-sm font-bold text-primary disabled:opacity-50"}><Camera size={15} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}</button>
   </div>
-  <label className={compacto?"block text-[10px] font-semibold":"mt-1.5 block text-[10px] font-semibold"}>Data da foto <input aria-label="Data da foto" type="date" value={data} onChange={e=>setData(e.target.value)} className={compacto?"block w-full min-w-0 rounded border bg-background px-1 text-xs":"ml-1 h-8 rounded border bg-background px-1 text-xs"}/></label>
+  <label className={compacto?"p6-foto-data block text-[10px] font-semibold":"mt-1.5 block text-[10px] font-semibold"}>Data da foto <input aria-label="Data da foto" type="date" value={data} onChange={e=>setData(e.target.value)} className={compacto?"block w-full min-w-0 rounded border bg-background px-1 text-xs":"ml-1 h-8 rounded border bg-background px-1 text-xs"}/></label>
   <input ref={arquivoRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label={"Escolher foto de "+titulo} className="hidden" onChange={e=>{const file=e.currentTarget.files?.[0]||null;e.currentTarget.value='';void enviar(file)}}/>
   {!cadastrado&&!compacto&&<p className="mt-1 text-[10px] text-muted-foreground">É necessário salvar nome e nascimento antes de anexar fotos.</p>}
   {erro&&<p role="alert" className="mt-1 text-[11px] font-bold text-destructive">{erro}</p>}

@@ -1829,6 +1829,22 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 }
 
 .p6-grade-sinais > .p6-controle-dispositivos { grid-column: 1 / -1; }
+.p6-glicemia-cabecalho { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; align-items: start; }
+.p6-glicemia-cabecalho > label,
+.p6-glicemia-cabecalho .p6-foto-data { display: grid; grid-template-rows: 1.25rem 2.25rem; margin: 0; }
+.p6-glicemia-cabecalho > label > select,
+.p6-glicemia-cabecalho .p6-foto-data > input { height: 2.25rem; box-sizing: border-box; }
+.p6-glicemia-cabecalho .p6-fotos-compactas { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+.p6-glicemia-cabecalho .p6-foto-data { grid-column: 1; grid-row: 1; }
+.p6-glicemia-cabecalho .p6-foto-adicionar { grid-column: 2; grid-row: 1; padding-top: 1.25rem; }
+.p6-glicemia-cabecalho .p6-foto-adicionar > button { min-height: 2.25rem; box-sizing: border-box; }
+.p6-glicemia-cabecalho .p6-fotos-compactas > :not(.p6-foto-data):not(.p6-foto-adicionar) { grid-column: 1 / -1; }
+.p6-afericoes-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.p6-afericoes-acoes > button { min-height: 2.5rem; }
+.p6-afericoes-acoes > .p6-mais-afericao { min-width: 8rem; padding: .625rem 1rem; font-size: .875rem; }
+@media (min-width: 768px) {
+  .p6-glicemia-cabecalho { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .p6-controle-dispositivos-grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
