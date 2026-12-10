@@ -1828,6 +1828,16 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
  .p6-editor-card-painel .p6-grade-sinais.p6-vitals-form{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 
+.p6-grade-sinais > .p6-controle-dispositivos { grid-column: 1 / -1; }
+.p6-controle-dispositivos-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+}
+@media (min-width: 768px) {
+  .p6-controle-dispositivos-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Equal-width AI actions and clear intensive-support labels. */
 .p6-evolucao-completa-resumo .p6-evolucao-botoes[aria-label="Discussão clínica com inteligência artificial"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .p6-suportes-intensivos .p6-suporte-rotulo{font-size:.875rem;font-weight:800!important;text-transform:none;line-height:1.2}

@@ -17,6 +17,7 @@ import {faixaPediatrica,compararFaixa} from '@/lib/pediatria-vitais'
 
 type VitalKey='diurese'|'fc'|'pa'|'spo2'|'temp'|'glicemia'
 const VITAIS:{key:VitalKey;label:string;unit:string;principal?:boolean}[]=[{key:'diurese',label:'Diurese por intervalo',unit:'mL',principal:true},{key:'fc',label:'Frequência cardíaca',unit:'bpm',principal:true},{key:'pa',label:'PAM',unit:'mmHg',principal:true},{key:'spo2',label:'SpO₂',unit:'%'},{key:'temp',label:'Temperatura',unit:'°C'},{key:'glicemia',label:'Glicemia',unit:'mg/dL'}]
+const PERIODOS_DEBITO=['6','12','24'].map(value=>({value,label:value+' h'}))
 type PontoVital={label:string;valor:number;pas?:number;pad?:number}
 function leituras(snapshot:ControleSnapshotP6,key:VitalKey):LeituraControleP6[]|LeituraPressaoP6[]{return key==='diurese'?snapshot.diureseAfericoes||[]:key==='fc'?snapshot.fcAfericoes||[]:key==='spo2'?snapshot.spo2Afericoes||[]:key==='temp'?snapshot.tempAfericoes||[]:key==='glicemia'?snapshot.glicemiaAfericoes||[]:snapshot.paAfericoes||[]}
 function serieVital(snapshots:ControleSnapshotP6[],key:VitalKey):PontoVital[]{return snapshots.flatMap(snapshot=>{const readings=leituras(snapshot,key);return readings.map((reading,index)=>{const data=snapshot.data?.slice(5).split('-').reverse().join('/')||'Foto';const hora='hora' in reading?reading.hora:'';const label=hora?`${data} ${hora}`:`${data}${readings.length>1?' · '+(index+1):' · foto'}`;return key==='pa'?{label,valor:(reading as LeituraPressaoP6).pas,pas:(reading as LeituraPressaoP6).pas,pad:(reading as LeituraPressaoP6).pad}:{label,valor:(reading as LeituraControleP6).valor}})}).slice(-48)}
@@ -52,9 +53,9 @@ function GraficoComparativoP6({snapshots,semAlteracoesAtivo,semAlteracoes}:{snap
 
 function HistoricoControlesP6({snapshots,tipo='fotos'}:{snapshots:ControleSnapshotP6[];tipo?:'fotos'|'plantoes'}){const stamp=(s:ControleSnapshotP6)=>s.criadoEm??(new Date(`${s.data}T${s.hora||'00:00'}:00`).getTime()||0);const ordenados=snapshots.slice().sort((a,b)=>stamp(a)-stamp(b));const recentes=ordenados.slice(-8);const card=(metric:VitalKey)=>{const comDado=recentes.filter(snapshot=>leituras(snapshot,metric).length>0);const anterior=comDado.at(-2),ultima=comDado.at(-1);return <article key={metric} className="min-w-0 space-y-2 rounded-lg border border-emerald-700/20 bg-card p-2"><div className="flex items-start justify-between gap-2"><h3 className="text-xs font-bold">{VITAIS.find(x=>x.key===metric)?.label}</h3><span className="text-[9px] text-muted-foreground">{comDado.length} {tipo==='fotos'?'fotos':'registros'}</span></div><GraficoVital snapshots={recentes} metric={metric}/><div className="rounded bg-muted/40 px-2 py-1.5 text-[10px]">{anterior&&ultima?<>Registro anterior ({anterior.data.slice(5).split('-').reverse().join('/')}{anterior.hora?` ${anterior.hora}`:''}): <b>{displayRange(anterior,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b> → último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b></>:ultima?<>Último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b>. Confirme outra foto com este dado para comparar.</>:<>Envie e confirme uma foto com {VITAIS.find(x=>x.key===metric)?.label.toLowerCase()} para iniciar.</>}</div></article>};return <div className="mt-3 space-y-2 rounded-lg border border-emerald-700/30 bg-emerald-50/30 p-2 dark:bg-emerald-950/10"><div><h3 className="text-sm font-bold">{tipo==='fotos'?'Controles reconhecidos nas fotos':'Controles de outros plantões'}</h3><p className="text-[10px] text-muted-foreground">{tipo==='fotos'?'Oscilações lidas nas fotos confirmadas, com horário quando legível.':'Aferições guardadas nos plantões arquivados, em ordem cronológica.'}</p></div><div className="grid grid-cols-1 gap-2 lg:grid-cols-3">{VITAIS.filter(v=>v.principal).map(v=>card(v.key))}</div><details className="rounded-md border bg-card p-2"><summary className="cursor-pointer text-xs font-semibold">Outros sinais e glicemia (FR, SpO₂, temperatura e glicemia)</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{VITAIS.filter(v=>!v.principal).map(v=>card(v.key))}</div></details><p className="text-[9px] text-muted-foreground">{tipo==='fotos'?'Comparação baseada nas até 8 fotos confirmadas mais recentes deste leito.':'Comparação baseada nos registros de controles incluídos nos plantões arquivados.'} Diurese é exibida por aferição/intervalo, sem somar medidas.</p></div>}
 
-function ControleCard({titulo,icone,tom,resumo,children}:{titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:ReactNode;children:ReactNode}){
+function ControleCard({titulo,icone,tom,resumo,children,className=''}:{titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:ReactNode;children:ReactNode;className?:string}){
  const [aberto,setAberto]=useState(true)
- return <details open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}} className={'p6-vital-card p6-vital-'+tom}>
+ return <details open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}} className={'p6-vital-card p6-vital-'+tom+' '+className}>
   <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><span className="p6-vital-title">{titulo}</span><span className="p6-vital-value">{resumo||'Não informado'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
   <div className="p6-vital-content">{children}</div>
  </details>
@@ -77,6 +78,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
   const vitaisNumericos=s as typeof s & {fcMin?:string;fcMax?:string;pamMin?:string;pamMax?:string;pasMin?:string;padMin?:string;pasMax?:string;padMax?:string;spo2Min?:string;spo2Max?:string;glicemiaMin?:string;glicemiaMax?:string}
   const faixa=pediatria?faixaPediatrica(s):null
+  const dispositivos=(s.p6Integracoes?.dispositivos??[]).filter(d=>!d.retirado)
   const infusoesDva=infusoesDvaControleP6(s)
   const glicemiaAtual=previaGlicemiaAtualP6(s)
   return (
@@ -147,20 +149,6 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
 
         {setor==='Enfermaria'?<><ControleCard titulo="Funções de eliminações" icone={<Droplets size={18}/>} tom="azul" resumo={linhasEliminacoesP6(s).join(' · ')}><FuncoesEliminacoesP6 s={s} onChange={v=>update(st=>alterarEliminacoesP6(st,v))} onDetalhe={set}/></ControleCard><ControleCard titulo="Balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={s.balanco?s.balanco+' mL':''}><Field label="Balanço hídrico (mL)"><TextInput value={s.balanco} onChange={balanco=>set({balanco})}/></Field></ControleCard></>:<ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>}
 
-        {(s.p6Integracoes?.dispositivos??[]).filter(d=>!d.retirado&&dispositivoComDebitoP6(d.nome)).map(d=>{
-          const titulo=rotuloDispositivoControleP6(d.nome,d.local)
-          const volume=medidaControleP6(d.debito)
-          const horas=medidaControleP6(d.debitoHoras,Number.MIN_VALUE)
-          return <ControleCard key={d.id} titulo={titulo} icone={<Droplets size={18}/>} tom="azul"
-            resumo={volume?volume+' mL'+(horas?' em '+horas+' h':''):horas?'Intervalo de '+horas+' h; débito não informado':''}>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Débito (mL)" optional><TextInput aria-label={titulo+' — débito (mL)'} type="number" min={0} step="any"
-                value={d.debito??''} onChange={debito=>update(atual=>atualizarDebitoDispositivoP6(atual,d.id,{debito}))}/></Field>
-              <Field label="Intervalo (h)" optional><TextInput aria-label={titulo+' — intervalo (h)'} type="number" min={0} step="any"
-                value={d.debitoHoras??''} onChange={debitoHoras=>update(atual=>atualizarDebitoDispositivoP6(atual,d.id,{debitoHoras}))}/></Field>
-            </div>
-          </ControleCard>
-        })}
         {infusoesDva.length>0&&<div className="rounded border border-border p-2 text-xs"><strong>Infusões de DVA</strong>
           <ul className="mt-1">{infusoesDva.map(d=><li key={d.id}>{d.nome}: {d.vazao} mL/h</li>)}</ul>
         </div>}
@@ -199,6 +187,39 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </SubBox>
         )}
         </ControleCard>)}
+        <ControleCard titulo="Dispositivos" icone={<Droplets size={18}/>} tom="azul" className="p6-controle-dispositivos"
+          resumo={dispositivos.length ? `${dispositivos.length} ${dispositivos.length===1?'ativo':'ativos'}` : 'Nenhum dispositivo ativo'}>
+          <div className="p6-controle-dispositivos-grade">
+            {dispositivos.map(d=>{
+              const titulo=rotuloDispositivoControleP6(d.nome,d.local)
+              const comDebito=dispositivoComDebitoP6(d.nome)
+              const volume=medidaControleP6(d.debito)
+              const intervalo=d.debitoHoras?.trim()??''
+              const horas=medidaControleP6(intervalo,Number.MIN_VALUE)
+              const periodos=horas&&!PERIODOS_DEBITO.some(p=>p.value===intervalo)
+                ? [...PERIODOS_DEBITO,{value:intervalo,label:horas+' h (registrado)'}]
+                : PERIODOS_DEBITO
+              return <article key={d.id} className="min-w-0 space-y-2 rounded-lg border border-border bg-card p-2">
+                <h3 className="text-sm font-semibold text-foreground">{titulo}</h3>
+                {comDebito&&<>
+                  <p className="text-xs text-muted-foreground">
+                    {volume ? volume+' mL'+(horas?' em '+horas+' h':'') : 'Débito não informado'}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Débito (mL)" optional>
+                      <TextInput aria-label={titulo+' — débito (mL)'} type="number" min={0} step="any"
+                        value={d.debito??''} onChange={debito=>update(atual=>atualizarDebitoDispositivoP6(atual,d.id,{debito}))}/>
+                    </Field>
+                    <Field label="Intervalo (h)" optional>
+                      <SelectInput aria-label={titulo+' — intervalo (h)'} value={horas?intervalo:''} placeholder="Selecionar"
+                        options={periodos} onChange={debitoHoras=>update(atual=>atualizarDebitoDispositivoP6(atual,d.id,{debitoHoras}))}/>
+                    </Field>
+                  </div>
+                </>}
+              </article>
+            })}
+          </div>
+        </ControleCard>
        </div></div>
     </Section>
   )
