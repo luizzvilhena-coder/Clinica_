@@ -183,11 +183,10 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
           <TextArea value={textoImportacao} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
         <div data-p6-frame="none" className="space-y-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
-          <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento} acoesImportacao={[
+          <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento} opcaoDetalhesImportacao={<label className="flex min-w-0 items-center gap-1.5 text-right font-semibold"><input type="checkbox" className="shrink-0" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>} acoesImportacao={[
             <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>,
           <button type="button" disabled={!textoImportacao.trim()||salvando} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
           ]}/>
-          <label className="flex items-center gap-1 font-semibold"><input type="checkbox" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>
           <span className="block text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
         </div>
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">

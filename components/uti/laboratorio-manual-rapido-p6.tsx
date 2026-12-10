@@ -5,11 +5,11 @@ import {datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6} from '@/lib/labora
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import type {LabValues} from '@/lib/lab-history'
 import type {SectionProps} from './types'
-export function LaboratorioManualRapidoP6({s,numero,setor='UTI',hoje,update,confirmarSalvamento,acoesImportacao}:Pick<SectionProps,'s'|'numero'|'setor'|'hoje'|'update'|'confirmarSalvamento'>&{acoesImportacao?:[ReactNode,ReactNode]}){
+export function LaboratorioManualRapidoP6({s,numero,setor='UTI',hoje,update,confirmarSalvamento,acoesImportacao,opcaoDetalhesImportacao}:Pick<SectionProps,'s'|'numero'|'setor'|'hoje'|'update'|'confirmarSalvamento'>&{acoesImportacao?:[ReactNode,ReactNode];opcaoDetalhesImportacao?:ReactNode}){
  const identidade=identidadeCondutas(numero||0,setor,s)
- return <EntradaManual key={identidade} identidade={identidade} hoje={hoje} s={s} update={update} confirmarSalvamento={confirmarSalvamento} acoesImportacao={acoesImportacao}/>
+ return <EntradaManual key={identidade} identidade={identidade} hoje={hoje} s={s} update={update} confirmarSalvamento={confirmarSalvamento} acoesImportacao={acoesImportacao} opcaoDetalhesImportacao={opcaoDetalhesImportacao}/>
 }
-function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportacao}:Pick<SectionProps,'s'|'hoje'|'update'|'confirmarSalvamento'>&{identidade:string;acoesImportacao?:[ReactNode,ReactNode]}){
+function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportacao,opcaoDetalhesImportacao}:Pick<SectionProps,'s'|'hoje'|'update'|'confirmarSalvamento'>&{identidade:string;acoesImportacao?:[ReactNode,ReactNode];opcaoDetalhesImportacao?:ReactNode}){
  const [aberto,setAberto]=useState(false),[data,setData]=useState(hoje),[indice,setIndice]=useState(-1),[valores,setValores]=useState<LabValues>({}),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
  const campoRef=useRef<HTMLInputElement>(null),dataRef=useRef<HTMLInputElement>(null),montado=useRef(true)
  const coletaId=useRef('')
@@ -54,6 +54,7 @@ function EntradaManual({identidade,hoje,update,confirmarSalvamento,acoesImportac
   {acoesImportacao?<div data-p6-frame="none" className="p6-laboratorio-acoes grid grid-cols-3 items-stretch gap-3 text-xs">
    <button type="button" disabled={ocupado} aria-expanded={aberto} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-slate-400 bg-white px-2 py-2 text-center font-semibold text-slate-900 disabled:opacity-50" onClick={aberto?fechar:abrir}>ADICIONAR MANUALMENTE</button>
    {acoesImportacao[1]}{acoesImportacao[0]}
+   {opcaoDetalhesImportacao&&<div className="col-span-full flex min-w-0 justify-end">{opcaoDetalhesImportacao}</div>}
   </div>:!aberto&&<button type="button" className={acao} onClick={abrir}>Adicionar manualmente</button>}
   {aberto&&<div className="space-y-3 rounded border border-primary/40 bg-background p-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><strong>Laboratório · preenchimento rápido</strong><button type="button" disabled={ocupado} className={acao} onClick={fechar}>Cancelar</button></div>
