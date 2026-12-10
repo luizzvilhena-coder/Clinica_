@@ -886,3 +886,26 @@
   background:#056579!important;border-color:#056579!important;color:white!important;
  }
 }
+
+@layer p6-interface {
+ html body .p6-atb-prescricao-compacto .p6-atb-item-compacto {
+  border:1px solid #60a5fa!important;border-radius:8px!important;box-shadow:none!important;
+ }
+ html body .p6-atb-prescricao-compacto .p6-atb-item-compacto > .p6-atb-formulario {
+  margin:0 .35rem .35rem;border:1px solid #93c5fd!important;border-radius:6px;
+ }
+ html.dark body .p6-atb-prescricao-compacto .p6-atb-item-compacto > .p6-atb-formulario {border-color:#386ba1!important;}
+ html body .p6-prescricao-conteudo :is(.p6-prescricao-selecoes > [data-selecao-prescricao], [data-inclusao-prescricao]),
+ html body .p6-prescricao-medicacoes > .p6-prescricao-item[data-p6-rx-sos] {
+  --p6-rx-card:#eaf5ff;
+  background:var(--p6-rx-card)!important;
+ }
+ html.dark body .p6-prescricao-conteudo :is(.p6-prescricao-selecoes > [data-selecao-prescricao], [data-inclusao-prescricao]),
+ html.dark body .p6-prescricao-medicacoes > .p6-prescricao-item[data-p6-rx-sos] {--p6-rx-card:#112a44;}
+ html body .p6-prescricao-medicacoes > .p6-prescricao-item[data-p6-rx-sos="true"] {--p6-rx-card:#cfe4fd;}
+ html.dark body .p6-prescricao-medicacoes > .p6-prescricao-item[data-p6-rx-sos="true"] {--p6-rx-card:#1c416b;}
+ html body .p6-prescricao-conteudo :is([data-selecao-prescricao],[data-inclusao-prescricao]) > :is(span.tabular-nums,.p6-prescricao-selecao-titulo),
+ html body .p6-prescricao-medicacoes > .p6-prescricao-item > span.tabular-nums {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+ }
+}

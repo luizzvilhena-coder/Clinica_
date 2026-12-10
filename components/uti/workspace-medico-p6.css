@@ -217,7 +217,11 @@ html body .p6-dva-controles-principais{display:grid!important;grid-template-colu
 html body .p6-dva-controles-principais .p6-simnao{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important}
 html body .p6-dva-controles-principais>div:last-child{justify-self:stretch!important;padding-top:6px}
 html body .p6-dva-controles-principais>div:last-child>label{margin:0!important;min-height:40px;align-items:center}
-@media(max-width:480px){html body .p6-dva-controles-principais{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:767px){
+ html body .p6-dva-controles-principais:has(> .p6-infusao-stop){grid-template-columns:minmax(0,max-content) auto!important;justify-content:start;gap:6px!important;}
+ html body .p6-dva-controles-principais > .p6-infusao-stop{align-self:end!important;padding:0 0 .25rem!important;}
+ html body .p6-dva-controles-principais > .p6-infusao-stop > label{white-space:nowrap;gap:.25rem;}
+}
 @layer p6-interface{
  html body .p6-patient-actions{--p6-ui-control:60px;--p6-ui-body:16px}
  html body .p6-sedacao-medicacoes{--p6-ui-control:56px;--p6-ui-body:16px}

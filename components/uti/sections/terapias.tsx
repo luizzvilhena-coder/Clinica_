@@ -17,7 +17,7 @@ import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
 import { useState, type ReactNode } from 'react'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
-import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X } from 'lucide-react'
+import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X, ChevronDown } from 'lucide-react'
 import {
   ANTIBIOTICOS,
   PROFILAXIAS,
@@ -124,7 +124,7 @@ const RENAL_FONTE = 'https://idmp.ucsf.edu/antimicrobial-dosing-intermittent-con
 function LinhaControlesInfusaoP6({resposta,stop,onStop}:{resposta:ReactNode;stop:boolean;onStop:(valor:boolean)=>void}){
  return <div className="p6-dva-controles-principais flex flex-wrap items-end gap-2" data-p6-frame="none">
   <div className="min-w-0 flex-1">{resposta}</div>
-  <div className="flex items-center px-2 py-1"><Checkbox checked={stop} onChange={onStop}>STOP</Checkbox></div>
+  <div className="p6-infusao-stop flex items-center px-2 py-1"><Checkbox checked={stop} onChange={onStop}>STOP</Checkbox></div>
  </div>
 }
 
@@ -189,7 +189,6 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         <div className="p6-sedacao-avaliacoes grid grid-cols-1 gap-2">
           <div className="p6-sedo-avaliacao-principal min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <LinhaControlesInfusaoP6 resposta={<YesNo label="Sedação e analgesia" semResposta={!s.sedoSim&&!s.confirmacoes?.sedo} onClear={()=>set({sedoSim:false,confirmacoes:{...s.confirmacoes,sedo:false}})} pending={!s.confirmacoes?.sedo} value={s.sedoSim} onChange={sedoSim=>set({sedoSim,confirmacoes:{...s.confirmacoes,sedo:true},...(sedoSim?{sedoStop:false,sedoStopData:'',sedoStopHora:'',sedoStopDrogas:[]}:{})})}/>} stop={s.sedoStop??false} onStop={sedoStop=>{update(st=>atualizarStopInfusao(st,'sedo',sedoStop,hoje,new Date().toTimeString().slice(0,5)));if(sedoStop)setSedAberto('')}}/>
-            {neuroResultado&&<p className="p6-neuro-resultado-sedacao m-0 w-fit max-w-full rounded-md bg-violet-100 px-2 py-0.5 text-xs font-extrabold text-violet-950 dark:bg-violet-950 dark:text-violet-100">{neuroResultado}</p>}
             {s.sedoStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
         {s.sedoSim&&<div data-p6-frame="none" className="p6-sedacao-medicacoes space-y-3 pt-3">
           <strong className="text-xs">Selecionar, preencher e confirmar</strong>
@@ -228,7 +227,13 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         </div>}
           </div>
       <details className="p6-avaliacao-neurologica min-w-0 rounded-md border border-blue-500/40 bg-card">
-        <summary className="p6-neuro-titulo cursor-pointer text-sm font-bold"><span className="p6-alerta-vermelho" aria-hidden="true">!</span><strong className="!font-extrabold">Avaliação neurológica</strong>{!neuroResultado&&' · Não informado'}</summary>
+        <summary className="p6-neuro-titulo cursor-pointer text-sm font-bold">
+          <span className="p6-neuro-rotulo"><span className="p6-alerta-vermelho" aria-hidden="true">!</span> <strong className="!font-extrabold">Avaliação neurológica</strong>{!neuroResultado&&' · Não informado'}</span>
+          <span className="p6-neuro-canto">
+            {neuroResultado&&<span className="p6-neuro-resultado rounded-md bg-violet-100 px-2 py-0.5 text-xs font-extrabold text-violet-950 dark:bg-violet-950 dark:text-violet-100">{neuroResultado}</span>}
+            <ChevronDown className="p6-neuro-seta size-4 shrink-0" aria-hidden="true"/>
+          </span>
+        </summary>
         {neuroEscala==='rass'&&s.rass&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do RASS: ${resumoRass(s.rass)}`}>{resumoRass(s.rass)}</div>}
         {neuroEscala==='glasgow'&&glasgowTotal(s)!==null&&<div className="mt-2 rounded-md border-2 border-violet-400/70 bg-violet-100 px-3 py-2 text-sm font-extrabold text-violet-950 shadow-sm dark:border-violet-500/60 dark:bg-violet-950/60 dark:text-violet-100" aria-label={`Resultado do Glasgow: ${glasgowTotal(s)}${s.glasgowVerbal==='T'?'T':'/15'}`}>Glasgow {glasgowTotal(s)}{s.glasgowVerbal==='T'?'T':'/15'}</div>}
         <div className="mt-2 flex flex-col gap-1.5">

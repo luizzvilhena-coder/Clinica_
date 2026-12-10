@@ -1,6 +1,5 @@
 'use client'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
-import {TextoLivreTopicoP6} from '../texto-livre-topico-p6'
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
@@ -176,7 +175,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             </div>
           })()}
           {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
-          <TextoLivreTopicoP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} setor={setor} topico="CULTURAS" titulo="Texto avulso de culturas"/>
         </div>
       </PainelCulturas>
       {parte!=='culturas'&&<>
