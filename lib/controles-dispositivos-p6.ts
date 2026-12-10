@@ -35,6 +35,20 @@ export function atualizarDebitoDispositivoP6(s: LeitoState, id: string, afericao
   return {...s,p6Integracoes:{...s.p6Integracoes,dispositivos:dispositivos.map(d=>d.id===id && !d.retirado?{...d,...afericao}:d)}}
 }
 
+export function atualizarPeriodoControlesP6(s: LeitoState, periodo?: string): LeitoState {
+  const x=s.p6Integracoes||{}
+  const horas=periodo||x.controlesHoras||'24'
+  const dispositivos=x.dispositivos?.map(d=>{
+    if(d.retirado||!dispositivoComDebitoP6(d.nome))return d
+    if(!periodo&&d.debitoHoras?.trim())return d
+    return d.debitoHoras===horas?d:{...d,debitoHoras:horas}
+  })
+  const diureseHoras=periodo||x.diureseHoras||horas
+  const alterouDispositivos=dispositivos?.some((d,i)=>d!==x.dispositivos?.[i])
+  if(x.controlesHoras===horas&&x.diureseHoras===diureseHoras&&!alterouDispositivos)return s
+  return {...s,p6Integracoes:{...x,controlesHoras:horas,diureseHoras,dispositivos}}
+}
+
 export function infusoesDvaControleP6(s: LeitoState) {
   if (!s.dvaSim) return []
   return DVAS.flatMap(d=>{

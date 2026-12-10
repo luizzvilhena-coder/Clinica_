@@ -12,7 +12,7 @@ import {AutoCompleteInput} from '../form'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {dataTrocaAtbP6,nomeAtbTrocaP6,trocarAntibioticoP6,escalonarAntibioticoP6} from '@/lib/troca-antibiotico-p6'
 type Registro = DispositivoP6
-type Extra = { culturasAtb?:string; viaAereaPosTre?:string; dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; aspectoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
+type Extra = { controlesHoras?:string; culturasAtb?:string; viaAereaPosTre?:string; dispositivos?:Registro[]; viaUrinaria?:string; padraoUrinario?:string; aspectoUrinario?:string; diureseMl?:string; diureseHoras?:string; choque?:string; metaPam?:string; lactatoAnterior?:string; extremidades?:string; reavaliarPerfusao?:string; rassMeta?:string; indicacaoProfunda?:string; despertar?:string; tre?:string; resultadoTre?:string; atbRevisoes?:Record<string,{culturas:string;conduta:string;duracao:string;renal:string;justificativa:string}> }
 const grupos:Record<string,string[]> = {
  'Cateteres e acessos vasculares':['CVC','PICC','Port-a-Cath','Acesso periférico','Cateter arterial','Cateter de artéria pulmonar','Introdutor vascular','Shilley','Permcath','Cateter de hemodiálise','Cânula ECMO'],
  'Via aérea e suporte respiratório':['TOT','TQT','Cânula de traqueostomia','Cânula nasal','Máscara de oxigênio','Cânula de alto fluxo'],
@@ -75,7 +75,18 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  const registros=x.dispositivos||[]
  const ativos=registros.filter(r=>!r.retirado)
  const atualizar=(id:string,p:Partial<Registro>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:(prev.p6Integracoes?.dispositivos||[]).map(r=>r.id===id?{...r,...p}:r)}}))
- const inserir=()=>{if(!nome)return;const id=Date.now().toString()+Math.random().toString(36).slice(2);patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}]});setExpandido(id);if(nome==='SVD')patch({dispositivos:[...registros,{id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:''}],viaUrinaria:'SVD'})}
+ const inserir=()=>{
+   if(!nome)return
+   const id=crypto.randomUUID()
+   update(prev=>{
+     const atual=prev.p6Integracoes||{}
+     const novo:Registro={id,nome,data:'',local:'',debito:'',aspecto:'',revisao:'',justificativa:'',
+       ...(dispositivoComDebitoP6(nome)?{debitoHoras:atual.controlesHoras||'24'}:{})}
+     return {...prev,p6Integracoes:{...atual,dispositivos:[...(atual.dispositivos||[]),novo],
+       ...(nome==='SVD'?{viaUrinaria:'SVD',diureseHoras:atual.diureseHoras||atual.controlesHoras||'24'}:{})}}
+   })
+   setExpandido(id)
+ }
  const svd=s.svdSim||ativos.some(r=>r.nome==='SVD')
  const vmi=s.o2Sim&&(s.o2Interface==='iot'||s.o2Interface==='tqt'&&s.vmAcoplado)
  const atbs=s.atbSim?s.atbs.filter(a=>a.nome.trim()):[]
@@ -110,7 +121,7 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  <Escolha nome="Aspecto" valor={x.aspectoUrinario||''} opcoes={['Clara','Escura','Colúrica','Com grumos','Sem grumos','Hematúrica','Turva','Outro']} onChange={v=>patch({aspectoUrinario:v})}/>
  <Campo nome="Diurese medida (mL)" type="number" valor={s.svdDebito||''} onChange={v=>set({svdDebito:v})}/>
  <Campo nome="Balanço hídrico (mL)" valor={s.balanco||''} onChange={v=>set({balanco:v})}/>
- <Escolha nome="Período aferido" valor={x.diureseHoras||''} opcoes={['6','12','24']} onChange={v=>patch({diureseHoras:v})}/>
+ <Escolha nome="Período aferido" valor={x.diureseHoras||''} opcoes={['3','6','12','24']} onChange={v=>patch({diureseHoras:v})}/>
  </div><p className="mt-2 text-[10px] text-muted-foreground">Anúria e fralda são registros independentes. Sem aferição não se presume diurese zero.</p>
  </div>} 
 {(part==='all'||part==='choque')&&<details className="rounded-lg border border-border p-2"><summary className="cursor-pointer font-semibold">Choque e perfusão · {x.choque||'não classificado'}</summary><div className="mt-2 grid grid-cols-2 gap-2">
