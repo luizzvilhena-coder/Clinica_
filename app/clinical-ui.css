@@ -836,3 +836,22 @@
   html body .p6-medical-dialog>.p6-medical-dialog-footer>button {min-height:3.5rem!important;}
  }
 }
+
+@layer p6-interface {
+ html body .p6-imagem-inclusao-p6 {--p6-ui-control:2.75rem;--p6-ui-body:.75rem;}
+ html body .p6-imagem-inclusao-p6 > :is(select,button),
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-resumo-popup) .p6-imagem-inclusao-p6 > :is(select,button) {
+  box-sizing:border-box;width:100%;min-width:0;height:2.75rem!important;min-height:2.75rem!important;
+  padding:.25rem .5rem!important;font-size:.75rem!important;line-height:1.2!important;
+ }
+ html body .p6-imagem-inclusao-p6 > button {justify-content:center;white-space:normal!important;overflow-wrap:anywhere;}
+ html body .p6-prescricao-abas > button[aria-pressed="true"] {
+  color:#fff!important;background:#001b44!important;border-color:#001b44!important;
+ }
+ html body .p6-prescricao-abas > button[aria-pressed="false"] {
+  color:#001b44!important;background:#fff!important;border-color:#001b44!important;
+ }
+ html.dark body .p6-prescricao-abas > button[aria-pressed="true"] {
+  color:#fff!important;background:#1e40af!important;border-color:#60a5fa!important;
+ }
+}

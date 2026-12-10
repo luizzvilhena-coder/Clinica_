@@ -120,7 +120,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <PainelCulturas data-p6-frame={parte==='culturas'?'none':undefined} className={'order-2 rounded-lg border border-teal-500/40 bg-teal-500/10 p-3 '+(parte==='separado'?'hidden':'')}>
         {parte!=='culturas'&&<summary className="cursor-pointer text-base font-extrabold">Culturas <span className="ml-2 text-sm font-medium text-muted-foreground">{[...culturasEmUso,...outrasEmUso].join(' · ')||'Não informado'}</span></summary>}
         <div className="mt-1 space-y-3">
-            <TextoLivreTopicoP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} setor={setor} topico="CULTURAS"/>
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-[1_1_180px] text-xs font-semibold">Qual cultura?
               <select aria-label="Selecionar tipo de cultura" value={culturaSelecionada} onChange={e=>{setCulturaSelecionada(e.target.value);setCulturaAberta(false)}} className="p6-cultura-seletor mt-1 h-14 w-full min-w-0 rounded border bg-background px-2 text-sm">
@@ -177,6 +176,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             </div>
           })()}
           {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
+          <TextoLivreTopicoP6 s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} setor={setor} topico="CULTURAS" titulo="Texto avulso de culturas"/>
         </div>
       </PainelCulturas>
       {parte!=='culturas'&&<>
