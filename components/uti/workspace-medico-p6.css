@@ -215,7 +215,7 @@ html body .p6-suporte-expansivel>summary>.p6-suporte-previa{margin-top:6px;line-
 html body .p6-suporte-formulario{padding:14px}
 html body .p6-infusao-segmentada .p6-simnao-opcoes{
  display:inline-flex!important;flex-wrap:nowrap!important;width:fit-content!important;max-width:100%!important;
- margin-inline-start:0!important;align-self:flex-start!important;
+ margin-inline-start:auto!important;align-self:flex-end!important;
 }
 html body .p6-infusao-segmentada .p6-simnao-opcoes>button{width:auto!important;flex:0 1 auto;white-space:nowrap!important;}
 @media(max-width:480px){
@@ -259,7 +259,7 @@ html body .p6-infusao-segmentada .p6-simnao-opcoes>button{width:auto!important;f
  html body .p6-suporte-expansivel>summary{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;padding:14px!important;min-height:68px!important}
  html body .p6-suporte-expansivel>summary>.p6-suporte-previa{font-size:14px!important;font-weight:400!important;text-transform:none!important}
  html body .p6-suporte-expansivel[open]>summary>.p6-suporte-previa{display:none!important}
- html body .p6-dva-controles-principais .p6-simnao-opcoes{margin-inline-start:0!important;align-self:flex-start!important}
+ html body .p6-dva-controles-principais.p6-infusao-segmentada .p6-simnao-opcoes{margin-inline-start:auto!important;align-self:flex-end!important}
  html body .p6-dva-controles-principais{gap:16px!important;align-items:start!important}
 }
 @media(max-width:767px){html body .p6-barra-ferramentas-acoes>button{min-height:56px;padding:9px 5px;gap:5px;font-size:13px}html body .p6-barra-ferramentas-acoes>button>svg{width:18px;height:18px}html body .p6-bed-responsive{padding:8px!important}}
@@ -317,3 +317,16 @@ html body .p6-texto-comparativo .p6-autosave-status,html body .p6-texto-comparat
 }
 
 html body .p6-texto-comparativo>textarea[data-p6-fonte-comparativa]{font-size:9.6px!important}
+
+/* Keep the oxygen settings visibly separate from the interface/ventilation fields. */
+@layer p6-interface {
+ html body .p6-suporte-o2-controles > .p6-o2-tres-controles {
+  margin-bottom:14px!important;
+  --p6-ui-control:44px;
+ }
+ html body .p6-suporte-o2-controles .p6-o2-tres-controles [role="radio"],
+ html body .p6-suporte-o2-controles .p6-o2-tres-controles select.p6-field-control {
+  --p6-ui-control:44px;
+  height:44px!important;min-height:44px!important;
+ }
+}

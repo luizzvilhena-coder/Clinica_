@@ -31,6 +31,14 @@ import { NumberedList } from './prescricao'
 import { pendenciasVisiveisP6 } from '../pendencias-alertas-p6'
 import { CondutasEditor } from '../condutas-editor'
 
+function PreviaEspecialistaP6({especialidade,data,conduta,totalFotos,onClick}:{especialidade:string;data?:string;conduta?:string;totalFotos?:number;onClick:()=>void}){
+  return <button type="button" className="p6-especialista-previa min-w-0 rounded border border-border bg-card p-2 text-left" onClick={onClick}>
+    <strong className="p6-especialista-nome block break-words">{especialidade}</strong>
+    <time dateTime={data||undefined} className="block text-[10px] font-semibold">{data?formatBR(data):'Sem data'}</time>
+    <span className="p6-especialista-parecer block text-[10px] text-muted-foreground">{conduta||'Parecer não preenchido'}{totalFotos?' · '+totalFotos+' foto(s)':''}</span>
+  </button>
+}
+
 export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,numero,setor='UTI'}:SectionProps&{setor?:string}) {
   const [esp,setEsp]=useState<string>('')
   const [edit,setEdit]=useState<{id:string;especialidade:string;legado?:boolean}|null>(null)
@@ -64,7 +72,10 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
       </div>
 
 
-      <div className="p6-especialistas-lista flex flex-col gap-1.5">{avaliacoes.map(registro=><button type="button" key={registro.id} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir(registro)}><strong className="block truncate">{registro.especialidade}</strong><span className="block truncate text-[10px] text-muted-foreground">{registro.data||'Sem data'} · {registro.conduta||'Parecer não preenchido'}{registro.fotos?.length?' · '+registro.fotos.length+' foto(s)':''}</span></button>)}{confirmadas.map(nome=><button type="button" key={'legado-'+nome} className="min-w-0 rounded border border-border bg-card p-2 text-left" onClick={()=>abrir({id:nome,especialidade:nome,legado:true,...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}><strong className="block truncate">{nome}</strong><span className="block truncate text-[10px] text-muted-foreground">{s.avaliacaoPreviaDetalhes?.[nome]?.data||'Sem data'} · {s.avaliacaoPreviaDetalhes?.[nome]?.conduta||'Parecer não preenchido'}</span></button>)}</div>
+      <div className="p6-especialistas-lista flex flex-col gap-1.5">
+        {avaliacoes.map(registro=><PreviaEspecialistaP6 key={registro.id} {...registro} totalFotos={registro.fotos?.length} onClick={()=>abrir(registro)}/>)}
+        {confirmadas.map(nome=><PreviaEspecialistaP6 key={'legado-'+nome} especialidade={nome} {...s.avaliacaoPreviaDetalhes?.[nome]} onClick={()=>abrir({id:nome,especialidade:nome,legado:true,...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}/>)}
+      </div>
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
         {avaliacoes.some(item=>item.id===edit.id&&item.origem==='importacao-prontuario')&&<p className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Importado do prontuário. Confira o texto e confirme a avaliação.</p>}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong>{numero?<FotosEspecialistaP6 key={edit.id} s={s} numero={numero} setor={setor} avaliacaoId={edit.id} onTranscricao={texto=>{if(identidadeRef.current===identidade)setRascunho(v=>({...v,conduta:[v.conduta.trim(),texto].filter(Boolean).join('\n\n')}))}} onExcluirSalva={async foto=>{setSalvando(true);try{const res=await fetch(rotaSetor('/api/foto-especialista',setor),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,id:foto.id,avaliacaoId:edit.id,identidade})});const json=await res.json();if(!res.ok)throw Error(json.error||'Falha ao excluir foto');if(identidadeRef.current!==identidade)throw Error('Paciente alterado');setFotos(v=>v.filter(f=>f.id!==foto.id));update(st=>identidadeCondutas(numero||0,setor,st)!==identidade?st:{...st,avaliacoesEspecialistasP6:(st.avaliacoesEspecialistasP6||[]).map(a=>a.id===edit.id?{...a,fotos:(a.fotos||[]).filter(f=>f.id!==foto.id)}:a)});const ok=await confirmarSalvamento?.(dados=>!(dados.avaliacoesEspecialistasP6||[]).find(a=>a.id===edit.id)?.fotos?.some(f=>f.id===foto.id));if(!ok)throw Error('Arquivo excluído; atualização do histórico ainda aguarda confirmação no banco.')}finally{setSalvando(false)}}} especialidade={edit.especialidade} data={rascunho.data} fotos={fotos} pendentes={pendentes} onChange={setPendentes} onFotos={setFotos} desabilitado={salvando}/>:(<label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label>)}</div>

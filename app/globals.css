@@ -1842,8 +1842,8 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-glicemia-cabecalho .p6-foto-data { display: grid; grid-template-rows: 1.25rem 2.25rem; margin: 0; }
 .p6-glicemia-cabecalho > label > select,
 .p6-glicemia-cabecalho .p6-foto-data > input { height: 2.25rem; box-sizing: border-box; }
-.p6-glicemia-cabecalho .p6-fotos-compactas { display: grid; grid-template-columns: minmax(min(100%, 9.5rem), 1fr) auto; gap: .5rem; align-items: end; }
-.p6-glicemia-cabecalho .p6-foto-data { grid-column: 1; grid-row: 1; }
+.p6-glicemia-cabecalho .p6-fotos-compactas { display: grid; grid-template-columns: minmax(min(100%, 9.5rem), 10rem) auto; justify-content: start; gap: .5rem; align-items: end; }
+.p6-glicemia-cabecalho .p6-foto-data { grid-column: 1; grid-row: 1; width: min(100%, 10rem); justify-self: start; }
 .p6-glicemia-cabecalho .p6-foto-adicionar { grid-column: 2; grid-row: 1; padding-top: 1.25rem; }
 .p6-glicemia-cabecalho .p6-foto-adicionar > button { min-height: 2.25rem; box-sizing: border-box; }
 .p6-glicemia-cabecalho .p6-fotos-compactas > :not(.p6-foto-data):not(.p6-foto-adicionar) { grid-column: 1 / -1; }
@@ -1852,7 +1852,7 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-afericoes-acoes > .p6-mais-afericao { min-width: 8rem; padding: .625rem 1rem; font-size: .875rem; }
 .p6-glicemia-cabecalho > div { container-type: inline-size; }
 @container (max-width: 15rem) {
-  .p6-glicemia-cabecalho .p6-fotos-compactas { grid-template-columns: minmax(0, 1fr); }
+  .p6-glicemia-cabecalho .p6-fotos-compactas { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
   .p6-glicemia-cabecalho .p6-foto-adicionar { grid-column: 1; grid-row: 2; padding-top: 0; }
 }
 .p6-controle-dispositivos-grade {
@@ -3229,9 +3229,14 @@ html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clin
 }
 
 
-/* No celular, a prévia do parecer ocupa duas linhas. */
-@media(max-width:767px){
- html body .p6-especialistas-lista>button>span{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal!important;overflow:hidden;text-overflow:ellipsis;line-height:1.4!important;min-height:2.8em;max-height:2.8em;overflow-wrap:anywhere}
+/* O nome e a data ficam fora das duas linhas de prévia. */
+@layer p6-interface {
+ html body .p6-especialistas-lista > .p6-especialista-previa {display:block!important;height:auto!important;max-height:none!important;white-space:normal!important;}
+ html body .p6-especialista-previa > .p6-especialista-nome {white-space:normal!important;overflow-wrap:anywhere;}
+ html body .p6-especialista-previa > .p6-especialista-parecer {
+  display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+  white-space:normal!important;overflow:hidden;text-overflow:ellipsis;line-height:1.4!important;max-height:2.8em;overflow-wrap:anywhere;
+ }
 }
 
 @media(max-width:767px){html body .p6-atalho-tecla{display:none!important}}

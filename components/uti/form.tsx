@@ -159,7 +159,7 @@ export function Segmented<T extends string>({
 }) {
   const id = useId()
   const binario=options.some(o=>/^sim$/i.test(o.label.trim()))&&options.some(o=>/^(não|nao)$/i.test(o.label.trim()))
-  const ordem=(label:string)=>/^sim$/i.test(label.trim())?1:/^stop$/i.test(label.trim())?2:0
+  const ordem=(label:string)=>/^sim$/i.test(label.trim())?1:/^(?:stop|não avaliado)$/i.test(label.trim())?2:0
   const visiveis=binario?options.filter(o=>o.value!==''&&!/^[—–-]$/.test(o.label.trim())).sort((a,b)=>ordem(a.label)-ordem(b.label)):options
   return (
     <div role="radiogroup" aria-labelledby={id} className={cn('flex min-w-0 flex-col gap-1.5',binario&&'p6-simnao')}>

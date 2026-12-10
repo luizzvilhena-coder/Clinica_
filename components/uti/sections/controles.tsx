@@ -2,8 +2,9 @@
 import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {atualizarDebitoDispositivoP6, atualizarPeriodoControlesP6, dispositivoComDebitoP6, medidaControleP6, rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, type ReactNode } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
 import {ControleGlicemiaIntegrada,RevisaoGlicemiaIntegrada} from '../revisao-glicemia-p6'
 import { FotoClinica } from '../foto-clinica'
@@ -27,9 +28,15 @@ function GraficoVital({snapshots,metric}:{snapshots:ControleSnapshotP6[];metric:
 
 function HistoricoControlesP6({snapshots,tipo='fotos'}:{snapshots:ControleSnapshotP6[];tipo?:'fotos'|'plantoes'}){const stamp=(s:ControleSnapshotP6)=>s.criadoEm??(new Date(`${s.data}T${s.hora||'00:00'}:00`).getTime()||0);const ordenados=snapshots.slice().sort((a,b)=>stamp(a)-stamp(b));const recentes=ordenados.slice(-8);const card=(metric:VitalKey)=>{const comDado=recentes.filter(snapshot=>leituras(snapshot,metric).length>0);const anterior=comDado.at(-2),ultima=comDado.at(-1);return <article key={metric} className="min-w-0 space-y-2 rounded-lg border border-emerald-700/20 bg-card p-2"><div className="flex items-start justify-between gap-2"><h3 className="text-xs font-bold">{VITAIS.find(x=>x.key===metric)?.label}</h3><span className="text-[9px] text-muted-foreground">{comDado.length} {tipo==='fotos'?'fotos':'registros'}</span></div><GraficoVital snapshots={recentes} metric={metric}/><div className="rounded bg-muted/40 px-2 py-1.5 text-[10px]">{anterior&&ultima?<>Registro anterior ({anterior.data.slice(5).split('-').reverse().join('/')}{anterior.hora?` ${anterior.hora}`:''}): <b>{displayRange(anterior,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b> → último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b></>:ultima?<>Último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b>. Confirme outra foto com este dado para comparar.</>:<>Envie e confirme uma foto com {VITAIS.find(x=>x.key===metric)?.label.toLowerCase()} para iniciar.</>}</div></article>};return <div className="mt-3 space-y-2 rounded-lg border border-emerald-700/30 bg-emerald-50/30 p-2 dark:bg-emerald-950/10"><div><h3 className="text-sm font-bold">{tipo==='fotos'?'Controles reconhecidos nas fotos':'Controles de outros plantões'}</h3><p className="text-[10px] text-muted-foreground">{tipo==='fotos'?'Oscilações lidas nas fotos confirmadas, com horário quando legível.':'Aferições guardadas nos plantões arquivados, em ordem cronológica.'}</p></div><div className="grid grid-cols-1 gap-2 lg:grid-cols-3">{VITAIS.filter(v=>v.principal).map(v=>card(v.key))}</div><details className="rounded-md border bg-card p-2"><summary className="cursor-pointer text-xs font-semibold">Outros sinais e glicemia (FR, SpO₂, temperatura e glicemia)</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{VITAIS.filter(v=>!v.principal).map(v=>card(v.key))}</div></details><p className="text-[9px] text-muted-foreground">{tipo==='fotos'?'Comparação baseada nas até 8 fotos confirmadas mais recentes deste leito.':'Comparação baseada nos registros de controles incluídos nos plantões arquivados.'} Diurese é exibida por aferição/intervalo, sem somar medidas.</p></div>}
 
-function ControleCard({titulo,icone,tom,resumo,children,className=''}:{titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:ReactNode;children:ReactNode;className?:string}){
- const [aberto,setAberto]=useState(true)
- return <details open={aberto} onToggle={e=>{if(e.target===e.currentTarget)setAberto(e.currentTarget.open)}} className={'p6-vital-card p6-vital-'+tom+' '+className}>
+function ControleCard({grupo,titulo,icone,tom,resumo,children,className=''}:{grupo:string;titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:ReactNode;children:ReactNode;className?:string}){
+ return <details name={grupo} onToggle={e=>{
+  const atual=e.currentTarget
+  if(e.target!==atual||!atual.open)return
+  // Fallback for browsers without exclusive native details groups.
+  for(const outro of Array.from(atual.parentElement?.children||[])){
+   if(outro!==atual&&outro instanceof HTMLDetailsElement&&outro.getAttribute('name')===grupo&&outro.open)outro.open=false
+  }
+ }} className={'p6-vital-card p6-vital-'+tom+' '+className}>
   <summary><span className="p6-vital-icon" aria-hidden="true">{icone}</span><span className="p6-vital-title">{titulo}</span><span className="p6-vital-value">{resumo||'—'}</span><ChevronRight className="p6-vital-chevron" size={16} aria-hidden="true"/></summary>
   <div className="p6-vital-content">{children}</div>
  </details>
@@ -47,6 +54,8 @@ function faixaPressao(pasMin?:string,padMin?:string,pasMax?:string,padMax?:strin
 }
 
 export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, setor='UTI', enfermariaLegada=false, pediatria=false }: SectionProps & {pediatria?:boolean;enfermariaLegada?:boolean}) {
+  const grupoVitais='p6-vitais-'+useId()
+  const identidadeVitais=identidadeCondutas(numero||0,setor,s)
   const fem=s.sexo==='Feminino'
   const gendered=(v:string)=>fem?v.replace(/Normocárdico/g,'Normocárdica').replace(/Taquicárdico/g,'Taquicárdica').replace(/Bradicárdico/g,'Bradicárdica').replace(/Normotenso/g,'Normotensa').replace(/Hipotenso/g,'Hipotensa').replace(/Hipertenso/g,'Hipertensa').replace(/Euglicêmico/g,'Euglicêmica').replace(/Hiperglicêmico/g,'Hiperglicêmica').replace(/Hipoglicêmico/g,'Hipoglicêmica'):v.replace(/Normocárdica/g,'Normocárdico').replace(/Taquicárdica/g,'Taquicárdico').replace(/Bradicárdica/g,'Bradicárdico').replace(/Normotensa/g,'Normotenso').replace(/Hipotensa/g,'Hipotenso').replace(/Hipertensa/g,'Hipertenso').replace(/Euglicêmica/g,'Euglicêmico').replace(/Hiperglicêmica/g,'Hiperglicêmico').replace(/Hipoglicêmica/g,'Hipoglicêmico')
   const glicOptions=fem?['Euglicêmica','Hiperglicêmica','Hipoglicêmica','Sem registro de glicemias']:['Euglicêmico','Hiperglicêmico','Hipoglicêmico','Sem registro de glicemias']
@@ -77,8 +86,8 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           Sem alterações?
         </button>
       </div>
-      <div className="p6-controles-grade-area"><div className="p6-grade-sinais p6-vitals-form grid gap-2">
-        <ControleCard titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
+      <div className="p6-controles-grade-area"><div key={identidadeVitais} className="p6-grade-sinais p6-vitals-form grid gap-2">
+        <ControleCard grupo={grupoVitais} titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={['Normocárdico','Taquicárdico','Bradicárdico','Picos taquicárdicos','Picos bradicárdicos'].map(gendered)} />
@@ -90,7 +99,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Pressão arterial" icone={<Gauge size={18}/>} tom="azul" resumo={faixaPressao(vitaisNumericos.pasMin,vitaisNumericos.padMin,vitaisNumericos.pasMax,vitaisNumericos.padMax)||s.pa}>
+        <ControleCard grupo={grupoVitais} titulo="Pressão arterial" icone={<Gauge size={18}/>} tom="azul" resumo={faixaPressao(vitaisNumericos.pasMin,vitaisNumericos.padMin,vitaisNumericos.pasMax,vitaisNumericos.padMax)||s.pa}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={gendered(s.pa)} onChange={pa=>set({pa,paManual:true})} placeholder="Selecione..." options={['Normotenso','Hipotenso','Hipertenso','Picos hipotensivos','Picos hipertensivos','PA oscilante'].map(gendered)} />
@@ -105,7 +114,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Temperatura" icone={<Thermometer size={18}/>} tom="azul"
+        <ControleCard grupo={grupoVitais} titulo="Temperatura" icone={<Thermometer size={18}/>} tom="azul"
           resumo={<>{s.tempStatus?.replace(/^Normotermia$/, 'Afebril')} {(s.tempMin||s.tempMax)?faixaVital(s.tempMin,s.tempMax,'°C'):s.temp?s.temp+' °C':''}</>}>
           <div className="grid min-w-0 grid-cols-3 gap-2">
             <Field label="Classificação">
@@ -122,7 +131,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':s.spo2Status||'')}>
+        <ControleCard grupo={grupoVitais} titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':s.spo2Status||'')}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
               <SelectInput value={(s as any).spo2Status||''} onChange={spo2Status=>set({spo2Status} as any)} placeholder="Selecione..." options={['Adequada','Hipoxemia leve','Hipoxemia moderada','Hipoxemia grave']} />
@@ -134,7 +143,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={pediatria?(faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':s.confirmacoes?.glicemia?s.glicemia:'')):glicemiaAtual.label}>
+        <ControleCard grupo={grupoVitais} titulo="Glicemia" icone={<Droplets size={18}/>} tom="azul" resumo={pediatria?(faixaVital(vitaisNumericos.glicemiaMin,vitaisNumericos.glicemiaMax,'mg/dL')||(s.glicemiaValor?s.glicemiaValor+' mg/dL':s.confirmacoes?.glicemia?s.glicemia:'')):glicemiaAtual.label}>
           <div className="mt-2 space-y-1">
             {pediatria&&<Field label="Classificação">
               <SelectInput
@@ -152,10 +161,10 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        {setor==='Enfermaria'?<><ControleCard titulo="Funções de eliminações" icone={<Droplets size={18}/>} tom="azul" resumo={linhasEliminacoesP6(s).join(' · ')}><FuncoesEliminacoesP6 s={s} onChange={v=>update(st=>alterarEliminacoesP6(st,v))} onDetalhe={set}/></ControleCard><ControleCard titulo="Balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={s.balanco?s.balanco+' mL':''}><Field label="Balanço hídrico (mL)"><TextInput value={s.balanco} onChange={balanco=>set({balanco})}/></Field></ControleCard></>:<ControleCard titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>}
+        {setor==='Enfermaria'?<><ControleCard grupo={grupoVitais} titulo="Funções de eliminações" icone={<Droplets size={18}/>} tom="azul" resumo={linhasEliminacoesP6(s).join(' · ')}><FuncoesEliminacoesP6 s={s} onChange={v=>update(st=>alterarEliminacoesP6(st,v))} onDetalhe={set}/></ControleCard><ControleCard grupo={grupoVitais} titulo="Balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={s.balanco?s.balanco+' mL':''}><Field label="Balanço hídrico (mL)"><TextInput value={s.balanco} onChange={balanco=>set({balanco})}/></Field></ControleCard></>:<ControleCard grupo={grupoVitais} titulo="Diurese e balanço hídrico" icone={<Droplets size={18}/>} tom="azul" resumo={[s.svdDebito?'Diurese: '+s.svdDebito+' mL':'',s.balanco?'BH: '+s.balanco+' mL':''].filter(Boolean).join(' · ')}><IntegracoesP6 s={s} set={set} update={update} hoje={hoje} part="diurese" /></ControleCard>}
 
-        <ControleCard titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="azul" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" semResposta={!s.hdSim&&!s.confirmacoes?.hd} onClear={()=>set({hdSim:false,confirmacoes:{...s.confirmacoes,hd:false}})} pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>update(atual=>({...atual,p6Integracoes:{...atual.p6Integracoes,hdData}}))} /></Field></div><Field label="Situação da sessão de hemodiálise"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>update(atual=>({...atual,p6Integracoes:{...atual.p6Integracoes,hdStatus}}))} /></Field></YesNo></div></ControleCard>
-        {setor!=='Enfermaria'&&(<ControleCard titulo="Evacuações" icone={<Activity size={18}/>} tom="azul" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
+        <ControleCard grupo={grupoVitais} titulo="Hemodiálise" icone={<Droplets size={18}/>} tom="azul" resumo={s.hdSim ? (s.hdTxt || "Sim") : ""}><div className="p6-hd-control"><YesNo label="Hemodiálise" semResposta={!s.hdSim&&!s.confirmacoes?.hd} onClear={()=>set({hdSim:false,confirmacoes:{...s.confirmacoes,hd:false}})} pending={!s.confirmacoes?.hd} value={s.hdSim} onChange={(hdSim)=>set({hdSim,confirmacoes:{...s.confirmacoes,hd:true}} as any)}><div className="grid grid-cols-2 gap-2"><Field label="Perdas / UF (mL)"><TextInput aria-label="Hemodiálise" value={s.hdTxt} onChange={(hdTxt)=>set({hdTxt})} placeholder="Valor em mL" /></Field><Field label="Data da hemodiálise"><TextInput type="date" value={s.p6Integracoes?.hdData||""} onChange={hdData=>update(atual=>({...atual,p6Integracoes:{...atual.p6Integracoes,hdData}}))} /></Field></div><Field label="Situação da sessão de hemodiálise"><SelectInput value={s.p6Integracoes?.hdStatus||""} options={["Programada","Realizando","Realizada"]} placeholder="Selecione..." onChange={hdStatus=>update(atual=>({...atual,p6Integracoes:{...atual.p6Integracoes,hdStatus}}))} /></Field></YesNo></div></ControleCard>
+        {setor!=='Enfermaria'&&(<ControleCard grupo={grupoVitais} titulo="Evacuações" icone={<Activity size={18}/>} tom="azul" resumo={s.evac === "sim" ? "Sim" : s.evac === "nao" ? "Não" : ""}>
         <Segmented
           label="Evacuações"
           pending={!s.confirmacoes?.evac}
@@ -189,7 +198,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </SubBox>
         )}
         </ControleCard>)}
-        {dispositivos.length>0&&<ControleCard titulo="Dispositivos" icone={<Droplets size={18}/>} tom="azul" className="p6-controle-dispositivos"
+        {dispositivos.length>0&&<ControleCard grupo={grupoVitais} titulo="Dispositivos" icone={<Droplets size={18}/>} tom="azul" className="p6-controle-dispositivos"
           resumo={`${dispositivos.length} ${dispositivos.length===1?'ativo':'ativos'}`}>
           <div className="p6-controle-dispositivos-grade">
             {dispositivos.map(d=>{
