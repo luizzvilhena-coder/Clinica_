@@ -1,3 +1,4 @@
+import {opcoesFrequenciaCardiacaP6,opcoesPressaoArterialP6,TENDENCIAS_PRESSAO_HEMODINAMICA_P6} from '@/lib/classificacao-vitais-p6'
 import {RegistrosAntibioticosP6} from '../antibioticos-registros-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
@@ -128,6 +129,25 @@ function LinhaControlesInfusaoP6({label,valor,onChange}:{label:string;valor:Sele
  </div>
 }
 
+function AvaliacaoHemodinamicaP6({s,set}:Pick<SectionProps,'s'|'set'>){
+ const feminino=s.sexo==='Feminino'
+ const fc=opcoesFrequenciaCardiacaP6(feminino)
+ const pa=[...opcoesPressaoArterialP6(feminino),...TENDENCIAS_PRESSAO_HEMODINAMICA_P6]
+ const manterOpcao=(opcoes:string[],valor:string|undefined)=>valor&&!opcoes.includes(valor)?[...opcoes,valor]:opcoes
+ return <details className="p6-avaliacao-neurologica p6-avaliacao-hemodinamica min-w-0 rounded-md border border-blue-500/40 bg-card">
+  <summary className="p6-neuro-titulo cursor-pointer text-sm font-bold">
+   <span className="p6-neuro-rotulo"><strong className="!font-extrabold">Avaliação hemodinâmica</strong></span>
+   <span className="p6-neuro-canto"><ChevronDown className="p6-neuro-seta size-4 shrink-0" aria-hidden="true"/></span>
+  </summary>
+  <div className="mt-2 flex flex-col gap-1.5">
+   <Field label="Tempo de enchimento capilar (segundos)"><TextInput aria-label="Tempo de enchimento capilar em segundos" value={s.tec} onChange={tec=>set({tec})}/></Field>
+   <Field label="Lactato"><TextInput aria-label="Lactato da avaliação hemodinâmica" value={s.lactato} onChange={lactato=>set({lactato})}/></Field>
+   <Field label="Frequência cardíaca atual"><SelectInput aria-label="Frequência cardíaca atual na avaliação hemodinâmica" value={s.fcHemodinamicaP6||''} onChange={fcHemodinamicaP6=>set({fcHemodinamicaP6})} options={manterOpcao(fc,s.fcHemodinamicaP6)} placeholder="Selecione..."/></Field>
+   <Field label="Pressão arterial atual"><SelectInput aria-label="Pressão arterial atual na avaliação hemodinâmica" value={s.paHemodinamicaP6||''} onChange={paHemodinamicaP6=>set({paHemodinamicaP6})} options={manterOpcao(pa,s.paHemodinamicaP6)} placeholder="Selecione..."/></Field>
+  </div>
+ </details>
+}
+
 export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false, pediatria = false, bundleAtivo = false, etapaDieta }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean;pediatria?:boolean;bundleAtivo?:boolean;etapaDieta?:'dieta'|'hidratacao'}) {
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
@@ -146,7 +166,14 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
       {part==="dieta"&&etapaDieta!=="hidratacao"&&<details className="mb-2"><summary><UtensilsCrossed aria-hidden="true" className="p6-subtopico-icone"/>Dieta</summary><DietaHidratacao s={s} set={set} parte="dieta"/></details>}
       {part==="dieta"&&etapaDieta!=="dieta"&&<details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Hidratação</summary><DietaHidratacao s={s} set={set} parte="hidratacao"/>
       <details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details></details>}
-      {part==="dva"&&<div ref={editorRef} data-p6-frame="none" className="p6-dva-selecao space-y-2 rounded-md border p6-pastel-red p-2">
+      {part==="dva"&&<div ref={editorRef} className="p6-sedacao-painel p6-hemodinamica-painel space-y-2">
+        <label className="p6-estado-geral flex flex-wrap items-center gap-2 p-0 text-sm font-semibold"><span>Estado hemodinâmico</span>
+          <select aria-label="Estado hemodinâmico" value={s.estadoHemodinamicoP6||''} onChange={e=>{const valor=e.target.value;set({estadoHemodinamicoP6:valor==='estavel'||valor==='instavel'?valor:''})}} className="min-w-0 flex-1 rounded border bg-background p-2 text-sm">
+            <option value="">Selecione...</option><option value="estavel">Estável hemodinamicamente</option><option value="instavel">Instável hemodinamicamente</option>
+          </select>
+        </label>
+        <div className="p6-sedacao-avaliacoes grid grid-cols-1 gap-2">
+        <div className="p6-dva-selecao p6-sedo-avaliacao-principal min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
         <LinhaControlesInfusaoP6 label="Drogas Vasoativas (DVA)" valor={tipoSelecaoInfusaoP6(s,'dva')} onChange={valor=>{update(st=>selecionarInfusaoP6(st,'dva',valor,hoje,new Date().toTimeString().slice(0,5)));if(valor==='stop')setDvaAberta('')}}/>
         {s.dvaStop&&<div className="grid grid-cols-2 gap-2"><Field label="Data do STOP DVA"><TextInput type="date" value={s.dvaStopData??''} onChange={dvaStopData=>set({dvaStopData})}/></Field><Field label="Hora do STOP DVA"><input aria-label="Hora do STOP DVA" type="time" value={s.dvaStopHora??''} onChange={e=>set({dvaStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
         {s.dvaSim&&<div className="flex min-w-0 flex-wrap items-end gap-2">
@@ -179,8 +206,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
               </div>}
             </div>
           })}</div>
-          <Grid><Field className="p6-dva-perfusion-field" label="TEC (seg)"><TextInput value={s.tec} onChange={tec=>set({tec})}/></Field><Field className="p6-dva-perfusion-field" label="Lactato"><TextInput value={s.lactato} onChange={lactato=>set({lactato})}/></Field></Grid>
         </div>}
+        </div>
+        <AvaliacaoHemodinamicaP6 s={s} set={set}/>
+        </div>
       </div>}
       {part==="sedacao"&&<div ref={editorRef} className="p6-sedacao-painel space-y-2">
         <label className="p6-estado-geral flex flex-wrap items-center gap-2 p-0 text-sm font-semibold"><span>Estado geral</span>

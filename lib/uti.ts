@@ -191,6 +191,9 @@ export type LeitoState = {
  pediatricCalc?: PediatriaCalculo
  pediatricHidratacao?: { percentual:string; intervaloHoras:string; pesoKg:string; base:string; baseVolumeMl:string; naclConcentracao:string; naclAlvoMeqL:string; kclConcentracao:string; kclAlvoMeqL:string; glicoseConcentracao:string; glicoseAlvoPercentual:string }
  estadoGeralP6?: 'bom'|'regular'|'mau'|'grave'|'gravissimo'
+ estadoHemodinamicoP6?: ''|'estavel'|'instavel'
+ fcHemodinamicaP6?: string
+ paHemodinamicaP6?: string
  padraoRespiratorioEnfermariaP6?: 'eupneico'|'taquipneico'|'bradipneico'|'dispneico'|'apneico'
  labTexto?: string
  outrosLabs?: string

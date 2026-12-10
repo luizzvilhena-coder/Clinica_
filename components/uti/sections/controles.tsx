@@ -3,6 +3,7 @@ import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {atualizarDebitoDispositivoP6, atualizarPeriodoControlesP6, dispositivoComDebitoP6, medidaControleP6, rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {opcoesFrequenciaCardiacaP6} from '@/lib/classificacao-vitais-p6'
 import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
 import { useEffect, useId, type ReactNode } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
@@ -90,7 +91,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
         <ControleCard grupo={grupoVitais} titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">
-              <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={['Normocárdico','Taquicárdico','Bradicárdico','Picos taquicárdicos','Picos bradicárdicos'].map(gendered)} />
+              <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={opcoesFrequenciaCardiacaP6(fem)} />
             </Field>
             <div className="grid grid-cols-2 gap-1">
               <TextInput type="number" value={vitaisNumericos.fcMin||''} onChange={fcMin=>set({fcMin} as any)} placeholder="FC mín." aria-label="Frequência cardíaca mínima" />

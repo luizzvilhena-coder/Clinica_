@@ -1001,6 +1001,7 @@ export function Painel({ setor }: { setor: string }) {
       window.location.replace('/login')
     }catch{setAvisoSalvamento('Não foi possível sair. Tente novamente.')}
   }
+  const confirmarSaida=()=>{if(window.confirm('Quer realmente sair?'))void sair()}
   const salvarMeta=(dados:{hospital:string;setor:string;plantao:Plantao})=>{void fetch('/api/painel-meta',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({dados})}).then(r=>setMetaErro(!r.ok)).catch(()=>setMetaErro(true))}
   const [meusPaineis,setMeusPaineis]=useState<{setor:string;nome:string}[]>([])
   const [criandoPainel,setCriandoPainel]=useState(false)
@@ -1750,7 +1751,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
               <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul'|'rosa')} className="h-10 w-[82px] rounded-lg border border-white/30 bg-white/10 px-2 text-xs font-semibold text-white sm:h-11 sm:w-auto sm:px-3 sm:text-sm"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul</option><option className="text-slate-900" value="rosa">Rosa pastel</option></select></label>
               <ControleZoom valor={escala} onChange={alterarEscala} padrao={padraoAplicativo} rotulo="Zoom do aplicativo"/>
               {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-white/15 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
-              <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
+              <button type="button" disabled={salvandoTudo} onClick={confirmarSaida} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
             </div>
   <div className="ml-auto min-w-0 flex-1 sm:hidden">
   <div className="p6-cabecalho-mobile-acoes grid w-full grid-cols-7 gap-0.5">
@@ -1760,7 +1761,7 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
     <ControleZoom valor={escala} onChange={alterarEscala} padrao={padraoAplicativo} rotulo="Zoom do aplicativo" compacto/>
     {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?"Salvando":"Salvar"}</button>}
     <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white">{setorVisivel('UTI')&&<option className="text-slate-900" value="UTI">UTI</option>}{gruposVisiveis.length>0&&<optgroup label="UTI 2 · 40 leitos">{gruposVisiveis.map(grupo=><option className="text-slate-900" key={grupo.setor} value={grupo.setor}>{grupo.rotulo}</option>)}</optgroup>}{setorVisivel('UTI 2')&&<option className="text-slate-900" value="UTI 2">UTI 2</option>}{setorVisivel('Sala Vermelha')&&<option className="text-slate-900" value="Sala Vermelha">Vermelha</option>}{setorVisivel('Sala Amarela')&&<option className="text-slate-900" value="Sala Amarela">Amarela</option>}{setorVisivel('Enfermaria')&&<option className="text-slate-900" value="Enfermaria">Enferm.</option>}{setorVisivel('Pediatria')&&<option className="text-slate-900" value="Pediatria">Pediatria</option>}{setorAtualOculto&&<option value={setor} disabled>{nomeSetorP6(setor)} (atual)</option>}{opcoesPaineis}</select>
-    <button type="button" disabled={salvandoTudo} onClick={()=>void sair()} className="h-7 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-0.5 text-[10px] font-bold text-white disabled:opacity-60">Sair</button>
+    <button type="button" disabled={salvandoTudo} onClick={confirmarSaida} className="h-7 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-0.5 text-[10px] font-bold text-white disabled:opacity-60">Sair</button>
   </div>
 </div>
           </div>          

@@ -239,7 +239,7 @@ function EscolherApresentacao({medicamento,valor,onChange,indice}:{medicamento:s
  const opcoes=opcoesApresentacoes(medicamento,valor)
  useEffect(()=>{if(!personalizada&&!valor&&catalogo?.opcoes.length===1)onChange(catalogo.opcoes[0])},[medicamento,valor,personalizada])
  return <div className="flex min-w-0 flex-col gap-1 text-xs font-semibold">
-  <label htmlFor={`presc-apresentacao-${indice}`}>Apresentação da embalagem (não é a dose)</label>
+  <label className="p6-rx-apresentacao-titulo" htmlFor={`presc-apresentacao-${indice}`}>Apresentação da embalagem (não é a dose)</label>
   <select id={`presc-apresentacao-${indice}`} aria-label={`Apresentação do item ${indice}`} value={personalizada?'__personalizada__':valor} onChange={e=>{if(e.target.value==='__personalizada__'){setPersonalizada(true);return}setPersonalizada(false);onChange(e.target.value)}} className="uppercase h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm font-normal">
    <option value="">SELECIONE A APRESENTAÇÃO</option>{opcoes.map(opcao=><option key={opcao} value={opcao}>{opcao.toLocaleUpperCase('pt-BR')}</option>)}
    {!catalogo&&APRESENTACOES_PRESCRICAO.filter(x=>!opcoes.includes(x)).map(opcao=><option key={opcao} value={opcao}>{opcao.toLocaleUpperCase('pt-BR')}</option>)}
