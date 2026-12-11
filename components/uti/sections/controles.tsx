@@ -1,5 +1,6 @@
-import {SeletorCartoesP6} from '../faixa-cartoes-p6'
 'use client'
+
+import {SeletorCartoesP6} from '../faixa-cartoes-p6'
 import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {atualizarDebitoDispositivoP6, atualizarPeriodoControlesP6, dispositivoComDebitoP6, medidaControleP6, rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
