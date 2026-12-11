@@ -93,11 +93,11 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
       <div className="p6-controles-grade-area"><div key={identidadeVitais} className="p6-grade-sinais p6-vitals-form grid gap-2">
         <SeletorCartoesP6 tipo="vitais" rotulo="Controles e sinais vitais"/>
         <ControleCard grupo={grupoVitais} titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
-          <div className="mt-2 space-y-1">
+          <div className="mt-2 space-y-2">
             <Field label="Classificação">
               <SelectInput value={gendered(s.fc)} onChange={fc=>set({fc,fcManual:true})} placeholder="Selecione..." options={opcoesFrequenciaCardiacaP6(fem)} />
             </Field>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-2">
               <TextInput type="number" value={vitaisNumericos.fcMin||''} onChange={fcMin=>set({fcMin} as any)} placeholder="FC mín." aria-label="Frequência cardíaca mínima" />
               <TextInput type="number" value={vitaisNumericos.fcMax||''} onChange={fcMax=>set({fcMax} as any)} placeholder="FC máx." aria-label="Frequência cardíaca máxima" />
             </div>
@@ -105,11 +105,11 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
         </ControleCard>
 
         <ControleCard grupo={grupoVitais} titulo="Pressão arterial" icone={<Gauge size={18}/>} tom="azul" resumo={faixaPressao(vitaisNumericos.pasMin,vitaisNumericos.padMin,vitaisNumericos.pasMax,vitaisNumericos.padMax)||s.pa}>
-          <div className="mt-2 space-y-1">
+          <div className="mt-2 space-y-2">
             <Field label="Classificação">
               <SelectInput value={gendered(s.pa)} onChange={pa=>set({pa,paManual:true})} placeholder="Selecione..." options={['Normotenso','Hipotenso','Hipertenso','Picos hipotensivos','Picos hipertensivos','PA oscilante'].map(gendered)} />
             </Field>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-2">
               <TextInput type="number" value={vitaisNumericos.pasMin||''} onChange={pasMin=>set({pasMin} as any)} placeholder="PAS menor" aria-label="PAS menor" />
               <TextInput type="number" value={vitaisNumericos.padMin||''} onChange={padMin=>set({padMin} as any)} placeholder="PAD menor" aria-label="PAD menor" />
               <TextInput type="number" value={vitaisNumericos.pasMax||''} onChange={pasMax=>set({pasMax} as any)} placeholder="PAS maior" aria-label="PAS maior" />
@@ -137,11 +137,11 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
         </ControleCard>
 
         <ControleCard grupo={grupoVitais} titulo="Saturação de O₂" icone={<Activity size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.spo2Min,vitaisNumericos.spo2Max,'%')||(s.spo2?s.spo2+' %':s.spo2Status||'')}>
-          <div className="mt-2 space-y-1">
+          <div className="mt-2 space-y-2">
             <Field label="Classificação">
               <SelectInput value={(s as any).spo2Status||''} onChange={spo2Status=>set({spo2Status} as any)} placeholder="Selecione..." options={['Adequada','Hipoxemia leve','Hipoxemia moderada','Hipoxemia grave']} />
             </Field>
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-2">
               <TextInput type="number" min={0} max={100} value={vitaisNumericos.spo2Min||''} onChange={spo2Min=>set({spo2Min} as any)} placeholder="Mín. %" aria-label="Saturação mínima" />
               <TextInput type="number" min={0} max={100} value={vitaisNumericos.spo2Max||''} onChange={spo2Max=>set({spo2Max,spo2:spo2Max} as any)} placeholder="Máx. %" aria-label="Saturação máxima" />
             </div>

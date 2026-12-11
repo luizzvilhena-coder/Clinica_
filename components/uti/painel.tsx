@@ -56,7 +56,7 @@ import { GuiaPacientes } from './guia-pacientes'
 import { LeitoCard, posicionarNoLeito } from './leito-card'
 import {PerfilPacienteModal} from './perfil-paciente-modal'
 import {mapaPerfisP6} from '@/lib/perfil-paciente-p6'
-import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar, localizarCardCentralP6 } from './teclado-leito'
+import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar, localizarCardCentralP6, moverNaFaixaP6 } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
 import {AdministracaoAccess} from './administracao-access'
 import { PremiumAccess, usePremium } from './premium-access'
@@ -730,12 +730,20 @@ export function Painel({ setor }: { setor: string }) {
           }
         }
       }
-      if (!navegador && !pesquisaTopicoAberta && !pendenciasAberto && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+      if (!navegador && !pesquisaTopicoAberta && !pendenciasAberto && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        if (alvo&&setaDentroDoCampo(alvo,e.key)) return
         if (document.querySelector('[role="dialog"]')) return
+        if(leitoAtivo!==null){
+          const aberto=document.getElementById(`leito-${leitoAtivo}`)
+          if(aberto&&moverNaFaixaP6(aberto,alvo,e.key==='ArrowRight'?1:-1)){
+            e.preventDefault()
+            e.stopImmediatePropagation()
+          }
+          return
+        }
         e.preventDefault()
         e.stopImmediatePropagation()
-        const atual=leitoAtivo??leitoSelecionado??0
+        const atual=leitoSelecionado??0
         const proximo=navegarLeito(leitosNavegacao,atual,e.key==='ArrowRight'?1:-1)
         if(proximo!==atual){
           setMobileLeitoView('topicos')
@@ -747,7 +755,8 @@ export function Painel({ setor }: { setor: string }) {
         return
       }
       if (navegador && !pendenciasAberto && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
-        if (alvo?.closest('input,textarea,select,[contenteditable="true"]')) return
+        if (alvo&&setaDentroDoCampo(alvo,e.key)) return
+        if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&alvo?.closest('.p6-card-resumo-recolhivel'))return
         e.preventDefault()
         e.stopImmediatePropagation()
         const atual = leitoSelecionado ?? leitoAtivo ?? 1
@@ -1838,6 +1847,7 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
               }}/>
           </aside>}
 
+        {mostrarPaineisLeito&&<aside ref={setDestinoOpcoes} hidden={!opcoesLeitoAbertas} className="p6-opcoes-medicas-lateral" aria-label="Opções médicas"/>}
         <section ref={carrosselRef} onScroll={modoLeitos==='horizontal'?aoDeslizar:undefined} onClickCapture={e=>{
           if(!mostrarPaineisLeito)return
           const alvo=e.target as Element
@@ -1861,8 +1871,7 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
           </div>
         ))}
         </section>
-        {mostrarPaineisLeito&&resumoClinicoAberto&&<div className="p6-resumo-clinico-esquerda"><div className="p6-painel-cabecalho"><strong>Resumo clínico</strong><button type="button" aria-label="Recolher resumo clínico" onClick={()=>setResumoClinicoAberto(false)}>×</button></div><AtalhoErrorBoundary key={leitoAtivo} nome="Resumo clínico" onClose={()=>setMobileLeitoView('topicos')}><ResumoClinicoLateral setor={setor} numero={leitoAtivo} dados={evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo])} dataSalvamento={datasSalvamentoLeitos[leitoAtivo]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={true} onAbrirEvolucao={()=>abrirTopicoLateral('18','evolucao')} onAbrirHda={()=>abrirTopicoLateral('hda')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/></AtalhoErrorBoundary></div>}
-        {mostrarPaineisLeito&&<aside ref={setDestinoOpcoes} hidden={!opcoesLeitoAbertas} className="p6-opcoes-medicas-lateral" aria-label="Opções médicas"/>}
+        {mostrarPaineisLeito&&resumoClinicoAberto&&<div className="p6-resumo-clinico-direita"><div className="p6-painel-cabecalho"><strong>Resumo clínico</strong><button type="button" aria-label="Recolher resumo clínico" onClick={()=>setResumoClinicoAberto(false)}>×</button></div><AtalhoErrorBoundary key={leitoAtivo} nome="Resumo clínico" onClose={()=>setMobileLeitoView('topicos')}><ResumoClinicoLateral setor={setor} numero={leitoAtivo} dados={evolucaoResumoSemProfilaxias(estadosLeitos[leitoAtivo])} dataSalvamento={datasSalvamentoLeitos[leitoAtivo]} topo={alturaCabecalho+alturaBarraLeitos+8} mobileOpen={true} onAbrirEvolucao={()=>abrirTopicoLateral('18','evolucao')} onAbrirHda={()=>abrirTopicoLateral('hda')} onAbrirControles={()=>abrirTopicoLateral('7')} onAbrirAntibioticos={()=>abrirTopicoLateral('21')}/></AtalhoErrorBoundary></div>}
         </div>
         </div>
 

@@ -1,6 +1,7 @@
 'use client'
 
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
+import {centralizarCartaoNaFaixaP6} from './teclado-leito'
 import './faixa-cartoes-p6.css'
 
 type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas' | 'culturas'
@@ -59,14 +60,14 @@ export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;
    onLostPointerCapture={()=>{gesto.current=null}}
    onClickCapture={evento=>{if(suprimirClique.current&&evento.detail!==0){suprimirClique.current=false;evento.preventDefault();evento.stopPropagation()}}}
    onClick={evento=>{
-    const el=evento.currentTarget, alvo=evento.target as Element
-    if(alvo.closest('.p6-acao-excluir')||el.scrollWidth-el.clientWidth<=1)return
-    const cartao=alvo.closest('.p6-faixa-itens > *')
+    const alvo=evento.target as Element
+    if(alvo.closest('.p6-acao-excluir'))return
+    const cartao=alvo.closest<HTMLElement>('.p6-faixa-itens > *')
     if(!cartao||cartao.parentElement!==itens.current)return
-    const area=el.getBoundingClientRect(),r=cartao.getBoundingClientRect()
-    const escala=area.width/(el.offsetWidth||1)||1
-    const destino=el.scrollLeft+(r.left+r.width/2-area.left-area.width/2)/escala
-    el.scrollTo({left:Math.max(0,Math.min(destino,el.scrollWidth-el.clientWidth)),behavior:estiloRolagem()})
+    const leito=cartao.closest('article[id^="leito-"]')
+    leito?.querySelector('[data-p6-faixa-ultimo]')?.removeAttribute('data-p6-faixa-ultimo')
+    cartao.dataset.p6FaixaUltimo='true'
+    centralizarCartaoNaFaixaP6(cartao)
    }}
   ><div className={"p6-faixa-itens "+classeGrade} ref={itens}>{children}</div></div>
   {bordas.esquerda&&<button type="button" className="p6-faixa-seta p6-faixa-seta-esquerda" aria-label={rotulo+' anteriores'} aria-controls={id} onClick={()=>mover(-1)} data-p6-readonly-nav data-p6-ui-keep>‹</button>}
@@ -93,7 +94,7 @@ function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
  return <details data-p6-espelho-cartao className={cartao.classe} {...cartao.visual}>
   <summary ref={ref} className={cartao.classeTitulo+' p6-faixa-cartao'} aria-expanded={cartao.aberto}
    aria-controls={cartao.alvo.parentElement?.id||undefined} data-p6-readonly-nav
-   onClick={e=>{e.preventDefault();if(cartao.alvo.isConnected)cartao.alvo.click()}}/>
+   onClick={e=>{e.preventDefault();e.currentTarget.focus({preventScroll:true});if(cartao.alvo.isConnected)cartao.alvo.click()}}/>
  </details>
 }
 

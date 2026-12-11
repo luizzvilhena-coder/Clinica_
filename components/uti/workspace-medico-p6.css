@@ -3,9 +3,9 @@ html body [data-p6-paineis-leito="true"]{display:grid!important;grid-template-co
 html body [data-p6-paineis-leito="true"]>.p6-navegacao-lateral{display:none!important}
 html body [data-p6-paineis-leito="true"]>section[aria-label="Leitos"]{grid-column:auto!important;width:100%;min-width:0;padding:8px;border-radius:14px}
 html body .p6-opcoes-medicas-lateral[hidden]{display:none!important}
-html body .p6-resumo-clinico-esquerda{order:-1;min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden}
-html body .p6-resumo-clinico-esquerda [data-p6-resumo-lateral]{position:static!important;display:flex!important;top:auto!important;width:100%;height:auto!important;max-height:calc(100dvh - 260px);overflow:auto;border:0;border-radius:0}
-html body .p6-resumo-clinico-esquerda [aria-label="Resumo clínico do leito em tela compacta"]{display:none!important}
+html body .p6-resumo-clinico-direita{min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden}
+html body .p6-resumo-clinico-direita [data-p6-resumo-lateral]{position:static!important;display:flex!important;top:auto!important;width:100%;height:auto!important;max-height:calc(100dvh - 260px);overflow:auto;border:0;border-radius:0}
+html body .p6-resumo-clinico-direita [aria-label="Resumo clínico do leito em tela compacta"]{display:none!important}
 html body .p6-opcoes-medicas-lateral{min-width:0;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden}
 html body .p6-barra-ferramentas-leito{display:block!important;padding:8px 12px}
 html body .p6-barra-ferramentas-acoes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:10px}
@@ -15,20 +15,20 @@ html body [data-p6-barra-leitos] [role="tablist"]{display:none!important}
 @media(min-width:768px){
  html body [data-p6-paineis-leito="true"]{grid-template-columns:minmax(0,1fr) minmax(0,7fr) minmax(0,1fr)!important}
  html body [data-p6-paineis-leito="true"]>section[aria-label="Leitos"]{display:block!important;grid-column:2!important;grid-row:1}
- html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(220px,2fr) minmax(0,7fr)!important}
- html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(0,7fr) minmax(220px,2fr)!important}
- html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]>section[aria-label="Leitos"]{grid-column:1!important}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]{grid-template-columns:minmax(0,7fr) minmax(220px,2fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(220px,2fr) minmax(0,7fr)!important}
+ html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"]>section[aria-label="Leitos"]{grid-column:1!important}
  html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]{grid-template-columns:minmax(200px,2fr) minmax(0,5fr) minmax(200px,2fr)!important}
  html body [data-p6-paineis-leito="true"][data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]>section[aria-label="Leitos"]{grid-column:2!important}
- html body .p6-resumo-clinico-esquerda{grid-column:1;grid-row:1}
- html body .p6-opcoes-medicas-lateral{grid-column:2;grid-row:1}
- html body [data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]>.p6-opcoes-medicas-lateral{grid-column:3}
- html body .p6-resumo-clinico-esquerda,html body .p6-opcoes-medicas-lateral{position:sticky;top:var(--p6-aside-top,150px)}
+ html body .p6-resumo-clinico-direita{grid-column:2;grid-row:1}
+ html body .p6-opcoes-medicas-lateral{grid-column:1;grid-row:1}
+ html body [data-p6-resumo-aberto="true"][data-p6-opcoes-abertas="true"]>.p6-resumo-clinico-direita{grid-column:3}
+ html body .p6-resumo-clinico-direita,html body .p6-opcoes-medicas-lateral{position:sticky;top:var(--p6-aside-top,150px)}
 }
 @media(max-width:767px){
- html body .p6-opcoes-medicas-lateral{position:fixed;inset:var(--p6-aside-top,100px) 10px auto auto;width:min(420px,calc(100vw - 20px));z-index:100;box-shadow:0 18px 50px #0f172a30}
- html body .p6-resumo-clinico-esquerda{position:fixed;inset:var(--p6-aside-top,100px) 10px 100px;z-index:101;box-shadow:0 18px 50px #0f172a40;overflow:auto}
- html body .p6-resumo-clinico-esquerda [data-p6-resumo-lateral]{max-height:none}
+ html body .p6-opcoes-medicas-lateral{position:fixed;inset:var(--p6-aside-top,100px) auto auto 10px;width:min(420px,calc(100vw - 20px));z-index:100;box-shadow:0 18px 50px #0f172a30}
+ html body .p6-resumo-clinico-direita{position:fixed;inset:var(--p6-aside-top,100px) 10px 100px;z-index:101;box-shadow:0 18px 50px #0f172a40;overflow:auto}
+ html body .p6-resumo-clinico-direita [data-p6-resumo-lateral]{max-height:none}
  html body .p6-barra-ferramentas-leito{padding:6px}
  html body .p6-barra-ferramentas-acoes{gap:6px}
  html body .p6-barra-ferramentas-acoes>button{padding:6px 4px;font-size:11px}

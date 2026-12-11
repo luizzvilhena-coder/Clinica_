@@ -159,8 +159,41 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
  html body .p6-controles-foto-linha > .p6-controles-foto-adicionar,
  html body .p6-controles-periodo-linha > .p6-controles-sem-alteracoes {min-height:3rem!important;}
  html body .p6-controles-foto-linha > .p6-controles-foto-adicionar {
-  order:2;width:clamp(8.25rem,46%,16rem);margin-inline-start:auto;padding-inline:.45rem!important;
+  order:1;width:clamp(8.25rem,46%,16rem);margin-inline-end:auto;padding-inline:.45rem!important;
   background:var(--primary,#2563eb)!important;color:#fff!important;
  }
- html body .p6-controles-foto-linha > .p6-controles-foto-salva {order:1;margin-inline-start:0;margin-inline-end:auto;}
+ html body .p6-controles-foto-linha > .p6-controles-foto-salva {order:2;margin-inline-start:auto;margin-inline-end:0;}
+}
+
+/* In the clinical overview, closed cards have one fixed footprint at any
+   zoom, regardless of the title length or content hidden underneath. */
+@layer p6-interface {
+ html body .p6-resumo-popup [data-p6-resumo-equilibrado] .p6-resumo-coluna > .p6-card-resumo-recolhivel {
+  --p6-resumo-card-altura-fechada:3.75rem;
+  box-sizing:border-box;margin:0!important;padding:0!important;border-width:1px!important;
+ }
+ html body .p6-resumo-popup [data-p6-resumo-equilibrado] .p6-resumo-coluna > .p6-card-resumo-recolhivel[data-p6-resumo-fechado="true"] {
+  height:var(--p6-resumo-card-altura-fechada)!important;
+  min-height:var(--p6-resumo-card-altura-fechada)!important;
+  max-height:var(--p6-resumo-card-altura-fechada)!important;
+ }
+ html body .p6-resumo-popup .p6-card-resumo-recolhivel .p6-card-resumo-cabecalho {
+  height:calc(var(--p6-resumo-card-altura-fechada,3.75rem) - 2px)!important;
+  min-height:0!important;
+ }
+ html body .p6-resumo-popup .p6-card-resumo-recolhivel .p6-card-resumo-titulo > b {
+  font-size:var(--p6-resumo-titulo-card,14px)!important;font-weight:700!important;line-height:1.15!important;
+ }
+ html body .p6-resumo-popup .p6-card-resumo-recolhivel .p6-card-resumo-titulo > time {
+  font-size:.72rem!important;line-height:1.1!important;white-space:nowrap;
+ }
+}
+
+@layer p6-interface {
+ @media (min-width:1024px) {
+  html body .p6-controles-periodo-linha > .p6-controles-sem-alteracoes {
+   border:1px solid var(--border)!important;
+  }
+  html body .p6-controles-periodo-linha > .p6-controles-sem-alteracoes[aria-pressed="true"] {border-color:#15803d!important;}
+ }
 }

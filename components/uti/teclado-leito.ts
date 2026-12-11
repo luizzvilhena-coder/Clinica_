@@ -96,6 +96,50 @@ export function setaDentroDoCampo(alvo: Element, _tecla: string) {
   return Boolean(alvo.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))
 }
 
+export function centralizarCartaoNaFaixaP6(cartao:Element){
+ const trilho=cartao.closest<HTMLElement>('.p6-faixa-rolagem')
+ if(!trilho||trilho.scrollWidth-trilho.clientWidth<=1)return
+ const area=trilho.getBoundingClientRect(),r=cartao.getBoundingClientRect()
+ const escala=area.width/(trilho.offsetWidth||1)||1
+ const centro=trilho.scrollLeft+(r.left+r.width/2-area.left-area.width/2)/escala
+ const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+ trilho.scrollTo({left:Math.max(0,Math.min(centro,trilho.scrollWidth-trilho.clientWidth)),behavior})
+}
+
+export function moverNaFaixaP6(leito:HTMLElement,alvo:Element|null,sentido:1|-1){
+ const seletor='.p6-faixa-itens > *'
+ let atual=alvo&&leito.contains(alvo)?alvo.closest<HTMLElement>(seletor):null
+ const titulos=()=>Array.from(leito.querySelectorAll<HTMLElement>('.p6-faixa-cartao')).filter(podeFocar)
+ if(!atual&&alvo&&leito.contains(alvo)){
+  const controles=titulos()
+  // Um botão dentro do editor (inclusive um laudo de imagem) pertence
+  // ao cartão da faixa que abriu esse editor, não à lista de leitos.
+  for(let pai:Element|null=alvo;pai&&pai!==leito;pai=pai.parentElement){
+   if(!pai.id)continue
+   const titulo=controles.find(e=>e.getAttribute('aria-controls')===pai.id)
+   if(titulo){atual=titulo.closest<HTMLElement>(seletor);break}
+  }
+ }
+ if(!atual&&(!alvo||alvo===document.body||leito.contains(alvo))){
+  const ativo=titulos().filter(e=>e.getAttribute('aria-expanded')==='true').at(-1)
+  const ultimo=Array.from(leito.querySelectorAll<HTMLElement>('[data-p6-faixa-ultimo]')).find(e=>e.getClientRects().length)
+  atual=ativo?.closest<HTMLElement>(seletor)||ultimo||null
+ }
+ const itens=atual?.parentElement
+ if(!atual||!itens?.matches('.p6-faixa-itens'))return false
+ const cartoes=Array.from(itens.children).filter((e):e is HTMLElement=>e instanceof HTMLElement&&e.getClientRects().length>0)
+ const vizinho=cartoes[cartoes.indexOf(atual)+sentido]
+ if(!vizinho)return true
+ const titulo=vizinho.matches('button')?vizinho:vizinho.querySelector<HTMLElement>(':scope > .p6-faixa-cartao')||vizinho
+ if(titulo===vizinho&&!titulo.matches('button,[tabindex]'))titulo.tabIndex=-1
+ titulo.focus({preventScroll:true})
+ // Ativar cabeçalhos, mas só focar registros com ações de edição para
+ // não descartar rascunhos nem disparar Editar/Excluir com uma seta.
+ if(titulo.matches('.p6-faixa-cartao')&&titulo.getAttribute('aria-expanded')!=='true')titulo.click()
+ else centralizarCartaoNaFaixaP6(vizinho)
+ return true
+}
+
 export function criarLeitorNavegacao() {
   let raiz: HTMLElement | null = null
   let pesquisaAnterior: HTMLElement | null = null
