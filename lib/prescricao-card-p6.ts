@@ -1,1 +1,3 @@
-export const classeCardPrescricao=(n:number,sos=false)=>'p6-prescricao-item min-w-0 max-w-full uppercase flex flex-wrap items-center gap-1 rounded border px-1 py-0.5 '+(sos?'border-blue-400 bg-blue-200/90 dark:border-blue-600 dark:bg-blue-900/65':n%2===0?'border-sky-300/80 bg-sky-50/90 dark:border-sky-800/80 dark:bg-sky-950/25':'border-sky-400/90 bg-sky-100/90 dark:border-sky-700/90 dark:bg-sky-900/35')
+export const classeCardPrescricao=(_n:number,sos=false,cuidado=false)=>
+ 'p6-prescricao-item min-w-0 max-w-full uppercase flex flex-wrap items-center gap-1 rounded border px-1 py-0.5'
+ +(cuidado?' p6-prescricao-item-cuidado':sos?' p6-prescricao-item-sos':'')

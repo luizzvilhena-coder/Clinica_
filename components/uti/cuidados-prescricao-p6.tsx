@@ -17,7 +17,7 @@ export function AdicionarCuidadosPrescricaoP6({s,update,acima=false,aberto,onAbr
  const Caixa=acima?'div':'li'
  const atual=useRef({nome,frequencia,observacao});atual.current={nome,frequencia,observacao}
  const alternar=()=>{if(aberto)onFechar();else onAbrir()}
- return <Caixa className="p6-prescricao-item mt-1 flex min-w-0 flex-wrap items-center gap-1 rounded border border-sky-300 bg-card px-1 py-0.5">
+ return <Caixa className="p6-prescricao-item p6-prescricao-item-cuidado mt-1 flex min-w-0 flex-wrap items-center gap-1 rounded border border-sky-300 bg-card px-1 py-0.5">
   <button type="button" aria-expanded={aberto} className="min-w-0 flex-1 text-left text-xs font-semibold uppercase text-primary" onClick={alternar}>Adicionar cuidados</button>
   <button type="button" aria-label={aberto?'Fechar seleção de cuidados':'Abrir seleção de cuidados'} className="p6-prescricao-acao-item rounded border px-2" onClick={alternar}>{aberto?'−':'+'}</button>
   {aberto&&<div className="grid w-full gap-2 border-t pt-2 text-xs">
@@ -34,7 +34,7 @@ export function LinhaCuidadoPrescricaoP6({s,update,index,numero,onRemover,aberto
  const nome=s.prescManual[index]||'',d=s.prescManualDetalhes?.[index]||{}
  const alternar=()=>{if(aberto){flushSync(sincronizarCamposTexto);onFechar()}else onAbrir()}
  const detalhe=(campo:string,valor:string)=>update(st=>({...st,prescManualDetalhes:{...st.prescManualDetalhes,[index]:{...st.prescManualDetalhes?.[index],[campo]:valor}}}))
- return <li className="p6-prescricao-item flex min-w-0 flex-wrap items-center gap-1 rounded border border-sky-300 bg-card px-1 py-0.5 text-[10px]">
+ return <li className="p6-prescricao-item p6-prescricao-item-cuidado flex min-w-0 flex-wrap items-center gap-1 rounded border border-sky-300 bg-card px-1 py-0.5 text-[10px]">
   <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{numero}.</span><button type="button" aria-expanded={aberto} className="min-w-0 flex-1 break-words text-left uppercase" onClick={alternar}>{[cuidadoCabeceiraP6(nome)?nomeCuidadoCabeceiraP6(grausCuidadoCabeceiraP6(nome)):nome.replace(/^CUIDADOS?\s*:\s*/i,''),d.aprazamento,d.modoAdministracao].filter(Boolean).join(' · ')}</button>
   <button type="button" aria-label={'Remover '+nome} className="p6-prescricao-acao-item inline-grid size-7 shrink-0 place-items-center rounded border border-destructive/40 text-destructive" onClick={onRemover}>×</button>
   {aberto&&<div className="grid w-full gap-2 border-t pt-2">{cuidadoCabeceiraP6(nome)?<GrausCabeceira nome={nome} onChange={valor=>update(st=>({...st,prescManual:st.prescManual.map((v,i)=>i===index?'CUIDADO: '+valor:v)}))}/>:<label>Cuidado<EntradaPrescricaoFluida value={nome.replace(/^CUIDADO:\s*/i,'')} onValueChange={valor=>update(st=>({...st,prescManual:st.prescManual.map((v,i)=>i===index?'CUIDADO: '+valor:v)}))} className="w-full rounded border bg-background p-2"/></label>}<label>Frequência<EntradaPrescricaoFluida value={d.aprazamento||''} onValueChange={v=>detalhe('aprazamento',v)} className="w-full rounded border bg-background p-2"/></label><label>Observações<EntradaPrescricaoFluida value={d.modoAdministracao||''} onValueChange={v=>detalhe('modoAdministracao',v)} className="w-full rounded border bg-background p-2"/></label><button type="button" onClick={alternar} className="p6-acao-azul justify-self-end rounded border px-3 py-2 font-semibold">OK</button></div>}
