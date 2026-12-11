@@ -17,8 +17,8 @@ html body .p6-hidratacao-compacta .p6-hidro-total { display: flex; align-items: 
   html body .p6-hidratacao-compacta .p6-hidro-linha > * { flex: 1 1 12em; }
   html body .p6-hidratacao-compacta .p6-hidro-controles > :last-child { flex: .7 1 9em; }
   html body .p6-hidratacao-compacta .p6-hidro-febre > button { flex: 0 1 auto; min-height: 2.5em; padding: .5em .75em; }
-  html body .p6-hidratacao-compacta .p6-hidro-linha .p6-field-label { font-size: 1em !important; line-height: 1.25 !important; }
-  html body .p6-hidratacao-compacta .p6-hidro-linha input,
-  html body .p6-hidratacao-compacta .p6-hidro-linha select { font-size: 1.1em !important; font-variant-numeric: tabular-nums; }
+  html body .p6-hidratacao-compacta:not(.p6-bundle *) .p6-hidro-linha .p6-field-label { font-size: 1em !important; line-height: 1.25 !important; }
+  html body .p6-hidratacao-compacta:not(.p6-bundle *) .p6-hidro-linha input,
+  html body .p6-hidratacao-compacta:not(.p6-bundle *) .p6-hidro-linha select { font-size: 1.1em !important; font-variant-numeric: tabular-nums; }
   html body .p6-hidratacao-compacta [data-p6-planejamento-hidrico] > .space-y-2 { margin-top: .65em; }
 }

@@ -1022,3 +1022,32 @@
   font-size:.6875rem!important;
  }
 }
+
+/* Same field rhythm as Família e comunicação; only these rows scroll. */
+html body .p6-bundle .p6-bundle-fila {
+ display:flex;
+ flex-flow:row nowrap;
+ align-items:flex-end;
+ gap:.375rem;
+ min-width:0;
+ max-width:100%;
+ overflow-x:auto;
+ overscroll-behavior-inline:contain;
+ padding:.125rem .125rem .375rem;
+ scroll-padding-inline:.125rem;
+}
+html body .p6-bundle .p6-bundle-fila-form > * { flex:1 0 10em; min-width:0; }
+html body .p6-bundle .p6-bundle-fila-perdas { align-items:flex-start; }
+html body .p6-bundle .p6-bundle-fila-perdas > * { flex:1 0 12em; min-width:0; }
+html body .p6-bundle .p6-bundle-fila-perdas > div > label:first-child { margin-block-end:.375rem; }
+html body .p6-bundle .p6-bundle-fila-perdas .p6-hidro-febre { display:grid; grid-template-columns:minmax(0,1fr); gap:.375rem; }
+html body .p6-bundle .p6-bundle-fila-renal > * { flex-basis:12em; }
+html body .p6-bundle .p6-bundle-fila-lamg > * { flex-basis:12em; }
+html body .p6-bundle .p6-bundle-fila-lamg > :nth-child(2) { flex-basis:15em; }
+html body .p6-bundle .p6-bundle-fila :is(select,input) { min-width:0; max-width:100%; }
+html body .p6-bundle .p6-bundle-fila :is(.p6-field-label,label) { overflow-wrap:anywhere; }
+html body .p6-bundle .p6-bundle-fila:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+html body .p6-bundle .p6-bundle-acao-direita { display:flex; justify-content:flex-end; }
+html body .p6-bundle .p6-bundle-acao-direita > label:has(input[type="checkbox"]) { align-items:center; text-align:start; }
+html body .p6-bundle .p6-cam-turno > label { width:min(100%,13em); }
+html body .p6-bundle .p6-bundle-espaco-campos .p6-hidro-linha { gap:.375rem; }

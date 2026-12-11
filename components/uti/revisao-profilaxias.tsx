@@ -18,7 +18,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  return <section aria-label="Tópicos da revisão de profilaxias" className="space-y-3">
  <p>Adultos · avaliação de {hoje.split('-').reverse().join('/')} · critérios e conclusões guardados nesta data.</p>
  <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-1">
- <details className="p6-bundle-etapa" aria-label="Revisão LAMG"><summary>Revisão LAMG — proteção da mucosa gástrica</summary><div className="space-y-2 p-2">
+ <details className="p6-bundle-etapa" aria-label="Revisão LAMG"><summary>Revisão LAMG — proteção da mucosa gástrica</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos">
  <Field label="Modelo de critérios LAMG"><SelectInput value={modeloLamg} onChange={v=>dado('lamgModelo',v)} options={[{value:'spci2019',label:'SPCI 2019 — 1 maior ou 2 menores'},{value:'sccm2024',label:'SCCM/ASHP 2024 — fatores de risco'}]}/></Field>
  {modeloLamg==='spci2019'?<>
  <div className="space-y-1"><b>Critérios maiores (1 já indica)</b>{criteriosLamgMaiores.map(([k,label])=><div key={k}><Checkbox checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox></div>)}</div>
@@ -26,14 +26,14 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <div><Checkbox checked={dados.lamgNeurocritico==='sim'} onChange={v=>dado('lamgNeurocritico',v?'sim':'nao')}>Neurocrítico (alerta SCCM/ASHP 2024)</Checkbox></div>
  <p className="rounded border p-2 font-semibold">{riscoLamg.maiores} maior(es) · {riscoLamg.menores} menor(es) — {riscoLamg.indicado?'Critérios preenchidos: considerar profilaxia':'Limiar não atingido — concluir revisão antes de retirar'}</p>
  </>:<div className="space-y-1">{criteriosLamg.map(([k,label])=><div key={k}><Checkbox checked={dados[k]==='sim'} onChange={v=>dado(k,v?'sim':'nao')}>{label}</Checkbox></div>)}</div>}
- {escolha('Sangramento digestivo ativo','lamgSangramento',['Não','Sim','Não avaliado'])}
+ <div className="p6-bundle-fila p6-bundle-fila-form p6-bundle-fila-lamg" role="region" aria-label="Sangramento digestivo, supressão ácida e nutrição enteral" tabIndex={0} data-p6-no-swipe data-p6-rolagem-horizontal>{escolha('Sangramento digestivo ativo','lamgSangramento',['Não','Sim','Não avaliado'])}
  {escolha('Outra indicação de supressão ácida (ex.: úlcera / esofagite)','lamgOutraIndicacao',['Não','Sim','Não avaliada'])}
  {escolha('Nutrição enteral em curso','lamgEnteral',['Não','Sim','Não avaliada'])}
- <p>Na SCCM/ASHP 2024, VM isolada não confirma indicação; choque, coagulopatia e hepatopatia crônica são fatores independentes. Nutrição enteral não exclui profilaxia se houver risco.</p>
+</div> <p>Na SCCM/ASHP 2024, VM isolada não confirma indicação; choque, coagulopatia e hepatopatia crônica são fatores independentes. Nutrição enteral não exclui profilaxia se houver risco.</p>
  <Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox>
  <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div><CondutaProfilaxiaBundle tipo="lamg" dados={dados} dado={dado}/>
  </div></details>
- <details className="p6-bundle-etapa" aria-label="Revisão TEV"><summary>Revisão TEV — risco e indicação</summary><div className="space-y-2 p-2">
+ <details className="p6-bundle-etapa" aria-label="Revisão TEV"><summary>Revisão TEV — risco e indicação</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos">
  <Field label="Modelo de risco"><SelectInput value={modelo} onChange={v=>dado('tevModelo',v)} options={[{value:'padua',label:'Pádua — clínicos'},{value:'caprini',label:'Caprini 2005 — cirúrgicos'}]}/></Field>
  <Field label="Contexto assistencial"><SelectInput placeholder="Selecionar" value={dados.tevContexto||''} onChange={v=>dado('tevContexto',v)} options={[{value:'clinico',label:'Paciente clínico fora da UTI'},{value:'uti',label:'Paciente clínico crítico / UTI / sepse'},{value:'cirurgico',label:'Cirurgia geral / abdominopélvica'},{value:'especial',label:'Ortopedia, neurocirurgia, trauma, AVC ou outra cirurgia'}]}/></Field>
  <details><summary>Marcar critérios — {modelo==='caprini'?'Caprini':'Pádua'}: {tev.pontos} pontos</summary><div className="mt-2 space-y-1">{lista.map(c=><Checkbox key={c.id} checked={ids.includes(c.id)} onChange={v=>dado(campoCriterios,selecionarCriterioTev(modelo,ids,c.id,v).join('|'))}>{c.label} (+{c.pontos})</Checkbox>)}</div></details>
@@ -47,7 +47,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <p>Idade, tipo de cirurgia e graus de imobilidade não são somados entre si dentro da mesma categoria. Conferir função renal, plaquetas, peso e procedimentos antes de definir fármaco, dose e horário.</p>
  </div></details>
  </div>
- <details className="p6-bundle-etapa"><summary>Conclusões / plano de profilaxias</summary><div className="space-y-2 p-2"><button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)}>Registrar conclusões da revisão</button>
+ <details className="p6-bundle-etapa"><summary>Conclusões / plano de profilaxias</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos"><button type="button" className="rounded border px-3 py-2" onClick={()=>dado('conclusao','LAMG: '+lamg.titulo+'. '+lamg.texto+'\nTEV: '+tev.titulo+'. '+tev.texto)}>Registrar conclusões da revisão</button>
  {dados.conclusaoRevisar==='sim'&&<p role="status">Critérios alterados após a conclusão registrada: revise e registre uma nova conclusão.</p>}
  <Field label="Conclusões / plano de profilaxias"><TextArea value={dados.conclusao||''} onChange={v=>dado('conclusao',v)}/></Field></div></details>
  <details><summary>Referências e escopo</summary><p>Conferidas em 26/11/2026. Pádua original; Caprini 2005 (tabela CHEST 2012), com cortes de conduta para cirurgia geral/abdominopélvica. Modelos não intercambiáveis.</p>
