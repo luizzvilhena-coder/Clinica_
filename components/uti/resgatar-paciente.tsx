@@ -46,7 +46,7 @@ export function ResgatarPaciente({ onResgatado }: { onResgatado: (destino: numbe
     if (!selecionado || !destino) return
     const numero = Number(destino)
     if (Array.from({ length: 10 }, (_, i) => i + 1).some(n => localStorage.getItem('uti-painel:pending-' + n) === '1')) {
-      setMensagem('Há alterações pendentes no painel. Confirme SALVAR TUDO antes de resgatar.')
+      setMensagem('Há alterações pendentes no painel. Salve o prontuário dos leitos com alterações antes de resgatar.')
       return
     }
     if (!window.confirm('Resgatar ' + selecionado.nomeCompleto +
@@ -91,7 +91,7 @@ export function ResgatarPaciente({ onResgatado }: { onResgatado: (destino: numbe
             {grupo.versoes.map(item => <option key={item.id} value={item.id}>{item.dataNascimento || 'Nascimento não informado'} · leito {item.numero} · {new Date(item.salvo_em).toLocaleString('pt-BR', { timeZone: 'America/Belem' })}</option>)}
           </select>
         </label>
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <select aria-label="Leito de destino do resgate" className="h-8 min-w-0 rounded-md border bg-background px-2 text-xs" value={destino} onChange={e => setDestino(e.target.value)}>
             <option value="">Escolha o leito livre</option>
             {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Leito {String(n).padStart(2, '0')}</option>)}

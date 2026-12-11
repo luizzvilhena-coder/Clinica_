@@ -38,8 +38,6 @@ import { alternarControlesSemAlteracoes, controlesSemAlteracoesAtivo } from '@/l
 import { NavegacaoTopicos, topicosLaterais } from './navegacao-topicos'
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { setorTemPrescricaoP6, gruposUti2, nomeSetorP6, rotaSetor, rotuloLeitoP6, setores, setorP6 } from '@/lib/setores-p6'
-import { abrirSapsDoLeito, identidadeSaps, perguntarSaps, sapsRequerJustificativa } from './saps3-justificativa'
-import type { JustificativaSaps3 } from '@/lib/uti'
 
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -48,7 +46,7 @@ import {plantaoAtual,CHAVE_CONFIRMACAO_PLANTAO} from '@/lib/plantao-atual'
 import {ConfirmacaoPlantaoP6} from './confirmacao-plantao-p6'
 import { currentLab, LAB_FIELDS, labTrend, previousLab } from '@/lib/lab-history'
 import {dataUltimaAlteracaoResumoP6} from '@/lib/carimbos-resumo-p6'
-import { Activity, Moon, Sun, X, Search } from 'lucide-react'
+import { Activity, X, Search } from 'lucide-react'
 import { loadLeito, removeLeito, savePlantao, type Plantao } from '@/lib/leito-storage'
 import { DVAS, SEDATIVOS, infusaoAtiva, PENDENCIAS, isPendenciaAtiva, PROBLEMAS, computeAutoProblems, detalheLaboratorialProblema, isProblemaAtivo, calcTfg, glasgowTotal, todayISO, type LeitoState } from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -58,16 +56,13 @@ import {PerfilPacienteModal} from './perfil-paciente-modal'
 import {mapaPerfisP6} from '@/lib/perfil-paciente-p6'
 import { criarLeitorNavegacao, alvosTecladoLeito, idTopicoLeito, indiceAlvoTeclado, setaDentroDoCampo, focarEAcompanhar, localizarCardCentralP6, moverNaFaixaP6 } from './teclado-leito'
 import { pontuacaoSaps3 } from './sections/saps3'
-import {AdministracaoAccess} from './administracao-access'
-import { PremiumAccess, usePremium } from './premium-access'
-import { ExportacaoIaClinica } from './exportacao-ia-clinica'
-import { DiscussaoChatgpt } from './discussao-chatgpt'
+import { usePremium } from './premium-access'
+import { CabecalhoPlantaoP6 } from './cabecalho-plantao-p6'
+import { MenuOpcoesPlantaoP6 } from './menu-opcoes-plantao-p6'
 import { ResumoClinicoLateral } from './resumo-clinico-lateral'
 import { AtalhoErrorBoundary } from './atalho-error-boundary'
 import { ClearanceResumoP6 } from './clearance-resumo-p6'
 import { AjusteRenalAtbPopup, identificarAtbRenal } from './ajuste-renal-atb'
-import { ImportacaoLote } from './importacao-lote'
-import { LaboratorioRapido } from './laboratorio-rapido'
 import { RegistrosResumo } from './registros-resumo'
 import { EvolucaoCompletaResumo } from './evolucao-completa-resumo'
 import { AjusteFonteEvolucao } from './ajuste-fonte-evolucao'
@@ -371,7 +366,6 @@ export function Painel({ setor }: { setor: string }) {
   const [somenteLeitura,setSomenteLeitura] = useState(false)
   const [paleta,setPaleta] = useState<'turquesa'|'azul'|'rosa'>('azul')
   const [metaErro,setMetaErro]=useState(false)
-  const [salvandoTudo,setSalvandoTudo]=useState(false)
   const [avisoSalvamento,setAvisoSalvamento]=useState('')
   const [leitoAtivo, setLeitoAtivo] = useState<number | null>(null)
   const [mostrarTodosMobile,setMostrarTodosMobile]=useState(false)
@@ -415,8 +409,6 @@ export function Painel({ setor }: { setor: string }) {
   const setorVisivel=(s:string)=>!preferenciaSetores||preferenciaSetores.visiveis.includes(s)
   const gruposVisiveis=gruposUti2.filter(g=>setorVisivel(g.setor))
   const setorAtualOculto=setores.includes(setor as typeof setores[number])&&!setorVisivel(setor)
-  const [iaLeito,setIaLeito]=useState(1)
-  const [iaFerramenta,setIaFerramenta]=useState<'gemini'|'chatgpt'|null>(null)
   const [modoLeitos,setModoLeitos]=useState<'horizontal'|'vertical'|'grade'|'duasColunas'|'navegacao'>('navegacao')
   const [topicoAtivo,setTopicoAtivo]=useState<string>('')
   const pausarAcompanhamentoAte = useRef(0)
@@ -514,7 +506,6 @@ export function Painel({ setor }: { setor: string }) {
     window.addEventListener('resize', updateHeight)
     return () => { if(frameAltura)cancelAnimationFrame(frameAltura);tamanho?.disconnect();document.body.style.overflow = previousOverflow; viewport?.removeEventListener('resize', updateHeight); viewport?.removeEventListener('scroll', updateHeight); window.removeEventListener('resize', updateHeight) }
   }, [navegador])
-  const [darkMode, setDarkMode] = useState(false)
   const [escala, setEscala, padraoAplicativo] = useZoomSessao('aplicativo',ZOOM_APLICATIVO_PADRAO)
   const [escalaResumo,setEscalaResumo,padraoResumo]=useZoomSessao('resumo',ZOOM_RESUMO_PADRAO)
   const [escalaBundle,setEscalaBundle,padraoBundle]=useZoomSessao('bundle',ZOOM_RESUMO_PADRAO)
@@ -901,7 +892,6 @@ export function Painel({ setor }: { setor: string }) {
     const savedTheme = localStorage.getItem('uti-painel:theme')
     // Use light mode on first visit; respect an explicit dark choice afterwards.
     const dark = savedTheme === 'dark'
-    setDarkMode(dark)
     const agente = navigator.userAgent
     const ipad = /iPad/i.test(agente) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     const android = /Android/i.test(agente)
@@ -953,53 +943,8 @@ export function Painel({ setor }: { setor: string }) {
   },[])
   const alterarEscala = (valor: number) => { setEscala(valor) }
   useEffect(()=>{document.documentElement.dataset.p6Paleta=paleta;return()=>{delete document.documentElement.dataset.p6Paleta}},[paleta])
-  const alterarPaleta = (valor:'turquesa'|'azul'|'rosa') => { setPaleta(valor);localStorage.setItem('uti-painel:paleta',valor) }
 
 
-  // Envia um único pedido para cada leito, esperando confirmação real.
-  const salvarTudo=async(acao:'salvar'|'sair'='salvar'):Promise<boolean>=>{
-    if(salvandoTudo)return false
-    setSalvandoTudo(true)
-    setAvisoSalvamento('')
-    try{
-      const registros: Record<number,{justificativa:JustificativaSaps3;identidade:string}>={}
-      for(const numero of LEITOS){
-        const dados=estadosLeitos[numero]
-        if(!dados||!sapsRequerJustificativa(dados,setor))continue
-        const escolha=await perguntarSaps(numero,profissional,acao)
-        if(escolha.tipo==='abrir'){abrirSapsDoLeito(numero);return false}
-        if(escolha.tipo==='cancelar')return false
-        registros[numero]={justificativa:escolha.registro,identidade:identidadeSaps(dados)}
-      }
-      setAvisoSalvamento('Confirmando todos os leitos no banco...')
-      const resultados=await Promise.all(LEITOS.map(numero=>new Promise<boolean>(resolve=>{
-        let finalizado=false
-        const timeout=window.setTimeout(()=>{
-          if(!finalizado){finalizado=true;resolve(false)}
-        },26000)
-        window.dispatchEvent(new CustomEvent('uti:salvar-tudo',{detail:{
-          numero,
-          ...registros[numero],
-          concluir:(ok:boolean)=>{
-            if(finalizado)return
-            finalizado=true
-            window.clearTimeout(timeout)
-            resolve(ok)
-          }
-        }}))
-      })))
-      const erros=resultados.map((ok,i)=>ok?null:i+1).filter((n):n is number=>n!==null)
-      if(erros.length){
-        setAvisoSalvamento('NÃO CONFIRMADO: leitos '+erros.join(', ')+'. Dados locais preservados.')
-        return false
-      }
-      setAvisoSalvamento('TODOS OS LEITOS CONFIRMADOS NO SUPABASE E NO HISTÓRICO')
-      return true
-    }catch{
-      setAvisoSalvamento('Falha ao confirmar. Confira sua conexão antes de sair.')
-      return false
-    }finally{setSalvandoTudo(false)}
-  }
   const sair=async()=>{
     try{
       const r=await fetch('/api/auth',{method:'DELETE',cache:'no-store'})
@@ -1739,16 +1684,12 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
         .p6-nextpep-shell .p6-lateral-rolavel>section{flex:0 0 auto!important;min-height:max-content!important}
         .p6-nextpep-shell .p6-lateral-rolavel>section .grid{flex:0 0 auto!important;min-height:auto!important;grid-auto-rows:auto!important}
         .p6-nextpep-shell .p6-lateral-rolavel>section p{flex:0 0 auto!important;min-height:auto!important;overflow:visible!important}`}</style>
-      <header ref={cabecalhoRef} className="p6-header sticky top-0 z-40 w-full overflow-hidden text-white shadow-lg">
-        <div className="mx-auto w-full max-w-none px-2 py-0.5 sm:px-3 sm:py-2.5 lg:px-4">
-          <div className="flex items-center justify-between gap-2 sm:gap-3">
-            <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/20 bg-white/10 text-emerald-100 sm:size-10 sm:rounded-lg"><Activity className="size-4 sm:size-6" aria-hidden="true" /></span>
-              <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-100 sm:text-[10px]">{nomeSetorP6(setor).toLocaleUpperCase('pt-BR')} · P6</p>{hospital.trim()&&<h1 title={hospital} className="truncate text-sm font-bold leading-tight sm:text-xl">{hospital.trim()}</h1>}<p className="truncate text-[9px] font-semibold leading-tight sm:hidden">{somenteLeitura?"Somente visualização":profissional.trim()||"Profissional não informado"}</p><p className="truncate text-[10px] leading-tight sm:hidden">{plantao.data?plantao.data.split("-").reverse().join("/"):"—"} · {plantao.turno||"—"} · {relogioLocal||"—"}</p><p className="mt-0.5 hidden text-[11px] text-emerald-50/85 sm:block">Informações do plantão em um só lugar.</p></div>
-            </div>
-            <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:flex">
-              <label htmlFor="p6-setor-cabecalho" className="shrink-0 text-[10px] font-extrabold uppercase tracking-wide text-white/90">Setor</label>
-              <select id="p6-setor-cabecalho" aria-label="Selecionar setor e seus leitos" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-8 min-w-[145px] max-w-[230px] rounded-md border border-white/60 bg-[#073b3b] px-2 text-xs font-extrabold text-white">
+      <header ref={cabecalhoRef} className="p6-header sticky top-0 z-40 w-full text-white shadow-lg">
+        <div className="mx-auto w-full max-w-none px-2 py-1 sm:px-3 lg:px-4">
+          <CabecalhoPlantaoP6 hospital={hospital} setor={setor} profissional={profissional} data={plantao.data} turno={plantao.turno} hora={relogioLocal}
+            somenteLeitura={somenteLeitura} opcoesAbertas={opcoesAbertas} escala={escala} padrao={padraoAplicativo}
+            onOpcoes={()=>setOpcoesAbertas(v=>!v)} onSair={confirmarSaida} onEscala={alterarEscala} onSetor={alterarSetor} onLocal={setHospital}
+            setores={<>
                 {setorVisivel('UTI')&&<option value="UTI">UTI — 10 leitos</option>}
                 {gruposVisiveis.length>0&&<optgroup label="UTI 2 · 40 leitos">{gruposVisiveis.map(grupo=><option key={grupo.setor} value={grupo.setor}>{grupo.rotulo} — 10 leitos</option>)}</optgroup>}
                 {setorVisivel('UTI 2')&&<option value="UTI 2">UTI 2</option>}
@@ -1756,58 +1697,17 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
                 {setorVisivel('Sala Amarela')&&<option value="Sala Amarela">Sala Amarela — 10 leitos</option>}
                 {setorVisivel('Enfermaria')&&<option value="Enfermaria">Enfermaria — 10 leitos</option>}
                 {setorVisivel('Pediatria')&&<option value="Pediatria">Pediatria — 10 leitos</option>}{setorAtualOculto&&<option value={setor} disabled>{nomeSetorP6(setor)} (atual)</option>}{opcoesPaineis}
-              </select>
-              <span className="hidden truncate text-[10px] font-medium text-white/90 xl:inline">Leitos independentes · Leito 10: isolamento</span>
-            </div>
-            <div className="hidden min-w-0 flex-1 items-center justify-end gap-2 whitespace-nowrap sm:flex sm:gap-3">
-              <div className="hidden rounded-xl border border-white/20 bg-white/10 px-3 py-2 sm:block"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100">{somenteLeitura?'Acesso':'Profissional'}</p><p className="max-w-[290px] text-xs font-bold leading-snug sm:text-sm">{somenteLeitura?'Somente visualização':profissional.trim()||'Profissional não informado'}</p></div>
-              <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-10 shrink-0 whitespace-nowrap rounded-md border border-white/30 bg-white/15 px-3 text-xs font-bold text-white hover:bg-white/25 sm:h-11 sm:px-4 sm:text-sm">{opcoesAbertas?'Fechar opções':'Abrir opções'}</button>
-              <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem('uti-painel:theme', next?'dark':'light'); document.documentElement.classList.toggle('dark',next); document.documentElement.classList.toggle('light',!next) }} className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 sm:size-11" aria-label={darkMode?'Ativar modo claro':'Ativar modo noturno'} title={darkMode?'Modo claro':'Modo noturno'}>{darkMode?<Sun className="size-4"/>:<Moon className="size-4"/>}</button>
-              <label className="flex shrink-0 items-center gap-1 text-xs" title="Paleta de cores"><span className="sr-only">Paleta de cores</span><select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as 'turquesa'|'azul'|'rosa')} className="h-10 w-[82px] rounded-lg border border-white/30 bg-white/10 px-2 text-xs font-semibold text-white sm:h-11 sm:w-auto sm:px-3 sm:text-sm"><option className="text-slate-900" value="turquesa">Turquesa</option><option className="text-slate-900" value="azul">Azul</option><option className="text-slate-900" value="rosa">Rosa pastel</option></select></label>
-              <ControleZoom valor={escala} onChange={alterarEscala} padrao={padraoAplicativo} rotulo="Zoom do aplicativo"/>
-              {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-white/15 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block" title="Confirma todos os leitos no Supabase">{salvandoTudo?'SALVANDO...':'SALVAR TUDO'}</button>}
-              <button type="button" disabled={salvandoTudo} onClick={confirmarSaida} className="hidden h-11 shrink-0 rounded-md border border-white/30 bg-rose-700/70 px-4 text-sm font-bold text-white disabled:opacity-60 sm:block">SAIR</button>
-            </div>
-  <div className="ml-auto min-w-0 flex-1 sm:hidden">
-  <div className="p6-cabecalho-mobile-acoes grid w-full grid-cols-7 gap-0.5">
-    <button type="button" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>setOpcoesAbertas(v=>!v)} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white">{opcoesAbertas?"Fechar":"Opções"}</button>
-    <button type="button" onClick={() => { const next=!darkMode; setDarkMode(next); localStorage.setItem("uti-painel:theme", next?"dark":"light"); document.documentElement.classList.toggle("dark",next); document.documentElement.classList.toggle("light",!next) }} className="h-7 min-w-0 rounded-md border border-white/25 bg-white/10 px-0.5 text-[10px] font-bold text-white" aria-label={darkMode?"Ativar modo claro":"Ativar modo noturno"} title={darkMode?"Modo claro":"Modo noturno"}>{darkMode?"☀":"☾"}</button>
-    <select aria-label="Paleta de cores" value={paleta} onChange={e=>alterarPaleta(e.target.value as "turquesa"|"azul"|"rosa")} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/10 px-0.5 text-[10px] font-bold text-white"><option className="text-slate-900" value="turquesa">Turq.</option><option className="text-slate-900" value="azul">Azul</option><option className="text-slate-900" value="rosa">Rosa pastel</option></select>
-    <ControleZoom valor={escala} onChange={alterarEscala} padrao={padraoAplicativo} rotulo="Zoom do aplicativo" compacto/>
-    {!somenteLeitura&&<button type="button" disabled={salvandoTudo} onClick={()=>void salvarTudo()} className="h-7 min-w-0 rounded-md border border-white/30 bg-white/15 px-0.5 text-[10px] font-bold leading-none text-white disabled:opacity-60">{salvandoTudo?"Salvando":"Salvar"}</button>}
-    <select aria-label="Setor do plantão" value={setor} onChange={e=>alterarSetor(e.target.value)} className="h-7 min-w-0 rounded-md border border-white/30 bg-[#073b3b]/40 px-0.5 text-[10px] font-bold text-white">{setorVisivel('UTI')&&<option className="text-slate-900" value="UTI">UTI</option>}{gruposVisiveis.length>0&&<optgroup label="UTI 2 · 40 leitos">{gruposVisiveis.map(grupo=><option className="text-slate-900" key={grupo.setor} value={grupo.setor}>{grupo.rotulo}</option>)}</optgroup>}{setorVisivel('UTI 2')&&<option className="text-slate-900" value="UTI 2">UTI 2</option>}{setorVisivel('Sala Vermelha')&&<option className="text-slate-900" value="Sala Vermelha">Vermelha</option>}{setorVisivel('Sala Amarela')&&<option className="text-slate-900" value="Sala Amarela">Amarela</option>}{setorVisivel('Enfermaria')&&<option className="text-slate-900" value="Enfermaria">Enferm.</option>}{setorVisivel('Pediatria')&&<option className="text-slate-900" value="Pediatria">Pediatria</option>}{setorAtualOculto&&<option value={setor} disabled>{nomeSetorP6(setor)} (atual)</option>}{opcoesPaineis}</select>
-    <button type="button" disabled={salvandoTudo} onClick={confirmarSaida} className="h-7 min-w-0 rounded-md border border-white/30 bg-rose-700/70 px-0.5 text-[10px] font-bold text-white disabled:opacity-60">Sair</button>
-  </div>
-</div>
-          </div>          
-          {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100 sm:mt-2">{avisoSalvamento}</p>}
-          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100 sm:mt-2">Sem conexão com o banco nesta prévia.</p>}
+            </>}/>
+          {avisoSalvamento&&<p role="status" aria-live="polite" className="mt-1 text-[10px] font-bold text-amber-100">{avisoSalvamento}</p>}
+          {dbStatus==='erro'&&<p role="status" className="mt-1 text-[10px] text-amber-100">Sem conexão com o banco nesta prévia.</p>}
         </div>
       </header>
 
       <main className="p6-main mx-auto flex w-full max-w-none flex-col gap-2 px-1.5 py-2 pb-24 sm:px-2 sm:py-3 lg:px-3">
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {opcoesAbertas&&<div id="p6-opcoes-painel" className="col-span-full rounded-xl border border-border/70 bg-card/90 p-2 shadow-sm">
-        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="flex min-w-0 flex-wrap items-start gap-2"><div className="min-w-0 flex-1 [&_input]:min-w-0 [&_input]:max-w-full"><PremiumAccess /></div><AdministracaoAccess /></div>{!somenteLeitura&&<PreferenciaSetores onSaved={setPreferenciaSetores}/>}
-          {premium&&<section className="hidden min-w-0 rounded-lg border bg-card p-2 sm:col-span-2 xl:col-span-2 md:block" aria-label="IA clínica Premium">
-            <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto text-xs">IA clínica · escolha o leito</strong><select aria-label="Leito para IA clínica" value={iaLeito} onChange={e=>{setIaLeito(Number(e.target.value));setIaFerramenta(null)}} className="h-9 rounded border bg-background px-2 text-xs">{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)} · {estadosLeitos[n]?.nomeCompleto||estadosLeitos[n]?.iniciais||'Sem identificação'}</option>)}</select><button type="button" aria-pressed={iaFerramenta==='gemini'} onClick={()=>setIaFerramenta(v=>v==='gemini'?null:'gemini')} className="h-9 rounded border border-emerald-500 px-3 text-xs font-bold aria-pressed:bg-emerald-500 aria-pressed:text-white">Gemini</button><button type="button" aria-pressed={iaFerramenta==='chatgpt'} onClick={()=>setIaFerramenta(v=>v==='chatgpt'?null:'chatgpt')} className="h-9 rounded border border-sky-500 px-3 text-xs font-bold aria-pressed:bg-sky-600 aria-pressed:text-white">ChatGPT</button></div>
-            {iaFerramenta&&estadosLeitos[iaLeito]&&<div className="mt-2">{iaFerramenta==='gemini'?<ExportacaoIaClinica key={'gemini-'+iaLeito} s={estadosLeitos[iaLeito]}/>:<DiscussaoChatgpt key={'chatgpt-'+iaLeito} s={estadosLeitos[iaLeito]}/>}</div>}
-          </section>}
-        {!somenteLeitura&&<section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
-          <h2 className="mb-1 text-xs font-bold">Transferir ou trocar pacientes entre leitos</h2>
-          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Se o destino estiver ocupado, você poderá confirmar a troca dos dois prontuários.</p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)}</option>)}</select>
-            <span aria-hidden="true">→</span>
-            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>{setTransferenciaSetorDestino(e.target.value);setTransferenciaDestino('')}}>{(painelPrivado(setor)?[setor]:setores).map(x=><option key={x} value={x}>{nomeSetorP6(x)}</option>)}</select>
-            <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(transferenciaSetorDestino,n)}</option>)}</select>
-            <button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="h-8 rounded-md bg-primary px-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Consultando leitos...':'Revisar transferência ou troca'}</button>
-          </div>
-          {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
-          {transferenciaAviso&&<p role="status" className="mt-2 text-xs">{transferenciaAviso}</p>}
-        </section>}
-        {!somenteLeitura&&<ResgatarPaciente onResgatado={(destino,dados)=>{
+        {opcoesAbertas&&<MenuOpcoesPlantaoP6 somenteLeitura={somenteLeitura}
+          setores={<PreferenciaSetores onSaved={setPreferenciaSetores} cabecalho={false}/>}
+          resgate={<ResgatarPaciente onResgatado={(destino,dados)=>{
           removeLeito(destino,setor)
           localStorage.removeItem('uti-painel:modified-'+destino)
           localStorage.removeItem('uti-painel:pending-'+destino)
@@ -1817,8 +1717,19 @@ setorTemPrescricaoP6(setor)&&<CartaoRecolhivelResumoP6 titulo="Prescrição — 
           setLeitoSelecionado(destino)
           setGeracao(v=>v+1)
         }}/>}
-        {premium&&!somenteLeitura&&<div className="hidden min-w-0 sm:col-span-2 xl:col-span-3 md:block"><LaboratorioRapido onSaved={()=>setGeracao(v=>v+1)}/><ImportacaoLote onSaved={()=>setGeracao(v=>v+1)}/></div>}
-        </div></div>}
+          transferencia={<section className="min-w-0 rounded-lg border border-border bg-card px-2 py-2">
+          <h2 className="mb-1 text-xs font-bold">Transferir ou trocar pacientes entre leitos</h2>
+          <p className="mb-1 text-[11px] leading-tight text-muted-foreground">Se o destino estiver ocupado, você poderá confirmar a troca dos dois prontuários.</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select aria-label="Leito de origem" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaOrigem} onChange={e=>setTransferenciaOrigem(e.target.value)}><option value="">Origem</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(setor,n)}</option>)}</select>
+            <span aria-hidden="true">→</span>
+            <select aria-label="Setor de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaSetorDestino} onChange={e=>{setTransferenciaSetorDestino(e.target.value);setTransferenciaDestino('')}}>{(painelPrivado(setor)?[setor]:setores).map(x=><option key={x} value={x}>{nomeSetorP6(x)}</option>)}</select>
+            <select aria-label="Leito de destino" className="h-8 rounded-md border bg-background px-1.5 text-xs" value={transferenciaDestino} onChange={e=>setTransferenciaDestino(e.target.value)}><option value="">Destino</option>{LEITOS.map(n=><option key={n} value={n}>Leito {rotuloLeitoP6(transferenciaSetorDestino,n)}</option>)}</select>
+          </div>
+          <div className="mt-2 flex justify-end"><button type="button" disabled={transferindo||!transferenciaOrigem||!transferenciaDestino} onClick={()=>void transferir()} className="min-h-8 rounded-md bg-primary px-2 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50">{transferindo?'Consultando leitos...':'Revisar transferência ou troca'}</button></div>
+          {transferenciaErro&&<p role="alert" className="mt-2 text-xs text-destructive">{transferenciaErro}</p>}
+          {transferenciaAviso&&<p role="status" className="mt-2 text-xs">{transferenciaAviso}</p>}
+        </section>}/>}
         {(modoLeitos==='navegacao'||modoLeitos==='vertical')&&<div ref={barraLeitosRef} data-p6-barra-leitos style={{top:alturaCabecalho}} className="col-span-full sticky z-30 flex w-full min-w-0 flex-col gap-1 rounded-lg bg-card/95 p-0.5 shadow-sm backdrop-blur">
           <nav aria-label="Selecionar paciente" className="hidden sm:flex w-full min-w-0 gap-1.5 overflow-x-auto rounded-lg border border-primary/30 bg-card p-2">
           {LEITOS.map(n=><button type="button" key={n} data-p6-seletor-leito={n} aria-pressed={leitoAtivo===n} onClick={e=>{e.currentTarget.focus({preventScroll:true});setMobileLeitoView('topicos');setLeitoSelecionado(n);setLeitoAtivo(n);setTopicoAtivo('');requestAnimationFrame(()=>deslizarPara(n))}} className={`min-w-20 max-w-40 shrink-0 rounded-md border px-2 py-2 text-left text-xs font-bold ${leitoAtivo===n?'border-primary bg-primary text-primary-foreground':'bg-background hover:bg-muted'}`}>

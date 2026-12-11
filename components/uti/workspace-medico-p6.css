@@ -33,15 +33,6 @@ html body [data-p6-barra-leitos] [role="tablist"]{display:none!important}
  html body .p6-barra-ferramentas-acoes{gap:6px}
  html body .p6-barra-ferramentas-acoes>button{padding:6px 4px;font-size:11px}
 }
-/* Cabeçalhos e controles mantêm suas próprias áreas quando o zoom muda. */
-@media(min-width:640px){
-html body .p6-header>div>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.4fr);align-items:center;gap:12px}
-html body .p6-header>div>div:first-child>div{min-width:0;max-width:100%;flex-shrink:1;flex-wrap:wrap}
-html body .p6-header h1{max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:clamp(14px,1.4vw,20px)}
-html body .p6-header select{min-width:0;max-width:100%}
-html body .p6-header p{overflow-wrap:anywhere}
-}
-@media(max-width:1050px) and (min-width:640px){html body .p6-header>div>div:first-child{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)}html body .p6-header>div>div:first-child>div:nth-child(3){grid-column:1/-1;justify-content:space-between;gap:8px}}
 html body .p6-painel-cabecalho{box-sizing:border-box;display:flex!important;flex:none;align-items:center;justify-content:space-between;gap:12px;min-height:54px!important;padding:10px 12px!important;margin:0!important;border-bottom:1px solid var(--border);background:var(--card);color:var(--foreground);font-size:14px!important;line-height:1.25!important;zoom:1!important}
 html body .p6-painel-cabecalho strong{font-size:15px!important;font-weight:700!important;line-height:1.25!important;letter-spacing:-.02em}
 html body .p6-painel-cabecalho button{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;border:1px solid var(--border);border-radius:7px;background:var(--background);font:inherit;cursor:pointer}
