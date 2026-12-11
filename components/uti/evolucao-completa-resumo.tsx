@@ -170,7 +170,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
 
  const alturaBase=useRef(0)
  const [pdfAberto,setPdfAberto]=useState(false),[pdfDraft,setPdfDraft]=useState(''),[pdfCarregando,setPdfCarregando]=useState(false),[ia,setIa]=useState<'gemini'|'chatgpt'|null>(null)
- const ref=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
+ const ref=useRef<HTMLTextAreaElement>(null),refComparacao=useRef<HTMLTextAreaElement>(null),pendente=useRef<string|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),montado=useRef(true)
  const bundleAutomatico=useMemo(()=>premium?linhasBundleEvolucaoP6(s,plantaoAtual().data,setor,chaveBundle):[],[s,setor,chaveBundle,premium])
  const bundleAtual=useRef(bundleAutomatico);bundleAtual.current=bundleAutomatico
  const textoAtual=useRef(origem)
@@ -187,10 +187,16 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  useEffect(()=>{setEscolhendoComparativo(false);setComparativoLocal('')},[identidade])
  useEffect(()=>{const restaurar=(ev:Event)=>{const d=(ev as CustomEvent<{identidade:string;id:string;visivel:boolean}>).detail;if(d?.identidade!==identidade||!ref.current?.closest('.p6-evolucao-mobile')||!textosComparativosP6(s).some(e=>e.id===d.id))return;capturarEstiloComparacao();setComparativoLocal(d.id);setComparativoEmFrente(d.visivel)};window.addEventListener('uti:restaurar-comparacao-mobile',restaurar);return()=>window.removeEventListener('uti:restaurar-comparacao-mobile',restaurar)},[identidade,s])
  useEffect(()=>{setMetasPrompt(null);setMetasSugeridas([]);setErroMetas('');setMetasOcupado(false);return()=>requisicaoMetas.current?.abort()},[identidade])
+ const espelharCampos=(valor:string)=>{
+   for(const campo of [ref.current,refComparacao.current])if(campo&&campo.value!==valor){
+    const a=campo.selectionStart,b=campo.selectionEnd
+    campo.value=valor;campo.setSelectionRange(Math.min(a,valor.length),Math.min(b,valor.length))
+   }
+ }
  const aplicarTexto=(valor:string,atualizarBase=true)=>{
    if(atualizarBase)baseEdicao.current=valor
    textoAtual.current=valor
-   if(ref.current&&ref.current.value!==valor){const campo=ref.current,a=campo.selectionStart,b=campo.selectionEnd;campo.value=valor;campo.setSelectionRange(Math.min(a,valor.length),Math.min(b,valor.length))}
+   espelharCampos(valor)
    setTexto(valor)
  }
  useEffect(()=>{
@@ -247,7 +253,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const editarTexto=(valor:string)=>{
    edicoesTexto.current++
    if(!preservarTexto.current)valor=atualizarBlocoBundleEvolucaoP6(valor,bundleAtual.current)
-   if(ref.current&&ref.current.value!==valor){const pos=ref.current.selectionStart;ref.current.value=valor;ref.current.setSelectionRange(Math.min(pos,valor.length),Math.min(pos,valor.length))}
+   espelharCampos(valor)
    // O textarea nativo mantém o cursor e o texto sem renderizar o editor a cada tecla.
    textoAtual.current=valor
    naoConfirmados.current.add('__RASCUNHO__')
@@ -482,7 +488,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    const espelho=preservarTexto.current?origemDocumento:origemNarrativa
    if(aguardandoEspelho.current===espelho)aguardandoEspelho.current=null
    // Não sobrescrever o texto local por um snapshot anterior em trânsito.
-   if(pendente.current===null&&naoConfirmados.current.size===0&&aguardandoEspelho.current===null&&document.activeElement!==ref.current){
+   if(pendente.current===null&&naoConfirmados.current.size===0&&aguardandoEspelho.current===null&&document.activeElement!==ref.current&&document.activeElement!==refComparacao.current){
      if(preservarTexto.current&&origemDocumento===undefined)return
      preservarTexto.current=completo
      aplicarTexto(origem)
@@ -677,7 +683,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    {erroMetas&&<p role="alert" className="mt-1 text-destructive">{erroMetas}</p>}
   </section>}
 
-  <AcoesEvolucaoP6 onComparacao={comparacaoMobile&&comparativoLocal?()=>setComparativoEmFrente(true):undefined} key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} mostrarVoltar={contextoFonte!=='card'&&!cabecalhoCompartilhado} acoes={[
+  <AcoesEvolucaoP6 onComparacao={comparacaoMobile&&comparativoLocal?()=>{flush();setComparativoEmFrente(true)}:undefined} key={identidade} salvando={salvando} tecladoAberto={tecladoAberto} onVoltar={voltar} mostrarVoltar={contextoFonte!=='card'&&!cabecalhoCompartilhado} acoes={[
    {id:'salvar',nome:'Salvar evolução',grupo:'Prontuário',desabilitada:somenteLeitura||salvando||!dataSalvar,executar:salvarRegistro},
    {id:'gerar',nome:'Gerar nova evolução',desabilitada:somenteLeitura,executar:gerarEvolucao},
    {id:'gerar-a-parte',nome:'Gerar evolução à parte',desabilitada:somenteLeitura,executar:()=>gerarEvolucao(true)},
@@ -717,11 +723,17 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   {aviso&&<p role="status" className="shrink-0 text-xs">{aviso}</p>}
   {(escolhendoComparativo||comparativoLocal)&&createPortal(<div hidden={!!comparativoLocal&&!comparativoEmFrente} data-p6-comparativo-id={comparativoLocal||undefined} data-p6-comparacao-opcoes={comparacaoNasOpcoes?true:undefined} data-p6-comparacao-leitura={comparativoLocal?true:undefined} data-p6-comparacao-mobile={comparacaoMobile?true:undefined} data-p6-confirmacao-catalogo role="dialog" aria-modal="true" aria-label={comparativoLocal?'Comparação de evoluções':'Comparar evoluções'} ref={modalComparativo} tabIndex={-1} className="p6-comparativo-overlay" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyZ'||e.key.toLowerCase()==='z')){e.preventDefault();e.stopPropagation();sairComparacaoParaApp();return}if(e.key==='Escape'){e.stopPropagation();if(comparativoLocal)sairComparacaoParaApp();else setEscolhendoComparativo(false)}}}>
    <div className={'p6-comparativo-modal p6-evolucao-completa-resumo p6-clinical-ui'+(comparativoLocal?' p6-comparativo-modal-leitura':'')} style={{'--p6-comparativo-fonte-texto':fonteComparativa,...estiloComparacao} as import('react').CSSProperties}>
-    {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={false} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={sairComparacaoParaApp}/>{!comparacaoMobile&&<section className="p6-comparativo-atual"><strong>EVOLUÇÃO ATUAL</strong><textarea aria-label="Evolução atual para comparação" readOnly value={texto} style={{fontSize:fonteComparativa}}/></section>}</div>:<ProntuarioMedicoP6 s={s} comparar onFechar={()=>setEscolhendoComparativo(false)} onComparar={id=>{setEscolhendoComparativo(false);compararAnterior(id)}}/>}
+    {comparativoLocal?<div className="p6-comparativo-pareado"><TextoComparativoP6 atalhoResumo={false} s={s} id={comparativoLocal} onSelecionar={setComparativoLocal} onFechar={sairComparacaoParaApp}/>{!comparacaoMobile&&<section className="p6-comparativo-atual">
+      <strong>EVOLUÇÃO ATUAL</strong>
+      <textarea ref={refComparacao} aria-label="Evolução atual para comparação" readOnly={somenteLeitura} defaultValue={textoAtual.current} style={{fontSize:fonteComparativa}}
+       onChange={e=>{if(!somenteLeitura)editarTexto(e.currentTarget.value)}} onBlur={concluirEdicao}
+       onKeyDown={e=>{const bloco=preservarTexto.current?null:intervaloBundleEvolucaoP6(e.currentTarget.value);if(!somenteLeitura&&!e.nativeEvent.isComposing&&bloco&&e.currentTarget.selectionStart<=bloco.fim&&e.currentTarget.selectionEnd>=bloco.inicio&&['Enter','Backspace','Delete'].includes(e.key)){e.preventDefault();setAviso('Bundle de UTI automático: altere as marcações no bundle.')}}}/>
+      {!somenteLeitura&&<div className="p6-comparativo-edicao-acoes"><span role="status">{aviso||(haPendentes?'Salvando automaticamente…':'Salvamento automático')}</span><button type="button" disabled={salvando||!dataSalvar} onClick={salvarRegistro}>Salvar evolução atual</button></div>}
+     </section>}</div>:<ProntuarioMedicoP6 s={s} comparar onFechar={()=>setEscolhendoComparativo(false)} onComparar={id=>{setEscolhendoComparativo(false);compararAnterior(id)}}/>}
 
 
    </div>
-  {comparativoLocal&&<footer className="p6-comparacao-atalhos-fixos p6-navegacao-resumos" style={{'--p6-atalho-altura':estiloComparacao['--p6-atalho-altura'],'--p6-atalho-fonte':estiloComparacao['--p6-atalho-fonte']} as import('react').CSSProperties}><nav aria-label="Atalhos da comparação" className="p6-resumos-acoes"><button type="button" data-p6-sair-evolucao onClick={sairComparacaoParaApp}>Retornar ao app</button><button type="button" onClick={()=>window.dispatchEvent(new Event('uti:consultar-resumo-retorno'))}>Resumo dos leitos</button></nav></footer>}</div>,document.body)}
+  {comparativoLocal&&<footer className="p6-comparacao-atalhos-fixos p6-navegacao-resumos" style={{'--p6-atalho-altura':estiloComparacao['--p6-atalho-altura'],'--p6-atalho-fonte':estiloComparacao['--p6-atalho-fonte']} as import('react').CSSProperties}><nav aria-label="Atalhos da comparação" className="p6-resumos-acoes">{comparacaoMobile&&!somenteLeitura&&<button type="button" data-p6-editar-comparacao onClick={()=>{setComparativoEmFrente(false);requestAnimationFrame(()=>ref.current?.focus({preventScroll:true}))}}>Editar evolução atual</button>}<button type="button" data-p6-sair-evolucao onClick={sairComparacaoParaApp}>Retornar ao app</button><button type="button" onClick={()=>window.dispatchEvent(new Event('uti:consultar-resumo-retorno'))}>Resumo dos leitos</button></nav></footer>}</div>,document.body)}
   {pdfAberto&&<div className="p6-clinical-dialog fixed inset-0 z-[13000] flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label="Revisar evolução antes de gerar PDF" onClick={()=>setPdfAberto(false)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setPdfAberto(false)}}}>
     <div onClick={e=>e.stopPropagation()} className="p6-clinical-dialog-panel flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-background p-3 shadow-2xl">
       <header className="p6-clinical-dialog-title flex shrink-0 items-center justify-between gap-2 px-4 py-3"><div><strong>EVOLUÇÃO CLÍNICA — PDF EDITÁVEL</strong><p className="text-xs">{s.nomeCompleto||'PACIENTE NÃO IDENTIFICADO'} · Leito {numero}</p></div><button type="button" aria-label="Fechar PDF da evolução" className="rounded border px-3 py-1" onClick={()=>setPdfAberto(false)}>×</button></header>

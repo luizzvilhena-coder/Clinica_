@@ -398,3 +398,14 @@ html body .p6-padrao-exames-nome input{width:100%;min-width:0;border:1px solid v
 
 html body .p6-solicitacoes-historico article>.p6-solicitacao-historico-acoes{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;width:100%;min-width:0}
 html body .p6-solicitacoes-historico article>.p6-padrao-exames-nome{display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px;width:min(100%,34rem);align-self:flex-end;min-width:0}
+
+/* Drag only the shared edge, without changing zoom or the mobile full-width view. */
+html body .p6-resumo-popup .p6-resumo-workspace[data-p6-largura-ajustavel="true"]{display:grid!important;grid-template-columns:minmax(0,var(--p6-resumo-fracao,60fr)) 12px minmax(0,var(--p6-evolucao-fracao,40fr))!important;column-gap:0!important}
+html body .p6-divisor-largura-resumos{position:relative;min-width:0;align-self:stretch;cursor:col-resize;touch-action:none;user-select:none;outline:none}
+html body .p6-divisor-largura-resumos::before{position:absolute;inset:0 5px;content:"";border-radius:4px;background:var(--border)}
+html body .p6-divisor-largura-resumos:is(:hover,:active,:focus-visible)::before{background:var(--primary);inset-inline:4px}
+html body .p6-comparativo-edicao-acoes{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.5rem;min-width:0}
+html body .p6-comparativo-edicao-acoes>span{flex:1;min-width:0;font-size:.8em;overflow-wrap:anywhere}
+@layer p6-interface {
+ html body .p6-comparacao-atalhos-fixos .p6-resumos-acoes:has([data-p6-editar-comparacao]){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
