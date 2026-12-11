@@ -1,3 +1,4 @@
+import {SeletorCartoesP6} from '../faixa-cartoes-p6'
 'use client'
 import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
@@ -30,7 +31,8 @@ function GraficoVital({snapshots,metric}:{snapshots:ControleSnapshotP6[];metric:
 function HistoricoControlesP6({snapshots,tipo='fotos'}:{snapshots:ControleSnapshotP6[];tipo?:'fotos'|'plantoes'}){const stamp=(s:ControleSnapshotP6)=>s.criadoEm??(new Date(`${s.data}T${s.hora||'00:00'}:00`).getTime()||0);const ordenados=snapshots.slice().sort((a,b)=>stamp(a)-stamp(b));const recentes=ordenados.slice(-8);const card=(metric:VitalKey)=>{const comDado=recentes.filter(snapshot=>leituras(snapshot,metric).length>0);const anterior=comDado.at(-2),ultima=comDado.at(-1);return <article key={metric} className="min-w-0 space-y-2 rounded-lg border border-emerald-700/20 bg-card p-2"><div className="flex items-start justify-between gap-2"><h3 className="text-xs font-bold">{VITAIS.find(x=>x.key===metric)?.label}</h3><span className="text-[9px] text-muted-foreground">{comDado.length} {tipo==='fotos'?'fotos':'registros'}</span></div><GraficoVital snapshots={recentes} metric={metric}/><div className="rounded bg-muted/40 px-2 py-1.5 text-[10px]">{anterior&&ultima?<>Registro anterior ({anterior.data.slice(5).split('-').reverse().join('/')}{anterior.hora?` ${anterior.hora}`:''}): <b>{displayRange(anterior,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b> → último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b></>:ultima?<>Último registro ({ultima.data.slice(5).split('-').reverse().join('/')}{ultima.hora?` ${ultima.hora}`:''}): <b>{displayRange(ultima,metric)} {VITAIS.find(x=>x.key===metric)?.unit}</b>. Confirme outra foto com este dado para comparar.</>:<>Envie e confirme uma foto com {VITAIS.find(x=>x.key===metric)?.label.toLowerCase()} para iniciar.</>}</div></article>};return <div className="mt-3 space-y-2 rounded-lg border border-emerald-700/30 bg-emerald-50/30 p-2 dark:bg-emerald-950/10"><div><h3 className="text-sm font-bold">{tipo==='fotos'?'Controles reconhecidos nas fotos':'Controles de outros plantões'}</h3><p className="text-[10px] text-muted-foreground">{tipo==='fotos'?'Oscilações lidas nas fotos confirmadas, com horário quando legível.':'Aferições guardadas nos plantões arquivados, em ordem cronológica.'}</p></div><div className="grid grid-cols-1 gap-2 lg:grid-cols-3">{VITAIS.filter(v=>v.principal).map(v=>card(v.key))}</div><details className="rounded-md border bg-card p-2"><summary className="cursor-pointer text-xs font-semibold">Outros sinais e glicemia (FR, SpO₂, temperatura e glicemia)</summary><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{VITAIS.filter(v=>!v.principal).map(v=>card(v.key))}</div></details><p className="text-[9px] text-muted-foreground">{tipo==='fotos'?'Comparação baseada nas até 8 fotos confirmadas mais recentes deste leito.':'Comparação baseada nos registros de controles incluídos nos plantões arquivados.'} Diurese é exibida por aferição/intervalo, sem somar medidas.</p></div>}
 
 function ControleCard({grupo,titulo,icone,tom,resumo,children,className=''}:{grupo:string;titulo:string;icone:ReactNode;tom:'azul'|'lilas'|'ambar'|'turquesa'|'verde';resumo:ReactNode;children:ReactNode;className?:string}){
- return <details name={grupo} onToggle={e=>{
+ const id=useId()
+ return <details id={id} name={grupo} onToggle={e=>{
   const atual=e.currentTarget
   if(e.target!==atual||!atual.open)return
   // Fallback for browsers without exclusive native details groups.
@@ -88,6 +90,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
         </button>
       </div>
       <div className="p6-controles-grade-area"><div key={identidadeVitais} className="p6-grade-sinais p6-vitals-form grid gap-2">
+        <SeletorCartoesP6 tipo="vitais" rotulo="Controles e sinais vitais"/>
         <ControleCard grupo={grupoVitais} titulo="Frequência cardíaca" icone={<HeartPulse size={18}/>} tom="azul" resumo={faixaVital(vitaisNumericos.fcMin,vitaisNumericos.fcMax,'bpm')||s.fc}>
           <div className="mt-2 space-y-1">
             <Field label="Classificação">

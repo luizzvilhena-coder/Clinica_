@@ -1472,7 +1472,12 @@ export function Painel({ setor }: { setor: string }) {
       window.requestAnimationFrame(()=>{
         window.setTimeout(()=>{
           if(!alvo.isConnected)return
-          if(focarTitulo)alvo.querySelector<HTMLElement>(':scope > summary')?.focus({preventScroll:true})
+          if(focarTitulo){
+            const botaoFaixa=alvo.parentElement?.querySelector<HTMLElement>(`:scope > .p6-seletor-cartoes [aria-controls="${CSS.escape(alvo.id)}"]`)
+            const titulo=botaoFaixa||alvo.querySelector<HTMLElement>(':scope > summary')
+            titulo?.focus({preventScroll:true})
+            botaoFaixa?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+          }
           else destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true})
           posicionarNoLeito(destino,false)
         },170)

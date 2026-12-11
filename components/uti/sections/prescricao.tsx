@@ -290,6 +290,7 @@ export function formatarLinhaCardPrescricao(texto:string,detalhe:ResumoDetalhe={
  return [nome,instrucoes].filter(Boolean).join(', ').toLocaleUpperCase('pt-BR')
 }
 function CompactoDetalhesPrescricao({detalhe,onChange,medicamento='',flags,onFlags,onConfirm,premium=false,setor='',onAplicarReferencia}:{detalhe:ResumoDetalhe;onChange:(campo:ResumoCampo,valor:string)=>void;medicamento?:string;flags?:{sos?:boolean;acm?:boolean};onFlags?:(tipo:'sos'|'acm',valor:boolean)=>void;onConfirm?:()=>void;premium?:boolean;setor?:string;onAplicarReferencia?:(ref:ReferenciaDoseP6)=>void}){
+ const modoAdministracaoId=useId()
  const confirmarAtual=useRef(onConfirm);confirmarAtual.current=onConfirm
  detalhe=separarAdministracao(detalhe)
  const via=VIA_SIGLA[detalhe.via||'']||detalhe.via||''
@@ -312,7 +313,7 @@ function CompactoDetalhesPrescricao({detalhe,onChange,medicamento='',flags,onFla
   </div>
   <div className="p6-rx-apresentacao-modo">
   <div className="p6-rx-apresentacao w-full"><EscolherApresentacao medicamento={medicamento} valor={detalhe.apresentacao||''} onChange={v=>onChange('apresentacao',v)} indice={0}/></div>
-  <div className="p6-rx-modo flex w-full min-w-0 items-end gap-1"><label className="flex min-w-0 flex-1 flex-col font-semibold">MODO DE ADMINISTRAÇÃO<AreaPrescricaoFluida rows={1} aria-label="Modo de administração" className={campo+' h-auto min-h-7 resize-y whitespace-pre-wrap'} value={detalhe.modoAdministracao||''} onValueChange={v=>onChange('modoAdministracao',v)} placeholder="VELOCIDADE, CONDIÇÃO DE USO E ORIENTAÇÕES"/></label>{onConfirm&&<button type="button" aria-label="Confirmar e fechar edição da medicação" title="Confirmar e fechar edição" className="p6-prescricao-confirmar shrink-0 rounded border border-primary bg-primary px-3 font-bold text-primary-foreground" onClick={()=>{flushSync(()=>sincronizarCamposTexto());confirmarAtual.current?.()}}>✓</button>}</div>
+  <div className="p6-rx-modo w-full min-w-0"><label className="p6-rx-modo-titulo" htmlFor={modoAdministracaoId}>MODO DE ADMINISTRAÇÃO</label><AreaPrescricaoFluida id={modoAdministracaoId} rows={1} aria-label="Modo de administração" className={campo+' h-auto min-h-7 resize-y whitespace-pre-wrap'} value={detalhe.modoAdministracao||''} onValueChange={v=>onChange('modoAdministracao',v)} placeholder="VELOCIDADE, CONDIÇÃO DE USO E ORIENTAÇÕES"/>{onConfirm&&<button type="button" aria-label="Confirmar e fechar edição da medicação" title="Confirmar e fechar edição" className="p6-prescricao-confirmar shrink-0 rounded border border-primary bg-primary px-3 font-bold text-primary-foreground" onClick={()=>{flushSync(()=>sincronizarCamposTexto());confirmarAtual.current?.()}}>✓</button>}</div>
 
   </div>
 

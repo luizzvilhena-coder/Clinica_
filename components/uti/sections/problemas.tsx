@@ -1,3 +1,4 @@
+import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {LinhaProblemaAtivoP6} from '../linha-problema-ativo-p6'
 import {problemasAtivosP6,marcarProblemaManejadoP6,excluirProblemaAtivoP6,chaveProblemaP6} from '@/lib/problemas-ativos-p6'
 import {PendenciaTexto} from '../pendencia-texto'
@@ -57,6 +58,14 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
   const confirmadas=Object.keys(s.avaliacaoPreviaEspecialistas||{}).filter(k=>s.avaliacaoPreviaEspecialistas[k])
   const avaliacoesRaw=s.avaliacoesEspecialistasP6
   const avaliacoes=Array.isArray(avaliacoesRaw)?avaliacoesRaw:[]
+  const dataOrdenavel=(data?:string)=>{
+    const valor=data?.trim()||''
+    const br=valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+    return /^\d{4}-\d{2}-\d{2}/.test(valor)?valor.slice(0,10):br?br[3]+'-'+br[2]+'-'+br[1]:''
+  }
+  const registros=[...avaliacoes.map(registro=>({...registro,legado:false})),...confirmadas.map(nome=>({id:nome,especialidade:nome,...s.avaliacaoPreviaDetalhes?.[nome],legado:true,fotos:undefined}))]
+    .sort((a,b)=>dataOrdenavel(b.data).localeCompare(dataOrdenavel(a.data)))
+
   // O importador salva o parecer na lista, mas nunca abre um parecer antigo
   // automaticamente para editar.
   const editorRef=useFecharEdicaoAoRecolherP6(()=>{
@@ -72,10 +81,11 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
       </div>
 
 
-      <div className="p6-especialistas-lista flex flex-col gap-1.5">
-        {avaliacoes.map(registro=><PreviaEspecialistaP6 key={registro.id} {...registro} totalFotos={registro.fotos?.length} onClick={()=>abrir(registro)}/>)}
-        {confirmadas.map(nome=><PreviaEspecialistaP6 key={'legado-'+nome} especialidade={nome} {...s.avaliacaoPreviaDetalhes?.[nome]} onClick={()=>abrir({id:nome,especialidade:nome,legado:true,...(s.avaliacaoPreviaDetalhes?.[nome]||{})})}/>)}
-      </div>
+      {registros.length>0&&<div className="p6-especialistas-lista">
+        <FaixaCartoesP6 tipo="especialistas" rotulo="Avaliações de especialistas">
+          {registros.map(registro=><PreviaEspecialistaP6 key={(registro.legado?'legado-':'')+registro.id} {...registro} totalFotos={registro.fotos?.length} onClick={()=>abrir(registro)}/>)}
+        </FaixaCartoesP6>
+      </div>}
       {edit&&<div className="space-y-2 rounded-md border border-primary/40 p-2">
         {avaliacoes.some(item=>item.id===edit.id&&item.origem==='importacao-prontuario')&&<p className="rounded bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Importado do prontuário. Confira o texto e confirme a avaliação.</p>}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-2"><strong className="min-w-0 flex-1 truncate">{edit.especialidade} · avaliação</strong>{numero?<FotosEspecialistaP6 key={edit.id} s={s} numero={numero} setor={setor} avaliacaoId={edit.id} onTranscricao={texto=>{if(identidadeRef.current===identidade)setRascunho(v=>({...v,conduta:[v.conduta.trim(),texto].filter(Boolean).join('\n\n')}))}} onExcluirSalva={async foto=>{setSalvando(true);try{const res=await fetch(rotaSetor('/api/foto-especialista',setor),{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({numero,id:foto.id,avaliacaoId:edit.id,identidade})});const json=await res.json();if(!res.ok)throw Error(json.error||'Falha ao excluir foto');if(identidadeRef.current!==identidade)throw Error('Paciente alterado');setFotos(v=>v.filter(f=>f.id!==foto.id));update(st=>identidadeCondutas(numero||0,setor,st)!==identidade?st:{...st,avaliacoesEspecialistasP6:(st.avaliacoesEspecialistasP6||[]).map(a=>a.id===edit.id?{...a,fotos:(a.fotos||[]).filter(f=>f.id!==foto.id)}:a)});const ok=await confirmarSalvamento?.(dados=>!(dados.avaliacoesEspecialistasP6||[]).find(a=>a.id===edit.id)?.fotos?.some(f=>f.id===foto.id));if(!ok)throw Error('Arquivo excluído; atualização do histórico ainda aguarda confirmação no banco.')}finally{setSalvando(false)}}} especialidade={edit.especialidade} data={rascunho.data} fotos={fotos} pendentes={pendentes} onChange={setPendentes} onFotos={setFotos} desabilitado={salvando}/>:(<label className="flex shrink-0 flex-col gap-0.5 text-[10px] font-semibold">Data<input type="date" value={rascunho.data} onChange={e=>setRascunho(v=>({...v,data:e.target.value}))} className="h-8 w-36 rounded border border-input bg-background px-1.5 text-xs font-normal"/></label>)}</div>

@@ -936,12 +936,21 @@
  }
  html body .p6-prescricao-detalhes .p6-rx-quantidade > input {width:100%!important;}
  html body .p6-prescricao-detalhes > .p6-rx-apresentacao-modo {
-  grid-template-columns:minmax(min-content,1.7fr) minmax(6.25rem,1fr);overflow-x:auto;
+  grid-template-columns:minmax(min-content,1.7fr) minmax(6.375rem,1fr);overflow-x:auto;
+  --p6-ui-control:44px;align-items:start;column-gap:clamp(6px,2cqi,14px);
  }
- html body .p6-rx-apresentacao .p6-rx-apresentacao-titulo {
-  white-space:nowrap!important;overflow-wrap:normal!important;font-size:clamp(.5625rem,2.85cqi,.75rem)!important;
+ html body .p6-rx-apresentacao-modo :is(.p6-rx-apresentacao-titulo,.p6-rx-modo-titulo) {
+  white-space:nowrap!important;overflow-wrap:normal!important;font-size:clamp(.5rem,2.7cqi,.75rem)!important;
+  line-height:1.25!important;font-weight:600;
  }
- html body .p6-rx-apresentacao-modo .p6-rx-modo textarea {min-height:2.5rem;}
+ html body .p6-rx-apresentacao-modo .p6-rx-modo {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;
+ }
+ html body .p6-rx-apresentacao-modo .p6-rx-modo:not(:has(>button)) {grid-template-columns:minmax(0,1fr);}
+ html body .p6-rx-apresentacao-modo .p6-rx-modo-titulo {grid-column:1 / -1;}
+ html body .p6-rx-apresentacao-modo :is(.p6-rx-apresentacao select,.p6-rx-modo textarea) {
+  min-height:44px!important;
+ }
  @container p6-editor-medicacao (max-width:30rem) {
   html body .p6-prescricao-detalhes .p6-rx-apresentacao-modo {
    --p6-rx-confirmar-largura:2.25rem;--p6-rx-confirmar-recuo:.2rem;
@@ -992,5 +1001,13 @@
   }
   html body .p6-dieta-campos[data-p6-dieta-com-vazao="true"] > label:has(> [aria-label="Horário da dieta"]) {grid-row:2;}
   html body .p6-dieta-campos[data-p6-dieta-com-vazao="true"] > section {grid-column:1 / -1!important;}
+ }
+}
+
+/* Smaller date and time text only inside the STOP forms. */
+@layer p6-interface {
+ html body .p6-stop-data-hora label > .p6-field-label,
+ html body :is(.p6-clinical-ui,.p6-editor-card-painel,.p6-suportes-editor,.p6-nextpep-shell) .p6-stop-data-hora label input[type]:is([type="date"],[type="time"]) {
+  font-size:.6875rem!important;
  }
 }

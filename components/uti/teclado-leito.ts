@@ -37,11 +37,14 @@ export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | nu
   }
   const adicionarDetalhes = (cartao: Element) => {
     const titulo=cartao.querySelector<HTMLElement>(':scope > summary')
-    if(!titulo || !podeFocar(titulo))return
-    alvos.add(titulo)
+    adicionar(titulo)
     if ((incluirCampos || (incluirCamposBundle && cartao.matches('[data-p6-bundle-card="true"]'))) && cartao.hasAttribute('open')) {
       cartao.querySelectorAll<HTMLElement>(CONTROLES).forEach(adicionar)
     }
+  }
+
+  const adicionarFaixas=(container:Element)=>{
+    for(const controle of container.querySelectorAll<HTMLElement>('.p6-faixa-cartao,.p6-especialista-previa')) adicionar(controle)
   }
 
   adicionar(pesquisa)
@@ -52,8 +55,14 @@ export function alvosTecladoLeito(leito: HTMLElement, pesquisa: HTMLElement | nu
     if (cartao.hasAttribute('data-grupo-card')) {
       adicionar(cartao.querySelector<HTMLElement>(':scope > .p6-grupo-cabecalho'))
       const filhos = cartao.querySelector<HTMLElement>(':scope > .p6-grupo-subtopicos')
-      if (filhos) for (const filho of porOrdemVisual(filhos)) adicionarDetalhes(filho)
-    } else if (cartao.matches('details[data-topico-leito]')) adicionarDetalhes(cartao)
+      if (filhos) {
+        adicionarFaixas(filhos)
+        for (const filho of porOrdemVisual(filhos)) adicionarDetalhes(filho)
+      }
+    } else if (cartao.matches('details[data-topico-leito]')) {
+      adicionarDetalhes(cartao)
+      adicionarFaixas(cartao)
+    }
   }
   return [...alvos]
 }
@@ -70,6 +79,8 @@ export function localizarCardCentralP6(leito:HTMLElement,numero:number,id:string
 
 export function idTopicoLeito(alvo: Element, numero: number) {
   const prefixo = `leito-${numero}-topico-`
+  const associado=alvo.closest('.p6-faixa-cartao')?.getAttribute('aria-controls')
+  if(associado?.startsWith(prefixo))return associado.slice(prefixo.length)
   return alvo.closest(`details[data-posicao-topico][id^="${prefixo}"]`)?.id.slice(prefixo.length) ??
     alvo.closest<HTMLElement>('[data-grupo-card]')?.dataset.grupoCard ?? ''
 }

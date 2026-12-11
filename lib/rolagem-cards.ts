@@ -9,7 +9,9 @@ export function rolarCardSuave(alvo:HTMLElement,contexto=true){
  cancelAnimationFrame(frame);cancelAnimationFrame(segundo)
  frame=requestAnimationFrame(()=>{segundo=requestAnimationFrame(()=>{
   if(!visivel(alvo))return
-  const titulo=cabecalho(alvo);if(!visivel(titulo))return
+  const cabecalhoOriginal=cabecalho(alvo)
+  const titulo=visivel(cabecalhoOriginal)?cabecalhoOriginal:alvo
+  if(!visivel(titulo))return
   const scroll=rolador(titulo),rect=titulo.getBoundingClientRect(),area=scroll?.getBoundingClientRect()
   const raiz=titulo.closest('nav.p6-nav-clinica,article[id^="leito-"],.p6-editor-card-painel,[role="dialog"]')||titulo.closest('.p6-nextpep-shell')||document.body
   const anteriores=Array.from(raiz.querySelectorAll<HTMLElement>(TITULOS)).filter(x=>x!==titulo&&visivel(x)&&!titulo.contains(x)&&x.getBoundingClientRect().top<rect.top-1).sort((a,b)=>b.getBoundingClientRect().top-a.getBoundingClientRect().top)

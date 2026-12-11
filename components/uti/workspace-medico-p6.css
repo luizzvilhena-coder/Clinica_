@@ -330,3 +330,56 @@ html body .p6-texto-comparativo>textarea[data-p6-fonte-comparativa]{font-size:9.
   height:44px!important;min-height:44px!important;
  }
 }
+
+/* Ações rápidas da tela principal: mesma altura e largura entre si. */
+html[data-p6-dispositivo="tablet"] .p6-navegacao-resumos[data-area="app"] {
+ --p6-app-acao-altura:55.2px;
+ --p6-app-acao-fonte:14px;
+ --p6-app-acoes-gap:12px;
+ --p6-app-atalho-espaco:4px;
+ --p6-app-atalho-fonte:.82em;
+ --p6-app-atalho-peso:700;
+ --p6-app-atalho-opacidade:.95;
+}
+@media (min-width:768px) and (pointer:fine) {
+ html:not([data-p6-dispositivo="tablet"]) .p6-navegacao-resumos[data-area="app"] {
+  --p6-app-acao-altura:96px;
+  --p6-app-acao-fonte:16px;
+  --p6-app-acoes-gap:12px;
+  --p6-app-atalho-espaco:6px;
+  --p6-app-atalho-fonte:.82em;
+  --p6-app-atalho-peso:700;
+  --p6-app-atalho-opacidade:.95;
+ }
+ html:not([data-p6-dispositivo="tablet"]) .p6-nextpep-shell [data-p6-seletor-leito]>span:first-child {
+  font-size:14px;
+  font-weight:800;
+ }
+}
+@media (min-width:1024px) and (pointer:fine) {
+ html:not([data-p6-dispositivo="tablet"]) .p6-nextpep-shell>.p6-main {
+  padding-bottom:max(calc(120px / var(--p6-interface-escala,1)),var(--p6-aside-bottom,120px))!important;
+ }
+}
+html body .p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes {
+ gap:var(--p6-app-acoes-gap,8px)!important;
+}
+html body .p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes>button {
+ height:var(--p6-app-acao-altura,48px)!important;
+ min-height:var(--p6-app-acao-altura,48px)!important;
+ font-size:var(--p6-app-acao-fonte,12px)!important;
+}
+.p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes>button .p6-atalho-tecla {
+ margin-inline-start:var(--p6-app-atalho-espaco,0px);
+ font-size:var(--p6-app-atalho-fonte,.7em)!important;
+ font-weight:var(--p6-app-atalho-peso,600);
+ opacity:var(--p6-app-atalho-opacidade,.8);
+}
+html[data-p6-dispositivo="tablet"] .p6-nextpep-shell [data-p6-seletor-leito]>span:first-child {
+ font-size:13px;
+ font-weight:800;
+}
+html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] .p6-resumos-leitos>button {
+ font-size:calc(12px / var(--p6-interface-escala,1))!important;
+ font-weight:800;
+}
