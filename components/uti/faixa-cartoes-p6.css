@@ -29,3 +29,50 @@ html body .p6-faixa-seta {
 }
 .p6-faixa-seta-esquerda {left:0;}
 .p6-faixa-seta-direita {right:0;}
+
+/* Same color as the main shortcut bar, only for the open control. */
+@layer p6-interface {
+ html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button {
+  background:#fff!important;color:#172554!important;
+ }
+ html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button[aria-expanded="true"],
+ html body .p6-faixa-cartoes:is([data-tipo-faixa="hda"],[data-tipo-faixa="exames"],[data-tipo-faixa="suportes"],[data-tipo-faixa="vitais"],[data-tipo-faixa="plano"])
+  .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao[aria-expanded="true"] {
+  background:var(--primary,#2563eb)!important;border-color:var(--primary,#2563eb)!important;color:#fff!important;
+ }
+ html body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button[aria-expanded="true"] > :is(svg,span),
+ html body .p6-faixa-cartoes .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao[aria-expanded="true"] :is(span,strong,b,svg) {
+  color:#fff!important;
+ }
+
+ /* At the bedside, the row is only the four headings. The editors below
+    retain the original observations and controls. */
+ html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens {
+  grid-auto-columns:minmax(22rem,1fr);
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao {
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  flex-direction:row!important;height:4.25rem!important;min-height:4.25rem!important;max-height:none!important;
+  padding:.65rem .85rem!important;text-align:left!important;white-space:nowrap!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens .p6-faixa-cartao :is(.p6-suporte-previa,[data-p6-previa-copiavel]) {
+  display:none!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens .p6-faixa-cartao :is(.p6-topic-topline,.p6-topic-label,strong) {
+  justify-content:flex-start!important;text-align:left!important;white-space:nowrap!important;
+  overflow-wrap:normal!important;word-break:normal!important;
+ }
+
+ /* Vital cards keep the measurement/status directly below their one-line name. */
+ html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens {
+  grid-auto-columns:minmax(min(100%,14rem),1fr);
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens .p6-faixa-cartao {
+  display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;
+  align-content:center!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens .p6-faixa-cartao > :is(.p6-vital-title,.p6-vital-value) {
+  min-width:0;width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  overflow-wrap:normal!important;word-break:normal!important;
+ }
+}
