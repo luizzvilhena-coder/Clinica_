@@ -82,7 +82,7 @@ export function AvaliacaoPreviaEspecialistas({s,update,confirmarSalvamento,hoje,
 
 
       {registros.length>0&&<div className="p6-especialistas-lista">
-        <FaixaCartoesP6 tipo="especialistas" rotulo="Avaliações de especialistas">
+        <FaixaCartoesP6 tipo="especialistas" rotulo="Avaliações de especialistas" classeGrade="p6-especialistas-lista">
           {registros.map(registro=><PreviaEspecialistaP6 key={(registro.legado?'legado-':'')+registro.id} {...registro} totalFotos={registro.fotos?.length} onClick={()=>abrir(registro)}/>)}
         </FaixaCartoesP6>
       </div>}

@@ -1,25 +1,26 @@
-/* The selected editor stays below its row, using the original native details. */
+/* The original details keep the editor, while the row keeps the original
+   heading markup and styling. Only the grid and positioning change. */
 html body .p6-seletor-cartoes {display:none;min-width:0;max-width:100%;grid-column:1 / -1;}
 html body .p6-seletor-cartoes[data-faixa-pronta="true"] {display:block;}
 html body .p6-seletor-cartoes[data-faixa-pronta="true"] ~ details[open] {width:100%!important;min-width:0;max-width:100%;grid-column:1 / -1!important;}
-.p6-faixa-cartoes {position:relative;min-width:0;max-width:100%;--p6-faixa-gap:.8rem;}
+@layer p6-interface {
+ html body .p6-seletor-cartoes[data-faixa-pronta="true"] ~ details:not([open]),
+ html body .p6-seletor-cartoes[data-faixa-pronta="true"] ~ details > summary {display:none!important;}
+}
+.p6-faixa-cartoes {position:relative;min-width:0;max-width:100%;--p6-faixa-gap:.8rem;--p6-faixa-min:10rem;}
 .p6-faixa-rolagem {min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;user-select:none;}
 .p6-faixa-rolagem::-webkit-scrollbar {display:none;}
-.p6-faixa-itens {display:grid;grid-auto-flow:column;grid-auto-columns:max-content;align-items:stretch;gap:var(--p6-faixa-gap);width:max-content;min-width:100%;padding:3px;}
-[data-tipo-faixa="hda"] .p6-faixa-itens {width:100%;grid-auto-columns:minmax(10rem,1fr);}
-[data-tipo-faixa="especialistas"] .p6-faixa-itens {width:100%;grid-auto-columns:max(11rem,calc((100% - 3 * var(--p6-faixa-gap)) / 4));}
-html body .p6-faixa-cartao {
- display:flex;flex-direction:column;justify-content:center;gap:.3rem;align-items:flex-start;
- box-sizing:border-box;min-width:8rem;max-width:20rem;min-height:44px;padding:.5rem .8rem;
- border:1px solid var(--border);border-radius:.6rem;background:var(--card);color:var(--foreground);
- text-align:left;line-height:1.25;cursor:pointer;
+html body .p6-faixa-cartoes .p6-faixa-itens.p6-faixa-itens {
+ display:grid!important;grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:minmax(min(100%,var(--p6-faixa-min)),1fr);
+ align-items:stretch;gap:var(--p6-faixa-gap)!important;width:100%;min-width:100%;padding:3px;
 }
-html body [data-tipo-faixa="hda"] .p6-faixa-cartao {width:100%;max-width:none;}
-html body .p6-faixa-cartao:focus-visible,html body .p6-faixa-seta:focus-visible {outline:2px solid var(--primary);outline-offset:1px;}
-html body .p6-faixa-cartao[aria-expanded="true"] {border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--card));}
-html body .p6-faixa-cartao .p6-faixa-titulo {font-size:var(--p6-faixa-fonte,inherit)!important;font-weight:700!important;overflow-wrap:anywhere;}
-html body .p6-faixa-cartao .p6-faixa-previa {font-size:var(--p6-faixa-fonte-previa,inherit)!important;font-weight:400!important;overflow-wrap:anywhere;}
-.p6-faixa-alerta {color:var(--destructive);}
+.p6-faixa-cartoes[data-tipo-faixa="suportes"] {--p6-faixa-min:13rem;}
+.p6-faixa-cartoes[data-tipo-faixa="vitais"] {--p6-faixa-min:10rem;}
+.p6-faixa-cartoes[data-tipo-faixa="especialistas"] {--p6-faixa-min:max(11rem,calc((100% - 3 * var(--p6-faixa-gap)) / 4));}
+html body .p6-faixa-itens > [data-p6-espelho-cartao] {grid-column:auto!important;min-width:0;width:100%;order:0!important;}
+html body .p6-faixa-itens .p6-faixa-cartao {cursor:pointer;}
+html body .p6-faixa-itens .p6-faixa-cartao[aria-expanded="true"] :is(.p6-subtopico-seta,.p6-vital-chevron) {transform:rotate(180deg);}
+html body .p6-faixa-cartao:focus-visible,html body .p6-faixa-seta:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
 html body .p6-faixa-seta {
  position:absolute;top:50%;transform:translateY(-50%);z-index:1;display:grid;place-items:center;
  width:28px;min-width:28px;height:40px;min-height:40px;padding:0;
@@ -28,10 +29,3 @@ html body .p6-faixa-seta {
 }
 .p6-faixa-seta-esquerda {left:0;}
 .p6-faixa-seta-direita {right:0;}
-
-@layer p6-interface {
- html body .p6-seletor-cartoes[data-faixa-pronta="true"] ~ details:not([open]),
- html body .p6-seletor-cartoes[data-faixa-pronta="true"] ~ details > summary {display:none!important;}
-}
-.p6-especialistas-lista .p6-faixa-itens > .p6-especialista-previa {height:auto;max-height:none;white-space:normal;}
-.p6-especialistas-lista .p6-faixa-itens > .p6-especialista-previa:nth-child(odd) {background:color-mix(in srgb,var(--primary) 8%,var(--card));}

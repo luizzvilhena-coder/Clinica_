@@ -1,12 +1,12 @@
 'use client'
 
-import {useEffect, useId, useRef, useState, type CSSProperties, type ReactNode} from 'react'
+import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 import './faixa-cartoes-p6.css'
 
 type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas'
 type Drag = {id:number; x:number; inicio:number; escala:number; ativo:boolean}
 
-export function FaixaCartoesP6({tipo,rotulo,children}:{tipo:Kind;rotulo:string;children:ReactNode}){
+export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;rotulo:string;children:ReactNode;classeGrade?:string}){
  const faixa=useRef<HTMLDivElement>(null)
  const itens=useRef<HTMLDivElement>(null)
  const gesto=useRef<Drag|null>(null)
@@ -58,18 +58,35 @@ export function FaixaCartoesP6({tipo,rotulo,children}:{tipo:Kind;rotulo:string;c
    onPointerCancel={()=>{gesto.current=null;suprimirClique.current=false}}
    onLostPointerCapture={()=>{gesto.current=null}}
    onClickCapture={evento=>{if(suprimirClique.current&&evento.detail!==0){suprimirClique.current=false;evento.preventDefault();evento.stopPropagation()}}}
-  ><div className="p6-faixa-itens" ref={itens}>{children}</div></div>
+  ><div className={"p6-faixa-itens "+classeGrade} ref={itens}>{children}</div></div>
   {bordas.esquerda&&<button type="button" className="p6-faixa-seta p6-faixa-seta-esquerda" aria-label={rotulo+' anteriores'} aria-controls={id} onClick={()=>mover(-1)} data-p6-readonly-nav data-p6-ui-keep>‹</button>}
   {bordas.direita&&<button type="button" className="p6-faixa-seta p6-faixa-seta-direita" aria-label={rotulo+' seguintes'} aria-controls={id} onClick={()=>mover(1)} data-p6-readonly-nav data-p6-ui-keep>›</button>}
  </div>
 }
 
-type Cartao = {alvo:HTMLElement; id:string; titulo:string; previa:string; alerta:string; aberto:boolean; cor:string; fonte:string; fontePrevia:string}
+const ATRIBUTOS_VISUAIS=['data-p6-subcard-depth','data-p6-subcard-tone','data-p6-card-unificado','data-mobile-grupo','data-faixa-topico'] as const
+type Cartao = {alvo:HTMLElement; id:string; html:string; aberto:boolean; classe:string; visual:Record<string,string>; classeTitulo:string}
 
-function texto(el:Element|null){return el?.textContent?.replace(/\s+/g,' ').trim()||''}
+function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
+ const ref=useRef<HTMLElement>(null)
+ useEffect(()=>{
+  const destino=ref.current
+  if(!destino||!cartao.alvo.isConnected)return
+  // Copia só o desenho do cabeçalho: ícones, rótulos, valores e avisos.
+  // A abertura e toda a edição continuam no cartão original, abaixo da fila.
+  const copia=cartao.alvo.cloneNode(true) as HTMLElement
+  for(const el of copia.querySelectorAll('[id],[tabindex],[autofocus]')){
+   el.removeAttribute('id');el.removeAttribute('tabindex');el.removeAttribute('autofocus')
+  }
+  destino.replaceChildren(...Array.from(copia.childNodes))
+ },[cartao.alvo,cartao.html])
+ return <details data-p6-espelho-cartao className={cartao.classe} {...cartao.visual}>
+  <summary ref={ref} className={cartao.classeTitulo+' p6-faixa-cartao'} aria-expanded={cartao.aberto}
+   aria-controls={cartao.alvo.parentElement?.id||undefined} data-p6-readonly-nav
+   onClick={e=>{e.preventDefault();if(cartao.alvo.isConnected)cartao.alvo.click()}}/>
+ </details>
+}
 
-// Keep the native, existing editors and handlers mounted. The horizontal
-// buttons are additional entry points to their summaries, not new editors.
 export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'>;rotulo:string}){
  const raiz=useRef<HTMLDivElement>(null)
  const [cartoes,setCartoes]=useState<Cartao[]>([])
@@ -81,16 +98,12 @@ export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas
   const sincronizar=()=>{
    frame=0
    if(!pai.getClientRects().length||!pai.clientWidth)return
-   const novosResumos=Array.from(pai.querySelectorAll<HTMLElement>(':scope > details > summary'))
-   const novos=novosResumos.map((summary,i)=>{
+   const novos=Array.from(pai.querySelectorAll<HTMLElement>(':scope > details > summary')).map((summary,i)=>{
     const detail=summary.parentElement as HTMLDetailsElement
-    const titulo=summary.querySelector('.p6-topic-label,.p6-vital-title,strong')||summary
-    const previa=summary.querySelector('.p6-vital-value,.p6-suporte-previa,.p6-previa-compacta')
-    const alerta=summary.querySelector('.p6-topic-alert-slot')
-    const cor=detail.className.match(/\bp6-vital-(azul|lilas|ambar|turquesa|verde)\b/)?.[1]||''
-    return {alvo:summary,id:detail.id||id+'-'+i,titulo:texto(titulo),previa:titulo!==summary?texto(previa):'',alerta:titulo!==summary?texto(alerta):'',aberto:detail.open,cor,fonte:getComputedStyle(titulo).fontSize,fontePrevia:previa?getComputedStyle(previa).fontSize:''}
+    const visual=Object.fromEntries(ATRIBUTOS_VISUAIS.flatMap(n=>{const v=detail.getAttribute(n);return v===null?[]:[[n,v]]}))
+    return {alvo:summary,id:detail.id||id+'-'+i,html:summary.innerHTML,aberto:detail.open,classe:detail.className,visual,classeTitulo:summary.className}
    })
-   setCartoes(antes=>antes.length===novos.length&&novos.every((novo,i)=>Object.entries(novo).every(([k,v])=>antes[i][k as keyof Cartao]===v))?antes:novos)
+   setCartoes(antes=>antes.length===novos.length&&novos.every(({alvo,...attrs},i)=>antes[i].alvo===alvo&&JSON.stringify({...antes[i],alvo:undefined})===JSON.stringify(attrs))?antes:novos)
   }
   const agendar=()=>{if(!frame)frame=requestAnimationFrame(sincronizar)}
   const observer=new MutationObserver(mudancas=>{
@@ -98,19 +111,14 @@ export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas
   })
   const medida=new ResizeObserver(agendar)
   medida.observe(pai)
-  observer.observe(pai,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['open','data-p6-subcard-tone','data-p6-subcard-depth']})
-  window.addEventListener('resize',agendar)
+  observer.observe(pai,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['open','class',...ATRIBUTOS_VISUAIS]})
   agendar()
-  return()=>{observer.disconnect();medida.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',agendar)}
+  return()=>{observer.disconnect();medida.disconnect();cancelAnimationFrame(frame)}
  },[id])
+ const classes={hda:'p6-hda-admissoes p6-grupo-subtopicos',exames:'p6-grupo-subtopicos',plano:'p6-grupo-subtopicos',suportes:'p6-grupo-subtopicos',vitais:'p6-grade-sinais p6-vitals-form'}[tipo]
  return <div ref={raiz} className="p6-seletor-cartoes" data-faixa-pronta={cartoes.length>0||undefined}>
-  {cartoes.length>0&&<FaixaCartoesP6 tipo={tipo} rotulo={rotulo}>{cartoes.map(cartao=>
-   <button type="button" key={cartao.id} className="p6-faixa-cartao" aria-expanded={cartao.aberto}
-    aria-controls={cartao.alvo.parentElement?.id||undefined} data-tom-faixa={cartao.cor||undefined} data-p6-ui-keep data-p6-readonly-nav
-    style={{'--p6-faixa-fonte':cartao.fonte,'--p6-faixa-fonte-previa':cartao.fontePrevia||cartao.fonte} as CSSProperties}
-    onClick={()=>{if(cartao.alvo.isConnected)cartao.alvo.click()}}>
-    <span className="p6-faixa-titulo">{cartao.titulo}{cartao.alerta&&<span className="p6-faixa-alerta"> {cartao.alerta}</span>}</span>
-    {cartao.previa&&<span className="p6-faixa-previa">{cartao.previa}</span>}
-   </button>)}</FaixaCartoesP6>}
+  {cartoes.length>0&&<FaixaCartoesP6 tipo={tipo} rotulo={rotulo} classeGrade={classes}>
+   {cartoes.map(cartao=><CabecalhoNaFaixa key={cartao.id} cartao={cartao}/>)}
+  </FaixaCartoesP6>}
  </div>
 }

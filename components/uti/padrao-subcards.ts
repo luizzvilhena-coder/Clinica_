@@ -11,7 +11,7 @@ export function aplicarPadraoSubcards(root: ParentNode) {
  const indices=new Map<Element,number>()
  const colunasPorGrade=new Map<Element,number>()
  for(const card of root.querySelectorAll<HTMLElement>('details,button.p6-subtopico-prontuario')) {
-  if(card.parentElement?.matches('.p6-topics-grid'))continue
+  if(card.closest('[data-p6-espelho-cartao]')||card.parentElement?.matches('.p6-topics-grid'))continue
   const pai=card.parentElement?.closest<HTMLElement>('[data-p6-subcard-tone],[data-tom-card]')
   const grupo=card.classList.contains('p6-vital-card')?card.parentElement:pai||card.parentElement
   if(!grupo)continue
@@ -41,6 +41,7 @@ export function aplicarPadraoSubcards(root: ParentNode) {
 /** Identify framed content inside the supplied clinical root; action buttons and icons are not cards. */
 export function aplicarQuadrosUniformes(root: ParentNode) {
  for(const el of root.querySelectorAll<HTMLElement>('details,section,article,fieldset,div,label,button.p6-subtopico-prontuario,button.p6-grupo-cabecalho')) {
+  if(el.closest('[data-p6-espelho-cartao]'))continue
   const classes=Array.from(el.classList)
   const borda=classes.some(c=>/^border(?:-[248])?$/.test(c))
   const arredondado=classes.some(c=>c==='rounded'||c.startsWith('rounded-'))

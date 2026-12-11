@@ -1411,6 +1411,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
             const permitido=target.closest('summary,button.p6-grupo-cabecalho,button.p6-grupo-retrair,button.p6-card-retrair,[data-p6-readonly-nav]')
             if(control&&!permitido){evento.preventDefault();evento.stopPropagation();return}
           }
+          if(target.closest('[data-p6-espelho-cartao]'))return
           const grid = evento.currentTarget
           
           
