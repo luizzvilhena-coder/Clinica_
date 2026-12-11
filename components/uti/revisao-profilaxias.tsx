@@ -15,9 +15,9 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  const escolha=(label:string,k:string,options:string[])=><Field label={label}><SelectInput placeholder="Selecionar" value={dados[k]||''} onChange={v=>dado(k,v)} options={options}/></Field>
  const idade=parseFloat(s.idade)
  if(Number.isFinite(idade)&&idade<18)return <p>Revisão de profilaxias por estas diretrizes disponível para adultos. Na pediatria, utilizar protocolo específico.</p>
- return <section aria-label="Tópicos da revisão de profilaxias" className="space-y-3">
+ return <section aria-label="Tópicos da revisão de profilaxias" className="p6-bundle-etapas-respiro">
  <p>Adultos · avaliação de {hoje.split('-').reverse().join('/')} · critérios e conclusões guardados nesta data.</p>
- <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-1">
+ <div className="p6-bundle-etapas-respiro">
  <details className="p6-bundle-etapa" aria-label="Revisão LAMG"><summary>Revisão LAMG — proteção da mucosa gástrica</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos">
  <Field label="Modelo de critérios LAMG"><SelectInput value={modeloLamg} onChange={v=>dado('lamgModelo',v)} options={[{value:'spci2019',label:'SPCI 2019 — 1 maior ou 2 menores'},{value:'sccm2024',label:'SCCM/ASHP 2024 — fatores de risco'}]}/></Field>
  {modeloLamg==='spci2019'?<>
@@ -30,7 +30,7 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  {escolha('Outra indicação de supressão ácida (ex.: úlcera / esofagite)','lamgOutraIndicacao',['Não','Sim','Não avaliada'])}
  {escolha('Nutrição enteral em curso','lamgEnteral',['Não','Sim','Não avaliada'])}
 </div> <p>Na SCCM/ASHP 2024, VM isolada não confirma indicação; choque, coagulopatia e hepatopatia crônica são fatores independentes. Nutrição enteral não exclui profilaxia se houver risco.</p>
- <Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox>
+ <div className="p6-bundle-acao-direita"><Checkbox checked={dados.lamgRevisada==='sim'} onChange={v=>dado('lamgRevisada',v?'sim':'')}>Revisei os critérios para paciente adulto nesta data</Checkbox></div>
  <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{lamg.titulo}</b><p>{lamg.texto}</p></div><CondutaProfilaxiaBundle tipo="lamg" dados={dados} dado={dado}/>
  </div></details>
  <details className="p6-bundle-etapa" aria-label="Revisão TEV"><summary>Revisão TEV — risco e indicação</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos">
@@ -38,11 +38,13 @@ export function RevisaoProfilaxias({s,update,hoje}:{s:LeitoState;update:(fn:(s:L
  <Field label="Contexto assistencial"><SelectInput placeholder="Selecionar" value={dados.tevContexto||''} onChange={v=>dado('tevContexto',v)} options={[{value:'clinico',label:'Paciente clínico fora da UTI'},{value:'uti',label:'Paciente clínico crítico / UTI / sepse'},{value:'cirurgico',label:'Cirurgia geral / abdominopélvica'},{value:'especial',label:'Ortopedia, neurocirurgia, trauma, AVC ou outra cirurgia'}]}/></Field>
  <details><summary>Marcar critérios — {modelo==='caprini'?'Caprini':'Pádua'}: {tev.pontos} pontos</summary><div className="mt-2 space-y-1">{lista.map(c=><Checkbox key={c.id} checked={ids.includes(c.id)} onChange={v=>dado(campoCriterios,selecionarCriterioTev(modelo,ids,c.id,v).join('|'))}>{c.label} (+{c.pontos})</Checkbox>)}</div></details>
  <output className="block rounded border p-2">{modelo==='caprini'?'Caprini':'Pádua'}: <b>{tev.pontos} pontos · {tev.risco}</b></output>
+ <div className="p6-bundle-fila p6-bundle-fila-form p6-bundle-fila-tev" role="region" aria-label="Condições para revisão de TEV" tabIndex={0} data-p6-no-swipe data-p6-rolagem-horizontal>
  {escolha('Sangramento ativo ou risco hemorrágico inaceitável','tevSangramento',['Não','Sim','Não avaliado'])}
  {escolha('Anticoagulação terapêutica em curso','tevTerapeutica',['Não','Sim','Não avaliada'])}
  {escolha('Contraindicação a heparinas / história de HIT','tevContraHeparina',['Não','Sim','Não avaliada'])}
  {escolha('Disfunção renal relevante para agente/dose','tevDisfuncaoRenal',['Não','Sim','Não avaliada'])}
- <Checkbox checked={dados.tevRevisado==='sim'} onChange={v=>dado('tevRevisado',v?'sim':'')}>Revisei riscos e contraindicações para paciente adulto nesta data</Checkbox>
+ </div>
+ <div className="p6-bundle-acao-direita"><Checkbox checked={dados.tevRevisado==='sim'} onChange={v=>dado('tevRevisado',v?'sim':'')}>Revisei riscos e contraindicações para paciente adulto nesta data</Checkbox></div>
  <div role="status" className="rounded border bg-blue-50 p-2 dark:bg-blue-950/20"><b>{tev.titulo}</b><p>{tev.texto}</p></div><CondutaProfilaxiaBundle tipo="tev" dados={dados} dado={dado}/>
  <p>Idade, tipo de cirurgia e graus de imobilidade não são somados entre si dentro da mesma categoria. Conferir função renal, plaquetas, peso e procedimentos antes de definir fármaco, dose e horário.</p>
  </div></details>

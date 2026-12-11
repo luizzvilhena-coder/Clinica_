@@ -12,7 +12,7 @@ export function PlanejamentoHidricoP6({s,dados,dado,onPeso,alertaRenal=false}:{s
  const r=planejamentoHidricoP6(dados,s.peso)
  const numero=(label:string,k:string,base='',max?:number)=><Field label={label} optional><TextInput aria-label={label} type="number" min={0} max={max} step="any" value={dados[k]??base} onChange={v=>dado(k,v)}/></Field>
  const perfil=(v:string)=>{dado('fluidosPerfil',v);dado('fluidosAlvoKgDia',!v||v==='Individualizado'?'':v==='Adulto jovem / sem fragilidade'?'25':'20')}
- return <div data-p6-planejamento-hidrico className="space-y-3">
+ return <div data-p6-planejamento-hidrico className="p6-bundle-etapas-respiro">
  <details name={grupo} className="p6-bundle-etapa"><summary>1. Peso, perfil e manutenção basal</summary><div className="space-y-2 p-2 p6-bundle-espaco-campos">
  <div className="p6-hidro-linha"><Field label="Peso para cálculo (kg)" optional><TextInput aria-label="Peso para cálculo (kg)" type="number" min={0} step="any" value={dados.fluidosPesoCalculo??s.peso??''} onChange={v=>dado('fluidosPesoCalculo',v)}/></Field><Field label="Perfil do paciente" optional><SelectInput aria-label="Perfil do paciente" placeholder="Selecionar perfil" value={dados.fluidosPerfil||''} options={perfisHidricosP6} onChange={perfil}/></Field></div>
  <output aria-live="polite" className="block rounded border bg-primary/5 p-2">{r.faixa?<><b>Referência basal: {r.min}–{r.max} mL/kg/dia = {fmt(r.faixa[0])}–{fmt(r.faixa[1])} mL/24h</b><p>Inclui todas as vias e as perdas insensíveis basais. Não somar a perda basal outra vez.</p></>:<p>Informe peso e perfil para calcular a referência basal.</p>}</output>

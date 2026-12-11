@@ -1,3 +1,4 @@
+import {antibioticosAtuaisBundleP6,profilaxiasPrescritasBundleP6} from './bundle-prescricao-atual'
 import {textoBundleConcisoP6} from './texto-bundle-conciso-p6'
 import {relatoHidratacaoIntegradaP6} from './hidratacao-integrada-bundle-p6'
 import {motivosCondutaBundleP6,motivosProfilaxiaBundleP6} from './motivos-conduta-bundle-p6'
@@ -112,7 +113,7 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
     const nome=tipo==='tev'?'TEV':'LAMG',v=pr[tipo+'Conduta'],riscos=tipo==='lamg'?avaliarRiscoLamg(pr).riscos:(pr[pr.tevModelo==='caprini'?'tevCaprini':'tevPadua']||'').split('|').map(id=>(pr.tevModelo==='caprini'?CAPRINI:PADUA).find(c=>c.id===id)?.label).filter((v):v is string=>!!v)
     const detalhes=tipo==='tev'?juntar([pr.tevContexto==='uti'&&'paciente crítico / UTI',pr.tevSangramento==='Sim'&&'sangramento ativo / risco hemorrágico',pr.tevTerapeutica==='Sim'&&'anticoagulação terapêutica em curso',pr.tevContraHeparina==='Sim'&&'contraindicação a heparinas / HIT',...riscos]):riscos
     const causas=motivosProfilaxiaBundleP6(tipo,pr)
-    if(v){const agente=(tipo==='tev'?s.tevSim&&s.tevTxt:s.lamgSim&&s.lamgTxt)||'';add(v+' profilaxia de '+nome+(['Mantenho','Inicio'].includes(v)&&agente?' com '+nomeProfilaxiaAtual(agente,tipo):'')+(causas.length?' por '+causas.join('; '):''))}
+    if(v){const profilaxia=profilaxiasPrescritasBundleP6(s)[tipo],agente=profilaxia.prescrita?(tipo==='tev'?s.tevTxt:s.lamgTxt):'';add(v+' profilaxia de '+nome+(['Mantenho','Inicio'].includes(v)&&agente?' com '+nomeProfilaxiaAtual(agente,tipo):'')+(causas.length?' por '+causas.join('; '):''))}
     else if(pr[tipo==='tev'?'tevRevisado':'lamgRevisada']==='sim')add('Reviso indicação de profilaxia de '+nome+(detalhes.length>0?': '+detalhes.join('; '):' sem critérios de risco assinalados'))
     if(tipo==='tev'&&(pr.tevPadua||pr.tevCaprini)){const r=revisarTev(pr);add('Calculo '+(r.modelo==='caprini'?'Caprini':'Pádua')+' de '+r.pontos+' pontos')}
    }
@@ -141,8 +142,8 @@ export function relatosClinicosBundleP6(s:LeitoState,chave:string):RelatoClinico
    }
   }else if(sec.id==='21'){
    if(x.culturasAtb)add('Culturas '+x.culturasAtb.toLocaleLowerCase('pt-BR'))
-   for(const [i,a] of (s.atbSim?s.atbs||[]:[]).entries()){
-    const r=x.atbRevisoes?.[a.nome+'-'+a.data+'-'+i];if(!r)continue
+   for(const {a,chave} of antibioticosAtuaisBundleP6(s)){
+    const r=x.atbRevisoes?.[chave];if(!r)continue
     const partes:string[]=[]
     const verbos:Record<string,string>={Manter:'Mantenho ',Suspender:'Suspendo ',Trocar:'Defino troca de ',Descalonar:'Defino descalonamento de ',Escalonar:'Defino escalonamento de '}
     if(!r.conduta||!verbos[r.conduta])continue
