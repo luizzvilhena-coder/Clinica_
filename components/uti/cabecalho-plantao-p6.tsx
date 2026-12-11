@@ -20,6 +20,9 @@ export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,
  const [erro,setErro]=useState('')
  const grupo=useRef<HTMLDivElement>(null),botao=useRef<HTMLButtonElement>(null)
  const editavel=CONFIG_PROFISSIONAL.localEditavel&&!somenteLeitura
+ const identidade=somenteLeitura?'':profissional.trim()
+ const crm=identidade.match(/\s+·\s+(CRM\s+.+)$/i)
+ const nome=crm?identidade.slice(0,crm.index):identidade
  useEffect(()=>{
   if(!aberto)return
   const fecharFora=(e:PointerEvent)=>{if(e.target instanceof Node&&!grupo.current?.contains(e.target))setAberto(false)}
@@ -38,11 +41,15 @@ export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,
  }
  return <div className="p6-plantao-barra">
   <div ref={grupo} className="p6-plantao-identidade">
-   <button ref={botao} type="button" className="p6-plantao-identidade-botao" aria-expanded={aberto} aria-controls="p6-info-plantao" aria-label="Informações do plantão" onClick={()=>{if(!aberto){setRascunho(hospital);setErro('')}setAberto(!aberto)}}>
+   <button ref={botao} type="button" className="p6-plantao-identidade-botao" aria-expanded={aberto} aria-controls="p6-info-plantao" aria-label="Informações do plantão" aria-description={identidade||undefined} onClick={()=>{if(!aberto){setRascunho(hospital);setErro('')}setAberto(!aberto)}}>
     <Activity className="size-4 shrink-0" aria-hidden="true"/>
     <strong className="p6-plantao-identidade-longa">Informações do plantão</strong>
+    {nome&&<span className="p6-plantao-profissional" title={identidade}>
+     <span className="p6-plantao-profissional-nome">{nome}</span>
+     {crm&&<span className="p6-plantao-profissional-crm">{crm[1]}</span>}
+    </span>}
     <span className="p6-plantao-local-curto" title={hospital||undefined}>{hospital||'Local não informado'}</span>
-    <span className="p6-plantao-identidade-curta">Plantão</span>
+    {!nome&&<span className="p6-plantao-identidade-curta">Plantão</span>}
     <ChevronDown className="size-3.5 shrink-0" aria-hidden="true"/>
    </button>
    {aberto&&<div id="p6-info-plantao" role="region" aria-label="Informações e local do plantão" className="p6-plantao-informacoes rounded-lg border bg-card p-3 text-foreground shadow-lg">
@@ -57,7 +64,7 @@ export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,
    </div>}
   </div>
   <div className="p6-plantao-acoes">
-   <button type="button" className="p6-plantao-acao" aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>{setAberto(false);onOpcoes()}}>{opcoesAbertas?'Fechar opções':'Abrir opções'}</button>
+   <button type="button" className="p6-plantao-acao p6-plantao-botao-opcoes" aria-label={opcoesAbertas?'Fechar opções':'Abrir opções'} aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>{setAberto(false);onOpcoes()}}><span className="p6-plantao-opcoes-longo">{opcoesAbertas?'Fechar opções':'Abrir opções'}</span><span className="p6-plantao-opcoes-curto" aria-hidden="true">{opcoesAbertas?'Fechar':'Opções'}</span></button>
    <div className="p6-plantao-zoom p6-plantao-acao"><ControleZoom valor={escala} onChange={onEscala} padrao={padrao} rotulo="Zoom do aplicativo" compacto/></div>
    <button type="button" className="p6-plantao-acao p6-plantao-sair" onClick={onSair}>Sair</button>
   </div>

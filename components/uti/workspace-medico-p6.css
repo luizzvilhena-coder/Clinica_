@@ -324,7 +324,7 @@ html body .p6-texto-comparativo>textarea[data-p6-fonte-comparativa]{font-size:9.
 
 /* Ações rápidas da tela principal: mesma altura e largura entre si. */
 html[data-p6-dispositivo="tablet"] .p6-navegacao-resumos[data-area="app"] {
- --p6-app-acao-altura:55.2px;
+ --p6-app-acao-altura:44.16px;
  --p6-app-acao-fonte:14px;
  --p6-app-acoes-gap:12px;
  --p6-app-atalho-espaco:4px;
@@ -334,7 +334,7 @@ html[data-p6-dispositivo="tablet"] .p6-navegacao-resumos[data-area="app"] {
 }
 @media (min-width:768px) and (pointer:fine) {
  html:not([data-p6-dispositivo="tablet"]) .p6-navegacao-resumos[data-area="app"] {
-  --p6-app-acao-altura:84px;
+  --p6-app-acao-altura:67.2px;
   --p6-app-acao-fonte:16px;
   --p6-app-acoes-gap:12px;
   --p6-app-atalho-espaco:6px;
@@ -349,15 +349,15 @@ html[data-p6-dispositivo="tablet"] .p6-navegacao-resumos[data-area="app"] {
 }
 @media (min-width:1024px) and (pointer:fine) {
  html:not([data-p6-dispositivo="tablet"]) .p6-nextpep-shell>.p6-main {
-  padding-bottom:max(calc(108px / var(--p6-interface-escala,1)),var(--p6-aside-bottom,108px))!important;
+  padding-bottom:max(calc(92px / var(--p6-interface-escala,1)),var(--p6-aside-bottom,92px))!important;
  }
 }
 html body .p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes {
  gap:var(--p6-app-acoes-gap,8px)!important;
 }
 html body .p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes>button {
- height:var(--p6-app-acao-altura,48px)!important;
- min-height:var(--p6-app-acao-altura,48px)!important;
+ height:var(--p6-app-acao-altura,38.4px)!important;
+ min-height:var(--p6-app-acao-altura,38.4px)!important;
  font-size:var(--p6-app-acao-fonte,12px)!important;
 }
 .p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes>button .p6-atalho-tecla {
@@ -373,4 +373,18 @@ html[data-p6-dispositivo="tablet"] .p6-nextpep-shell [data-p6-seletor-leito]>spa
 html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] .p6-resumos-leitos>button {
  font-size:calc(12px / var(--p6-interface-escala,1))!important;
  font-weight:800;
+}
+
+/* Only the main app footer; keep the summary and bundle sizes as they are.
+   Round the compact numeric targets up to 24 physical pixels. */
+@media (max-width:1023px) {
+ html body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] > nav.p6-resumos-leitos {
+  height:calc(34px / var(--p6-interface-escala,1))!important;
+  max-height:calc(34px / var(--p6-interface-escala,1))!important;
+ }
+ html body .p6-nextpep-shell .p6-navegacao-resumos[data-area="app"] > nav.p6-resumos-leitos > button {
+  height:calc(24px / var(--p6-interface-escala,1))!important;
+  min-height:calc(24px / var(--p6-interface-escala,1))!important;
+  max-height:calc(24px / var(--p6-interface-escala,1))!important;
+ }
 }

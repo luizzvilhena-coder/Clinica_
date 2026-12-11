@@ -118,12 +118,23 @@ html body .p6-controles-periodo-contorno {border-color:var(--border);}
  }
  html body [data-p6-exame-laudo] > .p6-exame-laudo-titulo::-webkit-details-marker {display:none;}
  html body [data-p6-exame-laudo][open] > .p6-exame-laudo-titulo .p6-exame-laudo-seta {transform:rotate(180deg);}
- html body details[data-topico-leito][id$="-topico-1"] button:not(:disabled):is(:active,:focus-visible,[aria-pressed="true"]),
+ html body details[data-topico-leito][id$="-topico-1"] button:not(.p6-patient-actions > button):not(:disabled):is(:active,:focus-visible,[aria-pressed="true"]),
  html body details[data-topico-leito][id$="-topico-1"][open] > summary {
   background:var(--primary,#2563eb)!important;border-color:var(--primary,#2563eb)!important;color:#fff!important;
  }
- html body details[data-topico-leito][id$="-topico-1"] button:not(:disabled):is(:active,:focus-visible,[aria-pressed="true"]) :is(span,svg),
+ html body details[data-topico-leito][id$="-topico-1"] button:not(.p6-patient-actions > button):not(:disabled):is(:active,:focus-visible,[aria-pressed="true"]) :is(span,svg),
  html body details[data-topico-leito][id$="-topico-1"][open] > summary :is(span,svg) {color:#fff!important;}
+ html body details[data-topico-leito][id$="-topico-1"] .p6-patient-actions > button:not(.p6-salvar-prontuario) {
+  background:#fff!important;border-color:var(--primary,#2563eb)!important;color:#172554!important;
+  animation:none!important;
+ }
+ html body details[data-topico-leito][id$="-topico-1"] .p6-patient-actions > button[aria-pressed="true"] {
+  background:var(--primary,#2563eb)!important;color:#fff!important;
+ }
+ html body details[data-topico-leito][id$="-topico-1"] .p6-patient-actions > .p6-salvar-prontuario {
+  background:#15803d!important;border-color:#15803d!important;color:#fff!important;
+ }
+ html body details[data-topico-leito][id$="-topico-1"] .p6-patient-actions > button :is(span,svg) {color:inherit!important;}
  html body .p6-controles-grade-area .p6-grade-sinais.p6-vitals-form > .p6-vital-card[open] > .p6-vital-content {
   border-top:0!important;padding-top:1.15rem!important;
  }
