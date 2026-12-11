@@ -1,0 +1,181 @@
+/* Paired night surfaces/ink. Neutral backgrounds; blue denotes selection.
+   Important rules in this layer supersede fixed light colors in legacy panels. */
+@layer p6-modo-noturno {
+ html.dark,
+ html.dark :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-clinical-ui,.p6-clinical-dialog,.p6-medical-dialog,.p6-bundle,.p6-ir-para) {
+  --p6-night-canvas:#101419;
+  --p6-night-panel:#191f27;
+  --p6-night-raised:#242d38;
+  --p6-night-input:#121820;
+  --p6-night-ink:#f2f5fa;
+  --p6-night-muted:#c1ccd9;
+  --p6-night-line:#657489;
+  --p6-night-active:#245a9c;
+  --p6-night-focus:#94c7ff;
+  --background:var(--p6-night-canvas)!important;
+  --card:var(--p6-night-panel)!important;
+  --popover:var(--p6-night-panel)!important;
+  --foreground:var(--p6-night-ink)!important;
+  --card-foreground:var(--p6-night-ink)!important;
+  --popover-foreground:var(--p6-night-ink)!important;
+  --secondary:var(--p6-night-raised)!important;
+  --accent:var(--p6-night-raised)!important;
+  --muted:var(--p6-night-raised)!important;
+  --secondary-foreground:var(--p6-night-ink)!important;
+  --accent-foreground:var(--p6-night-ink)!important;
+  --muted-foreground:var(--p6-night-muted)!important;
+  --primary:var(--p6-night-active)!important;
+  --primary-foreground:#fff!important;
+  --border:var(--p6-night-line)!important;
+  --input:var(--p6-night-line)!important;
+  --ring:var(--p6-night-focus)!important;
+  --p6-azul-marinho:var(--p6-night-line)!important;
+  --p6-ui-ink:var(--p6-night-ink)!important;
+  --p6-ui-muted:var(--p6-night-muted)!important;
+  --p6-ui-line:var(--p6-night-line)!important;
+  --p6-ui-blue:var(--p6-night-focus)!important;
+  --p6-ui-surface:var(--p6-night-panel)!important;
+  --p6-ui-preview:var(--p6-night-raised)!important;
+  --p6-ui-active-bg:var(--p6-night-active)!important;
+  --p6-grupo-aberto-fundo:var(--p6-night-panel)!important;
+  --p6-bundle-blue-border:var(--p6-night-line)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo)
+ :is(.p6-grupo-card,details[data-topico-leito],.p6-prontuario-secao,[data-p6-subcard-tone]) {
+  --p6-card-fundo:var(--p6-night-panel)!important;
+  --p6-card-texto:var(--p6-night-ink)!important;
+  --p6-sub-fundo:var(--p6-night-raised)!important;
+  --p6-sub-texto:var(--p6-night-ink)!important;
+  --p6-sub-icon:var(--p6-night-muted)!important;
+ }
+ /* Apply only to interactive chrome, never to photos or paper previews. */
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-bundle,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog,.p6-ir-para)
+ :is(.p6-painel-cabecalho,.p6-resumo-card,.p6-opcoes-editor,.p6-medical-dialog-body,.p6-prescricao-abas,.p6-controles-periodo-contorno,.p6-section-body,.p6-vital-content,.p6-vital-content [class~="rounded-lg"][class~="border"],.p6-vital-content [class~="rounded-lg"][class~="border"] > div,.p6-hd-control,.p6-hd-control [class~="rounded-md"][class~="border"],.p6-controles-foto,details[data-topico-leito][open] > div,.p6-bundle-conteudo,.p6-bundle-seletor-conduta,.p6-bundle-atb-revisao,
+ [class~="bg-white"],[class*="bg-white/"],[class~="bg-slate-50"],[class*="bg-slate-50/"],[class~="bg-slate-100"],[class*="bg-slate-100/"],[class~="bg-gray-50"],[class*="bg-gray-50/"],[class~="bg-gray-100"],[class*="bg-gray-100/"],[class~="bg-blue-50"],[class*="bg-blue-50/"],[class~="bg-blue-100"],[class*="bg-blue-100/"],[class~="bg-sky-50"],[class*="bg-sky-50/"],[class~="bg-sky-100"],[class*="bg-sky-100/"],[class~="bg-indigo-50"],[class*="bg-indigo-50/"],[class~="bg-indigo-100"],[class*="bg-indigo-100/"]):not(.p6-bundle-resumo-papel,.p6-bundle-resumo-papel *,.p6-documento-livre-via,.p6-documento-livre-via *,[data-p6-papel], [data-p6-papel] *) {
+  background:var(--p6-night-panel)!important;color:var(--p6-night-ink)!important;
+ }
+ html.dark body :is(.p6-resumo-popup,.p6-texto-comparativo,.p6-evolucao-completa-resumo,.p6-medical-dialog,.p6-clinical-dialog) {
+  background:var(--p6-night-canvas)!important;color:var(--p6-night-ink)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-modal,.p6-ir-para)
+ :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"]),select,textarea,select option,select optgroup):not(.p6-bundle-resumo-papel *,.p6-documento-livre-via *,[data-p6-papel] *) {
+  background-color:var(--p6-night-input)!important;color:var(--p6-night-ink)!important;
+  -webkit-text-fill-color:currentColor!important;border-color:var(--p6-night-line)!important;
+  color-scheme:dark;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(input,textarea):not(.p6-bundle-resumo-papel *,.p6-documento-livre-via *,[data-p6-papel] *)::placeholder {
+  color:var(--p6-night-muted)!important;opacity:1!important;-webkit-text-fill-color:currentColor!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.text-foreground,[class*="text-black"],[class*="text-slate-"],[class*="text-gray-"],[class*="text-zinc-"],[class*="text-blue-"],[class*="text-sky-"],.p6-field-label,.p6-vital-title,.p6-sinal-resumo dt,.p6-vital-icon,.p6-vital-chevron,.p6-controles-foto-salva time,.p6-perfil-paciente-botao[aria-label^="Editar perfil"] span):not(.p6-bundle-resumo-papel *,.p6-documento-livre-via *,[data-p6-papel] *) {
+  color:var(--p6-night-ink)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.p6-vital-value,.p6-vital-value span:not(.p6-vital-min,.p6-vital-max),.p6-sinal-resumo dd,.p6-sinal-resumo dd span,.p6-previa-compacta > span) {
+  color:var(--p6-night-muted)!important;
+ }
+ html.dark body .p6-previa-compacta > span {
+  background-color:var(--p6-night-input)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.p6-vital-min,[aria-label="pressão mínima"],[aria-label="valor mínimo"],[data-p6-profilaxia-sinal="nao"]) {
+  color:#ffb1b1!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.p6-vital-max,[aria-label="pressão máxima"],[aria-label="valor máximo"],[data-p6-profilaxia-sinal="sim"]) {
+  color:#8ce4ad!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-bundle,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.p6-faixa-cartao,.p6-faixa-seta,.p6-grupo-cabecalho,.p6-subtopico-prontuario,.p6-vital-card > summary,.p6-grupo-subtopicos > details > summary,
+ .p6-dva-drug-button,.p6-sedo-drug-button,.p6-resumo-editar,.p6-controles-sem-alteracoes,.p6-controles-foto-adicionar,
+ .p6-barra-ferramentas-acoes > button,.p6-prescricao-abas > button,button[role="radio"],.p6-resumos-leitos > button) {
+  background:var(--p6-night-raised)!important;color:var(--p6-night-ink)!important;
+  border-color:var(--p6-night-line)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-bundle,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.p6-faixa-cartao[aria-expanded="true"],.p6-grupo-cabecalho[aria-expanded="true"],.p6-subtopico-prontuario[aria-expanded="true"],.p6-vital-card[open] > summary,.p6-grupo-subtopicos > details[open] > summary,
+ .p6-dva-drug-button[aria-expanded="true"],.p6-sedo-drug-button[aria-expanded="true"],.p6-barra-ferramentas-acoes > button[aria-expanded="true"],
+ .p6-prescricao-abas > button[aria-pressed="true"],button[role="radio"][aria-checked="true"],.p6-resumos-leitos > button[aria-pressed="true"]) {
+  background:var(--p6-night-active)!important;color:#fff!important;
+  border-color:var(--p6-night-focus)!important;box-shadow:inset 0 0 0 1px var(--p6-night-focus)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-controles-sem-alteracoes[aria-pressed="true"] {
+  background:#215738!important;color:#fff!important;border-color:#8ce4ad!important;
+ }
+ html.dark body :is(.p6-vital-card,.p6-faixa-cartao,.p6-grupo-cabecalho,.p6-subtopico-prontuario)
+ :is(.p6-vital-title,.p6-topic-label,.p6-subtopico-seta,.p6-vital-chevron,.p6-card-seta,.p6-prontuario-seta) {
+  color:inherit!important;
+ }
+ html.dark body :is(.p6-faixa-cartao[aria-expanded="true"],.p6-vital-card[open] > summary) .p6-vital-value,
+ html.dark body :is(.p6-faixa-cartao[aria-expanded="true"],.p6-vital-card[open] > summary) .p6-vital-value span:not(.p6-vital-min,.p6-vital-max) {
+  color:#f2f5fa!important;
+ }
+ html.dark body :is(.p6-vital-value,.p6-sinal-extremos) :is(.p6-vital-min,[aria-label="pressão mínima"],[aria-label="valor mínimo"]) {color:#ffd0d0!important}
+ html.dark body :is(.p6-vital-value,.p6-sinal-extremos) :is(.p6-vital-max,[aria-label="pressão máxima"],[aria-label="valor máximo"]) {color:#b7f4ce!important}
+ html.dark body .p6-resumo-popup .p6-sinal-resumo {border-color:var(--p6-night-line)!important}
+ html.dark body .p6-resumo-popup .p6-sinal-extremos .p6-sinal-min {color:#b7f4ce!important}
+ html.dark body .p6-resumo-popup .p6-sinal-extremos .p6-sinal-max {color:#ffd0d0!important}
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog) :focus-visible {
+  outline:2px solid var(--p6-night-focus)!important;outline-offset:2px!important;
+ }
+}
+
+@layer p6-modo-noturno {
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.text-muted-foreground,.p6-autosave-status,.p6-comparativo-autor):not(.p6-bundle-resumo-papel *,.p6-documento-livre-via *,[data-p6-papel] *) {
+  color:var(--p6-night-muted)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is(.p6-pending-star,.p6-alerta-vermelho,.p6-bundle-alerta,[class~="text-red-600"],[class~="text-red-700"],[class~="text-red-800"],[class~="text-rose-700"]) {
+  color:#ffd0d0!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is([class~="bg-red-50"],[class*="bg-red-50/"],[class~="bg-red-100"],[class~="bg-rose-50"]) {
+  background:#39242a!important;color:#ffd0d0!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is([class~="bg-amber-50"],[class*="bg-amber-50/"],[class~="bg-amber-100"],[class~="bg-yellow-50"]) {
+  background:#3a3020!important;color:#ffe6a3!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is([class~="text-amber-700"],[class~="text-amber-800"],[class~="text-amber-900"],[class~="text-yellow-800"]) {
+  color:#ffe6a3!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is([class~="bg-green-50"],[class*="bg-green-50/"],[class~="bg-emerald-50"],[class*="bg-emerald-50/"],[class~="bg-teal-50"],[class*="bg-teal-50/"]) {
+  background:#1d342c!important;color:#b7f4ce!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is([class~="text-green-700"],[class~="text-green-800"],[class~="text-emerald-700"],[class~="text-emerald-800"],[class~="text-teal-700"],[class~="text-teal-800"]) {
+  color:#b7f4ce!important;
+ }
+ html.dark body .p6-confirmacao-prescricao > section,
+ html.dark body .p6-confirmacao-prescricao button {
+  background:var(--p6-night-panel)!important;color:var(--p6-night-ink)!important;border-color:var(--p6-night-line)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ :is([data-p6-ui-action="danger"],.p6-prescricao-acao-item[aria-label^="Remover "]) {
+  background:#39242a!important;color:#ffd0d0!important;border-color:#ef919b!important;
+ }
+}
+
+@layer p6-modo-noturno {
+ html.dark body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-bundle,.p6-editor-card-painel,.p6-editor-card-resumo,.p6-medical-dialog,.p6-clinical-dialog)
+ .text-primary:not(.bg-primary,.p6-bundle-resumo-papel *,.p6-documento-livre-via *,[data-p6-papel] *) {
+  color:var(--p6-night-focus)!important;
+ }
+ /* Document previews are paper, not part of the dark application chrome. */
+ html.dark body :is(.p6-bundle-resumo-papel,.p6-documento-livre-via,[data-p6-papel]) {
+  color-scheme:light;
+  color:#172033!important;
+  background:#fff!important;
+ }
+ html.dark body :is(.p6-bundle-resumo-papel,.p6-documento-livre-via,[data-p6-papel]) :is(input,textarea,select,option) {
+  color-scheme:light;
+  color:#172033!important;
+  -webkit-text-fill-color:currentColor!important;
+  background:#fff!important;
+  border-color:#64748b!important;
+ }
+}

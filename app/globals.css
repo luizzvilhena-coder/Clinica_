@@ -1,4 +1,5 @@
-@layer p6-caixa-alta, p6-interface, p6-central-padrao;
+@layer p6-caixa-alta, p6-modo-noturno, p6-interface, p6-central-padrao;
+@import "./modo-noturno.css";
 @import './clinical-ui.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -3268,4 +3269,3 @@ html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clin
   }
 }
 
-html.dark {--p6-grupo-aberto-fundo:#142439}
