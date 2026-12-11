@@ -1,5 +1,6 @@
+import {manterAberturaAbaixoP6} from '@/lib/posicao-rolagem'
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
-import {opcoesFrequenciaCardiacaP6,opcoesPressaoArterialP6,TENDENCIAS_PRESSAO_HEMODINAMICA_P6} from '@/lib/classificacao-vitais-p6'
+import {opcoesFrequenciaCardiacaP6,opcoesPressaoArterialP6,rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
 import {RegistrosAntibioticosP6} from '../antibioticos-registros-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {nomeAntibioticoCardP6} from '@/lib/antibioticos-alias-p6'
@@ -133,7 +134,7 @@ function LinhaControlesInfusaoP6({label,valor,onChange}:{label:string;valor:Sele
 function AvaliacaoHemodinamicaP6({s,set}:Pick<SectionProps,'s'|'set'>){
  const feminino=s.sexo==='Feminino'
  const fc=opcoesFrequenciaCardiacaP6(feminino)
- const pa=[...opcoesPressaoArterialP6(feminino),...TENDENCIAS_PRESSAO_HEMODINAMICA_P6]
+ const pa=opcoesPressaoArterialP6(feminino),paAtual=rotuloPressaoArterialP6(s.paHemodinamicaP6)
  const manterOpcao=(opcoes:string[],valor:string|undefined)=>valor&&!opcoes.includes(valor)?[...opcoes,valor]:opcoes
  return <details className="p6-avaliacao-neurologica p6-avaliacao-hemodinamica min-w-0 rounded-md border border-blue-500/40 bg-card">
   <summary className="p6-neuro-titulo cursor-pointer text-sm font-bold">
@@ -144,7 +145,7 @@ function AvaliacaoHemodinamicaP6({s,set}:Pick<SectionProps,'s'|'set'>){
    <Field label="Tempo de enchimento capilar (segundos)"><TextInput aria-label="Tempo de enchimento capilar em segundos" value={s.tec} onChange={tec=>set({tec})}/></Field>
    <Field label="Lactato"><TextInput aria-label="Lactato da avaliação hemodinâmica" value={s.lactato} onChange={lactato=>set({lactato})}/></Field>
    <Field label="Frequência cardíaca atual"><SelectInput aria-label="Frequência cardíaca atual na avaliação hemodinâmica" value={s.fcHemodinamicaP6||''} onChange={fcHemodinamicaP6=>set({fcHemodinamicaP6})} options={manterOpcao(fc,s.fcHemodinamicaP6)} placeholder="Selecione..."/></Field>
-   <Field label="Pressão arterial atual"><SelectInput aria-label="Pressão arterial atual na avaliação hemodinâmica" value={s.paHemodinamicaP6||''} onChange={paHemodinamicaP6=>set({paHemodinamicaP6})} options={manterOpcao(pa,s.paHemodinamicaP6)} placeholder="Selecione..."/></Field>
+   <Field label="Pressão arterial atual"><SelectInput aria-label="Pressão arterial atual na avaliação hemodinâmica" value={paAtual} onChange={paHemodinamicaP6=>set({paHemodinamicaP6})} options={manterOpcao(pa,paAtual)} placeholder="Selecione..."/></Field>
   </div>
  </details>
 }
@@ -164,7 +165,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
   const finalizando = atbsFinalizando(s, hoje)
 
   return (
-    <Section index={1} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"Drogas vasoativas",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
+    <Section index={1} onClickCapture={['oxigenio','sedacao','dva','dispositivos'].includes(part)?manterAberturaAbaixoP6:undefined} title={{dieta:"Dieta e hidratação",hidratacao:"Hidratação",dva:"Drogas vasoativas",sedacao:"Sedação e avaliação neurológica",oxigenio:"Suporte de O2 e ventilatório",dispositivos:"Cateteres, dispositivos e cuidados especiais"}[part]}>
       {part==="dieta"&&etapaDieta!=="hidratacao"&&<details className="mb-2"><summary><UtensilsCrossed aria-hidden="true" className="p6-subtopico-icone"/>Dieta</summary><DietaHidratacao s={s} set={set} parte="dieta"/></details>}
       {part==="dieta"&&etapaDieta!=="dieta"&&<details><summary><Droplet aria-hidden="true" className="p6-subtopico-icone"/>Hidratação</summary><DietaHidratacao s={s} set={set} parte="hidratacao"/>
       <details className="rounded-md border border-border p-2 text-xs"><summary className="cursor-pointer font-semibold">Restrição hídrica e meta de balanço</summary><div className="mt-2 grid grid-cols-2 gap-2"><label className="flex items-center gap-2"><input type="checkbox" checked={!!s.restricaoHidrica} onChange={e=>set({restricaoHidrica:e.target.checked})}/>Restrição hídrica</label><Field label="Limite (mL/24h)"><TextInput type="number" value={s.limiteHidrico24h||''} onChange={limiteHidrico24h=>set({limiteHidrico24h})}/></Field><Field label="Ingesta aferida (mL/24h)"><TextInput type="number" value={s.ingestaHidrica24h||''} onChange={ingestaHidrica24h=>set({ingestaHidrica24h})}/></Field><Field label="Meta máxima de BH (mL)"><TextInput type="number" value={s.metaBalanco24h||''} onChange={metaBalanco24h=>set({metaBalanco24h})}/></Field></div></details></details>}
@@ -205,7 +206,7 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
                 {!pediatria&&<p className="text-[10px]">Faixa usual; ajustar conforme resposta clínica.</p>}
                 {pediatria&&<p className="text-[10px]">Faixas adultas não aplicadas à pediatria.</p>}
                 {d.k==='nipride'&&!pediatria&&<p className="text-[10px] font-semibold">Máxima: uso por até 10 minutos; monitorar pressão e toxicidade.</p>}
-                <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
+                <div className="flex flex-wrap justify-end gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
               </div>:null
             return {cartao,editor}
           })
@@ -324,10 +325,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
         {(s.o2Interface === 'MNR' || s.o2Interface === 'Cateter Nasal' || s.o2Interface === 'tqt' || pediatria && ['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)) && <Field label={s.o2Interface==='tqt'?'Fluxo pela cânula (L/min)':'Fluxo O₂ (L/min)'}><TextInput type="number" step="0.5" min={0} value={s.o2Litros ?? ''} onChange={(o2Litros)=>set({o2Litros})} placeholder="Fluxo ajustado" /></Field>}
         {pediatria&&['Cateter nasal de alto fluxo','Máscara de Venturi'].includes(s.o2Interface)&&<Field label="FiO₂ ajustada no dispositivo (%)"><TextInput type="number" min={21} max={100} step="1" value={s.o2FiO2??''} onChange={(o2FiO2)=>set({o2FiO2})} placeholder="Ex: 40" /></Field>}
         </div>
-      }{!s.o2Sim&&s.o2Interface!=='tqt'&&<label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={false} onChange={e=>{if(e.target.checked)update(atual=>({...atual,o2Interface:'tqt',vmAcoplado:false,viaAereaImplante:'',viaAereaTroca:''}))}}/> Traqueostomia</label>}{s.o2Interface==='tqt'&&<div className="mt-2 flex flex-wrap items-center gap-2"><Checkbox checked={!!s.vmAcoplado} onChange={vmAcoplado=>update(atual=>({...atual,vmAcoplado,o2Sim:vmAcoplado?true:atual.o2Sim}))}>Acoplado à ventilação mecânica</Checkbox><button type="button" className="rounded border border-red-500 px-2 py-1 text-xs font-semibold text-red-700" onClick={()=>{if(!window.confirm('Registrar retirada da traqueostomia? Confira o suporte de O₂ após a retirada.'))return;update(atual=>{if(atual.o2Interface!=='tqt')return atual;return {...atual,o2Interface:atual.o2Sim?'':'Cateter Nasal',vmAcoplado:false,viaAereaImplante:'',viaAereaTroca:'',o2Litros:'',o2FiO2:'',confirmacoes:{...atual.confirmacoes,o2:!atual.o2Sim},...(atual.p6Integracoes?{p6Integracoes:{...atual.p6Integracoes,dispositivos:atual.p6Integracoes.dispositivos?.map(d=>!d.retirado&&/^(?:TQT|TRAQUEOSTOMIA)$/i.test(d.nome.trim())?{...d,retirado:hoje}:d)}}:{})}})}}>Retirar traqueostomia</button></div>}</div>
+      }{s.o2Sim&&s.o2Interface==='tqt'&&<div className="mt-2 flex flex-wrap items-center gap-2"><Checkbox checked={!!s.vmAcoplado} onChange={vmAcoplado=>update(atual=>({...atual,vmAcoplado,o2Sim:vmAcoplado?true:atual.o2Sim}))}>Acoplado à ventilação mecânica</Checkbox><button type="button" className="rounded border border-red-500 px-2 py-1 text-xs font-semibold text-red-700" onClick={()=>{if(!window.confirm('Registrar retirada da traqueostomia? Confira o suporte de O₂ após a retirada.'))return;update(atual=>{if(atual.o2Interface!=='tqt')return atual;return {...atual,o2Interface:atual.o2Sim?'':'Cateter Nasal',vmAcoplado:false,viaAereaImplante:'',viaAereaTroca:'',o2Litros:'',o2FiO2:'',confirmacoes:{...atual.confirmacoes,o2:!atual.o2Sim},...(atual.p6Integracoes?{p6Integracoes:{...atual.p6Integracoes,dispositivos:atual.p6Integracoes.dispositivos?.map(d=>!d.retirado&&/^(?:TQT|TRAQUEOSTOMIA)$/i.test(d.nome.trim())?{...d,retirado:hoje}:d)}}:{})}})}}>Retirar traqueostomia</button></div>}</div>
       {(s.o2Sim && (s.o2Interface === 'iot' || s.o2Interface === 'tqt' && s.vmAcoplado)) && <details className="col-span-2 min-w-0 rounded-md border border-blue-600/40 bg-blue-500/10 p-3">
         <summary className="cursor-pointer text-base font-extrabold"><span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><AirVent className="size-5" aria-hidden="true"/>{s.o2Interface==='tqt'?'Traqueostomia · ventilação opcional':'Ventilação mecânica · parâmetros'}<span className="text-sm font-semibold text-muted-foreground">{(s.o2Interface==='iot'||s.vmAcoplado)&&[s.vmModo,...([['FiO₂',s.vmParametrosP6?.fio2,'%'],['PEEP',s.vmParametrosP6?.peep,'cmH₂O'],['FR',s.vmParametrosP6?.frequencia,'irpm'],['PS',s.vmParametrosP6?.pressaoSuporte,'cmH₂O'],['VC',s.vmParametrosP6?.volumeCorrente,'mL']] as const).filter(([,value])=>value?.trim()).map(([label,value,unit])=>`${label} ${value}${unit==='%'?'%':' '+unit}`)].filter(Boolean).join(' · ')}</span></span></summary>
-        <div className="mt-2">
+        <div className="p6-ventilacao-corpo mt-2">
 <div className="flex flex-col gap-3 border-t border-dashed border-border pt-3">
             <div className="p6-vm-datas"><Grid>
               <Field label="Data de implementação"><TextInput type="date" value={s.viaAereaImplante} onChange={(viaAereaImplante) => set({ viaAereaImplante })} /></Field>

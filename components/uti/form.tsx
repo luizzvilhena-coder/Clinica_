@@ -3,7 +3,7 @@ import { useCampoTextoFluido } from './campo-texto-fluido'
 import {buscarSugestoesP6,sugestaoExataP6} from '@/lib/busca-autocomplete-p6'
 
 import { Children, isValidElement } from 'react'
-import type { ReactNode } from 'react'
+import type { MouseEventHandler, ReactNode } from 'react'
 import { useId, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -282,9 +282,9 @@ export function Checkbox({
 }
 
 /** The numbered bed topic is the only accordion; keep its form always visible when expanded. */
-export function Section({ index: _index, title: _title, children }: { index: number; title: string; children: ReactNode }) {
+export function Section({ index: _index, title: _title, children, onClickCapture }: { index: number; title: string; children: ReactNode; onClickCapture?:MouseEventHandler<HTMLElement> }) {
   return (
-    <section data-p6-frame="none" className="p6-section-body w-full min-w-0 self-start">
+    <section data-p6-frame="none" className="p6-section-body w-full min-w-0 self-start" onClickCapture={onClickCapture}>
       <div className="flex min-w-0 flex-col gap-2 p-2 [&>*]:min-w-0">{children}</div>
     </section>
   )

@@ -73,7 +73,7 @@ export function PreparoMedicacao({droga,valor,onChange,sedacao=false}:{droga:str
   </div>
   {preparo&&<p className="text-[10px] text-muted-foreground">Ao alterar a medicação, o diluente completa o volume final informado. O preparo segue para a prescrição. Confira a compatibilidade do soro escolhido.</p>}
   {preparo&&calculada===null&&<p className="text-[10px] text-amber-700 dark:text-amber-300">Concentração não calculada: confira apresentação e volumes.</p>}
-  <div className={"flex flex-wrap items-center gap-2"+(sedacao?" justify-end":"")}>
+  <div className="flex flex-wrap items-center justify-end gap-2">
    {preparo&&<button type="button" className="rounded border px-2 py-1 text-[11px] font-semibold" onClick={manual}>Informar concentração manualmente</button>}
    {(Boolean(PREPAROS[droga])||droga==='noradrenalina')&&<button type="button" className="rounded border border-violet-500 bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-950 dark:bg-violet-950 dark:text-violet-100" onClick={aplicarPadrao}>{preparo?'Restaurar preparo padrão':'Usar preparo padrão'}</button>}
   </div>

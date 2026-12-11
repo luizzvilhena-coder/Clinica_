@@ -13,7 +13,13 @@ export function opcoesPressaoArterialP6(feminino:boolean){
   feminino?'Normotensa':'Normotenso',
   feminino?'Hipotensa':'Hipotenso',
   feminino?'Hipertensa':'Hipertenso',
-  'Picos hipotensivos','Picos hipertensivos','PA oscilante',
+  'Picos hipotensivos','Picos hipertensivos','Pressão oscilante',
+  ...TENDENCIAS_PRESSAO_HEMODINAMICA_P6,
  ]
 }
 export const TENDENCIAS_PRESSAO_HEMODINAMICA_P6=['Tendendo à hipertensão','Tendendo à hipotensão'] as const
+
+export function rotuloPressaoArterialP6(valor:string|undefined){
+ const texto=(valor||'').trim()
+ return /^(?:(?:PA|Pressão)\s+)?oscilante$/i.test(texto)?'Pressão oscilante':texto
+}

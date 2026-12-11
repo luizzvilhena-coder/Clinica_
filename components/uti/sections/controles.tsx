@@ -5,7 +5,7 @@ import {FuncoesEliminacoesP6} from '../funcoes-eliminacoes-p6'
 import {alterarEliminacoesP6,linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {atualizarDebitoDispositivoP6, atualizarPeriodoControlesP6, dispositivoComDebitoP6, medidaControleP6, rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
-import {opcoesFrequenciaCardiacaP6} from '@/lib/classificacao-vitais-p6'
+import {opcoesFrequenciaCardiacaP6,opcoesPressaoArterialP6,rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
 import {previaGlicemiaAtualP6} from '@/lib/revisao-glicemia-p6'
 import { useEffect, useId, type ReactNode } from 'react'
 import { HeartPulse, Gauge, Thermometer, Activity, Droplets, ChevronRight } from 'lucide-react'
@@ -104,10 +104,10 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
           </div>
         </ControleCard>
 
-        <ControleCard grupo={grupoVitais} titulo="Pressão arterial" icone={<Gauge size={18}/>} tom="azul" resumo={faixaPressao(vitaisNumericos.pasMin,vitaisNumericos.padMin,vitaisNumericos.pasMax,vitaisNumericos.padMax)||s.pa}>
+        <ControleCard grupo={grupoVitais} titulo="Pressão arterial" icone={<Gauge size={18}/>} tom="azul" resumo={faixaPressao(vitaisNumericos.pasMin,vitaisNumericos.padMin,vitaisNumericos.pasMax,vitaisNumericos.padMax)||rotuloPressaoArterialP6(s.pa)}>
           <div className="mt-2 space-y-2">
             <Field label="Classificação">
-              <SelectInput value={gendered(s.pa)} onChange={pa=>set({pa,paManual:true})} placeholder="Selecione..." options={['Normotenso','Hipotenso','Hipertenso','Picos hipotensivos','Picos hipertensivos','PA oscilante'].map(gendered)} />
+              <SelectInput value={gendered(rotuloPressaoArterialP6(s.pa))} onChange={pa=>set({pa,paManual:true})} placeholder="Selecione..." options={opcoesPressaoArterialP6(fem)} />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <TextInput type="number" value={vitaisNumericos.pasMin||''} onChange={pasMin=>set({pasMin} as any)} placeholder="PAS menor" aria-label="PAS menor" />

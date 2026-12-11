@@ -1,3 +1,4 @@
+import {rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6'
 import type {LeitoState} from '@/lib/uti'
 import {previaGlicemiaAtualP6,resumoIntegradoGlicemiaP6} from '@/lib/revisao-glicemia-p6'
 import {dispositivoComDebitoP6,medidaControleP6,rotuloDispositivoControleP6} from '@/lib/controles-dispositivos-p6'
@@ -13,7 +14,7 @@ export function SinaisVitaisResumo({s,pediatria=false,setor='UTI'}:{s:LeitoState
  const paMin=s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',paMax=s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:''
  const linhas=[
   {id:'fc',nome:'Frequência cardíaca',valor:texto(s.fc),min:minimo,max:maximo,unidade:'bpm'},
-  {id:'pa',nome:'Pressão arterial',valor:texto(s.pa),min:paMin,max:paMax,unidade:'mmHg'},
+  {id:'pa',nome:'Pressão arterial',valor:rotuloPressaoArterialP6(s.pa),min:paMin,max:paMax,unidade:'mmHg'},
   {id:'spo2',nome:'SpO₂',valor:texto(s.spo2Status),min:numero(s.spo2Min),max:numero(s.spo2Max),unidade:'%',atual:numero(s.spo2)},
   {id:'temp',nome:'Temperatura axilar',valor:texto(s.tempStatus).replace(/^Febre$/, 'Febril')||(s.febreSim?'Febril':s.hipotermiaSim?'Hipotermia':''),min:numero(v.tempMin),max:numero(v.tempMax),unidade:'°C',atual:numero(s.temp)},
   {id:'gc',nome:'Glicemia capilar',valor:pediatria?texto(s.glicemia):glic.status,min:'',max:'',unidade:'mg/dL',atual:afericoes.length?'':pediatria?numero(s.glicemiaValor):glic.valor===null?'':String(glic.valor)},

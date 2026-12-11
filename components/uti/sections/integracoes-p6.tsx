@@ -1,4 +1,5 @@
 'use client'
+import {normalizarNomeDispositivoP6} from '@/lib/nomes-dispositivos-p6'
 import { dispositivosLegadosBundle } from '@/lib/bundle-uti'
 import {dispositivoComDebitoP6,type DispositivoP6} from '@/lib/controles-dispositivos-p6'
 import { useId, useRef, useState } from 'react'
@@ -59,6 +60,13 @@ export function IconeDispositivo({nome}:{nome:string}){
 }
 function Campo({nome,valor,onChange,type='text'}:{nome:string;valor:string;onChange:(v:string)=>void;type?:string}){return <label className="p6-campo-data-limpar min-w-0"><span className={lbl}>{nome}</span><input className={inp} type={type} value={valor} onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(type==='text'&&e.key==='Enter'){e.preventDefault();onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}} onBlur={e=>{if(type==='text')onChange(e.currentTarget.value.toLocaleUpperCase('pt-BR'))}}/>{type==='date'&&<button type="button" className="p6-limpar-data mt-1 block w-full text-left text-[10px] text-primary" onClick={()=>onChange('')}>Limpar data</button>}</label>}
 function normalizarLado(valor:string){const v=valor.trim().toLocaleLowerCase('pt-BR');if(['e','esq','esquerdo','esquerda','left'].includes(v))return 'Esquerdo';if(['d','dir','direito','direita','right'].includes(v))return 'Direito';return valor}
+function legadosParaRevisao(s:SectionProps['s']){
+ const outros=dispositivosLegadosBundle(s)
+ const registrada=s.p6Integracoes?.dispositivos?.some(d=>normalizarNomeDispositivoP6(d.nome)==='TQT')
+ return !s.o2Sim&&s.o2Interface==='tqt'&&!registrada
+   ?[...outros,{nome:'TQT',data:s.viaAereaImplante,local:''}]
+   :outros
+}
 function Escolha({nome,valor,opcoes,onChange}:{nome:string;valor:string;opcoes:string[];onChange:(v:string)=>void}){return <label className="min-w-0"><span className={lbl}>{nome}</span><select className={inp} value={valor} onChange={e=>onChange(e.target.value)}><option value="">Selecionar</option>{opcoes.map(v=><option key={v} value={v}>{nome==='Conduta'?({Manter:'Mantenho o antibiótico',Suspender:'Suspendo o antibiótico',Trocar:'Defino troca',Descalonar:'Defino descalonamento',Escalonar:'Defino escalonamento'} as Record<string,string>)[v]||v:v}</option>)}</select></label>}
 export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalvamento,part='all',simples=false,atbDireto=false}:SectionProps & {part?:'all'|'dispositivos'|'diurese'|'choque'|'sedacao'|'atb';simples?:boolean;atbDireto?:boolean}){
  const CaixaAtb=atbDireto?'section':'details'
@@ -78,7 +86,13 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  const ativos=registros.filter(r=>!r.retirado)
  const dispositivosOrdenados=Object.keys(grupos).flatMap(categoria=>registros.filter(r=>categoriaDoRegistro(r.nome)===categoria))
  const emEdicao=dispositivosOrdenados.find(r=>r.id===expandido)
- const atualizar=(id:string,p:Partial<Registro>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:(prev.p6Integracoes?.dispositivos||[]).map(r=>r.id===id?{...r,...p}:r)}}))
+ const atualizar=(id:string,p:Partial<Registro>)=>update(prev=>{
+   const registros=prev.p6Integracoes?.dispositivos||[]
+   const registrarRetiradaTqt=p.retirado&&!prev.o2Sim&&prev.o2Interface==='tqt'
+     &&registros.some(r=>r.id===id&&normalizarNomeDispositivoP6(r.nome)==='TQT')
+     &&!registros.some(r=>r.id!==id&&!r.retirado&&normalizarNomeDispositivoP6(r.nome)==='TQT')
+   return {...prev,...(registrarRetiradaTqt?{o2Interface:'',vmAcoplado:false}:{}),p6Integracoes:{...prev.p6Integracoes,dispositivos:registros.map(r=>r.id===id?{...r,...p}:r)}}
+ })
  const inserir=()=>{
    if(!nome)return
    const id=crypto.randomUUID()
@@ -97,11 +111,11 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
  const [avisoTroca,setAvisoTroca]=useState('')
  return <div className="space-y-2 text-xs">
   {(part==='all'||part==='dispositivos')&&<div ref={dispositivosRef} data-p6-frame="none" className="p6-dispositivos-lista p-2"><div className="font-semibold">Cateteres, dispositivos e cuidados especiais · {ativos.length} ativos</div>
-  {dispositivosLegadosBundle(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{dispositivosLegadosBundle(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=dispositivosLegadosBundle(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
+  {legadosParaRevisao(s).length>0&&<div className="mt-2 space-y-1 rounded-md border bg-card p-2">{legadosParaRevisao(s).map(r=><p key={r.nome}>{[r.nome,r.local,r.data].filter(Boolean).join(' · ')}</p>)}<button type="button" className="rounded border px-2 py-1" onClick={()=>update(prev=>{const antigos=prev.p6Integracoes?.dispositivos||[];const novos=legadosParaRevisao(prev).map(r=>({...r,id:crypto.randomUUID(),debito:'',aspecto:'',revisao:'',justificativa:''}));return {...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:[...antigos,...novos]}}})}>Trazer registros antigos para revisão</button></div>}
   <div className="p6-dispositivos-adicao mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
  <Escolha nome="Categoria" valor={grupo} opcoes={Object.keys(grupos)} onChange={v=>{setGrupo(v);setNome('')}}/>
   <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupo==='Outros suportes'?[...grupos[grupo],...novosDispositivos]:grupos[grupo]||[]} onChange={setNome}/>
-  <button type="button" disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir}>+ Adicionar</button>
+  <button type="button" data-p6-abre-abaixo disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir}>+ Adicionar</button>
  </div>
   {dispositivosOrdenados.length>0&&<div className="mt-3"><FaixaCartoesP6 tipo="dispositivos" rotulo="Cateteres e dispositivos cadastrados" classeGrade="grid">
    {dispositivosOrdenados.map(r=><div key={r.id} className={`p6-dispositivo-item min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'ring-2 ring-primary/25':''}`}>

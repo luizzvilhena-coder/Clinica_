@@ -1,5 +1,6 @@
 'use client'
 
+import {manterAberturaAbaixoP6} from '@/lib/posicao-rolagem'
 import {SeletorCartoesP6} from './faixa-cartoes-p6'
 import {useEffect,useState,type CSSProperties,type ReactNode} from 'react'
 import {Wind,Brain,HeartPulse,GitFork} from 'lucide-react'
@@ -72,7 +73,7 @@ export function AvaliacaoBeiraLeito({s,update,numero,hoje,bundleAtivo=false,pedi
   if(s.svdSim)adicionar('SVD',s.svdImplante)
   if(s.o2Interface==='iot')adicionar('TOT',s.viaAereaImplante)
   if(s.o2Interface==='tqt')adicionar('TQT',s.viaAereaImplante)
-  return <div aria-label="Suportes intensivos" className="col-span-full mb-2 w-full min-w-0 p-1">
+  return <div onClickCapture={manterAberturaAbaixoP6} aria-label="Suportes intensivos" className="col-span-full mb-2 w-full min-w-0 p-1">
     <div className="grid w-full grid-cols-1 items-start gap-2">
       <SeletorCartoesP6 tipo="suportes" rotulo="Suportes intensivos"/>
       <CardSuporte id={2} numero={numero} onAbrir={onAbrir} titulo="Suporte de O₂ e ventilatório" icone={<Wind size={18}/>} 

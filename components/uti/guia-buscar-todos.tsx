@@ -1,4 +1,5 @@
 "use client";
+import {opcoesPressaoArterialP6,rotuloPressaoArterialP6} from '@/lib/classificacao-vitais-p6';
 import { previaAntibioticosAtuais, previaDieta, previaGasometria, previaProfilaxias, previasEspecialistas } from "@/lib/previas-clinicas";
 import { TITULO_ESPECIALISTAS_P6 } from '@/lib/especialidades-p6'
 import { setorTemPrescricaoP6, rotaSetor, rotuloLeitoP6 } from "@/lib/setores-p6";
@@ -240,14 +241,6 @@ const OPTIONS: Partial<
     "Bradicárdico",
     "Picos taquicárdicos",
     "Picos bradicárdicos",
-  ].map((value) => ({ value, label: value })),
-  pa: [
-    "Normotenso",
-    "Hipotenso",
-    "Hipertenso",
-    "Picos hipotensivos",
-    "Picos hipertensivos",
-    "Oscilante",
   ].map((value) => ({ value, label: value })),
   glicemia: [
     "Euglicêmico",
@@ -1034,8 +1027,9 @@ export function GuiaBuscarTodos({
       return <div key={String(f.chave)} className="col-span-2 border-2 border-primary/20 bg-muted/20 p-2"><p className="mb-1.5 text-xs font-bold uppercase text-primary">{f.label}</p><div className="grid gap-1.5">{automaticos.map((item, i) => <div key={`auto-${item.sourceText || i}`} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{i + 1}.</span><span className="min-w-0 flex-1 font-semibold uppercase">{item.texto}</span></div>)}{manuais.map((texto, i) => <div key={`manual-${i}`} className="flex min-w-0 items-center gap-2 border-2 border-primary/20 bg-background px-2 py-1.5 text-xs"><span className="w-5 shrink-0 text-right font-bold tabular-nums text-primary">{automaticos.length + i + 1}.</span><input data-guia-prescricao-manual={i} value={texto} aria-label={`Item manual de prescrição ${i + 1}`} placeholder="Digite a medicação" className="h-8 min-w-0 flex-1 border bg-background px-2 text-xs uppercase" onChange={e => gravar(n, 'prescManual', manuais.map((valor, j) => j === i ? e.target.value.toLocaleUpperCase('pt-BR') : valor))}/></div>)}</div><button type="button" className="mt-2 border-2 border-primary/30 px-2 py-1 text-xs font-bold text-primary" onClick={() => {const indice=manuais[manuais.length-1]?.trim()?manuais.length:manuais.length-1;if(indice===manuais.length)gravar(n, 'prescManual', [...manuais, '']);window.requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(`[data-guia-leito="${n}"] [data-guia-prescricao-manual="${indice}"]`)?.focus())}}>+ Adicionar item</button></div>;
     }
     if (f.tipo === "select") {
-      const opts = OPTIONS[f.chave] || [];
-      const value = typeof raw === "boolean" ? String(raw) : typeof raw === "string" ? raw : "";
+      const opts = f.chave==='pa'?opcoesPressaoArterialP6(s.sexo==='Feminino').map(value=>({value,label:value})):OPTIONS[f.chave] || [];
+      const rawValue = typeof raw === "boolean" ? String(raw) : typeof raw === "string" ? raw : "";
+      const value = f.chave==='pa'?rotuloPressaoArterialP6(rawValue).replace(/^(Normotens|Hipotens|Hipertens)[oa]$/i,(_,base)=>base+(s.sexo==='Feminino'?'a':'o')):rawValue;
       const booleanField = f.chave === 'o2Sim' || f.chave === 'sedoSim' || f.chave === 'dvaSim' || f.chave === 'dvaStop';
       return <SelectField key={String(f.chave)} label={f.label} value={value} options={opts} onChange={v => gravar(n, f.chave, booleanField ? v === 'true' : v)} />;
     }
