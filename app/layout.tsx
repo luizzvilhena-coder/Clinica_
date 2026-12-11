@@ -1,4 +1,3 @@
-import {RolagemCardsSuave} from '@/components/uti/rolagem-cards-suave'
 import {headers} from 'next/headers'
 import {lerAcesso,type ContextoProfissional} from '@/lib/acesso-assinado'
 import {IdentidadeProfissional} from '@/components/uti/identidade-profissional'
@@ -44,7 +43,6 @@ export default async function RootLayout({
     <html lang="pt-BR" className={`light ${inter.variable}`}>
       <body className="font-sans antialiased">
         <TextoMaiusculoAutomaticoP6 />
-        <RolagemCardsSuave/>
         <IdentidadeProfissional inicial={identidade}/>
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}

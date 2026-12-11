@@ -1,4 +1,5 @@
 'use client'
+import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
@@ -133,14 +134,15 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               setCulturaSelecionada(tipo);setColetaAtiva(id);setCulturaAberta(true);setAviso('Cultura adicionada. Preencha e salve o registro.');
             }}>+ Adicionar cultura</button>
           </div>
+          {(culturasEmUso.length>0||outrasEmUso.length>0)&&<FaixaCartoesP6 tipo="culturas" rotulo="Culturas registradas">
           {culturasEmUso.map(tipo=>{
             const grupo=s.culturas[tipo] as Cultura;
             const principalAtiva=grupo.on||Boolean(grupo.data||grupo.detalhe||grupo.solicitacao);
             const coletas=[...(principalAtiva?[{...grupo,id:'principal'}]:[]),...(grupo.coletas||[])];
-            return <div key={tipo} className="space-y-1.5 rounded-md border border-border bg-background p-2">
+            return <div key={tipo} className="p6-cultura-cartao space-y-1.5 rounded-md border border-border bg-background p-2">
               <strong className="text-sm">{tipo}</strong>
-              {coletas.map((c,i)=><div key={c.id} className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-xs">
-                <div className="min-w-0 flex-1 break-words"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}</b> · {c.pendente?'PENDENTE':<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
+              {coletas.map((c,i)=><div key={c.id} className="p6-cultura-registro flex items-center gap-2 rounded border bg-card p-2 text-xs">
+                <div className="flex-1"><b>{coletas.length>1?`Registro ${i+1} · `:''}{dataBR(c.data)}</b> · {c.pendente?'PENDENTE':<>{c.detalhe?.trim()||'Patógeno não informado'}{c.sensibilidade?.trim()?' · '+c.sensibilidade:''}</>}</div>
                 <button type="button" className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1" onClick={()=>{
                   if(!window.confirm('Excluir somente este registro de '+tipo+'?'))return;
                   update(st=>{const atual=st.culturas[tipo];if(!atual)return st;if(c.id==='principal')return {...st,culturas:{...st.culturas,[tipo]:{...atual,on:false,detalhe:'',data:'',sensibilidade:'',pendente:false}}};return {...st,culturas:{...st.culturas,[tipo]:{...atual,coletas:(atual.coletas||[]).filter(item=>item.id!==c.id)}}}});
@@ -151,6 +153,8 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               {(grupo.resultados||[]).map(item=><div key={item.id} className="rounded border bg-card p-2 text-xs"><b>Registro anterior</b> · {dataBR(item.coletaData||item.resultadoData)} · {item.detalhe||'Patógeno não informado'}{item.sensibilidade?' · '+item.sensibilidade:''}</div>)}
             </div>
           })}
+          {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="p6-cultura-cartao rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
+          </FaixaCartoesP6>}
           {culturaSelecionada&&culturaAberta&&(()=>{
             const tipo=culturaSelecionada;
             const grupo=s.culturas[tipo]||{on:false,detalhe:'',data:''};
@@ -174,7 +178,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
               }}>Salvar cultura</button></div>
             </div>
           })()}
-          {(s.outrasCulturas||[]).filter(item=>item.texto.trim()).map((item,j)=><div key={j} className="rounded-md border bg-background p-2 text-xs"><b>Outra cultura registrada</b> · {dataBR(item.data)} · {item.texto}</div>)}
         </div>
       </PainelCulturas>
       {parte!=='culturas'&&<>

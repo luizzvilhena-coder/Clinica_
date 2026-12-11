@@ -1444,7 +1444,7 @@ export function Painel({ setor }: { setor: string }) {
       setEvolucaoMobile(false);setPesquisaTopicoAberta(false);setPendenciasAberto(false);setResumoBundleLeito(numero)
       const secaoId=id==='bundle-atb'?'21':id==='bundle-hidratacao'?'hidratacao':id
       let tentativas=0
-      const abrirEditor=()=>{const secao=document.querySelector<HTMLElement>('[data-bundle-resumo-secao="'+secaoId+'"]');const botao=secao?.querySelector<HTMLButtonElement>('button.p6-bundle-titulo-fechar');if(botao){botao.click();secao?.scrollIntoView({block:'nearest'});return}if(++tentativas<20)window.setTimeout(abrirEditor,50)}
+      const abrirEditor=()=>{const secao=document.querySelector<HTMLElement>('[data-bundle-resumo-secao="'+secaoId+'"]');const botao=secao?.querySelector<HTMLButtonElement>('button.p6-bundle-titulo-fechar');if(botao){botao.click();if(!focarTitulo)secao?.scrollIntoView({block:'nearest'});return}if(++tentativas<20)window.setTimeout(abrirEditor,50)}
       window.requestAnimationFrame(abrirEditor)
       return
     }
@@ -1466,8 +1466,7 @@ export function Painel({ setor }: { setor: string }) {
       if(id==='18'&&subtopico){
         window.dispatchEvent(new CustomEvent('uti:abrir-prontuario-subtopico',{detail:{numero,aba:subtopico}}))
       }
-      // A barra esquerda deve abrir o cartão verdadeiro no centro E levar a
-      // visualização até ele (também quando estiver dentro de um grupo recolhido).
+      // A barra lateral abre sem deslocar a página. Só a busca navega até o resultado.
       pausarAcompanhamentoAte.current=Date.now()+1300
       window.requestAnimationFrame(()=>{
         window.setTimeout(()=>{
@@ -1476,10 +1475,15 @@ export function Painel({ setor }: { setor: string }) {
             const botaoFaixa=alvo.parentElement?.querySelector<HTMLElement>(`:scope > .p6-seletor-cartoes [aria-controls="${CSS.escape(alvo.id)}"]`)
             const titulo=botaoFaixa||alvo.querySelector<HTMLElement>(':scope > summary')
             titulo?.focus({preventScroll:true})
-            botaoFaixa?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+            const trilho=botaoFaixa?.closest<HTMLElement>('.p6-faixa-rolagem')
+            if(botaoFaixa&&trilho){
+              const card=botaoFaixa.getBoundingClientRect(),area=trilho.getBoundingClientRect()
+              const deslocamento=card.left<area.left?card.left-area.left:card.right>area.right?card.right-area.right:0
+              if(deslocamento)trilho.scrollLeft+=deslocamento/(area.width/trilho.offsetWidth||1)
+            }
           }
           else destino.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,button,[tabindex]:not([tabindex="-1"])')?.focus({preventScroll:true})
-          posicionarNoLeito(destino,false)
+          if(!focarTitulo)posicionarNoLeito(destino,false)
         },170)
       })
     },80)
@@ -1834,7 +1838,6 @@ setorTemPrescricaoP6(setor)&&<div className="p6-resumo-card rounded-md border bo
                 if(!titulo)return
                 titulo.click()
                 pausarAcompanhamentoAte.current=Date.now()+1300
-                window.setTimeout(()=>{if(titulo.isConnected)posicionarNoLeito(titulo,false)},180)
               }}/>
           </aside>}
 

@@ -76,3 +76,33 @@ html body .p6-faixa-seta {
   overflow-wrap:normal!important;word-break:normal!important;
  }
 }
+
+html body .p6-faixa-cartoes[data-tipo-faixa="culturas"] .p6-faixa-itens {
+ width:max-content!important;grid-auto-columns:1fr!important;
+}
+html body .p6-faixa-cartoes[data-tipo-faixa="culturas"] .p6-faixa-itens > .p6-cultura-cartao {
+ min-width:max-content;white-space:nowrap;overflow-wrap:normal;
+}
+html body .p6-faixa-cartoes[data-tipo-faixa="culturas"] .p6-cultura-registro {
+ flex-wrap:nowrap;white-space:nowrap;overflow-wrap:normal;
+}
+
+html body .p6-controles-foto-linha {
+ display:flex;justify-content:space-between;align-items:center;gap:.75rem;min-width:0;
+}
+html body .p6-controles-foto-salva {
+ display:flex;align-items:center;justify-content:flex-end;gap:.5rem;min-width:0;margin-inline-start:auto;
+}
+html body .p6-controles-foto-salva time {white-space:nowrap;}
+html body .p6-controles-periodo-linha {margin-block:1.5rem 1.75rem;}
+html body .p6-controles-periodo-contorno {border-color:var(--border);}
+@media (max-width:480px) {
+ html body .p6-controles-foto-linha {gap:.4rem;}
+ html body .p6-controles-foto-salva {gap:.3rem;}
+ html body .p6-controles-foto-linha > button,
+ html body .p6-controles-foto-salva > button {font-size:.75rem!important;padding-inline:.35rem!important;}
+}
+@layer p6-interface {
+ html body :is(.p6-clinical-ui,.p6-nextpep-shell,.p6-editor-card-painel) .p6-controles-periodo-linha label.p6-controles-periodo-contorno > select[aria-label] {border:0!important;}
+ html body .p6-controles-periodo-linha .p6-controles-periodo-contorno > select:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
+}

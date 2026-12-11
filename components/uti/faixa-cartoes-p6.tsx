@@ -3,7 +3,7 @@
 import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 import './faixa-cartoes-p6.css'
 
-type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas'
+type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas' | 'culturas'
 type Drag = {id:number; x:number; inicio:number; escala:number; ativo:boolean}
 
 export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;rotulo:string;children:ReactNode;classeGrade?:string}){
@@ -58,6 +58,16 @@ export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;
    onPointerCancel={()=>{gesto.current=null;suprimirClique.current=false}}
    onLostPointerCapture={()=>{gesto.current=null}}
    onClickCapture={evento=>{if(suprimirClique.current&&evento.detail!==0){suprimirClique.current=false;evento.preventDefault();evento.stopPropagation()}}}
+   onClick={evento=>{
+    const el=evento.currentTarget, alvo=evento.target as Element
+    if(alvo.closest('.p6-acao-excluir')||el.scrollWidth-el.clientWidth<=1)return
+    const cartao=alvo.closest('.p6-faixa-itens > *')
+    if(!cartao||cartao.parentElement!==itens.current)return
+    const area=el.getBoundingClientRect(),r=cartao.getBoundingClientRect()
+    const escala=area.width/(el.offsetWidth||1)||1
+    const destino=el.scrollLeft+(r.left+r.width/2-area.left-area.width/2)/escala
+    el.scrollTo({left:Math.max(0,Math.min(destino,el.scrollWidth-el.clientWidth)),behavior:estiloRolagem()})
+   }}
   ><div className={"p6-faixa-itens "+classeGrade} ref={itens}>{children}</div></div>
   {bordas.esquerda&&<button type="button" className="p6-faixa-seta p6-faixa-seta-esquerda" aria-label={rotulo+' anteriores'} aria-controls={id} onClick={()=>mover(-1)} data-p6-readonly-nav data-p6-ui-keep>‹</button>}
   {bordas.direita&&<button type="button" className="p6-faixa-seta p6-faixa-seta-direita" aria-label={rotulo+' seguintes'} aria-controls={id} onClick={()=>mover(1)} data-p6-readonly-nav data-p6-ui-keep>›</button>}
@@ -87,7 +97,7 @@ function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
  </details>
 }
 
-export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'>;rotulo:string}){
+export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'|'culturas'>;rotulo:string}){
  const raiz=useRef<HTMLDivElement>(null)
  const [cartoes,setCartoes]=useState<Cartao[]>([])
  const id=useId()

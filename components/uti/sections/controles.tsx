@@ -73,8 +73,8 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
   return (
     <Section index={2} title="Controles Clínicos"><FotosSinaisVitais s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} numero={numero} setor={setor} enfermariaLegada={enfermariaLegada}/><FotoClinica tipo="controles" s={s} set={set} update={update} hoje={hoje}/>
       {pediatria&&<div className="mt-2 rounded-lg border border-sky-300 bg-sky-50/60 p-3 text-xs dark:bg-sky-950/20"><strong>Referências pediátricas por idade {faixa?`· ${faixa.rotulo}`:''}</strong>{faixa?<div className="mt-2 grid gap-2 sm:grid-cols-2"><div>FC {faixa.fc.join('–')} bpm · mín.: {compararFaixa(vitaisNumericos.fcMin,faixa.fc)} · máx.: {compararFaixa(vitaisNumericos.fcMax,faixa.fc)}</div><div>PAS {faixa.pas.join('–')} mmHg · menor: {compararFaixa(vitaisNumericos.pasMin,faixa.pas)} · maior: {compararFaixa(vitaisNumericos.pasMax,faixa.pas)}</div></div>:<p>Informe data de nascimento ou idade na identificação.</p>}<p className="mt-2 text-[10px] text-muted-foreground">Faixas aceitáveis em crianças doentes (RCH), não diagnóstico automático. <a className="underline" href="https://www.rch.org.au/clinicalguide/guideline_index/Normal_Ranges_for_Physiological_Variables/" target="_blank" rel="noreferrer">Fonte</a></p></div>}
-      <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3">
-        <label className="flex min-h-12 min-w-0 items-center justify-between gap-2 rounded-md border bg-card px-2 py-2 text-sm font-semibold">
+      <div className="p6-controles-periodo-linha grid min-w-0 grid-cols-2 items-stretch gap-2">
+        <label className="p6-controles-periodo-contorno flex min-h-12 min-w-0 items-center justify-between gap-2 rounded-md border bg-card px-2 py-2 text-sm font-semibold">
           <span>Período dos controles</span>
           <select aria-label="Período dos controles" className="h-8 min-w-0 rounded border bg-card px-2 text-sm font-normal"
             value={s.p6Integracoes?.controlesHoras||'24'} onChange={e=>{
@@ -86,7 +86,7 @@ export function Controles({ s, set, update, confirmarSalvamento, hoje, numero, s
         </label>
         <button type="button" aria-pressed={controlesSemAlteracoesAtivo(s,hoje)}
           onClick={()=>update(atual=>alternarControlesSemAlteracoes(atual,hoje))}
-          className={'min-h-12 w-full rounded-md border px-2 py-2 text-center text-sm font-semibold '+(controlesSemAlteracoesAtivo(s,hoje)?'border-emerald-700 bg-emerald-600 text-white':'border-border bg-card text-primary')}>
+          className={'p6-controles-sem-alteracoes min-h-12 w-full rounded-md px-2 py-2 text-center text-sm font-semibold '+(controlesSemAlteracoesAtivo(s,hoje)?'bg-emerald-600 text-white':'bg-card text-primary')}>
           Sem alterações?
         </button>
       </div>

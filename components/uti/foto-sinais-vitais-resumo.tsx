@@ -8,7 +8,7 @@ import type {LeitoState} from '@/lib/uti'
 const dataBR=(data:string)=>/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-').reverse().join('/'):data
 
 /** Consulta as fotos já vinculadas ao paciente, sem alterar o prontuário. */
-export function FotoSinaisVitaisResumo({s,numero,setor='UTI',fotosAnexadas,avaliacaoId,titulo='Sinais vitais',urlsLocais,rotulo,tipoFoto,enfermariaLegada=false,persistente=false,autoAbrir,onFechar}:{persistente?:boolean;autoAbrir?:string;onFechar?:()=>void;s:LeitoState;numero:number;setor?:string;fotosAnexadas?:NonNullable<LeitoState['fotosSinaisVitais']>;avaliacaoId?:string;titulo?:string;urlsLocais?:Record<string,string>;rotulo?:string;tipoFoto?:'glicemia';enfermariaLegada?:boolean}){
+export function FotoSinaisVitaisResumo({s,numero,setor='UTI',fotosAnexadas,avaliacaoId,titulo='Sinais vitais',urlsLocais,rotulo,tipoFoto,enfermariaLegada=false,persistente=false,autoAbrir,onFechar,onExcluirFoto,excluindoFoto=false}:{onExcluirFoto?:(foto:NonNullable<LeitoState['fotosSinaisVitais']>[number])=>void;excluindoFoto?:boolean;persistente?:boolean;autoAbrir?:string;onFechar?:()=>void;s:LeitoState;numero:number;setor?:string;fotosAnexadas?:NonNullable<LeitoState['fotosSinaisVitais']>;avaliacaoId?:string;titulo?:string;urlsLocais?:Record<string,string>;rotulo?:string;tipoFoto?:'glicemia';enfermariaLegada?:boolean}){
  const [selecionada,setSelecionada]=useState<string|null>(null)
  const [rotacao,setRotacao]=useState(0)
  const [erro,setErro]=useState(false)
@@ -84,6 +84,7 @@ export function FotoSinaisVitaisResumo({s,numero,setor='UTI',fotosAnexadas,avali
      <button type="button" onClick={fechar} aria-label={"Fechar foto · "+titulo} className="inline-flex items-center justify-center rounded-md border p-1 text-xs font-bold"><X size={16} aria-hidden="true"/></button></div>
     </header>
     {fotos.length>1&&<label className="flex flex-wrap items-center gap-2 text-xs font-semibold">Fotos salvas<select aria-label={"Selecionar foto · "+titulo} value={aberta.id} onChange={event=>abrir(event.target.value)} className="min-h-9 rounded-md border bg-background px-2">{fotos.map((foto,i)=><option key={foto.id} value={foto.id}>{dataBR(foto.data)} · Foto {i+1}</option>)}</select></label>}
+    {onExcluirFoto&&<button type="button" className="self-end rounded border border-red-500/40 px-2 py-1 text-xs text-destructive" disabled={excluindoFoto} onClick={()=>onExcluirFoto(aberta)}>{excluindoFoto?'Excluindo...':'Excluir esta foto'}</button>}
     {erro?<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">Não foi possível abrir esta foto. Feche e tente novamente.</p>:<div ref={imagemRef} title="Use o scroll para ajustar o zoom e clique e arraste para mover a imagem." style={{touchAction:'none'}} onPointerDown={e=>{
      if(e.pointerType==='mouse'&&e.button!==0)return;e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);toques.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
      const pts=[...toques.current.values()];if(pts.length===2){const r=e.currentTarget.getBoundingClientRect();pinça.current={distancia:Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y),zoom,x:(pts[0].x+pts[1].x)/2-r.left,y:(pts[0].y+pts[1].y)/2-r.top,scrollX:e.currentTarget.scrollLeft,scrollY:e.currentTarget.scrollTop}}
