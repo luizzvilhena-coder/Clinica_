@@ -1,3 +1,4 @@
+import {CartaoRecolhivelResumoP6} from './cartao-recolhivel-resumo-p6'
 import {sincroniaAtualVm,textoSincroniaVm} from '@/lib/revisao-ventilatoria'
 import {textoStopInfusao} from '@/lib/stop-infusao'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
@@ -65,7 +66,7 @@ export function previaSuporteVentilatorio(s:LeitoState){
  return [via,'VM',s.vmModo,...atuais,s.vmSincronico||s.vmAssincronico?textoSincroniaVm(sincroniaAtualVm(s)):'',s.vmParams?.trim()].filter(Boolean).join(' · ')
 }
 
-export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false }: { s: LeitoState; compacto?: boolean;onEditar?:()=>void;somenteLeitura?:boolean }) {
+export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false,setor='UTI' }: { s: LeitoState; compacto?: boolean;onEditar?:()=>void;somenteLeitura?:boolean;setor?:string }) {
   const oxigenio=previaSuporteVentilatorio(s)
   const drogas=previasDvaComDose(s)
   const sedativos=previasSedoComDose(s)
@@ -93,14 +94,17 @@ export function ResumoSuportes({ s, compacto=false,onEditar,somenteLeitura=false
     ['Sedação e avaliação neurológica', neurologia],
     ['Cateteres e dispositivos', dispositivos.join(' · ')],
   ]
-  return <section aria-label="Suportes intensivos" className={compacto?'p6-resumo-card p6-suportes-intensivos rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4':'p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2'}>
-    <div className="p6-suportes-cabecalho">{compacto?<b className="block text-[10px] lg:text-sm uppercase text-primary">Suportes intensivos</b>:<h3 className="text-sm font-extrabold">Suportes intensivos</h3>}{onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar}>Editar</button>}</div>
+  const lista=
     <dl className="p6-suportes-lista">
       {itens.map(([rotulo, valor]) => <div key={rotulo} className="p6-suporte-item">
         <dt className="p6-suporte-rotulo text-sm font-extrabold leading-snug">{rotulo}</dt>
         <dd className="p6-suporte-dados break-words text-[12px] font-normal leading-snug">{valor || '—'}</dd>
       </div>)}
     </dl>
+  if(compacto)return <CartaoRecolhivelResumoP6 titulo="Suportes intensivos" setor={setor} onEditar={onEditar} somenteLeitura={somenteLeitura} classeCorpo="p6-suportes-intensivos">{lista}</CartaoRecolhivelResumoP6>
+  return <section aria-label="Suportes intensivos" className="p6-suportes-intensivos shrink-0 rounded-md border bg-background p-2">
+    <div className="p6-suportes-cabecalho"><h3 className="text-sm font-extrabold">Suportes intensivos</h3>{onEditar&&<button type="button" className="p6-resumo-editar" aria-label="Editar suportes intensivos no resumo" disabled={somenteLeitura} onClick={onEditar}>Editar</button>}</div>
+    {lista}
   </section>
 }
 

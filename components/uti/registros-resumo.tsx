@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useState} from 'react'
+import {CartaoRecolhivelResumoP6} from './cartao-recolhivel-resumo-p6'
 import type {LeitoState} from '@/lib/uti'
 import {registrosCulturasCompactosP6} from '@/lib/culturas-importacao'
 
@@ -14,15 +14,10 @@ export function registrosResumo(s:LeitoState,tipo:'culturas'|'especialistas'|'im
  return registrosCulturasCompactosP6(s).map(({titulo,texto})=>({titulo,texto}))
 }
 export function RegistrosResumo({s,tipo,titulo,onEditar,somenteLeitura,setor='UTI'}:{s:LeitoState;tipo:'culturas'|'especialistas'|'imagens';titulo:string;onEditar:()=>void;somenteLeitura:boolean;setor?:string;hoje?:string}){
- const [aberto,setAberto]=useState(false)
- useEffect(()=>{const recolher=(e:Event)=>{if((e as CustomEvent<{setor:string}>).detail?.setor===setor)setAberto(false)};window.addEventListener('uti:trocar-leito-resumo',recolher);return()=>window.removeEventListener('uti:trocar-leito-resumo',recolher)},[setor])
  const itens=registrosResumo(s,tipo)
- return <section data-p6-registro-ampliado={aberto?'true':undefined} className="p6-resumo-card min-w-0 rounded-md border border-border/70 bg-muted/20 p-2 lg:p-4" aria-label={titulo}>
-  <button type="button" className="p6-resumo-editar" disabled={somenteLeitura} aria-label={`Editar ${titulo.toLowerCase()} no resumo`} onClick={onEditar}>Editar</button>
-  <b className="text-[10px] uppercase text-primary lg:text-sm">{titulo}</b>
-  <div className={'mt-1 text-[10px] leading-snug lg:text-sm '+(aberto?'':'p6-registros-resumo-preview')}>
+ return <CartaoRecolhivelResumoP6 titulo={titulo} setor={setor} somenteLeitura={somenteLeitura} onEditar={onEditar}>
+  <div className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-snug lg:text-sm">
    {itens.length?itens.map((item,i)=><p key={i}><strong>{item.titulo}</strong>{item.texto&&<>{tipo==='culturas'?': ':' · '}{item.texto}</>}</p>):<p>Sem registros</p>}
   </div>
-  {itens.length>0&&<div className="p6-registros-resumo-acoes mt-1 clear-both flex justify-end"><button type="button" className="p6-registros-resumo-ampliar rounded border px-1" aria-expanded={aberto} onClick={()=>setAberto(v=>!v)}>{aberto?'Recolher':'Ampliar'}</button></div>}
- </section>
+ </CartaoRecolhivelResumoP6>
 }

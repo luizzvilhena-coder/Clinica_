@@ -104,7 +104,7 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
  const recente=ordenadas[0]
  return <section aria-label={"Fotos de "+titulo} className={compacto?"p6-fotos-compactas min-w-0":"p6-controles-foto min-w-0"}>
   <div className="p6-controles-foto-linha">
-   <button type="button" disabled={!cadastrado||enviando} aria-expanded={adicionando} onClick={()=>setAdicionando(v=>!v)} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-card px-2 py-1 text-sm font-bold text-primary disabled:opacity-50">
+   <button type="button" disabled={!cadastrado||enviando} aria-expanded={adicionando} onClick={()=>setAdicionando(v=>!v)} className="p6-controles-foto-adicionar inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-2 py-1 text-sm font-bold text-primary-foreground disabled:opacity-50">
     <Camera size={16} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}
    </button>
    {recente&&numero&&<div className="p6-controles-foto-salva">
