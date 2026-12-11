@@ -895,14 +895,14 @@
  /* The row is the only frame. Its color identifies the prescription group. */
  html body .p6-prescricao-conteudo {border:0!important;box-shadow:none!important;background:transparent!important;}
  html body .p6-prescricao-item {
-  --p6-rx-card:#fff;--p6-rx-contorno:#b5c8dc;
+  --p6-rx-card:#bbd9fa;--p6-rx-contorno:#79a6d1;
   border:1px solid var(--p6-rx-contorno)!important;background:var(--p6-rx-card)!important;
   color:var(--foreground)!important;box-shadow:none!important;
  }
- html body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#bbd9fa;--p6-rx-contorno:#79a6d1;}
+ html body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#fff;--p6-rx-contorno:#b5c8dc;}
  html body .p6-prescricao-item.p6-prescricao-item-cuidado {--p6-rx-card:#e5e7eb;--p6-rx-contorno:#a9b2c0;}
- html.dark body .p6-prescricao-item {--p6-rx-card:#111e30;--p6-rx-contorno:#4a637e;}
- html.dark body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#14345a;--p6-rx-contorno:#5588bc;}
+ html.dark body .p6-prescricao-item {--p6-rx-card:#14345a;--p6-rx-contorno:#5588bc;}
+ html.dark body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#111e30;--p6-rx-contorno:#4a637e;}
  html.dark body .p6-prescricao-item.p6-prescricao-item-cuidado {--p6-rx-card:#374151;--p6-rx-contorno:#64748b;}
  html body .p6-prescricao-item > :is(span.tabular-nums,.p6-prescricao-selecao-titulo),
  html body .p6-prescricao-item > .flex > span.tabular-nums,
