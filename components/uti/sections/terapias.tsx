@@ -141,7 +141,7 @@ function AvaliacaoHemodinamicaP6({s,set}:Pick<SectionProps,'s'|'set'>){
    <span className="p6-neuro-rotulo"><strong className="!font-extrabold">Avaliação hemodinâmica</strong></span>
    <span className="p6-neuro-canto"><ChevronDown className="p6-neuro-seta size-4 shrink-0" aria-hidden="true"/></span>
   </summary>
-  <div className="mt-2 flex flex-col gap-1.5">
+  <div className="p6-hemodinamica-fila mt-2" role="region" aria-label="Campos da avaliação hemodinâmica" tabIndex={0} data-p6-rolagem-horizontal data-p6-no-swipe>
    <Field label="Tempo de enchimento capilar (segundos)"><TextInput aria-label="Tempo de enchimento capilar em segundos" value={s.tec} onChange={tec=>set({tec})}/></Field>
    <Field label="Lactato"><TextInput aria-label="Lactato da avaliação hemodinâmica" value={s.lactato} onChange={lactato=>set({lactato})}/></Field>
    <Field label="Frequência cardíaca atual"><SelectInput aria-label="Frequência cardíaca atual na avaliação hemodinâmica" value={s.fcHemodinamicaP6||''} onChange={fcHemodinamicaP6=>set({fcHemodinamicaP6})} options={manterOpcao(fc,s.fcHemodinamicaP6)} placeholder="Selecione..."/></Field>

@@ -92,7 +92,8 @@ export function indiceAlvoTeclado(atual: number, total: number, sentido: 1 | -1,
 }
 
 export function setaDentroDoCampo(alvo: Element, _tecla: string) {
-  // Todo campo de digitação mantém as setas para navegar seu próprio conteúdo.
+  // Campos e regiões de rolagem explícita mantêm suas próprias setas.
+  if((_tecla==='ArrowLeft'||_tecla==='ArrowRight')&&alvo.closest('[data-p6-rolagem-horizontal]'))return true;
   return Boolean(alvo.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))
 }
 
