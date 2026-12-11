@@ -890,9 +890,6 @@ export function Painel({ setor }: { setor: string }) {
     const modoInicial=window.matchMedia('(min-width: 768px)').matches?'vertical':'navegacao'
     setModoLeitos(modoInicial)
     localStorage.setItem('uti-painel:modo-leitos-v2',modoInicial)
-    const savedTheme = localStorage.getItem('uti-painel:theme')
-    // Use light mode on first visit; respect an explicit dark choice afterwards.
-    const dark = savedTheme === 'dark'
     const agente = navigator.userAgent
     const ipad = /iPad/i.test(agente) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     const android = /Android/i.test(agente)
@@ -906,8 +903,6 @@ export function Painel({ setor }: { setor: string }) {
     }
     atualizarLayoutSubcards()
     larguraSubcards.addEventListener('change', atualizarLayoutSubcards)
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.classList.toggle('light', !dark)
     return () => { larguraSubcards.removeEventListener('change', atualizarLayoutSubcards); document.documentElement.removeAttribute('data-p6-subcards-amplos'); if(tablet) delete document.documentElement.dataset.p6Dispositivo;active=false;window.clearInterval(healthTimer);window.clearInterval(clockTimer);window.removeEventListener('focus',atualizarLocal);window.removeEventListener('pageshow',atualizarLocal);window.removeEventListener('storage',atualizarLocal);window.removeEventListener('focus',atualizarRelogio);document.removeEventListener('visibilitychange',atualizarRelogio);window.removeEventListener('uti:relogio-plantao',atualizarRelogio) }
   }, [])
 

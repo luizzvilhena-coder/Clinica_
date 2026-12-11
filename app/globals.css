@@ -2656,11 +2656,10 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
 }
 
 @layer p6-central-padrao {
- /* Main cards remain white when opened. Their content starts after a clear
-    white breathing space, without a second divider or pulsing inner line. */
+ /* Group interiors keep their theme surface when expanded. */
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
  .p6-grupo-card[data-expandido="true"] {
-  background: #fff !important;
+  background: var(--p6-grupo-aberto-fundo,#fff) !important;
  }
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
  .p6-grupo-card[data-expandido="true"] > .p6-grupo-cabecalho {
@@ -2671,7 +2670,7 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
  }
  :is(.p6-nextpep-shell .p6-topics-grid.p6-grupos-mobile,.p6-editor-card-painel)
  .p6-grupo-card[data-expandido="true"] > .p6-grupo-subtopicos {
-  background: #fff !important;
+  background: var(--p6-grupo-aberto-fundo,#fff) !important;
   border: 0 !important;
   box-shadow: none !important;
   padding-top: .8rem !important;
@@ -3268,3 +3267,5 @@ html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clin
     overflow-x: auto;
   }
 }
+
+html.dark {--p6-grupo-aberto-fundo:#142439}

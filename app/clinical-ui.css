@@ -27,6 +27,12 @@
   line-height: 1.45;
  }
 
+ html.dark .p6-clinical-ui {
+  --p6-ui-ink:#edf5ff;--p6-ui-muted:#b8c8dd;
+  --p6-ui-blue:#83beff;--p6-ui-line:#527aa6;--p6-ui-active-bg:#17508b;
+  --p6-ui-surface:#142439;--p6-ui-preview:#1c344e;
+ }
+
  /* Titles and their children form one continuous frame. All subtopics use
     the same 85% hierarchy, rather than inheriting one of the old themes. */
  .p6-clinical-ui:is(.p6-topics-grid,.p6-editor-card-painel)
@@ -155,8 +161,8 @@
   cursor: pointer;
  }
  .p6-clinical-ui [data-p6-ui-action] > svg { width: 1rem !important; height: 1rem !important; flex-shrink: 0; }
- .p6-clinical-ui [data-p6-ui-action="primary"] { background: var(--p6-ui-blue) !important; color: #fff !important; }
- .p6-clinical-ui :is([data-p6-ui-action="secondary"],[data-p6-ui-action="icon"]) { background: #fff !important; color: var(--p6-ui-ink) !important; }
+ .p6-clinical-ui [data-p6-ui-action="primary"] { background: var(--p6-ui-active-bg,var(--p6-ui-blue)) !important; color: #fff !important; }
+ .p6-clinical-ui :is([data-p6-ui-action="secondary"],[data-p6-ui-action="icon"]) { background: var(--p6-ui-surface) !important; color: var(--p6-ui-ink) !important; }
  .p6-clinical-ui [data-p6-ui-action="danger"] { background: #fff !important; color: #b91c1c !important; border-color: #dc2626 !important; }
  .p6-clinical-ui [data-p6-ui-icon="true"] { min-height: 1.9rem !important; min-width: 1.9rem; padding: .25rem !important; }
  .p6-clinical-ui [data-p6-ui-action]:hover:not(:disabled) { filter: brightness(.97); }
@@ -170,7 +176,7 @@
  .p6-clinical-ui :is(.p6-prescricao-acoes,.p6-prescricao-secundarias,.p6-acrescimos-documentos,.p6-laboratorio-acoes,.p6-condutas-acoes) { gap: var(--p6-ui-gap) !important; align-items: stretch !important; }
  .p6-clinical-ui .p6-prescricao-data { gap: .25rem !important; }
  .p6-clinical-ui .p6-prescricao-data input { height: var(--p6-ui-control) !important; }
- .p6-clinical-ui .p6-ultima-evolucao-prescricao { background: #fff !important; border: 1px solid var(--p6-ui-line) !important; }
+ .p6-clinical-ui .p6-ultima-evolucao-prescricao { background: var(--p6-ui-surface) !important; border: 1px solid var(--p6-ui-line) !important; }
  .p6-clinical-ui .p6-texto-evolucao-consulta { min-height: 12rem; font-style: normal !important; line-height: 1.5 !important; }
 
  /* Summaries and side rails follow the same palette without removing previews. */
@@ -204,7 +210,7 @@
   background: var(--p6-ui-surface) !important;
   color: var(--p6-ui-ink) !important;
  }
- .p6-clinical-ui .p6-clinical-dialog-title { padding: .5rem 0 !important; background: #fff !important; color: var(--p6-ui-ink) !important; }
+ .p6-clinical-ui .p6-clinical-dialog-title { padding: .5rem 0 !important; background: var(--p6-ui-surface) !important; color: var(--p6-ui-ink) !important; }
  .p6-clinical-ui .p6-clinical-dialog-title :is(strong,h3) { font-size: calc(var(--p6-ui-title) * var(--p6-fator-fonte,1)) !important; font-weight: 650 !important; }
  .p6-clinical-ui .p6-clinical-dialog-actions { gap: var(--p6-ui-gap) !important; }
 
@@ -712,14 +718,14 @@
  }
 
  /* Superfícies brancas somente nas áreas solicitadas; ações mantêm suas cores. */
- html body :is(.p6-resumo-popup,.p6-evolucao-completa-resumo,
+ html:not(.dark) body :is(.p6-resumo-popup,.p6-evolucao-completa-resumo,
  .p6-medical-dialog:is([data-opcao-medica="Prontuário médico"],[data-opcao-medica="Evolução médica"],[data-opcao-medica="Ferramentas médicas"])) {
   --background:#fff;--card:#fff;--foreground:#111827;--muted-foreground:#475569;
   --p6-ui-surface:#fff;--p6-ui-preview:#fff;
   --p6-sub-fundo:#fff;--p6-card-fundo:#fff;
   background:#fff!important;
  }
- html body :is(.p6-resumo-popup,.p6-evolucao-completa-resumo,
+ html:not(.dark) body :is(.p6-resumo-popup,.p6-evolucao-completa-resumo,
  .p6-medical-dialog:is([data-opcao-medica="Prontuário médico"],[data-opcao-medica="Evolução médica"],[data-opcao-medica="Ferramentas médicas"]))
  :is(.p6-resumo-card,.p6-painel-cabecalho,.p6-medical-dialog-body,.p6-opcoes-editor,
  .p6-prontuario-historico,.p6-prontuario-leitura,.p6-prontuario-registros>article,
@@ -1086,4 +1092,27 @@ html body .p6-bundle .p6-bundle-etapas-respiro > details + section[aria-label="R
   -webkit-text-fill-color:currentColor;
   opacity:1;
  }
+}
+
+/* Main cards on phones match the header-only desktop layout.
+   Separate summary panels, clinical alerts and vital values stay visible. */
+@media (max-width:1023px) {
+ @layer p6-interface {
+  html body .p6-topics-grid.p6-grupos-mobile
+  :is(summary,.p6-grupo-cabecalho,.p6-subtopico-prontuario)
+  [data-p6-previa-copiavel]:not(.p6-bundle *,.p6-vital-card *) {display:none!important}
+ }
+}
+
+@layer p6-interface {
+ /* The bright dark-theme primary accent is unsuitable behind white labels. */
+ html.dark body .p6-faixa-cartoes:is([data-tipo-faixa="hda"],[data-tipo-faixa="exames"],[data-tipo-faixa="suportes"],[data-tipo-faixa="vitais"],[data-tipo-faixa="plano"])
+  .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao[aria-expanded="true"],
+ html.dark body .p6-barra-ferramentas-leito .p6-barra-ferramentas-acoes > button[aria-expanded="true"],
+ html.dark body details[data-topico-leito][id$="-topico-1"][open] > summary,
+ html.dark body details[data-topico-leito][id$="-topico-1"] button:not(.p6-salvar-prontuario)[aria-pressed="true"] {
+  background:#17508b!important;border-color:#83beff!important;color:#fff!important;
+ }
+ html.dark body .p6-clinical-ui :is(details:not([data-p6-subcard-tone]),.p6-bundle details) > summary:not(.p6-faixa-cartao) :is(.p6-topic-label,.p6-subtopico-seta),
+ html.dark body .p6-clinical-ui :is(.p6-grupo-cabecalho,.p6-subtopico-prontuario) :is(.p6-topic-label,.p6-card-seta,.p6-prontuario-seta) {color:inherit!important;stroke:currentColor!important;}
 }

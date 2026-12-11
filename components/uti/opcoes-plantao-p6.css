@@ -52,3 +52,8 @@ html body .p6-header .p6-plantao-barra {
  .p6-plantao-identidade-botao,.p6-plantao-acao {gap:.25rem;padding-inline:.35rem;font-size:.72rem;}
  .p6-plantao-acoes {gap:.25rem;}
 }
+
+.p6-plantao-tema {min-width:2.375rem;padding-inline:.35rem}
+.p6-plantao-tema[aria-pressed="true"] {background:#224a74;color:#fff;border-color:#9dc8f5}
+.p6-plantao-tema:focus-visible {outline:2px solid #fff;outline-offset:2px}
+@media (max-width:639px) {.p6-plantao-tema{min-width:2rem}}

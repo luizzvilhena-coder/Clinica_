@@ -31,10 +31,9 @@ export function downloadTextPdf(filename:string,title:string,sections:{heading:s
 /** Real downloadable PDF: rasterized text preserves Unicode glyphs and accents. */
 export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]){
  const W=1191,H=842,margin=24,gap=10,cw=(W-48-40)/5
- // 50% maior que o laboratório anterior (9 px). Usado nas passagens
- // normal e editável, pois ambas chamam este mesmo gerador de PDF.
- const LAB_FONT_SIZE=13.5
- const LAB_LINE_HEIGHT=18
+ // Laboratório e títulos usam o mesmo tamanho, na passagem direta e editável.
+ const TITULO_BLOCO_FONTE=10
+ const LAB_FONT_SIZE=TITULO_BLOCO_FONTE
  const REGULAR_LINE_HEIGHT=12
  const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponível')
@@ -53,25 +52,17 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
   if(line)lines.push(line)
   return lines.length?lines:['—']
  }
- type L={t:string;b:boolean;lab?:boolean;accent?:boolean;underline?:string;grid?:'head1'|'head2'|'empty'}
+ type L={t:string;b:boolean;lab?:boolean;accent?:boolean;underline?:string}
  const prepared=beds.map(b=>({title:b.title.toLocaleUpperCase('pt-BR'),perfil:b.perfil,cols:b.columns.map(c=>{
   const lines:L[]=[]
   let inLab=false
   let inAccent=false
   let secao=''
   for(const e of c.entries){
+   if(/^sinais vitais(?: do leito)?$/i.test(e.label.trim())&&/^tabela manual$/i.test(e.text.trim()))continue
    if(e.label){secao=e.label.toLocaleLowerCase('pt-BR');inLab=secao==='laboratório';inAccent=secao==='prescrição'}
    if(e.label&&lines.length&&c.title.toLocaleUpperCase('pt-BR')!=='IDENTIFICAÇÃO')lines.push({t:'',b:false})
-   if(e.label)wrap(e.label.toUpperCase(),cw-14,true,10).forEach(t=>lines.push({t,b:true,accent:inAccent}))
-   if(secao==='sinais vitais'){
-    lines.push({t:'',b:false,grid:'head1'})
-    lines.push({t:'',b:false,grid:'empty'})
-    lines.push({t:'',b:false,grid:'empty'})
-    lines.push({t:'',b:false,grid:'head2'})
-    lines.push({t:'',b:false,grid:'empty'})
-    lines.push({t:'',b:false,grid:'empty'})
-    continue
-   }
+   if(e.label)wrap(e.label.toUpperCase(),cw-14,true,TITULO_BLOCO_FONTE).forEach(t=>lines.push({t,b:true,accent:inAccent}))
    const itemLines=wrap('- '+e.text.toLocaleUpperCase('pt-BR'),cw-(inLab?20:14),false,inLab?LAB_FONT_SIZE:11)
    const destacar=secao==='especialidades'||secao==='exames de imagem'
    const nome=destacar?e.text.toLocaleUpperCase('pt-BR').split(/\s+[—–-]\s+/)[0].trim():''
@@ -81,9 +72,7 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
  })}))
  const pages:{title:string;perfil?:{categoria:'instavel'|'observacao'|'estavel';numero?:number;rotulo:string};cols:{title:string;lines:L[]}[];top:number;height:number;lineScale:number}[][]=[]
  const headerH=24,blockHeader=43,bottom=18
- const alturaLinha=(l:L)=>l.lab?LAB_LINE_HEIGHT:REGULAR_LINE_HEIGHT
- // Laboratório agora tem sua própria altura de linha; caso contrário,
- // as letras e setas de 13,5 px se sobreporiam nas duas passagens.
+ const alturaLinha=(_l:L)=>REGULAR_LINE_HEIGHT
  const alturaConteudo=(bed:typeof prepared[number])=>Math.max(1,...bed.cols.map(col=>col.lines.reduce((s,l)=>s+alturaLinha(l),0)))
  let current:typeof pages[number]=[],used=headerH
  for(const bed of prepared){
@@ -148,35 +137,27 @@ export function downloadPlantaoColumnsPdf(filename:string,title:string,beds:{tit
    block.cols.forEach((col,i)=>{
     const x=margin+i*(cw+gap)
     ctx.fillStyle='#e6f0fb';ctx.fillRect(x,top+27,cw,16)
-    ctx.fillStyle='#12283e';ctx.font=font(true,10)
-    ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,10)[0],x+5,top+39)
+    ctx.fillStyle='#12283e';ctx.font=font(true,TITULO_BLOCO_FONTE)
+    ctx.fillText(wrap(col.title.toUpperCase(),cw-12,true,TITULO_BLOCO_FONTE)[0],x+5,top+39)
     let y=top+56
     for(const l of col.lines){
      const lineH=alturaLinha(l)*block.lineScale
-     if(l.grid){
-      const xx=x+3,ww=cw-6,cell=ww/4
-      const labels=l.grid==='head1'?['PA/PAM','FC','FR','SpO2']:l.grid==='head2'?['TAX','GC','DU','BH']:null
-      ctx.strokeStyle='#64748b';ctx.lineWidth=.55
-      for(let k=0;k<4;k++){
-       ctx.strokeRect(xx+k*cell,y-lineH+2,cell,lineH)
-       if(labels){ctx.fillStyle='#334155';ctx.font=font(true,8);ctx.fillText(labels[k],xx+k*cell+3,y-1)}
-      }
-     }else if(l.t){
+     if(l.t){
       if(l.accent){ctx.fillStyle='#eaf5f2';ctx.fillRect(x+1,y-11,cw-2,lineH+2)}
       ctx.fillStyle='#171717'
       if(l.lab&&!l.b){
-       // Setas do laboratório: mesmo aumento de tamanho e traço reforçado,
+       // Setas do laboratório: mesmo tamanho e traço reforçado,
        // sem alterar o texto clínico nem suas referências.
        let pos=x+5
        for(const fragmento of l.t.split(/([↑↓])/g).filter(Boolean)){
         const seta=fragmento==='↑'||fragmento==='↓'
-        ctx.font=font(seta,seta?LAB_FONT_SIZE:LAB_FONT_SIZE)
+        ctx.font=font(seta,LAB_FONT_SIZE)
         if(seta){ctx.strokeStyle='#171717';ctx.lineWidth=.7;ctx.strokeText(fragmento,pos,y)}
         ctx.fillText(fragmento,pos,y)
         pos+=ctx.measureText(fragmento).width
        }
       }else{
-       ctx.font=font(l.b,l.b?10:11)
+       ctx.font=font(l.b,l.b?TITULO_BLOCO_FONTE:11)
        ctx.fillText(l.t,x+5,y)
       }
       if(l.underline){

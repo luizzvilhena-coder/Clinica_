@@ -153,7 +153,7 @@ export default function PassagemEditavelPage(){
  },[sequencia,loading])
 
  const gerarPdf=(d:Doc)=>{
-   downloadPlantaoColumnsPdf(d.filename,d.title.toLocaleUpperCase('pt-BR'),ordenarPorLeito(d.beds).map(b=>({...b,title:b.title.toLocaleUpperCase('pt-BR'),columns:Array.from({length:5},(_,i)=>({title:['IDENTIFICAÇÃO','TERAPIAS','EXAMES','PENDÊNCIAS','CONDUTAS'][i],entries:b.columns.filter(c=>!/^(SINAIS VITAIS|PRESCRIÇÃO)$/i.test(c.title)).filter((_,j)=>j%5===i).flatMap(c=>c.entries.map((e,k)=>({label:/^SINAIS VITAIS(?: DO LEITO)?$/i.test(e.label.trim())?e.label:k===0?c.title.toLocaleUpperCase('pt-BR'):'',text:e.text.toLocaleUpperCase('pt-BR')})))}))})))
+   downloadPlantaoColumnsPdf(d.filename,d.title.toLocaleUpperCase('pt-BR'),ordenarPorLeito(d.beds).map(b=>({...b,title:b.title.toLocaleUpperCase('pt-BR'),columns:Array.from({length:5},(_,i)=>({title:['IDENTIFICAÇÃO','TERAPIAS','EXAMES','PENDÊNCIAS','CONDUTAS'][i],entries:b.columns.filter(c=>!/^(SINAIS VITAIS|PRESCRIÇÃO)$/i.test(c.title)).filter((_,j)=>j%5===i).flatMap(c=>c.entries.map((e,k)=>({label:e.label.trim().toLocaleUpperCase('pt-BR')||(k===0?c.title.toLocaleUpperCase('pt-BR'):''),text:e.text.toLocaleUpperCase('pt-BR')})))}))})))
  }
  const salvarExplicitamente=async()=>{
    const atual=documentoRef.current

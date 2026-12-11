@@ -1,7 +1,7 @@
 'use client'
 
 import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {Activity, ChevronDown} from 'lucide-react'
+import {Activity, ChevronDown, Moon, Sun} from 'lucide-react'
 import {CONFIG_PROFISSIONAL} from '@/lib/config-profissional'
 import {gravarLocalPlantao} from '@/lib/local-plantao'
 import {ControleZoom} from './controle-zoom'
@@ -12,6 +12,29 @@ type Props={
  somenteLeitura:boolean; opcoesAbertas:boolean; escala:number; padrao:number; setores:ReactNode
  onOpcoes:()=>void; onSair:()=>void; onEscala:(valor:number)=>void; onSetor:(setor:string)=>void
  onLocal:(hospital:string)=>void
+}
+
+const CHAVE_TEMA_PLANTAO='uti-painel:theme'
+function aplicarTemaPlantao(escuro:boolean){
+ const raiz=document.documentElement
+ raiz.classList.toggle('dark',escuro)
+ raiz.classList.toggle('light',!escuro)
+}
+function ModoNoturnoPlantaoP6(){
+ const [escuro,setEscuro]=useState(false)
+ useEffect(()=>{
+  const preferencia=()=>{let modo=false;try{modo=localStorage.getItem(CHAVE_TEMA_PLANTAO)==='dark'}catch{}aplicarTemaPlantao(modo);setEscuro(modo)}
+  const sincronizar=(e:StorageEvent)=>{if(e.key===CHAVE_TEMA_PLANTAO||e.key===null)preferencia()}
+  preferencia()
+  window.addEventListener('storage',sincronizar)
+  return()=>window.removeEventListener('storage',sincronizar)
+ },[])
+ return <button type="button" className="p6-plantao-acao p6-plantao-tema" aria-label="Modo noturno" aria-pressed={escuro} title={escuro?'Usar modo claro':'Usar modo noturno'} onClick={e=>{
+  e.stopPropagation()
+  const modo=!document.documentElement.classList.contains('dark')
+  aplicarTemaPlantao(modo);setEscuro(modo)
+  try{localStorage.setItem(CHAVE_TEMA_PLANTAO,modo?'dark':'light')}catch{}
+ }}>{escuro?<Sun aria-hidden="true" className="size-4"/>:<Moon aria-hidden="true" className="size-4"/>}</button>
 }
 
 export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,somenteLeitura,opcoesAbertas,escala,padrao,setores,onOpcoes,onSair,onEscala,onSetor,onLocal}:Props){
@@ -65,6 +88,7 @@ export function CabecalhoPlantaoP6({hospital,setor,profissional,data,turno,hora,
   </div>
   <div className="p6-plantao-acoes">
    <button type="button" className="p6-plantao-acao p6-plantao-botao-opcoes" aria-label={opcoesAbertas?'Fechar opções':'Abrir opções'} aria-expanded={opcoesAbertas} aria-controls="p6-opcoes-painel" onClick={()=>{setAberto(false);onOpcoes()}}><span className="p6-plantao-opcoes-longo">{opcoesAbertas?'Fechar opções':'Abrir opções'}</span><span className="p6-plantao-opcoes-curto" aria-hidden="true">{opcoesAbertas?'Fechar':'Opções'}</span></button>
+   <ModoNoturnoPlantaoP6/>
    <div className="p6-plantao-zoom p6-plantao-acao"><ControleZoom valor={escala} onChange={onEscala} padrao={padrao} rotulo="Zoom do aplicativo" compacto/></div>
    <button type="button" className="p6-plantao-acao p6-plantao-sair" onClick={onSair}>Sair</button>
   </div>
