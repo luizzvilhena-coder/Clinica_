@@ -35,7 +35,9 @@ export function DoseEspecificaPrescricao({medicamento,setor,apresentacao='',nome
  const quantidadeValida=(v:string)=>{const t=v.trim().replace(',','.');if(!/^(?:\d+(?:\.\d+)?|\d+\/[1-9]\d*)$/.test(t))return false;const [a,b]=t.split('/').map(Number);return (b===undefined?a:a/b)>0}
  const editar=(k:keyof ReferenciaDoseP6,v:string)=>{setDraft(d=>d?{...d,[k]:v}:d);setConfirmado(false)}
  return <div className="w-full space-y-1 text-[10px] normal-case">
-  <button type="button" className="rounded border border-sky-500 px-2 py-1 font-semibold text-primary" onClick={()=>setAberto(v=>!v)}>Conferir indicações {aberto?'▴':'▾'}</button>
+  <div className="flex w-full justify-end">
+   <button type="button" aria-expanded={aberto} className="rounded border border-sky-500 px-2 py-1 font-semibold text-primary" onClick={()=>setAberto(v=>!v)}>Conferir indicações {aberto?'▴':'▾'}</button>
+  </div>
   {aberto&&<div className="space-y-2 rounded border border-primary/30 bg-card p-2">
    {carregando?<p role="status">Consultando condutas específicas…</p>:erro?<p role="alert">{erro}</p>:opcoes.length===0?<p>Nenhuma indicação cadastrada para esta medicação.</p>:<>
     <div className="max-h-52 space-y-1 overflow-y-auto">{opcoes.map(({p,m},i)=><button key={p.id+'-'+i} type="button" className={'block w-full rounded border p-2 text-left '+(selecao?.p.id===p.id&&selecao.m===m?'border-primary bg-primary/10':'')} onClick={()=>escolher(p,m)}><b>{p.titulo}</b><span className="block">{m.nome} · {m.dose}</span><span className="block">{m.via} · {m.intervalo}</span><span className="block">Diluição: {m.diluicao||'Não informada'}</span></button>)}</div>
