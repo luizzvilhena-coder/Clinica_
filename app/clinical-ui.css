@@ -1052,10 +1052,15 @@ html body .p6-bundle .p6-bundle-acao-direita > label:has(input[type="checkbox"])
 html body .p6-bundle .p6-cam-turno > label { width:min(100%,13em); }
 html body .p6-bundle .p6-bundle-espaco-campos .p6-hidro-linha { gap:.375rem; }
 
-html body .p6-bundle .p6-bundle-etapas-respiro {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
+/* Add only vertical space; leave card size, columns and open/close unchanged. */
+html body .p6-bundle > .p6-grupo-subtopicos {row-gap:.75rem}
+html body .p6-bundle .p6-bundle-etapas-respiro {display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem;min-width:0}
+html body .p6-bundle .p6-bundle-etapas {row-gap:.75rem}
 html body .p6-bundle .p6-bundle-etapas-respiro>* {min-width:0}
 html body .p6-bundle .p6-bundle-etapas-respiro>details {margin-block:0!important}
 html body .p6-bundle .p6-bundle-seletor-conduta {margin-block-start:1rem!important;border:0!important;background:transparent!important;padding:0!important}
 html body .p6-bundle .p6-bundle-fila-tev>* {flex-basis:14em}
 html body .p6-bundle .p6-bundle-atb-culturas {margin-block-end:.5rem}
 html body .p6-bundle [data-p6-bundle-atb-item] {border:1px solid var(--border);border-radius:8px}
+/* The ventilation review starts a distinct assessment after the IMS guide. */
+html body .p6-bundle .p6-bundle-etapas-respiro > details + section[aria-label="Revisão de ventilação mecânica"] {margin-block-start:.375rem}

@@ -9,7 +9,7 @@ import type {LeitoState} from '@/lib/uti'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {numeroFisicoLeito,rotaSetor,rotuloLeitoP6} from '@/lib/setores-p6'
 import {CATALOGO_SOLICITACOES_P6} from '@/lib/catalogo-solicitacoes-p6'
-import {lerPadroesExamesP6,aplicarPadraoExamesP6,type PadraoExamesP6} from '@/lib/padroes-exames-p6'
+import {lerPadroesExamesP6,aplicarPadraoExamesP6,validarPadraoExamesP6,type PadraoExamesP6} from '@/lib/padroes-exames-p6'
 import {nomeExameExibicaoP6,criarSolicitacaoMedicaP6,chaveSolicitacaoMedicaP6,normalizarBuscaExameP6,unirCatalogoExamesP6,type ExameCatalogoP6,type SolicitacaoMedicaP6} from '@/lib/solicitacoes-medicas-p6'
 import {abrirPdfSolicitacaoP6} from '@/lib/pdf-solicitacoes-p6'
 type Props={opcaoInicial?:OpcaoLeitoP6;onFecharJanela?:()=>void;s:LeitoState;numero:number;setor:string;hoje:string;hospital:string;profissional:string;somenteLeitura?:boolean;update:(fn:(s:LeitoState)=>LeitoState)=>void;confirmarSalvamento:(confere:(s:LeitoState)=>boolean)=>Promise<boolean>;onClose:()=>void;documentos:ReactNode;evolucao?:ReactNode;prescricao?:ReactNode;ferramentas?:ReactNode;destino?:HTMLElement|null;painelVisivel?:boolean;ativa?:boolean}
@@ -31,7 +31,9 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
  useEffect(()=>{const escutar=(e:Event)=>{const d=(e as CustomEvent).detail;if(ativa&&d?.numero===numero&&d?.setor===setor&&OPCOES_LEITO_P6.some(o=>o.id===d.opcao)){if(d.documento)setDestinoDocumento(prev=>({id:d.documento,revisao:(prev?.revisao||0)+1}));if(typeof d.buscaExame==='string')setBusca(d.buscaExame);abrir(d.opcao)}};window.addEventListener('uti:abrir-opcao-medica',escutar);return()=>window.removeEventListener('uti:abrir-opcao-medica',escutar)},[ativa,numero,setor])
  useEffect(()=>{const fechar=()=>setJanela(null);window.addEventListener('uti:fechar-janelas-trabalho',fechar);return()=>window.removeEventListener('uti:fechar-janelas-trabalho',fechar)},[])
  const [data,setData]=useState(hoje),[local,setLocal]=useState(setor),[indicacao,setIndicacao]=useState(''),[manual,setManual]=useState(''),[ocupado,setOcupado]=useState(false),[aviso,setAviso]=useState('')
- const [padroes,setPadroes]=useState<PadraoExamesP6[]>([]),[padraoEscolhido,setPadraoEscolhido]=useState(''),[salvarPadraoAberto,setSalvarPadraoAberto]=useState(false),[nomePadrao,setNomePadrao]=useState(''),[salvandoPadrao,setSalvandoPadrao]=useState(false),[avisoPadrao,setAvisoPadrao]=useState('')
+ const [padroes,setPadroes]=useState<PadraoExamesP6[]>([]),[padraoEscolhido,setPadraoEscolhido]=useState(''),[origemPadrao,setOrigemPadrao]=useState<{tipo:'selecao'}|{tipo:'historico';id:string}|null>(null),[nomePadrao,setNomePadrao]=useState(''),[salvandoPadrao,setSalvandoPadrao]=useState(false),[avisoPadrao,setAvisoPadrao]=useState('')
+ const botaoPadrao=useRef<HTMLButtonElement>(null),campoPadrao=useRef<HTMLInputElement>(null),gravandoPadrao=useRef(false),versaoPadroes=useRef(0)
+ useEffect(()=>{if(janela==='solicitacoes'&&origemPadrao)campoPadrao.current?.focus({preventScroll:origemPadrao.tipo==='selecao'})},[janela,origemPadrao])
  const identidade=identidadeCondutas(numero,setor,s),refIdentidade=useRef(identidade),montado=useRef(true),impressao=useRef(false),rascunho=useRef<SolicitacaoMedicaP6|null>(null)
  refIdentidade.current=identidade
  useEffect(()=>{montado.current=true;return()=>{montado.current=false}},[])
@@ -43,22 +45,37 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
  },[janela,setor])
  useEffect(()=>{
   if(janela!=='solicitacoes')return
-  const abort=new AbortController()
-  void fetch('/api/padroes-exames',{signal:abort.signal,cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar os padrões.');return d}).then(d=>{if(!abort.signal.aborted)setPadroes(lerPadroesExamesP6(d.padroes))}).catch(e=>{if(!abort.signal.aborted)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível consultar os padrões.')})
+  const abort=new AbortController(),versao=versaoPadroes.current
+  void fetch('/api/padroes-exames',{signal:abort.signal,cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar os padrões.');return d}).then(d=>{if(!abort.signal.aborted&&versao===versaoPadroes.current)setPadroes(lerPadroesExamesP6(d.padroes))}).catch(e=>{if(!abort.signal.aborted&&versao===versaoPadroes.current)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível consultar os padrões.')})
   return()=>abort.abort()
  },[janela])
+ const abrirNomePadrao=(origem:NonNullable<typeof origemPadrao>,botao:HTMLButtonElement)=>{botaoPadrao.current=botao;setOrigemPadrao(origem);setNomePadrao('');setAvisoPadrao('');setAviso('')}
+ const nomeExistente=nomePadrao.trim()&&padroes.some(p=>normalizarBuscaExameP6(p.nome)===normalizarBuscaExameP6(nomePadrao))
+ const cancelarNomePadrao=()=>{if(gravandoPadrao.current)return;setOrigemPadrao(null);setNomePadrao('');setAvisoPadrao('');botaoPadrao.current?.focus({preventScroll:true})}
  const salvarPadrao=async()=>{
-  if(salvandoPadrao||!nomePadrao.trim()||!Object.keys(selecionados).length)return
-  setSalvandoPadrao(true);setAvisoPadrao('')
-  try{const r=await fetch('/api/padroes-exames',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({padrao:{nome:nomePadrao,exames:Object.values(selecionados)}})}),d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível salvar o padrão.');if(!montado.current)return;const salvos=lerPadroesExamesP6(d.padroes);setPadroes(salvos);setPadraoEscolhido(salvos.find(p=>normalizarBuscaExameP6(p.nome)===normalizarBuscaExameP6(nomePadrao))?.id||'');setSalvarPadraoAberto(false);setNomePadrao('');setAvisoPadrao('Padrão salvo na sua conta.')}catch(e){if(montado.current)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível salvar o padrão.')}finally{if(montado.current)setSalvandoPadrao(false)}
+  if(!origemPadrao||gravandoPadrao.current||ocupado||somenteLeitura)return
+  const exames=origemPadrao.tipo==='historico'?(s.solicitacoesMedicasP6||[]).find(r=>r.id===origemPadrao.id)?.exames:Object.values(selecionados)
+  const padrao=validarPadraoExamesP6({nome:nomePadrao,exames})
+  if(!padrao){setAvisoPadrao('Informe um nome e selecione exames válidos para o padrão.');return}
+  gravandoPadrao.current=true;versaoPadroes.current++;setSalvandoPadrao(true);setAvisoPadrao('')
+  try{
+   const r=await fetch('/api/padroes-exames',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({padrao})}),d=await r.json()
+   if(!r.ok)throw Error(d.error||'Não foi possível salvar o padrão.')
+   const salvos=lerPadroesExamesP6(d.padroes),salvo=salvos.find(p=>normalizarBuscaExameP6(p.nome)===normalizarBuscaExameP6(padrao.nome))
+   if(!salvo)throw Error('O padrão ainda não foi confirmado. Tente novamente.')
+   if(!montado.current)return
+   setPadroes(salvos);if(origemPadrao.tipo==='selecao')setPadraoEscolhido(salvo.id);setOrigemPadrao(null);setNomePadrao('');setAvisoPadrao('“'+salvo.nome+'” salvo na sua conta.')
+   requestAnimationFrame(()=>botaoPadrao.current?.focus({preventScroll:true}))
+  }catch(e){if(montado.current)setAvisoPadrao(e instanceof Error?e.message:'Não foi possível salvar o padrão.')}
+  finally{gravandoPadrao.current=false;if(montado.current)setSalvandoPadrao(false)}
  }
  const historico=s.solicitacoesMedicasP6||[],itens=Object.values(selecionados),termos=normalizarBuscaExameP6(busca).split(' ').filter(Boolean)
  const filtrados=catalogo.filter(e=>termos.every(t=>normalizarBuscaExameP6([e.nome,e.grupo,e.subgrupo,e.codigo].join(' ')).includes(t)))
  const grupos=[...new Set(filtrados.map(e=>e.grupo))]
  const escolher=(e:ExameCatalogoP6,marcado:boolean)=>{rascunho.current=null;setSelecionados(prev=>{const novo={...prev};if(marcado)novo[e.id]=e;else delete novo[e.id];return novo})}
- const imprimir=async(registro:SolicitacaoMedicaP6)=>{if(impressao.current)return;impressao.current=true;const aba=window.open('about:blank','_blank');if(aba)aba.opener=null;try{await abrirPdfSolicitacaoP6(registro,aba)}catch{if(montado.current)setAviso('Não foi possível abrir o PDF. A solicitação continua salva para reimpressão.')}finally{impressao.current=false}}
+ const imprimir=async(registro:SolicitacaoMedicaP6)=>{if(impressao.current)return;setAvisoPadrao('');impressao.current=true;const aba=window.open('about:blank','_blank');if(aba)aba.opener=null;try{await abrirPdfSolicitacaoP6(registro,aba)}catch{if(montado.current)setAviso('Não foi possível abrir o PDF. A solicitação continua salva para reimpressão.')}finally{impressao.current=false}}
  const gerar=async()=>{
-  if(ocupado||somenteLeitura||!itens.length)return
+  if(ocupado||origemPadrao||gravandoPadrao.current||somenteLeitura||!itens.length)return
   setOcupado(true);setAviso('Salvando solicitação…')
   const aba=window.open('about:blank','_blank');if(aba)aba.opener=null
   const paciente=identidade
@@ -74,6 +91,11 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
   }catch(e){aba?.close();if(montado.current)setAviso(e instanceof Error?e.message:'Não foi possível salvar a solicitação.')}
   finally{if(montado.current)setOcupado(false)}
  }
+ const formularioPadrao=<form className="p6-padrao-exames-nome" aria-label="Salvar seleção como padrão" onSubmit={e=>{e.preventDefault();void salvarPadrao()}}>
+     <label>Nome do padrão<input ref={campoPadrao} aria-label="Nome do padrão de exames" maxLength={80} placeholder="Ex.: Rotina UTI" value={nomePadrao} onChange={e=>setNomePadrao(e.target.value)} disabled={salvandoPadrao}/></label>
+     <button type="button" disabled={salvandoPadrao} onClick={cancelarNomePadrao}>Cancelar</button>
+     <button type="submit" disabled={salvandoPadrao||!nomePadrao.trim()||somenteLeitura}>{salvandoPadrao?'Salvando…':nomeExistente?'Atualizar padrão':'Salvar'}</button>
+    </form>
  const fechar=()=>{if(!ocupado&&!salvandoPadrao){setJanela(null);onFecharJanela?.()}}
  const lista=<div hidden={!painelVisivel} className="p6-opcoes-painel-persistente"><header className="p6-painel-cabecalho"><strong>Opções</strong><button type="button" aria-label="Recolher opções médicas" onClick={()=>{setJanela(null);onClose()}}>×</button></header><div className="p6-opcoes-medicas-lista">{OPCOES_LEITO_P6.map((o,i)=><button key={o.id} type="button" onClick={()=>abrir(o.id)}><span>{i+1}</span><div><strong>{o.titulo}</strong></div></button>)}</div></div>
  return <>
@@ -85,9 +107,7 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
    <div className="p6-medical-dialog-body"><div className="p6-solicitacoes-conteudo">
     <p className="p6-medical-paciente"><strong>{s.nomeCompleto||s.iniciais||'Paciente não identificado'}</strong><span>{setor} · Leito {rotuloLeitoP6(setor,numero)} · Prontuário {s.prontuario||'não informado'}</span></p>
     <section className="p6-padroes-exames" aria-label="Padrões de exames">
-     <div className="p6-padroes-exames-acoes"><label>Padrão salvo<select aria-label="Usar padrão de exames" value={padraoEscolhido} disabled={ocupado||salvandoPadrao} onChange={e=>{const id=e.target.value;setPadraoEscolhido(id);const p=padroes.find(p=>p.id===id);if(p){rascunho.current=null;setSelecionados(atuais=>aplicarPadraoExamesP6(atuais,p));setBusca('');setAvisoPadrao(p.nome+': exames selecionados para revisão.')}}}><option value="">Selecionar padrão…</option>{padroes.map(p=><option key={p.id} value={p.id}>{p.nome} · {p.exames.length} exames</option>)}</select></label><button type="button" disabled={!itens.length||ocupado||salvandoPadrao||somenteLeitura} onClick={()=>{setSalvarPadraoAberto(v=>!v);setAvisoPadrao('')}}>Salvar padrão</button></div>
-     {salvarPadraoAberto&&<div className="p6-padroes-exames-acoes"><label>Nome do padrão<input aria-label="Nome do padrão de exames" maxLength={80} placeholder="Ex.: Rotina UTI" value={nomePadrao} onChange={e=>setNomePadrao(e.target.value)} disabled={salvandoPadrao}/></label><button type="button" disabled={salvandoPadrao||!nomePadrao.trim()} onClick={()=>void salvarPadrao()}>{salvandoPadrao?'Salvando…':'Salvar seleção'}</button></div>}
-     {avisoPadrao&&<p role="status">{avisoPadrao}</p>}
+     <div className="p6-padroes-exames-acoes"><label>Padrão salvo<select aria-label="Usar padrão de exames" value={padraoEscolhido} disabled={ocupado||salvandoPadrao} onChange={e=>{const id=e.target.value;setPadraoEscolhido(id);const p=padroes.find(p=>p.id===id);if(p){rascunho.current=null;setSelecionados(atuais=>aplicarPadraoExamesP6(atuais,p));setBusca('');setAvisoPadrao(p.nome+': exames selecionados para revisão.')}}}><option value="">Selecionar padrão…</option>{padroes.map(p=><option key={p.id} value={p.id}>{p.nome} · {p.exames.length} exames</option>)}</select></label></div>
     </section>
     <div className="p6-solicitacao-campos"><label>Data<input type="date" value={data} disabled={ocupado} onChange={e=>{setData(e.target.value);rascunho.current=null}}/></label><label>Local de coleta / realização<input value={local} disabled={ocupado} onChange={e=>{setLocal(e.target.value);rascunho.current=null}}/></label></div>
     <label className="p6-solicitacao-indicacao">Indicação clínica / observações<textarea rows={2} value={indicacao} disabled={ocupado} onChange={e=>{setIndicacao(e.target.value);rascunho.current=null}}/></label>
@@ -99,9 +119,20 @@ export function OpcoesMedicasP6({opcaoInicial,onFecharJanela,s,numero,setor,hoje
      <div className="p6-exame-manual"><label>Outro exame<input value={manual} onChange={e=>setManual(e.target.value)} placeholder="Nome completo do exame"/></label><button type="button" disabled={!manual.trim()} onClick={()=>{const e={id:'manual-'+crypto.randomUUID(),nome:manual.trim(),grupo:'Outros exames',subgrupo:'Adicionados manualmente'};escolher(e,true);setManual('')}}>Adicionar</button></div>
     </fieldset>
     {itens.length>0&&<section className="p6-exames-selecionados"><h3>Selecionados ({itens.length})</h3>{itens.map(e=><div key={e.id}><div><strong>{nomeExameExibicaoP6(e.nome)}</strong><button type="button" disabled={ocupado} aria-label={'Remover '+e.nome+' da seleção'} onClick={()=>escolher(e,false)}>×</button></div><input aria-label={'Complemento de '+e.nome} disabled={ocupado} placeholder="Lado, contraste, material, amostras ou observações (opcional)" value={e.complemento||''} onChange={ev=>{const complemento=ev.target.value;rascunho.current=null;setSelecionados(prev=>({...prev,[e.id]:{...prev[e.id],complemento}}))}}/></div>)}</section>}
-    {historico.length>0&&<details className="p6-solicitacoes-historico"><summary>Solicitações salvas ({historico.length})</summary>{[...historico].reverse().map(r=><article key={r.id}><strong>{r.data.split('-').reverse().join('/')} · {r.exames.length} exame(s)</strong><small>{r.profissional}</small><ul>{r.exames.map(e=><li key={e.id}>{nomeExameExibicaoP6(e.nome)}</li>)}</ul><code>Chave da solicitação: {chaveSolicitacaoMedicaP6(r)}</code><button type="button" onClick={()=>void imprimir(r)}>Reimprimir</button></article>)}</details>}
+    {historico.length>0&&<details className="p6-solicitacoes-historico"><summary>Solicitações salvas ({historico.length})</summary>{[...historico].reverse().map(r=><article key={r.id}><strong>{r.data.split('-').reverse().join('/')} · {r.exames.length} exame(s)</strong><small>{r.profissional}</small><ul>{r.exames.map(e=><li key={e.id}>{nomeExameExibicaoP6(e.nome)}</li>)}</ul><code>Chave da solicitação: {chaveSolicitacaoMedicaP6(r)}</code><div className="p6-solicitacao-historico-acoes">
+     <button type="button" onClick={()=>void imprimir(r)}>Imprimir</button>
+     <button type="button" disabled={ocupado||salvandoPadrao||somenteLeitura||!r.exames.length} aria-expanded={origemPadrao?.tipo==='historico'&&origemPadrao.id===r.id} onClick={e=>{if(origemPadrao?.tipo==='historico'&&origemPadrao.id===r.id)cancelarNomePadrao();else abrirNomePadrao({tipo:'historico',id:r.id},e.currentTarget)}}>Salvar padrão</button>
+    </div>{origemPadrao?.tipo==='historico'&&origemPadrao.id===r.id&&formularioPadrao}</article>)}</details>}
    </div></div>
-   <footer className="p6-medical-dialog-footer"><span role="status">{aviso}</span><button type="button" disabled={ocupado} onClick={fechar}>Fechar</button><button type="button" className="p6-acao-primaria" disabled={ocupado||somenteLeitura||!itens.length||!data||!(s.nomeCompleto||s.iniciais)} onClick={()=>void gerar()}>{ocupado?'Salvando…':`Gerar solicitação (${itens.length})`}</button></footer>
+   <footer className="p6-medical-dialog-footer p6-solicitacoes-rodape">
+    {origemPadrao?.tipo==='selecao'&&formularioPadrao}
+    <span role="status">{avisoPadrao||aviso}</span>
+    <button type="button" disabled={ocupado||salvandoPadrao} onClick={fechar}>Fechar</button>
+    <div className="p6-solicitacoes-botoes">
+     <button type="button" aria-expanded={origemPadrao?.tipo==='selecao'} disabled={!itens.length||ocupado||salvandoPadrao||somenteLeitura} onClick={e=>{if(origemPadrao?.tipo==='selecao')cancelarNomePadrao();else abrirNomePadrao({tipo:'selecao'},e.currentTarget)}}>Salvar padrão</button>
+     <button type="button" className="p6-acao-primaria" disabled={ocupado||!!origemPadrao||salvandoPadrao||somenteLeitura||!itens.length||!data||!(s.nomeCompleto||s.iniciais)} onClick={()=>{setAvisoPadrao('');void gerar()}}>{ocupado?'Salvando…':`Gerar solicitação (${itens.length})`}</button>
+    </div>
+   </footer>
   </Janela>}
  </>
 }

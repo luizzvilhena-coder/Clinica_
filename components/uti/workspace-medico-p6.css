@@ -388,3 +388,13 @@ html[data-p6-dispositivo="tablet"] .p6-nextpep-shell .p6-navegacao-resumos[data-
   max-height:calc(24px / var(--p6-interface-escala,1))!important;
  }
 }
+
+/* Salvar padrão e gerar pedido permanecem juntos no rodapé de Solicitações. */
+html body .p6-solicitacoes-rodape .p6-solicitacoes-botoes{display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:8px;min-width:0;max-width:100%}
+html body .p6-medical-dialog .p6-solicitacoes-rodape .p6-acao-primaria{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+html body .p6-solicitacoes-rodape .p6-padrao-exames-nome{flex:0 0 100%;min-width:0;display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px}
+html body .p6-padrao-exames-nome>label{display:grid;gap:5px;flex:1 1 12em;min-width:0;font-size:inherit;font-weight:600}
+html body .p6-padrao-exames-nome input{width:100%;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--background);padding:8px}
+
+html body .p6-solicitacoes-historico article>.p6-solicitacao-historico-acoes{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;width:100%;min-width:0}
+html body .p6-solicitacoes-historico article>.p6-padrao-exames-nome{display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px;width:min(100%,34rem);align-self:flex-end;min-width:0}
