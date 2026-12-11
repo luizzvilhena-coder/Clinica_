@@ -1,3 +1,4 @@
+import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {opcoesFrequenciaCardiacaP6,opcoesPressaoArterialP6,TENDENCIAS_PRESSAO_HEMODINAMICA_P6} from '@/lib/classificacao-vitais-p6'
 import {RegistrosAntibioticosP6} from '../antibioticos-registros-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
@@ -16,7 +17,7 @@ import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { FotoClinica } from '../foto-clinica'
 import { IntegracoesP6 } from './integracoes-p6'
 import { VentiladorP6, GraficoVentilacaoP6 } from './ventilador-p6'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { ArrowRight, AirVent, RefreshCcw, UtensilsCrossed, Droplet, Pill, Bug, Clock, Skull, X, ChevronDown } from 'lucide-react'
 import {
@@ -149,6 +150,7 @@ function AvaliacaoHemodinamicaP6({s,set}:Pick<SectionProps,'s'|'set'>){
 }
 
 export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false, pediatria = false, bundleAtivo = false, etapaDieta }: SectionProps & {part?: 'dieta'|'hidratacao'|'dva'|'sedacao'|'oxigenio'|'dispositivos';espelho?:boolean;pediatria?:boolean;bundleAtivo?:boolean;etapaDieta?:'dieta'|'hidratacao'}) {
+  const infusoesId=useId()
   const [dvaSelecionada,setDvaSelecionada]=useState<string>('')
   const [dvaAberta,setDvaAberta]=useState<string>('')
   const [sedSelecionado,setSedSelecionado]=useState<string>('')
@@ -180,8 +182,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             <label className="min-w-0 flex-[1_1_145px] text-sm font-semibold">Selecionar DVA<select aria-label="Selecionar DVA" className="p6-dva-seletor mt-1 h-12 w-full min-w-0 rounded border bg-background px-2 text-sm" value={dvaSelecionada} onChange={e=>setDvaSelecionada(e.target.value)}><option value="">Selecionar...</option>{DVAS.map(d=><option key={d.k} value={d.k}>{d.n}</option>)}</select></label>
             <button type="button" disabled={!dvaSelecionada} className="p6-dva-adicionar h-12 shrink-0 rounded bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,dva:{...p.dva,[dvaSelecionada]:{...aplicarPadraoSeguro(dvaSelecionada,p.dva[dvaSelecionada]||{conc:'',vazao:''}),on:true}}}));setDvaAberta(dvaSelecionada);setDvaSelecionada('')}}>+ Adicionar</button>
         </div>}
-        {s.dvaSim&&<div data-p6-frame="none" className="rounded-md border border-border p-2 space-y-2">
-          <div className="p6-dva-drug-grid grid grid-cols-1 gap-1.5 [&>*]:min-w-0">{DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k])||dvaAberta===d.k).map(d=>{
+        {s.dvaSim&&(()=>{
+          const cartoes=DVAS.filter(d=>infusaoAtiva(s.dva?.[d.k])||dvaAberta===d.k).map(d=>{
             const inf=s.dva?.[d.k]??{conc:'',vazao:''}
             const setInf=(patch:Partial<typeof inf>)=>update(p=>({...p,dva:{...p.dva,[d.k]:{...(p.dva?.[d.k]??{conc:'',vazao:''}),on:true,...patch}}}))
             const dose=doseDva(d.k,inf.conc,inf.vazao,s.peso)
@@ -192,9 +194,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const vaso=d.k==='vasopressina'
             const preenchida=infusaoAtiva(inf)
             const aberta=dvaAberta===d.k
-            return <div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
-              <button type="button" className="p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{d.n}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+unidadeDoseDva(d.k):'Dose ainda não calculada'}</span></span></button>
-              {aberta&&<div className="mt-2 space-y-2">
+            const cartao=<div key={d.k} data-p6-dva-drug={d.k} data-p6-dva-active={preenchida?'true':'false'} className={(aberta?'p6-dva-drug-card--open ':'')+(preenchida?'p6-dva-drug-card--active ':'')+'p6-dva-drug-card min-w-0 rounded-lg border-2 border-red-300 bg-red-50 p-2.5 shadow-sm dark:border-red-800 dark:bg-red-950/40'}>
+              <button type="button" aria-expanded={aberta} aria-controls={aberta?infusoesId+'-dva-'+d.k:undefined} className="p6-faixa-cartao p6-dva-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-red-900 dark:text-red-100" onClick={()=>setDvaAberta(aberta?'':d.k)}><span aria-hidden="true" className="p6-dva-drug-icon flex size-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-base text-white">⚡</span><span className="min-w-0 flex-1">{d.n}<span className="mt-0.5 block text-xs font-semibold text-red-800/80 dark:text-red-200/80">{dose!==null?dose.toFixed(vaso?3:2)+' '+unidadeDoseDva(d.k):'Dose ainda não calculada'}</span></span></button>
+            </div>
+            const editor=aberta?<div id={infusoesId+'-dva-'+d.k} key={d.k} className="p6-infusao-editor mt-2 space-y-2 rounded-lg border border-red-300 bg-red-50 p-2.5 dark:border-red-800 dark:bg-red-950/40"><strong className="block text-sm">{d.n}</strong>
                 <PreparoMedicacao droga={d.k} valor={inf} onChange={setInf}/>
                 <FaixaVazao vazao={inf.vazao} onVazaoChange={vazao=>setInf({vazao})} conc={inf.conc} peso={s.peso} fator={60} porPeso={!['vasopressina','nitroglicerina'].includes(d.k)} minimo={minDva} maximo={maxDva}/><Result>Dose: {dose===null?'—':dose.toFixed(vaso?3:2)} {unidadeDoseDva(d.k)}</Result>
                 {faixaDvaValida&&dose!==null&&Number.isFinite(minDva)&&dose<minDva!-1e-9&&<Alert tone="info">Dose abaixo da faixa publicada. Avaliar resposta clínica.</Alert>}
@@ -203,10 +206,14 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
                 {pediatria&&<p className="text-[10px]">Faixas adultas não aplicadas à pediatria.</p>}
                 {d.k==='nipride'&&!pediatria&&<p className="text-[10px] font-semibold">Máxima: uso por até 10 minutos; monitorar pressão e toxicidade.</p>}
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setDvaAberta('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setInf({on:false,conc:'',vazao:'',textoImportado:''});setDvaAberta('')}}>Remover</button></div>
-              </div>}
-            </div>
-          })}</div>
-        </div>}
+              </div>:null
+            return {cartao,editor}
+          })
+          return cartoes.length>0&&<div data-p6-frame="none" className="rounded-md border border-border p-2 space-y-2">
+            <FaixaCartoesP6 tipo="infusoes" rotulo="Drogas vasoativas cadastradas" classeGrade="p6-dva-drug-grid">{cartoes.map(c=>c.cartao)}</FaixaCartoesP6>
+            {cartoes.map(c=>c.editor)}
+          </div>
+        })()}
         </div>
         <AvaliacaoHemodinamicaP6 s={s} set={set}/>
         </div>
@@ -219,13 +226,8 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
           <div className="p6-sedo-avaliacao-principal min-w-0 space-y-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2">
             <LinhaControlesInfusaoP6 label="Sedação e analgesia" valor={tipoSelecaoInfusaoP6(s,'sedo')} onChange={valor=>{update(st=>selecionarInfusaoP6(st,'sedo',valor,hoje,new Date().toTimeString().slice(0,5)));if(valor==='stop')setSedAberto('')}}/>
             {s.sedoStop&&<div className="p6-stop-data-hora grid grid-cols-2 gap-2"><Field label="Data do STOP"><TextInput type="date" value={s.sedoStopData??''} onChange={sedoStopData=>set({sedoStopData})}/></Field><Field label="Hora do STOP"><input aria-label="Hora do STOP" type="time" value={s.sedoStopHora??''} onChange={e=>set({sedoStopHora:e.target.value})} className="w-full rounded border bg-background p-2 text-xs"/></Field></div>}
-        {s.sedoSim&&<div data-p6-frame="none" className="p6-sedacao-medicacoes space-y-3 pt-3">
-          <strong className="text-xs">Selecionar, preencher e confirmar</strong>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <select aria-label="Selecionar sedativo" className="p6-sedo-seletor min-h-14 min-w-0 rounded border bg-background p-2 text-sm" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
-            <button type="button" disabled={!sedSelecionado} className="p6-sedo-adicionar min-h-14 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado);setSedSelecionado('')}}>+ Adicionar</button>
-          </div>
-          <div className="p6-sedo-drug-grid grid grid-cols-1 gap-1.5 [&>*]:min-w-0">{SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
+        {s.sedoSim&&(()=>{
+          const cartoes=SEDATIVOS.filter(f=>s.sedo?.[f.k]?.on||sedAberto===f.k).map(f=>{
             const sed=s.sedo[f.k]
             const setSed=(patch:Partial<typeof sed>)=>update(p=>({...p,sedo:{...p.sedo,[f.k]:{...p.sedo[f.k],...patch}}}))
             const unidadeMg=['midazolam','propofol','ketamina','morfina'].includes(f.k)
@@ -240,9 +242,10 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
             const minimo=pediatria?undefined:cfg?.min
             const maximo=pediatria?undefined:cfg?.max
             const faixaValida=!(Number.isFinite(minimo)&&Number.isFinite(maximo)&&minimo!>maximo!)
-            return <div key={f.k} className="min-w-0 rounded-lg border-2 border-blue-300 bg-card p-2.5 shadow-sm dark:border-blue-800">
-              <button type="button" className="p6-sedo-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
-              {sedAberto===f.k&&<div className="mt-2 space-y-2">
+            const cartao=<div key={f.k} className="min-w-0 rounded-lg border-2 border-blue-300 bg-card p-2.5 shadow-sm dark:border-blue-800">
+              <button type="button" aria-expanded={sedAberto===f.k} aria-controls={sedAberto===f.k?infusoesId+'-sedo-'+f.k:undefined} className="p6-faixa-cartao p6-sedo-drug-button flex w-full items-center gap-2 text-left text-sm font-bold text-violet-950 dark:text-violet-100" onClick={()=>setSedAberto(sedAberto===f.k?'':f.k)}><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-violet-600 text-base text-white">✚</span><span className="min-w-0 flex-1">{(!sed.conc||!sed.vazao)&&<span className="mr-1 text-red-600 dark:text-red-400" title="Concentração ou vazão pendente">*</span>}{f.n}<span className="mt-0.5 block text-xs font-semibold text-violet-800/80 dark:text-violet-200/80">{sed.vazao||'—'} mL/h</span></span></button>
+            </div>
+            const editor=sedAberto===f.k?<div id={infusoesId+'-sedo-'+f.k} key={f.k} className="p6-infusao-editor mt-2 space-y-2 rounded-lg border border-blue-300 bg-card p-2.5 dark:border-blue-800"><strong className="block text-sm">{f.n}</strong>
                 <PreparoMedicacao droga={f.k} valor={sed} onChange={setSed}/>
                 <FaixaVazao vazao={sed.vazao} onVazaoChange={vazao=>setSed({vazao})} conc={sed.conc||''} peso={s.peso} fator={cfg?.factor??1} porPeso={cfg?.peso??true} minimo={minimo} maximo={maximo}/>
                 {cfg&&actual!==null&&<Result>Dose: {actual.toFixed(3)} {cfg.unit}</Result>}
@@ -250,10 +253,19 @@ export function Terapias({ s, set, update, hoje, part = 'dieta', espelho = false
                 {cfg&&faixaValida&&actual!==null&&Number.isFinite(minimo)&&actual<minimo!-1e-9&&<Alert tone="info">Vazão abaixo da faixa publicada. Avaliar resposta clínica; não implica aumento automático.</Alert>}
                 {pediatria&&<p className="text-[10px]">Faixas adultas não aplicadas à pediatria.</p>}
                 <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground" onClick={()=>setSedAberto('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-xs text-destructive" onClick={()=>{setSed({on:false});setSedAberto('')}}>Remover</button></div>
-              </div>}
-            </div>
-          })}</div>
-        </div>}
+              </div>:null
+            return {cartao,editor}
+          })
+          return <div data-p6-frame="none" className="p6-sedacao-medicacoes space-y-3 pt-3">
+          <strong className="text-xs">Selecionar, preencher e confirmar</strong>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <select aria-label="Selecionar sedativo" className="p6-sedo-seletor min-h-14 min-w-0 rounded border bg-background p-2 text-sm" value={sedSelecionado} onChange={e=>setSedSelecionado(e.target.value)}><option value="">Selecionar...</option>{SEDATIVOS.map(f=><option key={f.k} value={f.k}>{f.n}</option>)}</select>
+            <button type="button" disabled={!sedSelecionado} className="p6-sedo-adicionar min-h-14 rounded bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>{update(p=>({...p,sedo:{...p.sedo,[sedSelecionado]:{...aplicarPadraoSeguro(sedSelecionado,p.sedo[sedSelecionado]||{on:false,vazao:''}),on:true}}}));setSedAberto(sedSelecionado);setSedSelecionado('')}}>+ Adicionar</button>
+          </div>
+            {cartoes.length>0&&<FaixaCartoesP6 tipo="infusoes" rotulo="Sedativos e analgésicos cadastrados" classeGrade="p6-sedo-drug-grid">{cartoes.map(c=>c.cartao)}</FaixaCartoesP6>}
+            {cartoes.map(c=>c.editor)}
+          </div>
+        })()}
           </div>
       <details className="p6-avaliacao-neurologica min-w-0 rounded-md border border-blue-500/40 bg-card">
         <summary className="p6-neuro-titulo cursor-pointer text-sm font-bold">

@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import {camposPrincipaisVmP6} from '@/lib/campos-principais-vm-p6'
-import { Activity, Clock, RotateCcw, Save } from 'lucide-react'
+import { Activity, Clock, Plus, RotateCcw, Save } from 'lucide-react'
 import {CAMPOS_PARAMETROS_VM,PARAMETROS_VM_VAZIOS,sincroniaAtualVm,textoSincroniaVm} from '@/lib/revisao-ventilatoria'
 import { MODOS_VM_P6 } from '@/lib/uti'
 import type { SectionProps } from '../types'
+import './ventilador-p6-desktop.css'
 
 type Params = NonNullable<SectionProps['s']['vmParametrosP6']>
 type ParamKey = keyof Params
@@ -62,9 +63,23 @@ export function GraficoVentilacaoP6({historico}:{historico:Snapshot[]}) {
 export function VentiladorP6({s,set,update,hoje}:SectionProps) {
   const [aba,setAba]=useState<'ajuste'|'historico'|'comparacao'>('ajuste')
   const [outros,setOutros]=useState(false),[aviso,setAviso]=useState('')
+  const [seletorParametros,setSeletorParametros]=useState(false)
+  const [adicionais,setAdicionais]=useState<ParamKey[]>([])
   const principais=camposPrincipaisVmP6(s.vmModo)
   const [grafico,setGrafico]=useState<ParamKey>('fio2')
   const params={...EMPTY,...(s.vmParametrosP6||{})}
+  const camposAdicionais=FIELDS.filter(f=>!principais.includes(f.key))
+  const visiveis=camposAdicionais.filter(f=>adicionais.includes(f.key)||!!params[f.key]?.trim())
+  function campoParametro(f:(typeof FIELDS)[number],principal=false){
+    return <label key={f.key} className={principal?'p6-vm-parametro-principal text-xs font-semibold':'text-xs font-semibold'}>
+      {principal&&f.key==='frequencia'
+        ?<><span className="p6-vm-esconder-no-pc">{f.label} ({f.unit})</span><span className="p6-vm-so-pc">FR total (rpm)</span></>
+        :<span>{f.label}{f.unit?` (${f.unit})`:''}</span>}
+      <input aria-label={f.label} required={principal?f.key!=='peep':undefined} inputMode={!principal&&f.texto?'text':'decimal'} value={params[f.key]||''}
+        onChange={e=>set({vmParametrosP6:{...params,[f.key]:e.target.value}})} className="mt-1 h-10 w-full rounded border bg-background px-2"/>
+    </label>
+  }
+  const observacoes=<label className="col-span-2 text-xs font-semibold sm:col-span-3">Observações livres<textarea rows={2} value={s.vmParams} onChange={e=>set({vmParams:e.target.value})} className="mt-1 w-full rounded border bg-background p-2"/></label>
   const snapshots=ordenar(s.vmHistoricoP6||[]),latest=snapshots.at(-1),previous=snapshots.at(-2)
   const saveSnapshot=()=>{const faltantes=FIELDS.filter(f=>f.key!=='peep'&&principais.includes(f.key)&&!params[f.key]?.trim());if(!s.vmModo.trim()||faltantes.length){setAviso(!s.vmModo.trim()?'Selecione o modo ventilatório.':'Preencha: '+faltantes.map(f=>f.label).join(', '));return}setAviso('');const stamp=dateTime();const item:Snapshot={id:String(stamp.criadoEm),data:stamp.data||hoje,hora:stamp.hora,criadoEm:stamp.criadoEm,origem:'manual',modo:s.vmModo,parametros:params,observacoes:s.vmParams||'',sincronia:sincroniaAtualVm(s)};update(st=>({...st,vmHistoricoP6:[...(st.vmHistoricoP6||[]),item].slice(-30)}));setAba('historico')}
   const recoverLatest=()=>{if(!latest)return;set({vmModo:latest.modo,vmParametrosP6:{...EMPTY,...latest.parametros},vmParams:latest.observacoes});setAba('ajuste')}
@@ -74,13 +89,40 @@ export function VentiladorP6({s,set,update,hoje}:SectionProps) {
   return <div className="rounded-xl border border-emerald-700/20 bg-emerald-50/50 p-2.5 dark:bg-emerald-950/15 sm:p-3">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-lg border bg-card p-1" role="tablist" aria-label="Áreas do ventilador">{([{id:'ajuste',label:'Ajustes'},{id:'historico',label:`Salvos (${snapshots.length})`},{id:'comparacao',label:'Comparar'}] as const).map(tab=><button key={tab.id} type="button" role="tab" aria-selected={aba===tab.id} onClick={()=>setAba(tab.id)} className={`rounded-md px-2 py-1.5 text-[11px] font-semibold sm:px-2.5 sm:text-xs ${aba===tab.id?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{tab.id==='historico'&&<Clock aria-hidden="true" className="p6-historico-icone"/>}{tab.label}</button>)}</div></div>
 
-    {aba==='ajuste'&&<div className="space-y-2.5">
+    {aba==='ajuste'&&<div className="p6-vm-ajuste space-y-2.5">
       <div className="p6-vm-modo-parametros grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-start">
-        <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold">Modo<select value={s.vmModo} onChange={e=>{set({vmModo:e.target.value});setOutros(false);setAviso('')}} className="h-10 min-w-0 rounded-md border bg-background px-2 text-sm">{MODOS_VM_P6.map(mode=><option key={mode}>{mode}</option>)}</select></label>
-        <div className="p6-vm-campos min-w-0"><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{FIELDS.filter(f=>principais.includes(f.key)).map(f=><label key={f.key} className="text-xs font-semibold">{f.label} ({f.unit})<input aria-label={f.label} required={f.key!=='peep'} inputMode="decimal" value={params[f.key]||''} onChange={e=>set({vmParametrosP6:{...params,[f.key]:e.target.value}})} className="mt-1 h-10 w-full rounded border bg-background px-2"/></label>)}</div><button type="button" aria-expanded={outros} className="mt-3 rounded border px-3 py-2 text-xs font-semibold" onClick={()=>setOutros(v=>!v)}>{outros?'Ocultar outros':'Adicionar outros'}</button>{outros&&<div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{FIELDS.filter(f=>!principais.includes(f.key)).map(f=><label key={f.key} className="text-xs font-semibold">{f.label}{f.unit?` (${f.unit})`:''}<input aria-label={f.label} inputMode={f.texto?'text':'decimal'} value={params[f.key]||''} onChange={e=>set({vmParametrosP6:{...params,[f.key]:e.target.value}})} className="mt-1 h-10 w-full rounded border bg-background px-2"/></label>)}<label className="col-span-2 text-xs font-semibold sm:col-span-3">Observações livres<textarea rows={2} value={s.vmParams} onChange={e=>set({vmParams:e.target.value})} className="mt-1 w-full rounded border bg-background p-2"/></label></div>}</div>
+        <label className="p6-vm-modo flex min-w-0 flex-col gap-1 text-xs font-semibold">Modo<select value={s.vmModo} onChange={e=>{set({vmModo:e.target.value});setOutros(false);setSeletorParametros(false);setAviso('')}} className="h-10 min-w-0 rounded-md border bg-background px-2 text-sm">{MODOS_VM_P6.map(mode=><option key={mode}>{mode}</option>)}</select></label>
+        <div className="p6-vm-campos min-w-0">
+          <div className="p6-vm-parametros-rolagem">
+            <div className="p6-vm-parametros-linha grid grid-cols-2 gap-3 sm:grid-cols-3">{FIELDS.filter(f=>principais.includes(f.key)).map(f=>campoParametro(f,true))}</div>
+          </div>
+          <div className="p6-vm-esconder-no-pc">
+            <button type="button" aria-expanded={outros} className="mt-3 rounded border px-3 py-2 text-xs font-semibold" onClick={()=>setOutros(v=>!v)}>{outros?'Ocultar outros':'Adicionar outros'}</button>
+            {outros&&<div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{camposAdicionais.map(f=>campoParametro(f))}{observacoes}</div>}
+          </div>
+        </div>
       </div>
+      {(seletorParametros||visiveis.length>0)&&<div className="p6-vm-so-pc">
+        <div className="space-y-3 rounded-md border bg-card p-3">
+          {seletorParametros&&<label className="flex flex-col gap-1 text-xs font-semibold">
+            Escolher parâmetro ventilatório
+            <select value="" onChange={e=>{const campo=camposAdicionais.find(f=>f.key===e.target.value);if(campo)setAdicionais(atual=>[...atual,campo.key])}} className="h-10 rounded border bg-background px-2">
+              <option value="">Selecione um parâmetro</option>
+              {camposAdicionais.filter(f=>!visiveis.includes(f)).map(f=><option key={f.key} value={f.key}>{f.label}{f.unit?` (${f.unit})`:''}</option>)}
+            </select>
+          </label>}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            {visiveis.map(f=>campoParametro(f))}
+            {seletorParametros&&observacoes}
+          </div>
+        </div>
+      </div>}
       <p className="text-[10px] text-muted-foreground">Ventilador compartilhado: os mesmos parâmetros aparecem para medicina e fisioterapia.</p>
-      <div className="p6-vm-salvar-config flex flex-wrap items-center justify-end gap-2"><button type="button" onClick={saveSnapshot} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"><Save size={14}/> Salvar configuração</button><span className="order-first mr-auto text-[11px] text-muted-foreground">{snapshots.length} registros · até 30 configurações</span></div>
+      <div className="p6-vm-salvar-config flex flex-wrap items-center justify-end gap-2">
+        <span className="p6-vm-so-pc"><button type="button" aria-expanded={seletorParametros} onClick={()=>setSeletorParametros(v=>!v)} className="p6-vm-acao inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Plus size={14}/> Adicionar parâmetros</button></span>
+        <button type="button" onClick={saveSnapshot} className="p6-vm-acao inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"><Save size={14}/> Salvar configuração</button>
+        <span className="order-first mr-auto text-[11px] text-muted-foreground">{snapshots.length} registros · até 30 configurações</span>
+      </div>
       {aviso&&<p role="alert" className="text-xs">{aviso}</p>}
     </div>}
 

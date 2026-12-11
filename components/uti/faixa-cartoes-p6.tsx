@@ -4,7 +4,7 @@ import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 import {centralizarCartaoNaFaixaP6} from './teclado-leito'
 import './faixa-cartoes-p6.css'
 
-type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas' | 'culturas'
+type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas' | 'culturas' | 'imagens' | 'infusoes'
 type Drag = {id:number; x:number; inicio:number; escala:number; ativo:boolean}
 
 export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;rotulo:string;children:ReactNode;classeGrade?:string}){
@@ -98,7 +98,7 @@ function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
  </details>
 }
 
-export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'|'culturas'>;rotulo:string}){
+export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'|'culturas'|'infusoes'>;rotulo:string}){
  const raiz=useRef<HTMLDivElement>(null)
  const [cartoes,setCartoes]=useState<Cartao[]>([])
  const id=useId()
@@ -126,7 +126,7 @@ export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas
   agendar()
   return()=>{observer.disconnect();medida.disconnect();cancelAnimationFrame(frame)}
  },[id])
- const classes={hda:'p6-hda-admissoes p6-grupo-subtopicos',exames:'p6-grupo-subtopicos',plano:'p6-grupo-subtopicos',suportes:'p6-grupo-subtopicos',vitais:'p6-grade-sinais p6-vitals-form'}[tipo]
+ const classes={hda:'p6-hda-admissoes p6-grupo-subtopicos',exames:'p6-grupo-subtopicos',imagens:'p6-faixa-laudos',plano:'p6-grupo-subtopicos',suportes:'p6-grupo-subtopicos',vitais:'p6-grade-sinais p6-vitals-form'}[tipo]
  return <div ref={raiz} className="p6-seletor-cartoes" data-faixa-pronta={cartoes.length>0||undefined}>
   {cartoes.length>0&&<FaixaCartoesP6 tipo={tipo} rotulo={rotulo} classeGrade={classes}>
    {cartoes.map(cartao=><CabecalhoNaFaixa key={cartao.id} cartao={cartao}/>)}

@@ -197,3 +197,40 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
   html body .p6-controles-periodo-linha > .p6-controles-sem-alteracoes[aria-pressed="true"] {border-color:#15803d!important;}
  }
 }
+
+/* Image reports use their natural heading width, not the entire form. */
+@layer p6-interface {
+ html body .p6-faixa-cartoes[data-tipo-faixa="imagens"] .p6-faixa-itens {
+  width:max-content!important;min-width:0!important;grid-auto-columns:1fr!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="imagens"] .p6-faixa-itens > [data-p6-espelho-cartao] {
+  min-width:max-content!important;width:auto!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="imagens"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-exame-laudo-titulo {
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:.6rem;
+  min-height:3rem!important;padding:.55rem .75rem!important;white-space:nowrap!important;
+  font-size:calc(1rem * var(--p6-fator-fonte,1))!important;line-height:1.25!important;font-weight:700!important;
+  list-style:none;cursor:pointer;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="imagens"] .p6-exame-laudo-titulo::-webkit-details-marker {display:none;}
+ html body .p6-faixa-cartoes[data-tipo-faixa="imagens"] .p6-exame-laudo-titulo[aria-expanded="true"] .p6-exame-laudo-seta {transform:rotate(180deg);}
+ html body .p6-imagem-dados-linha :is(input,select) {min-width:0;width:100%;}
+ html body .p6-imagem-salvar-acoes {display:flex!important;justify-content:flex-end!important;gap:.5rem;}
+ html body .p6-imagem-salvar-acoes > button {width:auto!important;}
+ @media (max-width:480px) {
+  html body .p6-imagem-dados-linha {gap:.5rem;}
+  html body .p6-imagem-dados-linha :is(input,select) {padding-inline:.25rem!important;}
+ }
+}
+
+/* Medication captions stay at their former height; the editor gets the
+   full width below the row instead of squeezing into a medication cell. */
+@layer p6-interface {
+ html body .p6-faixa-cartoes[data-tipo-faixa="infusoes"] .p6-faixa-itens {
+  width:max-content!important;grid-auto-columns:1fr!important;gap:.5rem!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="infusoes"] .p6-faixa-itens > div {min-width:max-content;max-width:none;}
+ html body .p6-faixa-cartoes[data-tipo-faixa="infusoes"] .p6-faixa-itens :is(.p6-dva-drug-button,.p6-sedo-drug-button) {
+  white-space:nowrap!important;overflow-wrap:normal!important;
+ }
+}

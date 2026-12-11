@@ -343,7 +343,7 @@ html[data-p6-dispositivo="tablet"] .p6-navegacao-resumos[data-area="app"] {
 }
 @media (min-width:768px) and (pointer:fine) {
  html:not([data-p6-dispositivo="tablet"]) .p6-navegacao-resumos[data-area="app"] {
-  --p6-app-acao-altura:96px;
+  --p6-app-acao-altura:84px;
   --p6-app-acao-fonte:16px;
   --p6-app-acoes-gap:12px;
   --p6-app-atalho-espaco:6px;
@@ -358,7 +358,7 @@ html[data-p6-dispositivo="tablet"] .p6-navegacao-resumos[data-area="app"] {
 }
 @media (min-width:1024px) and (pointer:fine) {
  html:not([data-p6-dispositivo="tablet"]) .p6-nextpep-shell>.p6-main {
-  padding-bottom:max(calc(120px / var(--p6-interface-escala,1)),var(--p6-aside-bottom,120px))!important;
+  padding-bottom:max(calc(108px / var(--p6-interface-escala,1)),var(--p6-aside-bottom,108px))!important;
  }
 }
 html body .p6-navegacao-resumos[data-area="app"]>.p6-resumos-acoes {
