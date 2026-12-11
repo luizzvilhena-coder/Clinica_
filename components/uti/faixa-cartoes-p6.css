@@ -88,10 +88,10 @@ html body .p6-faixa-cartoes[data-tipo-faixa="culturas"] .p6-cultura-registro {
 }
 
 html body .p6-controles-foto-linha {
- display:flex;justify-content:space-between;align-items:center;gap:.75rem;min-width:0;
+ display:flex;justify-content:flex-end;align-items:center;gap:.75rem;min-width:0;
 }
 html body .p6-controles-foto-salva {
- display:flex;align-items:center;justify-content:flex-end;gap:.5rem;min-width:0;margin-inline-start:auto;
+ display:flex;align-items:center;justify-content:flex-start;gap:.5rem;min-width:0;margin-inline-end:auto;
 }
 html body .p6-controles-foto-salva time {white-space:nowrap;}
 html body .p6-controles-periodo-linha {margin-block:1.5rem 1.75rem;}
@@ -159,10 +159,9 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
  html body .p6-controles-foto-linha > .p6-controles-foto-adicionar,
  html body .p6-controles-periodo-linha > .p6-controles-sem-alteracoes {min-height:3rem!important;}
  html body .p6-controles-foto-linha > .p6-controles-foto-adicionar {
-  order:1;width:clamp(8.25rem,46%,16rem);margin-inline-end:auto;padding-inline:.45rem!important;
+  width:clamp(8.25rem,46%,16rem);padding-inline:.45rem!important;
   background:var(--primary,#2563eb)!important;color:#fff!important;
  }
- html body .p6-controles-foto-linha > .p6-controles-foto-salva {order:2;margin-inline-start:auto;margin-inline-end:0;}
 }
 
 /* In the clinical overview, closed cards have one fixed footprint at any
@@ -231,6 +230,31 @@ html body .p6-card-resumo-corpo.p6-resumo-sinais-card > .p6-resumo-sinais-cabeca
  }
  html body .p6-faixa-cartoes[data-tipo-faixa="infusoes"] .p6-faixa-itens > div {min-width:max-content;max-width:none;}
  html body .p6-faixa-cartoes[data-tipo-faixa="infusoes"] .p6-faixa-itens :is(.p6-dva-drug-button,.p6-sedo-drug-button) {
+  white-space:nowrap!important;overflow-wrap:normal!important;
+ }
+}
+
+/* Fit clinical controls to the editor width, not to the viewport or zoom. */
+.p6-neuro-campos, .p6-preparo-sedacao {container-type:inline-size;}
+.p6-neuro-escores, .p6-preparo-sedacao-campos {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1rem;
+}
+.p6-neuro-escores > *, .p6-preparo-sedacao-campos > * {min-width:0;}
+.p6-neuro-escores > label, .p6-preparo-sedacao-campos > label {
+ display:flex;flex-direction:column;justify-content:space-between;
+}
+@container (min-width:19rem) {
+ .p6-neuro-escores-rass, .p6-preparo-sedacao-campos {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@container (min-width:31rem) {
+ .p6-neuro-escores-glasgow {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@layer p6-interface {
+ html body .p6-faixa-cartoes[data-tipo-faixa="dispositivos"] .p6-faixa-itens {
+  width:max-content!important;grid-auto-columns:1fr!important;gap:.5rem!important;
+ }
+ html body .p6-faixa-cartoes[data-tipo-faixa="dispositivos"] .p6-faixa-itens > .p6-dispositivo-item {min-width:max-content;}
+ html body .p6-faixa-cartoes[data-tipo-faixa="dispositivos"] .p6-faixa-cartao {
   white-space:nowrap!important;overflow-wrap:normal!important;
  }
 }

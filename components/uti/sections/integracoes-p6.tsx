@@ -1,7 +1,8 @@
 'use client'
 import { dispositivosLegadosBundle } from '@/lib/bundle-uti'
 import {dispositivoComDebitoP6,type DispositivoP6} from '@/lib/controles-dispositivos-p6'
-import { useState, useRef } from 'react'
+import { useId, useRef, useState } from 'react'
+import { FaixaCartoesP6 } from '../faixa-cartoes-p6'
 import {useFecharEdicaoAoRecolherP6} from '../fechar-edicao-ao-recolher'
 import { Activity, Brain, Droplets, Syringe, Utensils, Wind } from 'lucide-react'
 import type { SectionProps } from '../types'
@@ -69,11 +70,14 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
   const [grupo,setGrupo]=useState('')
  const [nome,setNome]=useState('')
  const [expandido,setExpandido]=useState('')
+ const dispositivoEditorId=useId()
  const dispositivosRef=useFecharEdicaoAoRecolherP6(()=>{
    setExpandido('');setGrupo('');setNome('')
  })
  const registros=x.dispositivos||[]
  const ativos=registros.filter(r=>!r.retirado)
+ const dispositivosOrdenados=Object.keys(grupos).flatMap(categoria=>registros.filter(r=>categoriaDoRegistro(r.nome)===categoria))
+ const emEdicao=dispositivosOrdenados.find(r=>r.id===expandido)
  const atualizar=(id:string,p:Partial<Registro>)=>update(prev=>({...prev,p6Integracoes:{...prev.p6Integracoes,dispositivos:(prev.p6Integracoes?.dispositivos||[]).map(r=>r.id===id?{...r,...p}:r)}}))
  const inserir=()=>{
    if(!nome)return
@@ -99,9 +103,15 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
   <Escolha nome="Tipo / cuidado" valor={nome} opcoes={grupo==='Outros suportes'?[...grupos[grupo],...novosDispositivos]:grupos[grupo]||[]} onChange={setNome}/>
   <button type="button" disabled={!nome} className="col-span-2 rounded bg-primary px-2 py-1.5 text-primary-foreground disabled:opacity-40 sm:col-span-1" onClick={inserir}>+ Adicionar</button>
  </div>
-  <div className="p6-dispositivos-grade">{Object.keys(grupos).map(categoria=>{const itens=registros.filter(r=>categoriaDoRegistro(r.nome)===categoria);return itens.length?<div key={categoria} className="p6-dispositivos-categoria mt-3"><div className="p6-dispositivos-categoria-titulo mb-1 text-xs font-bold text-primary">{categoria} · {itens.length}</div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{itens.map(r=><div key={r.id} style={{order:registros.indexOf(r)}} className={`p6-dispositivo-item min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'col-span-full ring-2 ring-primary/25':''}`}>
- <button type="button" className="flex min-h-14 w-full min-w-0 items-center gap-2.5 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}><IconeDispositivo nome={r.nome}/><span className="min-w-0 flex-1"><strong className="block truncate text-sm font-bold">{r.nome}</strong><span className="mt-0.5 block truncate text-xs text-muted-foreground">{r.retirado?'Retirado':[r.local,r.data].filter(Boolean).join(' · ')||'Em uso · toque para editar'}</span></span><span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground">{expandido===r.id?'⌃':'⌄'}</span></button>
- {expandido===r.id&&<div className="mt-2 grid grid-cols-2 gap-2 [&>*]:min-w-0">
+  {dispositivosOrdenados.length>0&&<div className="mt-3"><FaixaCartoesP6 tipo="dispositivos" rotulo="Cateteres e dispositivos cadastrados" classeGrade="grid">
+   {dispositivosOrdenados.map(r=><div key={r.id} className={`p6-dispositivo-item min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-sm ${expandido===r.id?'ring-2 ring-primary/25':''}`}>
+    <button type="button" aria-expanded={expandido===r.id} aria-controls={expandido===r.id?dispositivoEditorId:undefined} className="p6-faixa-cartao flex min-h-14 w-full min-w-0 items-center gap-2.5 text-left" onClick={()=>setExpandido(expandido===r.id?'':r.id)}>
+     <IconeDispositivo nome={r.nome}/><span className="min-w-0 flex-1"><strong className="block text-sm font-bold">{r.nome}</strong><span className="mt-0.5 block text-xs text-muted-foreground">{r.retirado?'Retirado':[r.local,r.data].filter(Boolean).join(' · ')||'Em uso · toque para editar'}</span></span><span aria-hidden="true" className="shrink-0 text-lg text-muted-foreground">{expandido===r.id?'⌃':'⌄'}</span>
+    </button>
+   </div>)}
+  </FaixaCartoesP6></div>}
+  {emEdicao&&(()=>{const r=emEdicao,categoria=categoriaDoRegistro(r.nome);return <div id={dispositivoEditorId} key={r.id} className="mt-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-border bg-card p-2.5 [&>*]:min-w-0">
+  <div className="col-span-2 text-xs font-bold text-primary">{categoria} · {r.nome}</div>
   <label className="col-span-2"><span className={lbl}>Nome do dispositivo / cuidado</span><input className={inp} key={r.id+'-'+r.nome} defaultValue={r.nome} onBlur={e=>{const nome=e.currentTarget.value.trim();if(nome&&nome!==r.nome)atualizar(r.id,{nome});else e.currentTarget.value=r.nome}} /></label>
  <Campo nome="Data" type="date" valor={r.data} onChange={v=>atualizar(r.id,{data:v})}/>
  {/dreno|penrose|portovac|jackson|blake|pigtail/i.test(r.nome)?<Escolha nome="Lado" valor={normalizarLado(r.local)} opcoes={[...new Set(['Esquerdo','Direito','Bilateral',...(r.local?[normalizarLado(r.local)]:[])])]} onChange={v=>atualizar(r.id,{local:v})}/>:<Campo nome="Local / posição" valor={r.local} onChange={v=>atualizar(r.id,{local:v})}/>}
@@ -112,7 +122,7 @@ export function IntegracoesP6({s,set,update,hoje,numero=0,setor='',confirmarSalv
   </>}
   <Campo nome={categoria==='Estomias'||categoria==='Feridas e curativos'?'Encerramento do registro (se houver)':'Data da retirada (se houver)'} type="date" valor={r.retirado||''} onChange={v=>atualizar(r.id,{retirado:v})}/>
  <div className="flex gap-2"><button type="button" className="rounded bg-primary px-2 py-1 text-primary-foreground" onClick={()=>setExpandido('')}>Confirmar</button><button type="button" className="rounded border px-2 py-1 text-destructive" onClick={()=>{patch({dispositivos:registros.filter(x=>x.id!==r.id)});setExpandido('')}}>Excluir</button></div>
-  </div>}</div>)}</div></div>:null})}</div>
+  </div>})()}
  </div>} 
 {(part==='all'||part==='diurese')&&<div className="rounded-lg border border-border p-2"><div className="font-semibold">Diurese e balanço hídrico · {x.viaUrinaria|| (svd?'SVD':'não informado')} · {x.padraoUrinario||'padrão não informado'}</div>
  <div className="mt-2 grid grid-cols-3 gap-2 [&>*]:min-w-0">

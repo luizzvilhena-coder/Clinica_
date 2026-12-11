@@ -104,15 +104,15 @@ export function FotosSinaisVitais({s,update,confirmarSalvamento,hoje,numero,seto
  const recente=ordenadas[0]
  return <section aria-label={"Fotos de "+titulo} className={compacto?"p6-fotos-compactas min-w-0":"p6-controles-foto min-w-0"}>
   <div className="p6-controles-foto-linha">
-   <button type="button" disabled={!cadastrado||enviando} aria-expanded={adicionando} onClick={()=>setAdicionando(v=>!v)} className="p6-controles-foto-adicionar inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-2 py-1 text-sm font-bold text-primary-foreground disabled:opacity-50">
-    <Camera size={16} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}
-   </button>
    {recente&&numero&&<div className="p6-controles-foto-salva">
     <button type="button" aria-haspopup="dialog" onClick={()=>setSelecionada(recente.id)} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-card px-2 py-1 text-sm font-bold text-primary">
      <ImageIcon size={16} aria-hidden="true"/>Ver foto
     </button>
     <time dateTime={recente.data} className="shrink-0 text-xs font-semibold">{dataBR(recente.data)}</time>
    </div>}
+   <button type="button" disabled={!cadastrado||enviando} aria-expanded={adicionando} onClick={()=>setAdicionando(v=>!v)} className="p6-controles-foto-adicionar inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-2 py-1 text-sm font-bold text-primary-foreground disabled:opacity-50">
+    <Camera size={16} aria-hidden="true"/>{enviando?'Salvando...':'+ Adicionar foto'}
+   </button>
   </div>
   {adicionando&&<div className="mt-2 flex flex-wrap items-end gap-2" aria-label="Anexar foto de controles">
    <label className="text-xs font-semibold">Data da foto <input aria-label="Data da foto" type="date" value={data} disabled={enviando} onChange={e=>setData(e.target.value)} className="ml-1 min-h-9 rounded border bg-background px-1 text-xs"/></label>

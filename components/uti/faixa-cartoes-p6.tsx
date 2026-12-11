@@ -4,7 +4,7 @@ import {useEffect, useId, useRef, useState, type ReactNode} from 'react'
 import {centralizarCartaoNaFaixaP6} from './teclado-leito'
 import './faixa-cartoes-p6.css'
 
-type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas' | 'culturas' | 'imagens' | 'infusoes'
+type Kind = 'hda' | 'exames' | 'suportes' | 'vitais' | 'plano' | 'especialistas' | 'culturas' | 'imagens' | 'infusoes' | 'dispositivos'
 type Drag = {id:number; x:number; inicio:number; escala:number; ativo:boolean}
 
 export function FaixaCartoesP6({tipo,rotulo,children,classeGrade=""}:{tipo:Kind;rotulo:string;children:ReactNode;classeGrade?:string}){
@@ -98,7 +98,7 @@ function CabecalhoNaFaixa({cartao}:{cartao:Cartao}){
  </details>
 }
 
-export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'|'culturas'|'infusoes'>;rotulo:string}){
+export function SeletorCartoesP6({tipo,rotulo}:{tipo:Exclude<Kind,'especialistas'|'culturas'|'infusoes'|'dispositivos'>;rotulo:string}){
  const raiz=useRef<HTMLDivElement>(null)
  const [cartoes,setCartoes]=useState<Cartao[]>([])
  const id=useId()

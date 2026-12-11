@@ -11,7 +11,7 @@ type Unidade=PreparoInfusao['unidade']
 type Valor={preparo?:PreparoInfusao;conc?:string}
 type Edicao={texto:string;unidade:Unidade}
 
-export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valor;onChange:(v:{preparo?:PreparoInfusao;conc:string})=>void}){
+export function PreparoMedicacao({droga,valor,onChange,sedacao=false}:{droga:string;valor:Valor;sedacao?:boolean;onChange:(v:{preparo?:PreparoInfusao;conc:string})=>void}){
  const [edicao,setEdicao]=useState<Edicao|null>(null)
  const [aviso,setAviso]=useState('')
  const preparo=valor.preparo
@@ -51,9 +51,9 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
    setEdicao(null);setAviso('')
    onChange({preparo:undefined,conc:valor.conc||concentracaoArmazenada(droga,preparo!)})
  }
- return <div className="space-y-1.5 rounded border bg-background/70 p-2 text-xs">
-  <div className="grid grid-cols-2 gap-1.5 [&>*]:min-w-0">
-   {preparo&&<label className="col-span-2 p-1">Embalagem disponível<select aria-label="Embalagem da infusão" className={campo} value={preparo.embalagem||''} onChange={e=>{const p=selecionarEmbalagemInfusaoP6(preparo,e.target.value);setEdicao(null);onChange({preparo:p,conc:concentracaoArmazenada(droga,p)})}}><option value="">Selecionar para calcular ampolas/frasco</option>{preparo.embalagem&&!embalagens.includes(preparo.embalagem)&&<option>{preparo.embalagem}</option>}{embalagens.map(e=><option key={e} value={e}>{e}</option>)}</select></label>}
+ return <div className={"space-y-1.5 rounded border bg-background/70 p-2 text-xs"+(sedacao?" p6-preparo-sedacao":"")}>
+  <div className={sedacao&&preparo?"p6-preparo-sedacao-campos":"grid grid-cols-2 gap-1.5 [&>*]:min-w-0"}>
+   {preparo&&<label className="col-span-full p-1">Embalagem disponível<select aria-label="Embalagem da infusão" className={campo} value={preparo.embalagem||''} onChange={e=>{const p=selecionarEmbalagemInfusaoP6(preparo,e.target.value);setEdicao(null);onChange({preparo:p,conc:concentracaoArmazenada(droga,p)})}}><option value="">Selecionar para calcular ampolas/frasco</option>{preparo.embalagem&&!embalagens.includes(preparo.embalagem)&&<option>{preparo.embalagem}</option>}{embalagens.map(e=><option key={e} value={e}>{e}</option>)}</select></label>}
    {preparo&&([['medicamentoMl','Medicação [mL]'],['diluenteMl','Diluente [mL]']] as const).map(([k,label])=><label key={k} className="p-1">{label}<input aria-label={label} type="number" min="0" step="any" className={campo} value={preparo[k]} onChange={e=>mudar(k,e.target.value)}/></label>)}
    {preparo&&<label className="p-1">Volume final [mL]<input aria-label="Volume final da infusão [mL]" type="number" min="0" step="any" className={campo} value={Number.isFinite(volumeFinal)?volumeFinal:''} onChange={e=>{const p=editarVolumePreparoP6(preparo,'volumeFinalMl',e.target.value);setEdicao(null);onChange({preparo:p,conc:concentracaoArmazenada(droga,p)})}}/></label>}
    {preparo&&<label className="p-1">Soro / diluente<select aria-label="Soro ou diluente da infusão" className={campo} value={diluente} onChange={e=>mudar('diluente',e.target.value)}><option value="">Selecionar diluente</option>{diluente&&!['SF 0,9%','SG 5%','SG 10%','Ringer lactato','Água para injetáveis','Sem diluição'].includes(diluente)&&<option>{diluente}</option>}{['SF 0,9%','SG 5%','SG 10%','Ringer lactato','Água para injetáveis','Sem diluição'].map(d=><option key={d}>{d}</option>)}</select></label>}
@@ -73,7 +73,7 @@ export function PreparoMedicacao({droga,valor,onChange}:{droga:string;valor:Valo
   </div>
   {preparo&&<p className="text-[10px] text-muted-foreground">Ao alterar a medicação, o diluente completa o volume final informado. O preparo segue para a prescrição. Confira a compatibilidade do soro escolhido.</p>}
   {preparo&&calculada===null&&<p className="text-[10px] text-amber-700 dark:text-amber-300">Concentração não calculada: confira apresentação e volumes.</p>}
-  <div className="flex flex-wrap items-center gap-2">
+  <div className={"flex flex-wrap items-center gap-2"+(sedacao?" justify-end":"")}>
    {preparo&&<button type="button" className="rounded border px-2 py-1 text-[11px] font-semibold" onClick={manual}>Informar concentração manualmente</button>}
    {(Boolean(PREPAROS[droga])||droga==='noradrenalina')&&<button type="button" className="rounded border border-violet-500 bg-violet-50 px-2 py-1 text-[11px] font-bold text-violet-950 dark:bg-violet-950 dark:text-violet-100" onClick={aplicarPadrao}>{preparo?'Restaurar preparo padrão':'Usar preparo padrão'}</button>}
   </div>
