@@ -47,13 +47,16 @@ html body .p6-faixa-seta {
 
  /* At the bedside, the row is only the four headings. The editors below
     retain the original observations and controls. */
- html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens {
-  grid-auto-columns:minmax(22rem,1fr);
+ html body .p6-faixa-cartoes:is([data-tipo-faixa="suportes"],[data-tipo-faixa="vitais"]) .p6-faixa-itens {
+  width:max-content!important;grid-auto-columns:1fr!important;
+ }
+ html body .p6-faixa-cartoes:is([data-tipo-faixa="suportes"],[data-tipo-faixa="vitais"]) .p6-faixa-itens > [data-p6-espelho-cartao] {
+  width:auto!important;min-width:max-content!important;
  }
  html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens > [data-p6-espelho-cartao] > .p6-faixa-cartao {
   display:flex!important;align-items:center!important;justify-content:flex-start!important;
   flex-direction:row!important;height:4.25rem!important;min-height:4.25rem!important;max-height:none!important;
-  padding:.65rem .85rem!important;text-align:left!important;white-space:nowrap!important;
+  padding:.65rem 1.8rem .65rem .85rem!important;text-align:left!important;white-space:nowrap!important;
  }
  html body .p6-faixa-cartoes[data-tipo-faixa="suportes"] .p6-faixa-itens .p6-faixa-cartao :is(.p6-suporte-previa,[data-p6-previa-copiavel]) {
   display:none!important;
@@ -64,9 +67,6 @@ html body .p6-faixa-seta {
  }
 
  /* Vital cards keep the measurement/status directly below their one-line name. */
- html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens {
-  grid-auto-columns:minmax(min(100%,14rem),1fr);
- }
  html body .p6-faixa-cartoes[data-tipo-faixa="vitais"] .p6-faixa-itens .p6-faixa-cartao {
   display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;
   align-content:center!important;
