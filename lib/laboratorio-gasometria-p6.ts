@@ -31,6 +31,8 @@ function lerColetaResumida(linha:string,ano:number):BlocoLabGasoP6|undefined{
    const resto:string[]=[]
    const numericos:LabExtraValue[]=[]
    for(const par of pares){
+    const creatComUnidade=grupo==='BIOQUÍMICA'&&/^CR\s+([<>≤≥]?[+-]?\d+(?:[.,]\d+)*)\s*[µμu]mol\s*\/\s*l$/i.exec(par.trim())
+    if(creatComUnidade){b.values.creat=creatComUnidade[1]+' µmol/L';continue}
     const m=/^(.+?)\s+([<>≤≥]?[+-]?\d+(?:[.,]\d+)*)(%?)(?:\s*(\([\d.,]+\)))?(?:\s+S)?$/i.exec(par.trim())
     if(!m){resto.push(par);continue}
     const rotulo=m[1].toLocaleUpperCase('pt-BR')
@@ -60,7 +62,7 @@ export function textoResumoLabGasoP6(b:Pick<BlocoLabGasoP6,'date'|'horaColeta'|'
   if(CAMPOS_HEMOGRAMA.has(k)){
    if(incluirDetalhes||hemogramaPrincipal.has(k))hemo.push((rotulosHemograma[k]||label)+' '+v)
   }else if(coag.has(k))coagu.push((k==='ttpaRatio'?'RELAÇÃO':label)+' '+v+(k==='tp'||k==='ttpa'?' S':''))
-  else bio.push((b.rotulos?.[k]||label)+' '+v.replace(/\s*[µμu]mol\s*\/\s*l$/i,''))
+  else bio.push((b.rotulos?.[k]||label)+' '+(k==='creat'?v:v.replace(/\s*[µμu]mol\s*\/\s*l$/i,'')))
  }
  for(const exame of values.outrosExames||[]){
   const numero=/^([<>≤≥]?\s*[+-]?\d+(?:[.,]\d+)*)(?:\s*(?:mg|g|u|mEq|mmol|ng|pg|µmol)\s*\/\s*(?:dL|mL|L))$/i.exec(exame.valor)
@@ -121,5 +123,5 @@ export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
 }
 export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
  const lab=s.labHistory?.find(x=>x.id===b.id)
- return (!Object.keys(b.values).length||!!lab&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
+ return (!Object.keys(b.values).length||!!lab&&lab.date===b.date&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }

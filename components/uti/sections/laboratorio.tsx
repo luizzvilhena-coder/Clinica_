@@ -73,17 +73,20 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
   const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
   const separarImportacao=()=>{
     const blocos=separarLabGasoP6(aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases),ano)
-    if(!blocos.length){setAviso('Nenhum resultado reconhecido. Confira os nomes e valores dos exames no texto.');return}
+    if(!blocos.length){setBlocosImportados([]);setAviso('Nenhum resultado reconhecido. Confira os nomes e valores dos exames no texto.');return}
     setBlocosImportados(blocos)
     setAviso(blocos.some(b=>!b.date)?'Confira os resultados e informe a data de coleta não identificada.':'Confira as datas e confirme os resultados.')
   }
   const editarBloco=(id:string,patch:Partial<BlocoLabGasoP6>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,...(patch.text!==undefined?lerBlocoLabGasoP6(aplicarAliasesLaboratorioP6(patch.text,dicionario.aliases),ano):{})}:b))
   const salvarBloco=async(bloco:BlocoLabGasoP6)=>{
+    if(salvando)return
     if(!datasLabGasoValidasP6(bloco)){setAviso('Confira a data da coleta.');return}
     if(!temResultadosLabGasoP6(bloco)){setAviso('Nenhum resultado reconhecido. Confira o texto.');return}
     update(p=>salvarLabGasoP6(p,[bloco]))
-    const ok=await confirmar(dados=>labGasoSalvoP6(dados,bloco),'COLETA DE '+bloco.date.split('-').reverse().join('/')+' SALVA NO BANCO')
-    if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));if(blocosImportados.length===1)set({outrosLaboratorios:''})}
+    try{
+      const ok=await confirmar(dados=>labGasoSalvoP6(dados,bloco),'COLETA DE '+bloco.date.split('-').reverse().join('/')+' SALVA NO BANCO')
+      if(ok){setBlocosImportados(v=>v.filter(x=>x.id!==bloco.id));if(blocosImportados.length===1)set({outrosLaboratorios:''})}
+    }catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada.')}
   }
   const salvarTodosBlocos=async()=>{
     if(salvando||!blocosImportados.length)return
@@ -96,9 +99,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     const blocos=separarLabGasoP6(texto,ano)
     const final=blocos.map(b=>textoResumoLabGasoP6(b,detalhesResumo)).filter(Boolean).join('\n')
     const pendencias=blocos.some(b=>b.pendencias?.length)
-    if(final&&!pendencias)set({outrosLaboratorios:final})
+    if(final&&!pendencias&&blocos.every(datasLabGasoValidasP6))set({outrosLaboratorios:final})
     setBlocosImportados(blocos)
-    setAviso(pendencias?'Confira os exames sinalizados na prévia. O texto original está na caixa de texto.':final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
+    setAviso(pendencias?'Confira os exames sinalizados na prévia. O texto original está na caixa de texto.':blocos.some(b=>!b.date)?'Confira os resultados e informe a data de coleta não identificada. O texto original foi preservado.':final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
   }
   const cadastrarLab=async()=>{
     const c=cadastroLab;if(!c||c.ocupado)return
@@ -183,7 +186,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       {parte!=='culturas'&&<>
       <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
         <Field label="Laboratório corrido — digite apenas uma vez">
-          <TextArea value={textoImportacao} onChange={outrosLaboratorios=>set({outrosLaboratorios})} placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
+          <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
+            setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})
+          }} className="p6-field-control min-h-20 min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25" placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
         <div data-p6-frame="none" className="space-y-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento} opcaoDetalhesImportacao={<label className="flex min-w-0 items-center gap-1.5 text-right font-semibold"><input type="checkbox" className="shrink-0" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>} acoesImportacao={[
