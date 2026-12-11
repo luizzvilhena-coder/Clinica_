@@ -1064,3 +1064,26 @@ html body .p6-bundle .p6-bundle-atb-culturas {margin-block-end:.5rem}
 html body .p6-bundle [data-p6-bundle-atb-item] {border:1px solid var(--border);border-radius:8px}
 /* The ventilation review starts a distinct assessment after the IMS guide. */
 html body .p6-bundle .p6-bundle-etapas-respiro > details + section[aria-label="Revisão de ventilação mecânica"] {margin-block-start:.375rem}
+
+/* Contrast only: preserve the current prescription typography and action colors. */
+@layer p6-interface {
+ html:not(.dark) body :is(.p6-prescricao-item,.p6-prescricao-selecoes,.p6-prescricao-detalhes,.p6-prescricao-conteudo,.p6-prescricao-resumo) {
+  --p6-rx-texto:#000;
+ }
+ html:not(.dark) body .p6-prescricao-item,
+ html:not(.dark) body .p6-prescricao-item :is(.text-muted-foreground,.p6-atb-identidade > span),
+ html:not(.dark) body :is(.p6-prescricao-item,.p6-prescricao-selecoes,.p6-prescricao-detalhes) label {
+  color:var(--p6-rx-texto)!important;
+ }
+ html:not(.dark) body :is(.p6-prescricao-item,.p6-prescricao-selecoes,.p6-prescricao-detalhes,.p6-prescricao-conteudo,.p6-prescricao-resumo)
+ :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea,select option,select optgroup) {
+  color:var(--p6-rx-texto)!important;
+  -webkit-text-fill-color:currentColor;
+ }
+ html:not(.dark) body :is(.p6-prescricao-item,.p6-prescricao-selecoes,.p6-prescricao-detalhes,.p6-prescricao-conteudo,.p6-prescricao-resumo)
+ :is(input,textarea)::placeholder {
+  color:#2b2b2b;
+  -webkit-text-fill-color:currentColor;
+  opacity:1;
+ }
+}
