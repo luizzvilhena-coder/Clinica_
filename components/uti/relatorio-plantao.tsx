@@ -3,8 +3,10 @@ import {doseSedo,CALCULOS_SEDO} from '@/lib/preparos-infusao'
 import { nomeSetorP6, rotaSetor, rotuloLeitoP6 } from '@/lib/setores-p6'
 import { pendenciasVisiveisP6 } from './pendencias-alertas-p6'
 import { FileDown } from 'lucide-react'
-import { CULTURAS, DVAS, SEDATIVOS, PENDENCIAS, isPendenciaAtiva, condutasAutomaticas, prescricaoVisualAtual, prescricaoAuto, itemPontualOuCondicional, doseDva, pendenciasAutomaticasP6, type LeitoState } from '@/lib/uti'
-import { loadLeito, type Plantao } from '@/lib/leito-storage'
+import { DVAS, SEDATIVOS, condutasAutomaticas, prescricaoVisualAtual, itemPontualOuCondicional, itemDeHorario, doseDva, type LeitoState } from '@/lib/uti'
+import type { Plantao } from '@/lib/leito-storage'
+import {itemPrescricaoCuidadoP6} from '@/lib/cuidados-prescricao-p6'
+import {seccionarPrescricao} from '@/lib/seccionar-prescricao'
 import { downloadPlantaoColumnsPdf } from '@/lib/pdf-download'
 import {mapaPerfisP6,rotuloPassagemPerfilP6,type CategoriaPerfilP6} from '@/lib/perfil-paciente-p6'
 const preserveCodes=(v:string)=>String(v||'').replace(/\b(svd|tot|tqt|cvc|sng|sne|tev|lamg|aas|atb|atbs|d1|df|hd|trs|rx|tc)\b/gi,m=>m.toUpperCase())
@@ -64,8 +66,24 @@ const linhasImagem=(s:LeitoState):string[]=>{
  if(s.examesImagem===undefined&&s.rxAchados?.trim())linhas.push(['RX',s.rxData?dataCurta(s.rxData):'',s.rxAchados.trim()].filter(Boolean).join(' — '))
  return [...new Set(linhas)]
 }
+const normalHorario=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,'')
+const ordemEncerrada=(v:string)=>/\b(?:SUSPENS[OA]|SUSPENDER|ENCERRAD[OA]|DESCONTINUAD[OA]|NAO ADMINISTRAR|NAO USAR|STOP)\b/i.test(v.normalize('NFD').replace(/[\u0300-\u036f]/g,''))
 const resumoPrescricao=(s:LeitoState)=>{
- const itensPassagem=prescricaoVisualAtual(s).map(item=>item.texto)
+ const itensPassagem=prescricaoVisualAtual(s).flatMap(item=>{
+  const texto=item.texto.trim(),fonte=item.sourceText||texto
+  if(!texto||itemPrescricaoCuidadoP6(item))return []
+  // Dieta e procedimentos já aparecem nos seus próprios tópicos.
+  if(/^\s*(?:\d+[.)]\s*)?(?:DIETA|HIDRATA[ÇC][ÃA]O|HEMODI[ÁA]LISE|RESTRI[ÇC][ÃA]O H[ÍI]DRICA)\b/i.test(fonte))return []
+  const detalhes=item.sourceText?s.prescEditadosDetalhes?.[item.sourceText]:s.prescManualDetalhes?.[String(item.index)]
+  const flags=item.sourceText?s.prescEditadosMarcadores?.[item.sourceText]:s.prescManualMarcadores?.[String(item.index)]
+  const lida=seccionarPrescricao(texto)
+  const horario=detalhes?.aprazamento?.trim()||lida.detalhes.aprazamento||''
+  const condicional=[texto,fonte,horario,detalhes?.modoAdministracao].filter(Boolean).join(' ')
+  if(flags?.sos||flags?.acm||lida.marcadores.sos||lida.marcadores.acm||ordemEncerrada(condicional)||itemPontualOuCondicional(condicional))return []
+  const horarioInformado=!!horario&&!/^[-–—]+$|^n[ãa]o informad[oa]$|^sem hor[áa]rio$/i.test(horario)
+  if(!horarioInformado&&!itemDeHorario(texto))return []
+  return [horarioInformado&&!normalHorario(texto).includes(normalHorario(horario))?texto+' · '+horario:texto]
+ })
 
  const normal=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()
  const limpar=(v:string)=>{
@@ -120,7 +138,7 @@ function sinaisRegistrados(s:LeitoState){
   ['Evacuação',s.evac==='sim'?limpo(s.evacAspecto)||'Sim':s.evac==='nao'?['Não',limpo(s.evacUltima)&&'Última: '+dataExt(s.evacUltima)].filter(Boolean).join(' · '):''],
  ].filter(([,valor])=>valor).map(([rotulo,valor])=>rotulo+': '+valor)
 }
-function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,editavel=false){
+function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false){
  const atuais=((s as LeitoState & {avaliacoesEspecialistasP6?:Array<{especialidade:string;data?:string;conduta?:string}>}).avaliacoesEspecialistasP6||[]).filter(v=>v.especialidade?.trim()&&v.conduta?.trim())
  const legados=Object.entries(s.avaliacaoPreviaDetalhes||{}).filter(([nome,v])=>!!s.avaliacaoPreviaEspecialistas?.[nome]&&!!v.conduta?.trim()).map(([especialidade,v])=>({especialidade,data:v.data,conduta:v.conduta}))
  const porEspecialidade=new Map<string,{especialidade:string;data?:string;conduta?:string}>()
@@ -146,7 +164,9 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
  if(s.dvaStop)dva.push('STOP DVA'+(s.dvaStopData?' — '+dataExt(s.dvaStopData):''))
  const sed=s.sedoSim?SEDATIVOS.flatMap(f=>{const x=s.sedo?.[f.k];if(!x?.on)return [];const dose=doseSedo(f.k,x.conc||'',x.vazao,s.peso);return [f.n+': '+(dose!==null?Number(dose.toFixed(3)).toLocaleString('pt-BR')+' '+CALCULOS_SEDO[f.k].unit:x.vazao?x.vazao+' mL/h':'vazão pendente')]}):[]
  if(s.sedoStop)sed.push('STOP SEDAÇÃO'+(s.sedoStopData?' — '+dataExt(s.sedoStopData):'')+(s.sedoStopHora?' às '+s.sedoStopHora:''))
- const vitais=editavel?sinaisRegistrados(s):[]
+ const vitais=sinaisRegistrados(s)
+ // A hidratação continua disponível como suporte, sem misturar com medicamentos.
+ const hidratacao=premium?prescricaoVisualAtual(s).filter(item=>/^HIDRATA[ÇC][ÃA]O\s+(?:VENOSA|ORAL\/GAVAGEM):/i.test(item.sourceText||item.texto)&&item.texto.trim()&&!ordemEncerrada(item.texto)).map(item=>item.texto.replace(/^HIDRATA[ÇC][ÃA]O\s+/i,'')):[]
  const lab=labComSetas(linhaLab(s,hoje),s)
  const imagem=linhasImagem(s)
  const troca=(iso:string)=>iso?' · troca '+dataExt(iso):''
@@ -179,14 +199,14 @@ function bloco(n:number,s:LeitoState,hoje:string,setor:string,premium=false,edit
  const posPcrLinha=posPcr?['Pós-PCR',posPcrData?'em '+posPcrData:'',s.pcrHora?'às '+s.pcrHora:'',s.pcrCiclos?'· '+s.pcrCiclos+' ciclos':''].filter(Boolean).join(' '):''
  return `<section class="leito"><h2>Leito ${rotuloLeitoP6(setor,n)}${s.nomeCompleto ? ' — '+e(sentence(s.nomeCompleto)) : ''}</h2><div class="cols">
  <div class="col"><h3>Identificação</h3><b>HIPÓTESE DIAGNÓSTICA</b><p>${e([s.diag,s.diagSecundaria,posPcr?'Pós-PCR'+(posPcrData?' · '+posPcrData:''):''].filter(Boolean).join(' / ').toLocaleUpperCase('pt-BR')||'—')}</p><b>Idade</b><p>${e(s.idade||'—')} anos</p><b>Admissão hospitalar</b><p>${e(dataCurta(s.admissaoHospital||'')||'—')}</p><b>Admissão no setor</b><p>${e(dataCurta(s.admissaoSetor||'')||'—')}</p><b>Antecedentes pessoais</b><p>${e(sentence(s.antecedentes||'—'))}</p><b>Alergias</b><p>${e(sentence(s.alergias||'—'))}</p></div>
- <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p><b>Sedação</b>${ul(sed,'SEM')}${posPcrLinha?`<b>Pós-PCR</b><p>${e(posPcrLinha)}</p>`:''}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
- <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p>${vitais.length?`<b>Sinais vitais do leito</b>${ul(vitais)}`:''}<b>Sinais vitais</b><p>TABELA MANUAL</p></div>
+ <div class="col"><h3>Dieta / Suporte / Dispositivos</h3><b>Dieta</b><p>${e(s.dietaVia?(s.dietaVia==='Zero'?'Dieta zero':s.dietaVia+(s.dietaTipo?' — '+s.dietaTipo:'')+(s.dietaVazao?' — '+s.dietaVazao+' ml/h':'')):'—')}${s.restricaoHidrica&&s.limiteHidrico24h?' — Restrição hídrica: '+e(s.limiteHidrico24h)+' mL/24h':''}</p>${hidratacao.length?`<b>Hidratação</b>${ul(hidratacao)}`:''}<b>Sedação</b>${ul(sed,'SEM')}${posPcrLinha?`<b>Pós-PCR</b><p>${e(posPcrLinha)}</p>`:''}<b>Drogas vasoativas</b>${ul(dva,'SEM')}<b>Dispositivos</b>${ul(disp)}<b>Profilaxias</b>${ul([s.tevSim?'TEV: '+(s.tevTxt||'SIM'):'TEV:SEM',s.lamgSim?'LAMG: '+(s.lamgTxt||'SIM'):'LAMG:SEM'].filter(Boolean),'SEM')}</div>
+ <div class="col"><h3>ATB / CULTURAS / LABORATÓRIO</h3><b>ATBS ATUAIS</b>${ul(atb,'SEM')}<b>ATBS PRÉVIOS</b>${ul(prev,'SEM')}<b>Culturas</b>${ul(culturas,'SEM')}<b>LABORATÓRIO</b><p class="linha">${e((lab||'—').toLocaleUpperCase('pt-BR'))}</p><b>Sinais vitais do leito</b>${ul(vitais)}</div>
  <div class="col"><h3>Especialidades / Imagem</h3><b>Especialidades</b>${ul(especialistas)}<b>Exames de imagem</b>${ul(imagem)}</div>
- <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s))}`:""}</div>
+ <div class="col"><h3>Pendências / Condutas</h3><b>Pendências</b>${ul(pend)}<b>Condutas</b>${ul([...condutasAutomaticas(s,setor).map(t=>s.condutasEditadas?.[t]??t).filter(Boolean),...s.condutas.filter(Boolean)])}${premium?`<b>Prescrição</b>${ul(resumoPrescricao(s),'Nenhuma medicação de horário registrada')}`:""}</div>
  </div></section>`
 }
 export type PassagemEditavel={title:string;leito?:number;perfil?:{categoria:CategoriaPerfilP6;numero?:number;rotulo:string};columns:{title:string;entries:{label:string;text:string}[]}[]}[]
-export async function montarPassagem(hoje:string,setor:string,premium=false,editavel=false):Promise<PassagemEditavel>{
+export async function montarPassagem(hoje:string,setor:string,premium=false,_editavel=false):Promise<PassagemEditavel>{
  const resposta=await fetch(rotaSetor('/api/leito?todos=1',setor),{cache:'no-store'})
  if(!resposta.ok)throw new Error('Não foi possível consultar todos os leitos no banco.')
  const payload=await resposta.json()
@@ -196,7 +216,7 @@ export async function montarPassagem(hoje:string,setor:string,premium=false,edit
   const beds=Array.from({length:10},(_,i)=>{
    const dados=registros.get(i+1)
    if(!dados||!Object.values(dados).some(v=>typeof v==='string'&&v.trim()))return null
-   const doc=new DOMParser().parseFromString(bloco(i+1,dados,hoje,setor,premium,editavel),'text/html')
+   const doc=new DOMParser().parseFromString(bloco(i+1,dados,hoje,setor,premium),'text/html')
    const columns=Array.from(doc.querySelectorAll('.col')).map(col=>{
     const title=col.querySelector('h3')?.textContent?.trim()||'Dados'
     const entries:{label:string;text:string}[]=[]

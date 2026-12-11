@@ -1,5 +1,5 @@
 'use client'
-import {infusoesDvaControleP6,linhasDispositivosControlesP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {infusoesDvaControleP6,linhasDispositivosControlesP6,medidaControleP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {escalaNeurologica} from '@/lib/escala-neurologica'
 import { nomeSetorP6, rotuloLeitoP6 } from '@/lib/setores-p6'
@@ -132,12 +132,13 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
     const vazoes=new Map(infusoesDvaControleP6(s).map(d=>[d.id,d.vazao]))
     const drogas=DVAS.flatMap(d=>{
       const x=s.dva[d.k]
-      if(!infusaoAtiva(x))return []
+      // A concentração pode estar pré-preenchida, mas não comprova infusão ativa.
+      if(!infusaoAtiva(x)||x.on!==true&&!medidaControleP6(x.vazao,Number.MIN_VALUE))return []
       const dose=doseDva(d.k,x.conc,x.vazao,s.peso),vazao=vazoes.get(d.k)
       const doseTexto=dose!==null?Number(dose.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4})+(d.k==='vasopressina'?' UI/MIN':d.k==='nitroglicerina'?' MCG/MIN':' MCG/KG/MIN'):''
       return [[d.n.toUpperCase(),doseTexto,vazao?(doseTexto?'('+vazao+' ML/H)':vazao+' ML/H'):''].filter(Boolean).join(' ')]
     })
-    sections.push('EM USO DE '+(drogas.length?drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DROGAS VASOATIVAS'))
+    sections.push(drogas.length?'EM USO DE '+drogas.slice(0,-1).join(', ')+(drogas.length>1?' E ':'')+drogas.at(-1):'DVA ASSINALADA, SEM FÁRMACO ATIVO REGISTRADO')
   } else if(setor!=='Enfermaria')sections.push(s.confirmacoes?.dva?'SEM USO DE DROGAS VASOATIVAS':'USO DE DROGAS VASOATIVAS NÃO INFORMADO')
 
   const controls: string[] = [tendency(s.fc), tendency(s.pa)].filter(v=>v&&!(setor==='Enfermaria'&&/^(?:HEMODINAMICAMENTE )?(?:ESTÁVEL|INSTÁVEL)$/.test(v)))
@@ -181,7 +182,7 @@ export function evolutionText(s: LeitoState, dataPlantao: string, setor='UTI') {
   else urine+=via==='Fralda'?', BALANÇO HÍDRICO PREJUDICADO':', BALANÇO HÍDRICO NÃO INFORMADO'
   if(setor==='Enfermaria'){sections.push(...linhasEliminacoesP6(s).map(l=>l.toLocaleUpperCase('pt-BR')));if(s.balanco)sections.push('BH '+s.balanco+' ML')}else sections.push(urine)
   const posicaoDispositivos=sections.length
-  const dispositivos=linhasDispositivosControlesP6(s,true)
+  const dispositivos=linhasDispositivosControlesP6(s,true,true)
   const hemodialise=textoHemodialiseControlesP6(s,dataPlantao)
 
   const nutrition: string[] = []

@@ -86,7 +86,7 @@ export function textoHemodialiseControlesP6(s: LeitoState, dataEvolucao: string)
   return 'Hemodiálise'+quando+(volume?`, com retirada de ${volume} mL`:registro?`, ${registro}`:'')
 }
 
-export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false) {
+export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false, somenteComDebito = false) {
   const registrados = s.p6Integracoes?.dispositivos ?? []
   const linhas: string[] = []
   const abreviar = (nome: string, local = '', volume = '', horas = '', aspecto = '', data = '') => {
@@ -102,13 +102,15 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
   for (const d of registrados) {
     if (!d.retirado && d.nome.trim()) {
       const svd = chaveNome(d.nome)==='svd'
-      linhas.push(abreviar(d.nome,d.local,svd?s.svdDebito:d.debito,svd?s.p6Integracoes?.diureseHoras:d.debitoHoras,chaveNome(d.nome)==='sng'?d.aspecto:'',d.data))
+      const volume=svd?s.svdDebito:d.debito
+      if (somenteComDebito && !medidaControleP6(volume)) continue
+      linhas.push(abreviar(d.nome,d.local,volume,svd?s.p6Integracoes?.diureseHoras:d.debitoHoras,chaveNome(d.nome)==='sng'?d.aspecto:'',d.data))
     }
   }
   const vistos = new Set(registrados.map(d=>chaveNome(d.nome)))
   const legado = (nome: string, local = '', volume = '', horas = '', aspecto = '', data = '') => {
     const chave = chaveNome(nome)
-    if (!chave || vistos.has(chave)) return
+    if (!chave || vistos.has(chave) || somenteComDebito && !medidaControleP6(volume)) return
     vistos.add(chave)
     linhas.push(abreviar(nome,local,volume,horas,aspecto,data))
   }
