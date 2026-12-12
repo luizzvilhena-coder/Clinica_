@@ -2,7 +2,7 @@ import type { LeitoState } from './uti'
 
 export type TipoGasometria = '' | 'arterial' | 'venosa' | 'capilar'
 export type MedidasGasometria = { ph: string; pco2: string; po2: string; hco3: string; be: string }
-export type GasometriaImportada = { id?:string; tipo: TipoGasometria; data: string; valores: MedidasGasometria; texto: string; complementares?: {tco2?:string;satO2?:string} }
+export type GasometriaImportada = { horaColeta?:string;dataLiberacao?:string;horaLiberacao?:string; id?:string; tipo: TipoGasometria; data: string; valores: MedidasGasometria; texto: string; complementares?: {tco2?:string;satO2?:string} }
 export const CAMPOS_GASOMETRIA = [
   ['ph','pH',/\bp\s*h\b/i],
   ['pco2','PCO₂ (mmHg)',/\b(?:p\s*[av]?\s*co\s*2|press[aã]o\s+(?:parcial\s+)?(?:de\s+)?co\s*2)\b/i],
@@ -85,18 +85,18 @@ export function atualizarGasometrias(s: LeitoState, coletas: GasometriaImportada
     const existente=registros.findIndex(x=>x.id===id)
     if(existente>=0)registros[existente]={...coleta,id}
     else registros.push({...coleta,id})
-    if(!atual || coleta.data>=atual.data){
-      atual={data:coleta.data,tipo:coleta.tipo}
+    if(!atual || coleta.data>atual.data || coleta.data===atual.data&&(!coleta.horaColeta||!atual.horaColeta||coleta.horaColeta>=atual.horaColeta)){
+      atual={data:coleta.data,tipo:coleta.tipo,horaColeta:coleta.horaColeta}
       valores=coleta.valores
     }
   }
   return {...s,gasometriasP6:registros,gasometriaAtualP6:atual,gaso:valores}
 }
 
-type ValoresColeta = {data:string; tipo?:TipoGasometria; valores:Partial<MedidasGasometria>}
+type ValoresColeta = {data:string; horaColeta?:string; tipo?:TipoGasometria; valores:Partial<MedidasGasometria>}
 
 export function chaveGasometriaP6(coleta:ValoresColeta) {
-  return JSON.stringify([coleta.data,coleta.tipo||'',...CAMPOS_GASOMETRIA.map(([k])=>coleta.valores[k]?.trim().replace(',','.')||'')])
+  return JSON.stringify([coleta.data,coleta.tipo||'',...(coleta.horaColeta?[coleta.horaColeta]:[]),...CAMPOS_GASOMETRIA.map(([k])=>coleta.valores[k]?.trim().replace(',','.')||'')])
 }
 
 export function textoSemGasometriasExcluidasP6(texto:string,data:string,s:LeitoState) {
@@ -109,7 +109,7 @@ export function textoSemGasometriasExcluidasP6(texto:string,data:string,s:LeitoS
 }
 
 export function gasometriaAtualDoLeito(s:LeitoState):Omit<GasometriaImportada,'texto'> {
-  const atual:Omit<GasometriaImportada,'texto'>={data:s.gasometriaAtualP6?.data||'',tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso}
+  const atual:Omit<GasometriaImportada,'texto'>={data:s.gasometriaAtualP6?.data||'',tipo:s.gasometriaAtualP6?.tipo||'',horaColeta:s.gasometriaAtualP6?.horaColeta,valores:s.gaso}
   const chave=chaveGasometriaP6(atual)
   return s.gasometriasP6?.findLast(registro=>chaveGasometriaP6(registro)===chave)||atual
 }
@@ -121,12 +121,12 @@ export function excluirGasometriaP6(s:LeitoState,id?:string):LeitoState {
   const restantes=(s.gasometriasP6||[]).filter(item=>item.id!==id)
   const gasometriasExcluidasP6={...s.gasometriasExcluidasP6,[chaveGasometriaP6(registro)]:true as const}
   if(id&&atual.id!==id)return {...s,gasometriasP6:restantes,gasometriasExcluidasP6}
-  const maisRecente=restantes.reduce<(typeof restantes)[number]|undefined>((recente,item)=>!recente||item.data>=recente.data?item:recente,undefined)
+  const maisRecente=restantes.reduce<(typeof restantes)[number]|undefined>((recente,item)=>!recente||item.data>recente.data||item.data===recente.data&&(!item.horaColeta||!recente.horaColeta||item.horaColeta>=recente.horaColeta)?item:recente,undefined)
   return {
     ...s,
     gasometriasP6:restantes,
     gasometriasExcluidasP6,
-    gasometriaAtualP6:maisRecente?{data:maisRecente.data,tipo:maisRecente.tipo}:undefined,
+    gasometriaAtualP6:maisRecente?{data:maisRecente.data,tipo:maisRecente.tipo,horaColeta:maisRecente.horaColeta}:undefined,
     gaso:maisRecente?.valores||{ph:'',pco2:'',po2:'',hco3:'',be:''},
   }
 }

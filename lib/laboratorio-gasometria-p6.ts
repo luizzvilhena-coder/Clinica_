@@ -1,4 +1,4 @@
-import {LAB_FIELDS,separarLaboratoriosPorData,parseLabText,type LabExtraValue,type LabField,type LabImportBlock} from './lab-history'
+import {LAB_FIELDS,compararColetasLabP6,separarLaboratoriosPorData,parseLabText,type LabExtraValue,type LabField,type LabImportBlock} from './lab-history'
 import {lerGasometria,separarGasometrias,atualizarGasometrias,type GasometriaImportada} from './gasometria'
 import {CAMPOS_HEMOGRAMA,extrairLaudoPontilhado} from './laudo-laboratorio-pontilhado'
 import type {LeitoState} from './uti'
@@ -107,7 +107,7 @@ export function separarLabGasoP6(text:string,ano:number):BlocoLabGasoP6[]{
 }
 export function temResultadosLabGasoP6(b:BlocoLabGasoP6){return Object.keys(b.values).length>0||!!b.gasometrias?.length}
 export function datasLabGasoValidasP6(b:BlocoLabGasoP6){
- const d=new Date(b.date+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(b.date)&&Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===b.date&&!b.gasometrias?.some(g=>g.data&&g.data!==b.date)
+ const d=new Date(b.date+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(b.date)&&(!b.horaColeta||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(b.horaColeta))&&Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===b.date&&!b.gasometrias?.some(g=>g.data&&g.data!==b.date)
 }
 export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
  let st=s
@@ -115,13 +115,13 @@ export function salvarLabGasoP6(s:LeitoState,blocos:BlocoLabGasoP6[]){
   if(!datasLabGasoValidasP6(b)||!temResultadosLabGasoP6(b))continue
   if(Object.keys(b.values).length){
    // Each confirmed collection has its own ID, including collections on the same day.
-   st={...st,labHistory:[{id:b.id,date:b.date,text:b.text,values:b.values},...(st.labHistory||[]).filter(x=>x.id!==b.id)].sort((a,b)=>a.date.localeCompare(b.date))}
+   st={...st,labHistory:[{id:b.id,date:b.date,horaColeta:b.horaColeta,dataLiberacao:b.dataLiberacao,horaLiberacao:b.horaLiberacao,text:b.text,values:b.values},...(st.labHistory||[]).filter(x=>x.id!==b.id)].sort((a,b)=>a.date.localeCompare(b.date)||compararColetasLabP6(b,a))}
   }
-  st=atualizarGasometrias(st,(b.gasometrias||[]).map((g,i)=>({...g,id:g.id||b.id+':gaso:'+i,data:b.date})))
+  st=atualizarGasometrias(st,(b.gasometrias||[]).map((g,i)=>({...g,id:g.id||b.id+':gaso:'+i,data:b.date,horaColeta:b.horaColeta,dataLiberacao:b.dataLiberacao,horaLiberacao:b.horaLiberacao})))
  }
  return st
 }
 export function labGasoSalvoP6(s:LeitoState,b:BlocoLabGasoP6){
  const lab=s.labHistory?.find(x=>x.id===b.id)
- return (!Object.keys(b.values).length||!!lab&&lab.date===b.date&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
+ return (!Object.keys(b.values).length||!!lab&&lab.date===b.date&&(lab.horaColeta||'')===(b.horaColeta||'')&&Object.entries(b.values).every(([k,v])=>k==='outrosExames'?(b.values.outrosExames||[]).every(e=>lab.values.outrosExames?.some(x=>x.nome===e.nome&&x.valor===e.valor)):lab.values[k as keyof typeof lab.values]===v))&&(b.gasometrias||[]).every((g,i)=>s.gasometriasP6?.some(x=>x.id===(g.id||b.id+':gaso:'+i)&&x.data===b.date&&(x.horaColeta||'')===(b.horaColeta||'')&&x.tipo===g.tipo&&JSON.stringify(x.valores)===JSON.stringify(g.valores)&&JSON.stringify(x.complementares)===JSON.stringify(g.complementares)))
 }

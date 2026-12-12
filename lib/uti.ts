@@ -6,7 +6,7 @@ import {lerProfilaxiaPrescrita} from './profilaxias-prescricao'
 import {padraoInfusao,type PreparoInfusao} from './preparos-infusao'
 import {escalaNeurologica} from './escala-neurologica'
 import type { GasometriaImportada, MedidasGasometria, TipoGasometria } from './gasometria'
-import { parseLabText, currentLab, previousLab, labTrend, type LabSnapshot } from '@/lib/lab-history'
+import { parseLabText, currentLab, previousLab, labTrend, compararColetasLabP6, type LabSnapshot } from '@/lib/lab-history'
 import {condutasProtocolos,type ProtocoloPaciente} from './protocolos-macedo'
 export type Atb = { nome: string; data: string; conc: string; vazao: string; fim?: string; aprazamento?: string }
 export type Infusao = { refPerfil?:string;refMin?:string;refMax?:string;preparo?:PreparoInfusao; conc: string; vazao: string; on?: boolean; textoImportado?: string }
@@ -407,7 +407,7 @@ export type LeitoState = {
   gaso: MedidasGasometria
   gasometriasP6?: Array<GasometriaImportada & { id: string }>
   gasometriasExcluidasP6?: Record<string,true>
-  gasometriaAtualP6?: { data: string; tipo: TipoGasometria }
+  gasometriaAtualP6?: { data: string; tipo: TipoGasometria;horaColeta?:string }
   rxSim: boolean
   rxData: string
   rxAchados: string
@@ -758,7 +758,7 @@ export function checkoutItens(s: LeitoState, hoje: string): CheckoutItem[] {
 export function creatininaClcrP6(s:LeitoState){
  const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem'}).format(new Date())
  const digitada=parseLabText(s.outrosLaboratorios||'').creat
- const lab=[...(s.labHistory||[])].filter(x=>x.date&&x.date<=hoje&&String(x.values?.creat||'').trim()).sort((a,b)=>b.date.localeCompare(a.date))[0]
+ const lab=[...(s.labHistory||[])].filter(x=>x.date&&x.date<=hoje&&String(x.values?.creat||'').trim()).sort((a,b)=>compararColetasLabP6(b,a))[0]
  const texto=String(digitada||lab?.values.creat||s.creat||'').trim(),data=digitada?'':lab?.date||''
  const match=/^([\d.,]+)\s*(mg\s*\/\s*d[lL]|[µμu]mol\s*\/\s*[lL])?$/i.exec(texto)
  const valor=match?numeroClinicoP6(match[1])/(match[2]&&/mol/i.test(match[2])?88.4:1):NaN

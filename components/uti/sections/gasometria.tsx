@@ -49,6 +49,7 @@ export function RevisaoGasometrias({ coletas, update, confirmarSalvamento, onSal
         </select></label>
         <label>Data da coleta <input className="rounded border bg-background p-1" type="date" value={item.data}
           onChange={e=>patch(i,{data:e.target.value})}/></label>
+        <label>Horário da coleta (opcional)<input aria-label={'Horário da gasometria '+(i+1)} type="time" className="rounded border bg-background p-1" value={item.horaColeta||''} onChange={e=>patch(i,{horaColeta:e.target.value})}/></label>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {CAMPOS_GASOMETRIA.map(([k,label])=><label key={k} className="min-w-0">
@@ -102,7 +103,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       <div className="flex items-center justify-between gap-2"><b>Gasometria atual</b>
         <button type="button" disabled={excluindo} aria-label="Excluir gasometria atual" onClick={()=>void excluir(atual)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50">Excluir</button>
       </div>
-      <p>{[s.gasometriaAtualP6?.tipo,s.gasometriaAtualP6?.data.split('-').reverse().join('/')].filter(Boolean).join(' · ')}</p>
+      <p>{[s.gasometriaAtualP6?.tipo,s.gasometriaAtualP6?.data.split('-').reverse().join('/'),s.gasometriaAtualP6?.horaColeta].filter(Boolean).join(' · ')}</p>
       <p>{CAMPOS_GASOMETRIA.filter(([k])=>s.gaso[k]).map(([k,label])=>label+' '+s.gaso[k]).join(' · ')}</p>
       <p>{interpretarGasometria({tipo:s.gasometriaAtualP6?.tipo||'',valores:s.gaso})}</p>
     </div>}
@@ -120,7 +121,7 @@ export function Gasometria({ s, hoje, update, confirmarSalvamento }: SectionProp
       <summary className="cursor-pointer font-semibold"><Clock aria-hidden="true" className="p6-historico-icone"/>Histórico de gasometrias ({s.gasometriasP6?.length})</summary>
       {s.gasometriasP6?.slice().reverse().map(item=><div key={item.id} className="border-t py-1">
         <div className="flex items-center justify-between gap-2">
-          <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'} · {item.tipo||'Tipo não informado'}</b>
+          <b>{item.data?item.data.split('-').reverse().join('/'):'Sem data'}{item.horaColeta?' · '+item.horaColeta:''} · {item.tipo||'Tipo não informado'}</b>
           <button type="button" disabled={excluindo} onClick={()=>void excluir(item)} className="p6-acao-excluir rounded border border-red-500/40 px-2 py-1 disabled:opacity-50">Excluir</button>
         </div>
         <p>{[CAMPOS_GASOMETRIA.filter(([k])=>item.valores[k]).map(([k,label])=>label+' '+item.valores[k]).join(' · '),textoComplementaresGasometriaP6(item)].filter(Boolean).join(' · ')}</p>

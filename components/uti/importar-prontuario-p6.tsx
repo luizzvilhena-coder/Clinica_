@@ -1,4 +1,8 @@
 'use client'
+import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
+import {pareceLaudoLaboratorialP6} from '@/lib/importacao-laboratorio-ia-p6'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {lerBlocoLabGasoP6,salvarLabGasoP6,temResultadosLabGasoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {admissaoNoSetor} from '@/lib/cadastro-complementar'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasDicionarioP6,destinosDicionarioP6,termoDesconhecidoDicionarioP6,correcaoDicionarioP6,type AliasClinicoP6} from '@/lib/dicionario-clinico-p6'
@@ -13,7 +17,7 @@ import {lerInicioAntibioticoP6,lerFimAntibioticoP6} from '@/lib/data-antibiotico
 import type { SectionProps } from './types'
 import { DESTINOS_CLINICOS, aplicarComplementoClinico, lerInfusaoImportada, drogasImportacao, type RevisaoInfusao } from '@/lib/importacao-clinica'
 import { aplicarCulturaImportada, lerCulturaImportada } from '@/lib/culturas-importacao'
-import { lerAdmissaoRapida, mesclarLaboratorioDatado, type TrechoRapido } from '@/lib/admissao-rapida'
+import { lerAdmissaoRapida, type TrechoRapido } from '@/lib/admissao-rapida'
 import { atualizarGasometrias, lerGasometria, interpretarGasometria } from '@/lib/gasometria'
 import { formatarTextoImportado,formatarValorImportado } from '@/lib/formatar-texto-importado'
 import { lerEvolucaoGeradaP6 } from '@/lib/importacao-evolucao-reversa'
@@ -32,6 +36,7 @@ import { camposIdentificacaoProntuario } from '@/lib/identidade-prontuario'
 import {separarRevisaoPrescricao,divergenciasDaPrescricao,destinosSomentePrescricao} from '@/lib/revisao-somente-prescricao'
 
 type Candidate = RevisaoInfusao & {
+  coletaLab?:BlocoLabGasoP6
   id: string
   campo: string
   destino: string
@@ -320,6 +325,13 @@ function conferirIdentidadeDaImportacao(prev:LeitoState, rows:Candidate[],confir
   conferirRevisaoIdentidade(prev,identidadeParaConferencia(rows),confirmadas)
 }
 
+function blocoLabDoCandidatoP6(row:Candidate,valor=row.valor,date=isoDate(row.data)):BlocoLabGasoP6{
+ const leitura=lerBlocoLabGasoP6(valor,Number(date.slice(0,4))||new Date().getFullYear())
+ const horaColeta=row.hora??leitura.horaColeta??row.coletaLab?.horaColeta
+ const bloco={...row.coletaLab,...leitura,id:row.id,date,horaColeta,text:valor,gasometrias:leitura.gasometrias?.map(g=>({...g,data:date,horaColeta}))}
+ return {...bloco,text:textoResumoLabGasoP6(bloco,true)||valor}
+}
+
 function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,identidadeConfirmada=false,setorAtual='') {
   const next={...prev} as LeitoState&Record<string,any>
   const camposLivres:Record<string,unknown>=next
@@ -344,11 +356,11 @@ function applyRows(prev:LeitoState, rows:Candidate[], contexto:Candidate[]=rows,
     if (key==='gasometriaP6') {
       const gas=lerGasometria(value)
       if(!Object.values(gas.valores).some(Boolean))throw Error('Confira os valores da gasometria.')
-      Object.assign(next,atualizarGasometrias(next,[{...gas,data:date||gas.data}]))
+      Object.assign(next,atualizarGasometrias(next,[{...gas,id:row.id,data:date||gas.data,horaColeta:row.hora}]))
       continue
     }
     if (key==='laboratorioDatadoP6') {
-      if(date)next.labHistory=mesclarLaboratorioDatado(next.labHistory||[],date,value)
+      if(date)Object.assign(next,salvarLabGasoP6(next,[blocoLabDoCandidatoP6(row,value,date)]))
       continue
     }
     if (key==='problemasAtivosP6') {
@@ -552,6 +564,8 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const [identidadeMultipla,setIdentidadeMultipla]=useState(()=>modoPrescricao&&separarRevisaoPrescricao(leituraInicial?.trechos||[]).multipla)
   const destinosDisponiveis=modoPrescricao?DESTINOS.filter(([key])=>destinosSomentePrescricao.has(key)):DESTINOS
   const [texto,setTexto]=useState(leituraInicial?.texto||'')
+  const pacienteLeitura=useRef(identidadeCondutas(0,setor,s)),textoLeitura=useRef(texto)
+  pacienteLeitura.current=identidadeCondutas(0,setor,s);textoLeitura.current=texto
   const importacaoAtualRef=useRef(novoId())
   const [textoRevisado,setTextoRevisado]=useState(leituraInicial?.texto||'')
   const textoRevisadoRef=useRef(leituraInicial?.texto||'')
@@ -565,6 +579,9 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
   const [aplicando,setAplicando]=useState(false)
   const camposAplicadosRef=useRef(new Set<string>())
   const [busy,setBusy]=useState(false)
+  const requisicaoLab=useRef(0),lendoLab=useRef(false)
+  const identidadeLab=identidadeCondutas(0,setor,s)
+  useEffect(()=>{requisicaoLab.current++;if(lendoLab.current){lendoLab.current=false;setBusy(false)}setRows(v=>v.some(r=>r.origem==='laboratorio-ia')?[]:v)},[identidadeLab])
   const [erro,setErro]=useState('')
   const [aviso,setAviso]=useState(()=>leituraInicial?avisoLeitura(leituraInicial):'')
   const [aba,setAba]=useState<'texto'|'trechos'>(leituraInicial?'trechos':'texto')
@@ -911,6 +928,20 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       setRows(sugestoesLocais(leitura.itens));mudarAba('trechos');setAviso('Somente os medicamentos e a hidratação prescrita foram separados. Cabeçalho do paciente não será importado.');return
     }
     setModoPrescricao(false);setIdentidadeDocumento([]);setIdentidadeMultipla(false)
+    if(pareceLaudoLaboratorialP6(texto)){
+      const paciente=pacienteLeitura.current,fonte=texto,pedido=++requisicaoLab.current
+      lendoLab.current=true;setBusy(true)
+      try{
+        const resultado=await lerLaboratorioComIAP6(fonte)
+        if(pedido!==requisicaoLab.current||paciente!==pacienteLeitura.current||fonte!==textoLeitura.current)return
+        const identificacoes=sugestoesLocais(lerAdmissaoRapida(fonte).filter(t=>camposIdentificacaoProntuario.some(k=>k===t.destino))).map(c=>({...c,incluir:false}))
+        const candidatos:Candidate[]=resultado.blocos.map(b=>({id:b.id,campo:'Laboratório — coleta',destino:'laboratorioDatadoP6',valor:b.text,evidencia:b.text,confianca:'media',incluir:true,modo:'acrescentar',data:b.date,hora:b.horaColeta,origem:'laboratorio-ia',coletaLab:b}))
+        setRows([...identificacoes,...candidatos]);mudarAba('trechos')
+        setAviso('Laudo lido com IA. Confira resultados, data da coleta e horário opcional. Cada coleta terá seu registro, inclusive no mesmo dia.'+(resultado.pendencias.length?' Conferir: '+resultado.pendencias.join(' · '):''))
+      }catch(e){if(paciente===pacienteLeitura.current)setErro(e instanceof Error?e.message:'Falha na leitura. O texto foi preservado.')}
+      finally{if(pedido===requisicaoLab.current){lendoLab.current=false;setBusy(false)}}
+      return
+    }
     const reversa=lerEvolucaoGeradaP6(texto)
     if(reversa.length&&!forcarIA){
       const candidatos:Candidate[]=reversa.map((item,index)=>({
@@ -1003,7 +1034,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       if(row.destino==='laboratorioDatadoP6'){
         const data=isoDate(row.data)
         if(!data){setErro('Informe a data da coleta no bloco de laboratório.');return}
-        if(!mesclarLaboratorioDatado([],data,valor).length){setErro('Revise o laboratório de '+data+'. Nenhum resultado foi reconhecido.');return}
+        if(!temResultadosLabGasoP6(blocoLabDoCandidatoP6(row,valor,data))){setErro('Revise o laboratório de '+data+'. Nenhum resultado foi reconhecido.');return}
       }
       const especialidade=resolverEspecialidade(row.especialidade,row.evidencia,valor)
       if(row.destino==='avaliacaoEspecialistaP6'&&!especialidade){
@@ -1048,7 +1079,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
     if(item.destino==='laboratorioDatadoP6'){
       const data=isoDate(item.data)
       if(!data){setErro('Informe a data da coleta antes de aplicar ao histórico do laboratório.');return}
-      if(!mesclarLaboratorioDatado([],data,item.valor).length){setErro('Nenhum resultado laboratorial foi reconhecido neste trecho.');return}
+      if(!temResultadosLabGasoP6(blocoLabDoCandidatoP6(item,item.valor,data))){setErro('Nenhum resultado laboratorial foi reconhecido neste trecho.');return}
     }
     if(DATE_TARGETS.has(item.destino)&&!isoDate(item.valor)){
       setErro('Revise a data de '+(labels[atual.destino]||atual.destino)+'. Use AAAA-MM-DD ou altere o destino.')
@@ -1108,7 +1139,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         if(!KEYS.has(row.destino))throw Error('Confira o destino do campo antes de importar.')
         const erroAdmissao=validarAdmissaoDefinitiva(row);if(erroAdmissao)throw Error(erroAdmissao)
         if(DATE_TARGETS.has(row.destino)&&!isoDate(row.valor))throw Error('Revise a data de '+(labels[row.destino]||row.destino)+'.')
-        if(row.destino==='laboratorioDatadoP6'&&(!isoDate(row.data)||!mesclarLaboratorioDatado([],isoDate(row.data),row.valor).length))throw Error('Revise a data e os resultados do laboratório.')
+        if(row.destino==='laboratorioDatadoP6'&&(!isoDate(row.data)||!temResultadosLabGasoP6(blocoLabDoCandidatoP6(row))))throw Error('Revise a data e os resultados do laboratório.')
         if(row.destino==='avaliacaoEspecialistaP6'&&!resolverEspecialidade(row.especialidade,row.evidencia,row.valor))throw Error('Informe a especialidade do parecer.')
       }
       preservarRolagem()
@@ -1191,6 +1222,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
             </label>
             {row.origem==='prescricao-hospitalar'&&<label className="block text-xs font-semibold">Destino<select aria-label={'Destino do trecho '+row.id} className="mt-1 block w-full rounded border bg-background p-2" value={row.destino} onChange={e=>patch(row.id,{destino:e.target.value,incluir:e.target.value!=='semDestino',modo:'acrescentar'})}>{destinosDisponiveis.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
             {row.destino==='gasometriaP6'&&row.incluir&&<p className="text-xs text-muted-foreground">{interpretarGasometria(lerGasometria(row.valor))}</p>}
+            {['laboratorioDatadoP6','gasometriaP6'].includes(row.destino)&&<label className="block text-xs font-semibold">Horário da coleta (opcional)<input aria-label={'Horário da coleta '+row.id} type="time" value={row.hora||''} className="mt-1 rounded border bg-background p-1.5" onChange={e=>patch(row.id,{hora:e.target.value})}/></label>}
             <CamposAdmissaoDefinitiva row={row} onChange={changes=>patch(row.id,changes)}/>
             {inf&&row.incluir&&<div className="text-xs text-muted-foreground">
               {inf.concentracao&&<span>Concentração {inf.concentracao} {inf.unidade}. </span>}
@@ -1261,6 +1293,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         {atual.destino==='culturasP6'&&<p className="rounded border bg-background p-2">Tipo reconhecido: <b>{lerCulturaImportada(atual.valor).tipo||'Outra cultura'}</b>. Confira o trecho e a data antes de aplicar.</p>}
         {(atual.destino==='sedacaoSituacaoP6'||atual.destino==='dvaSituacaoP6'||atual.destino==='evacuacaoP6'||atual.destino==='exameImagemP6'||atual.destino==='culturasP6'||atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6'||atual.destino==='atbAtualP6'||atual.destino==='atbPrevioP6'||atual.destino==='avaliacaoEspecialistaP6'||atual.destino==='desfechoP6'||atual.destino==='admissaoImportadaP6'||atual.destino==='gasometriaP6'||atual.destino==='laboratorioDatadoP6'||atual.destino==='exameFisicoP6')&&<div className="grid grid-cols-2 gap-2">
           <label>Data explícita<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.data)||''} onChange={e=>patch(atual.id,{data:e.target.value})}/></label>
+          {['laboratorioDatadoP6','gasometriaP6'].includes(atual.destino)&&<label>Horário da coleta (opcional)<input aria-label="Horário da coleta em revisão" type="time" className="mt-1 w-full rounded border bg-background p-1.5" value={atual.hora||''} onChange={e=>patch(atual.id,{hora:e.target.value})}/></label>}
           {(atual.destino==='dispositivoAtivoP6'||atual.destino==='dispositivoRetiradoP6')&&<label>Local/lado<input className="mt-1 w-full rounded border bg-background p-1.5" value={atual.local||''} onChange={e=>patch(atual.id,{local:e.target.value})} placeholder="Ex.: dreno torácico esquerdo"/></label>}
           {atual.destino==='dispositivoRetiradoP6'&&<label>Data da retirada<input type="date" className="mt-1 w-full rounded border bg-background p-1.5" value={isoDate(atual.dataRetirada)||''} onChange={e=>patch(atual.id,{dataRetirada:e.target.value})}/></label>}
         </div>}

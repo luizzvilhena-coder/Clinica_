@@ -84,9 +84,11 @@ export const LAB_FIELDS = [
 export type LabField = typeof LAB_FIELDS[number][0]
 export type LabExtraValue = { nome:string; valor:string }
 export type LabValues = Partial<Record<LabField,string>> & { outrosExames?:LabExtraValue[]; observacaoHemograma?:string }
-export type LabSnapshot = { id?:string; date:string; values:LabValues; text:string }
+export type HorariosLaboratorioP6 = {horaColeta?:string;dataLiberacao?:string;horaLiberacao?:string}
+export type LabSnapshot = HorariosLaboratorioP6 & { id?:string; date:string; values:LabValues; text:string }
 
-export type LabImportBlock = { id:string; date:string; text:string; values:LabValues }
+export type LabImportBlock = HorariosLaboratorioP6 & { id:string; date:string; text:string; values:LabValues }
+export const compararColetasLabP6=(a:{date:string;horaColeta?:string},b:{date:string;horaColeta?:string})=>a.date.localeCompare(b.date)||(a.horaColeta&&b.horaColeta?a.horaColeta.localeCompare(b.horaColeta):0)
 
 const detalhesHemograma = new Set<LabField>([
   'hemacias','neutrofilos','linfocitos','monocitos','eosinofilos','basofilos','bastonetes','vcm','hcm','chcm','rdw','vpm','pdw',
@@ -112,7 +114,7 @@ const marcaReferenciaLab=/(?:\b(?:valor(?:es)?|intervalo(?:s)?|faixa(?:s)?)(?:\s
 const demografiaReferenciaLab=/^(?:adultos?|homem|homens|mulher|mulheres|gestantes|gr[aá]vidas|crian[cç]as|lactentes|neonatos?|rec[eé]m[- ]nascidos?|masculino|feminino|ambos\s+os\s+sexos|idosos?|faixa\s+et[aá]ria|de\s+\d+\s+a\s+\d+\s+anos)(?:\b|\s*[:=])/i
 const faixaReferenciaLab=/^[\s:=(|]*[<>≤≥]?\s*[+-]?\d+(?:[.,]\d+)*\s*(?:a\s+|[-–—]\s*)\d/i
 /** Remove referências antes de todos os caminhos de leitura, inclusive exames livres. */
-function semReferenciasLaboratorio(texto:string){
+export function semReferenciasLaboratorio(texto:string){
  const linhas=texto.split('\n'),saida:string[]=[]
  let emReferencia=false,referenciaGlobal=false,resultadoPendente=false,viuResultado=false,tabelaResultados=false
  for(let i=0;i<linhas.length;i++){
@@ -408,11 +410,18 @@ export function currentLab(s:LeitoState):LabValues {
     leiturasBrutas.set(bruto,leitura)
   }
   const parsed={...leitura}
-  // Sem rascunho, a tela continua mostrando somente a última coleta salva;
+  // Sem rascunho, usa os resultados mais recentes de cada exame no último dia salvo;
   // o texto bruto pode ser limpo após a confirmação sem apagar o histórico.
   if(!Object.keys(parsed).length){
-    const ultimo=(s.labHistory||[]).reduce<LabSnapshot|undefined>((atual,coleta)=>!atual||coleta.date.localeCompare(atual.date)>0?coleta:atual,undefined)
-    if(ultimo)Object.assign(parsed,ultimo.values)
+    const recentes=[...(s.labHistory||[])].sort((a,b)=>compararColetasLabP6(b,a))
+    const dataAtual=recentes[0]?.date
+    // Complementa exames distintos do mesmo dia; cada repetição continua no histórico.
+    const extras=new Map<string,LabExtraValue>()
+    for(const coleta of recentes.filter(c=>c.date===dataAtual).reverse()){
+      Object.assign(parsed,coleta.values)
+      for(const exame of coleta.values.outrosExames||[])extras.set(exame.nome.toLocaleUpperCase('pt-BR'),exame)
+    }
+    if(extras.size)parsed.outrosExames=[...extras.values()]
   }
   if(parsed.outrosExames)parsed.outrosExames=parsed.outrosExames.map(exame=>({...exame}))
   for(const [key] of LAB_FIELDS){const valor=(s as unknown as Record<string,unknown>)[key];if(!parsed[key]&&typeof valor==='string'&&valor)parsed[key]=valor}

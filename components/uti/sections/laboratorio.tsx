@@ -2,12 +2,14 @@
 import {FaixaCartoesP6} from '../faixa-cartoes-p6'
 import {LaboratorioManualRapidoP6} from '../laboratorio-manual-rapido-p6'
 import { Clock } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect,useRef,useState } from 'react'
+import {identidadeCondutas} from '@/lib/identidade-condutas'
+import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6,sugerirTermoCadastroP6} from '@/lib/dicionario-clinico-p6'
 import {lerBlocoLabGasoP6,separarLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {CAMPOS_GASOMETRIA,textoComplementaresGasometriaP6} from '@/lib/gasometria'
-import { currentLab, LAB_FIELDS, previousLab } from '@/lib/lab-history'
+import { currentLab, LAB_FIELDS, previousLab,compararColetasLabP6 } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
 import { formatarTextoImportado } from '@/lib/formatar-texto-importado'
 import { hbBaixa, CULTURAS, PATOGENOS, type LeitoState, type ColetaCulturaP6, type Cultura } from '@/lib/uti'
@@ -47,6 +49,10 @@ const dataBR=(data?:string)=>data?/^\d{4}-\d{2}-\d{2}$/.test(data)?data.split('-
 export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero, setor='UTI', parte='tudo' }: SectionProps & {parte?:'tudo'|'separado'|'culturas'}) {
   const [mostrarHistorico,setMostrarHistorico] = useState(true)
   const [salvando,setSalvando]=useState(false)
+  const [lendo,setLendo]=useState(false)
+  const identidade=identidadeCondutas(numero||0,setor,s),contexto=useRef(identidade),requisicao=useRef(0),leitura=useRef<AbortController|null>(null)
+  contexto.current=identidade
+  useEffect(()=>{requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);return()=>{requisicao.current++;leitura.current?.abort()}},[identidade])
   const [aviso,setAviso]=useState('')
   const [blocosImportados,setBlocosImportados]=useState<BlocoLabGasoP6[]>([])
   const dicionario=useDicionarioClinicoP6(parte!=='culturas')
@@ -71,13 +77,26 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     return salvo
   }
   const ano=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Belem'}).format(new Date()))
-  const separarImportacao=()=>{
-    const blocos=separarLabGasoP6(aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases),ano)
-    if(!blocos.length){setBlocosImportados([]);setAviso('Nenhum resultado reconhecido. Confira os nomes e valores dos exames no texto.');return}
-    setBlocosImportados(blocos)
-    setAviso(blocos.some(b=>!b.date)?'Confira os resultados e informe a data de coleta não identificada.':'Confira as datas e confirme os resultados.')
+  const separarImportacao=async()=>{
+    leitura.current?.abort()
+    const controller=new AbortController();leitura.current=controller
+    const pedido=++requisicao.current,paciente=identidade
+    setLendo(true);setAviso('Lendo nomes, resultados e datas de coleta com IA...')
+    try{
+      const {blocos,pendencias}=await lerLaboratorioComIAP6(textoImportacao,controller.signal)
+      if(pedido!==requisicao.current||paciente!==contexto.current)return
+      setBlocosImportados(blocos.map(b=>({...b,text:textoResumoLabGasoP6(b,detalhesResumo)})))
+      setAviso((blocos.some(b=>!b.date)?'Informe as datas de coleta não identificadas. ':'')+'Confira os resultados antes de salvar.'+(pendencias.length?' Conferir: '+pendencias.join(' · '):''))
+    }catch(e){if(pedido===requisicao.current&&!controller.signal.aborted)setAviso(e instanceof Error?e.message:'Falha na leitura. O texto original foi preservado.')}
+    finally{if(pedido===requisicao.current)setLendo(false)}
   }
-  const editarBloco=(id:string,patch:Partial<BlocoLabGasoP6>)=>setBlocosImportados(v=>v.map(b=>b.id===id?{...b,...patch,...(patch.text!==undefined?lerBlocoLabGasoP6(aplicarAliasesLaboratorioP6(patch.text,dicionario.aliases),ano):{})}:b))
+  const editarBloco=(id:string,patch:Partial<BlocoLabGasoP6>)=>setBlocosImportados(v=>v.map(b=>{
+    if(b.id!==id)return b
+    const parsed:Partial<BlocoLabGasoP6>=patch.text!==undefined?lerBlocoLabGasoP6(aplicarAliasesLaboratorioP6(patch.text,dicionario.aliases),ano):{}
+    const novo={...b,...patch,...parsed,horaColeta:patch.horaColeta??parsed.horaColeta??b.horaColeta}
+    const final={...novo,gasometrias:novo.gasometrias?.map(g=>({...g,data:novo.date,horaColeta:novo.horaColeta}))}
+    return patch.date!==undefined||patch.horaColeta!==undefined?{...final,text:textoResumoLabGasoP6(final,detalhesResumo)}:final
+  }))
   const salvarBloco=async(bloco:BlocoLabGasoP6)=>{
     if(salvando)return
     if(!datasLabGasoValidasP6(bloco)){setAviso('Confira a data da coleta.');return}
@@ -94,15 +113,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     update(p=>salvarLabGasoP6(p,blocosImportados))
     try{const ok=await confirmar(dados=>blocosImportados.every(b=>labGasoSalvoP6(dados,b)),'COLETAS SALVAS NO BANCO');if(ok){setBlocosImportados([]);set({outrosLaboratorios:''})}}catch{setSalvando(false);setAviso('Falha ao confirmar no banco. A revisão foi preservada.')}
   }
-  const resumirLaboratorio=()=>{
-    const texto=aplicarAliasesLaboratorioP6(textoImportacao,dicionario.aliases)
-    const blocos=separarLabGasoP6(texto,ano)
-    const final=blocos.map(b=>textoResumoLabGasoP6(b,detalhesResumo)).filter(Boolean).join('\n')
-    const pendencias=blocos.some(b=>b.pendencias?.length)
-    if(final&&!pendencias&&blocos.every(datasLabGasoValidasP6))set({outrosLaboratorios:final})
-    setBlocosImportados(blocos)
-    setAviso(pendencias?'Confira os exames sinalizados na prévia. O texto original está na caixa de texto.':blocos.some(b=>!b.date)?'Confira os resultados e informe a data de coleta não identificada. O texto original foi preservado.':final?'Resumo laboratorial gerado na caixa de texto.':'Nenhum exame reconhecido para resumir.')
-  }
+  const resumirLaboratorio=()=>void separarImportacao()
   const cadastrarLab=async()=>{
     const c=cadastroLab;if(!c||c.ocupado)return
     const nome=canonicoCadastroP6('LABORATORIO',c.nome)
@@ -187,25 +198,27 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
       <div className="order-0 rounded-lg border p-3 space-y-3" aria-label="Importar laboratório">
         <Field label="Laboratório corrido — digite apenas uma vez">
           <textarea value={textoImportacao} rows={3} readOnly={salvando} onChange={e=>{
-            setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})
+            requisicao.current++;leitura.current?.abort();setLendo(false);setBlocosImportados([]);setAviso('');set({outrosLaboratorios:e.target.value})
           }} className="p6-field-control min-h-20 min-w-0 w-full max-w-full rounded-md border border-input bg-card px-2.5 text-base font-normal text-foreground shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25" placeholder="Cole aqui um laboratório novo: Na 131, K 3,1, Hb 7,4, Leuco 15000, Cr 1,8..." />
         </Field>
         <div data-p6-frame="none" className="space-y-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento} opcaoDetalhesImportacao={<label className="flex min-w-0 items-center gap-1.5 text-right font-semibold"><input type="checkbox" className="shrink-0" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>} acoesImportacao={[
-            <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={separarImportacao}>SEPARAR LABORATÓRIOS POR DATA</button>,
-          <button type="button" disabled={!textoImportacao.trim()||salvando} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO BRUTO</button>
+            <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void separarImportacao()}>{lendo?'LENDO COM IA...':'SEPARAR COLETAS COM IA'}</button>,
+          <button type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO COM IA</button>
           ]}/>
-          <span className="block text-muted-foreground">Uma data vira um bloco; várias datas podem ser salvas juntas após revisão.</span>
+          <span className="block text-muted-foreground">Cada coleta mantém seu registro, inclusive na mesma data. O horário é opcional. Liberação e referências não substituem os resultados e a data da coleta.</span>
         </div>
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
             <div className="flex items-center justify-between gap-2"><b className="text-xs">Bloco {i+1}</b><span className="text-[11px] text-muted-foreground">{LAB_FIELDS.filter(([key])=>bloco.values[key]).length+(bloco.values.outrosExames?.length||0)+(bloco.gasometrias||[]).reduce((n,g)=>n+Object.values(g.valores).filter(Boolean).length+Object.values(g.complementares||{}).filter(Boolean).length,0)} valores reconhecidos{bloco.pendencias?.length?' · Conferir '+[...new Set(bloco.pendencias)].join(', '):''}</span></div>
-            <label className="block text-xs font-semibold">Data {bloco.date?'identificada':'(não identificada — informe manualmente)'}<TextInput type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
+            <div className="grid grid-cols-2 gap-2"><label className="block text-xs font-semibold">Data da coleta {bloco.date?'':'(não identificada)'}<TextInput aria-label={'Data da coleta importada '+(i+1)} type="date" value={bloco.date} onChange={date=>editarBloco(bloco.id,{date})}/></label>
+            <label className="block text-xs font-semibold">Horário da coleta (opcional)<input aria-label={'Horário da coleta importada '+(i+1)} type="time" className="block w-full min-w-0 rounded border bg-background p-2" value={bloco.horaColeta||''} onChange={e=>editarBloco(bloco.id,{horaColeta:e.target.value})}/></label></div>
+            {(bloco.dataLiberacao||bloco.horaLiberacao)&&<p className="text-xs text-muted-foreground">Liberação: {dataBR(bloco.dataLiberacao)} {bloco.horaLiberacao} · Informação do laudo, separada da coleta.</p>}
             <label className="block text-xs font-semibold">Texto deste bloco<TextArea value={bloco.text} onChange={text=>editarBloco(bloco.id,{text})} /></label>
             <div className="flex flex-wrap gap-1 text-[11px]">{LAB_FIELDS.filter(([key])=>bloco.values[key]).map(([key,label])=><span key={key} className="rounded border px-1.5 py-0.5">{key==='sorologias'?bloco.values[key]:`${label} ${bloco.values[key]}`}</span>)}{(bloco.values.outrosExames||[]).map((item,i)=><span key={'extra-'+i} className="rounded border border-amber-500/50 bg-amber-50 px-1.5 py-0.5 text-amber-950">{item.nome} {item.valor}</span>)}</div>
             {(bloco.gasometrias||[]).map((g,j)=><div key={j} className="rounded border border-primary/30 p-2 text-xs"><b>Gasometria {g.tipo||'— tipo não informado'}</b><p>{[...CAMPOS_GASOMETRIA.filter(([k])=>g.valores[k]).map(([k,label])=>label+' '+g.valores[k]),textoComplementaresGasometriaP6(g)].filter(Boolean).join(' · ')}</p></div>)}
-            <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA DATA</button>
+            <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA COLETA</button>
           </article>)}
         </div>}
         {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
@@ -220,7 +233,7 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
           <strong className="min-w-0 text-sm text-primary">Laboratórios recentes</strong>
           <button type="button" className={'rounded-md border px-3 py-2 text-sm font-bold '+(mostrarHistorico?'border-red-600 bg-red-600 text-white':'border-emerald-600 bg-emerald-600 text-white')} onClick={()=>setMostrarHistorico(v=>!v)}><Clock aria-hidden="true" className="p6-historico-icone"/>{mostrarHistorico?'Fechar histórico':'Abrir histórico'}</button>
         </div>
-        {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>) }{Boolean(valores.outrosExames?.length||historico.some(item=>item.values.outrosExames?.length))&&<th className="border-b px-2 py-1 whitespace-nowrap">Outros exames</th>}</tr></thead><tbody>{historico.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(item=><tr key={item.id||item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}<button type="button" disabled={salvando} className="p6-acao-excluir ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{if(!window.confirm('Excluir o laboratório de '+item.date.split('-').reverse().join('/')+' deste paciente? As outras coletas, inclusive desta data, serão preservadas.'))return;update(st=>({...st,labHistory:(st.labHistory||[]).filter(x=>item.id?x.id!==item.id:x.id||x.date!==item.date)}));setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')}}>Excluir</button></th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}{Boolean(valores.outrosExames?.length||historico.some(row=>row.values.outrosExames?.length))&&<td className="max-w-[24rem] whitespace-normal px-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
+        {mostrarHistorico&&<div data-p6-frame="none" className="max-h-64 overflow-auto p-2 text-xs">{historico.length?<table className="w-max min-w-full border-collapse text-left text-[11px]"><thead><tr className="sticky top-0 bg-card"><th className="sticky left-0 z-10 border-b bg-card px-2 py-1">Data</th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(item=>Boolean(item.values[key]))).map(([key,label])=><th key={key} className="border-b px-2 py-1 whitespace-nowrap">{label}</th>) }{Boolean(valores.outrosExames?.length||historico.some(item=>item.values.outrosExames?.length))&&<th className="border-b px-2 py-1 whitespace-nowrap">Outros exames</th>}</tr></thead><tbody>{historico.slice().sort((a,b)=>compararColetasLabP6(b,a)).map(item=><tr key={item.id||item.date} className="border-b"><th className="sticky left-0 bg-card px-2 py-1 whitespace-nowrap">{item.date.split('-').reverse().join('/')}{item.horaColeta?' · '+item.horaColeta:''}<button type="button" disabled={salvando} className="p6-acao-excluir ml-2 rounded border border-red-500/50 px-1.5 py-0.5 text-[10px] text-red-600 disabled:opacity-50" onClick={()=>{if(!window.confirm('Excluir o laboratório de '+item.date.split('-').reverse().join('/')+' deste paciente? As outras coletas, inclusive desta data, serão preservadas.'))return;update(st=>({...st,labHistory:(st.labHistory||[]).filter(x=>item.id?x.id!==item.id:x.id||x.date!==item.date)}));setAviso('Exclusão solicitada. Aguarde a confirmação SALVO NO BANCO.')}}>Excluir</button></th>{LAB_FIELDS.filter(([key])=>Boolean(valores[key])||historico.some(row=>Boolean(row.values[key]))).map(([key])=><td key={key} className="px-2 py-1 whitespace-nowrap">{item.values[key]||'—'}</td>)}{Boolean(valores.outrosExames?.length||historico.some(row=>row.values.outrosExames?.length))&&<td className="max-w-[24rem] whitespace-normal px-2 py-1">{(item.values.outrosExames||[]).map(x=>x.nome+' '+x.valor).join(' · ')||'—'}</td>}</tr>)}</tbody></table>:'Nenhum laboratório salvo neste leito.'}</div>}
       </div>
       </>}
     </Section>
