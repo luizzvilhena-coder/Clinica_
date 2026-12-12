@@ -6,7 +6,13 @@ import type {LeitoState} from './uti'
 
 export type TipoNptPrescricaoP6=PadraoParenteralP6|'individual'
 export type NptPrescricaoP6={pacienteChave:string;tipo:TipoNptPrescricaoP6;componentes:Record<string,string>}
-export const CAMPOS_NPT_PRESCRICAO_P6=modelos.parenteral.fields.filter(({name})=>name.startsWith('np-')||name.startsWith('volumeTotal-')||name==='bolsasDia')
+export const CAMPOS_NPT_PRESCRICAO_P6=[
+ ...modelos.parenteral.fields.filter(({name})=>name.startsWith('np-')||name.startsWith('volumeTotal-')||name==='bolsasDia'),
+ ...(['vitamina-c','complexo-b'] as const).flatMap(id=>[1,2].map(etapa=>({
+  name:`np-${id}-${etapa}`,
+  label:`${id==='vitamina-c'?'Vitamina C':'Complexo B'} — ${etapa}ª etapa (mL)`,
+ }))),
+]
 export const TIPOS_NPT_PRESCRICAO_P6=[...PADROES_PARENTERAL_P6,{id:'individual',nome:'Composição individual'}] as const
 export const viaNptPrescricaoP6=(via:string)=>/\b(?:parenteral|npt)\b/i.test(via||'')
 

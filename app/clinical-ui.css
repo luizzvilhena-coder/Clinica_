@@ -901,7 +901,7 @@
  /* The row is the only frame. Its color identifies the prescription group. */
  html body .p6-prescricao-conteudo {border:0!important;box-shadow:none!important;background:transparent!important;}
  html body .p6-prescricao-item {
-  --p6-rx-card:#bbd9fa;--p6-rx-contorno:#79a6d1;
+  --p6-rx-card:#e0edff;--p6-rx-contorno:#79a6d1;
   border:1px solid var(--p6-rx-contorno)!important;background:var(--p6-rx-card)!important;
   color:var(--foreground)!important;box-shadow:none!important;
  }
@@ -926,6 +926,12 @@
  }
 
 }
+
+@layer p6-interface {
+ html body .p6-atb-previos-titulo {margin-top:1rem!important;}
+ html body .p6-npt-composicao :is(th,td) {min-width:0;overflow-wrap:anywhere;}
+}
+
 
 @layer p6-interface {
  html body .p6-atb-selecao-mover button.p6-atb-escolha {
@@ -1018,6 +1024,12 @@
   }
   html body .p6-dieta-campos[data-p6-dieta-com-vazao="true"] > label:has(> [aria-label="Horário da dieta"]) {grid-row:2;}
   html body .p6-dieta-campos[data-p6-dieta-com-vazao="true"] > section {grid-column:1 / -1!important;}
+  html body .p6-dieta-campos[data-p6-dieta-com-vazao="true"]:has(> .p6-npt-composicao) {
+   grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  }
+  html body .p6-dieta-campos:has(> .p6-npt-composicao) > label:has(> [aria-label="Vazão da dieta"]) {
+   grid-column:3 / span 2;
+  }
  }
 }
 

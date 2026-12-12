@@ -3269,3 +3269,35 @@ html body :is(.p6-nextpep-shell,.p6-resumo-popup,.p6-editor-card-painel,.p6-clin
   }
 }
 
+
+/* O azul identifica cada novo card do Bundle, inclusive as revisões internas. */
+@layer p6-interface {
+ html body :is(.p6-bundle,.p6-bundle-resumo-papel) {--p6-bundle-titulo:#1e3a8a;}
+ html body .p6-bundle.p6-grupo-card :is(.p6-grupo-subtopicos,.p6-bundle-conteudo) details > summary,
+ html body .p6-bundle.p6-grupo-card .p6-bundle-conteudo :is(h3,h4,h5,h6),
+ html body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho > h4,
+ html body .p6-bundle-resumo-papel .p6-bundle-titulo-fechar {
+  --p6-sub-texto:var(--p6-bundle-titulo)!important;
+  color:var(--p6-bundle-titulo)!important;
+ }
+ html body .p6-bundle.p6-grupo-card :is(.p6-grupo-subtopicos,.p6-bundle-conteudo) details > summary
+ :is(span,strong,b):not(.p6-previa-compacta,.p6-previa-compacta *,.p6-bundle-alerta,.p6-alerta-vermelho,.p6-pending-star,.p6-atb-editar-rotulo,.p6-vital-value,.p6-vital-value *) {
+  --p6-sub-texto:var(--p6-bundle-titulo)!important;
+  color:var(--p6-bundle-titulo)!important;
+ }
+}
+@layer p6-modo-noturno {
+ html.dark body :is(.p6-bundle,.p6-bundle-resumo-papel) {--p6-bundle-titulo:#94c7ff!important;}
+ html.dark body :is(.p6-nextpep-shell,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-bundle.p6-grupo-card :is(.p6-grupo-subtopicos,.p6-bundle-conteudo) details > summary,
+ html.dark body .p6-bundle.p6-grupo-card .p6-bundle-conteudo :is(h3,h4,h5,h6),
+ html.dark body .p6-bundle-resumo-papel .p6-bundle-secao-cabecalho > h4,
+ html.dark body .p6-bundle-resumo-papel .p6-bundle-titulo-fechar {
+  --p6-sub-texto:var(--p6-bundle-titulo)!important;
+  color:var(--p6-bundle-titulo)!important;
+ }
+ html.dark body :is(.p6-nextpep-shell,.p6-editor-card-painel,.p6-editor-card-resumo) .p6-bundle.p6-grupo-card :is(.p6-grupo-subtopicos,.p6-bundle-conteudo) details > summary
+ :is(span,strong,b):not(.p6-previa-compacta,.p6-previa-compacta *,.p6-bundle-alerta,.p6-alerta-vermelho,.p6-pending-star,.p6-atb-editar-rotulo,.p6-vital-value,.p6-vital-value *) {
+  color:var(--p6-bundle-titulo)!important;
+ }
+
+}
