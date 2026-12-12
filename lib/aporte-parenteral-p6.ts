@@ -29,8 +29,25 @@ function lerDecimal(texto = '', agrupar = true): number {
   return Number(valor.replace(',', '.'))
 }
 
+/** Soma os volumes conhecidos; UI não é volume e ampolas sem volume definido ficam pendentes. */
+export function volumesEtapasParenteralP6(valores:Record<string,string>,campos:readonly CampoParenteralP6[]){
+  return ([1,2] as const).map(etapa=>{
+    let soma=0,preenchido=false,incompleto=false,erro=''
+    for(const {name,label} of campos){
+      if(!name.startsWith('np-')||!name.endsWith('-'+etapa)||!valores[name]?.trim())continue
+      preenchido=true
+      const quantidade=lerDecimal(valores[name])
+      if(!Number.isFinite(quantidade)){erro='Confira '+label;continue}
+      if(label.endsWith('(mL)'))soma+=quantidade
+      else if(name===`np-frutovitam-${etapa}`)soma+=quantidade*10
+      else if(label.endsWith('(amp)')&&quantidade>0)incompleto=true
+    }
+    return {etapa,soma:Number(soma.toFixed(6)),preenchido,incompleto,erro}
+  })
+}
+
 export function calcularAporteParenteralP6(valores: Record<string, string>, campos: readonly CampoParenteralP6[]): AporteParenteralP6 {
-  const etapasPreenchidas = [1, 2].filter(etapa => valores[`volumeTotal-${etapa}`]?.trim() ||
+  const etapasPreenchidas = [1, 2].filter(etapa => (valores[`volumeTotal-${etapa}`]?.trim() && lerDecimal(valores[`volumeTotal-${etapa}`]) !== 0) ||
     campos.some(({name}) => name.startsWith('np-') && name.endsWith(`-${etapa}`) && valores[name]?.trim() && lerDecimal(valores[name]) !== 0),
   )
   if (!etapasPreenchidas.length) return {aviso: 'Preencha os componentes da NPT para calcular o aporte.'}

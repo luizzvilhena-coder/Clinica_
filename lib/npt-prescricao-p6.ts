@@ -1,4 +1,4 @@
-import {calcularAporteParenteralP6} from './aporte-parenteral-p6'
+import {calcularAporteParenteralP6,volumesEtapasParenteralP6} from './aporte-parenteral-p6'
 import modelos from './documentos-adicionados-p6.json'
 import {aplicarPadraoParenteralP6,PADROES_PARENTERAL_P6,type PadraoParenteralP6} from './padroes-parenteral-p6'
 import {identidadeCondutas} from './identidade-condutas'
@@ -12,6 +12,7 @@ export const CAMPOS_NPT_PRESCRICAO_P6=[
   name:`np-${id}-${etapa}`,
   label:`${id==='vitamina-c'?'Vitamina C':'Complexo B'} — ${etapa}ª etapa (mL)`,
  }))),
+ ...[1,2].map(etapa=>({name:`np-oligo5ml-${etapa}`,label:`Oligoelementos com selênio (Zn, Cu, Mn, Cr, Se) — ${etapa}ª etapa (mL)`})),
 ]
 export const TIPOS_NPT_PRESCRICAO_P6=[...PADROES_PARENTERAL_P6,{id:'individual',nome:'Composição individual'}] as const
 export const viaNptPrescricaoP6=(via:string)=>/\b(?:parenteral|npt)\b/i.test(via||'')
@@ -38,7 +39,19 @@ export function selecionarTipoNptPrescricaoP6(s:LeitoState,tipo:TipoNptPrescrica
 }
 
 export function valoresNptPrescricaoP6(s:LeitoState):Record<string,string>{
- return {...lerNptPrescricaoP6(s)?.componentes,gotejamento:s.dietaVazao||''}
+ const valores={...lerNptPrescricaoP6(s)?.componentes,gotejamento:s.dietaVazao||''} as Record<string,string>
+ for(const v of volumesEtapasParenteralP6(valores,CAMPOS_NPT_PRESCRICAO_P6)){
+  if(!valores[`volumeTotal-${v.etapa}`]?.trim()&&v.preenchido&&!v.incompleto&&!v.erro)valores[`volumeTotal-${v.etapa}`]=String(v.soma).replace('.',',')
+ }
+ return valores
+}
+
+export function alterarComponenteNptP6(npt:NptPrescricaoP6,name:string,value:string):NptPrescricaoP6{
+ const componentes={...npt.componentes,[name]:value}
+ const etapa=/^np-oligo5ml-([12])$/.exec(name)?.[1]
+ // Registros antigos eram em ampolas. Só o preenchimento explícito em mL os substitui.
+ if(etapa)delete componentes[`np-oligo5-${etapa}`]
+ return {...npt,componentes}
 }
 
 export function revisarNptPrescricaoP6(s:LeitoState){
