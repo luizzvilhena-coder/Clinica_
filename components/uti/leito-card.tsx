@@ -51,10 +51,9 @@ import { loadLeito, removeLeito, saveLeito } from '@/lib/leito-storage'
 import { aplicarEvolucaoDiaria, type EdicaoEvolucaoDiaria } from '@/lib/evolucao-diaria'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {narrativaEvolucaoP6} from '@/lib/narrativa-evolucao-p6'
-import {aplicarEdicaoTextoEvolucaoP6,revisoesAtivasEvolucaoP6,type AlteracoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
+import {revisoesAtivasEvolucaoP6,type AlteracoesTextoEvolucaoP6} from '@/lib/edicao-evolucao-p6'
 import {montarEvolucaoP6} from './documentos-evolucao-p6'
 import {RevisoesTextoEvolucao} from './revisoes-texto-evolucao'
-import {reconhecerLinhaEvolucaoP6} from '@/lib/leitor-topicos-evolucao'
 import { mesclarAlteracoesLocais } from '@/lib/mesclar-alteracoes-leito'
 import { geracaoInvalidaEdicoesLeitoP6, leitoOcupado, mudouPaciente, reconciliarSnapshot } from '@/lib/sincronizacao-leito'
 import { mesmoConteudo,mesmoConteudoClinico } from '@/lib/confirmar-salvamento'
@@ -996,19 +995,16 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 
   useEffect(()=>{
     const editar=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;somenteTexto?:boolean;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
+      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;texto:string;textoCompleto?:string;dataEvolucao?:string;alteracoes?:AlteracoesTextoEvolucaoP6;salvar:boolean;somenteTexto?:boolean;baseGerada?:string;profissional:string;recebido?:()=>void;concluir:(ok:boolean)=>void}>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false);return}
       d.recebido?.()
       const chaveAutor=chaveAutorEvolucaoP6(d.profissional||'')
-      const recente=(d.somenteTexto||/^\s*#\s*EVOLU[CÇ][AÃ]O\s*:?\s*$/im.test(d.textoCompleto||''))&&typeof d.textoCompleto==='string'?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado'}:null
+      const recente=typeof d.textoCompleto==='string'?{id:stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.id||crypto.randomUUID(),texto:d.textoCompleto,data:d.dataEvolucao||plantaoAtual().data,salvoEm:new Date().toISOString(),profissional:d.profissional||'Profissional não informado',baseGerada:d.baseGerada??stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada}:null
       const recentes=(atual:LeitoState)=>recente?{...(atual.evolucoesRecentesP6||{}),[chaveAutor]:recente}:atual.evolucoesRecentesP6
       const narrativa=narrativaEvolucaoP6(d.texto)
-      const delta=d.somenteTexto?{}:d.alteracoes??{EVOLUCAO:narrativa}
-      if(!d.salvar&&!d.somenteTexto&&!Object.keys(delta).length){d.concluir(true);return}
-      const soNarrativa=Object.keys(delta).every(k=>k==='EVOLUCAO')
-      if(!d.salvar&&soNarrativa&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa){d.concluir(true);return}
-      if(!d.salvar&&soNarrativa&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
+      if(!d.salvar&&stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.texto===d.textoCompleto&&(stateRef.current as LeitoState&{evolucaoRascunhoP6?:string}).evolucaoRascunhoP6===narrativa&&(!d.baseGerada||stateRef.current.evolucoesRecentesP6?.[chaveAutor]?.baseGerada===d.baseGerada)){d.concluir(true);return}
+      if(!d.salvar&&!limpandoRef.current&&document.documentElement.dataset.p6ResumoPausado==='true'){
         // Checkpoint recuperável, sem setState e sem recalcular o painel.
         const agora=Date.now()
         stateRef.current={...stateRef.current,evolucaoRascunhoP6:narrativa,evolucoesRecentesP6:recentes(stateRef.current)} as LeitoState
@@ -1023,37 +1019,16 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       update(atual=>{
         if(identidadeCondutas(numero,setor,atual)!==d.identidade)return atual
         const registro=atual as LeitoState&{hdaP6?:string;evolucoesEstruturadasP6?:Array<Record<string,unknown>>}
-        const atualizado=d.somenteTexto?{...atual,evolucaoRascunhoP6:narrativa}:aplicarEdicaoTextoEvolucaoP6(atual,delta,soNarrativa?[]:montarEvolucaoP6(atual,hoje,setor),hoje,setor)
+        const atualizado={...atual,evolucaoRascunhoP6:narrativa}
         return {...atualizado,evolucoesRecentesP6:recentes(atualizado),...(d.salvar?{evolucaoRascunhoP6:narrativa,evolucoesEstruturadasP6:[...(registro.evolucoesEstruturadasP6||[]),{id,data,salvoEm,evolucao:narrativa,textoCompleto:d.textoCompleto,hda:(atualizado as typeof registro).hdaP6||'',exameFisico:'',profissional:d.profissional}]}:{})} as LeitoState
-      },soNarrativa)
+      },true)
       const esperado=stateRef.current
       const camposEsperados=Object.keys(esperado).filter(k=>!mesmoConteudo(antesDaEdicao[k as keyof LeitoState],esperado[k as keyof LeitoState])) as Array<keyof LeitoState>
-      if(!soNarrativa){
-        saveLeito(numero,stateRef.current,Date.now(),setor)
-        window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
-        void sincronizarLeito()
-      }
       void confirmarSalvamento(atual=>identidadeCondutas(numero,setor,atual)===d.identidade&&camposEsperados.every(k=>mesmoConteudo(atual[k],esperado[k]))&&(!d.salvar||Boolean((atual as LeitoState&{evolucoesEstruturadasP6?:{id?:string;evolucao:string;textoCompleto?:string}[]}).evolucoesEstruturadasP6?.some(x=>x.id===id&&x.evolucao===narrativa&&x.textoCompleto===d.textoCompleto)))).then(ok=>{if(ok)window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}));d.concluir(ok)}).catch(()=>d.concluir(false))
     }
     window.addEventListener('uti:editar-evolucao-completa',editar)
     return()=>window.removeEventListener('uti:editar-evolucao-completa',editar)
   },[numero,setor,hoje,update,confirmarSalvamento,somenteLeitura,sincronizarLeito])
-  useEffect(()=>{
-    const aplicarLinha=(evento:Event)=>{
-      const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;topico:string;linha:string;aliases?:import('@/lib/dicionario-clinico-p6').AliasClinicoP6[];concluir:(ok:boolean,msg:string)=>void}>).detail
-      if(d?.numero!==numero||d.setor!==setor)return
-      if(somenteLeitura||limpandoRef.current||identidadeCondutas(numero,setor,stateRef.current)!==d.identidade){d.concluir(false,'Paciente ou leito não corresponde.');return}
-      const leitura=reconhecerLinhaEvolucaoP6(stateRef.current,d.topico,d.linha,hoje,setor,d.aliases||[])
-      if(!leitura.estado){d.concluir(false,leitura.descricao);return}
-      const estado=leitura.estado
-      update(()=>estado)
-      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,forcarResumo:true}}))
-      d.concluir(true,leitura.descricao)
-      void sincronizarLeito()
-    }
-    window.addEventListener('uti:confirmar-linha-evolucao',aplicarLinha)
-    return()=>window.removeEventListener('uti:confirmar-linha-evolucao',aplicarLinha)
-  },[numero,setor,hoje,somenteLeitura,update,sincronizarLeito])
   useEffect(()=>{
     const aplicarMetas=(evento:Event)=>{
       const d=(evento as CustomEvent<{numero:number;setor:string;identidade:string;metas:string[];recebido:()=>void;concluir:(ok:boolean)=>void}>).detail
@@ -1089,7 +1064,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       if(d?.numero===numero&&d.setor===setor)d.receber?.(stateRef.current)
     }
     let ativo=true
-    const prepararGeracao=async(event:Event)=>{
+    const prepararGeracao=(event:Event)=>{
       const d=(event as CustomEvent<PedidoDadosGeracaoP6>).detail
       if(d?.numero!==numero||d.setor!==setor)return
       d.recebido()
@@ -1098,10 +1073,9 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       try{
         window.dispatchEvent(new CustomEvent('uti:flush-condutas-paciente',{detail:{identidade:d.identidade}}))
         sincronizarCamposTexto()
-        const ok=await confirmarSalvamento(banco=>mesmoPaciente()&&!dirtyRef.current&&!sendingRef.current&&identidadeCondutas(numero,setor,banco)===d.identidade&&mesmoConteudoClinico(normalizarLeito(banco),stateRef.current))
-        if(!ok||!mesmoPaciente()||dirtyRef.current||sendingRef.current){d.concluir(undefined,'Não foi possível confirmar o salvamento deste paciente. A evolução foi mantida; confira a conexão e tente novamente.');return}
+        if(!mesmoPaciente()){d.concluir(undefined,'O paciente deste leito mudou. Reabra a evolução antes de gerar.');return}
         d.concluir(stateRef.current)
-      }catch{d.concluir(undefined,'Falha ao salvar os dados do leito. A evolução foi mantida; tente novamente.')}
+      }catch{d.concluir(stateRef.current)}
     }
     const salvar=(event:Event)=>{
       const d=(event as CustomEvent<EdicaoEvolucaoDiaria>).detail
