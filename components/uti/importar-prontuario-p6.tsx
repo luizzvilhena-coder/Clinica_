@@ -1243,9 +1243,9 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
             </details>
           </div>
         })}
-        <div className="sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-2">
-          <button type="button" className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" disabled={aplicando||modoAtualizacao==='tudo'||!bloco.itens.some(row=>row.incluir&&row.destino!=='semDestino')} onClick={()=>confirmarBloco()}>Aplicar {bloco.titulo} e avançar</button>
-          <button type="button" className="rounded border px-3 py-2" onClick={()=>confirmarBloco(true)}>Pular bloco</button>
+        <div className="p6-importacao-bloco-acoes sticky bottom-0 flex justify-end gap-2 border-t bg-background py-2">
+          <button type="button" className="min-w-0 rounded border px-3 py-2" onClick={()=>confirmarBloco(true)}>Pular bloco</button>
+          <button type="button" className="min-w-0 rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" disabled={aplicando||modoAtualizacao==='tudo'||!bloco.itens.some(row=>row.incluir&&row.destino!=='semDestino')} onClick={()=>confirmarBloco()}>Aplicar {bloco.titulo} e avançar</button>
         </div>
       </section>}
       {aba==='trechos'&&!detalhado&&rows.length>0&&!bloco&&<section role="tabpanel" aria-label="Importação concluída" className="rounded border p-3">
@@ -1299,7 +1299,7 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         {atual.destino!=='semDestino'&&currentValue(s,atual.destino).trim()&&<p className="text-amber-700">Este destino já contém: {currentValue(s,atual.destino).slice(0,220)}{currentValue(s,atual.destino).length>220?'…':''}</p>}
         {CAMPOS_TEXTO.has(atual.destino)&&<label className="flex flex-wrap items-center gap-1">Se já houver conteúdo<select className="rounded border bg-background p-1" value={atual.modo} onChange={e=>patch(atual.id,{modo:e.target.value as Candidate['modo']})}><option value="acrescentar">acrescentar</option><option value="substituir">substituir</option></select></label>}
         <p className="text-muted-foreground">Confira o conteúdo acima e o destino antes de aplicar.</p>
-        <div className="flex flex-wrap gap-2 border-t pt-2">
+        <div className="p6-importacao-trecho-acoes flex justify-end gap-2 border-t pt-2">
           <button type="button" className="rounded border px-3 py-2" onClick={descartarAtual}>Descartar e próxima</button>
           <button type="button" disabled={aplicando||modoAtualizacao==='tudo'||atual.destino==='semDestino'} className="rounded bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void aplicarAtual()}>{atual.destino==='admissaoImportadaP6'?'Salvar admissão definitivamente e avançar':'Aplicar ao leito e próxima'}</button>
         </div>
