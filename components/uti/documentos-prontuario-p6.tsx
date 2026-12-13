@@ -1080,7 +1080,7 @@ function FormularioAnexoEditavelP6({tipo,numero,nomePaciente,idadePaciente,dataN
 export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero, hoje, hospital='', profissional='',setor='UTI',leitosDocumentos }: Props) {
   const destinoPesquisa=useContext(DestinoDocumentoPesquisaP6)
   const [buscaDocumento,setBuscaDocumento]=useState(''),[buscaDocumentoAberta,setBuscaDocumentoAberta]=useState(false)
-  const [selecao,setSelecao]=useState<'parenteral'|'pep'|ModeloHospitalar|ModeloAnexoP6|'phm'|'hemopaRev3'|'receituario'|'laudo'|'referenciaContrarreferencia'|'lfLam'|`sinan-${string}`|'sivep-malaria'|''>('')
+  const [selecao,setSelecao]=useState<'parenteral'|'parenteralPinotti'|'pep'|ModeloHospitalar|ModeloAnexoP6|'phm'|'hemopaRev3'|'receituario'|'laudo'|'referenciaContrarreferencia'|'lfLam'|`sinan-${string}`|'sivep-malaria'|''>('')
   const [edicaoAberta,setEdicaoAberta]=useState(false)
   const [phmAberto,setPhmAberto]=useState(false)
   const [type,setType]=useState<'AIH'|'APAC'|ModeloHospitalar>('antimicrobiano')
@@ -1228,7 +1228,7 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     const termos=normalizarBuscaDocumentoP6(buscaDocumento).split(/\s+/).filter(Boolean)
     return MODELOS_DOCUMENTOS_P6.filter(([id,nome])=>{
       const ficha=FICHAS_SINAN_P6.find(f=>f.id===id)
-      const texto=normalizarBuscaDocumentoP6(nome+' '+(ficha?.aliases||'')+(id==='lfLam'?' LF LAN LF LAM LFLAM':''))
+      const texto=normalizarBuscaDocumentoP6(nome+' '+(ficha?.aliases||'')+(id.startsWith('parenteral')?' NPT NPP':'')+(id==='lfLam'?' LF LAN LF LAM LFLAM':''))
       return termos.every(termo=>texto.includes(termo))
     })
   },[buscaDocumento])
@@ -1242,7 +1242,7 @@ export function DocumentosProntuarioP6({ s, update, confirmarSalvamento, numero,
     </div>}
     {edicaoAberta&&<button type="button" onClick={()=>{setEdicaoAberta(false);setBuscaDocumentoAberta(false)}} aria-label="Fechar edição" className="p6-fechar-clinico">×</button>}
   </div>
-    {edicaoAberta&&((selecao==='parenteral'||selecao==='pep')?<DocumentosAdicionadosP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>: (selecao==='sivep-malaria'||selecao.startsWith('sinan-'))?<SinanDocumentoP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} hoje={hoje} hospital={hospital} update={update} confirmarSalvamento={confirmarSalvamento}/>:selecao==='hemopaRev3'?<HemopaRev3Documento key={'hemopa:'+setor+':'+numero+':'+pacienteChave} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>:phmAberto?<PhmDocumento key={pacienteChave} s={s} numero={numero} hoje={hoje} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} onClose={()=>{setPhmAberto(false);setEdicaoAberta(false)}}/>
+    {edicaoAberta&&((selecao==='parenteral'||selecao==='parenteralPinotti'||selecao==='pep')?<DocumentosAdicionadosP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>: (selecao==='sivep-malaria'||selecao.startsWith('sinan-'))?<SinanDocumentoP6 key={selecao+':'+pacienteChave+':'+s.dataNascimento} id={selecao} s={s} hoje={hoje} hospital={hospital} update={update} confirmarSalvamento={confirmarSalvamento}/>:selecao==='hemopaRev3'?<HemopaRev3Documento key={'hemopa:'+setor+':'+numero+':'+pacienteChave} s={s} numero={numero} setor={setor} hoje={hoje} hospital={hospital} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} confirmarSalvamento={confirmarSalvamento}/>:phmAberto?<PhmDocumento key={pacienteChave} s={s} numero={numero} hoje={hoje} profissional={[medico,crm&&'CRM '+crm].filter(Boolean).join(' — ')} update={update} onClose={()=>{setPhmAberto(false);setEdicaoAberta(false)}}/>
     :selecao==='lfLam'?<SolicitacaoLfLamP6 key={'lfLam:'+pacienteChave+':'+s.dataNascimento+':'+s.admissaoHospital} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional}/>
     :selecao==='referenciaContrarreferencia'?<ReferenciaContrarreferenciaP6 key={'referencia:'+pacienteChave+':'+s.dataNascimento+':'+s.admissaoHospital} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} hospital={hospital} profissional={profissional}/>
     :documentoSimples==='receituario'?<ReceituarioDuasVias key={'receituario:'+pacienteChave} s={s} update={update} hoje={hoje} hospital={hospital} profissional={profissional}/>
