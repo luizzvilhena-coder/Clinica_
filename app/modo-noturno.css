@@ -225,7 +225,7 @@
   color:var(--p6-night-ink)!important;
  }
  html.dark body :is(.p6-resumo-popup,.p6-bundle-resumo-painel,.p6-nextpep-shell,.p6-medical-dialog)
- :is(.p6-fechar-clinico,.p6-acao-excluir,.p6-medical-dialog > .p6-painel-cabecalho > button[aria-label^="Fechar "]) {
+ :is(.p6-fechar-clinico,.p6-acao-excluir,.p6-medical-dialog > .p6-painel-cabecalho > button[aria-label^="Fechar "],.p6-opcoes-painel-persistente > .p6-painel-cabecalho > button[aria-label="Recolher opções médicas"]) {
   background:#39242a!important;color:#ffd0d0!important;border-color:#ef919b!important;
  }
 }

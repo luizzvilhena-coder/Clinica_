@@ -1834,6 +1834,10 @@ nav.p6-atalhos-pareados[aria-label="Ações rápidas do leito"]{
 .p6-glicemia-cabecalho > label { flex: 1 1 8.75rem; min-width: 0; }
 .p6-glicemia-cabecalho > div { flex: 2 1 16rem; }
 .p6-glicemia-cabecalho > label > select { max-width: 100%; min-width: 0; }
+@media(min-width:768px){
+ .p6-glicemia-cabecalho {justify-content:flex-end;}
+ .p6-glicemia-cabecalho > label {flex:0 1 12rem;margin-inline-start:auto;}
+}
 .p6-glicemia-afericao { display: flex; flex-wrap: wrap; }
 .p6-glicemia-afericao > label { flex: 1 1 4.25rem; min-width: 0; }
 .p6-glicemia-afericao > label:has(input[type="date"]) { flex: 2 1 9.5rem; }
@@ -2652,7 +2656,8 @@ html body :is(.p6-nextpep-shell [id^="leito-body-"],.p6-editor-card-painel) .p6-
   background: #fff !important; color: #172554 !important; border: 2px solid #3b82f6 !important;
  }
  .p6-nextpep-shell [data-p6-barra-leitos] [data-p6-seletor-leito][aria-pressed="true"] {
-  border-color: #1d4ed8 !important; outline: 2px solid #1d4ed8; outline-offset: 1px;
+  background: #1e3a8a !important; color: #fff !important;
+  border-color: #1e3a8a !important; outline: 2px solid #1e3a8a; outline-offset: 1px;
  }
 }
 

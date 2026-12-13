@@ -681,7 +681,6 @@
   padding:.5rem .75rem!important;border:1px solid var(--primary,#0b5cab);border-radius:.5rem;white-space:nowrap;
   background:var(--primary,#0b5cab)!important;color:#fff!important;
  }
- html body .p6-medical-dialog>.p6-painel-cabecalho>button[aria-label^="Fechar "],
  html body .p6-prontuario-historico>header>button[type="button"],
  html body .p6-prontuario-leitura>header>button[type="button"] {
   background:var(--primary,#0b5cab)!important;border-color:var(--primary,#0b5cab)!important;color:#fff!important;
@@ -796,7 +795,8 @@
 /* Mantém o alvo de Fechar à direita e com o mesmo formato nas janelas clínicas. */
 @layer p6-interface {
  html body :is(.p6-cabecalho-resumo-unico,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico,
- html body .p6-medical-dialog[data-opcao-medica="Prescrição médica"]>.p6-painel-cabecalho>button[aria-label="Fechar Prescrição médica"] {
+ html body .p6-medical-dialog>.p6-painel-cabecalho>button[aria-label^="Fechar "],
+ html body .p6-opcoes-painel-persistente>.p6-painel-cabecalho>button[aria-label="Recolher opções médicas"] {
   --p6-fechar-tamanho: 2.75rem;
   --p6-fechar-lado: calc(var(--p6-fechar-tamanho) / var(--p6-fechar-zoom,1));
   box-sizing: border-box;
@@ -834,7 +834,8 @@
  }
  @media(max-width:767px){
   html body :is(.p6-cabecalho-resumo-unico,.p6-medical-dialog,.p6-clinical-dialog,.p6-comparativo-overlay,.p6-texto-comparativo,[data-p6-janela-clinica],.p6-bundle-resumo-papel) button.p6-fechar-clinico,
-  html body .p6-medical-dialog[data-opcao-medica="Prescrição médica"]>.p6-painel-cabecalho>button[aria-label="Fechar Prescrição médica"] {--p6-fechar-tamanho:3.5rem;}
+  html body .p6-medical-dialog>.p6-painel-cabecalho>button[aria-label^="Fechar "],
+  html body .p6-opcoes-painel-persistente>.p6-painel-cabecalho>button[aria-label="Recolher opções médicas"] {--p6-fechar-tamanho:3.5rem;}
   html body .p6-medical-dialog>.p6-medical-dialog-footer>button {min-height:3.5rem!important;}
  }
 }
@@ -901,14 +902,16 @@
  /* The row is the only frame. Its color identifies the prescription group. */
  html body .p6-prescricao-conteudo {border:0!important;box-shadow:none!important;background:transparent!important;}
  html body .p6-prescricao-item {
-  --p6-rx-card:#e0edff;--p6-rx-contorno:#79a6d1;
+  --p6-rx-card:#fff;--p6-rx-contorno:#b5c8dc;
   border:1px solid var(--p6-rx-contorno)!important;background:var(--p6-rx-card)!important;
   color:var(--foreground)!important;box-shadow:none!important;
  }
- html body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#fff;--p6-rx-contorno:#b5c8dc;}
+ html body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#e0edff;--p6-rx-contorno:#79a6d1;}
+ html body .p6-prescricao-item:is([data-selecao-prescricao],[data-inclusao-prescricao]) {--p6-rx-card:#eff6ff;--p6-rx-contorno:#93b9de;}
  html body .p6-prescricao-item.p6-prescricao-item-cuidado {--p6-rx-card:#e5e7eb;--p6-rx-contorno:#a9b2c0;}
- html.dark body .p6-prescricao-item {--p6-rx-card:#14345a;--p6-rx-contorno:#5588bc;}
- html.dark body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#111e30;--p6-rx-contorno:#4a637e;}
+ html.dark body .p6-prescricao-item {--p6-rx-card:#111e30;--p6-rx-contorno:#4a637e;}
+ html.dark body .p6-prescricao-item.p6-prescricao-item-sos {--p6-rx-card:#14345a;--p6-rx-contorno:#5588bc;}
+ html.dark body .p6-prescricao-item:is([data-selecao-prescricao],[data-inclusao-prescricao]) {--p6-rx-card:#1c344e;--p6-rx-contorno:#5588bc;}
  html.dark body .p6-prescricao-item.p6-prescricao-item-cuidado {--p6-rx-card:#374151;--p6-rx-contorno:#64748b;}
  html body .p6-prescricao-item > :is(span.tabular-nums,.p6-prescricao-selecao-titulo),
  html body .p6-prescricao-item > .flex > span.tabular-nums,
