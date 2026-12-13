@@ -1,5 +1,5 @@
 'use client'
-import {linhasDispositivosControlesP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
+import {dispositivoComDebitoP6,linhasDispositivosEvolucaoP6,textoHemodialiseControlesP6} from '@/lib/controles-dispositivos-p6'
 import {linhasEliminacoesP6} from '@/lib/funcoes-eliminacoes-p6'
 import {linhasBundleEvolucaoP6} from '@/lib/bundle-evolucao-p6'
 import type {LeitoState} from '@/lib/uti'
@@ -65,7 +65,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  const registrosDispositivos=s.p6Integracoes?.dispositivos||[]
  const normalizarDispositivo=(nome:string)=>norm(normalizarNomeDispositivoP6(nome)).replace(/\bSONDA NASOGASTRICA\b/g,'SNG').replace(/\bSONDA NASOENTERAL\b/g,'SNE').replace(/\bTUBO OROTRAQUEAL\b/g,'TOT').replace(/\bIOT\b/g,'TOT')
  const ladoDispositivo=(valor:string)=>{const v=norm(valor);return ['E','ESQ','ESQUERDO','ESQUERDA'].includes(v)?'ESQUERDO':['D','DIR','DIREITO','DIREITA'].includes(v)?'DIREITO':valor}
- const dispositivosPrevios=registrosDispositivos.filter(d=>Boolean(d.retirado)).map(d=>{
+ const dispositivosPrevios=registrosDispositivos.filter(d=>Boolean(d.retirado)&&dispositivoComDebitoP6(d.nome)).map(d=>{
   const nome=normalizarDispositivo(d.nome)
   const local=/DRENO TORACICO|PIGTAIL PLEURAL/.test(nome)?ladoDispositivo(d.local||''):d.local
   const status='RETIRADO EM '+fmtDate(d.retirado!)
@@ -120,7 +120,7 @@ export function montarEvolucaoP6(s:LeitoState,hoje:string,_setor:string,evolucao
  add('SINAIS VITAIS:',line('FC',faixa(vitais.fcMin,vitais.fcMax)||classeVital(s.fc)||(s.fcAfericoes||[]).join(' — ')||leituras(controle?.fcAfericoes)),line('PA',faixa(s.pasMin&&s.padMin?s.pasMin+'/'+s.padMin:'',s.pasMax&&s.padMax?s.pasMax+'/'+s.padMax:'')||classeVital(s.pa)||(s.paAfericoes||[]).map(a=>a.pas+'/'+a.pad).join(' — ')||controle?.paAfericoes?.map(a=>a.pas+'/'+a.pad).join(' — ')),line('FR',s.fr||leituras(controle?.frAfericoes)),line('SPO2',[faixa(s.spo2Min,s.spo2Max)||s.spo2||leituras(controle?.spo2Afericoes),vitais.spo2Status].filter(Boolean).join(' — ')),line('TEMPERATURA',[vitais.tempStatus,s.temp||leituras(controle?.tempAfericoes)].filter(Boolean).join(' — ')),line('GLICEMIA',[s.glicemia,faixa(vitais.glicemiaMin,vitais.glicemiaMax)||s.glicemiaValor||leituras(controle?.glicemiaAfericoes)].filter(Boolean).join(' — ')),...(_setor==='Enfermaria'?[...linhasEliminacoesP6(s),line('BALANÇO HÍDRICO',s.balanco)]:[]))
  if(_setor!=='Enfermaria')add('DIURESE E BALANÇO HÍDRICO:',line('DIURESE',[s.p6Integracoes?.diureseMl?s.p6Integracoes.diureseMl+' ML':s.svdDebito?s.svdDebito+' ML':leituras(controle?.diureseAfericoes),s.p6Integracoes?.diureseHoras?s.p6Integracoes.diureseHoras+' H':'',s.p6Integracoes?.viaUrinaria,s.diureseSemSvd].filter(Boolean).join(' — ')),line('BALANÇO HÍDRICO',s.balanco))
  if(!opcoes.controlesNoTextoCorrido||dispositivosPrevios.length)
-  add('DISPOSITIVOS:',...(opcoes.controlesNoTextoCorrido?[]:linhasDispositivosControlesP6(s,true)),...dispositivosPrevios)
+  add('DISPOSITIVOS:',...(opcoes.controlesNoTextoCorrido?[]:linhasDispositivosEvolucaoP6(s,true)),...dispositivosPrevios)
  if(_setor!=='Enfermaria')add('EVACUAÇÃO:',[s.evac==='sim'?'EVACUAÇÕES PRESENTES':s.evac==='nao'?'SEM EVACUAÇÕES NO PERÍODO':'EVACUAÇÕES NÃO REGISTRADAS',s.evac&&s.evacUltima?fmtDate(s.evacUltima):'',s.evac==='sim'?s.evacAspecto:''].filter(Boolean).join(' — '))
 
  const hda=x.hdaP6??ultima?.hda??''

@@ -1,5 +1,5 @@
 'use client'
-import {linhasDispositivosControlesP6} from '@/lib/controles-dispositivos-p6'
+import {linhasDispositivosEvolucaoP6} from '@/lib/controles-dispositivos-p6'
 import {acrescentarDispositivosAusentesP6,atualizarEvolucaoIncrementalP6} from '@/lib/atualizacao-evolucao-p6'
 import {dadosConfirmadosGeracaoP6} from '@/lib/dados-geracao-evolucao-p6'
 import {guardarContextoLeitoP6} from '@/lib/contexto-leito-p6'
@@ -406,7 +406,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
      const novo=gerarDosCards(atual)
      const base=baseGerada.current??gerarDosCards(fonteInicial.current)
      const resultado=atualizarEvolucaoIncrementalP6(textoAtual.current,base,novo)
-     resultado.texto=acrescentarDispositivosAusentesP6(resultado.texto,linhasDispositivosControlesP6(atual))
+     resultado.texto=acrescentarDispositivosAusentesP6(resultado.texto,linhasDispositivosEvolucaoP6(atual))
      if(timer.current!==null)clearTimeout(timer.current)
      timer.current=null;pendente.current=null
      baseGerada.current=resultado.base

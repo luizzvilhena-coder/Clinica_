@@ -86,7 +86,7 @@ export function textoHemodialiseControlesP6(s: LeitoState, dataEvolucao: string)
   return 'Hemodiálise'+quando+(volume?`, com retirada de ${volume} mL`:registro?`, ${registro}`:'')
 }
 
-export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false, somenteComDebito = false) {
+export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false, somenteComDebito = false, somenteMensuraveis = false) {
   const registrados = s.p6Integracoes?.dispositivos ?? []
   const linhas: string[] = []
   const abreviar = (nome: string, local = '', volume = '', horas = '', aspecto = '', data = '') => {
@@ -102,6 +102,7 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
   for (const d of registrados) {
     if (!d.retirado && d.nome.trim()) {
       const svd = chaveNome(d.nome)==='svd'
+      if(somenteMensuraveis&&!dispositivoComDebitoP6(d.nome)&&!svd)continue
       const volume=svd?s.svdDebito:d.debito
       if (somenteComDebito && !medidaControleP6(volume)) continue
       linhas.push(abreviar(d.nome,d.local,volume,svd?s.p6Integracoes?.diureseHoras:d.debitoHoras,chaveNome(d.nome)==='sng'?d.aspecto:'',d.data))
@@ -110,6 +111,7 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
   const vistos = new Set(registrados.map(d=>chaveNome(d.nome)))
   const legado = (nome: string, local = '', volume = '', horas = '', aspecto = '', data = '') => {
     const chave = chaveNome(nome)
+    if(somenteMensuraveis&&!dispositivoComDebitoP6(nome)&&chave!=='svd')return
     if (!chave || vistos.has(chave) || somenteComDebito && !medidaControleP6(volume)) return
     vistos.add(chave)
     linhas.push(abreviar(nome,local,volume,horas,aspecto,data))
@@ -121,4 +123,9 @@ export function linhasDispositivosControlesP6(s: LeitoState, incluirData = false
   if (s.o2Interface==='tqt') legado('TQT','','','','',s.viaAereaImplante)
   for (const nome of [...(s.drenoSim?s.drenos??[]:[]),...(s.outrosDispositivosSim?s.outrosDispositivos??[]:[])]) legado(nome)
   return linhas
+}
+
+/** Na evolução entram somente dispositivos com débito mensurável, mesmo se vazio. */
+export function linhasDispositivosEvolucaoP6(s:LeitoState,incluirData=false){
+ return linhasDispositivosControlesP6(s,incluirData,false,true)
 }

@@ -1,6 +1,6 @@
 import type {LeitoState} from './uti'
 import {atualizarEvolucaoIncrementalP6,acrescentarDispositivosAusentesP6} from './atualizacao-evolucao-p6'
-import {linhasDispositivosControlesP6} from './controles-dispositivos-p6'
+import {linhasDispositivosEvolucaoP6} from './controles-dispositivos-p6'
 import {substituirNarrativaEvolucaoP6} from './texto-comparativo-p6'
 import {mesmoPacienteRegistrosP6} from './preservar-registros-medicos-p6'
 
@@ -12,7 +12,7 @@ export function atualizarEvolucaoConfirmadaP6(antes:LeitoState,atual:LeitoState,
  const novo=gerar(atual),base=r.baseGerada??gerar(antes)
  const resultado=atualizarEvolucaoIncrementalP6(r.texto,base,novo)
  if(antes.evolucaoRascunhoP6!==atual.evolucaoRascunhoP6&&typeof atual.evolucaoRascunhoP6==='string')resultado.texto=substituirNarrativaEvolucaoP6(resultado.texto,atual.evolucaoRascunhoP6)
- resultado.texto=acrescentarDispositivosAusentesP6(resultado.texto,linhasDispositivosControlesP6(atual))
+ resultado.texto=acrescentarDispositivosAusentesP6(resultado.texto,linhasDispositivosEvolucaoP6(atual))
  if(resultado.texto===r.texto&&resultado.base===r.baseGerada)return atual
  return {...atual,evolucoesRecentesP6:{...atual.evolucoesRecentesP6,[autor]:{...r,texto:resultado.texto,baseGerada:resultado.base}}}
 }

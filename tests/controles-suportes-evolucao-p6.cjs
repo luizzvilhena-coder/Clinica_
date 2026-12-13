@@ -28,9 +28,9 @@ test('gera o texto corrido, atualiza no lugar e mantém balanço e laboratório'
   assert.match(texto,/^PACIENTE EM GRAVE ESTADO GERAL, EM SUPORTE DE O2 POR CATETER NASAL A 3 L\/MIN/)
   assert.match(texto,/GLASGOW 15/)
   assert.match(texto,/NORADRENALINA[^.]+\(5 ML\/H\)/)
-  assert.ok(texto.includes('BH -400 ML. Dreno tubular à esquerda: débito de 0 mL em 24 h. Dreno Penrose à direita: débito de '+valor+' mL em 12 h. Ileostomia: débito de 300 mL em 24 h. CVC. Hemodiálise realizada ontem (08/12/2026), com retirada de 2.500 mL.'))
+  assert.ok(texto.includes('BH -400 ML. Dreno tubular à esquerda: débito de 0 mL em 24 h. Dreno Penrose à direita: débito de '+valor+' mL em 12 h. Ileostomia: débito de 300 mL em 24 h. Hemodiálise realizada ontem (08/12/2026), com retirada de 2.500 mL.'))
   assert.equal((texto.match(/Dreno Penrose/g)||[]).length,1)
-  assert.doesNotMatch(texto,/Dreno antigo/)
+  assert.doesNotMatch(texto,/Dreno antigo|\bCVC\b|\bTOT\b/)
   assert.match(texto,/AO LABORATÓRIO: ANEMIA 8,2/)
  }
  verificar(evolutionText(estado,hoje),'250')
