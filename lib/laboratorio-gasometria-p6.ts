@@ -1,3 +1,4 @@
+import {separarExameResultadoCatalogoP6} from './catalogo-importacao-laboratorio-p6'
 import {LAB_FIELDS,compararColetasLabP6,separarLaboratoriosPorData,parseLabText,type LabExtraValue,type LabField,type LabImportBlock} from './lab-history'
 import {lerGasometria,separarGasometrias,atualizarGasometrias,type GasometriaImportada} from './gasometria'
 import {CAMPOS_HEMOGRAMA,extrairLaudoPontilhado} from './laudo-laboratorio-pontilhado'
@@ -34,7 +35,7 @@ function lerColetaResumida(linha:string,ano:number):BlocoLabGasoP6|undefined{
     const creatComUnidade=grupo==='BIOQUÍMICA'&&/^CR\s+([<>≤≥]?[+-]?\d+(?:[.,]\d+)*)\s*[µμu]mol\s*\/\s*l$/i.exec(par.trim())
     if(creatComUnidade){b.values.creat=creatComUnidade[1]+' µmol/L';continue}
     const m=/^(.+?)\s+([<>≤≥]?[+-]?\d+(?:[.,]\d+)*)(%?)(?:\s*(\([\d.,]+\)))?(?:\s+S)?$/i.exec(par.trim())
-    if(!m){resto.push(par);continue}
+    if(!m){const conhecido=separarExameResultadoCatalogoP6(par.trim());if(conhecido){if(conhecido.exame.campo)b.values[conhecido.exame.campo]=conhecido.resultado;else numericos.push({nome:conhecido.exame.rotulo,valor:conhecido.resultado})}else resto.push(par);continue}
     const rotulo=m[1].toLocaleUpperCase('pt-BR')
     const campo=LAB_FIELDS.find(([k,label])=>rotulo===label.toLocaleUpperCase('pt-BR')||rotulo===rotulosHemograma[k])?.[0]
       ?? (rotulo==='RELAÇÃO'&&grupo==='COAGULOGRAMA'?'ttpaRatio':rotulo==='CA IÔNICO'?'calcio':rotulo==='LACTATO ARTERIAL'?'lactato':undefined)

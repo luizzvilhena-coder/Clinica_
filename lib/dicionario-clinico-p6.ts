@@ -1,3 +1,4 @@
+import {CATALOGO_IMPORTACAO_LABORATORIO_P6} from './catalogo-importacao-laboratorio-p6'
 import {ANTIBIOTICOS,DVAS} from './uti'
 import {antibioticoNoInicioP6} from './antibioticos-alias-p6'
 import {lerCulturaImportada} from './culturas-importacao'
@@ -113,7 +114,7 @@ const outrosCatalogosP6:Record<string,readonly string[]>={
  'AVALIACAO NEUROLOGICA':['RASS','BPS'],
  'EXAME FISICO':['GERAL','NEURO','AC','AP','ABD','GU','EXT'],
  'AVALIACAO DE ESPECIALISTAS':['Neurologia','Cardiologia','Nefrologia','Infectologia','Cirurgia geral','Nutrição','Fisioterapia'],
- 'HIPOTESE DIAGNOSTICA':[],'DIAGNOSTICO SECUNDARIO':[],'ANTECEDENTES PESSOAIS':[],'ANTECEDENTES FAMILIARES':[],'PROCEDENCIA':[],'ALERGIAS':[],'RECONCILIACAO MEDICAMENTOSA':[],'HDA':[],'ADMISSOES':[],'EVOLUCAO':[],'LABORATORIO':[...LAB_FIELDS.map(([,label])=>label),'Gasometria arterial','Gasometria venosa','Gasometria capilar'],'GASOMETRIA':['Gasometria arterial','Gasometria venosa','Gasometria capilar','pH','PCO2','PO2','HCO3','BE','TCO2','SAT O2'],'PROBLEMAS ATIVOS':[],'PENDENCIAS':[],'CONDUTA':[],'METAS':[]
+ 'HIPOTESE DIAGNOSTICA':[],'DIAGNOSTICO SECUNDARIO':[],'ANTECEDENTES PESSOAIS':[],'ANTECEDENTES FAMILIARES':[],'PROCEDENCIA':[],'ALERGIAS':[],'RECONCILIACAO MEDICAMENTOSA':[],'HDA':[],'ADMISSOES':[],'EVOLUCAO':[],'LABORATORIO':[...CATALOGO_IMPORTACAO_LABORATORIO_P6.map(e=>e.nome),...LAB_FIELDS.map(([,label])=>label),'Gasometria arterial','Gasometria venosa','Gasometria capilar'],'GASOMETRIA':['Gasometria arterial','Gasometria venosa','Gasometria capilar','pH','PCO2','PO2','HCO3','BE','TCO2','SAT O2'],'PROBLEMAS ATIVOS':[],'PENDENCIAS':[],'CONDUTA':[],'METAS':[]
 }
 export function categoriaCadastroP6(topico:string){
  const t=normalAliasP6(topico)

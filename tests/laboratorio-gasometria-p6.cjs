@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript')
-const cache={}
-function load(p){if(cache[p])return cache[p];const m=cache[p]={};new Function('exports','require',ts.transpileModule(fs.readFileSync('lib/'+p+'.ts','utf8'),{compilerOptions:{module:1,target:99}}).outputText)(m,q=>q==='./uti'?{ANTIBIOTICOS:[],DVAS:[]}:load(q.slice(2)));return m}
+const carregar=require('./helpers/carregar-ts.cjs')()
+const load=p=>carregar('lib/'+p+'.ts')
 const g=load('gasometria'),l=load('laboratorio-gasometria-p6')
 const texto='GASOMETRIA ARTERIAL: PH 7,522 / PCO2 40,0 / PO2 175,1 / HCO3 33,1 / TCO2 34,3 / BE +10,2 / SAT O2 99,7%.'
 const r=g.separarGasometrias(texto,2026)

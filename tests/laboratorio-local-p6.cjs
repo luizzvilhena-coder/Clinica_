@@ -38,8 +38,8 @@ test('coagulação: Resultado.: e índices mantêm sua coleta, sem virar faixas 
  assert.equal(bio.date,'2026-12-11');assert.equal(bio.horaColeta,'19:19')
 })
 test('dicionário confirmado associa só o nome; valores e referências continuam independentes',()=>{
- const alias={topico:'LABORATORIO',termo:chaveCadastroP6('CAION'),canonico:'Cálcio iônico',status:'confirmado'}
- const t='CAION\nMaterial: Soro Coleta: 08/12/2026 19:41\nResultado: 1,11 mEq/L\nValores de referência: 1,09 a 1,30'
+ const alias={topico:'LABORATORIO',termo:chaveCadastroP6('ANALITO-LOCAL-ZX'),canonico:'Cálcio iônico',status:'confirmado'}
+ const t='ANALITO-LOCAL-ZX\nMaterial: Soro Coleta: 08/12/2026 19:41\nResultado: 1,11 mEq/L\nValores de referência: 1,09 a 1,30'
  const b=ler(t,[alias],2026).blocos[0];assert.equal(b.values.calcio,'1,11');assert.equal(b.rotulos.calcio,'CA IÔNICO')
  assert.equal(ler(t,[{...alias,status:'sugerido'}],2026).blocos[0].values.calcio,undefined)
 })
