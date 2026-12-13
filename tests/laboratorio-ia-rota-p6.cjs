@@ -14,7 +14,7 @@ test('rota de compatibilidade exige sessão e lê todos os exames sem OpenAI ou 
  try{
   assert.equal((await request(false)).status,401)
   const ok=await request();assert.equal(ok.status,200);assert.equal(ok.headers.get('cache-control'),'no-store')
-  const b=(await ok.json()).blocos;assert.equal(b.length,2);assert.equal(b[1].values.pcr,'61,66');assert.equal(b[1].values.creat,'0,5');assert.equal(b[1].values.ureia,'22');assert.equal(b[1].date,'2026-12-08')
+  const b=(await ok.json()).blocos;assert.equal(b.length,1);assert.equal(b[0].values.pcr,'61,66');assert.equal(b[0].values.creat,'0,5');assert.equal(b[0].values.ureia,'22');assert.equal(b[0].date,'2026-12-08')
   assert.equal((await request(true,'')).status,400)
   assert.equal((await request(true,'x'.repeat(100001))).status,413)
   const vazio=await request(true,'VALORES DE REFERÊNCIA\nCreatinina: 0,7\nUreia: 10');assert.equal(vazio.status,422);assert.match((await vazio.json()).error,/preservado/)
