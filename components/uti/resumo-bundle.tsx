@@ -8,8 +8,8 @@ import {destinoLeitoBundle,indiceSecaoBundle,topicoEditorBundle} from '@/lib/nav
 import {rotuloLeitoP6} from '@/lib/setores-p6'
 import {NavegacaoResumos} from './navegacao-resumos'
 import {CabecalhoResumo} from './cabecalho-resumo'
-type Props={premium?:boolean;ocultarNavegacao?:boolean;s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number;escalaReferencia?:number;somenteLeitura?:boolean;onEditar?:(topico:string,alvo?:HTMLElement)=>void;embutido?:boolean}
-function ConteudoResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos,escalaReferencia=100,somenteLeitura=false,onEditar,embutido=false,ocultarNavegacao=false}:Props){
+type Props={premium?:boolean;ocultarNavegacao?:boolean;onRetornarEvolucao?:()=>void;s:LeitoState|null;leito:number;leitos:number[];setor:string;chave:string;onLeito:(n:number)=>void;onClose:()=>void;zoom:number;onZoom:(n:number)=>void;padrao:number;onResumo:()=>void;onApp:()=>void;escalaAtalhos:number;escalaReferencia?:number;somenteLeitura?:boolean;onEditar?:(topico:string,alvo?:HTMLElement)=>void;embutido?:boolean}
+function ConteudoResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,onZoom,padrao,onResumo,onApp,escalaAtalhos,escalaReferencia=100,somenteLeitura=false,onEditar,embutido=false,ocultarNavegacao=false,onRetornarEvolucao}:Props){
  const painel=useRef<HTMLDivElement>(null),fechar=useRef(onClose),irResumo=useRef(onResumo),navegacao=useRef({leitos,onLeito,leito}),secaoAtiva=useRef(-1)
  fechar.current=onClose;irResumo.current=onResumo;navegacao.current={leitos,onLeito,leito}
  const [copia,setCopia]=useState('')
@@ -85,7 +85,7 @@ function ConteudoResumoBundle({s,leito,leitos,setor,chave,onLeito,onClose,zoom,o
     if((e.target as Element).closest('[data-p6-bundle-editor-local],[data-p6-bundle-fechar-local]'))return
     alternarEdicao(e.currentTarget,sec.id)
    }}><div className="p6-bundle-secao-cabecalho"><h4><button data-p6-ui-keep type="button" disabled={somenteLeitura||!onEditar} className="p6-bundle-titulo-fechar" aria-expanded={editoresAbertos.includes(sec.id)} aria-label={(editoresAbertos.includes(sec.id)?'Recolher edição de ':'Abrir edição de ')+sec.titulo.toLocaleLowerCase('pt-BR')}><span>{sec.titulo}</span><span className="p6-bundle-card-chevron" aria-hidden="true">⌄</span></button></h4><div data-p6-bundle-fechar-local className="p6-bundle-fechar-local"/></div>{sec.atual.length>0&&<p><b>Atual: </b>{separarItensResumoBundle(sec.atual)}</p>}{(narrativas.get(sec.id)?.length||0)>0&&<p data-p6-relato-bundle={sec.id}>{narrativas.get(sec.id)!.join(' ')}</p>}<div data-p6-bundle-editor-local style={{zoom:escalaReferencia/zoom}} className="empty:hidden mt-2 min-w-0"/></section>)}</article>:<p className="p-6 text-center text-sm">Sem dados do paciente neste leito.</p>}</div>
- {!ocultarNavegacao&&<NavegacaoResumos area="bundle" escala={escalaAtalhos} leitos={leitos} leito={leito} setor={setor} onLeito={onLeito} onApp={onApp} onResumo={onResumo}/>}
+ {!ocultarNavegacao&&<NavegacaoResumos area="bundle" onRetornar={onRetornarEvolucao} escala={escalaAtalhos} leitos={leitos} leito={leito} setor={setor} onLeito={onLeito} onApp={onApp} onResumo={onResumo}/>}
  </div></div>
 }
 
