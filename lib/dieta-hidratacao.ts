@@ -32,7 +32,14 @@ export function textoAporte(s:LeitoState){
 export const dietaComVazao=(via:string)=>/enteral|parenteral|npt/i.test(via)
 /** Rótulos de cálculo pertencem ao card; a prescrição apresenta a solução. */
 export function textoSolucaoPrescricaoP6(texto:string){
- return texto.replace(/^Hidrata[çc][aã]o\s+(?:Venosa|Oral\/Gavagem)\s*:\s*/i,'').replace(/^Aporte\s+glic[eê]mico\s*:\s*/i,'').replace(/^SG\s*(?=\d)/i,'Soro glicosado ').replace(/\bSF\s*0,9%/gi,'Soro fisiológico 0,9%')
+ if(/^\s*(?:\d+[.)]\s*)?CUIDADOS?\s*:/i.test(texto))return texto
+ if(/^\s*Dieta\b/i.test(texto))return textoDietaCompacto(texto)
+ let direto=texto.trim().replace(/^Hidrata[çc][aã]o(?:\s+(?:Venosa|Oral\s*\/\s*Gavagem|Oral|H[ií]drica|EV))?\s*:\s*/i,'')
+ if(/^Aporte\s+glic[eê]mico\b/i.test(direto)){
+  direto=direto.replace(/^Aporte\s+glic[eê]mico\s*(?::|[—–-])?\s*/i,'')
+  if(!/^(?:SG|Soro\s+glicosado)\b/i.test(direto))direto='Soro glicosado'+(direto?' '+direto:'')
+ }
+ return direto.replace(/^SG\s*(?=\d)/i,'Soro glicosado ').replace(/\bSF\s*0,9%/gi,'Soro fisiológico 0,9%').replace(/\b(?:via\s+)?(SNG(?:\s*\/\s*SNE)?|SNE)\b/gi,(_,via:string)=>'via '+via.toUpperCase().replace(/\s/g,''))
 }
 export function linhasDietaHidratacao(s:LeitoState):string[]{
  const itens:string[]=[]
@@ -81,6 +88,13 @@ export function atualizarDietaHidratacao(s:LeitoState,v:Partial<LeitoState>):Lei
 
 /** Compact display only; original prescription text and details stay intact. */
 export function textoDietaCompacto(texto:string){
- return texto.replace(/\s*[—–]\s*/g,' ').replace(/^(Dieta\s*:?\s*)(?:via\s+)?oral\b/i,'$1Via oral').replace(/[ \t]+/g,' ').trim()
+ const direto=texto.trim().replace(/^Dieta\s*:\s*/i,'Dieta ')
+ const parenteral=direto.match(/^Dieta\s+(?:via\s+)?(?:parenteral(?:\s+(?:central|perif[eé]rica))?|NPT)\b/i)
+ if(parenteral){
+  const vazao=direto.match(/\b(\d+(?:[.,]\d+)?)\s*mL\s*\/\s*h(?:ora)?\b/i)?.[1]
+  return parenteral[0]+(vazao?', '+vazao+' mL/h':'')
+ }
+ const oral=direto.match(/^Dieta\s+(?:via\s+)?oral\b/i)
+ const resto=oral?direto.slice(oral[0].length).replace(/\b(?:via\s+oral|VO)\b/gi,''):direto
+ return ((oral?'Dieta via oral ':'')+resto).replace(/\s*[—–|]\s*/g,' ').replace(/[ \t]+/g,' ').replace(/[\s,;—–|]+$/,'').trim()
 }
-

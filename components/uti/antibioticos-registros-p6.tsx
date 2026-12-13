@@ -41,10 +41,11 @@ function RegistroAntibioticoP6({atb,index,previos,ocupado,opcoes,onSalvar,onExcl
     <label>Data de início<input aria-label={'Data de início do antibiótico '+rotulo+' '+(index+1)} type="date" value={data} disabled={ocupado} onChange={e=>setData(e.target.value)}/></label>
    </>}
    {!previos&&(detalhes||(!compacto&&<p className="p6-atb-aviso">Dose, via e intervalo são ajustados na linha da prescrição.</p>))}
-   {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
-   <div className="p6-atb-acoes">{previos||compacto?<>{excluir}{salvar}</>:<>{salvar}{excluir}
-    <button type="button" disabled={ocupado||pendente||!onMover} title={pendente?'Salve a edição antes de mover.':undefined} onClick={()=>void onMover?.()}>Mover para prévios</button>
-   </>}</div>
+   <div className="p6-atb-acoes">
+    {!previos&&!compacto&&onMover&&<button type="button" disabled={ocupado||pendente} title={pendente?'Salve a edição antes de mover.':undefined} onClick={()=>void onMover()}>Mover para prévios</button>}
+    {onIncluir&&<button type="button" disabled={ocupado} onClick={()=>void onIncluir()}>Incluir na prescrição</button>}
+    {excluir}{salvar}
+   </div>
   </div>
  </details>
 }

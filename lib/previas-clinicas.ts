@@ -1,3 +1,4 @@
+import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from './dieta-hidratacao'
 import {resumoAntibioticoP6} from './antibiotico-resumo-p6'
 import { chaveGasometriaP6, separarGasometrias, type TipoGasometria } from './gasometria'
 import { parseLabText } from './lab-history'
@@ -75,14 +76,14 @@ function chaveData(data = '') {
 }
 
 export function previaDieta(s: LeitoState) {
-  const dieta = [s.dietaVia?.trim(), s.dietaTipo?.trim()].filter(Boolean).join(' · ')
+  const linhas=linhasDietaHidratacao(s),dieta=linhas.find(x=>/^Dieta\b/i.test(x))||''
   const texto = (v?: string) => String(v ?? '').trim()
   const venosa = (solucao?: string, volume?: string, vazao?: string) => [
-    'Hidratação venosa', texto(solucao),
+    texto(solucao),
     texto(volume) ? texto(volume) + ' mL em 24 horas' : texto(vazao) ? texto(vazao) + ' mL/h' : '',
   ].filter(Boolean).join(' · ')
   const oral = (solucao?: string, dose?: string, intervalo?: string) => [
-    'Hidratação oral/gavagem', texto(solucao),
+    texto(solucao),
     texto(dose) ? texto(dose) + ' mL' : '',
     texto(intervalo) ? 'de ' + texto(intervalo) + ' em ' + texto(intervalo) + ' horas' : '',
   ].filter(Boolean).join(' · ')
@@ -90,7 +91,7 @@ export function previaDieta(s: LeitoState) {
     ? [venosa(s.hidroVenosaSol, s.hidroVenosaVol, s.hidroVenosaMlH), oral(s.hidroOralSol, s.hidroOralDoseMl, s.hidroOralIntervaloH)].join(' + ')
     : s.hidroVia === 'venosa' ? venosa(s.hidroSol, s.hidroVol, s.hidroMlH)
     : s.hidroVia === 'oral_gavagem' ? oral(s.hidroSol, s.hidroDoseMl, s.hidroIntervaloH) : ''
-  return [dieta, hidratacao].filter(Boolean)
+  return [dieta, hidratacao,linhas.find(x=>/^Hidratação: Restrição/i.test(x))||''].filter(Boolean).map(textoSolucaoPrescricaoP6)
 }
 
 export function previaProfilaxias(s: LeitoState) {

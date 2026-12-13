@@ -1,15 +1,5 @@
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const path=require('node:path')
-const ts=require('typescript')
-const cache=new Map()
-function load(p){
- p=path.resolve(p);if(cache.has(p))return cache.get(p)
- const out={};cache.set(p,out)
- const code=ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:1,target:99}}).outputText
- new Function('exports','require',code)(out,k=>k.startsWith('.')?load(path.resolve(path.dirname(p),k)+'.ts'):require(k))
- return out
-}
+const load=require('./helpers/carregar-ts.cjs')()
 const {lerAdmissaoRapida,dietasAtuaisEmNotaP6}=load('lib/admissao-rapida.ts')
 const {aplicarOrdemBundle}=load('lib/importacao-bundle-prescricao.ts')
 const {createLeito}=load('lib/uti.ts')

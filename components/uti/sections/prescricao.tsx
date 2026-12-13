@@ -253,7 +253,7 @@ type ResumoDetalhe = NonNullable<NonNullable<LeitoState['prescEditadosDetalhes']
 type ResumoCampo = 'via'|'aprazamento'|'dose'|'diluicao'|'modoAdministracao'|'apresentacao'|'quantidade'|'unidade'
 
 const VIAS_RESUMO: Array<[string,string]> = [
-  ['', '—'], ['EV', 'EV'], ['VO', 'VO'], ['SNG/SNE', 'SNG/SNE'], ['GTT/JT', 'GTT/JT'],
+  ['', '—'], ['EV', 'EV'], ['VO', 'VO'], ['SNG', 'SNG'], ['SNE', 'SNE'], ['SNG/SNE', 'SNG/SNE'], ['GTT/JT', 'GTT/JT'],
   ['IM', 'IM'], ['SC', 'SC'], ['SL', 'SL'], ['INAL', 'Inalatória'], ['NASAL', 'Nasal'],
   ['RETAL', 'Retal'], ['TÓPICA', 'Tópica'], ['TD', 'Transdérmica'], ['OFTAL', 'Oftálmica'],
   ['OTO', 'Otológica'], ['ID', 'Intradérmica'], ['IO', 'Intraóssea'], ['IT', 'Intratecal'],
@@ -270,6 +270,7 @@ const VIA_SIGLA: Record<string,string> = {
 
 export function formatarLinhaCardPrescricao(texto:string,detalhe:ResumoDetalhe={}){
  texto=textoSolucaoPrescricaoP6(texto)
+ if(/^Dieta\b/i.test(texto))return texto.toLocaleUpperCase('pt-BR')
  detalhe=separarAdministracao(detalhesPrescricaoP6(texto,detalhe))
  const normal=(v:string)=>v.toLocaleUpperCase('pt-BR').replace(/[\s-]+/g,'')
  const medida=/\b\d+(?:[.,]\d+)?\s*(?:MCG|µG|MG|NG|G|UI|U\.?I\.?|MEQ|MMOL|%)(?:\s*\/\s*(?:\d+(?:[.,]\d+)?\s*)?(?:ML|KG|MIN|H|MG|G|UI))?/i
@@ -288,7 +289,7 @@ export function formatarLinhaCardPrescricao(texto:string,detalhe:ResumoDetalhe={
  const partes=[qtd&&(!unidade||!normal(nome).includes(normal(qtd)))?qtd:'',diluicao&&!normal(nome).includes(normal(diluicao))?diluicao:'',via&&!viaNoNome?via:'',detalhe.aprazamento&&!normal(nome).includes(normal(detalhe.aprazamento))?detalhe.aprazamento:''].filter(Boolean)
  const modos=[detalhe.modoAdministracao].filter((v):v is string=>!!v?.trim()).filter((v,i,a)=>a.indexOf(v)===i&&!normal(nome).includes(normal(v)))
  const instrucoes=[partes.join(' '),...modos].filter(Boolean).join(', ')
- return [nome,instrucoes].filter(Boolean).join(', ').toLocaleUpperCase('pt-BR')
+ return textoSolucaoPrescricaoP6([nome,instrucoes].filter(Boolean).join(', ')).toLocaleUpperCase('pt-BR')
 }
 function CompactoDetalhesPrescricao({detalhe,onChange,medicamento='',flags,onFlags,onConfirm,premium=false,setor='',onAplicarReferencia}:{detalhe:ResumoDetalhe;onChange:(campo:ResumoCampo,valor:string)=>void;medicamento?:string;flags?:{sos?:boolean;acm?:boolean};onFlags?:(tipo:'sos'|'acm',valor:boolean)=>void;onConfirm?:()=>void;premium?:boolean;setor?:string;onAplicarReferencia?:(ref:ReferenciaDoseP6)=>void}){
  const modoAdministracaoId=useId()

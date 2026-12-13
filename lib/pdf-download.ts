@@ -1,4 +1,5 @@
 'use client'
+import {textoSolucaoPrescricaoP6} from './dieta-hidratacao'
 import {itemPrescricaoCuidadoP6,textoCuidadoPdfP6} from './cuidados-prescricao-p6'
 import {nomeAssinaturaDocumento} from './profissional-cliente'
 import {downloadEvolucaoEditavelPdf} from './pdf-evolucao-editavel'
@@ -283,7 +284,7 @@ export function downloadPrescricaoModeloPdf(filename:string, patient:{nomeComple
   canvases.push(canvas)
  }
  startPage()
- const rows=items.map(item=>item.trim()).filter(Boolean)
+ const rows=items.map(textoSolucaoPrescricaoP6).filter(Boolean)
  if(!rows.length)rows.push('Nenhum item informado.')
  rows.forEach((item,index)=>{
   const lines=wrap(itemPrescricaoCuidadoP6({texto:item})?textoCuidadoPdfP6(item):item,cols[2]-cols[1]-20,bodySize)

@@ -1137,3 +1137,14 @@ html body .p6-bundle .p6-bundle-etapas-respiro > details + section[aria-label="R
  html.dark body .p6-clinical-ui :is(details:not([data-p6-subcard-tone]),.p6-bundle details) > summary:not(.p6-faixa-cartao) :is(.p6-topic-label,.p6-subtopico-seta),
  html.dark body .p6-clinical-ui :is(.p6-grupo-cabecalho,.p6-subtopico-prontuario) :is(.p6-topic-label,.p6-card-seta,.p6-prontuario-seta) {color:inherit!important;stroke:currentColor!important;}
 }
+/* All antibiotic actions share the same right edge, including empty names. */
+@layer p6-interface {
+ html body .p6-atb-item-compacto .p6-atb-formulario > .p6-atb-acoes {
+  display:flex!important;justify-content:flex-end!important;flex-wrap:wrap!important;
+  width:100%!important;max-width:100%!important;justify-self:stretch!important;
+  margin-inline:0!important;gap:8px!important;
+ }
+ html body .p6-atb-item-compacto .p6-atb-formulario > .p6-atb-acoes > button {
+  width:auto!important;max-width:100%!important;flex:0 1 auto!important;margin-inline:0!important;
+ }
+}
