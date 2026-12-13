@@ -1,6 +1,6 @@
 'use client'
 import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
-import {pareceLaudoLaboratorialP6} from '@/lib/importacao-laboratorio-ia-p6'
+import {pareceLaudoLaboratorialLocalP6 as pareceLaudoLaboratorialP6} from '@/lib/importacao-laboratorio-local-p6'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {lerBlocoLabGasoP6,salvarLabGasoP6,temResultadosLabGasoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {admissaoNoSetor} from '@/lib/cadastro-complementar'
@@ -932,12 +932,11 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
       const paciente=pacienteLeitura.current,fonte=texto,pedido=++requisicaoLab.current
       lendoLab.current=true;setBusy(true)
       try{
-        const resultado=await lerLaboratorioComIAP6(fonte)
+        const resultado=await lerLaboratorioComIAP6(fonte,undefined,dicionario.aliases)
         if(pedido!==requisicaoLab.current||paciente!==pacienteLeitura.current||fonte!==textoLeitura.current)return
-        const identificacoes=sugestoesLocais(lerAdmissaoRapida(fonte).filter(t=>camposIdentificacaoProntuario.some(k=>k===t.destino))).map(c=>({...c,incluir:false}))
         const candidatos:Candidate[]=resultado.blocos.map(b=>({id:b.id,campo:'Laboratório — coleta',destino:'laboratorioDatadoP6',valor:b.text,evidencia:b.text,confianca:'media',incluir:true,modo:'acrescentar',data:b.date,hora:b.horaColeta,origem:'laboratorio-ia',coletaLab:b}))
-        setRows([...identificacoes,...candidatos]);mudarAba('trechos')
-        setAviso('Laudo lido com IA. Confira resultados, data da coleta e horário opcional. Cada coleta terá seu registro, inclusive no mesmo dia.'+(resultado.pendencias.length?' Conferir: '+resultado.pendencias.join(' · '):''))
+        setRows(candidatos);mudarAba('trechos')
+        setAviso('Laudo lido no próprio app, sem serviço de IA pago. Confira resultados, data da coleta e horário opcional. Cada coleta terá seu registro, inclusive no mesmo dia.'+(resultado.pendencias.length?' Conferir: '+resultado.pendencias.join(' · '):''))
       }catch(e){if(paciente===pacienteLeitura.current)setErro(e instanceof Error?e.message:'Falha na leitura. O texto foi preservado.')}
       finally{if(pedido===requisicaoLab.current){lendoLab.current=false;setBusy(false)}}
       return
@@ -1204,10 +1203,10 @@ export function ImportarProntuarioP6({s,update,leituraInicial,confirmarSalvament
         <p className="text-xs font-semibold">Texto corrido completo</p>
         <textarea aria-label="Texto completo do prontuário" disabled={aplicando} rows={12} value={texto} onChange={e=>{setIdentidadesConfirmadas(new Set());if(aplicadas>0)setModoAtualizacao('campos');camposAplicadosRef.current.clear();setAplicadas(0);setDescartadas(0);setTexto(e.target.value);setRows([]);mudarIndice(0);setSelecao(null);mudarAba('texto');setAviso('');setErro('')}} placeholder="Cole aqui o prontuário, evolução ou passagem de plantão..." className="min-h-64 w-full resize-y rounded border bg-background p-3 text-sm leading-relaxed"/>
         <button data-p6-import type="button" disabled={busy||!texto.trim()} className="rounded bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40" onClick={()=>void interpretar()}>{busy?'Interpretando prontuário completo…':'Ler e separar o texto'}</button>
-        <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>Revisar prontuário completo com IA</button>
+        <button type="button" disabled={busy||!texto.trim()} className="ml-2 rounded border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{pareceLaudoLaboratorialP6(texto)?'Revisar laudo localmente':'Revisar prontuário completo com IA'}</button>
       </section>}
 
-      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>{preservarRolagem();setDetalhado(v=>!v)}}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button><button type="button" disabled={busy||aplicando} className="rounded border border-primary px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{busy?'Complementando…':'Complementar leitura com IA'}</button></div>}
+      {aba==='trechos'&&rows.length>0&&aplicadas+descartadas===0&&<div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-2 py-1 text-xs" onClick={()=>{preservarRolagem();setDetalhado(v=>!v)}}>{detalhado?'Revisar por blocos':'Abrir revisão detalhada'}</button><button type="button" disabled={busy||aplicando} className="rounded border border-primary px-2 py-1 text-xs font-semibold disabled:opacity-40" onClick={()=>void interpretar(true)}>{busy?'Complementando…':pareceLaudoLaboratorialP6(texto)?'Revisar leitura local':'Complementar leitura com IA'}</button></div>}
       {aba==='trechos'&&!detalhado&&bloco&&<section key={bloco.titulo} role="tabpanel" aria-label={bloco.titulo} className="space-y-3 rounded border bg-muted/20 p-3">
         <div><h3 className="font-semibold">{bloco.titulo}</h3><p className="text-xs text-muted-foreground">{blocos.length} {blocos.length===1?'bloco restante':'blocos restantes'}</p></div>
         {bloco.itens.map(row=>{

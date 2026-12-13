@@ -6,8 +6,8 @@ import { useEffect,useRef,useState } from 'react'
 import {identidadeCondutas} from '@/lib/identidade-condutas'
 import {lerLaboratorioComIAP6} from '@/lib/laboratorio-ia-cliente-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
-import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6,sugerirTermoCadastroP6} from '@/lib/dicionario-clinico-p6'
-import {lerBlocoLabGasoP6,separarLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
+import {aplicarAliasesLaboratorioP6,catalogoCadastroP6,canonicoCadastroP6,chaveCadastroP6} from '@/lib/dicionario-clinico-p6'
+import {lerBlocoLabGasoP6,temResultadosLabGasoP6,datasLabGasoValidasP6,salvarLabGasoP6,labGasoSalvoP6,textoResumoLabGasoP6,type BlocoLabGasoP6} from '@/lib/laboratorio-gasometria-p6'
 import {CAMPOS_GASOMETRIA,textoComplementaresGasometriaP6} from '@/lib/gasometria'
 import { currentLab, LAB_FIELDS, previousLab,compararColetasLabP6 } from '@/lib/lab-history'
 import { mesmoConteudo } from '@/lib/confirmar-salvamento'
@@ -81,9 +81,9 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     leitura.current?.abort()
     const controller=new AbortController();leitura.current=controller
     const pedido=++requisicao.current,paciente=identidade
-    setLendo(true);setAviso('Lendo nomes, resultados e datas de coleta com IA...')
+    setLendo(true);setAviso('Lendo nomes, resultados e datas de coleta no próprio app...')
     try{
-      const {blocos,pendencias}=await lerLaboratorioComIAP6(textoImportacao,controller.signal)
+      const {blocos,pendencias}=await lerLaboratorioComIAP6(textoImportacao,controller.signal,dicionario.aliases)
       if(pedido!==requisicao.current||paciente!==contexto.current)return
       setBlocosImportados(blocos.map(b=>({...b,text:textoResumoLabGasoP6(b,detalhesResumo)})))
       setAviso((blocos.some(b=>!b.date)?'Informe as datas de coleta não identificadas. ':'')+'Confira os resultados antes de salvar.'+(pendencias.length?' Conferir: '+pendencias.join(' · '):''))
@@ -121,9 +121,23 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
     setCadastroLab({...c,ocupado:true,erro:''})
     try{
       const alias=await dicionario.cadastrar('LABORATORIO',c.termo,nome)
-      const texto=aplicarAliasesLaboratorioP6(textoImportacao,[alias,...dicionario.aliases])
-      if(texto!==textoImportacao)set({outrosLaboratorios:texto})
-      setBlocosImportados(separarLabGasoP6(texto,ano))
+      // Corrige só nomes nos blocos em revisão, preservando datas e edições.
+      setBlocosImportados(bs=>bs.map(b=>{
+        const values={...b.values,outrosExames:[] as NonNullable<typeof b.values.outrosExames>}
+        for(const item of b.values.outrosExames||[]){
+          const nome=aplicarAliasesLaboratorioP6(item.nome,[alias])
+          if(nome===item.nome){values.outrosExames.push(item);continue}
+          const parsed=lerBlocoLabGasoP6(nome+': '+item.valor,ano).values
+          // Uma associação não pode substituir outro resultado já registrado.
+          if(Object.keys(parsed).some(k=>k!=='outrosExames'&&k in values)){values.outrosExames.push({...item,nome});continue}
+          const extras=values.outrosExames
+          Object.assign(values,parsed)
+          values.outrosExames=[...extras,...(parsed.outrosExames||[])]
+        }
+        const {outrosExames,...restante}=values
+        const novo={...b,values:outrosExames.length?values:restante}
+        return {...novo,text:textoResumoLabGasoP6(novo,detalhesResumo)}
+      }))
       setCadastroLab(null);setAviso('Nome cadastrado. Confira os resultados e confirme a coleta.')
     }catch(e){setCadastroLab({...c,ocupado:false,erro:e instanceof Error?e.message:'Falha no cadastro.'})}
   }
@@ -203,11 +217,19 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
         </Field>
         <div data-p6-frame="none" className="space-y-2 rounded border border-primary/30 bg-primary/5 p-2 text-xs">
           <LaboratorioManualRapidoP6 s={s} numero={numero} setor={setor} hoje={hoje} update={update} confirmarSalvamento={confirmarSalvamento} opcaoDetalhesImportacao={<label className="flex min-w-0 items-center gap-1.5 text-right font-semibold"><input type="checkbox" className="shrink-0" checked={detalhesResumo} onChange={e=>setDetalhesResumo(e.target.checked)}/> Incluir detalhes do hemograma/leucograma</label>} acoesImportacao={[
-            <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void separarImportacao()}>{lendo?'LENDO COM IA...':'SEPARAR COLETAS COM IA'}</button>,
-          <button type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO COM IA</button>
+            <button data-p6-import type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded bg-primary px-2 py-2 text-center font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>void separarImportacao()}>{lendo?'LENDO EXAMES...':'SEPARAR COLETAS'}</button>,
+          <button type="button" disabled={!textoImportacao.trim()||salvando||lendo} className="flex min-h-14 w-full min-w-0 items-center justify-center rounded border border-emerald-600 bg-emerald-600 px-2 py-2 text-center font-semibold text-white disabled:opacity-50" onClick={resumirLaboratorio}>RESUMIR LABORATÓRIO</button>
           ]}/>
-          <span className="block text-muted-foreground">Cada coleta mantém seu registro, inclusive na mesma data. O horário é opcional. Liberação e referências não substituem os resultados e a data da coleta.</span>
+          <span className="block text-muted-foreground">Leitura local, sem serviço de IA pago. Cada coleta mantém seu registro, inclusive na mesma data. O horário é opcional. Liberação e referências não substituem os resultados e a data da coleta.</span>
+          <button type="button" className="rounded border px-2 py-1 font-semibold" onClick={()=>setCadastroLab({termo:'',nome:'',ocupado:false,erro:''})}>Memorizar nome de exame</button>
         </div>
+        {cadastroLab&&<div className="space-y-2 rounded border p-2 text-xs" aria-label="Memorizar nome de exame">
+          <p>Associe apenas o nome do laudo ao nome desejado. A associação será usada nas próximas leituras; valores e dados de pacientes não entram no dicionário.</p>
+          <div className="grid gap-2 sm:grid-cols-2"><label>Nome no laudo<TextInput value={cadastroLab.termo} onChange={termo=>setCadastroLab(c=>c?{...c,termo}:c)}/></label><label>Nome no app<AutoCompleteInput value={cadastroLab.nome} onChange={nome=>setCadastroLab(c=>c?{...c,nome}:c)} options={catalogoCadastroP6('LABORATORIO')}/></label></div>
+          {cadastroLab.erro&&<p role="alert">{cadastroLab.erro}</p>}
+          <div className="flex justify-end gap-2"><button type="button" disabled={cadastroLab.ocupado} onClick={()=>setCadastroLab(null)}>Cancelar</button><button type="button" disabled={cadastroLab.ocupado} className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>void cadastrarLab()}>Confirmar nome</button></div>
+        </div>}
+        {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
         {blocosImportados.length>0&&<div className="space-y-2 rounded border-2 border-primary/40 bg-background p-2" aria-label="Revisão dos laboratórios importados">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">REVISE OS LABORATÓRIOS ANTES DE SALVAR</strong><button type="button" disabled={salvando} className="rounded bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>void salvarTodosBlocos()}>SALVAR TUDO ({blocosImportados.length})</button></div>
           {blocosImportados.map((bloco,i)=><article key={bloco.id} className="space-y-2 rounded border bg-muted/20 p-2">
@@ -221,7 +243,6 @@ export function Laboratorio({ s, set, update, confirmarSalvamento, hoje, numero,
             <button type="button" disabled={salvando} className="rounded bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50" onClick={()=>void salvarBloco(bloco)}>CONFIRMAR E SALVAR ESTA COLETA</button>
           </article>)}
         </div>}
-        {aviso&&<p role={aviso.includes('AINDA NÃO')?'alert':'status'} className={'rounded border p-2 text-sm font-bold '+(aviso.includes('AINDA NÃO')?'border-red-600 text-red-700':'border-emerald-600 text-emerald-800')}>{aviso}</p>}
         <p className="text-[11px] text-muted-foreground">Confira os valores identificados antes de salvar. As setas indicam apenas aumento, redução ou estabilidade.</p>
       </div>
 
