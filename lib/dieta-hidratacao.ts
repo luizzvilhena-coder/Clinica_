@@ -30,6 +30,10 @@ export function textoAporte(s:LeitoState){
  return `Aporte glicêmico: SG ${s.aporteConcentracao}% ${decimalAporte(a.sg)} ML${a.sf>0?' + SF 0,9% '+decimalAporte(a.sf)+' ML':''} EV ${decimalAporte(a.vazao)} ML/H, INFUNDIR EM 24H`
 }
 export const dietaComVazao=(via:string)=>/enteral|parenteral|npt/i.test(via)
+/** Rótulos de cálculo pertencem ao card; a prescrição apresenta a solução. */
+export function textoSolucaoPrescricaoP6(texto:string){
+ return texto.replace(/^Hidrata[çc][aã]o\s+(?:Venosa|Oral\/Gavagem)\s*:\s*/i,'').replace(/^Aporte\s+glic[eê]mico\s*:\s*/i,'').replace(/^SG\s*(?=\d)/i,'Soro glicosado ').replace(/\bSF\s*0,9%/gi,'Soro fisiológico 0,9%')
+}
 export function linhasDietaHidratacao(s:LeitoState):string[]{
  const itens:string[]=[]
  if(s.dietaVia){

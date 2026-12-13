@@ -9,7 +9,8 @@ import './topicos-clinicos-layout.css'
 import {preservarRegistrosMedicosP6} from '@/lib/preservar-registros-medicos-p6'
 import {plantaoAtual} from '@/lib/plantao-atual'
 import {CabecalhoPacienteLateral} from './cabecalho-paciente-lateral'
-import {EvolucaoCompletaResumo} from './evolucao-completa-resumo'
+import {EvolucaoCompletaResumo,gerarBaseCardsEvolucaoP6} from './evolucao-completa-resumo'
+import {atualizarEvolucaoConfirmadaP6} from '@/lib/evolucao-confirmada-p6'
 import {EvolucaoAtualP6} from './evolucao-atual-p6'
 import {pacienteCadastradoP6} from '@/lib/texto-comparativo-p6'
 import type {PedidoConfiguracaoEvolucaoP6} from '@/lib/configuracao-evolucao-p6'
@@ -507,6 +508,12 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       serverSnapshotRef.current=remoto
       readyRef.current=true
       let snapshot=stateRef.current
+      snapshot=atualizarEvolucaoConfirmadaP6(base||remoto,snapshot,chaveAutorEvolucaoP6(profissional),hoje,dados=>gerarBaseCardsEvolucaoP6(dados,hoje,setor,numero,hospital,!!premium))
+      if(snapshot!==stateRef.current){
+        stateRef.current=snapshot
+        if(document.documentElement.dataset.p6ResumoPausado==='true')rascunhoIsoladoRef.current=true
+        else setState(snapshot)
+      }
       if(!mesmoConteudo(snapshot.condutas||[],remote.dados?.condutas||[])){
         snapshot={...snapshot,_edicaoCondutasP6:{nonce:crypto.randomUUID(),contexto:JSON.parse(identidadeCondutas(numero,setor,snapshot))}} as LeitoState
         stateRef.current=snapshot
@@ -534,6 +541,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       serverSnapshotRef.current=snapshot
       localStorage.setItem((setor==='UTI'?'uti-painel:server-base-':'uti-painel:'+setor+':server-base-')+numero,JSON.stringify(snapshot))
       const hora=Date.now()
+      window.dispatchEvent(new CustomEvent('uti:leito-state-updated',{detail:{numero,setor,dados:stateRef.current,salvoEm:hora,forcarResumo:true}}))
       if(document.documentElement.dataset.p6ResumoPausado==='true'){
         rascunhoIsoladoRef.current=true
         snapshotIsoladoRef.current={salvoEm:hora,modificado:hora}
@@ -561,7 +569,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
       // Falhas comuns aguardam a próxima tentativa automática.
       if(dirtyRef.current && seq!==editSeqRef.current)setModifiedAt(prev=>Math.max(Date.now(),prev+1))
     }
-  },[numero,hospital,hoje,turno,setor,receberSnapshot])
+  },[numero,hospital,hoje,turno,setor,receberSnapshot,profissional,premium])
 
   useEffect(()=>{
     if(savedAt===null||modifiedAt===0)return
@@ -1509,7 +1517,7 @@ function LeitoCardConteudo({ destinoOpcoes,resumoAberto,opcoesAberto,onResumo,on
 <AtalhoErrorBoundary inline nome="Identificação" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-1') as HTMLDetailsElement|null;if(el)el.open=false}}><Identificacao {...sectionProps} pediatria={setor==='Pediatria'} onPerfilEditar={()=>onPerfilEditar?.(numero)} /></AtalhoErrorBoundary>
 </div></details>
 
-          <details data-topico-leito="true" data-posicao-topico="20" data-faixa-topico="false" style={{'--posicao-topico':20} as CSSProperties} id={`leito-${numero}-topico-hda`} className="p6-prontuario-secao min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><BookOpen aria-hidden="true" size={18} color="#0d9488" className="mr-2 inline-block align-text-bottom shrink-0"/><span className="p6-topic-label">História da doença atual e admissões</span></span><ChevronDown size={16} aria-hidden="true" className="p6-subtopico-seta shrink-0 transition-transform"/></summary><AtalhoErrorBoundary inline nome="História da doença atual e admissões" onClose={()=>{const el=document.getElementById(`leito-${numero}-topico-hda`) as HTMLDetailsElement|null;if(el)el.open=false}}><HdaAdmissoesP6 key={identidadeCondutas(numero,setor,s)} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} setor={setor} somenteLeitura={somenteLeitura}/></AtalhoErrorBoundary></details>
+          <details data-topico-leito="true" data-posicao-topico="20" data-faixa-topico="false" style={{'--posicao-topico':20} as CSSProperties} id={`leito-${numero}-topico-hda`} className="p6-prontuario-secao min-w-0 scroll-mt-24 rounded-lg border border-border bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">{rotuloLeitoP6(setor,numero)}</span><BookOpen aria-hidden="true" size={18} color="#0d9488" className="mr-2 inline-block align-text-bottom shrink-0"/><span className="p6-topic-label">História da doença atual e evolução</span></span><ChevronDown size={16} aria-hidden="true" className="p6-subtopico-seta shrink-0 transition-transform"/></summary><AtalhoErrorBoundary inline nome="História da doença atual e evolução" onClose={()=>{const el=document.getElementById(`leito-${numero}-topico-hda`) as HTMLDetailsElement|null;if(el)el.open=false}}><HdaAdmissoesP6 key={identidadeCondutas(numero,setor,s)} s={s} update={update} confirmarSalvamento={confirmarSalvamento} hoje={hoje} setor={setor} somenteLeitura={somenteLeitura}/></AtalhoErrorBoundary></details>
 
           {setor==='Pediatria'&&<details data-topico-leito="true" data-posicao-topico="30" data-faixa-topico="true" style={{'--posicao-topico':30} as CSSProperties} id={`leito-${numero}-topico-pediatria`} className="min-w-0 scroll-mt-24 rounded-lg border border-rose-200 bg-background"><summary className="cursor-pointer px-3 py-3 text-base font-semibold text-rose-800 dark:text-rose-200"><span className="p6-topic-topline"><span className="mr-2 inline-flex min-w-7 items-center justify-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-800">{rotuloLeitoP6(setor,numero)}</span><span className="p6-topic-label">Avaliação pediátrica</span></span></summary><div className="px-1 pb-2"><AtalhoErrorBoundary inline nome="Pediatria" onClose={()=>{const el=document.getElementById('leito-'+numero+'-topico-pediatria') as HTMLDetailsElement|null;if(el)el.open=false}}><PediatriaVisual s={s} update={update} readonly={somenteLeitura}/></AtalhoErrorBoundary></div></details>}
 

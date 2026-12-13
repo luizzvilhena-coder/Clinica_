@@ -1,5 +1,5 @@
 import {numeroClinicoP6} from './numero-clinico-p6'
-import {linhasDietaHidratacao} from './dieta-hidratacao'
+import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from './dieta-hidratacao'
 import type {ParametrosVentilacaoP6,SincroniaVmP6} from './revisao-ventilatoria'
 import type { BundleUtiP6 } from './bundle-uti'
 import {lerProfilaxiaPrescrita} from './profilaxias-prescricao'
@@ -163,6 +163,7 @@ export type JustificativaSaps3 = { id: string; profissional: string; texto: stri
 export type ImportacaoOriginalP6 = { id:string; importadoEm:string; texto:string; origem?:'cadastro'|'admissao' }
 
 export type LeitoState = {
+  evolucaoRascunhoP6?:string
   solicitacoesMedicasP6?: import('./solicitacoes-medicas-p6').SolicitacaoMedicaP6[]
   revisoesProfilaxiasP6?: Record<string,Record<string,string>>
   datasUltimaAlteracaoTopicosP6?: {laboratorio?:string;vitais?:string}
@@ -886,7 +887,7 @@ export function prescricaoSemDuplicatas(items:string[]):string[]{
 
 /** Resumo visual: mantém dose, diluição, via, horários, BIC e condições. */
 export function resumirPrescricao(texto:string):string{
- return texto
+ return textoSolucaoPrescricaoP6(texto)
  .replace(/\b(?:PO PARA SOLUCAO INJETAVEL|PÓ PARA SOLUÇÃO INJETÁVEL|SOLUÇÃO INJETÁVEL|EMULSÃO INJETÁVEL|EMULSAO INJETAVEL)\b/gi,'')
  .replace(/\b(?:DILUIÇÃO|DILUICAO)\s*:\s*/gi,' + ')
  .replace(/\bOBS\.?\s*:\s*/gi,' — ')
@@ -1031,7 +1032,6 @@ export function prescricaoAuto(s: LeitoState): string[] {
       }
     }
   }
-  if (s.hdSim) itens.push(`Hemodiálise${s.hdTxt ? `: ${s.hdTxt}` : ''}`)
   // Itens automáticos removidos na prescrição ficam ocultos em todas as
   // visualizações derivadas (tópico, Ir para e resumo interativo).
   const ocultos = s.prescOcultos || []
@@ -1074,7 +1074,7 @@ export function prescricaoVisualAtual(s: LeitoState): PrescricaoVisualItem[] {
   }))
   const removidosAuto = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'prescricao').map(p => p.a))
   const removidosManuais = new Set(pares.filter(p => escolhas[p.i+'-'+p.j] === 'topico').map(p => p.m))
-  const exibirPrescricao = (texto: string) => texto.toLocaleUpperCase('pt-BR')
+  const exibirPrescricao = (texto: string) => textoSolucaoPrescricaoP6(texto).toLocaleUpperCase('pt-BR')
   return [
     ...automaticos.filter(texto => !removidosAuto.has(texto) && !prescricaoItemOculto(texto, s.prescOcultos)).map(texto => ({ texto: s.prescEditados?.[texto] ?? exibirPrescricao(texto), origem: 'topico' as const, sourceText: texto })),
     ...manuaisSemDuplicatas.filter(item => !removidosManuais.has(item.texto)).map(item => ({ texto: exibirPrescricao(item.texto), origem: 'adicionada' as const, index: item.index })),

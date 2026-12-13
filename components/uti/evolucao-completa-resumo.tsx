@@ -55,6 +55,11 @@ export function gerarTextoEvolucaoResumo(s:LeitoState,data:string,setor:string,t
 export function completarTopicosEvolucao(s:LeitoState,data:string,setor:string,texto:string,opcoes:OpcoesEvolucaoTexto={}){
  return gerarTextoEvolucaoResumo(s,data,setor,texto,false,opcoes)
 }
+export function gerarBaseCardsEvolucaoP6(dados:LeitoState,data:string,setor:string,numero:number,hospital:string,premium:boolean,chaveBundle?:string){
+ const corrido=premium&&setor!=='Pediatria',fonte={...dados,revisoesTextoEvolucaoP6:undefined}
+ const narrativa=typeof fonte.evolucaoRascunhoP6==='string'?fonte.evolucaoRascunhoP6:corrido?evolutionText(fonte,data,setor):''
+ return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoEvolucaoResumo(fonte,data,setor,narrativa,false,{incluirBundle:premium,chaveBundle,todosLabs:true,controlesNoTextoCorrido:corrido,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(fonte,setor)}),fonte,data,setor,numero,plantaoAtual().turno,hospital)
+}
 
 function EvolucaoAParte({texto,onFechar}:{texto:string;onFechar:()=>void}){
  const janela=useRef<HTMLDialogElement>(null)
@@ -124,7 +129,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const chaveAutor=chaveAutorEvolucaoP6(profissional)
  const {texto:origemBruta,completo}=evolucaoDoAutorP6(s,profissional,plantaoAtual().data)
  const origemDocumento=completo?origemBruta:undefined
- const origemNarrativa=useMemo(()=>narrativaEvolucaoP6(origemBruta),[origemBruta])
+ const origemNarrativa=useMemo(()=>narrativaEvolucaoP6(origemBruta||String(s.evolucaoRascunhoP6??'')),[origemBruta,s.evolucaoRascunhoP6])
  const [excluidos,setExcluidos]=useState<string[]>(()=>exclusoesPadraoEvolucaoP6(setor))
  const [escopoConfig,setEscopoConfig]=useState<'leito'|'todos'>('leito'),[salvandoConfig,setSalvandoConfig]=useState(false),[erroConfig,setErroConfig]=useState('')
  const [rascunhoConfig,setRascunhoConfig]=useState<string[]>(()=>exclusoesPadraoEvolucaoP6(setor))
@@ -151,10 +156,7 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
  const fonteInicial=useRef(s)
  const baseGerada=useRef(s.evolucoesRecentesP6?.[chaveAutor]?.baseGerada)
  const gerarDosCards=(dados:LeitoState)=>{
-   const plantao=plantaoAtual(),corrido=premium&&setor!=='Pediatria'
-   const fonte={...dados,revisoesTextoEvolucaoP6:undefined}
-   return atualizarCabecalhoEvolucaoMedicaP6(gerarTextoAtual(fonte,plantao.data,setor,corrido?evolutionText(fonte,plantao.data,setor):'',false,
-     {chaveBundle,todosLabs:true,controlesNoTextoCorrido:corrido,topicosExcluidos:configuracaoEvolucaoDoLeitoP6(fonte,setor)}),fonte,plantao.data,setor,numero,plantao.turno,hospital)
+   return gerarBaseCardsEvolucaoP6(dados,plantaoAtual().data,setor,numero,hospital,premium,chaveBundle)
  }
  const identidade=identidadeCondutas(numero,setor,s)
  useEffect(()=>{const retomar=(ev:Event)=>{const d=(ev as CustomEvent<{identidade:string;id:string}>).detail;if(d?.identidade!==identidade||!ref.current?.closest('.p6-medical-dialog[data-opcao-medica]')||!textosComparativosP6(s).some(r=>r.id===d.id))return;capturarEstiloComparacao();setComparativoLocal(d.id);setComparativoEmFrente(true)};window.addEventListener('uti:retomar-comparacao-opcoes',retomar);return()=>window.removeEventListener('uti:retomar-comparacao-opcoes',retomar)},[identidade,s])
@@ -204,6 +206,10 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
    return()=>{viewport?.removeEventListener('resize',verificar);viewport?.removeEventListener('scroll',verificar);window.removeEventListener('resize',verificar);document.removeEventListener('focusin',verificar);document.removeEventListener('focusout',verificar)}
  },[])
  const enviar=(valor:string,salvar=false,base=baseEdicao.current,aoSalvar?:(ok:boolean)=>void,forcar=false)=>{
+   baseGerada.current??=gerarDosCards(fonteInicial.current)
+   const atualizado=atualizarEvolucaoIncrementalP6(valor,baseGerada.current,gerarDosCards(dadosRecentes()))
+   baseGerada.current=atualizado.base
+   if(atualizado.texto!==valor){valor=atualizado.texto;aplicarTexto(valor,false)}
    // Todo o texto editado entra no autosave, inclusive títulos/termos desconhecidos.
    const somenteTexto=true
    const alteracoes={}
@@ -295,6 +301,17 @@ export function EvolucaoCompletaResumo({contextoFonte='atalho',chaveBundle,s,num
   }catch{}
  },[identidade])
  const dadosRecentes=()=>{let atual=s;window.dispatchEvent(new CustomEvent('uti:ler-leito-evolucao-diaria',{detail:{numero,setor,receber:(dados:LeitoState)=>{if(identidadeCondutas(numero,setor,dados)===identidade)atual=dados}}}));return atual}
+ useEffect(()=>{
+  const receber=(ev:Event)=>{
+   const d=(ev as CustomEvent<{numero:number;setor:string;dados:LeitoState}>).detail
+   if(d?.numero!==numero||d.setor!==setor||identidadeCondutas(numero,setor,d.dados)!==identidade||pendente.current!==null||naoConfirmados.current.size||document.activeElement===ref.current||document.activeElement===refComparacao.current)return
+   const r=d.dados.evolucoesRecentesP6?.[chaveAutor]
+   if(!r||r.data!==plantaoAtual().data||r.texto===textoAtual.current)return
+   baseGerada.current=r.baseGerada;aguardandoEspelho.current=null;aplicarTexto(r.texto)
+  }
+  window.addEventListener('uti:leito-state-updated',receber)
+  return()=>window.removeEventListener('uti:leito-state-updated',receber)
+ },[identidade,chaveAutor,numero,setor])
  useEffect(()=>{
    const espelho=origemDocumento
    if(aguardandoEspelho.current===espelho)aguardandoEspelho.current=null

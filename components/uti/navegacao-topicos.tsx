@@ -19,7 +19,7 @@ export function topicosLaterais(setor: string, temPrescricao: boolean, premium =
   const culturas = topico('culturas', 'Culturas', FlaskConical)
   return [
     topico('1', 'Identificação', UserRound),
-    topico('hda', 'História da doença atual e admissões', BookOpen),
+    topico('hda', 'História da doença atual e evolução', BookOpen),
     topico('18', 'Evolução médica', ClipboardPen),
     {
       ...topico('exames', 'Exames complementares', FlaskConical),

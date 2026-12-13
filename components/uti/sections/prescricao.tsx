@@ -23,7 +23,7 @@ import {diaAntibioticoP6} from '@/lib/antibiotico-resumo-p6'
 import {useDicionarioClinicoP6} from '@/lib/dicionario-clinico-cliente-p6'
 import {nomeCadastradoP6,nomesCadastradosP6} from '@/lib/dicionario-clinico-p6'
 import {DietaHidratacao} from '../dieta-hidratacao'
-import {linhasDietaHidratacao} from '@/lib/dieta-hidratacao'
+import {linhasDietaHidratacao,textoSolucaoPrescricaoP6} from '@/lib/dieta-hidratacao'
 import {lerNptPrescricaoP6,revisarNptPrescricaoP6} from '@/lib/npt-prescricao-p6'
 import {nomeAntibioticoCardP6,antibioticoNoInicioP6,somenteNomeAntibioticoP6} from '@/lib/antibioticos-alias-p6'
 import {lerProfilaxiaPrescrita} from '@/lib/profilaxias-prescricao'
@@ -174,7 +174,7 @@ const OPCOES_MEDICAMENTOS_COM_APRESENTACOES=Array.from(new Set([...FORMATOS_MEDI
 // Mostra somente o item a prescrever: os valores clínicos ficam nos tópicos de origem.
 function linhaAutomaticaBasicaP6(origem:string,s:SectionProps['s']):string{
  const linha=origem.trim()
- if(/^Hidrata[çc][aã]o\b/i.test(linha))return linha.replace(/^Hidrata[çc][aã]o(?: (?:Venosa|Oral\/Gavagem))?\s*:\s*/i,'')
+ if(/^Hidrata[çc][aã]o\b/i.test(linha))return textoSolucaoPrescricaoP6(linha)
  if(/^Antibi[oó]tico\s*:/i.test(linha)){
    return linha.replace(/^Antibi[oó]tico\s*:\s*/i,'').replace(/\s*\(In[ií]cio:\s*[^)]*\)/ig,'').split(/\s+[—–]\s+/)[0].trim()
  }
@@ -269,6 +269,7 @@ const VIA_SIGLA: Record<string,string> = {
 }
 
 export function formatarLinhaCardPrescricao(texto:string,detalhe:ResumoDetalhe={}){
+ texto=textoSolucaoPrescricaoP6(texto)
  detalhe=separarAdministracao(detalhesPrescricaoP6(texto,detalhe))
  const normal=(v:string)=>v.toLocaleUpperCase('pt-BR').replace(/[\s-]+/g,'')
  const medida=/\b\d+(?:[.,]\d+)?\s*(?:MCG|µG|MG|NG|G|UI|U\.?I\.?|MEQ|MMOL|%)(?:\s*\/\s*(?:\d+(?:[.,]\d+)?\s*)?(?:ML|KG|MIN|H|MG|G|UI))?/i
